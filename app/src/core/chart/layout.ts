@@ -83,6 +83,21 @@ import type { Bounds, ChartArm, ChartLayout, ChartNode, ChartNodeKind, ChartRoun
 
 const TAU = Math.PI * 2;
 
+/** Stitches worked into one place of a leaf's edge: the chains between two of them open them by up to this much more (radians)… */
+const LEAF_V_OPEN = 0.3;
+/** …and they fan no wider than this (radians). */
+const LEAF_FAN_MAX = 2.6;
+/** The turn of each of the stitches `mem` (ids in working order) worked into one place, about their middle. */
+function fanAngles(mem: number[], step = 0.45): number[] {
+  const off = [0];
+  for (let q = 1; q < mem.length; q++) off.push(off[q - 1] + step + Math.min(LEAF_V_OPEN, (LEAF_V_OPEN / 3) * (mem[q] - mem[q - 1] - 1)));
+  const all = off[off.length - 1], shut = Math.min(1, LEAF_FAN_MAX / Math.max(1e-9, all));
+  return off.map((o) => (o - all / 2) * shut);
+}
+
+/** A stitch drawn exactly on an earlier round's in the same place leans aside by this (radians). */
+const TWIN_LEAN = 0.7;
+
 /** Display constants (chart units = sc widths). */
 export const DIM = {
   stHalf: 0.32,
@@ -1894,6 +1909,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       const a = nd.into[0];
       return 'node' in a && !a.part && a.between === undefined && a.node === firstIt.rep ? lastIt : undefined;
     })();
+    /** An earlier round's stitch worked into the same place as `id` that stands at (x, y) already. */
+    const twinBelow = (id: number, x: number, y: number): boolean => {
+      const a = graph.nodes[id].into[0], key = anchorKey(a);
+      const sibs = 'node' in a ? kids.nodes[a.node] : kids.spaces[a.space];
+      return (sibs ?? []).some((q) => q < first && placed[q] && kind[q] === 'stitch' && graph.nodes[q].into.length === 1
+        && anchorKey(graph.nodes[q].into[0]) === key && Math.hypot(TX[q] - x, TY[q] - y) < 0.2);
+    };
     /** stitches of this round laid out off its course (on an outline) */
     const offC = new Uint8Array(last - first + 1);
     for (const it of items) {
@@ -2024,7 +2046,14 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           }
         }
         legs[it.rep] = pts;
-        place(it.rep, tx, ty, rot);
+        // (two rounds worked into one place — a tier into the front loops and the next into the back
+        // loops of the same stitch, "dc in next st of Rnd 1" again: the later one leans aside, not
+        // drawn exactly on the earlier)
+        if (pts.length === 1 && twinBelow(it.rep, tx, ty)) {
+          const b = -dir * TWIN_LEAN, dx = tx - pts[0].x, dy = ty - pts[0].y;
+          tx = pts[0].x + dx * Math.cos(b) - dy * Math.sin(b); ty = pts[0].y + dx * Math.sin(b) + dy * Math.cos(b);
+          place(it.rep, tx, ty, rot + b);
+        } else place(it.rep, tx, ty, rot);
       } else {
         // counting turning chain: chains stacked from the base to the top
         const m = it.ids.length;
@@ -2265,6 +2294,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       const P = chains.map((_, j) => addV(O, u, g0 + (j + 0.5) * pitch));
       const E = addV(O, u, g0 + chains.length * pitch);
       const jOf = new Map(chains.map((c, j) => [c, j] as [number, number]));
+      /** The direction of stitch `id` of the arm: `d`, or its place in the fan of the stitches worked into the same chain ("(sc, ch 2, sc) in next ch"). */
+      const apart = (id: number, d: Pt): Pt => {
+        const kk = (q: number) => { const n = graph.nodes[q], a = n.into[0]; return a && n.into.length === 1 && n.type !== 'slst' ? anchorKey(a) + ('part' in a ? a.part ?? '' : '') : ''; };
+        const mem: number[] = [];
+        for (let q = from; q <= to; q++) if (kk(q) && kk(q) === kk(id)) mem.push(q);
+        return mem.length < 2 ? d : rotV(d, sv * fanAngles(mem)[mem.indexOf(id)]);
+      };
       chains.forEach((c, j) => { place(c, P[j].x, P[j].y, angOf(u)); kind[c] = 'chain'; S[c] = s; armRole[c] = 'spine'; });
       let jCur = chains.length - 1, side = 0, tipLoop = false, id = from;
       const b0 = from <= to ? graph.nodes[from] : undefined;
@@ -2414,7 +2450,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
             const q = addV(Pj, v, -0.2);
             place(id, q.x, q.y, angOf(u)); kind[id] = 'slst';
           } else {
-            const w = leanOut(u, { x: -v.x, y: -v.y });
+            const w = apart(id, leanOut(u, { x: -v.x, y: -v.y }));
             const q = addV(Pj, w, legLen(nd));
             legs[id] = nd.into.map(() => ({ x: Pj.x, y: Pj.y }));
             place(id, q.x, q.y, angOf(w)); kind[id] = 'stitch';
@@ -2431,7 +2467,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           place(id, q.x, q.y, angOf(u)); kind[id] = 'slst';
         } else {
           // (a leaf's stitches lean towards its tip, as a leaf is drawn)
-          const w = leaf ? leanOut(u, v) : v;
+          const w = apart(id, leaf ? leanOut(u, v) : v);
           const q = addV(Pj, w, lenOf(nd));
           legs[id] = nd.into.map(() => ({ x: Pj.x, y: Pj.y }));
           place(id, q.x, q.y, angOf(w)); kind[id] = 'stitch';
@@ -2562,9 +2598,16 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         if (nd.type === 'ch' || nd.type === 'picot') { i++; continue; }
         // stitches worked into the same place fan round it
         const a0 = nd.into[0];
-        const key = (a: typeof a0) => ('node' in a ? a.node : -1 - a.space);
-        let e = i;
-        while (e + 1 <= G.last && graph.nodes[e + 1].type !== 'ch' && graph.nodes[e + 1].type !== 'picot' && key(graph.nodes[e + 1].into[0]) === key(a0)) e++;
+        // (with chains or a picot between them too: both arms of a V, "(dc, ch 2, dc) in next st",
+        // stand on one stitch; read apart, each was drawn straight up from it, one exactly on the other)
+        const mem = [i];
+        for (let q = i + 1; q <= G.last; q++) {
+          const nq = graph.nodes[q];
+          if (nq.type === 'ch' || nq.type === 'picot') continue;
+          if (anchorKey(nq.into[0]) !== anchorKey(a0)) break;
+          mem.push(q);
+        }
+        const e = mem[mem.length - 1];
         const t = 'node' in a0 ? a0.node : -1, tn = t >= 0 ? graph.nodes[t] : undefined;
         const tip = tn?.type === 'ch' && armRole[t] === 'tip';
         let d: Pt;
@@ -2575,17 +2618,26 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           for (const c of ch) { nx += NX[c]; ny += NY[c]; }
           const l = Math.hypot(nx, ny) || 1;
           d = { x: nx / l, y: ny / l };
-        } else d = tn.type === 'ch' ? (tip ? u : leanOut(u, { x: -v.x, y: -v.y })) : dirOf(t);
+        } else if (tn.type === 'ch') d = tip ? u : leanOut(u, { x: -v.x, y: -v.y });
+        else {
+          d = dirOf(t);
+          if ('node' in a0 && a0.between !== undefined && placed[a0.between]) {
+            // (between two stitches of the leaf: out between the two)
+            const d2 = dirOf(a0.between), l = Math.hypot(d.x + d2.x, d.y + d2.y);
+            if (l > 1e-6) d = { x: (d.x + d2.x) / l, y: (d.y + d2.y) / l };
+          }
+        }
         const w = turn(d);
-        const m = e - i + 1, step = tip ? Math.min(0.7, 2 / m) : 0.45;
+        const m = mem.length, turns = fanAngles(mem, tip ? Math.min(0.7, 2 / m) : 0.45);
         for (let q = 0; q < m; q++) {
-          const id = i + q, n2 = graph.nodes[id];
-          const b = (q - (m - 1) / 2) * step;
+          const id = mem[q], n2 = graph.nodes[id];
+          const b = turns[q];
           const dq = { x: d.x * Math.cos(b) + w.x * Math.sin(b), y: d.y * Math.cos(b) + w.y * Math.sin(b) };
           // (a decrease over two places: its legs on both)
           const pts = n2.into.map((a, l): Pt => {
             if (!('node' in a)) { const p = legPoint(n2, l, undefined); return p ? { x: p.x, y: p.y } : { x: 0, y: 0 }; }
             const tt = a.node;
+            if (a.between !== undefined) { const p = legPoint(n2, l, undefined); if (p) return { x: p.x, y: p.y }; }
             return graph.nodes[tt].type === 'ch' ? { x: X[tt], y: Y[tt] } : { x: TX[tt], y: TY[tt] };
           });
           const mx = pts.reduce((acc, p) => acc + p.x, 0) / pts.length, my = pts.reduce((acc, p) => acc + p.y, 0) / pts.length;
