@@ -1,5 +1,5 @@
 diff --git a/app/src/core/sim/blockflat.ts b/app/src/core/sim/blockflat.ts
-index dfe0ec9..e6de8d9 100644
+index 2462b38..3c43848 100644
 --- a/app/src/core/sim/blockflat.ts
 +++ b/app/src/core/sim/blockflat.ts
 @@ -8,6 +8,7 @@
@@ -28,7 +28,7 @@ index dfe0ec9..e6de8d9 100644
    ms: number;
    /** per round: [crossing pairs, segments] of its fabric course in the shown state */
    crossings: Map<number, [number, number]>;
-@@ -1292,7 +1295,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
+@@ -1308,7 +1311,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
      const positions = new Float64Array(3 * N).fill(NaN);
      for (let p = 0; p < N; p++) if (inc[p]) { positions[3 * p] = shown.Y[2 * p]; positions[3 * p + 1] = shown.Y[2 * p + 1]; positions[3 * p + 2] = 0; }
      const s = b ? b.s : shown.s;
@@ -37,7 +37,7 @@ index dfe0ec9..e6de8d9 100644
        verdict, reason, message, s: b ? b.s : null, shownS: shown.s, needed, neededRound: needRound,
        natural: natural!.s, naturalBound: natural!.s <= sLo ? 'min' : !taut(natural!) ? 'ref' : null,
        stretch: shown.stretch[0], stretchRound: shown.stretch[1], compression: shown.compression[0], compressionRound: shown.compression[1],
-@@ -1308,6 +1311,16 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
+@@ -1324,6 +1327,16 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
          solves: solves.length, solvesConverged: solves.filter((r) => r.converged).length,
        }, notJudged, disagrees, ms: clock() - t0, crossings: cross, embedding: emb,
      };
@@ -55,10 +55,10 @@ index dfe0ec9..e6de8d9 100644
  
    return {
 diff --git a/app/src/core/sim/index.ts b/app/src/core/sim/index.ts
-index ccd3d5f..c203325 100644
+index fc60ae3..df1a37a 100644
 --- a/app/src/core/sim/index.ts
 +++ b/app/src/core/sim/index.ts
-@@ -55,3 +55,4 @@ export { projectPins } from './projectPins';
+@@ -56,3 +56,4 @@ export { projectPins } from './projectPins';
  export { surveyPattern } from './survey';
  export type { SurveyRow, SurveyOptions } from './survey';
  export type { SimHandle, StepResult, SimPhase, BlockSummary, CreateSimOptions } from './sim';
@@ -139,10 +139,10 @@ index 0000000..c514898
 +  return best;
 +}
 diff --git a/app/src/core/sim/sim.ts b/app/src/core/sim/sim.ts
-index 48c6c7a..7f158b1 100644
+index e33bf42..a29cdf7 100644
 --- a/app/src/core/sim/sim.ts
 +++ b/app/src/core/sim/sim.ts
-@@ -98,6 +98,8 @@ export interface FlatBlockSummary {
+@@ -105,6 +105,8 @@ export interface FlatBlockSummary {
    shownS: number;
    /** rounds not judged, or only partly, and why (FlatBlockResult.notJudged) */
    notJudged: NotJudged[];
@@ -151,7 +151,7 @@ index 48c6c7a..7f158b1 100644
  }
  
  /**
-@@ -430,7 +432,7 @@ function flatSummary(net: Network, f: FlatBlockResult): BlockSummary {
+@@ -451,7 +453,7 @@ function flatSummary(net: Network, f: FlatBlockResult): BlockSummary {
      pinCount: f.pins.length, pinNodes: f.pins.map((p) => p.node),
      flat: {
        verdict: f.verdict, reason: f.reason, message: f.message, needed: f.needed, neededRound: f.neededRound, s: f.s, natural: f.natural, naturalBound: f.naturalBound, rounds: f.rounds,
@@ -161,10 +161,10 @@ index 48c6c7a..7f158b1 100644
    };
  }
 diff --git a/app/src/features/sim/BlockVerdict.tsx b/app/src/features/sim/BlockVerdict.tsx
-index 54d5aae..dc6388b 100644
+index f1cbd77..801cbaf 100644
 --- a/app/src/features/sim/BlockVerdict.tsx
 +++ b/app/src/features/sim/BlockVerdict.tsx
-@@ -8,13 +8,13 @@ import { CANT_JUDGE, VERDICT_WORD, verdictReliability } from './explain';
+@@ -8,13 +8,13 @@ import { blockedMessage, CANT_JUDGE, pinnedOut, pinsSentence, VERDICT_WORD, verd
  export const UNSETTLED_NOTE = 'the solve did not settle; treat this verdict as uncertain';
  const UNSETTLED_TITLE = 'The blocked solve stopped before the forces balanced, so the shape shown and the verdict drawn from it may change with a better solve.';
  
@@ -181,11 +181,11 @@ index 54d5aae..dc6388b 100644
  
  export function BlockVerdict({ flat }: { flat: VerdictInput }) {
 diff --git a/app/src/features/sim/explain.ts b/app/src/features/sim/explain.ts
-index b6bc31a..31c8a34 100644
+index 96df45c..c15fdff 100644
 --- a/app/src/features/sim/explain.ts
 +++ b/app/src/features/sim/explain.ts
 @@ -2,7 +2,7 @@
- import type { RoundClass } from '@/core/flatness';
+ import { plainFlatness, type RoundClass } from '@/core/flatness';
  import type { Graph } from '@/core/graph';
  import { simConfig } from '@/core/params';
 -import { blockingConfig, type FlatBlockSummary } from '@/core/sim';

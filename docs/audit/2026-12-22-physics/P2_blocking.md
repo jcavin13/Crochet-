@@ -2,7 +2,7 @@
 
 No prediction here has been compared with yarn. "Implausible" means the counts or the geometry make it unlikely, not that anyone tried it.
 Labels: **ran** (I ran it), **read** (from code or text), **inferred**. Verdicts are written as the app shows them: FLAT, FIRM, NO, can't judge.
-Scripts: from `app/`, `npx tsx ../docs/audit/2026-12-22-physics/P2/<script>.ts`. Raw output is in `P2/out/`. Nothing in the engine, spec, presets or fixtures was changed.
+Scripts: from `app/`, `npx tsx ../docs/audit/2026-12-22-physics/P2/<script>.ts`. Raw output is in `P2/out/`. The audit (sections 1 to 5) changed nothing in the engine, spec, presets or fixtures. Fixes made later are in sections 6 and 8; section 7 is a prototype only.
 
 ## Bottom line
 
@@ -92,7 +92,7 @@ Measured on 374 blocked pieces (236 presets, 88 corpus, 14 projects, 36 fixtures
 ## 4. Pins and method
 
 - **Placement is mostly what a crocheter does (ran, looked at):** star points, picots, scallop tips, corners and ring tips are pinned. Two exceptions: the pins inside long pieces (B5), and a scalloped or picot edge where only some loops carry a pin.
-- **Cause of B5 (read + ran).** The boundary is "the outermost stitch in each direction from the centre". On a strip or oval, a direction pointing at the long side can be narrower than a stitch, miss the edge, and pick an inner stitch. The spec describes this method, so spec and code need the same correction. `edgepins.patch` drops candidates with fabric all round. Only pieces with pins on rings, which are intended, remain.
+- **Cause of B5 (read + ran).** The boundary is "the outermost stitch in each direction from the centre". On a strip or oval, a direction pointing at the long side can be narrower than a stitch, miss the edge, and pick an inner stitch. The spec describes this method, so spec and code need the same correction. Fixed later, section 8.
 - **Spacing and yarn.** Flat pieces do not care. Over-full solid rounds do: spacing is 25 mm in every yarn and never under 8 pins, and extra stitches wave between pins, so few pins leave long waves. Of 39 pieces, 3 changed verdict with spacing. All were too full.
 - **"Inside out" (read).** The conclusion "order makes no difference" is sound only for this model. The model has no friction and no memory, so pin order can matter only by landing in another equilibrium. The owner's idea depends on yarn staying where it was put, and the test cannot see that. Two more gaps: pieces were nearly all ones that lie flat, and the result after removing the inner pins is given as energy, not as a verdict. It should be read as "not tested", not "no".
 
@@ -148,13 +148,36 @@ By the drawn state's own springs, counting the join, its energy is higher in nea
 
 Pictures: `out/even_before_after.png`, `out/even_more.png`. `evenhook.patch` goes on top of the first patch and is needed only by the measuring scripts.
 
+## 8. Follow-up: B2 and B5 fixed
+
+The owner approved both. One commit each, app and lab together.
+
+**B2, joins.** The reference distance between two join points is now the one in the piece's own flat layout. Verdicts that change (`out/changes.txt`):
+
+- `project_picot_squares`, Motif 2 to 3: puckers to flat, and the whole project to flat. In the lab the strain falls from 2.86 to 0.03. The lab listed this project as a known exception; that list is now empty.
+- Vintage Priscilla medallion strip: all five joins puckers to flat, and the whole project to flat.
+
+Real mismatches are still caught: 3 dc a side joined to 3 or 4 is flat, to 5, 7 or 9 puckers; corner loops of ch 3 to ch 3 are flat, to ch 6 or 9 pucker (tests). The White tidy's four seams still pucker, because they wave. Its flat layout makes the sides differ by 2 to 3 %, so a longer side is named for such joins only when length is over the limit. Its words are unchanged.
+
+**B5, pins.** The patch from the audit was not enough: it looked only at nearby stitches and left pins inside open mesh and at the centre of a motif. The rule is now whether a stitch can be seen from outside the piece: some angle of 30° or more at the stitch crosses no row, round or stitch of the layout. The limit is not delicate. Of about 12,500 candidates, 1,308 see under 10°, 18 see 10 to 40°, the rest more (`seen.ts`).
+
+- **Pin sets:** 82 of 431 pieces and test cases change, none of them round (`out/pins_changed.txt`). 78 had pins inside the fabric; now only four edgings do, on their rings, as intended.
+- **Long sides:** still pinned about every 25 to 50 mm. No library piece has a widest gap more than 11 mm wider than before, and many shrink (`blanket~c2c-square` 273 to 56 mm). Gaps over 60 mm remain on two crosswise frames, one corner-to-corner blanket and four deliberately misshapen test cases. All were there before; the pin rule was not changed for them.
+- **Verdicts:** no headline changes in the 81 pieces solved again (`out/changes.txt`). Under "can't judge", `edging_crosswise_fan2` goes from firm pinning to blocks flat. Stretch figures move by over 3 points in seven pieces. The largest is `blanket~c2c-square`, "no" before at 70 % and after at 138 %.
+- **Reference files:** 12 `*.blocking.json` move, in pins, stretch and size only. Layouts are identical.
+- **Weak spot:** the Kerzman scallop edging's layout draws long yarn links between rows, and these hide some edge stitches (19 pins to 8). It reads "can't judge" before and after.
+
+Tests: one set per fix, each failing on the old code. No test was loosened, and none had asserted the old behaviour.
+
+Pictures: `out/pins_before_after.png` (oval, strip, oval doily, round doily), `out/pins_more.png`.
+
 ## Fixes
 
 **(a) Plain bugs, code against spec or maths**
-1. Join reference distance, app and lab (B2). Use the piece's own flat layout.
+1. Join reference distance, app and lab (B2, **done**, section 8).
 2. Disagreement flag ignores project borders, and claims every round reads flat when the border reads wavy (B3, **done**, section 6). The spec says the verdict is never silently at odds with the count rule.
 3. Do not print the solver's "Blocks flat" sentence and stretch figure under "can't judge" (B4, **done**, section 6). Display only.
-4. Boundary pins inside the fabric (B5). The spec's text must change with it, and pin fixtures will move, so the freeze needs the owner's yes.
+4. Boundary pins inside the fabric (B5, **done** with the owner's yes, section 8).
 5. Single-point joins should say their length is not tested (B10, **done**, section 6).
 
 **(b) Modelling, needs a swatch or the owner's choice**
@@ -168,6 +191,7 @@ Pictures: `out/even_before_after.png`, `out/even_more.png`. `evenhook.patch` goe
 
 ## Not looked at
 
+- `blanket~motifs` (26,662 stitches) and `blanket~moss-throw` were not solved again after the pin fix; the first loses 6 of 146 pins, the second was not laid out here.
 - Pieces over 9,000 stitches; free 3D; the bending model.
 - The room rule in the lab, and lab verdicts for the families in section 1.
 - "On a table" for blocked pieces, the phone layout, and pin modes other than Auto.

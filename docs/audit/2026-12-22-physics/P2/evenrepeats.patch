@@ -167,11 +167,11 @@ index 0000000..1a35adc
 +  return { Y: seam.Z, n: T.n, iters: iters + seam.iters };
 +}
 diff --git a/app/src/core/sim/sim.ts b/app/src/core/sim/sim.ts
-index 48c6c7a..9732d85 100644
+index e33bf42..165ef60 100644
 --- a/app/src/core/sim/sim.ts
 +++ b/app/src/core/sim/sim.ts
-@@ -254,9 +254,10 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
-     return grower.snapshots[r] ?? null;
+@@ -271,9 +271,10 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
+     return gr.snapshots[r] ?? null;
    }
  
 -  function show(X: Float64Array) {
@@ -182,8 +182,8 @@ index 48c6c7a..9732d85 100644
 +    for (let q = 0; q < positions.length; q++) positions[q] = (drawn ?? X)[q];
    }
  
-   function step(budgetMs: number): StepResult {
-@@ -267,7 +268,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
+   /** the solver behind the state being shown: the legacy blocked states always start from today's growth */
+@@ -287,7 +288,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
      // blocked from the reference embedding (physics.md §7): no growth needed
      if (blocked && useRef && !(opts.pins?.length && target === nRounds - 1)) {
        const hit = flatCache.get(target);
@@ -192,7 +192,7 @@ index 48c6c7a..9732d85 100644
        if (!flatJob || flatJob.round !== target) {
          dropFlatJob();
          try {
-@@ -285,7 +286,9 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
+@@ -305,7 +306,9 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
        const st = flatJob.job.run(deadline);
        show(flatJob.job.positions());
        if (st === 'running') return { ...res(false, 'blocking'), progress: flatJob.job.progress() };

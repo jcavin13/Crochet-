@@ -1,0 +1,86 @@
+431 pieces; 82 pin sets changed; of circles: 0 ; pieces with inside pins: 78 -> 4
+not run (over 30000 stitches): ['blanket~moss-throw']
+still inside: {'edging~clover-rings': ['Row 4 st 11', 'Row 4 st 39', 'Row 4 st 67', 'Row 4 st 95'], 'edging~ring-trim': ['Row 3 st 8', 'Row 3 st 29', 'Row 3 st 50', 'Row 3 st 71'], 'edging_clover_rings': ['Row 4 st 11', 'Row 4 st 39', 'Row 4 st 67', 'Row 4 st 95'], 'edging_ring_trim': ['Row 3 st 8', 'Row 3 st 29', 'Row 3 st 50', 'Row 3 st 71']}
+piece                                                    layout   size mm       pins  inside     widest gap mm
+case rows: x3 from Row 7                                 outline  383x80      42> 26  11>  0    130 >   130  at Row 7 st 61
+edging~crosswise-frame                                   outline  205x220     36> 26   1>  0    111 >   111  at Row 102 st 10
+edging_crosswise_frame                                   outline  281x292     38> 32   3>  0     99 >    99  at Row 46 st 10
+case short rows: 1 wedge, x3 last row                    outline  227x43      21> 13   8>  0     96 >    79  at Row 5 st 2
+case rows: x2 from Row 7                                 outline  253x80      26> 20   7>  0     68 >    70  at Row 3 st 2
+case rows: x2 last row only                              outline  253x43      21> 16   6>  0     72 >    68  at Row 7 st 41
+blanket~c2c-stripes                                      outline  968x605    113> 66  53>  0    110 >    66  at Rnd 2 st 72
+edging~graduated-fans                                    outline  173x14      27> 24   4>  0     58 >    58  at Row 1 st 49
+edging~knot-shell-v                                      outline  288x11      47> 45   3>  0     62 >    58  at Row 1 st 1
+blanket~c2c-square                                       outline  890x555     91> 66  50>  0    273 >    56  at Row 23 st 163
+edging_crosswise_fan2                                    outline  95x234      26> 20   4>  0     50 >    56  at Row 2 st 12
+case project border: no corner increases, 8 rounds       project  252x252     36> 28  10>  0     79 >    55  at Rnd 8 st 50
+edging_crosswise_fan2_gen2                               outline  95x225      26> 21   3>  0     54 >    54  at Row 5 st 1
+edging_ring_band                                         outline  238x45      30> 22   9>  0     60 >    53  at Row 1 st 27
+case edging: plain corners, 4 rnds                       outline  185x148     26> 21   4>  0     44 >    53  at Rnd 4 st 31
+edging_clover_rings                                      outline  263x68      38> 29  11>  5     52 >    52  at Row 4 st 49
+project~hexagon-honeycomb-cushion                        project  212x185     28> 27   0>  0     49 >    49  at Rnd 3 st 19
+project~vintage-priscilla-square-medallion-strip         project  222x183     62> 27  29>  0     73 >    49  at Rnd 4 st 43
+edging~roll-fans                                         outline  230x16      31> 30   3>  0     68 >    48  at Row 1 st 77
+edging_crosswise_picot_mesh                              outline  83x272      42> 25  10>  0     37 >    47  at Row 22 st 36
+project_hex_halves                                       project  193x144     23> 21   2>  0     54 >    45  at Row 1 st 13
+vintage-clark-popcorn-belt                               outline  254x123     32> 27   5>  0     52 >    45  at Row 4 st 2
+blanket~motifs                                           project  1008x1260  146>140   4>  0     49 >    44  at Rnd 5 st 41
+c2c_rect_6x3                                             outline  93x46       14> 11   8>  0     92 >    44  at Row 5 st 20
+edging_crosswise_fan                                     outline  70x272      30> 21   8>  0     60 >    42  at Row 1 st 1
+case edging: sides 1 per row                             outline  148x111     18> 16   3>  0    105 >    42  at Rnd 1 st 52
+edging~frame-filet                                       outline  150x222     32> 29   1>  0     41 >    41  at Row 4 st 21
+edging~frame-scallop                                     outline  167x225     36> 32   3>  0     65 >    41  at Row 3 st 98
+edging_frame_scallop                                     outline  141x180     28> 24   5>  0     52 >    41  at Row 3 st 25
+edging_ring_trim                                         outline  263x36      41> 35  13> 10     40 >    40  at Row 1 st 1
+edging~v-insertion                                       outline  77x27       14>  8   4>  0     31 >    40  at Row 1 st 1
+case project motifs: last rnd groups 1 dc                project  155x155     45> 20  15>  0     49 >    38  at Rnd 3 st 29
+edging~arch-insertion                                    outline  76x15       12>  8   2>  0     31 >    38  at Row 5 st 18
+vintage-kirchmaier-filet-insertion                       outline  64x31       15>  6   4>  0     36 >    38  at Row 1 st 12
+oval_mat                                                 outline  190x86      18> 17   2>  0     52 >    38  at Rnd 7 st 53
+motif~granny-triangle                                    outline  109x126     15> 12   3>  0     42 >    38  at Rnd 4 st 67
+edging~frame-filet-2                                     outline  164x236     32> 29   2>  0     54 >    37  at Row 4 st 240
+case rows: x0.5 from Row 7                               outline  123x80      14> 13   4>  0     65 >    37  at Row 1 st 20
+motif~solid-triangle                                     outline  146x169     21> 18   4>  0     45 >    37  at Rnd 5 st 36
+edging~puff-insertion                                    outline  138x12      17> 14   3>  0     48 >    36  at Row 3 st 3
+edging~crosswise-frame-2                                 outline  161x189     31> 28   0>  0     36 >    36  at Row 49 st 1
+edging~frame-scallop-2                                   outline  174x232     42> 33   2>  0     35 >    35  at Row 3 st 320
+case polygon: 1+1                                        outline  150x150     26> 20   7>  0     51 >    35  at Rnd 6 st 8
+edging_frame_filet_2                                     outline  211x250     34> 34   0>  0     35 >    35  at Row 4 st 14
+edging~ring-trim                                         outline  97x13       29> 26  14> 10     34 >    34  at Row 1 st 21
+edging~corded-shell                                      outline  116x13      14> 12   3>  0     37 >    34  at Row 1 st 25
+project~vintage-white-tidy-four-squares                  project  201x200     33> 29   8>  0     59 >    34  at Rnd 9 st 155
+vintage-corticelli-1919-oval-cover                       outline  291x72      55> 24  20>  0     41 >    34  at Rnd 8 st 78
+case rows: as written                                    outline  123x80      16> 15   0>  0     34 >    34  at Row 13 st 21
+edging~picot-arch-lace                                   outline  96x10       13> 12   3>  0     40 >    34  at Row 3 st 26
+edging~shell-v-insertion                                 outline  97x15       15> 12   4>  0     36 >    34  at Row 3 st 23
+vintage-beeton-clover-border                             outline  71x47       26> 19   4>  0     40 >    34  at Row 1 st 9
+edging~popcorn-band                                      outline  122x18      16> 14   3>  0     62 >    33  at Row 5 st 38
+edging~frame-fan-arches                                  outline  183x183     33> 29   3>  0     63 >    33  at Row 4 st 28
+case short rows: 1 wedge                                 outline  71x37        8>  8   2>  0     47 >    32  at Row 1 st 5
+case oval: as written                                    outline  177x74      19> 16   2>  0     32 >    32  at Rnd 6 st 46
+edging~clover-rings                                      outline  97x25       24> 22   8>  5     33 >    32  at Row 1 st 21
+project~solid-squares-whipstitched                       project  177x266     37> 34   2>  0     32 >    32  at Rnd 4 st 33
+edging~mesh-picot                                        outline  116x13      14> 14   1>  0     56 >    32  at Row 1 st 1
+edging~points                                            outline  134x18      21> 19   3>  0     34 >    32  at Row 1 st 12
+edging~filet-checks                                      outline  116x27      20> 12   2>  0     33 >    31  at Row 6 st 40
+edging~fringe                                            outline  115x18      23> 22   1>  0     38 >    31  at Row 1 st 25
+edging~scallop                                           outline  116x12      19> 18   1>  0     36 >    31  at Row 1 st 25
+edging~v-shell                                           outline  96x15       20> 20   2>  0     38 >    31  at Row 1 st 21
+edging~frame-fan-arches-2                                outline  190x190     36> 29   3>  0     46 >    31  at Row 4 st 235
+edging~crosswise-insertion                               outline  22x97       15> 12   3>  0     35 >    30  at Row 22 st 22
+vintage-kerzman-shell-stitch                             outline  95x39       15> 13   3>  0     45 >    30  at Row 1 st 11
+motif~scallop-square                                     outline  76x76       13> 12   3>  0     61 >    30  at Rnd 4 st 84
+edging~filet-diamond                                     outline  145x31      31> 16   9>  0     38 >    29  at Row 1 st 1
+edging~cluster-scallop                                   outline  115x18      22> 18   4>  0     29 >    29  at Row 1 st 1
+edging~fan-arches                                        outline  96x15       20> 20   4>  0     41 >    29  at Row 1 st 21
+vintage-kerzman-scallop-edging                           outline  36x59       19>  8   7>  0     52 >    28  at Row 1 st 6
+doily~oval-mat-sc                                        outline  70x31        8>  8   2>  0     47 >    28  at Rnd 7 st 20
+edging~crosswise-fan                                     outline  25x100      17> 12   4>  0     55 >    28  at Row 2 st 12
+edging~crosswise-picot-mesh                              outline  30x100      20> 11   2>  0     29 >    28  at Row 2 st 14
+doily~oval-runner                                        outline  127x55      14> 12   2>  0     33 >    28  at Rnd 8 st 4
+project_picot_flowers                                    project  64x61       12> 10   1>  0     29 >    27  at Rnd 3 st 42
+edging~ring-band                                         outline  87x16       18> 16   2>  0     27 >    27  at Row 1 st 1
+edging~trefoil-mesh                                      outline  100x15      24> 18   6>  0     30 >    27  at Row 1 st 1
+case oval: no increases from Rnd 3                       outline  226x123     37> 23  11>  0     41 >    27  at Rnd 10 st 28
+project_picot_squares                                    project  64x41       12> 10   2>  0     32 >    27  at Rnd 2 st 6
+vintage-dillmont-cluster-stitch                          outline  57x12       12>  8   2>  0     48 >    26  at Row 1 st 1
