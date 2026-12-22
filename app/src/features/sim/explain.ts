@@ -1,5 +1,5 @@
 // Wording of the 3D page's verdicts (kept apart from the page so it can be tested in node).
-import type { RoundClass } from '@/core/flatness';
+import { plainFlatness, type RoundClass } from '@/core/flatness';
 import type { Graph } from '@/core/graph';
 import { simConfig } from '@/core/params';
 import { blockingConfig, type FlatBlockSummary } from '@/core/sim';
@@ -191,7 +191,7 @@ export function verdictReliability(f: ReliabilityInput, t2 = blockingConfig(simC
   const positive = f.verdict === 'blocks flat' || f.verdict === 'firm pinning';
   const p = (x: number) => `${Math.round(x * 100)} %`;
   if (positive && f.naturalBound === 'min' && f.s !== null && Math.abs(f.s - f.natural) < 1e-9) {
-    return { why: 'floor', note: `The pins already pull at the smallest size the solver tries (${p(f.s)} of the chart size), so this piece’s natural size is not known and the stretch it needs may be larger than shown.` };
+    return { why: 'floor', note: `The pins already pull at the smallest size the solver tries (${p(f.s)} of the chart size), so this piece’s natural size is not known, nor how much it would have to stretch to lie flat.` };
   }
   if (f.verdict === 'will not block flat' && f.s === null && f.shownS / f.natural - 1 <= t2 + 1e-12) {
     return { why: 'ceiling', note: `A round is still too full at the largest size the solver tries (${p(f.shownS)} of the chart size, ${p(f.shownS / f.natural - 1)} beyond its natural size), so it cannot tell whether firm pinning would take the fullness out.` };
@@ -245,4 +245,39 @@ export function checkName(shape: string | undefined): string {
 export function checkAgrees(shape: string | undefined, approximate: boolean): string {
   const who = shape === 'polygon' ? 'The corner stitch count' : shape === 'border' ? 'The edge-fit check' : shape === 'rows' ? 'The rows check' : 'The stitch-count check';
   return approximate ? `${who} points the same way, but this state is approximate.` : `${who} points the same way.`;
+}
+
+/**
+ * The solver's message as shown beside the verdict. Under "can't judge this piece" the parts that
+ * state a verdict ("Blocks flat.", "Rnd 7 stretches 13 %") are left out: what remains is which rounds
+ * could not be judged and what the stitch-count rule reads. The solver's message itself is unchanged.
+ */
+export function blockedMessage(f: ReliabilityInput & Pick<FlatBlockSummary, 'message'>): string {
+  if (!verdictReliability(f)) return plainFlatness(f.message);
+  const count = f.message.indexOf('The stitch-count rule reads ');
+  const from = f.message.indexOf('Not judged: ');
+  const parts: string[] = [];
+  if (from >= 0) parts.push(f.message.slice(from, count > from ? count : undefined).trim());
+  if (count >= 0) parts.push(`${f.message.slice(count).split(/; the simulation /)[0]}.`);
+  return plainFlatness(parts.join(' '));
+}
+
+/** The pin-out readout (physics.md §7.3): size relative to the chart's reference layout and where the pins come taut. */
+export function pinnedOut(s: number, natural: number, bound: 'min' | 'ref' | null): string {
+  const p = (x: number) => `${Math.round(x * 100)} %`;
+  if (bound === 'ref') return `pinned out to ${p(s)} of the chart size; the pins never pull`;
+  if (Math.abs(s - natural) < 1e-9) {
+    return bound === 'min'
+      ? `pinned out to ${p(s)} of the chart size, the smallest tried; it comes taut smaller still`
+      : `pinned out to ${p(s)} of the chart size, where the pins come taut`;
+  }
+  return `pinned out to ${p(s)} of the chart size; taut at ${bound === 'min' ? '≤ ' : ''}${p(natural)}`;
+}
+
+/** "2 of 3 joins flat", and the joins held at one point apart: their length is not tested. */
+export function joinCount(joins: { verdict: string; onePoint?: boolean }[]): string {
+  const one = joins.filter((j) => j.onePoint && j.verdict === 'flat').length, n = joins.length - one;
+  const tested = n ? `${joins.filter((j) => j.verdict === 'flat').length - one} of ${n} joins flat` : '';
+  const held = one ? `${one} ${one === 1 ? 'join' : 'joins'} at one point, length not tested` : '';
+  return [tested, held].filter(Boolean).join(' · ') || '0 of 0 joins flat';
 }

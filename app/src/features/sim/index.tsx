@@ -11,11 +11,11 @@ import {
   Badge, Button, Card, EmptyState, Icon, IconButton, Page, PageHeader, SegmentedControl, Select, ShapeBadge, Slider, buttonClass,
 } from '@/ui';
 import { SimView, usePalette, type ColorBy, type SimStatus } from './SimView';
-import { BlockVerdict } from './BlockVerdict';
+import { BlockExplain, BlockVerdict } from './BlockVerdict';
 import { ClosedAssembly } from './ClosedAssembly';
 import {
   APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, BLOCKED_SHAPE_NOTE, checkAgrees, checkName, closedShapeNote, explainDisagreement, flatIntended, modeText, pieceKind,
-  pinsSentence, regionsSentence, shapeMeasures, shapeRowLabel, sizeWords, unitWord, verdictReliability, type PieceKind, type SimMode,
+  joinCount, regionsSentence, shapeMeasures, shapeRowLabel, sizeWords, unitWord, verdictReliability, type PieceKind, type SimMode,
 } from './explain';
 import { chartStepLabel } from '@/features/chart/stepLabel';
 import type { PinMode } from '@/core/sim';
@@ -172,7 +172,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                   <p className="sim-explain">
                     <ShapeBadge shape={proj.overall === 'flat' ? 'flat' : 'ruffle'} qualifier="tendency">{proj.overall === 'flat' ? 'tends to lie flat' : 'tends not to lie flat'}</ShapeBadge>{' '}
                     {proj.pieces.filter((p) => p.role === 'piece').length} pieces · {proj.pieces.filter((p) => p.role === 'piece' && p.metric.class === 'flat').length} lie flat
-                    {' · '}{proj.joins.filter((j) => j.verdict === 'flat').length} of {proj.joins.length} joins flat
+                    {' · '}{joinCount(proj.joins)}
                   </p>
                   {proj.joins.length > 0 && <h3 className="sim-subtitle small">Joins and seams — tap one to show it</h3>}
                   <ul className="sim-joins">
@@ -180,7 +180,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                       <li key={k}>
                         <button type="button" className="sim-join" aria-pressed={focusJoin === k} data-verdict={j.verdict}
                           onClick={() => setFocusJoin(focusJoin === k ? null : k)}>
-                          <ShapeBadge shape={j.verdict === 'flat' ? 'flat' : j.verdict === 'puckers' ? 'cup' : 'ruffle'} qualifier="tendency">{j.verdict === 'flat' ? 'flat' : j.verdict}</ShapeBadge>
+                          {j.onePoint && j.verdict === 'flat' ? null : <ShapeBadge shape={j.verdict === 'flat' ? 'flat' : j.verdict === 'puckers' ? 'cup' : 'ruffle'} qualifier="tendency">{j.verdict === 'flat' ? 'flat' : j.verdict}</ShapeBadge>}
                           <span>{j.message}</span>
                         </button>
                       </li>
@@ -201,14 +201,8 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                 blk.flat ? (
                   <>
                     <BlockVerdict flat={blk.flat} />
-                    {reliability && <p className="sim-explain sim-unreliable" role="note" data-testid="sim-block-unreliable">{reliability.note}</p>}
-                    <p className="sim-explain">{plainFlatness(blk.flat.message)}</p>
-                    <p className="small muted">
-                      {pinsSentence(blk.flat, kind)}
-                      {' '}{Math.round(blk.flat.needed * 100) === 0 ? 'Needs no stretch to block' : `Needs ${Math.round(blk.flat.needed * 100)} % stretch to block`}
-                      {blk.flat.s !== null ? ` (${pinnedOut(blk.flat.s, blk.flat.natural, blk.flat.naturalBound)})` : ''}.
-                    </p>
-                    <RoundStrains rounds={blk.flat.rounds} labels={pattern.graph.rounds.map((r) => r.label)} kind={kind} />
+                    <BlockExplain flat={blk.flat} kind={kind} />
+                    {!reliability && blk.flat.verdict !== 'not judged' && <RoundStrains rounds={blk.flat.rounds} labels={pattern.graph.rounds.map((r) => r.label)} kind={kind} />}
                   </>
                 ) : (
                   <>
@@ -389,16 +383,4 @@ function Legend({ by, nRounds, kind, palette, scale, border, yarn, pieces }: { b
       {joins}
     </ul>
   );
-}
-
-/** The pin-out readout (physics.md §7.3): size relative to the chart's reference layout and where the pins come taut. */
-export function pinnedOut(s: number, natural: number, bound: 'min' | 'ref' | null): string {
-  const p = (x: number) => `${Math.round(x * 100)} %`;
-  if (bound === 'ref') return `pinned out to ${p(s)} of the chart size; the pins never pull`;
-  if (Math.abs(s - natural) < 1e-9) {
-    return bound === 'min'
-      ? `pinned out to ${p(s)} of the chart size, the smallest tried; it comes taut smaller still`
-      : `pinned out to ${p(s)} of the chart size, where the pins come taut`;
-  }
-  return `pinned out to ${p(s)} of the chart size; taut at ${bound === 'min' ? '≤ ' : ''}${p(natural)}`;
 }

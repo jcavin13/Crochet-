@@ -34,6 +34,8 @@ export interface JoinReport {
   verdict: JoinVerdict; gap: number; wave: number; strain: number; mismatch: number;
   /** "Seam Motif 1 – Motif 2: lies flat" */
   message: string;
+  /** the sides meet at one point only and no side corners measure them: the strain is 0 by construction, not a finding */
+  onePoint?: true;
   /** the join / seam nodes and the edge particles (for highlighting) */
   nodes: number[]; edgeA: number[]; edgeB: number[];
 }
@@ -191,12 +193,13 @@ export function joinReport(net: Network, X: ArrayLike<number>, J: ProjectJoin): 
   const what = J.seam >= 0 ? 'Seam' : 'Join';
   const longer = mismatch >= 0 ? na : nb;
   const pct = Math.round(Math.abs(mismatch) * 100);
-  const msg = verdict === 'flat' ? 'lies flat'
+  const onePoint = !(ca && cb) && (J.edgeA.length < 2 || J.edgeB.length < 2);
+  const msg = verdict === 'flat' ? (onePoint ? 'held at one point, so its length is not tested' : 'lies flat')
     : verdict === 'puckers' ? (pct >= 2 ? `puckers: ${longer}'s side is ${pct} % longer` : 'puckers along the join')
       : `gapes: the edges are held ${(gap * wbar).toFixed(1)} mm apart`;
   void g;
   return {
-    a: J.a, b: J.b, seam: J.seam, method: J.method, sideA: J.sideA, sideB: J.sideB, verdict, gap, wave, strain, mismatch,
+    a: J.a, b: J.b, seam: J.seam, method: J.method, sideA: J.sideA, sideB: J.sideB, verdict, gap, wave, strain, mismatch, ...(onePoint ? { onePoint } : {}),
     message: `${what} ${na} – ${nb}: ${msg}`, nodes: J.nodes, edgeA: J.edgeA, edgeB: J.edgeB,
   };
 }
