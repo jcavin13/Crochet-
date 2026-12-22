@@ -306,6 +306,11 @@ square and the hexagon motif (a turning chain across the first segment, from E5)
   next row works into, its turning chains up that post, a tile's own chains under the posts worked
   into them; slip stitches by the harmonic fill. Kind `outline`. (It replaces E5's MDS for these
   pieces.)
+* **A row's rings** (lab/SPEC_NOTES N30, 2026-12-22): a ring made mid-row and covered (`ch 7, sl st in 6th
+  ch from hook to form ring, 10 sc in ring`) stands on its stem over the row's line and takes of the row
+  only the room the row below gives it, also beside a stitch worked into a chain space; a cover of
+  stitches only is drawn a stitch height out from the ring, its course and bend rest lengths those of
+  that circle (packed to `pack_min` at most).
 * **No verdict without a layout.** When the embedding leaves more than 10 % of a single piece's
   stitch-counting nodes unplaced, or fewer than two pins are chosen, blocking from the reference
   stops (`NO_LAYOUT`, both sims) instead of returning a verdict from NaN positions; the viewer then

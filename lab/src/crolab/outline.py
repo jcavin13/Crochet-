@@ -270,6 +270,13 @@ class Outline:
     span: list = field(default_factory=list)
     col_scale: np.ndarray = None
     lam: np.ndarray = None
+    #: a row's mid rings covered with stitches only (N30): (the cover in working order, the radius of the
+    #: circle its tops are drawn on, the part of their widths its stitches have there)
+    rings: list = field(default_factory=list)
+
+
+#: a ring's cover packs to this part of its stitch widths and no further (`flatness.pack_min`, R3)
+RING_PACK_MIN = 0.6
 
 
 def build_outline(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts: dict | None = None) -> Outline | None:
@@ -442,9 +449,18 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
             sp_ = next(x for x in g.spaces if x["chains"] and x["chains"][0] == ch[0])
             cov = covers.get(sp_["id"], [])
             rnd = [v for v in cov if v != z0]
+            # (N30) a cover of stitches only stands its full height out from the ring, where its tops have
+            # the room of that circle; its course and bend springs follow it there (`apply_outline`)
+            plain = len(rnd) >= 3 and all(_counts(g, v) for v in rnd)
+            if plain:
+                Ct = 0.0
+                for v in rnd:
+                    Ct += float(w[v])
+                R = rr + float(np.mean([h[v] for v in rnd]))
+                out.rings.append((rnd, R, min(1.0, max(RING_PACK_MIN, 2 * math.pi * R / Ct))))
             for k, v in enumerate(rnd):
                 th = -0.5 * math.pi - f * (2 * math.pi * (k + 0.5)) / len(rnd)
-                rc = rr + 0.5 * float(h[v])
+                rc = rr + (1.0 if plain else 0.5) * float(h[v])
                 setq(v, xm + rc * math.cos(th), y0 + up + rr + rc * math.sin(th))
                 out.region[v] = 1
             back = []
@@ -556,6 +572,38 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
                             return (float(np.mean([out.qx[c] for c in cs])), float(np.mean([out.qy[c] for c in cs])))
                 return None
             pos = {i: k for k, i in enumerate(ids)}
+
+            def ring_room(kp, kq):
+                # a ring beside a stitch worked into a chain space (`sc in next ch-3 sp, ch 7, sl st in 6th
+                # ch from hook, 10 sc in ring, ch 1, sc in next st`): the room between the nearest stitches
+                # either side that are worked into stitches, less what the row's other nodes take of it,
+                # shared among the rings there (outline.ts ringRoom)
+                def on(k):
+                    return _counts(g, ids[k]) and ids[k] not in ring_cover and ax(ids[k]) is not None
+                a, b = kp, kq
+                while a >= 0 and not on(a):
+                    a -= 1
+                while b < len(ids) and not on(b):
+                    b += 1
+                if a < 0 or b >= len(ids):
+                    return math.nan
+                xa, xb = ax(ids[a]), ax(ids[b])
+                left, rings = math.hypot(xb[0] - xa[0], xb[1] - xa[1]) - 0.5 * (out.c[ids[a]] + out.c[ids[b]]), 0
+                k = a + 1
+                while k < b:
+                    e, own, has = k, 0.0, False
+                    while e < b and (not _counts(g, ids[e]) or ids[e] in ring_cover):
+                        own += out.c[ids[e]]
+                        has = has or ids[e] in mid_ring
+                        e += 1
+                    if has:
+                        rings += 1
+                    else:
+                        left -= own
+                    if e < b:
+                        left -= out.c[ids[e]]
+                    k = e + 1
+                return left / rings if rings else math.nan
             halves = []
             p = -1
             for i in ids:
@@ -572,6 +620,8 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
                         knots = any(g.nodes[x].get("tag") == "knot" for x in between)
                         xp, xq = ax(p, knots), ax(i, knots)
                         room = math.hypot(xq[0] - xp[0], xq[1] - xp[1]) - 0.5 * (out.c[p] + out.c[i]) if xp and xq else math.nan
+                        if not (xp and xq) and any(x in mid_ring for x in between):
+                            room = ring_room(pos[p], pos[i])
                     ring = [x for x in between if x in stalk or x in mid_ring]
                     if ring and math.isfinite(room) and all(not _counts(g, x) or x in ring_cover for x in between):
                         # a mid ring between them: the row keeps that room (at most its stem and back
@@ -2052,6 +2102,26 @@ def apply_outline(o: Outline, rounds, counting, chsp, Lc, gen: list, n: int) -> 
         else:
             continue
         gen[idx] = (a, b, L, k, t)
+    # N30: the cover of a row's mid ring goes round the ring: its bends are chords of the circle its tops
+    # are on, its course springs the widths they have there (the straight row's 2 w coiled it up)
+    at = {v: q for q, (cover, _R, _f) in enumerate(o.rings) for v in cover}
+    if at:
+        for idx, (a, b, L, k, t) in enumerate(gen):
+            if t not in (COURSE, BEND_COURSE):
+                continue
+            lo, hi = min(a, b), max(a, b)
+            q = at.get(lo)
+            if q is not None and at.get(hi) == q:
+                _cover, R, f = o.rings[q]
+                arc = 0.0
+                for v in range(lo, hi):
+                    arc += Lc(v, v + 1) * f
+                L = arc if t == COURSE else 2 * R * math.sin(min(arc / (2 * R), math.pi / 2))
+            elif t == BEND_COURSE and has(lo) and has(hi) and (q is not None or hi in at or lo + 1 in at):
+                L = dist(lo, hi)
+            else:
+                continue
+            gen[idx] = (a, b, L, k, t)
 
 
 # ------------------------------------------------------------------------------------------

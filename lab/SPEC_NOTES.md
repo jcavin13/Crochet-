@@ -542,6 +542,22 @@ The lab's `borders.py` `perimeter_targets` now decides each row's direction as `
 since M7 (count the turned rows above, not the row parity): `unturned_rows`' border corners were in
 the wrong order in the lab (no N9 border; TS had it).
 
+**N30 — a row's rings: their room, and their cover.** (2026-12-22, lace audit cycle 1.) Two faults of
+the edging designer's ring bands (`sc in next ch-3 sp, ch 7, sl st in 6th ch from hook to form ring,
+10 sc in ring, ch 1, sc in next st`), which read "will not block flat", the ring row in a heap.
+(a) N8's room for a ring between two stitches of its row was measured only when both are worked into
+stitches; beside one worked into a chain space there was none, and the ring's chains widened the row
+by a third. It is now the room between the nearest stitches either side that are worked into stitches,
+less the widths of the row's other nodes there, shared equally among the rings between them
+(`ringRoom`). (b) The ring's cover kept the springs of a straight row (bends 2·w) and was drawn half a
+stitch height out, on a circle 0.7 times as long as the cover: pinned, the ring coiled up. A cover of
+three or more stitches and nothing else is drawn its full height h out (radius R = r_ring + h: for 10
+sc on 6 chains 2πR is 0.97 of its widths); its course springs are its widths × f, f = min(1,
+max(`pack_min`, 2πR / Σw)), its bends the chords of those arcs on R; the bends between the ring and the
+row beside it are layout distances. A cover too wide for that even packed keeps the excess and folds as
+before. Covers with chains or picots among them (clovers) are unchanged. Networks changed:
+`edging_ring_band`, `edging_ring_trim`; new reference `edging_ring_arches`.
+
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
 Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,

@@ -1132,6 +1132,23 @@ function applyOutline(o: Outline, round: number[], counting: boolean[], chsp: Ui
       gL[idx] = (dist(lo, hi) * arc) / path;
     }
   }
+  // N30: the cover of a row's mid ring goes round the ring: its bends are chords of the circle its tops
+  // are on, its course springs the widths they have there (the straight row's 2·w coiled it up)
+  if (o.rings) {
+    const at = new Map<number, number>();
+    o.rings.forEach((rg, k) => { for (const v of rg.cover) at.set(v, k); });
+    for (let idx = 0; idx < gi.length; idx++) {
+      if (gt[idx] !== COURSE && gt[idx] !== BEND_COURSE) continue;
+      const lo = Math.min(gi[idx], gj[idx]), hi = Math.max(gi[idx], gj[idx]);
+      const k = at.get(lo);
+      if (k !== undefined && at.get(hi) === k) {
+        const { R, f } = o.rings[k];
+        let arc = 0;
+        for (let v = lo; v < hi; v++) arc += Lc(v, v + 1) * f;
+        gL[idx] = gt[idx] === COURSE ? arc : 2 * R * dsin(Math.min(arc / (2 * R), Math.PI / 2));
+      } else if (gt[idx] === BEND_COURSE && has(lo) && has(hi) && (k !== undefined || at.has(hi) || at.has(lo + 1))) gL[idx] = dist(lo, hi);
+    }
+  }
 }
 
 /**

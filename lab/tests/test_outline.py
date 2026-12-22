@@ -246,3 +246,27 @@ def test_rosette_of_loops_is_not_a_polygon():
     assert detect_polygon_unguided(_loop_rosette(LOOP_CHAINS - 1)) is not None
     assert detect_polygon_unguided(_loop_rosette(LOOP_CHAINS)) is None
     assert detect_polygon_unguided(_loop_rosette(11)) is None
+
+
+def test_a_rows_ring_cover_goes_round_its_ring():
+    """N30: a ring made mid-row beside a stitch worked into a chain space leaves its row the width of
+    the band, and its cover's springs are those of the circle it goes round (app: blocked12.test.ts)."""
+    from crolab.params import load_sim_config
+    from crolab.network import BEND_COURSE, COURSE
+    from crolab.outline import RING_PACK_MIN
+    assert RING_PACK_MIN == load_sim_config()["flatness"]["pack_min"]
+    net = build_network(G.load(FIXTURES_DIR / "extra" / "blocking" / "edging_ring_arches.graph.json"))
+    o, g = net.outline, net.graph
+    at = {v: k for k, (cover, _R, _f) in enumerate(o.rings) for v in cover}
+    assert len(o.rings) == 14
+
+    def wide(r):
+        xs = [o.qx[i] for i, nd in enumerate(g.nodes) if nd["round"] == r and nd["type"] == "sc" and i not in at]
+        return max(xs) - min(xs)
+    assert abs(wide(1) / wide(0) - 1) < 0.05
+    seen = 0
+    for a, b, L, kind in zip(net.i, net.j, net.L, net.kind):
+        if kind in (COURSE, BEND_COURSE) and a in at and at.get(b) == at[a]:
+            assert abs(L / math.hypot(o.qx[a] - o.qx[b], o.qy[a] - o.qy[b]) - 1) < 0.03
+            seen += 1
+    assert seen == 17 * len(o.rings)
