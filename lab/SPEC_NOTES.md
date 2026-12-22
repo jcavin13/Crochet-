@@ -644,6 +644,17 @@ mean stitch width. Where the row's stitches are wider than those below (`puff, c
 chains took more than they skip, the row came out a fifth longer than the one under it and the end stitches were
 drawn up to 7.6 times their height. The chains now take at most the room between the stitches either side of them.
 
+**N43 — a row narrower than what it is worked into is spread over it.** (2026-12-22; the owner's decision, in its own commit.)
+N8 lays a row at its own width, centred. A row of roll-stitch fans over more stitches than it has (`2 roll sts, sc` over 4,
+`3 roll sts, sc` over 6) was up to a third narrower than the row under it, its end stitches were drawn 5 to 25 times
+their height, and the springs took those lengths as natural. The row is now spread, and its tightness shows: the three
+roll-fan edgings of samples 1 and 2 go from 14, 8 and 6 % (firm, flat, flat) to 42, 32 and 36 % (will not block flat).
+Two unmeasured things carry that number. (a) A roll stitch is as wide as an hdc in every parameter set; at 1.75 times
+that width they read 17, 9 and 7 %. (b) The course spring from a sc to a taller stitch beside it rests at the mean of
+their widths although the yarn climbs between them (compare N31, N34); at rest at the distance between the two tops
+they read 4, 0 and 3 % at today's width. Neither is changed here. Shell edgings with as many stitches as they skip, and the
+library's, still read flat; `sc, 3 dc` over 6 stitches goes from flat to 28 %, and the preset `roll-fans` from 12 to 41 %.
+
 **N44 — a crosswise edging's end shell stands beside the band.** (2026-12-22; N43 is kept apart, see there.) `ch 3, 7 dc
 in next st, dc in next 2 sts`, then `ch 3, dc in next 2 sts, leave rem sts unworked`: the shell was laid as seven more
 stitches of the row, flat along it, and since one of its stitches is worked into, the next rows were centred on the

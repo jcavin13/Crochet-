@@ -381,6 +381,7 @@
 "spec/fixtures/extra/blocking/edging_ring_arches.cro": ["b163f175b22c1e2b","201e7860910dddff"],
 "spec/fixtures/extra/blocking/edging_ring_band.cro": ["fabacf99e1e3ae58","aa5350a270c8d673"],
 "spec/fixtures/extra/blocking/edging_ring_trim.cro": ["689a7ec504848949","a5e238b53e6945ae"],
+"spec/fixtures/extra/blocking/edging_roll_fans.cro": ["1af724ec26684168","b0cbd085928fb576"],
 "spec/fixtures/extra/blocking/motif_leaf_square.cro": ["89e8d5cd19504f64","4a18f75c29a6c423"],
 "spec/fixtures/extra/blocking/oval_mat.cro": ["57b34fe3b0ebee52","b5336054a0b8bda8"],
 "spec/fixtures/extra/blocking/snowflake_framed_6.cro": ["6b4c22f1385dfe5e","bb5da31a552fa46f"],

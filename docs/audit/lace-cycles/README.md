@@ -134,3 +134,21 @@ Looked at and left, because the picture shows what the text says:
 
 Open: the crosswise end shells are not all pinned at their tips (the rule for side scallops asks for a chain loop).
 Rows with fewer stitches than the row below, as under roll-stitch fans, are laid at their own width and their end stitches are drawn many times too long.
+
+### N43, for the owner to decide (its own commit)
+
+`img/roll-fans-n43.jpg`. A row narrower than the row below is spread over it. Needed stretch (firm from 10 %, not flat from 20 %):
+
+| edging | without N43 | with N43 | roll 1.25x | 1.5x | 1.75x | 2x | step at its true length, roll 1x |
+|---|---|---|---|---|---|---|---|
+| `new/edging-419798-repeats` | firm 14 | no 42 | no 28 | firm 19 | firm 17 | firm 12 | flat 4 |
+| `new/edging-840745-repeats` | flat 8 | no 32 | no 20 | can't judge 13 | flat 9 | flat 7 | flat 0 |
+| `new/edging-854513-repeats` | flat 6 | no 36 | can't judge 17 | flat 6 | flat 7 | flat 6 | flat 3 |
+| preset `roll-fans` | firm 12 | no 41 | no 23 | flat 9 | firm 11 | flat 8 | flat 7 |
+
+The same rows with dc in place of the rolls, without and with N43: 2 dc over 4 stitches 6 to 25 (no) and 4 to 17 (can't judge); 3 and 4 dc over 4 unchanged,
+flat; over 6, 3 dc 3 to 28 (no), 4 dc 4 to 10 (firm), 5 dc 7 and 7 (flat). Library shell edgings (scallop, corded-shell, v-shell,
+cluster-scallop, shell-v-insertion, graduated-fans, knot-shell-v, frame-scallop, crosswise-fan): all flat with and without; `fan-arches` goes from no to flat.
+"Step at its true length" is an experiment: a course spring between two stitches of different height rests at the distance between their tops.
+Two existing tests fail with this commit and are left as they are, because what they assert is the decision: `blocked12.test.ts` "rolls blocks
+flat" (32 %) and `blocked10.test.ts` "crosswise insertion … block flat" (needs 5.1 %, the test allows 5.0).

@@ -82,6 +82,13 @@ describe('edgings laid along and across (SPEC_NOTES N40-N42, N44)', () => {
     expect(span(body[1]) / span(body[0])).toBeLessThan(1.05); // 1.2 before
     expect(span(body[2]) / span(body[1])).toBeCloseTo(1, 1);
   });
+  it('N43: a row narrower than the row it is worked into is spread over it, its stitches upright', () => {
+    const { pattern } = compilePattern(['title: spread', 'params: worsted-4_5.0mm', 'Row 1: ch 50, sc in 2nd ch from hook, sc in each ch across. (49)', 'Row 2: ch 1, sc in next st, *sk next st, 2 dc in next st, sk next st, sc in next st* x12. (37)', 'Fasten off.'].join('\n'));
+    const net = buildNetwork(pattern!, paramsFor(pattern!)), o = net.outline!, nodes = net.graph.nodes, last = net.graph.rounds.length - 1;
+    const row = nodes.map((_, i) => i).filter((i) => nodes[i].round === last && nodes[i].type !== 'ch'), w = net.params.stitches.dc.width;
+    expect(row.length).toBe(37);
+    for (const i of row) expect(Math.abs(o.qx[i] - o.qx[(nodes[i].into[0] as { node: number }).node])).toBeLessThan(w); // 6 widths before
+  });
   it('N44: the band of a crosswise edging goes straight up beside its end shells', () => {
     const { net } = pinned(REF + 'edging_crosswise_end_shell.cro'), o = net.outline!, nodes = net.graph.nodes;
     const last = net.graph.rounds.length - 1;

@@ -1069,6 +1069,13 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       // in one stitch is centred over it, not counted once a stitch (which drifts the rows sideways)
       const byKey = new Map<number, { x: number; s: number[] }>();
       for (const [i, key, x] of pairs) { const e = byKey.get(key) ?? { x, s: [] }; e.s.push(s[i]); byKey.set(key, e); }
+      if (opts.spread && !viaSpace && byKey.size > 1) {
+        // (N43) a row narrower than what it is worked into is spread over it: its stitches stay as tall as they are
+        // and its course is drawn tight. Laid at its own width its outer stitches leaned out to several times their
+        // height, with nothing to say they were stretched
+        const e = [...byKey.values()], a = e[0], b = e[e.length - 1], own = Math.abs(npMean(b.s) - npMean(a.s)), over = Math.abs(b.x - a.x);
+        if (own > 0 && over > own * (1 + tol)) { const k = over / own; for (const i of ids) s[i] *= k; for (const v of e) v.s = v.s.map((q) => q * k); }
+      }
       const x0 = npMean([...byKey.values()].map((e) => e.x - f * npMean(e.s)));
       const hb = hbar(r);
       if (viaSpace) ybase = spaceRow(ids, s, f, ybase, hb);

@@ -361,6 +361,9 @@ square and the hexagon motif (a turning chain across the first segment, from E5)
   that circle (packed to `pack_min` at most).
 * **Chains over skipped stitches** (SPEC_NOTES N42, 2026-12-22): in a row after the first, chains between two
   stitches that are worked into stitches take at most the room of the stitches they skip, however wide the row's own stitches are.
+* **A row narrower than the row it is worked into** (SPEC_NOTES N43, 2026-12-22): when its stitches' own widths cover
+  the stitches it is worked into, first to last, by less than 1 / (1 + tol), it is spread over them evenly; its course
+  rest lengths stay its stitch widths, so the tightness is in the course and not in leaning stitches.
 * **A crosswise edging's end shell** (SPEC_NOTES N44, 2026-12-22): a shell of at least `EDGE_FAN` stitches in the
   band's end stitch, of which nothing later works more than the stitch nearest the band, is laid as a free fan
   beside the band, and the row is aligned on its other stitches.
