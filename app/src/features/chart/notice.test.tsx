@@ -113,7 +113,7 @@ describe('chart notice for a piece the chart cannot draw', () => {
 });
 
 describe('the zoom hint', () => {
-  it('has a strip of its own below the drawing: it is never laid over the stitches (C10)', () => {
+  it('has a strip of its own above the drawing: it is never laid over the stitches (C10)', () => {
     const css = readFileSync(ROOT + 'app/src/features/chart/chart.css', 'utf8');
     const rules = [...css.matchAll(/([^{}]*\.ch-labelhint[^{}]*)\{([^}]*)\}/g)].map((m) => m[2]).join(';');
     expect(rules).not.toMatch(/position:\s*(absolute|fixed|sticky)|margin[^;]*-\d/);

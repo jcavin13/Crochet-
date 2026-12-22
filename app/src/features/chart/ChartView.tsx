@@ -403,7 +403,7 @@ function ChartViewInner(props: ChartViewProps) {
   const want = fitPx > 0 ? MIN_PX_PER_UNIT / (fitPx * zoomQ) : 1;
   // level of detail: a crowded chart shown small draws plain stems and chain strokes (lodGlyph)
   const lod = !W8 && fitPx > 0 && fitPx * zoomQ < LOD_PX && layout.nodes.length >= LOD_NODES;
-  // (too small to read when the whole chart is shown: a strip below the chart says so — kept while
+  // (too small to read when the whole chart is shown: a strip above the chart says so — kept while
   // zoomed in, so the chart does not jump — and never lies over the stitches)
   const hintStrip = showLabels && fitPx > 0 && !labelsLegible(fitPx);
   const labelsShown = showLabels && labelsLegible(fitPx * zoomQ);
