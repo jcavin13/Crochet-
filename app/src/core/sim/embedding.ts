@@ -13,7 +13,7 @@
 import type { Graph, Space } from '../graph';
 import { analyzeFlatness, midRingCovers } from '../flatness';
 import { simConfig as defaultConfig, type SimConfig } from '../params';
-import { COURSE, WALE, countsAsStitch, roundNodeIds, type Network } from './network';
+import { COURSE, FAN_ON_LOOP, WALE, countsAsStitch, roundNodeIds, type Network } from './network';
 import { applyRigid, fitRigid, placeRigid, type Rigid } from './project';
 import { roundLayers } from './layers';
 import { c2cPositions } from './c2c';
@@ -1236,7 +1236,34 @@ export function seenFromOutside(net: Network, P: ArrayLike<number>, nodes: numbe
 }
 
 /**
- * The edge: the outermost node per angular sector, without those that have fabric all round them
+ * (2026-12-22) The scallops along the side of a row piece worked crosswise: a row starts with at least
+ * FAN_ON_LOOP counting stitches, and as many as its chains or more, over the chain loop that ended the row
+ * below, and nothing is worked into them. Their stitches, the loop's chains and the chains the row turns up
+ * beside them. None in a corner-to-corner piece, whose tile loops are the tiles' own sides.
+ * Port: crolab.embedding.side_scallops.
+ */
+export function sideScallops(net: Network): { stitches: number[]; loop: number[]; turn: number[] }[] {
+  const g = net.graph, n = net.nNodes, used = new Set<number>(), out: { stitches: number[]; loop: number[]; turn: number[] }[] = [];
+  if (net.c2c) return out;
+  for (let i = 0; i < n; i++) if (countsAsStitch(g.nodes[i])) for (const a of g.nodes[i].into) if ('node' in a && !a.part) used.add(a.node);
+  g.rounds.forEach((R, r) => {
+    if (r < 1 || R.kind !== 'row' || g.rounds[r - 1].kind !== 'row' || R.first < 0) return;
+    const c = g.rounds[r - 1].last, m: number[] = [], turn: number[] = [];
+    let loop: number[] = [];
+    for (let i = R.first; i <= R.last; i++) {
+      if (!countsAsStitch(g.nodes[i])) { if (!m.length) turn.push(i); continue; }
+      const a = g.nodes[i].into[0], sp = a && 'space' in a ? g.spaces[a.space] : undefined;
+      if (!sp || sp.kind !== 'chsp' || !sp.chains.includes(c)) break;
+      loop = sp.chains; m.push(i);
+    }
+    if (m.length >= FAN_ON_LOOP && m.length >= loop.length && !m.some((i) => used.has(i))) out.push({ stitches: m, loop, turn });
+  });
+  return out;
+}
+
+/**
+ * The edge: the outermost node per angular sector (the chains under a side scallop's stitches
+ * left out: a blocker pins the stitches on top, and in the solve the filled loop turns about its foot), without those that have fabric all round them
  * (`seenFromOutside`): on the far side of a long piece a sector can be narrower than a stitch, miss the
  * edge and find an inner one (crolab.embedding.boundary_nodes).
  */
@@ -1250,9 +1277,9 @@ export function boundaryNodes(net: Network, emb: Embedding, maxBins = 1440): num
   for (const i of ids) rmax = Math.max(rmax, Math.sqrt((P[2 * i] - cx) ** 2 + (P[2 * i + 1] - cy) ** 2));
   const wmed = median(ids.map((i) => net.width[i]));
   const bins = wmed > 0 ? Math.trunc(Math.min(maxBins, Math.max(12, Math.floor((TAU * rmax) / (1.5 * wmed))))) : maxBins;
-  const best = new Map<number, [number, number]>();
+  const best = new Map<number, [number, number]>(), under = new Set(sideScallops(net).flatMap((q) => [...q.loop, ...q.turn]));
   for (let i = 0; i < n; i++) {
-    if (Number.isNaN(P[2 * i])) continue;
+    if (Number.isNaN(P[2 * i]) || under.has(i)) continue;
     const dx = P[2 * i] - cx, dy = P[2 * i + 1] - cy;
     const r = Math.sqrt(dx * dx + dy * dy);
     if (r <= 1e-9) continue;
@@ -1453,6 +1480,19 @@ export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfi
   };
 }
 
+/**
+ * Where a side scallop is pinned: its stitch furthest from the loop's foot (the node the loop's first chain
+ * comes from), ties the first. Port: crolab.embedding.scallop_tips.
+ */
+export function scallopTips(net: Network, P: ArrayLike<number>): number[] {
+  return sideScallops(net).map(({ stitches, loop }) => {
+    const f = loop[0] - 1;
+    let tip = -1, far = -1;
+    for (const i of stitches) { const d = Math.sqrt((P[2 * i] - P[2 * f]) ** 2 + (P[2 * i + 1] - P[2 * f + 1]) ** 2); if (d > far + 1e-9) { far = d; tip = i; } }
+    return tip;
+  }).filter((i) => i >= 0);
+}
+
 /** Twin points are pinned only on an edge of at most this many repeats (round 8b): with more, every repeat's point is already a pin. */
 export const TWIN_MAX_REPEATS = 24;
 
@@ -1624,6 +1664,11 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
         if (tips.length >= 2) groups.push([tips, 0]);
       }
     }
+  }
+  // (2026-12-22) … and of every scallop of an edging worked crosswise (`scallopTips`)
+  if (emb.kind !== 'circle' && o) {
+    const tips = scallopTips(net, P);
+    if (tips.length >= 2) groups.push([tips, 0]);
   }
   const nodes: number[] = [];
   for (const [ids] of groups) for (const i of ids) if (!nodes.includes(i)) nodes.push(i);

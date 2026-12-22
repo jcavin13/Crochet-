@@ -6,7 +6,7 @@ import { paramsFor, simConfig } from '../params';
 import { TILES_NOTE, analyzeFlatness, midRingCovers } from '../flatness';
 import { BEND_COURSE, COURSE, WALE, buildNetwork } from './network';
 import { c2cPlan, c2cTilesSim, c2cUnlaid } from './c2c';
-import { referenceEmbedding } from './embedding';
+import { boundaryNodes, referenceEmbedding, scallopTips, selectPins, sideScallops } from './embedding';
 import { blockFlat } from './blockflat';
 import { RING_PACK_MIN } from './outline';
 
@@ -166,4 +166,53 @@ describe('a border round corner-to-corner tiles (N23)', () => {
     const cell = c2cPlan(g, 1, 1)!.cell;
     expect([Math.max(...cell.map((c) => c[0])), Math.max(...cell.map((c) => c[1]))].sort()).toEqual([1, 3]);
   });
+});
+
+describe('a crosswise frame is laid closed and pinned at its scallops (N32)', () => {
+  const FRAMES = ['spec/fixtures/extra/blocking/edging_crosswise_frame_closed.cro', 'data/presets/edging/crosswise-frame-2.cro'];
+  /** the band stitches of the last short-row row, and the foundation chains they are sewn to */
+  const ends = (n: ReturnType<typeof net>) => {
+    const g = n.graph, last = g.rounds.length - 2;
+    const at = (r: number, t: string) => g.nodes.flatMap((nd, i) => (nd.round === r && nd.type === t && nd.into.every((a) => 'node' in a) ? [i] : []));
+    return { tops: at(last, 'dc'), foot: at(0, 'ch') };
+  };
+
+  it('its last row meets the foundation, no row laid over another (17 mm of the strip was)', () => {
+    for (const f of FRAMES) {
+      const n = net(file(f)), P = referenceEmbedding(n).P, { tops, foot } = ends(n), w = n.width[foot[0]];
+      expect(tops.length, f).toBe(7);
+      const y0 = P[2 * foot[0] + 1], xs = foot.map((i) => P[2 * i]);
+      for (const i of tops) {
+        expect(y0 - P[2 * i + 1], f).toBeGreaterThan(0);
+        expect(y0 - P[2 * i + 1], f).toBeLessThan(w);
+        expect(P[2 * i], f).toBeGreaterThan(Math.min(...xs) - w);
+        expect(P[2 * i], f).toBeLessThan(Math.max(...xs) + w);
+      }
+    }
+  });
+
+  it('a strip that does not turn once round stays open (generator 1: 292 degrees)', () => {
+    const n = net(file('data/presets/edging/crosswise-frame.cro')), P = referenceEmbedding(n).P, { tops, foot } = ends(n);
+    expect(Math.hypot(P[2 * tops[0]] - P[2 * foot[0]], P[2 * tops[0] + 1] - P[2 * foot[0] + 1])).toBeGreaterThan(20 * n.width[foot[0]]);
+  });
+
+  it('every scallop is pinned, in a stitch, and no pin is in a chain under stitches', () => {
+    for (const [f, count] of [[FRAMES[0], 25], ['spec/fixtures/extra/blocking/edging_crosswise_fan.cro', 10]] as const) {
+      const n = net(file(f)), emb = referenceEmbedding(n), under = new Set(sideScallops(n).flatMap((q) => [...q.loop, ...q.turn])), tips = scallopTips(n, emb.P), pins = selectPins(n, emb);
+      expect(tips.length, f).toBe(count);
+      for (const i of tips) expect(pins.nodes, f).toContain(i);
+      expect(under.size, f).toBeGreaterThan(5 * count - 1);
+      for (const i of [...pins.nodes, ...boundaryNodes(n, emb)]) expect(under.has(i), f).toBe(false);
+    }
+  });
+
+  it('neither a corner-to-corner tile nor a fan the next row goes round is a side scallop', () => {
+    for (const f of ['c2c_rect_6x3', 'edging_crosswise_fan2']) expect(sideScallops(net(file(`spec/fixtures/extra/blocking/${f}.cro`))), f).toEqual([]);
+  });
+
+  it('the closed frame blocks flat', () => {
+    const b = blockFlat(net(file(FRAMES[0])));
+    expect(b.verdict).toBe('blocks flat');
+    expect(b.needed).toBeLessThan(0.06);
+  }, 60000);
 });
