@@ -6,7 +6,7 @@
  *
  *   npx tsx scripts/notation-identity.ts [--seeds N [--cache gen.json]] [--out file.tsv] [--compare baseline.tsv]
  *
- * Texts: every .cro under data/corpus, data/presets and spec (corpus, frozen presets, fixtures and
+ * Texts: every .cro under data/corpus, data/presets, data/pixel and spec (corpus, frozen presets, fixtures and
  * examples), plus every string literal in app/src (*.ts, *.tsx, tests included) that looks like
  * pattern text (a round label `Rnd 1:`, `Row 2:`, `Foundation:` … or a `piece` / `make` line), so the
  * snippets the tests and the app's templates and guide pages compile are covered too; with
@@ -51,7 +51,7 @@ const LOOKS = /(^|\n)\s*(Rnds?|Rounds?|R|Rows?)\s+\d+[^\n]{0,40}:|(^|\n)\s*(Foun
 /** [id, text] of every built-in text. */
 function texts(): [string, string][] {
   const out: [string, string][] = [];
-  for (const d of ['data/corpus', 'data/presets', 'spec']) {
+  for (const d of ['data/corpus', 'data/presets', 'data/pixel', 'spec']) {
     for (const p of walk(join(ROOT, d), /\.cro$/)) out.push([p.slice(ROOT.length), readFileSync(p, 'utf8')]);
   }
   for (const p of walk(join(ROOT, 'app/src'), /\.tsx?$/)) {

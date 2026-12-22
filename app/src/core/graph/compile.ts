@@ -3079,7 +3079,12 @@ class Compiler {
     const once = () => {
       if (it.target) {
         const r = this.resolve(it.target);
-        for (const a of r.slots) this.compileItems(it.items, it.target.loop ? { anchor: a, loop: it.target.loop } : { anchor: a });
+        for (const a of r.slots) {
+          // several places were taken at once: a counting chain or `same st` in the group belongs to
+          // the place being worked now, not to the last one taken (owner's exception to decision 65)
+          if (r.slots.length > 1) this.cur.lastUsed = a;
+          this.compileItems(it.items, it.target.loop ? { anchor: a, loop: it.target.loop } : { anchor: a });
+        }
         this.cur.lastUsed = r.slots[r.slots.length - 1];
       } else {
         this.compileItems(it.items, slot);
