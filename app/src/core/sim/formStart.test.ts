@@ -141,13 +141,14 @@ function hash(X: Float64Array): string {
 
 describe('without the option nothing moves', () => {
   // hashes taken from the code before the option existed (commit 3d16082); the legacy way flattens along
-  // the shape metric's axis, so its hash was taken again when that became the fabric's normal (2026-12-22, E5)
+  // the shape metric's axis, so its hash was taken again when that became the fabric's normal (2026-12-22, E5),
+  // and those of the lace and the project when the step from a join to the next round was lengthened (N31)
   const cases: [string, string, CreateSimOptions, string][] = [
     ['free', SPHERE, {}, '204a7882'],
     ['free, oval', OVAL, {}, 'c37c5372'],
-    ['free, lace', LACE, {}, '4b63626'],
-    ['free, project', PROJECT, {}, '528877f0'],
-    ['blocked', LACE, { blocked: true }, 'ea2a6bb4'],
+    ['free, lace', LACE, {}, 'c440cec0'],
+    ['free, project', PROJECT, {}, '24c9aa81'],
+    ['blocked', LACE, { blocked: true }, 'b25ad35e'],
     ['on a table', SPHERE, { table: true }, 'ac14f07d'],
     ['blocked the legacy way', SPHERE, { blocked: true, fromReference: false }, 'fcd81fb3'],
   ];

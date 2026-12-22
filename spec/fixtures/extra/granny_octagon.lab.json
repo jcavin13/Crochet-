@@ -4,10 +4,10 @@
  "class": "flat",
  "A": 0.0002,
  "W": 0.0033,
- "Rg": 57.7794,
- "outer_radius": 71.6623,
+ "Rg": 57.786,
+ "outer_radius": 71.6971,
  "n_nodes": 274,
- "energy": 0.0791,
+ "energy": 0.0993,
  "per_round": [
   {
    "round": 0,
@@ -20,22 +20,22 @@
    "round": 1,
    "class": "flat",
    "A": 0.0001,
-   "W": 0.0042,
-   "Rg": 40.9232
+   "W": 0.0041,
+   "Rg": 40.915
   },
   {
    "round": 2,
    "class": "flat",
    "A": 0.0001,
    "W": 0.0033,
-   "Rg": 49.2274
+   "Rg": 49.2223
   },
   {
    "round": 3,
    "class": "flat",
    "A": 0.0002,
    "W": 0.0033,
-   "Rg": 57.7794
+   "Rg": 57.786
   }
  ],
  "regions": {
@@ -113,8 +113,8 @@
     "index": 7,
     "label": "Side 8",
     "class": "flat",
-    "wave": 0.0294,
-    "pull": -0.0285,
+    "wave": 0.0295,
+    "pull": -0.0281,
     "excess": 0.0,
     "nodes": 7
    }
@@ -124,8 +124,8 @@
     "index": 0,
     "label": "Corner 1",
     "class": "flat",
-    "lift": 0.0032,
-    "wave": 0.0231,
+    "lift": 0.0037,
+    "wave": 0.022,
     "perCorner": 0.0036,
     "nodes": 2
    },
@@ -179,7 +179,7 @@
     "label": "Corner 7",
     "class": "flat",
     "lift": 0.0066,
-    "wave": 0.0111,
+    "wave": 0.011,
     "perCorner": 0.0036,
     "nodes": 2
    },

@@ -334,7 +334,8 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 
 ### Blocking audit 2026-12-22 (`docs/audit/2026-12-22-physics/P2_blocking.md`)
 - Fixed: false "puckers" (decision 108), pins inside the fabric (109), contradictory cards (110).
-- In work: the middle of round pieces off centre, from a too short tie between a round's join and the next round (owner approved).
+- Fixed: the middle of round pieces off centre (decision 115).
+- Open: the same short step remains after travelling slip stitches and after a ring of chains is joined; the Priscilla Irish doily is still 9.0 mm off centre, the plate doily 8.7, `leaf-square` 5.9, the loop wheel 4.3 (its preset 8.1).
 - Fixed: bordered corner-to-corner blankets read "will not block flat" (decision 114).
 - Open, first audit cycle: gaps of over 60 mm between pins on two crosswise frames and one corner-to-corner blanket.
 - Waits for swatches: rows, borders and layered pieces are never told they are too full; the room check with its limits; pin spacing by yarn.

@@ -623,7 +623,7 @@ def pin_pull(net, Y: np.ndarray, inc: np.ndarray, nodes: list, T: np.ndarray, c:
 #: and interpolations do not always reach the accepted step (blockflat.ts LINE_SEARCH_MAX)
 LINE_SEARCH_MAX = 50
 
-def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol: float, maxiter: int = 20000,
+def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol: float, maxiter: int = 40000,
                  order=None, s: float = 1.0, rings=None, contact=None, report: dict | None = None):
     """In-plane relaxation (2 dof per particle) of the included particles with the pinned ones fixed:
     L-BFGS on the spring energy (tension-only springs as in the free solve). Returns (positions,

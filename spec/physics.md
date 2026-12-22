@@ -76,6 +76,16 @@ infinity (a NaN energy); a rest length that comes out ≤ 0 is set to `MIN_REST`
   L = max(h_j, m·w̄/(2π)), w̄ = mean width of the m nodes worked into the ring (so their tops sit
   on a circle they fit around).
 
+**The step up into a round.** (2026-12-22, SPEC_NOTES N31.) The course spring from the end of a closed round
+to the next round's first node i, when it leaves from a joining slip stitch, a chain or a picot and i is
+worked into that round: L = max((w_{i−1} + w_i)/2, √(h_i² + d²)), the way to i's foot and up its height,
+laid flat. d is the chord, on the circle of the round's course, from the slip stitch's own anchor (or the
+chain or picot itself) to i's anchor, and at most the step to a neighbouring stitch or chain, the mean of
+the two widths (stitches passed over are drawn together, as inside a round), plus, when i is worked into a
+chain loop, the way along that loop from its nearer end to i's anchor. The bend (course) spring across the
+step follows the same rule. (Before, L was the mean width to i's *top*, so each join was pulled shut on the
+same side.)
+
 No gravity, no self-collision, no friction in v0.1 (known limitation: strong ruffles interpenetrate).
 
 ## 4. Solving

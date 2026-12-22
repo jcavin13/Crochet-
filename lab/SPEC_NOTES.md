@@ -570,6 +570,18 @@ row beside it are layout distances. A cover too wide for that even packed keeps 
 before. Covers with chains or picots among them (clovers) are unchanged. Networks changed:
 `edging_ring_band`, `edging_ring_trim`; new reference `edging_ring_arches`.
 
+**N31 — the step up into a round.** (2026-12-22, `stepUp` / `step_up`; physics.md §3.) A spiral's
+step from stitch to stitch had its rule (the seam's `cell`); a joined round's did not, since the
+slip stitch does not count as a stitch, and nor did a round ending on a chain loop. Both were tied
+to the TOP of the next stitch at one mean width (1.8 mm to a dc 4.6 mm tall), always at the same
+place, and drew the middle of a doily off centre (Mee column-wheel-10: 10.7 mm). Now: to the foot,
+and up the height. The way along is no more than the step to a neighbour and the way along the
+loop worked into: past skipped stitches the yarn is not there (`one_round_leaves`, whose next loop
+is on the tip of a leaf, would get 44 mm). Exceptions: a stitch worked into another course than
+the join's (a round worked behind) keeps the old length, the two courses having no common angle in
+the network; starting chains climb chain by chain and are unchanged; rows unchanged. The app's `version: 1`
+network (decision 55, saved snowflakes) does not have it.
+
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
 Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,
