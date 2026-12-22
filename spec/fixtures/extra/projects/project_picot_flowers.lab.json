@@ -1,0 +1,56 @@
+{
+ "name": "project_picot_flowers",
+ "source": "compiled",
+ "class": "flat",
+ "A": 0.1179,
+ "W": 0.2208,
+ "Rg": 16.7621,
+ "n_nodes": 251,
+ "energy": 0.1546,
+ "overall": "flat",
+ "pieces": [
+  {
+   "name": "Flower 1",
+   "role": "piece",
+   "class": "flat",
+   "A": 0.0,
+   "W": 0.0
+  },
+  {
+   "name": "Flower 2",
+   "role": "piece",
+   "class": "flat",
+   "A": 0.0,
+   "W": 0.0
+  },
+  {
+   "name": "Flower 3",
+   "role": "piece",
+   "class": "flat",
+   "A": 0.0,
+   "W": 0.0
+  }
+ ],
+ "joins": [
+  {
+   "a": 0,
+   "b": 1,
+   "seam": -1,
+   "verdict": "flat",
+   "gap": 0.0,
+   "wave": 0.0,
+   "strain": 0.0,
+   "mismatch": 0.0
+  },
+  {
+   "a": 1,
+   "b": 2,
+   "seam": -1,
+   "verdict": "flat",
+   "gap": 0.0,
+   "wave": 0.0,
+   "strain": 0.0,
+   "mismatch": 0.0
+  }
+ ]
+}

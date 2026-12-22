@@ -4,7 +4,7 @@ import warnings
 import pytest
 
 from crolab import REPO_ROOT
-from crolab.fitting import (SYNTH_TRUTH, circle_checks, fit_sets, main, read_measurements, synthetic_rows,
+from crolab.fitting import (SYNTH_TRUTH, circle_checks, fit_length, fit_sets, main, read_measurements, synthetic_rows,
                             write_csv)
 from crolab.params import validate_params
 
@@ -24,6 +24,23 @@ def test_synthetic_recovery(tmp_path):
     # unmeasured types filled from the relative table
     assert st["tr"]["height"] == pytest.approx(2.8 * st["sc"]["width"], rel=1e-3)
     assert "ch.height" in diag[sets[0]["id"]]["filled"]
+
+
+def test_the_edges_of_a_swatch_are_not_counted_into_its_stitches():
+    """Swatches of 5 to 20 stitches at 5 mm each, plus 2 mm of edge on every one: 5 mm per stitch and
+    2 mm left over. (A line forced through nothing at 0 stitches gives 5.13.)"""
+    f = fit_length([5, 10, 15, 20], [27.0, 52.0, 77.0, 102.0])
+    assert f.method == "linear"
+    assert f.value == pytest.approx(5.0, abs=1e-9)
+    assert f.intercept == pytest.approx(2.0, abs=1e-9)
+
+
+def test_unmeasured_stiffness_is_each_stitchs_own(tmp_path):
+    """Swatches do not measure stiffness: every stitch keeps the nominal value of its own kind."""
+    csvp = tmp_path / "m.csv"
+    write_csv(synthetic_rows(), csvp)
+    st = fit_sets(read_measurements(csvp))[0][0]["stitches"]
+    assert {t: st[t]["stiffness"] for t in ("sc", "dc", "ch")} == {"sc": 1.0, "dc": 0.8, "ch": 0.35}
 
 
 def test_cli_writes_schema_valid(tmp_path):
