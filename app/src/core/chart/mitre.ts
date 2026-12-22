@@ -495,6 +495,26 @@ function undrift(out: ChartLayout, M: MitreFrame, graph: Graph): void {
         return v.length ? { x: p.x + v.reduce((x, y) => x + y, 0) / v.length, y: p.y } : p;
       });
     }
+    // stitches side by side in a chain space ("2 dc in next ch-2 sp", a filled mesh): their feet
+    // spread evenly about the space's middle again — the drift had pushed them against one end of
+    // it, and put back over them the last one stood exactly on the stitch beside the space
+    const inSp = new Map<number, number[]>();
+    for (let id = R.first; id <= R.last; id++) {
+      const a = nodes[id].into[0];
+      if (nodes[id].into.length !== 1 || nodes[id].type === 'slst' || !a || !('space' in a) || out.nodes[id]?.legs.length !== 1) continue;
+      if (!inSp.has(a.space)) inSp.set(a.space, []);
+      inSp.get(a.space)!.push(id);
+    }
+    for (const [sp, ids] of inSp) {
+      const xs = (graph.spaces[sp]?.chains ?? []).map((c) => out.nodes[c]?.x).filter((x): x is number => x !== undefined);
+      if (ids.length < 2 || xs.length < 2 || ids.length > xs.length + 1 || ids[ids.length - 1] - ids[0] !== ids.length - 1) continue;
+      const mean = (v: number[]) => v.reduce((x, y) => x + y, 0) / v.length;
+      const mid = mean(xs), half = (Math.max(...xs) - Math.min(...xs)) / 2 + 0.35, top = mean(ids.map((id) => out.nodes[id].x));
+      for (const id of ids) {
+        const n = out.nodes[id];
+        n.legs = [{ x: mid + Math.max(-half, Math.min(half, n.x - top)), y: n.legs[0].y }];
+      }
+    }
     // the drift of each group of stitches worked into one place
     const groups = new Map<string, number[]>();
     const stIds: number[] = [];
