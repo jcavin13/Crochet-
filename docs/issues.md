@@ -318,3 +318,8 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - Open, low: `docs/sim_corpus_report.md` says all 72 vintage pieces were blocked flat, but they include a tatting ball.
 - Open, low: edging seed 50, one sc drawn on another at a trefoil ring; reverse sc touch at a frame's round corner.
 - Open, low: the page can pause for about a second when a very large design arrives, and an opened large design still works out its suggestions on the page.
+
+### 3D yarn look 2026-12-22 (decision 105)
+- Open, low: front and back post relief reads weakly from above; bobbles look too smooth and regular; sc rows look slightly ladder-like; strands pass through each other where stitches crowd.
+- Open: frame times were measured with software rendering only (about 300-500 ms); no real phone tried.
+- Open, low: `app/scripts/snowflake-3d-check.mjs` looks for `.sf-tabs`, which is no longer in the page.
