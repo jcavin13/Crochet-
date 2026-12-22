@@ -103,9 +103,15 @@ interactive view uses looser tolerances and says so.
 Computed on the relaxed, un-blocked piece, real particles only.
 
 1. c = centroid; R_g = RMS distance of particles from c.
-2. Axis n: let a = (centroid of last round) − (centroid of first round). If |a| > `axis_min` · R_g,
-   n = a/|a| (cups, cones, spheres: the round centroids march along the axis). Otherwise n = the
-   direction of least variance (PCA) of all particles.
+2. Axis n, the fabric's own normal: the direction most of the area enclosed by the rounds faces. Let
+   a_r = ½ Σ x_i × x_{i+1} be round r's area vector (its particles in working order, closed); n = the
+   principal axis of Σ_r a_r a_rᵀ / |a_r|. A flat piece gets its plane's normal; a ball, tube, cup or
+   cone gets its axis, since every round encloses it. Pieces with rows, projects, and rounds that enclose
+   next to nothing (Σ|a_r| ≤ 10⁻³ · R_g² per round): the direction of least variance (PCA) of all
+   particles. A piece resting on a table: the table's normal. Sign: with a = (centroid of last round) −
+   (centroid of first round), n·a > 0 when |n·a| > `axis_min` · R_g (a cup opens upwards), else the
+   largest component of n positive; the measure does not depend on it. (2026-12-22; before, n was a
+   itself, which lies in the fabric of a piece whose centre is not at the middle of its last round.)
 3. z_i = (x_i − c)·n. For each round r with at least 3 nodes: mean z̄_r and standard deviation σ_r.
 4. **Depth** A = (max_r z̄_r − min_r z̄_r) / R_g. **Waviness** W = max_r σ_r / R_g.
 5. Class: `flat` if A < `tau_flat` and W < `tau_flat`; otherwise `ruffle` if W > A; otherwise `cup`.

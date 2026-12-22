@@ -724,10 +724,13 @@ the first node of a corner group *with a leg* (a group may start with a chain), 
   max(A, W) up to 0.18. The nearest non-flat fixture is at 0.60 (hyperbolic W), and the cone and
   sphere are at A ≥ 1.5. With 0.25 the sim's flat band corresponds to |e| of about 2–4 %, still
   tighter than the analytic `tol` of 10 %. Nothing else in `sim_config.json` changed.
-* The classifier itself (physics.md §5) is unchanged. It uses all real particles, chains included.
-  The axis choice also worked on the sphere: `|a| > axis_min*Rg` selects the round-centroid axis.
-* PCA axis sign (only matters for reproducibility): flip the eigenvector so that its
-  largest-magnitude component is positive.
+* The classifier itself (physics.md §5) uses all real particles, chains included. Its axis is the
+  fabric's own normal (2026-12-22, `rounds_normal` / `roundsNormal`): the principal axis of the area
+  vectors of the rounds; rows, projects and rounds that enclose nothing use the PCA axis. Before, it
+  was the line from the first round's centroid to the last's when longer than `axis_min*Rg`, which
+  could lie in the fabric of an off-centre or crumpled piece.
+* Axis sign: the way the rounds march when that is clear (`axis_min*Rg` along the axis), else flip the
+  vector so that its largest-magnitude component is positive. No reported number depends on it.
 
 ## Flatness (analytic)
 
