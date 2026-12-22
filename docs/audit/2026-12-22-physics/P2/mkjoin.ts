@@ -1,0 +1,4 @@
+// Writes lab/tests/data/join_loops_3_7.graph.json: a side of 3 dc joined at its corner loops to a side of 7 dc.   npx tsx mkjoin.ts
+import { writeFileSync } from 'node:fs'; import { load, ROOT } from './lib';
+const piece = (n: string, dc: number) => `piece ${n}:\nshape: square\nRnd 1: mr, ch 3 (counts as dc), ${dc - 1} dc in ring, ch 3, *${dc} dc in ring, ch 3* x3, join.\nRnd 2: ch 1, sc in same st, picot, sc in next ${dc - 1} sts, (sc, ch 3, sc) in next ch-3 sp, *sc in next st, picot, sc in next ${dc - 1} sts, (sc, ch 3, sc) in next ch-3 sp* x3, join, fasten off.\n`;
+writeFileSync(ROOT + 'lab/tests/data/join_loops_3_7.graph.json', JSON.stringify(load(`params: thread-10_1.5mm\n${piece('One', 3)}${piece('Two', 7)}make Motif 1: One.\nmake Motif 2: Two, joining side 4 to side 2 of Motif 1 at loops.\n`), null, 1) + '\n');

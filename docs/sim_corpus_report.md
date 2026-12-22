@@ -34,7 +34,7 @@ Timings are from the machine that generated the file and vary with load.
 | teaching-ruffle-shell-doily | 474 | ruffle | +145 % | cup | 0.66 | 0.33 | **no** | yes | 0 | **will not block flat** | 4 % | 103 % | 18 | 1.8 s / 0.3 s |
 | uk-terms-wheel-16 | 758 | flat | −1 % | flat | 0.19 | 0.11 | yes | yes | 0 | blocks flat | 2 % | 87 % | 16 | 0.4 s / 1.0 s |
 | vintage-beeton-antimacassar-circle-8 | 862 | flat | +117 % | ruffle | 0.10 | 0.29 | **no** | yes | 0 | blocks flat | 2 % | 74 % | 8 | 1.2 s / 0.4 s |
-| vintage-beeton-clover-border | 464 | n/a | +0 % | flat | 0.05 | 0.22 | **no** | yes | 0 | blocks flat | 1 % | 105 % | 26 | 1.1 s / 0.4 s |
+| vintage-beeton-clover-border | 464 | n/a | +0 % | flat | 0.05 | 0.22 | **no** | yes | 0 | blocks flat | 1 % | 102 % | 19 | 2.2 s / 0.8 s |
 | vintage-beeton-doyley-cone-star-7 | 428 | flat | +0 % | ruffle | 0.13 | 0.58 | **no** | yes | 0 | blocks flat | 1 % | 88 % | 14 | 1.8 s / 1.0 s |
 | vintage-beeton-doyley-fan-rosette-6 | 296 | flat (loose loops) | +72 % | flat | 0.19 | 0.20 | yes | yes | 0 | blocks flat | 0 % | 101 % | 6 | 0.2 s / 0.4 s |
 | vintage-beeton-doyley-flower-4 | 118 | flat | +0 % | ruffle | 0.03 | 0.56 | **no** | yes | 0 | blocks flat | 1 % | 61 % | 16 | 0.4 s / 0.1 s |
@@ -61,11 +61,11 @@ Timings are from the machine that generated the file and vary with load.
 | vintage-caulfeild-wool-aster-12 | 558 | cup (closed form) | −81 % | cup | 1.08 | 0.23 | yes | yes | 0 | blocks flat | 5 % | 85 % | 12 | 1.4 s / 0.3 s |
 | vintage-clark-button-5 | 85 | flat | +0 % | ruffle | 0.17 | 0.47 | **no** | yes | 0 | blocks flat | 0 % | 85 % | 5 | 0.1 s / 0.0 s |
 | vintage-clark-coaster-doily-11 | 671 | flat (loose loops) | +28 % | cup | 0.84 | 0.55 | **no** | yes | 0 | blocks flat | 0 % | 89 % | 22 | 1.7 s / 2.1 s |
-| vintage-clark-popcorn-belt | 449 | n/a | +0 % | flat | 0.00 | 0.00 | **no** | yes | 0 | blocks flat | 1 % | 101 % | 32 | 0.0 s / 0.0 s |
+| vintage-clark-popcorn-belt | 449 | n/a | +0 % | flat | 0.00 | 0.00 | **no** | yes | 0 | blocks flat | 1 % | 101 % | 27 | 0.1 s / 0.1 s |
 | vintage-coats-1920-medallion-9 | 1409 | flat (loose loops) | +69 % | ruffle | 0.14 | 0.43 | **no** | yes | 0 | blocks flat | 0 % | 98 % | 36 | 19.3 s / 10.8 s |
-| vintage-corticelli-1919-oval-cover | 2041 | flat | −2 % | flat | 0.00 | 0.00 | yes | yes | 0 | blocks flat | 3 % | 102 % | 55 | 3.8 s / 1.0 s |
+| vintage-corticelli-1919-oval-cover | 2041 | flat | −2 % | flat | 0.00 | 0.00 | yes | yes | 0 | blocks flat | 3 % | 102 % | 24 | 6.9 s / 2.0 s |
 | vintage-corticelli-1919-wedge-wheel-8 | 1430 | ruffle | +37 % | cup | 1.51 | 0.39 | **no** | yes | 0 | blocks flat | 3 % | 73 % | 19 | 13.1 s / 7.7 s |
-| vintage-dillmont-cluster-stitch | 131 | n/a | +0 % | flat | 0.00 | 0.00 | **no** | yes | 0 | blocks flat | 1 % | 101 % | 12 | 0.0 s / 0.0 s |
+| vintage-dillmont-cluster-stitch | 131 | n/a | +0 % | flat | 0.00 | 0.00 | **no** | yes | 0 | blocks flat | 1 % | 101 % | 8 | 0.0 s / 0.0 s |
 | vintage-dillmont-coloured-star-6 | 472 | flat | −0 % | cup | 0.70 | 0.36 | **no** | yes | 0 | blocks flat | 2 % | 98 % | 8 | 0.2 s / 0.1 s |
 | vintage-dillmont-hexagon-6 | 350 | ruffle | +63 % | ruffle | 0.30 | 0.41 | yes | yes | 0 | **will not block flat** | 21 % | 120 % | 6 | 1.1 s / 0.7 s |
 | vintage-hnm-1915-pinwheel-centrepiece-8 | 8078 | flat | +22 % | ruffle | 0.22 | 0.29 | **no** | yes | 0 | blocks flat | 9 % | 86 % | 32 | 190.7 s / 48.2 s |
@@ -74,9 +74,9 @@ Timings are from the machine that generated the file and vary with load.
 | vintage-kerzman-leaf-rosette-8 | 1592 | flat (loose loops) | +24 % | ruffle | 0.36 | 0.48 | **no** | yes | 0 | blocks flat | 6 % | 103 % | 12 | 10.6 s / 6.1 s |
 | vintage-kerzman-ridged-square-4 | 1595 | flat | −5 % | flat | 0.04 | 0.14 | yes | yes | 0 | blocks flat | 0 % | 103 % | 12 | 13.1 s / 2.2 s |
 | vintage-kerzman-rosette-8 | 171 | flat (loose loops) | +12 % | ruffle | 0.30 | 0.44 | **no** | yes | 0 | blocks flat | 0 % | 89 % | 8 | 0.2 s / 0.2 s |
-| vintage-kerzman-scallop-edging | 130 | n/a | +0 % | cup | 0.47 | 0.20 | **no** | yes | 0 | blocks flat | 0 % | 85 % | 19 | 0.3 s / 0.0 s |
-| vintage-kerzman-shell-stitch | 167 | n/a | +0 % | ruffle | 0.03 | 0.28 | **no** | yes | 0 | blocks flat | 6 % | 98 % | 15 | 0.2 s / 0.0 s |
-| vintage-kirchmaier-filet-insertion | 238 | n/a | +0 % | flat | 0.00 | 0.00 | **no** | yes | 0 | blocks flat | 1 % | 101 % | 15 | 0.0 s / 0.0 s |
+| vintage-kerzman-scallop-edging | 130 | n/a | +0 % | cup | 0.47 | 0.20 | **no** | yes | 0 | blocks flat | 0 % | 85 % | 8 | 0.2 s / 0.1 s |
+| vintage-kerzman-shell-stitch | 167 | n/a | +0 % | ruffle | 0.03 | 0.28 | **no** | yes | 0 | blocks flat | 7 % | 98 % | 13 | 0.3 s / 0.0 s |
+| vintage-kirchmaier-filet-insertion | 238 | n/a | +0 % | flat | 0.00 | 0.00 | **no** | yes | 0 | blocks flat | 1 % | 101 % | 6 | 0.0 s / 0.1 s |
 | vintage-lady-linked-ring-25 | 151 | flat | +6 % | flat | 0.04 | 0.23 | yes | yes | 0 | blocks flat | 0 % | 102 % | 25 | 0.1 s / 0.0 s |
 | vintage-lady-star-5 | 503 | flat | +16 % | ruffle | 0.32 | 0.40 | **no** | yes | 0 | blocks flat | 0 % | 90 % | 5 | 2.2 s / 4.2 s |
 | vintage-lambert-star-bottom-7 | 1709 | flat | −6 % | cup | 0.58 | 0.29 | **no** | yes | 0 | firm pinning | 11 % | 103 % | 19 | 9.6 s / 0.8 s |

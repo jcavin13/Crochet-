@@ -7,7 +7,7 @@
  "Rg": 11.4965,
  "n_nodes": 196,
  "energy": 0.0025,
- "overall": "not flat",
+ "overall": "flat",
  "pieces": [
   {
    "name": "Motif 1",
@@ -46,11 +46,11 @@
    "a": 1,
    "b": 2,
    "seam": -1,
-   "verdict": "puckers",
+   "verdict": "flat",
    "gap": 0.0,
    "wave": 0.0,
-   "strain": 2.8611,
-   "mismatch": 0.4
+   "strain": 0.0295,
+   "mismatch": -0.001
   }
  ]
 }

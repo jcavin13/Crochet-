@@ -37,6 +37,12 @@ export interface YarnModel {
   legShare: Uint8Array;
   /** 0 both loops, 1 front loop, 2 back loop, 3 front post, 4 back post */
   loop: Uint8Array;
+  /** which side a bulge stands out on: 1 the side facing the worker, −1 the other */
+  face: Int8Array;
+  /** 1: a stitch that crosses over another one of its course (a cable), −1: the one beneath */
+  cross: Int8Array;
+  /** the stitch worked round this one's post, and which way: 1 from the front, −1 from the back, seen by its worker; 0 none */
+  held: Int32Array;
   /** legs drawn in one place (cluster, popcorn), loops (puff), chains (picot), turns (roll, Clones knot) */
   count: Uint8Array;
   /** a chain that stands on its own as part of a turning chain */
@@ -103,6 +109,30 @@ export function buildYarnModel(net: Network): YarnModel {
     if (l) l.push(q); else uses.set(p, [q]);
   });
   for (const l of uses.values()) l.forEach((q, k) => { legSlot[q] = (k + 0.5) / l.length - 0.5; legShare[q] = Math.min(255, l.length); });
+  // where a stitch stands along its course by the place it is worked into, against where its top stands
+  const cross = new Int8Array(n), held = new Int32Array(n).fill(-1);
+  const isPost = (i: number) => loop[i] >= 3 && net.anchors[i].length === 1 && net.anchors[i][0] < n;
+  for (let i = 0; i < n; i++) {
+    if (!isPost(i)) continue;
+    held[net.anchors[i][0]] = i;
+    for (let j = i + 1; j < Math.min(n, i + 9) && round[j] === round[i]; j++) {
+      if (!isPost(j)) continue;
+      const a = net.anchors[i][0], b = net.anchors[j][0], turned = g.rounds[round[i]]?.kind === 'row' || !!g.rounds[round[i]]?.turned;
+      // crossed when the later stitch goes back past the earlier one; it is made in front of it
+      if (round[a] === round[b] && Math.abs(a - b) < 12 && (turned ? b > a : b < a)) { cross[i] = -1; cross[j] = 1; }
+    }
+  }
+  // the side a bulge is pushed out to: a bobble pops away from the worker of a turned row, a
+  // popcorn is folded towards the worker; in unturned rounds both stand on the side worked on.
+  // All of them end up on one side of the piece, the one most of them take of themselves.
+  const face = new Int8Array(n).fill(1), side = new Int8Array(g.rounds.length).fill(1);
+  let turnedAny = false, vote = 0;
+  for (let k = 1; k < side.length; k++) { const t = g.rounds[k].kind === 'row' || !!g.rounds[k].turned; if (t) turnedAny = true; side[k] = (t ? -side[k - 1] : side[k - 1]) as 1 | -1; }
+  if (turnedAny) {
+    const bulge = (i: number) => kind[i] === DRAW.popcorn || kind[i] === DRAW.puff || kind[i] === DRAW.cluster;
+    for (let i = 0; i < n; i++) if (bulge(i)) vote += side[round[i]] * (kind[i] === DRAW.popcorn ? 1 : -1);
+    for (let i = 0; i < n; i++) face[i] = ((vote >= 0 ? 1 : -1) * side[round[i]]) as 1 | -1;
+  }
   const ring = new Uint8Array(P), ringPadded = new Uint8Array(P);
   for (const [p, s] of net.virtualSpace) { ring[p] = 1; if (g.spaces[s]?.padding) ringPadded[p] = 1; }
   for (let i = 0; i < n; i++) { const k = g.nodes[i].over; if (k) for (const p of net.anchors[i]) if (ring[p]) ringPadded[p] = k === 'ring' ? 2 : 1; }
@@ -119,13 +149,15 @@ export function buildYarnModel(net: Network): YarnModel {
     const rd = g.rounds[g.nodes[o.nodes[0]].round];
     o.closed = rd?.kind === 'round' && o.nodes.length > 5 && o.nodes.length > 0.6 * (rd.last - rd.first + 1);
   }
-  return { n, r, kind, prev, next, runsOn, round, wraps, width, height, legStart, legAt, legSlot, legShare, loop, count, tch, ring, ringPadded, nParticles: P, between, over };
+  return { n, r, kind, prev, next, runsOn, round, wraps, width, height, legStart, legAt, legSlot, legShare, loop, count, face, cross, held, tch, ring, ringPadded, nParticles: P, between, over };
 }
 
 export interface YarnFrames {
   model: YarnModel;
-  /** view-space particle positions (NaN: not made yet) */
+  /** view-space particle positions (NaN: not made yet); post stitches are lifted off the work a little */
   pos: Float32Array;
+  /** per node: which way its top loop is tipped by the stitch round its post, along N: −1, 0, 1 */
+  tip: Float32Array;
   /** per node: along the course, up the stitch, out of the right side; unit vectors, right-handed as N = U × C */
   C: Float32Array; U: Float32Array; N: Float32Array;
   /** per node: strand radius (thinner where the simulation packs the stitches closer than the yarn is thick) */
@@ -251,6 +283,19 @@ export function placeFrames(m: YarnModel, positions: ArrayLike<number>, R: numbe
     }
     U[o] = C[o + 1] * N[o + 2] - C[o + 2] * N[o + 1]; U[o + 1] = C[o + 2] * N[o] - C[o] * N[o + 2]; U[o + 2] = C[o] * N[o + 1] - C[o + 1] * N[o];
   }
+  // relief: a front post stitch stands proud of the work and a back post stitch lies behind it
+  // (their worker's front: worked on the back of the piece it is the other way round). The loop
+  // on top of a stitch held by its post is pushed to the other side, out of the way.
+  const lift = new Float32Array(n);
+  for (let i = 0; i < n; i++) if (ok[i]) {
+    if (m.loop[i] >= 3) lift[i] = m.loop[i] === 3 ? 1.25 * rad[i] : -1.25 * rad[i];
+  }
+  const tip = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const j = m.held[i], o = 3 * i;
+    if (j >= 0 && ok[i] && ok[j]) tip[i] = -(m.loop[j] === 3 ? 1 : -1) * Math.sign(N[o] * N[3 * j] + N[o + 1] * N[3 * j + 1] + N[o + 2] * N[3 * j + 2] || 1);
+    if (lift[i]) for (let k = 0; k < 3; k++) pos[o + k] += N[o + k] * lift[i];
+  }
   // magic rings: drawn up as far as the stitches in them allow
   const ringR = new Float32Array(P);
   for (let q = 0; q < m.legAt.length; q++) { const p = m.legAt[q]; if (m.ring[p]) ringR[p]++; }
@@ -265,5 +310,5 @@ export function placeFrames(m: YarnModel, positions: ArrayLike<number>, R: numbe
     const want = Math.max(1.5 * m.r, (ringR[p] * 2.7 * m.r) / (2 * Math.PI));
     ringR[p] = Number.isFinite(reach[p]) ? Math.max(0.8 * m.r, Math.min(m.ringPadded[p] ? reach[p] : Math.max(want, reach[p] > want * 1.4 ? reach[p] : 0), reach[p])) : want;
   }
-  return { model: m, pos, C, U, N, rad, gapPrev, gapNext, ok, ringR };
+  return { model: m, pos, tip, C, U, N, rad, gapPrev, gapNext, ok, ringR };
 }

@@ -653,7 +653,10 @@ pieces): gap = mean stretch of the join slip stitches beyond h_slst (seams: anch
 the base tie) / w̄; wave = RMS out-of-plane offset of the two edges about a parabola along each
 edge, in the plane of the two pieces, / w̄ (a long bow of the free hinge is not a pucker);
 strain = |strain of side a − strain of side b|, each side's corner-to-corner length (else its
-edge path) against its own layout — a join forces its two sides to one length, so a mismatch shows
+edge path: consecutive join points, which joined at loops lie a side apart, by their distance in the
+piece's own flat reference layout, a slip stitch made into the neighbour standing at the stitch before
+it; half the two stitch widths, used before 2026-12-22, only where that layout does not draw them)
+against its own layout — a join forces its two sides to one length, so a mismatch shows
 as the longer side gathered and the shorter stretched. Verdict: gapes when gap > 0.25, else puckers
 when wave > 0.4 or strain > 0.08, else flat (calibrated: matched joins ≤ 0.051 strain, ≤ 0.32 wave;
 a 12.8 % mismatch 0.12–0.16 strain). The border by the region report round the assembly; overall

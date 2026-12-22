@@ -97,3 +97,11 @@ The owner is not named here on purpose.
 - Load: keep to one heavy process at a time; the container restarts under load.
 - Model change: the owner is upgrading the lead model; commit trailers follow whatever attribution
   reminder the new session gives.
+
+## In flight, 2026-12-22 (later)
+- Live: yarn look (decision 105), Free view form start (decision 106).
+- Owner approved five physics fixes, spec and references included, merge when green: crossed legs in turned rows (E3), shape axis (E5), join reference distance (B2), boundary pins inside the fabric (B5), the yarn's step from a round's join to the next round (off-centre middles). Show the owner the list of changed blocking results and shape words before merging each part.
+- Owner approved more realistic bobbles and post stitches, merge when green; show the pictures first.
+- **Then three cycles, asked for by the owner:** audit the blocking of a large, varied set of lace pieces, note what goes wrong, fix it, merge when green, and start again on the merged code. Each cycle: a fresh sample (doilies, mandalas, snowflakes, motifs, filet, edgings, ovals, squares, leaves, pineapples, layered, joined projects, newly generated designs as well as library pieces), pictures looked at as well as numbers, the same measures each time so cycles compare, and a check that earlier fixes still hold.
+- Limits in the cycles: no change to the flatness rule, thresholds or yarn stiffness before swatch data (decision 64); no change to frozen presets or to how a pattern compiles. Findings that need one of these go on a list for the owner.
+

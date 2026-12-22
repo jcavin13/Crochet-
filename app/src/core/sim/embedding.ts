@@ -13,7 +13,7 @@
 import type { Graph, Space } from '../graph';
 import { analyzeFlatness, midRingCovers } from '../flatness';
 import { simConfig as defaultConfig, type SimConfig } from '../params';
-import { countsAsStitch, roundNodeIds, type Network } from './network';
+import { COURSE, WALE, countsAsStitch, roundNodeIds, type Network } from './network';
 import { applyRigid, fitRigid, placeRigid, type Rigid } from './project';
 import { roundLayers } from './layers';
 import { c2cPositions } from './c2c';
@@ -1189,7 +1189,55 @@ function median(xs: number[]): number {
   return m % 2 ? s[(m - 1) / 2] : 0.5 * (s[m / 2 - 1] + s[m / 2]);
 }
 
-/** Outermost node per angular sector (crolab.embedding.boundary_nodes). */
+/** Directions tried round a boundary candidate, and how many in a row (1° each) must be free of fabric for it to be on the edge. */
+const SEEN_DIRECTIONS = 360, SEEN_MIN = 30;
+
+/**
+ * The nodes that can be seen from outside the piece: some angle of at least SEEN_MIN degrees at the
+ * node is crossed by no course or wale of the layout, however far out (crolab.embedding.seen_from_outside).
+ * An edge stitch sees at least a notch's width (measured: 40° and more, a straight side 180°), a stitch
+ * with fabric all round it at most a row end's slit (almost always 0°).
+ */
+export function seenFromOutside(net: Network, P: ArrayLike<number>, nodes: number[]): number[] {
+  const n = net.nNodes, K = SEEN_DIRECTIONS;
+  const segs: number[] = [];
+  for (let s = 0; s < net.m; s++) {
+    const a = net.I[s], b = net.J[s];
+    if ((net.kind[s] === COURSE || net.kind[s] === WALE) && a < n && b < n && !Number.isNaN(P[2 * a]) && !Number.isNaN(P[2 * b])) segs.push(a, b);
+  }
+  const th = new Float64Array(n), bin = new Int32Array(n), d = new Int32Array(K + 1);
+  return nodes.filter((p) => {
+    for (let i = 0; i < n; i++) {
+      const x = P[2 * i] - P[2 * p], y = P[2 * i + 1] - P[2 * p + 1];
+      if (Number.isNaN(x) || x * x + y * y < 1e-12) { bin[i] = -1; continue; }
+      th[i] = Math.atan2(y, x);
+      // the directions lie 0.37° off the whole degrees, away from the angles symmetric layouts repeat
+      bin[i] = Math.max(0, Math.ceil(((th[i] + Math.PI) / TAU) * K - 0.37));
+    }
+    d.fill(0);
+    for (let q = 0; q < segs.length; q += 2) {
+      let u = bin[segs[q]], v = bin[segs[q + 1]];
+      if (u < 0 || v < 0 || u === v) continue;
+      if (u > v) { const t = u; u = v; v = t; }
+      // a segment through the node itself hides neither side
+      const w = Math.abs(th[segs[q]] - th[segs[q + 1]]);
+      if (Math.abs(w - Math.PI) < 1e-6) continue;
+      if (w < Math.PI) { d[u]++; d[v]--; } else { d[0]++; d[u]--; d[v]++; d[K]--; }
+    }
+    let c = 0, run = 0, best = 0, lead = -1;
+    for (let k = 0; k < K; k++) {
+      c += d[k];
+      if (c === 0) { run++; best = Math.max(best, run); } else { if (lead < 0) lead = k; run = 0; }
+    }
+    return lead < 0 || Math.max(best, run + lead) >= SEEN_MIN;
+  });
+}
+
+/**
+ * The edge: the outermost node per angular sector, without those that have fabric all round them
+ * (`seenFromOutside`): on the far side of a long piece a sector can be narrower than a stitch, miss the
+ * edge and find an inner one (crolab.embedding.boundary_nodes).
+ */
 export function boundaryNodes(net: Network, emb: Embedding, maxBins = 1440): number[] {
   const P = emb.P, n = net.nNodes;
   const [cx, cy] = emb.centre;
@@ -1211,7 +1259,7 @@ export function boundaryNodes(net: Network, emb: Embedding, maxBins = 1440): num
     const cur = best.get(b);
     if (!cur || r > cur[0]) best.set(b, [r, i]);
   }
-  return [...best.keys()].sort((a, b) => a - b).map((b) => best.get(b)![1]);
+  return seenFromOutside(net, P, [...best.keys()].sort((a, b) => a - b).map((b) => best.get(b)![1]));
 }
 
 /**

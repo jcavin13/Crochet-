@@ -1,0 +1,50 @@
+project border | as written | Rnd 1: stitches at rest 1.14 x their height on average, longest 1.65 x | project border by count rule: {"piece":4,"runs":[{"side":"run 1 (between corners 1 and 2)","placed":25,"lengthMm":159.78647985708992,"coverMm":162.5,"off":0.41746463737078227,"class":"ok","rule":"the border's first round","message":"run 1 (between corners 1 and 2): the border's first round gives 25 sts over 16.0 cm — fits."},{"side":"run 2 (between corners 2
+project border | x2 (2 sc in each) | Rnd 1: stitches at rest 1.15 x their height on average, longest 1.76 x | project border by count rule: {"piece":4,"runs":[{"side":"run 1 (between corners 1 and 2)","placed":50,"lengthMm":159.78647985708992,"coverMm":325,"off":25.41746463737078,"class":"wavy","rule":"the border's first round","message":"run 1 (between corners 1 and 2): the border's first round gives 50 sts over 16.0 cm — about 25 too many, the edge will wave."},{"
+project border | x4 (2 sc in each, twice) | Rnd 1: stitches at rest 1.15 x their height on average, longest 1.76 x | project border by count rule: {"piece":4,"runs":[{"side":"run 1 (between corners 1 and 2)","placed":50,"lengthMm":159.78647985708992,"coverMm":325,"off":25.41746463737078,"class":"wavy","rule":"the border's first round","message":"run 1 (between corners 1 and 2): the border's first round gives 50 sts over 16.0 cm — about 25 too many, the edge will wave."},{"
+project border x0.5 (every other) compile: [{"severity":"error","code":"E_SYNTAX","message":"expected \",\" before
+project motifs | as written | Rnd 3: stitches at rest 1.10 x their height on average, longest 1.23 x
+project motifs | last rnd groups 6 dc | Rnd 3: stitches at rest 1.14 x their height on average, longest 1.41 x
+project motifs | last rnd groups 12 dc | Rnd 3: stitches at rest 1.87 x their height on average, longest 3.25 x
+project motifs | last rnd groups 1 dc | Rnd 2: stitches at rest 1.09 x their height on average, longest 1.23 x
+rows | as written | Row 11: stitches at rest 1.00 x their height on average, longest 1.00 x
+rows | x2 from Row 7 | Row 7: stitches at rest 5.44 x their height on average, longest 10.57 x
+rows | x3 from Row 7 | Row 7: stitches at rest 10.64 x their height on average, longest 21.08 x
+rows | x2 last row only | Row 7: stitches at rest 5.44 x their height on average, longest 10.57 x
+rows | x0.5 from Row 7 | Row 7: stitches at rest 2.92 x their height on average, longest 5.36 x
+edging | as written | Rnd 1: stitches at rest 1.39 x their height on average, longest 2.14 x
+edging | x2 | Rnd 1: stitches at rest 1.42 x their height on average, longest 2.32 x
+edging | x3 | Rnd 1: stitches at rest 1.42 x their height on average, longest 2.39 x
+edging | sides 1 per row | Rnd 1: stitches at rest 1.26 x their height on average, longest 1.82 x
+edging | plain corners, 4 rnds | Rnd 1: stitches at rest 1.40 x their height on average, longest 2.14 x
+oval | as written | Rnd 1: stitches at rest 1.03 x their height on average, longest 1.10 x
+oval | x2 last round | Rnd 7: stitches at rest 1.11 x their height on average, longest 1.39 x
+oval | x2 then 3 plain | Rnd 7: stitches at rest 1.11 x their height on average, longest 1.39 x
+oval | x3 last round | Rnd 7: stitches at rest 1.11 x their height on average, longest 1.45 x
+oval | no increases from Rnd 3 | Rnd 3: stitches at rest 1.17 x their height on average, longest 1.43 x
+polygon | 2+2 per corner | Rnd 1: stitches at rest 1.18 x their height on average, longest 1.22 x
+polygon | 3+3 | Rnd 1: stitches at rest 1.18 x their height on average, longest 1.22 x
+polygon | 4+4 | Rnd 1: stitches at rest 1.18 x their height on average, longest 1.22 x
+polygon | 6+6 | Rnd 1: stitches at rest 1.18 x their height on average, longest 1.22 x
+polygon | 1+1 | Rnd 1: stitches at rest 1.18 x their height on average, longest 1.22 x
+leaves | as written | Rnd 1: stitches at rest 1.05 x their height on average, longest 1.05 x
+leaves | frame ch 40 | Rnd 1: stitches at rest 1.05 x their height on average, longest 1.05 x
+leaves | frame ch 5 | Rnd 1: stitches at rest 1.05 x their height on average, longest 1.05 x
+leaves | frame + 15 sc per loop | Rnd 1: stitches at rest 1.05 x their height on average, longest 1.05 x
+leaves | frame + 45 sc per loop | Rnd 1: stitches at rest 1.05 x their height on average, longest 1.05 x
+leaves | frame + 4 sc per loop | Rnd 1: stitches at rest 1.05 x their height on average, longest 1.05 x
+layered | as written | Rnd 3: stitches at rest 2.00 x their height on average, longest 2.00 x
+layered | last tier 15 dc petals | Rnd 3: stitches at rest 2.00 x their height on average, longest 2.00 x
+layered | last tier 30 dc petals | Rnd 3: stitches at rest 2.00 x their height on average, longest 2.00 x
+layered | behind loops ch 2 | Rnd 3: stitches at rest 2.00 x their height on average, longest 2.00 x
+mid-round rings | 6 rings | Rnd 2: stitches at rest 1.02 x their height on average, longest 1.02 x
+mid-round rings | 12 rings | Rnd 2: stitches at rest 1.02 x their height on average, longest 1.02 x
+mid-round rings | 24 rings | Rnd 2: stitches at rest 1.02 x their height on average, longest 1.02 x
+mid-round rings | joined ch 9 | Rnd 1: stitches at rest 1.05 x their height on average, longest 1.05 x
+mid-round rings | joined ch 2 | Rnd 1: stitches at rest 1.05 x their height on average, longest 1.05 x
+mid-round rings | joined ch 30 | Rnd 1: stitches at rest 1.05 x their height on average, longest 1.05 x
+short rows | 1 wedge | Row 4: stitches at rest 1.00 x their height on average, longest 1.00 x
+short rows | 1 wedge, x3 last row | Row 7: stitches at rest 6.48 x their height on average, longest 12.67 x
+short rows | 1 wedge, x0.5 last rows | Row 7: stitches at rest 1.98 x their height on average, longest 3.31 x
+snowflake frame | ch 15 | Rnd 2: stitches at rest 1.04 x their height on average, longest 1.37 x
+snowflake frame | ch 40 | Rnd 2: stitches at rest 1.04 x their height on average, longest 1.37 x
+snowflake frame | ch 4 | Rnd 2: stitches at rest 1.04 x their height on average, longest 1.37 x

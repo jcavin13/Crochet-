@@ -2,6 +2,7 @@
 project reference, the shape report, and the lab records (`spec/fixtures/extra/projects/`)."""
 import json
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -11,6 +12,7 @@ from crolab import graph as G
 from crolab.export_network import project_sources
 from crolab.fixtures import BODY_CURL_KNIFE_EDGE, PROJECTS_KNOWN, project_diff, project_record
 from crolab.network import BEND_COURSE, COURSE, WALE, build_network
+from crolab.sim import simulate
 
 PROJECTS = dict(project_sources())
 
@@ -141,3 +143,24 @@ def test_project_lab_record(name):
             assert all(c["class"] == "flat" for c in rec["regions"]["corners"]), rec["regions"]["corners"]
         else:
             assert rec["overall"] == "flat"
+
+
+def test_join_at_loops_is_measured_by_the_flat_layout():
+    """Audit P2 (2026-12-22), B2: two motifs joined at their corner loops touch at points a side apart.
+    The reference distance is the one in the piece's own flat layout, not half the two stitches'
+    widths: equal sides lie flat, a side of 7 dc joined to one of 3 dc still puckers."""
+    from crolab.regions import _ref_path, join_report
+
+    def joins(path):
+        pat = G.load(path)
+        res = simulate(pat)
+        net = res.network
+        return [(J, join_report(net, res.positions, J), net) for J in net.project.joins]
+    J, r, net = joins(PROJECTS["project_picot_squares"])[1]
+    assert len(J.edge_a) == len(J.edge_b) == 2
+    assert _ref_path(net, J.edge_a) == pytest.approx(15.58, abs=0.02)
+    assert _ref_path(net, J.edge_b) == pytest.approx(15.59, abs=0.02)
+    assert r["verdict"] == "flat" and r["strain"] < 0.05
+    [(J, r, net)] = joins(Path(__file__).parent / "data" / "join_loops_3_7.graph.json")
+    assert _ref_path(net, J.edge_b) > 1.5 * _ref_path(net, J.edge_a)
+    assert r["verdict"] == "puckers" and r["mismatch"] < -0.3

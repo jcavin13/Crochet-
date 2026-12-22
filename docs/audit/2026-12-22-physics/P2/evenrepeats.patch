@@ -1,0 +1,205 @@
+diff --git a/app/src/core/sim/blockflat.ts b/app/src/core/sim/blockflat.ts
+index 2462b38..431bdb7 100644
+--- a/app/src/core/sim/blockflat.ts
++++ b/app/src/core/sim/blockflat.ts
+@@ -11,6 +11,7 @@
+ import { simConfig as defaultConfig, type SimConfig } from '../params';
+ import { Lbfgs, type LbfgsStatus, now as clock, springEnergy2, type SpringSet } from './lbfgs';
+ import { COURSE, FAN_ON_LOOP, WALE, countsAsStitch, type Network } from './network';
++import { evenRepeats } from './evenrepeats';
+ import { onArm } from './spine';
+ import { analyzeFlatness, midRingCovers } from '../flatness';
+ import { blockingConfig, pinRound, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
+@@ -111,6 +112,8 @@ export interface FlatBlockResult {
+   rounds: RoundStrain[];
+   /** [3 nParticles] blocked positions (z = 0; NaN: not made) */
+   positions: Float64Array;
++  /** (P2 prototype, B9) what the view draws when every repeat can be drawn alike; null: the positions */
++  drawn: Float64Array | null;
+   /** pins at the shown size: node and target (x, y) */
+   pins: { node: number; x: number; y: number }[];
+   pinMode: PinMode;
+@@ -811,6 +814,9 @@ function worst(rs: Map<number, { course: number | null; bars: number | null }>,
+   return [w, wr];
+ }
+ 
++/** (P2 prototype) by how much an evened drawing may read fuller or tighter than the solve */
++const EVEN_TOL = 0.03;
++
+ export interface FlatBlockOptions {
+   uptoRound?: number;
+   mode?: PinMode;
+@@ -1308,7 +1314,25 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
+     const positions = new Float64Array(3 * N).fill(NaN);
+     for (let p = 0; p < N; p++) if (inc[p]) { positions[3 * p] = shown.Y[2 * p]; positions[3 * p + 1] = shown.Y[2 * p + 1]; positions[3 * p + 2] = 0; }
+     const s = b ? b.s : shown.s;
++    // (P2 prototype, B9) drawing only: every repeat alike. Kept only where the verdict is that the piece
++    // blocks, and the even state reads no worse (fullness, stretch, crossings) than the solved one:
++    // (one crossing more is allowed, at the join; a fold copied into every repeat adds one per repeat):
++    // a fold copied into every repeat, or a tangle combed out, would hide what the solve found.
++    let drawn: Float64Array | null = null;
++    if (b && (verdict === 'blocks flat' || verdict === 'firm pinning') && shown.converged) {
++      sNow = shown.s;
++      const extra = (Y: Float64Array, G: Float64Array) => { let E = 0; if (order.a.length) E += orderEnergy(order, Y, G, sNow, 2); if (contact.a.length) E += barEnergy(contact, Y, G, 2); if (rings.a.length) E += ringEnergy(rings, Y, G, 2); return E; };
++      const r = evenRepeats(net, emb, springs, shown.Y, inc, Uint8Array.from(pinned), pins.repeats, extra, bc.gtol);
++      if (r) {
++        const rs = roundStrains(net, r.Y, inc, 2, bars), sum = (m: Map<number, [number, number]>) => { let n = 0; for (const [q, v] of m) if (!skip.has(q)) n += v[0]; return n; };
++        if (worst(rs, skip, -1, loopsR)[0] <= shown.compression[0] + EVEN_TOL && worst(rs, skip, 1)[0] <= shown.stretch[0] + EVEN_TOL && sum(courseCrossings(net, r.Y, inc, 2, bars)) <= sum(cross) + 1) {
++          drawn = new Float64Array(3 * N).fill(NaN);
++          for (let p = 0; p < N; p++) if (inc[p]) { drawn[3 * p] = r.Y[2 * p]; drawn[3 * p + 1] = r.Y[2 * p + 1]; drawn[3 * p + 2] = 0; }
++        }
++      }
++    }
+     return {
++      drawn,
+       verdict, reason, message, s: b ? b.s : null, shownS: shown.s, needed, neededRound: needRound,
+       natural: natural!.s, naturalBound: natural!.s <= sLo ? 'min' : !taut(natural!) ? 'ref' : null,
+       stretch: shown.stretch[0], stretchRound: shown.stretch[1], compression: shown.compression[0], compressionRound: shown.compression[1],
+diff --git a/app/src/core/sim/evenrepeats.ts b/app/src/core/sim/evenrepeats.ts
+new file mode 100644
+index 0000000..1a35adc
+--- /dev/null
++++ b/app/src/core/sim/evenrepeats.ts
+@@ -0,0 +1,105 @@
++/**
++ * (P2 prototype, drawing only) A blocked round piece drawn with every repeat alike.
++ *
++ * The solve's own minimum is uneven for two reasons: the start chain and join of each round pull at one
++ * place only, and a centre that is too full or too loose folds or twists one way. A blocker evens the
++ * repeats out by hand. Here the state is solved once more at the shown size, from the mean of its
++ * repeats, on the network with every repeat given the springs most of them have; the stitches that
++ * exist at the join only are then settled among the others with their own springs. Pins do not move and
++ * the verdict is not read from this state.
++ */
++import { Lbfgs, springEnergy2, type SpringSet } from './lbfgs';
++import { countsAsStitch, type Network } from './network';
++import type { Embedding } from './embedding';
++
++const TAU = 2 * Math.PI;
++export interface Turns { n: number; maps: Int32Array[]; match: number }
++
++/** The largest n (dividing the pins' repeats) for which the flat layout turned by 1/n lies on itself, and each node's partners. */
++export function findTurns(net: Network, emb: Embedding, repeats: number): Turns | null {
++  if (emb.kind !== 'circle' || repeats < 2 || net.graph.pieces?.length) return null;
++  const P = emb.P, [cx, cy] = emb.centre, g = net.graph;
++  const byRound = g.rounds.map((R) => { const v: number[] = []; for (let i = Math.max(0, R.first); i <= R.last; i++) if (!Number.isNaN(P[2 * i])) v.push(i); return v.map((i) => ({ i, r: Math.hypot(P[2 * i] - cx, P[2 * i + 1] - cy), st: countsAsStitch(g.nodes[i]) })).sort((a, b) => a.r - b.r); });
++  const map = (a: number) => {
++    const c = Math.cos(a), s = Math.sin(a), m = new Int32Array(net.nNodes).fill(-1);
++    let hit = 0, all = 0;
++    for (const v of byRound) for (const { i, r, st } of v) {
++      const x = P[2 * i] - cx, y = P[2 * i + 1] - cy, X = c * x - s * y + cx, Y = s * x + c * y + cy, tol = 0.3 * net.width[i];
++      let lo = 0, hi = v.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (v[mid].r < r - tol) lo = mid + 1; else hi = mid; }
++      let b = -1, bd = Infinity;
++      for (; lo < v.length && v[lo].r <= r + tol; lo++) { const o = v[lo]; if (o.st !== st) continue; const d = Math.hypot(P[2 * o.i] - X, P[2 * o.i + 1] - Y); if (d < bd) { bd = d; b = o.i; } }
++      if (st) all++;
++      if (b >= 0 && bd < 0.3 * Math.min(net.width[i], net.width[b])) { m[i] = b; if (st) hit++; }
++    }
++    return { m, match: hit / Math.max(1, all) };
++  };
++  for (let n = 2 * repeats; n >= 2; n--) {
++    if ((2 * repeats) % n) continue;
++    const one = map(TAU / n);
++    if (one.match < 0.85) continue;
++    const maps = [one.m]; for (let t = 2; t < n; t++) maps.push(map((TAU * t) / n).m);
++    return { n, maps, match: one.match };
++  }
++  return null;
++}
++
++/** Each particle at the mean of its partners turned back (those with a partner in at least half the turns); `held`: which. */
++function average(T: Turns, im: (p: number, t: number) => number, N: number, inc: Uint8Array, Y: Float64Array, c: [number, number]) {
++  const O = Float64Array.from(Y), held = new Uint8Array(N);
++  for (let i = 0; i < N; i++) {
++    if (!inc[i]) continue;
++    let x = Y[2 * i] - c[0], y = Y[2 * i + 1] - c[1], k = 1;
++    for (let t = 1; t < T.n; t++) { const j = im(i, t); if (j < 0) continue; const a = (-TAU * t) / T.n, u = Y[2 * j] - c[0], v = Y[2 * j + 1] - c[1]; x += Math.cos(a) * u - Math.sin(a) * v; y += Math.sin(a) * u + Math.cos(a) * v; k++; }
++    if (2 * k >= T.n) { O[2 * i] = c[0] + x / k; O[2 * i + 1] = c[1] + y / k; held[i] = 1; }
++  }
++  return { O, held };
++}
++
++export type Extra = (Y: Float64Array, G: Float64Array) => number;
++/** `extra`: the contact energies of the solve (they are the same in every repeat but at the join). */
++export function evenRepeats(net: Network, emb: Embedding, S: SpringSet, Y: Float64Array, inc: Uint8Array, pinned: Uint8Array, repeats: number, extra: Extra, gtol: number): { Y: Float64Array; n: number; iters: number } | null {
++  const T = findTurns(net, emb, repeats);
++  if (!T) return null;
++  const N = net.nParticles, c = emb.centre as [number, number];
++  // particles that are not nodes (space and ring centres): the partner is the one tied to the partners
++  const near = new Map<number, number[]>();
++  for (let q = 0; q < S.m; q++) for (const [a, b] of [[S.I[q], S.J[q]], [S.J[q], S.I[q]]]) if (a >= net.nNodes && b < net.nNodes) (near.get(a) ?? near.set(a, []).get(a)!).push(b);
++  const memo = new Map<number, number>();
++  const im = (p: number, t: number): number => {
++    if (t === 0) return p; if (p < net.nNodes) return T.maps[t - 1][p];
++    const k = p * T.n + t, m = memo.get(k); if (m !== undefined) return m;
++    const want = new Set((near.get(p) ?? []).map((i) => T.maps[t - 1][i]).filter((x) => x >= 0));
++    let b = -1, bs = 0; for (const [o, v] of near) { let h = 0; for (const x of v) if (want.has(x)) h++; if (h > bs) { bs = h; b = o; } }
++    if (2 * bs < want.size) b = -1; memo.set(k, b); return b;
++  };
++  // every repeat given the springs that at least half of them have
++  const key = (a: number, b: number) => (a < b ? a * N + b : b * N + a), at = new Map<number, number>();
++  for (let q = 0; q < S.m; q++) at.set(key(S.I[q], S.J[q]), q);
++  const I: number[] = [], J: number[] = [], L: number[] = [], kL: number[] = [], sl: number[] = [], seen = new Set<number>();
++  for (let q = 0; q < S.m; q++) {
++    if (seen.has(key(S.I[q], S.J[q]))) continue;
++    const pairs: [number, number][] = [], has: number[] = [];
++    for (let t = 0; t < T.n; t++) { const a = im(S.I[q], t), b = im(S.J[q], t); if (a < 0 || b < 0 || a === b) continue; pairs.push([a, b]); const h = at.get(key(a, b)); if (h !== undefined) has.push(h); }
++    if (2 * has.length < T.n) continue;
++    const mid = (A: ArrayLike<number>) => { const v = has.map((h) => A[h]).sort((x, y) => x - y); return v[v.length >> 1]; };
++    const l = mid(S.L), k = mid(S.kL), s = mid(S.slack);
++    for (const [a, b] of pairs) if (!seen.has(key(a, b))) { seen.add(key(a, b)); I.push(a); J.push(b); L.push(l); kL.push(k); sl.push(s); }
++  }
++  const E: SpringSet = { n: N, m: I.length, I: Int32Array.from(I), J: Int32Array.from(J), L: Float64Array.from(L), kL: Float64Array.from(kL), slack: Uint8Array.from(sl) };
++  const solve = (set: SpringSet, from: Float64Array, move: (p: number) => boolean, tol: number, ex: Extra | null, even: boolean) => {
++    const F: number[] = []; for (let p = 0; p < N; p++) if (inc[p] && !pinned[p] && move(p)) F.push(p);
++    const Z = Float64Array.from(from), G = new Float64Array(2 * N), x0 = new Float64Array(2 * F.length); F.forEach((p, q) => { x0[2 * q] = Z[2 * p]; x0[2 * q + 1] = Z[2 * p + 1]; });
++    const put = (x: Float64Array) => F.forEach((p, q) => { Z[2 * p] = x[2 * q]; Z[2 * p + 1] = x[2 * q + 1]; });
++    const o = new Lbfgs((x, g) => {
++      put(x); let e = springEnergy2(set, Z, G); if (ex) e += ex(Z, G);
++      F.forEach((p, q) => { g[2 * q] = G[2 * p]; g[2 * q + 1] = G[2 * p + 1]; }); return e;
++    }, x0, { gtol: tol, maxIter: even ? 3000 : 1500, strict: true }); o.run();
++    put(o.x); return { Z, iters: o.iter };
++  };
++  const start = average(T, im, N, inc, Y, c);
++  // twice: rounding and the contacts at the join let the repeats drift apart again; the mean brings them back
++  let Z = start.O, iters = 0;
++  for (let k = 0; k < 2; k++) { const r = solve(E, Z, (p) => !!start.held[p], gtol * 10, extra, true); iters += r.iters; Z = average(T, im, N, inc, r.Z, c).O; }
++  const seam = solve(S, Z, (p) => !start.held[p], gtol * 10, null, false);
++  return { Y: seam.Z, n: T.n, iters: iters + seam.iters };
++}
+diff --git a/app/src/core/sim/sim.ts b/app/src/core/sim/sim.ts
+index e33bf42..165ef60 100644
+--- a/app/src/core/sim/sim.ts
++++ b/app/src/core/sim/sim.ts
+@@ -271,9 +271,10 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
+     return gr.snapshots[r] ?? null;
+   }
+ 
+-  function show(X: Float64Array) {
++  /** `drawn`: what the view draws, when it differs from the state the strains are read from. */
++  function show(X: Float64Array, drawn: Float64Array | null = null) {
+     shown = X;
+-    for (let q = 0; q < positions.length; q++) positions[q] = X[q];
++    for (let q = 0; q < positions.length; q++) positions[q] = (drawn ?? X)[q];
+   }
+ 
+   /** the solver behind the state being shown: the legacy blocked states always start from today's growth */
+@@ -287,7 +288,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
+     // blocked from the reference embedding (physics.md §7): no growth needed
+     if (blocked && useRef && !(opts.pins?.length && target === nRounds - 1)) {
+       const hit = flatCache.get(target);
+-      if (hit) { show(hit.positions); lastEnergy = 0; return res(true, 'ready'); }
++      if (hit) { show(hit.positions, hit.drawn); lastEnergy = 0; return res(true, 'ready'); }
+       if (!flatJob || flatJob.round !== target) {
+         dropFlatJob();
+         try {
+@@ -305,7 +306,9 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
+       const st = flatJob.job.run(deadline);
+       show(flatJob.job.positions());
+       if (st === 'running') return { ...res(false, 'blocking'), progress: flatJob.job.progress() };
+-      flatCache.set(target, flatJob.job.result()!);
++      const fin = flatJob.job.result()!;
++      flatCache.set(target, fin);
++      show(fin.positions, fin.drawn);
+       dropFlatJob();
+       return res(true, 'ready');
+     }

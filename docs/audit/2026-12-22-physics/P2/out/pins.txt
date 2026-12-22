@@ -1,0 +1,79 @@
+ERR project border: x0.5 (every other) compile: [{"severity":"error","code":"E_SYNTAX","message":"expected \",\" before
+case project motifs: last rnd groups 1 dc: 7 of 45 pins inside; project, 1.0 : 1; Rnd 2 st 51, Rnd 2 st 144, Rnd 2 st 154, Rnd 2 st 165, Rnd 2 st 267, Rnd 2 st 381, Rnd 2 st 66
+case rows: x2 from Row 7: 7 of 26 pins inside; outline, 3.2 : 1; Row 10 st 290, Row 2 st 52, Row 11 st 327, Row 11 st 328, Row 11 st 329, Row 7 st 174, Row 1 st 32
+case rows: x3 from Row 7: 9 of 42 pins inside; outline, 4.8 : 1; Row 9 st 298, Row 4 st 93, Row 7 st 168, Row 10 st 361, Row 12 st 484, Row 10 st 360, Row 11 st 422, Row 11 st 423
+case rows: x2 last row only: 6 of 21 pins inside; outline, 5.9 : 1; Row 5 st 114, Row 2 st 52, Row 1 st 27, Row 6 st 135, Row 6 st 133, Row 2 st 51
+case rows: x0.5 from Row 7: 4 of 14 pins inside; outline, 1.5 : 1; Row 1 st 30, Row 7 st 148, Row 6 st 132, Row 1 st 32
+case edging: sides 1 per row: 3 of 18 pins inside; outline, 1.3 : 1; Row 2 st 67, Row 4 st 113, Row 6 st 159
+case edging: plain corners, 4 rnds: 1 of 26 pins inside; outline, 1.3 : 1; Rnd 1 st 265
+case oval: as written: 2 of 19 pins inside; outline, 2.4 : 1; Rnd 2 st 68, Rnd 4 st 196
+case oval: no increases from Rnd 3: 11 of 37 pins inside; outline, 1.8 : 1; Rnd 8 st 340, Rnd 5 st 204, Rnd 1 st 27, Rnd 9 st 380, Rnd 1 st 55, Rnd 7 st 323, Rnd 7 st 317, Rnd 1 st 47
+case polygon: 1+1: 7 of 26 pins inside; outline, 1.0 : 1; Rnd 5 st 181, Rnd 4 st 97, Rnd 5 st 157, Rnd 5 st 167, Rnd 5 st 185, Rnd 5 st 193, Rnd 5 st 152
+case short rows: 1 wedge: 1 of 8 pins inside; outline, 1.9 : 1; Row 1 st 18
+case short rows: 1 wedge, x3 last row: 8 of 21 pins inside; outline, 5.3 : 1; Row 4 st 42, Row 3 st 36, Row 4 st 46, Row 4 st 43, Row 6 st 69, Row 6 st 68, Row 4 st 40, Row 1 st 23
+preset blanket~c2c-square: 15 of 91 pins inside; outline, 1.6 : 1; Rnd 1 st 3898, Rnd 1 st 3903, Rnd 3 st 4433, Rnd 3 st 4435, Row 13 st 660, Rnd 3 st 4515, Row 35 st 3397, Row 36 st 3407
+preset blanket~c2c-stripes: 16 of 113 pins inside; outline, 1.6 : 1; Row 14 st 759, Row 13 st 583, Row 1 st 5, Row 2 st 21, Row 31 st 3068, Row 34 st 3331, Row 35 st 3542, Row 35 st 3536
+preset doily~oval-mat-sc: 2 of 8 pins inside; outline, 2.2 : 1; Rnd 6 st 325, Rnd 6 st 291
+preset doily~oval-runner: 1 of 14 pins inside; outline, 2.3 : 1; Rnd 5 st 415
+preset edging~arch-insertion: 3 of 12 pins inside; outline, 5.1 : 1; Row 2 st 84, Row 3 st 119, Row 3 st 135
+preset edging~clover-rings: 9 of 24 pins inside; outline, 3.8 : 1; Row 2 st 105, Row 2 st 125, Row 4 st 250, Row 4 st 179, Row 4 st 207, Row 4 st 235, Row 4 st 263, Row 4 st 291
+preset edging~cluster-scallop: 2 of 22 pins inside; outline, 6.3 : 1; Row 2 st 124, Row 3 st 175
+preset edging~corded-shell: 3 of 14 pins inside; outline, 8.8 : 1; Row 1 st 75, Row 2 st 123, Row 1 st 94
+preset edging~crosswise-fan: 5 of 17 pins inside; outline, 3.9 : 1; Row 11 st 131, Row 12 st 139, Row 9 st 101, Row 12 st 136, Row 10 st 112
+preset edging~crosswise-frame: 2 of 36 pins inside; outline, 1.1 : 1; Row 59 st 718, Row 63 st 775
+preset edging~crosswise-insertion: 3 of 15 pins inside; outline, 4.3 : 1; Row 11 st 123, Row 10 st 109, Row 12 st 129
+preset edging~crosswise-picot-mesh: 2 of 20 pins inside; outline, 3.3 : 1; Row 11 st 166, Row 10 st 144
+preset edging~fan-arches: 3 of 20 pins inside; outline, 6.0 : 1; Row 2 st 105, Row 2 st 117, Row 2 st 87
+preset edging~filet-checks: 1 of 20 pins inside; outline, 4.2 : 1; Row 5 st 275
+preset edging~filet-diamond: 3 of 31 pins inside; outline, 4.5 : 1; Row 1 st 98, Row 6 st 413, Row 4 st 282
+preset edging~frame-fan-arches-2: 2 of 36 pins inside; outline, 1.0 : 1; Row 4 st 1159, Row 1 st 495
+preset edging~frame-fan-arches: 1 of 33 pins inside; outline, 1.0 : 1; Row 4 st 1427
+preset edging~frame-filet-2: 1 of 32 pins inside; outline, 1.4 : 1; Row 3 st 869
+preset edging~frame-scallop-2: 3 of 42 pins inside; outline, 1.3 : 1; Row 2 st 711, Row 1 st 488, Row 3 st 936
+preset edging~frame-scallop: 3 of 36 pins inside; outline, 1.3 : 1; Row 2 st 839, Row 1 st 334, Row 2 st 827
+preset edging~fringe: 2 of 23 pins inside; outline, 6.3 : 1; Row 2 st 126, Row 4 st 273
+preset edging~graduated-fans: 2 of 27 pins inside; outline, 12.0 : 1; Row 1 st 110, Row 3 st 259
+preset edging~knot-shell-v: 1 of 47 pins inside; outline, 24.3 : 1; Row 2 st 306
+preset edging~mesh-picot: 2 of 14 pins inside; outline, 8.6 : 1; Row 1 st 73, Row 3 st 184
+preset edging~picot-arch-lace: 4 of 13 pins inside; outline, 9.0 : 1; Row 1 st 63, Row 2 st 125, Row 2 st 104, Row 2 st 87
+preset edging~points: 3 of 21 pins inside; outline, 7.4 : 1; Row 1 st 77, Row 2 st 125, Row 3 st 173
+preset edging~popcorn-band: 3 of 16 pins inside; outline, 6.7 : 1; Row 1 st 75, Row 4 st 228, Row 4 st 223
+preset edging~puff-insertion: 3 of 17 pins inside; outline, 11.1 : 1; Row 2 st 124, Row 3 st 175, Row 4 st 222
+preset edging~ring-band: 2 of 18 pins inside; outline, 5.3 : 1; Row 2 st 145, Row 3 st 235
+preset edging~ring-trim: 14 of 29 pins inside; outline, 7.3 : 1; Row 1 st 81, Row 2 st 103, Row 3 st 230, Row 3 st 132, Row 3 st 153, Row 3 st 174, Row 3 st 195, Row 3 st 216
+preset edging~roll-fans: 2 of 31 pins inside; outline, 14.2 : 1; Row 1 st 147, Row 2 st 246
+preset edging~scallop: 2 of 19 pins inside; outline, 9.5 : 1; Row 1 st 73, Row 3 st 184
+preset edging~shell-v-insertion: 4 of 15 pins inside; outline, 6.4 : 1; Row 1 st 77, Row 1 st 62, Row 2 st 125, Row 2 st 104
+preset edging~trefoil-mesh: 2 of 24 pins inside; outline, 6.4 : 1; Row 2 st 111, Row 4 st 202
+preset edging~v-insertion: 1 of 14 pins inside; outline, 2.9 : 1; Row 1 st 51
+preset edging~v-shell: 3 of 20 pins inside; outline, 6.3 : 1; Row 2 st 105, Row 2 st 125, Row 3 st 146
+preset motif~granny-triangle: 2 of 15 pins inside; outline, 1.2 : 1; Rnd 3 st 100, Rnd 3 st 84
+preset motif~scallop-square: 3 of 13 pins inside; outline, 1.0 : 1; Rnd 3 st 106, Rnd 3 st 120, Rnd 3 st 78
+preset motif~solid-triangle: 4 of 21 pins inside; outline, 1.2 : 1; Rnd 3 st 101, Rnd 4 st 130, Rnd 4 st 153, Rnd 4 st 126
+corpus vintage-beeton-clover-border: 2 of 26 pins inside; outline, 1.5 : 1; Row 4 st 190, Row 5 st 237
+corpus vintage-clark-popcorn-belt: 5 of 32 pins inside; outline, 2.1 : 1; Row 1 st 63, Row 1 st 61, Row 2 st 118, Row 8 st 348, Row 9 st 391
+corpus vintage-corticelli-1919-oval-cover: 20 of 55 pins inside; outline, 4.0 : 1; Rnd 4 st 904, Rnd 2 st 341, Rnd 6 st 1279, Rnd 5 st 1021, Rnd 6 st 1275, Rnd 6 st 1271, Rnd 6 st 1417, Rnd 7 st 1690
+corpus vintage-dillmont-cluster-stitch: 2 of 12 pins inside; outline, 4.6 : 1; Row 2 st 54, Row 3 st 76
+corpus vintage-kerzman-scallop-edging: 1 of 19 pins inside; outline, 1.6 : 1; Row 1 st 9
+corpus vintage-kerzman-shell-stitch: 3 of 15 pins inside; outline, 2.4 : 1; Row 2 st 52, Row 6 st 137, Row 2 st 51
+corpus vintage-kirchmaier-filet-insertion: 2 of 15 pins inside; outline, 2.0 : 1; Row 3 st 104, Row 6 st 197
+project project~circle-trio-coasters: 3 of 15 pins inside; project, 1.0 : 1; Rnd 5 st 185, Rnd 5 st 175, Rnd 5 st 75
+project project~solid-squares-whipstitched: 1 of 37 pins inside; project, 1.5 : 1; Rnd 1 st 545
+project project~vintage-priscilla-square-medallion-strip: 20 of 62 pins inside; project, 1.2 : 1; Rnd 4 st 440, Rnd 3 st 598, Rnd 3 st 613, Rnd 3 st 607, Rnd 4 st 706, Rnd 4 st 704, Rnd 4 st 707, Rnd 3 st 921
+project project~vintage-white-tidy-four-squares: 2 of 33 pins inside; project, 1.0 : 1; Rnd 8 st 3318, Rnd 9 st 4889
+fixture blanket_border: 2 of 17 pins inside; outline, 1.1 : 1; Rnd 3 st 234, Rnd 3 st 216
+fixture c2c_rect_6x3: 2 of 14 pins inside; outline, 2.0 : 1; Row 1 st 7, Row 2 st 22
+fixture edging_clover_rings: 13 of 38 pins inside; outline, 3.8 : 1; Row 2 st 105, Row 2 st 125, Row 4 st 250, Row 4 st 179, Row 4 st 207, Row 4 st 235, Row 4 st 263, Row 4 st 291
+fixture edging_crosswise_fan: 6 of 30 pins inside; outline, 3.9 : 1; Row 11 st 131, Row 12 st 139, Row 12 st 138, Row 11 st 135, Row 10 st 113, Row 10 st 112
+fixture edging_crosswise_fan2: 1 of 26 pins inside; outline, 2.5 : 1; Row 9 st 134
+fixture edging_crosswise_fan2_gen2: 5 of 26 pins inside; outline, 2.4 : 1; Row 3 st 28, Row 4 st 39, Row 8 st 89, Row 9 st 100, Row 13 st 152
+fixture edging_crosswise_frame: 3 of 38 pins inside; outline, 1.0 : 1; Row 2 st 17, Row 23 st 278, Row 34 st 409
+fixture edging_crosswise_picot_mesh: 7 of 42 pins inside; outline, 3.3 : 1; Row 9 st 128, Row 11 st 163, Row 14 st 202, Row 12 st 171, Row 11 st 166, Row 10 st 139, Row 10 st 144
+fixture edging_frame_scallop: 6 of 28 pins inside; outline, 1.3 : 1; Row 2 st 168, Row 2 st 148, Row 2 st 194, Row 2 st 189, Row 1 st 70, Row 2 st 184
+fixture edging_ring_band: 9 of 30 pins inside; outline, 5.3 : 1; Row 2 st 145, Row 3 st 235, Row 1 st 57, Row 1 st 56, Row 1 st 55, Row 2 st 146, Row 3 st 232, Row 3 st 233
+fixture edging_ring_trim: 13 of 41 pins inside; outline, 7.3 : 1; Row 1 st 81, Row 2 st 103, Row 3 st 230, Row 3 st 132, Row 3 st 153, Row 3 st 174, Row 3 st 195, Row 3 st 216
+fixture oval_mat: 2 of 18 pins inside; outline, 2.2 : 1; Rnd 6 st 325, Rnd 6 st 291
+project project_hex_halves: 1 of 23 pins inside; project, 1.3 : 1; Seam st 453
+project project_picot_flowers: 1 of 12 pins inside; project, 1.0 : 1; Rnd 2 st 119
+project project_picot_squares: 1 of 12 pins inside; project, 1.5 : 1; Rnd 1 st 69
+77 of 151 pieces (layouts whose pins come from boundaryNodes) have pins inside the fabric (338 of 3922 pins); by set/layout kind: {"case/project":[1,7],"case/outline":[11,23],"preset/outline":[39,79],"corpus/outline":[7,11],"project/project":[7,14],"fixture/outline":[12,17]}
