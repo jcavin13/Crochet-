@@ -797,7 +797,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   // layout (outline.ts): wale, shear and wale-bend rest lengths are layout distances; course
   // springs keep the stitch widths, bent by the chord/arc ratio of the reference curve; the
   // foundation span takes the first row's length
-  const outline = buildOutline(g, wEff, w, h, cfg.flatness?.chain_nominal ?? 0.85, cfg.flatness?.tol ?? 0.1, v1 ? {} : { evenSides: true, wedges: true, roundFans: true, c2c });
+  const outline = buildOutline(g, wEff, w, h, cfg.flatness?.chain_nominal ?? 0.85, cfg.flatness?.tol ?? 0.1, v1 ? {} : { evenSides: true, wedges: true, roundFans: true, spread: true, c2c });
   if (outline) applyOutline(outline, g.nodes.map((nd) => nd.round), counting, chspChain, Lc, gi, gj, gL, gt);
   // E2o (round 12, not for version 1): an oval round a foundation chain takes its wale, shear and
   // wale-bend rest lengths from its stadium (stadium.ts), its foundation chain the straight sides'

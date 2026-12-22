@@ -179,6 +179,16 @@ def _flatness_rows(net: Network) -> dict:
     return {row["round"]: row for row in analyse(net.graph.pattern, net.params)["rounds"]}
 
 
+def _round_outline(net) -> bool:
+    """N37: a piece worked in the round to straight sides: a polygon from its centre (N10) or an oval
+    (E2o), drawn about the origin (app `roundOutline`)."""
+    if net.project is not None:
+        return False
+    if net.outline is None:
+        return net.stadium is not None
+    return net.outline.round_kind[len(net.graph.rounds) - 1] == "polygon"
+
+
 def reference_embedding(net: Network, upto_round: int | None = None) -> Embedding:
     N, n = net.n_particles, net.n_nodes
     inc = _included(net, upto_round)
@@ -248,6 +258,9 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
         real = [i for i in range(n) if inc[i] and not np.isnan(P[i, 0])]
         if real:
             centre = (float(np.mean(P[real, 0])), float(np.mean(P[real, 1])))
+        # N37: a polygon's centre is its own, not the mean of its stitches (the seam's chains pull that aside)
+        if _round_outline(net):
+            centre = (0.0, 0.0)
     return Embedding(P=P, centre=centre, kind=kind, filled=filled, radii=radii)
 
 
@@ -1323,9 +1336,10 @@ def boundary_nodes(net: Network, emb: Embedding, max_bins: int = 1440) -> list[i
         if r <= 1e-9:
             continue
         th = math.atan2(dy, dx)
-        b = min(bins - 1, int(math.floor((th + math.pi) / TAU * bins)))
+        # (ties by rounding, as either side of a corner of a piece about its own centre: the first)
+        b = min(bins - 1, int(math.floor((th + math.pi) / TAU * bins + 1e-9)))
         cur = best.get(b)
-        if cur is None or r > cur[0]:
+        if cur is None or r > cur[0] + 1e-6:
             best[b] = (r, i)
     return seen_from_outside(net, P, [best[b][1] for b in sorted(best)])
 
@@ -1693,10 +1707,11 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
     if emb.kind != "circle" and o is not None and nR and o.round_kind[nR - 1] == "row":
         Rr = net.graph.rounds[nR - 1]
         ids = [i for i in range(Rr["first"], min(Rr["last"], net.n_nodes - 1) + 1) if Rr["first"] >= 0 and o.has[i]
-               and not np.isnan(P[i, 0]) and net.graph.nodes[i]["type"] != "slst"]
+               and not np.isnan(P[i, 0]) and not (o.rise is not None and np.isnan(o.rise[i])) and net.graph.nodes[i]["type"] != "slst"]
         st = [i for i in ids if net.graph.counts_as_stitch(i)]
         if len(ids) >= 3 and st:
-            y = [float(P[i, 1]) for i in ids]
+            # (N41) in a mitred frame the row runs round all four sides: its height is how far out from its side it stands
+            y = [float(o.rise[i]) if o.rise is not None else float(P[i, 1]) for i in ids]
             ymax, ymin = max(y), min(y)
             hm = float(np.mean([net.height[i] for i in st]))
             if ymax - ymin >= 0.5 * hm:
@@ -1714,9 +1729,16 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
                         e += 1
                     top = max(y[k:e + 1])
                     at = [q for q in range(k, e + 1) if y[q] >= top - tol]
-                    tips.append(ids[at[(len(at) - 1) // 2]])
+                    if not any(ids[k] <= i <= ids[e] for i in o.mitre):
+                        tips.append(ids[at[(len(at) - 1) // 2]])
                     k = e + 1
-                if len(tips) >= 2:
+                # (N41) a frame is pinned at its scallops, its corners and the strip's two ends, which are sewn, and not
+                # where its edge is furthest from the middle, which on a rectangle is each scallop's flank nearer the corner
+                if o.rise is not None and len(tips) >= 2:
+                    pts = [st[0], *o.mitre, *seen_from_outside(net, P, tips), st[-1]]
+                    groups[:] = [(sorted(set(pts)), 0)]
+                    repeats, sym, use_valleys = len(groups[0][0]), False, False
+                elif len(tips) >= 2:
                     groups.append((tips, 0))
     # (2026-12-22) ... and of every scallop of an edging worked crosswise (`scallop_tips`)
     if emb.kind != "circle" and o is not None:
@@ -1728,6 +1750,32 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
         for i in ids:
             if i not in nodes:
                 nodes.append(i)
+    if emb.kind != "circle" and _round_outline(net) and o is not None:
+        # N37: a corner of two equally far stitches is held at its middle: by the one between them (a
+        # picot), else by both. By the first alone, every corner is held on the same side and the piece twists
+        far, Rr, twins = float(np.mean(rr)), net.graph.rounds[nR - 1], []
+
+        def rad(i):
+            return math.hypot(P[i, 0] - cx, P[i, 1] - cy)
+
+        def twin(i, j):
+            return Rr["first"] <= j <= Rr["last"] and j < net.n_nodes and abs(rad(j) - rad(i)) < 1e-6 and j not in nodes
+
+        for ids, _ in groups:
+            for k in range(len(ids)):
+                i = ids[k]
+                if not rad(i) > far:
+                    continue
+                near = [j for j in (i - 1, i + 1) if twin(i, j)]
+                over = [j for j in (i - 1, i + 1) if twin(i, 2 * j - i)]
+                if near:
+                    twins += [j for j in near if j not in twins]
+                elif len(over) == 1 and over[0] not in nodes:
+                    ids[k] = over[0]
+                    nodes[nodes.index(i)] = over[0]
+        if twins:
+            groups.append((twins, 0))
+            nodes += twins
     if emb.kind != "circle" and nodes:
         # blocking wires: extra pins every `spacing` mm along the boundary between the chosen ones
         pos = {i: k for k, i in enumerate(B)}
@@ -1740,11 +1788,22 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
             seg = [0.0]
             for x, y in zip(path[:-1], path[1:]):
                 seg.append(seg[-1] + math.hypot(P[B[y], 0] - P[B[x], 0], P[B[y], 1] - P[B[x], 1]))
-            total, last = seg[-1], 0.0
+            total, last, here = seg[-1], 0.0, []
             for d in range(1, len(path) - 1):
                 if seg[d] - last >= spacing and total - seg[d] >= spacing / 2:
-                    extra.append(B[path[d]])
+                    here.append(B[path[d]])
                     last = seg[d]
+            if _round_outline(net):
+                # N37: as many as that walk sets on average (a pin stands in a stitch, half a stitch past
+                # its spacing), spread evenly between the two pins
+                here = []
+                m, d = math.floor((total - spacing / 2) / (spacing + (0.5 * total) / steps)), 1
+                for j in range(1, m + 1):
+                    want = (total * j) / (m + 1)
+                    while d + 1 < len(path) - 1 and abs(seg[d + 1] - want) < abs(seg[d] - want) - 1e-6:
+                        d += 1
+                    here.append(B[path[d]])
+            extra += here
         extra = [i for i in extra if i not in nodes]
         if extra:
             groups.append((extra, 0))

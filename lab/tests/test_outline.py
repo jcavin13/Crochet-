@@ -319,3 +319,59 @@ def test_a_crosswise_frame_is_laid_closed_and_pinned_at_its_scallops():
     tips, pins = scallop_tips(net, P), select_pins(net, emb)
     under = {c for _, loop, turn in side_scallops(net) for c in (*loop, *turn)}
     assert len(tips) == 25 and set(tips) <= set(pins.nodes) and not under & set(pins.nodes)
+
+
+def test_a_polygon_goes_through_rounds_of_unlike_heights_and_is_pinned_at_its_corners():
+    """N36, N37 (app: polygonRounds.test.ts): an octagon with a shell round is laid out to its last round about its
+    own centre, with a pin at every corner; an undeclared star of long and short stitches is not a polygon."""
+    from crolab.embedding import reference_embedding, select_pins
+    from crolab.outline import even_heights
+    net = build_network(G.load(FIXTURES_DIR / "extra" / "blocking" / "motif_octagon_clusters.graph.json"))
+    last = len(net.graph.rounds) - 1
+    assert not even_heights(net.graph, last - 1, net.height)
+    assert net.outline is not None and net.outline.round_kind[2:] == ["polygon"] * 3
+    emb = reference_embedding(net)
+    pins = select_pins(net, emb)
+    assert emb.centre == (0.0, 0.0) and pins.repeats == 8 and len(pins.nodes) == 8
+    r = [math.hypot(*emb.P[i]) for i in pins.nodes]
+    assert max(r) - min(r) < 1e-6
+
+
+def _ref_net(name):
+    return build_network(G.load(FIXTURES_DIR / "extra" / "blocking" / f"{name}.graph.json"))
+
+
+def test_a_frames_rings_stand_straight_and_its_corners_are_pinned():
+    """N40, N41 (app: edgePins.test.ts)."""
+    from crolab.embedding import reference_embedding, select_pins
+    net = _ref_net("edging_frame_rings")
+    o = net.outline
+    assert len(o.rings) == 20
+    for cover, *_ in o.rings:
+        # the sides run along x and y: a ring standing straight has no slant (leaned by 45 degrees its x and y go together)
+        assert abs(np.corrcoef(o.qx[list(cover)], o.qy[list(cover)])[0, 1]) < 0.02
+    pins = set(select_pins(net, reference_embedding(net)).nodes)
+    assert len([i for i in o.mitre if net.graph.nodes[i]["type"] == "ch"]) == 3
+    assert set(o.mitre) <= pins and net.graph.rounds[-1]["last"] in pins
+
+
+def test_a_row_of_puffs_and_chains_is_as_long_as_the_row_below():
+    """N42 (app: edgePins.test.ts)."""
+    net = _ref_net("edging_puff_mesh")
+    o = net.outline
+    rows = [r for r, k in enumerate(o.round_kind) if k == "row"]
+    span = [np.ptp([o.qx[i] for i, nd in enumerate(net.graph.nodes) if nd["round"] == r and o.has[i]]) for r in rows]
+    assert max(b / a for a, b in zip(span, span[1:])) < 1.05
+
+
+def test_a_crosswise_band_goes_straight_up_beside_its_end_shells():
+    """N44 (app: edgePins.test.ts)."""
+    net = _ref_net("edging_crosswise_end_shell")
+    o, nodes = net.outline, net.graph.nodes
+    w = float(net.width[next(i for i, nd in enumerate(nodes) if nd["type"] == "dc")])
+    last = len(net.graph.rounds) - 1
+    mid = []
+    for r in range(1, last, 2):
+        x = [o.qx[i] for i, nd in enumerate(nodes) if nd["round"] == r and nd["type"] != "ch" and o.has[i]]
+        mid.append((min(x) + max(x)) / 2)
+    assert len(mid) > 3 and np.ptp(mid[1:]) < 0.1 * w

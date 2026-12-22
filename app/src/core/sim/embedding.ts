@@ -73,6 +73,10 @@ function included(net: Network, uptoRound?: number): Uint8Array {
 
 const mean = (xs: number[]) => { let s = 0; for (const x of xs) s += x; return s / xs.length; };
 
+/** N37: a piece worked in the round to straight sides: a polygon from its centre (N10) or an oval (E2o), drawn about the origin. */
+const roundOutline = (net: Network): boolean => !net.project && (net.stadium !== undefined && net.stadium !== null && !net.outline
+  || !!net.outline && net.outline.roundKind[net.graph.rounds.length - 1] === 'polygon');
+
 export function referenceEmbedding(net: Network, uptoRound?: number, config: SimConfig = defaultConfig): Embedding {
   const N = net.nParticles, n = net.nNodes;
   const inc = included(net, uptoRound);
@@ -118,6 +122,8 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     const xs: number[] = [], ys: number[] = [];
     for (let i = 0; i < n; i++) if (inc[i] && !Number.isNaN(P[2 * i])) { xs.push(P[2 * i]); ys.push(P[2 * i + 1]); }
     if (xs.length) centre = [mean(xs), mean(ys)];
+    // N37: a polygon's centre is its own, not the mean of its stitches (the seam's chains pull that aside)
+    if (roundOutline(net)) centre = [0, 0];
   }
   return { P, centre, kind, filled, radii };
 }
@@ -1284,9 +1290,10 @@ export function boundaryNodes(net: Network, emb: Embedding, maxBins = 1440): num
     const r = Math.sqrt(dx * dx + dy * dy);
     if (r <= 1e-9) continue;
     const th = Math.atan2(dy, dx);
-    const b = Math.min(bins - 1, Math.floor(((th + Math.PI) / TAU) * bins));
+    // (ties by rounding, as either side of a corner of a piece about its own centre: the first)
+    const b = Math.min(bins - 1, Math.floor(((th + Math.PI) / TAU) * bins + 1e-9));
     const cur = best.get(b);
-    if (!cur || r > cur[0]) best.set(b, [r, i]);
+    if (!cur || r > cur[0] + 1e-6) best.set(b, [r, i]);
   }
   return seenFromOutside(net, P, [...best.keys()].sort((a, b) => a - b).map((b) => best.get(b)![1]));
 }
@@ -1677,10 +1684,11 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
   if (emb.kind !== 'circle' && o && nR && o.roundKind[nR - 1] === 'row') {
     const R = net.graph.rounds[nR - 1];
     const ids: number[] = [];
-    for (let i = R.first; i >= 0 && i <= R.last && i < net.nNodes; i++) if (o.has[i] && !Number.isNaN(P[2 * i]) && net.graph.nodes[i].type !== 'slst') ids.push(i);
+    for (let i = R.first; i >= 0 && i <= R.last && i < net.nNodes; i++) if (o.has[i] && !Number.isNaN(P[2 * i]) && !(o.rise && Number.isNaN(o.rise[i])) && net.graph.nodes[i].type !== 'slst') ids.push(i);
     const st = ids.filter((i) => countsAsStitch(net.graph.nodes[i]));
     if (ids.length >= 3 && st.length) {
-      const y = ids.map((i) => P[2 * i + 1]);
+      // (N41) in a mitred frame the row runs round all four sides: its height is how far out from its side it stands
+      const y = ids.map((i) => (o.rise ? o.rise[i] : P[2 * i + 1]));
       const ymax = Math.max(...y), ymin = Math.min(...y);
       const hm = mean(st.map((i) => net.height[i]));
       if (ymax - ymin >= 0.5 * hm) {
@@ -1693,10 +1701,16 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
           let e = k; while (e + 1 < ids.length && y[e + 1] >= mid) e++;
           let top = -Infinity; for (let q = k; q <= e; q++) top = Math.max(top, y[q]);
           const at: number[] = []; for (let q = k; q <= e; q++) if (y[q] >= top - tol) at.push(q);
-          tips.push(ids[at[(at.length - 1) >> 1]]);
+          if (!o.mitre?.some((i) => i >= ids[k] && i <= ids[e])) tips.push(ids[at[(at.length - 1) >> 1]]);
           k = e + 1;
         }
-        if (tips.length >= 2) groups.push([tips, 0]);
+        // (N41) a frame is pinned at its scallops, its corners and the strip's two ends, which are sewn, and not where
+        // its edge is furthest from the middle, which on a rectangle is each scallop's flank nearer the corner
+        if (o.rise && tips.length >= 2) {
+          const pts = [st[0], ...(o.mitre ?? []), ...seenFromOutside(net, P, tips), st[st.length - 1]];
+          groups.splice(0, groups.length, [[...new Set(pts)].sort((a, b) => a - b), 0]);
+          repeats = groups[0][0].length; sym = false; useValleys = false;
+        } else if (tips.length >= 2) groups.push([tips, 0]);
       }
     }
   }
@@ -1707,6 +1721,20 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
   }
   const nodes: number[] = [];
   for (const [ids] of groups) for (const i of ids) if (!nodes.includes(i)) nodes.push(i);
+  if (emb.kind !== 'circle' && roundOutline(net) && net.outline) {
+    // N37: a corner of two equally far stitches is held at its middle: by the one between them (a picot), else by
+    // both. By the first alone, every corner is held on the same side and the piece twists
+    const rad = (i: number) => Math.hypot(P[2 * i] - cx, P[2 * i + 1] - cy), far = mean(rr), R = net.graph.rounds[nR - 1], twins: number[] = [];
+    const twin = (i: number, j: number) => j >= R.first && j <= R.last && j < net.nNodes && Math.abs(rad(j) - rad(i)) < 1e-6 && !nodes.includes(j);
+    for (const g of groups) for (let k = 0; k < g[0].length; k++) {
+      const i = g[0][k];
+      if (!(rad(i) > far)) continue;
+      const near = [i - 1, i + 1].filter((j) => twin(i, j)), over = [i - 1, i + 1].filter((j) => twin(i, 2 * j - i));
+      if (near.length) twins.push(...near.filter((j) => !twins.includes(j)));
+      else if (over.length === 1 && !nodes.includes(over[0])) { g[0][k] = over[0]; nodes[nodes.indexOf(i)] = over[0]; }
+    }
+    if (twins.length) { groups.push([twins, 0]); nodes.push(...twins); }
+  }
   if (emb.kind !== 'circle' && nodes.length) {
     // blocking wires: extra pins every `spacing` mm along the boundary between the chosen ones
     const pos = new Map(B.map((i, k) => [i, k] as const));
@@ -1723,10 +1751,23 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
         seg.push(seg[seg.length - 1] + Math.sqrt((P[2 * y] - P[2 * x]) ** 2 + (P[2 * y + 1] - P[2 * x + 1]) ** 2));
       }
       const total = seg[seg.length - 1];
+      const here: number[] = [];
       let lastS = 0;
       for (let d = 1; d < path.length - 1; d++) {
-        if (seg[d] - lastS >= spacing && total - seg[d] >= spacing / 2) { extra.push(B[path[d]]); lastS = seg[d]; }
+        if (seg[d] - lastS >= spacing && total - seg[d] >= spacing / 2) { here.push(B[path[d]]); lastS = seg[d]; }
       }
+      // N37: as many as that walk sets on average (a pin stands in a stitch, half a stitch past its spacing),
+      // spread evenly between the two pins
+      if (roundOutline(net)) {
+        here.length = 0;
+        const m = Math.floor((total - spacing / 2) / (spacing + (0.5 * total) / steps));
+        for (let j = 1, d = 1; j <= m; j++) {
+          const want = (total * j) / (m + 1);
+          while (d + 1 < path.length - 1 && Math.abs(seg[d + 1] - want) < Math.abs(seg[d] - want) - 1e-6) d++;
+          here.push(B[path[d]]);
+        }
+      }
+      extra.push(...here);
     }
     const ex = extra.filter((i) => !nodes.includes(i));
     if (ex.length) { groups.push([ex, 0]); nodes.push(...ex); }
