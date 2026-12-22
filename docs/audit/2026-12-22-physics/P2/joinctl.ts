@@ -1,0 +1,22 @@
+// Q2 control: the own-layout distance must still catch a join whose two sides really differ, and must not
+// change any other project's verdict.   npx tsx joinctl.ts
+import { readdirSync } from 'node:fs';
+import { buildNetwork, load, loadFile, paramsFor, ROOT } from './lib';
+import { joinReport, referenceEmbedding, simulate } from '../../../../app/src/core/sim/index';
+const sq = (l2: string, l3: string) => { const P = (nm: string, c: string) => `piece ${nm}:\nshape: square\nRnd 1: mr, ch 3 (counts as dc), 2 dc in ring, ch 3, *3 dc in ring, ch 3* x3, join.\nRnd 2: ch 1, sc in same st, picot, sc in next 2 sts, (sc, ch ${c}, sc) in next ch-3 sp, *sc in next st, picot, sc in next 2 sts, (sc, ch ${c}, sc) in next ch-3 sp* x3, join, fasten off.\n`; return `params: thread-10_1.5mm\n${P('One', l2)}${P('Two', l3)}make Motif 1: One.\nmake Motif 2: Two, joining side 4 to side 2 of Motif 1 at loops.\n`; };
+const big = (n: number) => `params: thread-10_1.5mm\npiece One:\nshape: square\nRnd 1: mr, ch 3 (counts as dc), 2 dc in ring, ch 3, *3 dc in ring, ch 3* x3, join.\nRnd 2: ch 1, sc in same st, picot, sc in next 2 sts, (sc, ch 3, sc) in next ch-3 sp, *sc in next st, picot, sc in next 2 sts, (sc, ch 3, sc) in next ch-3 sp* x3, join, fasten off.\npiece Two:\nshape: square\nRnd 1: mr, ch 3 (counts as dc), ${n - 1} dc in ring, ch 3, *${n} dc in ring, ch 3* x3, join.\nRnd 2: ch 1, sc in same st, picot, sc in next ${n - 1} sts, (sc, ch 3, sc) in next ch-3 sp, *sc in next st, picot, sc in next ${n - 1} sts, (sc, ch 3, sc) in next ch-3 sp* x3, join, fasten off.\nmake Motif 1: One.\nmake Motif 2: Two, joining side 4 to side 2 of Motif 1 at loops.\n`;
+export function report(name: string, pat: any, only = false) {
+  const net = buildNetwork(pat, paramsFor(pat)), pr = net.project!; const X = simulate(pat, paramsFor(pat), { gtolRound: 1e-4, gtolFinal: 1e-6 } as any).positions;
+  const emb = pr.nets.map((pn) => pn && referenceEmbedding(pn.net)); const d = (i: number, j: number) => Math.hypot(X[3 * i] - X[3 * j], X[3 * i + 1] - X[3 * j + 1], X[3 * i + 2] - X[3 * j + 2]);
+  let one = 0, both = 0; const lines: string[] = []; const seen: Record<string, number> = {};
+  for (const J of pr.joins) { const r = joinReport(net, X, J); if (J.edgeA.length < 2) { one++; continue; }
+    const corners = [J.a, J.b].every((p) => (pr.nets[p]?.corners?.length ?? 0) > 0); if (corners) both++;
+    const s = [J.edgeA, J.edgeB].map((e) => { const pn = pr.nets[pr.pieceOf[e[0]]]!, E = emb[pr.pieceOf[e[0]]]!; /* a slip stitch made into the neighbour is not drawn on its own: it sits on the stitch before it */ const at = (g: number) => { for (;; g--) { const l = pn.view.local.get(g); if (l !== undefined && !Number.isNaN(E.P[2 * l])) return l; if (g < e[0] - 40 || g <= 0) return NaN; } }; let m = 0, ref = 0; for (let k = 1; k < e.length; k++) { const a = at(e[k - 1]), b = at(e[k]); m += d(e[k - 1], e[k]); ref += Math.hypot(E.P[2 * a] - E.P[2 * b], E.P[2 * a + 1] - E.P[2 * b + 1]); } return { t: m / ref - 1, ref }; });
+    const own = Math.abs(s[0].t - s[1].t), v = r.gap > 0.25 ? 'gapes' : r.wave > 0.4 || own > 0.08 ? 'puckers' : 'flat'; seen[`${r.verdict}->${v}`] = (seen[`${r.verdict}->${v}`] ?? 0) + 1;
+    if (!only || r.verdict !== v) lines.push(`   ${r.message} | now ${r.strain.toFixed(3)}, own layout ${own.toFixed(3)} (rests ${s[0].ref.toFixed(1)} / ${s[1].ref.toFixed(1)} mm) -> ${v}`); }
+  console.log(`${name}: ${pr.joins.length} joins, ${both} judged by corners, ${one} single-point (strain 0 by construction); verdict now -> with own layout ${JSON.stringify(seen)}`); lines.forEach((l) => console.log(l));
+}
+for (const n of [3, 4, 5, 7, 9]) try { report(`control: ${n} dc a side joined at loops to 3 dc a side`, load(big(n))); } catch (e: any) { console.log('control', n, e.message.slice(0, 200)); }
+for (const c of ['3', '6', '9']) try { report(`control: corner loops ch ${c} joined to ch 3`, load(sq('3', c))); } catch (e: any) { console.log('control ch', c, e.message.slice(0, 200)); }
+const dirs = ['data/corpus/projects/', 'spec/fixtures/extra/projects/', 'data/presets/blanket/', 'data/presets/project/'];
+for (const dd of dirs) { let fs: string[] = []; try { fs = readdirSync(ROOT + dd).filter((f) => f.endsWith('.cro')); } catch { continue; } for (const f of fs) try { const pat = loadFile(dd + f); if (!pat.graph.pieces?.length || pat.graph.nodes.length > 6000) continue; report(f, pat, true); } catch (e: any) { console.log(f, e.message.slice(0, 100)); } }

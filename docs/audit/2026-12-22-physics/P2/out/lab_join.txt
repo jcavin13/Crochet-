@@ -1,0 +1,2 @@
+0 1 edge, _ref_path mm, own flat layout mm: [([47], 0.0, 0), ([95], 0.0, 0)]
+1 2 edge, _ref_path mm, own flat layout mm: [([109, 118], np.float64(1.68), 15.58), ([165, 192], np.float64(1.2), 15.59)]
