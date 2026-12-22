@@ -198,6 +198,9 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   foundation runs from inner mitre to inner mitre. (Round 9 laid each side at its straight spacing
   from the corner before, so every row ended 2d off the next mitre: the corner stitches piled up
   past it or were torn from it, and the sewn corner was left open.)
+  (2026-12-22, SPEC_NOTES N40) Every node above the foundation stands straight out from its place along the side:
+  that place is measured from the mitre at the height of its row's tops, not at the node's own height, which had
+  leaned everything taller or shorter than its row (rings, fans, arches) over by 45 degrees. A node on the mitre stays on it.
   (b) *Short-row wedges* (`findWedges`, `turnWedges`): stitches of row q that no row works until a
   row p ≥ q + 2, the rows between all short (`leave rem sts unworked`, then `dc in next 5 sts` over
   them): rows q+1 … p−1 are a wedge. Its pivot is the boundary between the held and the worked
@@ -356,6 +359,11 @@ square and the hexagon motif (a turning chain across the first segment, from E5)
   only the room the row below gives it, also beside a stitch worked into a chain space; a cover of
   stitches only is drawn a stitch height out from the ring, its course and bend rest lengths those of
   that circle (packed to `pack_min` at most).
+* **Chains over skipped stitches** (SPEC_NOTES N42, 2026-12-22): in a row after the first, chains between two
+  stitches that are worked into stitches take at most the room of the stitches they skip, however wide the row's own stitches are.
+* **A crosswise edging's end shell** (SPEC_NOTES N44, 2026-12-22): a shell of at least `EDGE_FAN` stitches in the
+  band's end stitch, of which nothing later works more than the stitch nearest the band, is laid as a free fan
+  beside the band, and the row is aligned on its other stitches.
 * **No verdict without a layout.** When the embedding leaves more than 10 % of a single piece's
   stitch-counting nodes unplaced, or fewer than two pins are chosen, blocking from the reference
   stops (`NO_LAYOUT`, both sims) instead of returning a verdict from NaN positions; the viewer then
@@ -407,7 +415,9 @@ Further pin rules (2026-12-09…10; listed here 2026-12-08, audit §1.4, `select
   the same edge to either side. Where there are none, the pins are evenly spaced as above.
 * *Edging tips*: the last row of a row piece with nothing after it (an edging), when its relief is at
   least half a stitch high: one pin per run of the row standing in the upper half of its relief, at the
-  run's highest node (the middle one of a level top).
+  run's highest node (the middle one of a level top). On a mitred frame (2026-12-22, SPEC_NOTES N41) the height is the
+  distance out from the side the node belongs to, and the pins are the runs' tips that are seen from outside, the last
+  row's nodes on the mitres and the strip's two sewn ends, with blocking wires between them; they replace the smooth-edge pins.
 * *Side scallops* (2026-12-22, `sideScallops`): an edging worked crosswise has its scallops along its side: a
   row that starts with at least 3 stitches, as many as its chains or more, over the chain loop that ended the
   row below, nothing worked into them (not in corner-to-corner pieces). No pin goes through the loop's chains

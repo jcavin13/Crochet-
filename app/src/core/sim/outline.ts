@@ -110,6 +110,10 @@ export interface Outline {
    * circle its tops are drawn on, and the part f of their widths its stitches have there (1: they fit).
    */
   rings?: { cover: number[]; R: number; f: number }[];
+  /** A mitred frame (`evenMitre`): how far each node stands out from its side's inner line (N41: the edge's scallops are found by it). */
+  rise?: Float64Array;
+  /** … and its last row's nodes on a mitre: the frame's corners. */
+  mitre?: number[];
 }
 
 /** a ring's cover packs to this part of its stitch widths and no further (`flatness.pack_min`, R3) */
@@ -289,7 +293,7 @@ export interface Acc { A: number; B: number; R: number }
  * mitre to mitre (`evenSides`), crosswise short-row wedges turned (`wedges`) and a side fan with a
  * row worked round it laid as two arcs (`roundFans`). Omitted: off.
  */
-export interface OutlineOptions { evenSides?: boolean; wedges?: boolean; roundFans?: boolean; c2c?: C2CNet | null }
+export interface OutlineOptions { evenSides?: boolean; wedges?: boolean; roundFans?: boolean; spread?: boolean; c2c?: C2CNet | null }
 
 export function buildOutline(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number, opts: OutlineOptions = {}): Outline | null {
   const out = buildLayout(g, wEff, w, h, chainNominal, tol, opts);
@@ -691,6 +695,12 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
                 for (const c of ch) out.c[c] = Math.max(0, room) / ch.length;
                 for (const x of between) standing.add(x);
                 res.push({ p, q: i, nodes: between });
+              } else if (opts.spread && !first && between.every((x) => !counts(g, x))) {
+                // (N42) chains lie over the stitches they skip: they take that room and no more, where the row's
+                // stitches are wider than those (`ch 2, sk next 2 sts` between puffs over dc)
+                let have = 0;
+                for (const c of ch) have += out.c[c];
+                if (have > room * (1 + 1e-9)) for (const c of ch) out.c[c] *= room / have;
               }
             }
           }
@@ -850,6 +860,7 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         prevSt = i;
       }
       const free = (rn: { a: number; ids: number[] }) => {
+        if (shell.has(rn.ids[0])) return true;
         const inRun = new Set(rn.ids);
         // (round 11, `roundFans`) or worked round only by the next row, a stitch in each (a crosswise
         // two-row fan: `ch 1, (dc, ch 1) in each st across` round it): that row goes round it too
@@ -967,6 +978,23 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         out.region[i] = 1;
       }
     };
+    // (N44) the shell a crosswise edging's row starts or ends with, in the band's end stitch (`ch 3, 7 dc in next st, dc
+    // in next 2 sts`), of which the next row works no more than the stitch nearest the band: it stands out beside the
+    // band, which goes on straight up. Its stitches, or none
+    const endShell = (ids: number[]): Set<number> => {
+      const st = ids.filter((i) => counts(g, i) && out.c[i] > 0);
+      for (const from of [0, st.length - 1]) {
+        const dir = from ? -1 : 1, a = st.length ? g.nodes[st[from]].into : [];
+        if (a.length !== 1 || !('node' in a[0]) || a[0].part) continue;
+        const base = a[0].node, run: number[] = [];
+        for (let k = from; k >= 0 && k < st.length; k += dir) { const b = g.nodes[st[k]].into; if (b.length !== 1 || !('node' in b[0]) || b[0].part || b[0].node !== base) break; run.push(st[k]); }
+        if (run.length < EDGE_FAN || run.length === st.length) continue;
+        const near = run[run.length - 1], far = new Set(run.slice(0, -1));
+        if (!g.nodes.some((nd) => nd.into.some((x) => 'node' in x && x.part !== 'side' && far.has(x.node))) && g.nodes.some((nd) => nd.into.some((x) => 'node' in x && !x.part && x.node === near))) return new Set(run);
+      }
+      return new Set();
+    };
+    let shell = new Set<number>();
     // (round 11, `OutlineOptions.wedges`) short-row wedges: stitches of a row the next row leaves
     // (`leave rem sts unworked`) and a later row picks up again (`dc in next 5 sts` over the held
     // ones): the rows between them are a wedge that turns the strip (a crosswise frame's corner)
@@ -1012,8 +1040,9 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       // [stitch, anchor key, anchor x]: its legs into the row below; a row worked only into chain
       // spaces of the row below (a hook-end loop, M4) stands each space on its chains' mean
       const pairs: [number, number, number][] = [];
+      shell = opts.spread && r < last ? endShell(ids) : new Set();
       for (const i of ids) {
-        if (!counts(g, i)) continue;
+        if (!counts(g, i) || shell.has(i)) continue;
         const seen = new Set<number>();
         for (const a of g.nodes[i].into) if ('node' in a && !a.part && course.has(a.node) && !seen.has(a.node)) { seen.add(a.node); pairs.push([i, a.node, out.qx[a.node]]); }
       }
@@ -1855,11 +1884,13 @@ function evenMitre(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
     cw.set(sp.round, L);
   }
   const ends = K === 3;
+  out.rise = new Float64Array(n).fill(NaN);
   for (let i = 0; i < n; i++) {
     if (!out.has[i] || g.nodes[i].round > last) continue;
     const r = g.nodes[i].round;
     const xs = xsOf(Math.max(r1, r));
     const x = out.qx[i], d = out.qy[i] - ya;
+    out.rise[i] = d;
     let k = 0;
     while (k < K && xs[k] < x) k++;
     const j = Math.max(0, k - 1);
@@ -1885,9 +1916,13 @@ function evenMitre(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
       u = Math.abs(u) < 1e-9 ? 0 : Math.abs(x - xs[k]) < 1e-9 ? Lc + hm : 0.5 * (hm + wc) + (u * (Lc - wc)) / (xs[k] - xs[j]);
     } else if (ends && k === 0 && xs[0] - (lo.get(r) ?? x) > 1e-9) { const wc = 0.5 * (cw.get(r) ?? 0); u = Math.abs(u) < 1e-9 ? 0 : -0.5 * (hm + wc) + (u * (ap[0] - lo0 + 2 * dc - wc)) / (xs[0] - lo.get(r)!); }
     else if (ends && k === K && (hi.get(r) ?? x) - xs[K - 1] > 1e-9) { const wc = 0.5 * (cw.get(r) ?? 0); u = Math.abs(u) < 1e-9 ? 0 : 0.5 * (hm + wc) + (u * (hi0 - ap[K - 1] + 2 * dc - wc)) / (hi.get(r)! - xs[K - 1]); }
-    const [n0, n1] = [nrm(j), nrm(j + 1)];
-    out.qx[i] = C[j][0] + d * (n0[0] + n1[0]) + u * tj[0];
-    out.qy[i] = C[j][1] + d * (n0[1] + n1[1]) + u * tj[1];
+    if (r === last && (Math.abs(u) < 1e-9 || (k < K && Math.abs(x - xs[k]) < 1e-9))) (out.mitre ??= []).push(i);
+    // (N40) … and every node straight out from its place along the side: measured from its corner's mitre at
+    // the height of the row's tops, not at its own height, which leaned rings, fans and arches over by 45 degrees
+    // (a node on the mitre itself, the corner's chain, stays on it)
+    const da = Math.abs(u) < 1e-9 ? d : dc + 0.5 * hm, [n0, n1] = [nrm(j), nrm(j + 1)], [a0, a1] = k === 0 ? [d, da] : [da, d];
+    out.qx[i] = C[j][0] + a0 * n0[0] + a1 * n1[0] + u * tj[0];
+    out.qy[i] = C[j][1] + a0 * n0[1] + a1 * n1[1] + u * tj[1];
   }
 }
 

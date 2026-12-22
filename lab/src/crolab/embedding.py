@@ -1693,10 +1693,11 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
     if emb.kind != "circle" and o is not None and nR and o.round_kind[nR - 1] == "row":
         Rr = net.graph.rounds[nR - 1]
         ids = [i for i in range(Rr["first"], min(Rr["last"], net.n_nodes - 1) + 1) if Rr["first"] >= 0 and o.has[i]
-               and not np.isnan(P[i, 0]) and net.graph.nodes[i]["type"] != "slst"]
+               and not np.isnan(P[i, 0]) and not (o.rise is not None and np.isnan(o.rise[i])) and net.graph.nodes[i]["type"] != "slst"]
         st = [i for i in ids if net.graph.counts_as_stitch(i)]
         if len(ids) >= 3 and st:
-            y = [float(P[i, 1]) for i in ids]
+            # (N41) in a mitred frame the row runs round all four sides: its height is how far out from its side it stands
+            y = [float(o.rise[i]) if o.rise is not None else float(P[i, 1]) for i in ids]
             ymax, ymin = max(y), min(y)
             hm = float(np.mean([net.height[i] for i in st]))
             if ymax - ymin >= 0.5 * hm:
@@ -1714,9 +1715,16 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
                         e += 1
                     top = max(y[k:e + 1])
                     at = [q for q in range(k, e + 1) if y[q] >= top - tol]
-                    tips.append(ids[at[(len(at) - 1) // 2]])
+                    if not any(ids[k] <= i <= ids[e] for i in o.mitre):
+                        tips.append(ids[at[(len(at) - 1) // 2]])
                     k = e + 1
-                if len(tips) >= 2:
+                # (N41) a frame is pinned at its scallops, its corners and the strip's two ends, which are sewn, and not
+                # where its edge is furthest from the middle, which on a rectangle is each scallop's flank nearer the corner
+                if o.rise is not None and len(tips) >= 2:
+                    pts = [st[0], *o.mitre, *seen_from_outside(net, P, tips), st[-1]]
+                    groups[:] = [(sorted(set(pts)), 0)]
+                    repeats, sym, use_valleys = len(groups[0][0]), False, False
+                elif len(tips) >= 2:
                     groups.append((tips, 0))
     # (2026-12-22) ... and of every scallop of an edging worked crosswise (`scallop_tips`)
     if emb.kind != "circle" and o is not None:
