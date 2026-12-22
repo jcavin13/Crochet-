@@ -52,7 +52,9 @@ function gate(id: string, r: PinnedRecon): string[] {
   const pr = paramsFor(c.pattern);
   const bad = analyzeFlatness(c.pattern.graph, pr, { rule: 'v0.4.4' }).rounds.filter((x) => x.class !== 'n/a' && x.class !== 'flat');
   if (bad.length) why.push(`not flat (v0.4.4): ${bad.map((x) => `${x.label} ${x.class}`).join(', ')}`);
-  if (!chartVerdict(layoutChart(c.pattern.graph, pr)).faithful) why.push('chart flagged');
+  // (with the stitch graph: the finished chart is compared with it, chart/check.ts)
+  const v = chartVerdict(layoutChart(c.pattern.graph, pr), c.pattern.graph);
+  if (!v.faithful) why.push(`chart flagged${v.faults.length ? `: ${v.faults.map((f) => `Rnd ${f.round + 1} ${f.kind}`).join(', ')}` : ''}`);
   return why;
 }
 
