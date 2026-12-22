@@ -42,6 +42,15 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
   it('the Motifs "Surprise me" button uses the accent ink, not white', () => {
     expect(src('features/motif/design/motif.css')).toMatch(/\.mo-head__btn--accent \{[^}]*color: var\(--accent-ink\)/);
   });
+  it('the count on a vintage filter chip has the full ink of the chip, pressed or not', () => {
+    // 75 % of it was 3.5:1 on the accent
+    expect(src('features/gallery/vintage/vintage.css')).not.toMatch(/\.vin-chip__n \{[^}]*(opacity|color)/);
+    for (const t of [LIGHT, DARK]) {
+      expect(contrast(t['--accent-ink'], t['--accent'])).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t['--ink-2'], t['--surface'])).toBeGreaterThanOrEqual(4.5);
+      for (const g of ['--info-soft', '--warning-soft', '--error-soft']) expect(contrast(t['--ink'], t[g]), `notice text on ${g}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
   it('a number on a yarn swatch takes the ink with more contrast', () => {
     let n = 0;
     for (const p of MANDALA_PALETTES) {
