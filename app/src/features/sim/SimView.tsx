@@ -3,8 +3,9 @@
  * this component and these props (designer, counter, amigurumi).
  *
  * The sim runs in a Web Worker (main-thread fallback), grows the piece round by round and keeps
- * per-round snapshots. Rendering: three.js (lazy chunk) with instanced stitch posts, course yarn
- * and stitch tops; a 2D projected SVG when WebGL is unavailable.
+ * per-round snapshots. Rendering: three.js (lazy chunk) in one of two looks (look.ts): the stitches
+ * drawn as yarn, or the stitch map (instanced posts, course yarn and stitch tops, which carries the
+ * round / strain / flatness colouring); a 2D projected SVG of the map when WebGL is unavailable.
  */
 import { Component, Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Graph, Pattern } from '@/core/graph';
@@ -25,6 +26,7 @@ import { buildTopology, coveredRounds, tierOffset, hexRgb, readPalette, rotation
 import { colorOf, hasColors } from '@/core/graph';
 import { roundProgressLabel } from '@/core/project';
 import { useSimulation, type SimMode } from './useSimulation';
+import { LOOK_OPTIONS, useLook, type Look } from './look';
 import './sim.css';
 
 const Scene3D = lazy(() => import('./Scene3D'));
@@ -85,7 +87,9 @@ export interface SimViewProps {
   controls?: boolean;
   className?: string;
   style?: React.CSSProperties;
-  /** Colouring (optional). Default 'round'. */
+  /** Draw as yarn or as a stitch map. Default: the person's choice, shared by every 3D view. */
+  look?: Look;
+  /** Colouring of the stitch map (optional). Default 'round'. */
   colorBy?: ColorBy;
   /** Called whenever the solve state changes (optional). */
   onStatus?: (s: SimStatus) => void;
@@ -216,6 +220,9 @@ export function SimView(props: SimViewProps) {
   const palette = usePalette();
   const [glFailed, setGlFailed] = useState(false);
   const useGl = !forceSvg && !glFailed && webglAvailable();
+  const [chosenLook, setLook] = useLook();
+  const look = props.look ?? chosenLook;
+  const asYarn = useGl && look === 'yarn';
 
   const roundClass = useMemo<RoundClass[]>(() => flatness?.rounds.map((r) => r.class) ?? [], [flatness]);
 
@@ -257,11 +264,11 @@ export function SimView(props: SimViewProps) {
   const sScale = useMemo(() => strainScale(strain, network?.slack), [strain, network]);
   // yarn colours (notation.md 3.10): each node in the colour it is worked in
   const yarn = useMemo(() => {
-    if (colorBy !== 'yarn' || !hasColors(pattern.graph)) return undefined;
+    if ((colorBy !== 'yarn' && !asYarn) || !hasColors(pattern.graph)) return undefined;
     const pal = pattern.meta.palette ?? [];
     const rgb = new Map(pal.map((e) => [e.key, hexRgb(e.hex)] as const));
     return pattern.graph.nodes.map((n) => { const k = colorOf(pattern.graph, n.id); return k ? rgb.get(k) ?? null : null; });
-  }, [colorBy, pattern]);
+  }, [colorBy, asYarn, pattern]);
   const focusKey = focusNodes?.join(',') ?? '';
   const focus = useMemo(() => (focusKey ? new Set(focusKey.split(',').map(Number)) : undefined), [focusKey]);
   // a blocked layered piece: the tiers behind are drawn a little below the front one (display only)
@@ -313,7 +320,7 @@ export function SimView(props: SimViewProps) {
           useGl ? (
             <GlBoundary fallback={svg} onError={() => setGlFailed(true)}>
               <Suspense fallback={svg}>
-                <Scene3D topology={topology} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode}
+                <Scene3D topology={topology} look={look} network={network ?? undefined} settled={done} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode}
                   fitKey={fitKey} autoFit elevation={elev} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} />
               </Suspense>
             </GlBoundary>
@@ -338,6 +345,7 @@ export function SimView(props: SimViewProps) {
           <div className="sim-controls__row">
             <SegmentedControl<ViewMode> label="Show" value={ownMode} onChange={setOwnMode}
               options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind) }, { value: 'free', label: 'Free', title: modeText('free', kind) }]} />
+            {useGl && !props.look && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
             {ownMode === 'blocked' && frame?.block?.flat && (
               <span className="sim-readout small" data-verdict={frame.block.flat.verdict}>
                 {reliabilityOf(frame.block.flat)

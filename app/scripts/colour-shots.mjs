@@ -85,7 +85,7 @@ export const COLOUR_ROUTES = [
       await type(page, COLOUR_PATTERNS.mitred);
       await go(page, '#/sim', 'main h1', 20_000);
       await page.waitForSelector('.sim-stage[data-state="ready"]', { timeout: 240_000 });
-      await page.getByRole('combobox', { name: 'Colour' }).selectOption('yarn');
+      await page.getByRole('radio', { name: 'Stitch map' }).click(); await page.getByRole('combobox', { name: 'Colour' }).selectOption('yarn');
       await page.waitForTimeout(1200);
     },
   },

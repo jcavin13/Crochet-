@@ -6,9 +6,17 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OrbitControls as OrbitControlsImpl } from 'three/examples/jsm/controls/OrbitControls.js';
 import { boundsOf, nodeColor, picotLoops, PICOT_SEGS, roundColor, mix, segmentColor, type ColorInputs, type Segments, type Topology } from './topology';
+import type { Network } from '@/core/sim';
+import { YarnPiece } from './YarnPiece';
+import type { Look } from './look';
 
 export interface Scene3DProps {
   topology: Topology;
+  /** 'yarn': the stitches drawn as yarn (needs `network`); 'map': posts, course lines and dots. */
+  look?: Look;
+  network?: Network;
+  /** The simulation has finished: the yarn is drawn in full detail (default true). */
+  settled?: boolean;
   positions: Float32Array | null;
   /** Row-major rotation applied to all positions (axis → +Y). */
   rotation: number[];
@@ -285,6 +293,7 @@ function Controls({ damping }: { damping: boolean }) {
 
 export default function Scene3D(props: Scene3DProps) {
   const { palette } = props.colors;
+  const yarn = props.look !== 'map' && !!props.network;
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   return (
     <Canvas
@@ -301,12 +310,16 @@ export default function Scene3D(props: Scene3DProps) {
       }}
       style={{ touchAction: 'none' }}
     >
+      {yarn ? (
+        <YarnPiece network={props.network!} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} settled={props.settled !== false} />
+      ) : (<>
       <hemisphereLight args={[palette.dark ? 0xc8ccd8 : 0xffffff, palette.dark ? 0x3a3128 : 0xb8a58a, palette.dark ? 1.5 : 1.7]} />
       <directionalLight position={[40, 80, 60]} intensity={palette.dark ? 1.4 : 1.6} />
       <directionalLight position={[-60, -20, -40]} intensity={0.35} />
+      <Piece topology={props.topology} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} />
+      </>)}
       {props.overlay && <Overlay segs={props.overlay} rotation={props.rotation} color={props.colors.palette.flat} />}
       {props.marks && <Overlay segs={props.marks} rotation={props.rotation} color={props.colors.palette.highlight} opacity={1} lift={0.3} order={2} />}
-      <Piece topology={props.topology} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} />
       <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} elevation={props.elevation} />
       <Controls damping={!reduced} />
     </Canvas>
