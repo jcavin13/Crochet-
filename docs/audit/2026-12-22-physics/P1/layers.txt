@@ -1,0 +1,31 @@
+vintage-beeton-doyley-layered-rose-6.cro (7 tiers, 854 sts)
+   free:  270 overlapping: 124 on one side, 146 on the other, 29 within a yarn thickness
+   table: 280 overlapping: 135 on one side, 145 on the other, 280 within a yarn thickness
+vintage-beeton-doyley-loop-rose-5.cro (5 tiers, 687 sts)
+   free:  94 overlapping: 45 on one side, 49 on the other, 39 within a yarn thickness
+   table: 118 overlapping: 56 on one side, 62 on the other, 118 within a yarn thickness
+vintage-beeton-doyley-star-petals-8.cro (5 tiers, 842 sts)
+   free:  189 overlapping: 68 on one side, 121 on the other, 15 within a yarn thickness
+   table: 216 overlapping: 52 on one side, 164 on the other, 214 within a yarn thickness
+vintage-caulfeild-raised-rose-6.cro (3 tiers, 338 sts)
+   free:  93 overlapping: 19 on one side, 74 on the other, 7 within a yarn thickness
+   table: 40 overlapping: 22 on one side, 18 on the other, 39 within a yarn thickness
+vintage-caulfeild-raised-rose-8.cro (5 tiers, 762 sts)
+   free:  288 overlapping: 182 on one side, 106 on the other, 43 within a yarn thickness
+   table: 226 overlapping: 83 on one side, 143 on the other, 214 within a yarn thickness
+vintage-caulfeild-wool-aster-12.cro (3 tiers, 558 sts)
+   free:  121 overlapping: 51 on one side, 70 on the other, 12 within a yarn thickness
+   table: 126 overlapping: 58 on one side, 68 on the other, 113 within a yarn thickness
+vintage-clark-coaster-doily-11.cro (2 tiers, 671 sts)
+   free:  15 overlapping: 0 on one side, 15 on the other, 0 within a yarn thickness
+   table: 0 overlapping: 0 on one side, 0 on the other, 0 within a yarn thickness
+vintage-priscilla-1912-layered-rose-6.cro (6 tiers, 837 sts)
+   free:  345 overlapping: 218 on one side, 127 on the other, 46 within a yarn thickness
+   table: 462 overlapping: 136 on one side, 326 on the other, 459 within a yarn thickness
+layered_flower.cro (3 tiers, 287 sts)
+   free:  71 overlapping: 30 on one side, 41 on the other, 8 within a yarn thickness
+   table: 55 overlapping: 26 on one side, 29 on the other, 46 within a yarn thickness
+slip_loops.cro (2 tiers, 225 sts)
+   free:  0 overlapping: 0 on one side, 0 on the other, 0 within a yarn thickness
+   table: 0 overlapping: 0 on one side, 0 on the other, 0 within a yarn thickness
+tube of 24, sideways step of a stitch from the one it is worked into (stitch widths), going down 12 rounds: 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00

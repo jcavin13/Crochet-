@@ -1,0 +1,13 @@
+// Q2: does laying a cup on the table (P12 restOnTable, which decides each project piece's class) change its class?
+import { compile, counts, simulate, paramsFor, networkMetric, f } from './lib';
+import { restOnTable } from '../../../../app/src/core/sim/index';
+import { analyzeFlatness } from '../../../../app/src/core/flatness/index';
+/** the shape measure of physics.md 5 with the axis fixed to the table's normal */
+function vertical(net: any, X: Float64Array) { const by = new Map<number, number[]>(); const c = [0, 0, 0]; for (let i = 0; i < net.nNodes; i++) { for (let d = 0; d < 3; d++) c[d] += X[3 * i + d] / net.nNodes; } let s = 0; for (let i = 0; i < net.nNodes; i++) { for (let d = 0; d < 3; d++) s += (X[3 * i + d] - c[d]) ** 2; const r = net.particleRound[i]; if (!by.has(r)) by.set(r, []); by.get(r)!.push(X[3 * i + 2]); }
+  const Rg = Math.sqrt(s / net.nNodes); const mean = (z: number[]) => z.reduce((a, b) => a + b, 0) / z.length; const M = [...by.values()].filter((z) => z.length > 2).map((z) => [mean(z), Math.sqrt(mean(z.map((v) => (v - mean(z)) ** 2)))]); const A = (Math.max(...M.map((q) => q[0])) - Math.min(...M.map((q) => q[0]))) / Rg, W = Math.max(...M.map((q) => q[1])) / Rg; return { A, W, class: A < 0.25 && W < 0.25 ? 'flat' : W > A ? 'ruffle' : 'cup' }; }
+for (const [st, N] of [['sc', 5.5], ['sc', 5], ['sc', 4.5], ['sc', 4], ['sc', 3], ['sc', 7], ['sc', 8], ['sc', 10], ['dc', 11], ['dc', 10], ['dc', 9], ['dc', 8], ['dc', 14], ['dc', 18]] as [string, number][]) for (const R of st === 'sc' ? [5, 10] : [3, 5]) {
+  const pat = compile(counts(Array.from({ length: R }, (_, r) => Math.round(N * (r + 1))), st)); const r = simulate(pat, paramsFor(pat)), a = networkMetric(r.network, r.positions), Y = restOnTable(r.network, r.positions, { gtol: 1e-6 }), b = networkMetric(r.network, Y);
+  const hgt = (X: Float64Array, m: typeof a) => { const z: number[] = []; for (let i = 0; i < r.network.nNodes; i++) z.push([0, 1, 2].reduce((s, d) => s + X[3 * i + d] * m.axis[d], 0)); return Math.max(...z) - Math.min(...z); };
+  const U = Float64Array.from(Y); const v = vertical(r.network, Y); let zz = 0; for (let i = 0; i < r.network.nNodes; i++) zz = Math.max(zz, U[3 * i + 2]);
+  const fl = analyzeFlatness(pat.graph, paramsFor(pat)); console.log(`${st} ${N}/rnd x ${R}: count rule ${fl.rounds[fl.rounds.length - 1].class} | free ${a.class} A ${f(a.A)} W ${f(a.W)} height ${f(hgt(r.positions, a), 0)} mm | on the table ${b.class} A ${f(b.A)} W ${f(b.W)} axis tilt ${f(Math.acos(Math.min(1, Math.abs(b.axis[2]))) * 180 / Math.PI, 0)} deg; measured along the table's normal: ${v.class} A ${f(v.A)} W ${f(v.W)} height ${f(zz, 0)} mm`);
+}

@@ -1,0 +1,20 @@
+sc cones, 12 rounds; half-angle measured between Rnd 5 and Rnd 11
+  2 per round: expected 19.6 deg, got 19.0; slant length 37.4 against 37.0; class cup A 2.54 W 0.04; conv true |g| 9.5e-9 E 0.159 301 ms
+  3 per round: expected 30.2 deg, got 29.8; slant length 37.2 against 37.0; class cup A 1.88 W 0.03; conv true |g| 9.7e-9 E 0.077 403 ms
+  4 per round: expected 42.1 deg, got 41.8; slant length 37.1 against 37.0; class cup A 1.30 W 0.02; conv true |g| 9.8e-9 E 0.028 587 ms
+  5 per round: expected 56.9 deg, got 56.8; slant length 37.1 against 37.0; class cup A 0.79 W 0.01; conv true |g| 9.2e-9 E 0.004 942 ms
+  5.5 per round: expected 67.1 deg, got 63.0; slant length 36.8 against 37.0; class cup A 0.61 W 0.11; conv true |g| 9.8e-9 E 0.015 1693 ms
+  6 per round: expected 90.0 deg, got 89.9; slant length 37.0 against 37.0; class flat A 0.00 W 0.08; conv false |g| 3.4e-7 E 0.000 8788 ms
+excess sc discs, 10 rounds
+  6 per round: class flat A 0.00 W 0.08; conv false |g| 1.9e-7 E/N 2.4e-8 6738 ms
+  6.5 per round: class flat A 0.14 W 0.23; conv true |g| 9.2e-9 E/N 2.2e-5 1164 ms
+  7 per round: class ruffle A 0.06 W 0.43; conv true |g| 9.1e-9 E/N 9.4e-6 1980 ms
+  8 per round: class ruffle A 0.04 W 0.59; conv true |g| 9.7e-9 E/N 2.1e-5 2920 ms
+  10 per round: class ruffle A 0.11 W 0.53; conv true |g| 8.1e-9 E/N 1.1e-4 2168 ms
+  12 per round: class ruffle A 0.03 W 0.60; conv true |g| 9.8e-9 E/N 5.4e-5 2815 ms
+tubes: 6/round to N, then 14 rounds straight; radius at the middle
+  6 sts: radius expected 6.2 got 7.0 (6.4..7.7); 10 rounds tall expected 61.8 got 60.7; conv true |g| 7.1e-9 75 ms
+  12 sts: radius expected 12.4 got 13.0 (12.2..14.5); 10 rounds tall expected 61.8 got 61.5; conv true |g| 9.9e-9 193 ms
+  18 sts: radius expected 18.6 got 18.9 (17.7..20.3); 10 rounds tall expected 61.8 got 61.2; conv true |g| 9.9e-9 728 ms
+  30 sts: radius expected 31.0 got 31.0 (27.6..36.5); 10 rounds tall expected 61.8 got 58.6; conv true |g| 8.3e-9 2435 ms
+  42 sts: radius expected 43.4 got 25.6 (7.9..37.7); 10 rounds tall expected 61.8 got 52.9; conv true |g| 9.4e-9 5463 ms

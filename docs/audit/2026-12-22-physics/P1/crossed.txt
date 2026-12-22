@@ -1,0 +1,16 @@
+vintage-kerzman-scallop-edging.cro: 20 of 20 neighbour pairs crossed; reference layout rows (N8); WRONG DIRECTION row 2 runs back (10 to 7) but votes 3: sigma = +1; row 4 runs back (35 to 32) but votes 3: sigma = +1; row 6 runs back (60 to 57) but votes 3: sigma = +1; row 8 runs back (85 to 82) but votes 3: sigma = +1; row 10 runs back (110 to 107) but votes 3: sigma = +1;
+vintage-kirchmaier-filet-insertion.cro: 10 of 10 neighbour pairs crossed; reference layout rows (N8)
+vintage-riego-vine-leaf-3.cro: 2 of 30 neighbour pairs crossed; reference layout none; WRONG DIRECTION row 2 runs back (32 to 5) but votes 27: sigma = +1;
+fx/extra/blanket2/c2c_square_5.cro: 0 of 40 neighbour pairs crossed; reference layout none
+fx/extra/blocking/c2c_rect_6x3.cro: 0 of 28 neighbour pairs crossed; reference layout none
+fx/extra/blocking/edging_crosswise_fan.cro: 36 of 40 neighbour pairs crossed; reference layout rows (N8)
+fx/extra/blocking/edging_crosswise_fan2.cro: 14 of 16 neighbour pairs crossed; reference layout rows (N8)
+fx/extra/blocking/edging_crosswise_fan2_gen2.cro: 0 of 16 neighbour pairs crossed; reference layout rows (N8)
+fx/extra/blocking/edging_crosswise_frame.cro: 91 of 92 neighbour pairs crossed; reference layout rows (N8); WRONG DIRECTION row 13 runs back (143 to 140) but votes 1: sigma = +1; row 15 runs back (164 to 161) but votes 1: sigma = +1; row 23 runs back (264 to 261) but votes 1: sigma = +1; row 25 runs back (285 to 282) but votes 1: sigma = +1; row 35 runs back (410 to 407) but votes 1: sigma = +1; row 37 runs back (431 to 428) but votes 1: sigma = +1; row 45 runs back (531 to 528) but votes 1: sigma = +1; row 47 runs back (552 to 549) but votes 1: sigma = +1;
+fx/extra/blocking/edging_crosswise_picot_mesh.cro: 37 of 40 neighbour pairs crossed; reference layout rows (N8); WRONG DIRECTION row 3 runs back (24 to 17) but votes 1: sigma = +1; row 5 runs back (55 to 48) but votes 1: sigma = +1; row 7 runs back (86 to 79) but votes 1: sigma = +1; row 9 runs back (117 to 110) but votes 1: sigma = +1; row 11 runs back (148 to 141) but votes 1: sigma = +1; row 13 runs back (179 to 172) but votes 1: sigma = +1; row 15 runs back (210 to 203) but votes 1: sigma = +1; row 17 runs back (241 to 234) but votes 1: sigma = +1; row 19 runs back (272 to 265) but votes 1: sigma = +1; row 21 runs back (303 to 296) but votes 1: sigma = +1;
+fx/extra/blocking/edging_frame_filet_2.cro: 20 of 20 neighbour pairs crossed; reference layout rows (N8)
+fx/extra/earlier/covered_loops.cro: 9 of 9 neighbour pairs crossed; reference layout rows (N8)
+fx/extra/earlier/filet_band.cro: 2 of 2 neighbour pairs crossed; reference layout rows (N8)
+fx/extra/earlier/hook_loop_edging.cro: 6 of 6 neighbour pairs crossed; reference layout rows (N8); WRONG DIRECTION row 2 runs back (11 to 8) but votes 2: sigma = +1; row 4 runs back (32 to 29) but votes 2: sigma = +1;
+fx/extra/n10/foundation_loops.cro: 0 of 10 neighbour pairs crossed; reference layout none; WRONG DIRECTION row 3 runs back (85 to 33) but votes 1: sigma = +1;
+total 247 of 379
