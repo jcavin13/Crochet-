@@ -775,12 +775,13 @@ describe('C2, R5 & Q1: deterministic seeded generators, variety gate & 35 golden
         actual[tech].push(fnv1a(`${serializeGrid(g)}\n---\n${w.text}`));
       }
     }
-    // rect-c2c: new hashes 2026-12-21, the wording only (shorter rows; same grids, same stitches)
+    // rect-c2c: new hashes 2026-12-21, the wording only (shorter rows; same grids, same stitches);
+    // rect-relief 3 to 5: 2026-12-22, the notes only (which side bobbles and popcorns stand out on)
     expect(actual).toEqual({
       'rect-tapestry': ['22e7623a', 'df6772c0', '41bbf812', '65fde048', '77866926'],
       'rect-c2c': ['a9708802', 'b3735335', '6d0ce83d', '5df01fb2', '62403806'],
       'rect-filet': ['d958d5ef', 'a0f43531', 'dbbbd903', '6862d7f3', 'cfd8827e'],
-      'rect-relief': ['f51163ef', '3c91de2f', '8fe29ba7', '4063be03', 'fbf0bd3c'],
+      'rect-relief': ['f51163ef', '3c91de2f', 'b649b3ff', '5e787cb3', 'eaf92506'],
       'round-tapestry': ['9d079f9e', '45fa416b', '0957a2c4', '6704c0af', '3ac792ab'],
       'round-filet': ['c90baf60', '21327a92', 'c1a8cc3c', '2e547b3f', '9bddbd78'],
       'round-relief': ['c53474ce', 'a36858f7', '68ac4b46', 'f949618c', '4831668a'],
