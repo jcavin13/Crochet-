@@ -2,7 +2,8 @@
  * The crosswise two-row fan, generator 2 (round 5b). Generator 1 wrote the fan's second row and then
  * slipped back over it (`sl st in next 8 sts`) to reach the band: eight slip stitches, half a dc wide
  * each, along an arc about 13 dc wide, and four rows a repeat for a scallop wider than four rows — it
- * did not block flat (firm pinning 14.6 % on four repeats, 21.5 % on ten). Generator 2 works the fan at
+ * did not block flat (ten repeats: 24.3 % stretch; four: 9.7 %, three times generator 2's; measured with
+ * no pins inside the fabric, decision 109; 21.5 % and 14.6 % before). Generator 2 works the fan at
  * the far end of an outward row, into a loop made two rows below, and the second row at the start of
  * the next inward row: no travel, the band carries the next loop. Generator 1's text stays as it was.
  */
@@ -83,16 +84,21 @@ describe('the two-row fan, generator 2', () => {
     }
   });
 
-  it('blocks flat, four repeats and ten (generator 1: firm pinning 14.6 %, will not block flat 21.5 %)', () => {
+  it('blocks flat, four repeats and ten (generator 1: three times the stretch on four, will not block flat on ten)', () => {
     const verdict = (s: EdgingSpec) => {
       const p = compilePattern(generateEdging(s, DEFAULT, opts).text).pattern!;
       return blockFlat(buildNetwork(p, paramsFor(p), simConfig));
     };
+    const needed: number[] = [];
     for (const n of [4, 10]) {
       const b = verdict(fan2(n, 2));
+      needed.push(b.needed);
       expect(b.verdict, `${n} repeats ${b.needed}`).toBe('blocks flat');
       expect(b.needed, `${n} repeats`).toBeLessThan(0.05);
     }
-    expect(verdict(fan2(4)).needed).toBeGreaterThan(0.1);
+    expect(verdict(fan2(4)).needed).toBeGreaterThan(2.5 * needed[0]);
+    const old = verdict(fan2(10));
+    expect(old.verdict).toBe('will not block flat');
+    expect(old.needed).toBeGreaterThan(0.2);
   }, 120000);
 });
