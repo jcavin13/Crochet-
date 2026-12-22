@@ -319,9 +319,7 @@ off at 20,000 (3,073 before), which its own test caught. The limit is now 40,000
 before and after, it was the only one cut off. The seven whose search had an unsettled solve give the same verdict,
 stretch and centre with either limit. Crossed links fall from 617 to 584.
 
-**Not fixed.** The same short step sits inside a round after travelling slip stitches (`sl st in next 2 sts, sc`) and after
-a ring of chains is joined. It is what still strains the join of `irish-doily-16` (12.6 -> 9.0 mm off); the plate doily
-(23.0 -> 8.7) and the loop wheel (11.2 -> 4.3) also keep an offset. In a trial on eleven pieces it changed little.
+**Left then, fixed next.** The irish, plate and loop-wheel doilies kept 4 to 9 mm: see the next section.
 
 **Seen outside the simulator.** The snowflake designer sizes its bridges from this network, so new random snowflakes
 change: 55 of the 87 seeds compared. Of the first 20, 15 change: 14 by a millimetre or so in the printed blocking
@@ -331,3 +329,85 @@ size, one (seed 4) by a chain in its arms. Saved snowflakes, version 1 seeds, pr
 `chain_space_motif`, `picot_flowers`, the two snowflakes and `motif_leaf_square`; eleven blocking records (verdicts the
 same); the corpus report. `mitred_square.lab.json` was solver noise and was put back. Tests corrected: three position hashes in
 `formStart.test.ts` and one snowflake hash in `mainidentity.test.ts`; they recorded the old engine's output.
+
+## Fixed: loops hang free of the join (the doilies still off centre)
+
+Spec §3 "The step up into a round", SPEC_NOTES N34. The causes and this table were run on b3f3ebb with N34 alone. The branch
+now also holds N32 and N33 (merge of dcee202); the picture, `P1/centre.txt` and the survey figures below are for all three together.
+
+**One piece is worse with N33: `vintage-mee-doily-loop-wheel-10`.** With N34 alone it is 0.1 mm off and needs 0.9 % stretch; with N33 alone 3.2 mm
+and 1.2 %; with both 1.7 mm and 5.0 %, and its last round (200 dc, too many for the circle) buckles between the pins, so the picture
+shows a star. Its centre test in `joinStep.test.ts` (within 1 mm) FAILS on this branch and is left failing: the piece is being worked on under N33.
+
+![Before and after, blocked](P1/loop_picture.png)
+
+(The picture measures the first round's middle against the last round's; the table is the survey's measure, so a few numbers differ.)
+
+**How the cause was found.** `P1/step_cut.ts` weakens chosen yarn steps to nothing and blocks again from the same start. With
+the steps from round to round gone, the middle comes back in the three printed doilies, the mat and the coaster (plate 8.7 -> 0.9 mm,
+Irish 9.0 -> 1.5, loop wheel 4.3 -> 0.6). So the solver was not stuck in a poor state, and no starting chain was at fault.
+The strains were small (4 to 27 %): everywhere else loops hang slack, so a slightly taut join line has no opponent.
+
+| Piece | Spring at fault, rest -> blocked | mm off, before -> after |
+|---|---|---|
+| plate-doily-15 | join -> sc in next ch-12 sp, Rnds 16-20: 6.2 -> 6.9, 6.9 -> 7.6, and the bends across | 8.7 -> 1.0 |
+| its preset | the same; slip stitch and sc 5 chains apart in one loop, ch 1 between: 1.44 -> 1.76 | 10.0 -> 3.9 |
+| its second preset | the same: 1.44 -> 1.61 | 5.3 -> 2.0 |
+| irish-doily-16 | join -> sc in ch-7 sp, Rnd 7: 4.5 -> 5.4 (alone 6 mm); Rnd 13: 4.1 -> 5.1; slip stitches of Rnds 9-11: 1.8 -> 2.4 | 9.0 -> 1.5 |
+| loop-wheel-10 | join -> tr in ch-9 sp, Rnd 9: 5.5 -> 5.9; the same into Rnds 2, 10, 11; bends 3.8 -> 4.6 | 4.3 -> 0.1 |
+| its preset | slip stitch and sc apart in one loop; two slip stitches of Rnd 10 | 8.1 -> 2.4 |
+| mat-leaves-8 | one spring: leaf's foot -> leaf's tip, Rnd 7: 1.2 -> 1.4 | 7.1 -> 1.3 |
+| coaster-11 | join worked behind -> sc in ch-5 sp, Rnd 7: 1.8 -> 1.9; Rnd 8 | 3.9 -> 0.9 |
+| leaf-square | join -> slip stitch in ch-15 sp, Rnd 6: 11.7 -> 12.7; ch 3.9 -> 4.8 | 5.9 -> 3.2 (radius 142) |
+
+**The rule.** (1) A loop hangs free, so the yarn into it is as long as the way over the fabric to the stitch's foot, and up; it
+only pulls. (2) The bend across a step is as long as the two steps it spans. (3) Slip stitches that travel to the first stitch
+step from stitch to stitch. (4) A slip stitch that starts a round in a loop sits where the round's first stitch is worked:
+N7's rule for snowflake arms, now for every loop. No stiffness, threshold or table weight changes.
+
+**All 351 round pieces** (`P1/centre.txt`): mean offset of the 230 that move 3.3 -> 2.7 % of the radius; 92 come closer and 52 move away by over 0.05 mm.
+(N34 alone: the same mean.) The largest moves away, the grannies (2.9 -> 4.2, triangle 1.6 -> 4.1), are the table's measure, which counts chains: by their
+stitches alone they go 7.4 -> 0.5 and 7.0 -> 0.7 mm.
+
+**Verdicts that change: five.** Three from N34, all to blocks flat: `raised-rose-6` and the preset `after-...-flower-4` from
+"can't judge", the preset `rose-hexagon` from "will not block flat". Two from N33, the same with N33 alone:
+`point-star-6` blocks flat -> firm pinning (13.7 %), `antimacassar-circle-8` blocks flat -> "can't judge".
+
+**What is still off, and why.**
+
+* The plate preset (3.9 mm): not the join. Cutting every step leaves 4.9. Its solid middle is over-full (Rnds 13-15), and
+  the surplus dents in at the starting chains, the only column without shear springs. By a circle fitted to each round, the
+  middle is under 1 mm off.
+* Irish doily: Rnd 6 begins "sc between 4th and 5th dc" straight from the join, with no slip stitches across the four dc.
+  As written that is a short cut, on one side only, and it stays taut (3.3 -> 4.2 mm). Rnd 2 also has one ch-2 among ch-3s.
+* The loop wheel's preset is centred, but its first rounds are still bunched beside the join, and it still will not block flat.
+* Mat of leaves: Rnds 8 and 9 have one ch-1 space among ch-2s, as printed.
+* The printed plate doily never says how to reach the middle of a ch-12 loop. A stitch slides along a loop, so in yarn the
+  first may sit nearer the join, and that repeat be drawn in a little. Only a swatch can say.
+
+**A test that changed its answer.** `sim.test.ts`, the §6 block of `chain_space_motif`: 'easy' -> 'firm', on the coordinator's
+ruling. §6 calls a piece firm if any one link is over-compressed. The last joining slip stitch now leans 0.3 mm out of the plane
+in the free shape, at no energy; it and its neighbour are both pinned, so flattening shortens their link by 0.08 mm. The
+test now also checks that this is the only such link, and that the mean strain is under the easy limit. `block()` is unchanged.
+
+**§6 does reach users**, which its spec note denied (corrected): the snowflake designer's Blocked view (template pins), and any
+piece the layout cannot draw. None of the 445 presets, corpus pieces and fixtures is such a piece, before or after. In the designer
+no preset's message changes; 2 of 40 random seeds do, one each way at the 15 % limit (15.5 -> 14.7 %, 14.9 -> 15.7 %). Without
+pins, 3 of 142 single pieces change §6 verdict: `chain_space_motif` easy -> firm, `snowflake_lacy` firm -> easy (the same kind
+of link), `arc_corner_medallion` impossible -> firm (fewer compressed links, 26 -> 15).
+
+**Random snowflakes.** The live sampler sizes its bridges from this network, so a seed's text can change: 51 of the 62 seeds
+that `designer-hashes.ts --live` lists. In 31 seeds read in full, 9 change a round, by a chain or two in a loop or arm; the rest change only
+the printed sizes. Version 1 (saved) snowflakes, presets, doilies and mandalas do not change.
+
+**Other tests.** `blocking.test.ts` listed one crossing in the starting layout of two pieces (`granny-square-motif`,
+`hexagon-motif-6`) as known faults; both are gone, so the list is too, and the test is stricter. Position hashes taken again:
+three in `formStart.test.ts`, three snowflake seeds in `mainidentity.test.ts`.
+
+**Projects, and the other views.** (Free and On a table: N34 alone; not run again after the merge.) 11 of the rows pieces and projects have a changed network; no blocked verdict moves, merged code included. Free and
+On a table, over the 155 changed pieces up to 800 stitches: the shape word changes on 17 Free and 2 On a table, all lace whose free
+shape lies near the border between two words. The longer pieces' Free and table views were not compared.
+
+The lab's gradient check (`test_sim.py`) failed on the new `chain_space_motif` network by rounding: at an energy of 4200 a step of 1e-6
+leaves an error of 7e-7, over the test's 1e-7. The error falls as 1/step (7e-8 at 1e-5, 8e-9 at 1e-4), so the gradient is right; the test now
+uses 1e-5, with its tolerances as they were.

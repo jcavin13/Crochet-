@@ -2,26 +2,26 @@
  "name": "project_granny_pair_explicit",
  "source": "compiled",
  "class": "flat",
- "A": 0.0953,
- "W": 0.0994,
- "Rg": 31.4536,
+ "A": 0.0345,
+ "W": 0.0532,
+ "Rg": 49.9025,
  "n_nodes": 256,
- "energy": 0.2219,
+ "energy": 0.1672,
  "overall": "flat",
  "pieces": [
   {
    "name": "Motif 1",
    "role": "piece",
    "class": "flat",
-   "A": 0.008,
-   "W": 0.0232
+   "A": 0.0074,
+   "W": 0.0225
   },
   {
    "name": "Motif 2",
    "role": "piece",
    "class": "flat",
-   "A": 0.0104,
-   "W": 0.0266
+   "A": 0.0074,
+   "W": 0.0225
   }
  ],
  "joins": [
@@ -31,8 +31,8 @@
    "seam": -1,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0133,
-   "strain": 0.0525,
+   "wave": 0.0011,
+   "strain": 0.0016,
    "mismatch": 0.0
   }
  ]

@@ -143,12 +143,13 @@ describe('without the option nothing moves', () => {
   // hashes taken from the code before the option existed (commit 3d16082); the legacy way flattens along
   // the shape metric's axis, so its hash was taken again when that became the fabric's normal (2026-12-22, E5),
   // and those of the lace and the project when the step from a join to the next round was lengthened (N31)
+  // and again, with the lace's blocked one, when loops were let hang free of the join (N34)
   const cases: [string, string, CreateSimOptions, string][] = [
     ['free', SPHERE, {}, '204a7882'],
     ['free, oval', OVAL, {}, 'c37c5372'],
-    ['free, lace', LACE, {}, 'c440cec0'],
-    ['free, project', PROJECT, {}, '24c9aa81'],
-    ['blocked', LACE, { blocked: true }, 'b25ad35e'],
+    ['free, lace', LACE, {}, '8852f4a9'],
+    ['free, project', PROJECT, {}, '6d8b40fd'],
+    ['blocked', LACE, { blocked: true }, 'ad56685a'],
     ['on a table', SPHERE, { table: true }, 'ac14f07d'],
     ['blocked the legacy way', SPHERE, { blocked: true, fromReference: false }, 'fcd81fb3'],
   ];

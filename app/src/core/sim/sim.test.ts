@@ -8,6 +8,7 @@ import { paramsFor, simConfig } from '../params';
 import {
   block, buildNetwork, createSim, Grower, Lbfgs, Placer, shapeMetric, simulate, springEnergy, type SimResult,
 } from './index';
+import { BLOCK_EASY_MEAN_STRAIN } from './blocking';
 import { gather, subProblem } from './solve';
 import { eigSym3 } from './metrics';
 
@@ -231,7 +232,17 @@ describe('blocking (physics.md §6)', () => {
     }
     const r = sim('chain_space_motif');
     const b = block(r.network, r.positions);
-    expect(b.verdict).toBe('easy');
+    // 'firm' since 2026-12-22 ('easy' before; SPEC_NOTES N34): the rule of §6 is that any link compressed over the
+    // limit makes it firm, and here one is. In the free shape the last joining slip stitch now leans 0.3 mm out of
+    // the plane, at no energy; it and the stitch it joins are both pinned, so flattening alone shortens their
+    // 0.48 mm link by 0.08 mm. Nothing else is compressed, and the mean strain is lower than before.
+    expect(b.verdict).toBe('firm');
+    expect(b.meanAbsStrain).toBeLessThan(BLOCK_EASY_MEAN_STRAIN);
+    expect(b.buckleFraction).toBe(0);
+    const net = r.network, over = [...b.strain.keys()].filter((q) => !net.slack[q] && b.strain[q] < -simConfig.block_buckle_strain);
+    expect(over.length).toBe(1);
+    expect(b.pinned[net.I[over[0]]] && b.pinned[net.J[over[0]]]).toBeTruthy();
+    expect(-b.strain[over[0]] * net.L[over[0]]).toBeLessThan(0.1);
     // planarity: all blocked positions in one plane
     const m = metricOf(r);
     let maxOff = 0;

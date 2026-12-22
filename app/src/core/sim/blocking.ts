@@ -8,6 +8,10 @@
  * Reported: mean and max |strain| (tension-only springs count only when stretched), and the
  * fraction of course springs compressed by more than `block_buckle_strain` (slack chain springs
  * excluded), plus a plain-language verdict.
+ *
+ * Where users meet it: the snowflake designer's Blocked view, which passes its template's pins (its "3D
+ * check" and caption show the message), and any piece the chart layout cannot draw (`NO_LAYOUT`,
+ * sim.ts), whose verdict is then shown. Every other blocked view is §7 (blockflat.ts).
  */
 import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { hyp, Lbfgs, now as clock, springEnergy, type LbfgsStatus, type SpringSet } from './lbfgs';

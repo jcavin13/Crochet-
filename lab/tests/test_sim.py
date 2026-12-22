@@ -15,7 +15,9 @@ def test_gradient_matches_finite_differences(slack):
     sl = net.slack if slack else None
     kL = net.k / net.L
     E, g = energy_and_grad(x, net.i, net.j, net.L, kL, net.n_particles, sl)
-    h = 1e-6
+    # (2026-12-22) 1e-6 before: at an energy of 4200 its rounding error alone was 7e-7, over the tolerance below;
+    # the error falls as 1/h down to h = 1e-4, so it is the difference's, not the gradient's
+    h = 1e-5
     for q in rng.choice(len(x), 40, replace=False):
         xp, xm = x.copy(), x.copy()
         xp[q] += h

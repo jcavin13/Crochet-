@@ -2,12 +2,12 @@
  "name": "granny_square_3",
  "source": "compiled",
  "class": "flat",
- "A": 0.056,
- "W": 0.0999,
- "Rg": 31.2088,
- "outer_radius": 39.6947,
+ "A": 0.0486,
+ "W": 0.0794,
+ "Rg": 33.2933,
+ "outer_radius": 42.2813,
  "n_nodes": 128,
- "energy": 0.1109,
+ "energy": 0.0836,
  "per_round": [
   {
    "round": 0,
@@ -19,16 +19,16 @@
   {
    "round": 1,
    "class": "flat",
-   "A": 0.0671,
-   "W": 0.1455,
-   "Rg": 21.3094
+   "A": 0.0688,
+   "W": 0.1209,
+   "Rg": 22.3667
   },
   {
    "round": 2,
    "class": "flat",
-   "A": 0.056,
-   "W": 0.0998,
-   "Rg": 31.2111
+   "A": 0.0486,
+   "W": 0.0795,
+   "Rg": 33.293
   }
  ],
  "regions": {
@@ -36,15 +36,15 @@
   "overall": "flat",
   "body": {
    "class": "flat",
-   "curl": 0.0745
+   "curl": 0.0592
   },
   "sides": [
    {
     "index": 0,
     "label": "Side 1",
     "class": "flat",
-    "wave": 0.0206,
-    "pull": 0.1235,
+    "wave": 0.0147,
+    "pull": 0.0448,
     "excess": 0.0,
     "nodes": 7
    },
@@ -52,8 +52,8 @@
     "index": 1,
     "label": "Side 2",
     "class": "flat",
-    "wave": 0.0155,
-    "pull": 0.0701,
+    "wave": 0.0124,
+    "pull": 0.0423,
     "excess": 0.0,
     "nodes": 7
    },
@@ -61,8 +61,8 @@
     "index": 2,
     "label": "Side 3",
     "class": "flat",
-    "wave": 0.0204,
-    "pull": 0.0792,
+    "wave": 0.012,
+    "pull": 0.0448,
     "excess": 0.0,
     "nodes": 7
    },
@@ -70,8 +70,8 @@
     "index": 3,
     "label": "Side 4",
     "class": "flat",
-    "wave": 0.0365,
-    "pull": 0.2259,
+    "wave": 0.0111,
+    "pull": 0.0512,
     "excess": 0.0,
     "nodes": 7
    }
@@ -81,17 +81,17 @@
     "index": 0,
     "label": "Corner 1",
     "class": "flat",
-    "lift": 0.0144,
-    "wave": 0.0486,
-    "perCorner": -0.1291,
+    "lift": 0.002,
+    "wave": 0.0103,
+    "perCorner": -0.0316,
     "nodes": 4
    },
    {
     "index": 1,
     "label": "Corner 2",
     "class": "flat",
-    "lift": 0.0012,
-    "wave": 0.0044,
+    "lift": 0.0007,
+    "wave": 0.0057,
     "perCorner": -0.0314,
     "nodes": 4
    },
@@ -99,8 +99,8 @@
     "index": 2,
     "label": "Corner 3",
     "class": "flat",
-    "lift": 0.0102,
-    "wave": 0.0227,
+    "lift": 0.0063,
+    "wave": 0.0074,
     "perCorner": -0.0314,
     "nodes": 4
    },
@@ -108,8 +108,8 @@
     "index": 3,
     "label": "Corner 4",
     "class": "flat",
-    "lift": 0.0043,
-    "wave": 0.0049,
+    "lift": 0.0001,
+    "wave": 0.0068,
     "perCorner": -0.0314,
     "nodes": 4
    }
