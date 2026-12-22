@@ -305,15 +305,16 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 
 ### Internal audit 2026-12-22
 - Fixed: the check behind decision 65 covered only the 243 presets. `app/src/app/frozen/texts.test.ts` now also holds every `.cro` file (463) and 1,406 short texts to the stitches recorded in `texts.json`; it catches three deliberate compiler breaks the old check missed. After adding or editing a `.cro` file run `npm run texts:freeze`.
-- Reports: `docs/audit/2026-12-22-internal/`. Fixed (decision 100): lost work and backup (E: C1-C3, C8, C11-C15). Fixed (decision 101): charts (E: C4-C6, C10; B8). In work: generator settings and seeds (D1-D6, D8, D10).
+- Reports: `docs/audit/2026-12-22-internal/`. Fixed (decision 100): lost work and backup (E: C1-C3, C8, C11-C15). Fixed (decision 101): charts (E: C4-C6, C10; B8). Fixed (decision 102): generator settings and seeds (D1-D6, D8, D10).
 - Open, owner decision (decision 65): `last st` lands on the stitch just made (C2), `next ch` goes back to a space already passed (C3), a stitch after a written-out picot goes into the picot's chain (C4), `ch 4 (counts as dc, ch 1), turn` turns the wrong round (C5), `cl over next 3 sts` makes three clusters (C7), `join with sl st in first ch` finds the last loop (C8). `join with sl st in 3rd ch of beg ch-4` is refused with an unrelated message (C9; accepting it changes no existing text).
 - Open, frozen until swatches (decision 64): overfull rounds into chain spaces read flat (B1, B2, B4), a corner or an extra stitch in the last round flips verdicts (B3, B5), the blocked view rarely refuses too many stitches (A1-A4). Task 14 of the swatch sheet tests these.
 - Open: the free 3D class word is unstable (A8); "can't judge" is too weak (A7); the "Reconstruction of Crochet Mat No. 21" leaves out the joining round (E: C7).
 - Open: a design still being changed in a designer page (not yet saved as a pattern) is kept as the last tab left it.
 - Known: on the first deploy of decision 100, tabs opened before it run the old code until they are closed and can still overwrite work.
-- Open, high: V-stitch and bobble blankets with a border: stitches drift up to 63 units off their row (blanket seeds 6, 7, 10, 19, 21, 24, 45, 49 of 1-60). An old fault, now shown as a notice.
-- Open, low: crosses overlap at the open corner of mitred frames (`frame-crab`, `frame-crab-2`, `frame-fan-arches-2`, `frame-scallop-2`); `scripts/after-pins.ts` runs the chart check without the graph.
+- Fixed (decision 103): drifting rows of V-stitch and bobble blankets, overlaps at mitred frames' corners, and the chart gate of `scripts/after-pins.ts`.
 - Report F: fixed 2026-12-22: tests for the 15 unnoticed breaks and five weak tests replaced (F4), lab records for two picot projects and their check in CI (F5), the deploy waits for the lab (F6), README (F7), manifest rows for `data/pixel/` with a test (F9), account name (F8); F3 by decision 100. F1 and F2 (overfull rounds and the cosy rosette read "blocks flat") wait for the swatches with A1-A4.
 - Open: a join that touches only at chain loops can read "puckers" falsely (`project_picot_squares`, strain 2.86): the lab's strain measure (`regions._ref_path`) assumes the wrong unstretched distance. The app's copy needs the same check.
 - Open, waits for swatches: `turned_hexagon` reads "firm pinning" while the stitch count is 43-51 % over flat (the F1 family).
 - Open, low: `docs/sim_corpus_report.md` says all 72 vintage pieces were blocked flat, but they include a tatting ball.
+- Open, low: edging seed 50, one sc drawn on another at a trefoil ring; reverse sc touch at a frame's round corner.
+- Open, low: the page can pause for about a second when a very large design arrives, and an opened large design still works out its suggestions on the page.
