@@ -329,7 +329,7 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - E1, E2 (closed forms crumple, ovals collapse in the Free view): fixed for the view (decision 106).
 - Open, cost of that fix: the Free view takes about 1.5 to 5 times as long, and more on small ovals.
 - Open: amigurumi with separate brims or skirts are projects and still crumple in Free; basket rims settle slightly oval; `rectangle_in_the_round` is still a crumple.
-- E3 (turned rows cross the legs of stitches sharing a loop), E5 (shape measured along the wrong axis): wait for the owner's decision, they change results shown today.
+- E3 (turned rows cross the legs of stitches sharing a loop), E5 (shape measured along the wrong axis): fixed, decisions 111 and 112. Open: both bowls read flat on a table because they collapse there (no bending stiffness; waits for swatches).
 - E4 (layer order of roses), E6 (table weight and stiffness): wait for the owner and swatches.
 
 ### Blocking audit 2026-12-22 (`docs/audit/2026-12-22-physics/P2_blocking.md`)

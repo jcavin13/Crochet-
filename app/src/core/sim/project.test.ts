@@ -251,6 +251,16 @@ describe('motifs joined at their corner loops (audit P2 2026-12-22, B2)', () => 
   }, 60_000);
 });
 
+describe('a skirt in the free loops of a tube (2026-12-22)', () => {
+  it('12 sc into 12 stitches: the join is flat, since a tube has no true flat layout to measure its round by', () => {
+    const pat = compilePattern(readFileSync(projDir + '../n10/skirt_free_loops.cro', 'utf8')).pattern!;
+    const { rep } = report(pat);
+    expect(rep.joins.length).toBe(1);
+    expect(rep.joins[0].mismatch).toBeCloseTo(0, 6);   // the flat layout made the body's round 49 % longer
+    expect(rep.joins[0].verdict).toBe('flat');
+  }, 60_000);
+});
+
 describe('a waving seam whose sides agree in length', () => {
   it('is not blamed on one side (vintage White tidy: four identical motifs, layout paths within 3 %)', () => {
     const pat = compilePattern(readFileSync(corpusDir + 'vintage-white-tidy-four-squares.cro', 'utf8')).pattern!, params = paramsFor(pat), net = buildNetwork(pat, params);
