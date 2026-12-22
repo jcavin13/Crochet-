@@ -594,6 +594,18 @@ the pattern, and in the solve it opens by about a row.
 Pins: `sideScallops` and `scallopTips` (physics.md section 7.2). The pins found inside the fabric after a
 turned row met a loop at its last chain were in chains under a scallop, about which it had turned.
 
+**N33 — stitches worked into a loop's chains one by one stand side by side.** (2026-12-22, `borne` in both
+networks; physics.md sections 3 and 7.3.) `tr in each ch of next ch-5 sp` makes the same solid fabric as `tr in
+next 5 sts`, but N4 gave its stitches no shear, since their bases are a loop's chains. In the Mee block wheel's
+last round (153 tr, 5 % more than its circle) 90 of the 306 shears existed, those over the blocks: the arcs
+between were free to slide down past the blocks' ends by 1.5 to 2 mm, and the blocks without a pin sank
+instead. Now a chain that a counting stitch is worked into itself is a base like a stitch's top. Stitches worked
+into the space are unchanged (they do slide), and so is N4's tension-only course.
+With the shears alone a round far too full for its circle folded into tight pleats, its cells turned inside out
+(fan wheel Rnd 10, 60 % over: 72 to 166 crossings), so the order contact covers these stitches too: 2 crossings.
+Verdicts: Beeton point star `blocks flat` to `firm pinning` (its Rnd 2 is 14 % too full, which the sliding hid).
+Not in the app's `version: 1` network.
+
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
 Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,

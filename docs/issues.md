@@ -352,3 +352,7 @@ Cycle 1: 130 varied pieces and a control set of 35.
 - Open: the sewn seam of a crosswise frame opens in the blocked view (the seam is not in the pattern); some crossings on the long side of `crosswise-frame-2`; a 73 mm pin gap at a corner of the fixture `edging_crosswise_fan` (43 before); one pin inside `edging-833402`, not examined.
 - Open: bunching at a round's join and four doilies still off centre (being worked on).
 - Lab does not have the "not judged" wording nor the side-length correction for tiles (app only, noted in the spec).
+- Fixed: stepped edge and sunken blocks of `vintage-mee-doily-block-wheel-9` (decision 118).
+- Open: `vintage-mee-doily-loop-wheel-10` buckles in its plane between pins since decision 118 (unevenness 1.89 -> 2.33 stitches); its last round of 200 dc is now solid and too full for its circle.
+- Waits for a rule change or swatches: the fan wheel's last round is about 60 % too full but reads flat.
+- Section 6 `block()` is still used by the snowflake designer's Blocked view (template pins) and as the fallback for pieces without a layout.

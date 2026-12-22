@@ -97,3 +97,12 @@ marks are not). What is left is real: in the two roses whose petals need three t
 the loops under them into folds, because the flat solve has no way up. Crosswise frames: laid closed, and pinned at every
 scallop (`img/crosswise-before.jpg`, `img/crosswise-after.jpg`). The `gap` measure changed at the same time: small pins
 close together no longer make an ordinary gap look wide.
+
+Third fix (`results/*-after3.jsonl`, SPEC_NOTES N33), from looking at the Mee block wheel in the app. Its last round, worked
+into the chains of the loops one by one, had no shears between the blocks, so its stitches slid along one another: the edge
+stepped by 1.5 to 2 mm at the blocks' ends, and the three blocks without a pin sank by 1.5 mm
+(`img/block-wheel-yarn-before-after.jpg`; `img/loop-chains-before-after.jpg` for two others). `after3` also holds the step up into a round
+(N31), merged between the two runs; of the pieces both sets share, N33 changes only the column wheel, the
+antimacassar circle, chain-lace, the two corner-to-corner squares and `new/c2c-border`. Pinning every repeat alike (9, 18 or 27 pins
+for the 17 of the even spacing) was tried on the block wheel: 18 were no better and 9 worse, so the pins are as they were.
+Still poor: `vintage-mee-doily-loop-wheel-10`, whose edge is far too full for the size it is pinned at.
