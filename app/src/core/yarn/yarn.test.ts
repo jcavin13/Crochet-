@@ -7,7 +7,7 @@ import { paramSetById, paramsFor, paramsFile, type ParamSet } from '../params/in
 import {
   ballsNeeded, calibrationFromSwatch, calibrationFromSwatches, countsOf, estimateYarn, estimateYarnFromCounts, formatBalls,
   formatLength, formatMass, gramsToMeters, gramsToOunces, metersToGrams, metersToYards, nodeFromKey, nodeLengthMm, ouncesToGrams,
-  remainingYarn, rescaleEstimate, resolveYarn, swatchModel, yarnDefaultsFor, yarnKey, yardsToMeters, categoryKey, type NodeLike,
+  remainingYarn, rescaleEstimate, resolveYarn, swatchModel, swatchCounts, yarnDefaultsFor, yarnKey, yardsToMeters, categoryKey, type NodeLike,
   type YarnSpec,
 } from './index';
 
@@ -202,6 +202,14 @@ describe('calibration', () => {
     const meters = kw * m.loop + kh * m.height;
     return { stitch, stitches: n, rows, grams: (meters * 100) / m100, metersPer100g: m100 };
   };
+  it('a swatch has one turning chain fewer than it has rows (the first row grows from the foundation chain)', () => {
+    // tr, 10 stitches by 6 rows: a chain of 10 + 4, then a ch-4 before each of rows 2 to 6
+    expect(swatchCounts('tr', 10, 6)).toEqual({ ch: 14, tr: 60, 'turning ch': 20 });
+    expect(swatchCounts('sc', 20, 1)).toEqual({ ch: 21, sc: 20 });
+    // the table and the model behind it count the same stitches
+    const mm = estimateYarnFromCounts(swatchCounts('tr', 10, 6), worsted).net.meters;
+    expect(swatchModel({ stitch: 'tr', stitches: 10, rows: 6 }, worsted, d).meters).toBeCloseTo(mm, 9);
+  });
   it('recovers a known single factor from one synthetic swatch', () => {
     const c = calibrationFromSwatch(synth('sc', 20, 20, 1.17, 1.17), worsted, d);
     expect(c.kind).toBe('single');
