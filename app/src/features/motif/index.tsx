@@ -4,7 +4,8 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Page, PageHeader, Tabs, toast } from '@/ui';
-import { usePersistentState } from '@/store';
+import { MY_MOTIFS_KEY, usePersistentState } from '@/store';
+import { toastWhenStateSaved } from '@/app/savedToast';
 import { paramSetById, paramsFile } from '@/core/params';
 import { designMotif, matchEdge, MOTIF_PRESETS, type DesignResult, type MotifDesign } from '@/core/motif';
 import { LayoutTab, type MotifEditRequest } from './layout/LayoutTab';
@@ -77,7 +78,7 @@ export default function MotifPage() {
       const rec = await saved.save({ ...design, spec: state.spec });
       id = rec.id!;
       setState((s) => ({ ...s, editingId: id }));
-      toast(`Saved “${design.title}” to My motifs so the project can keep it`);
+      void toastWhenStateSaved(MY_MOTIFS_KEY, `Saved “${design.title}” to My motifs so the project can keep it`);
     }
     setUseReq({ id, n: Date.now() });
     setTab('layout');

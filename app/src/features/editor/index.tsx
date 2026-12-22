@@ -9,6 +9,7 @@ import { PatternPicker } from '@/app/PatternPicker';
 import { exportPattern } from '@/app/patternActions';
 import { regenerateAction, regenerateWithLatest } from '@/app/frozen/regenerate';
 import { copyShareLink } from '@/app/patternActions';
+import { deletePattern, toastWhenSaved } from '@/app/savedToast';
 import { useLibrary } from '@/store/library';
 import { shownId, storeEdit, type Fork } from './fork';
 import { NotationEditor, type NotationEditorHandle } from './NotationEditor';
@@ -38,7 +39,17 @@ export default function EditorPage() {
   const navigate = useNavigate();
   // set by the first key typed into an example, until the route has moved to the copy (fork.ts)
   const [fork, setFork] = useState<Fork | null>(null);
-  const cur = useCurrentPattern((id) => shownId(id, fork));
+  // another tab changed the pattern too, so what is written here became a copy (store/library.ts):
+  // the editor goes on with the copy at once, and the route follows
+  const [seenMove, setSeenMove] = useState(() => useLibrary.getState().moved?.n ?? 0);
+  const lastMove = useLibrary((s) => s.moved);
+  const move = lastMove && lastMove.n > seenMove ? lastMove : null;
+  const cur = useCurrentPattern((id) => shownId(shownId(id, fork), move));
+  useEffect(() => {
+    if (!move) return;
+    if (shownId(cur.routeId, fork) === move.from) navigate(patternHref('editor', move.to), { replace: true });
+    else setSeenMove(move.n);
+  }, [move, cur.routeId, fork, navigate]);
   useEffect(() => {
     if (fork && cur.routeId !== fork.from) setFork(null);
   }, [fork, cur.routeId]);
@@ -72,6 +83,7 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
   const [pane, setPane] = useState('notation');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const saving = useLibrary((s) => (cur.id ? !!s.saving[cur.id] : false));
+  const failed = useLibrary((s) => (cur.id ? !!s.failed[cur.id] : false));
   const rec = cur.record!;
   /** A new pattern from today's designer; the saved one stays exactly as it is. */
   const regenAction = regenerateAction(rec.design);
@@ -113,7 +125,7 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
     if (!fork) return;
     onFork(fork);
     navigate(patternHref('editor', fork.to), { replace: true });
-    toast('Copied to My patterns — your edits are saved there.');
+    void toastWhenSaved(fork.to, 'Copied to My patterns — your edits are saved there.');
   }, [rec, onFork, navigate]);
 
   const applyFix = useCallback((text: string, label: string) => {
@@ -202,10 +214,14 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
     if (!cur.readOnly) toast(`Converted to ${v} terms${res.droppedComments ? ' (comments inside the rounds were removed)' : ''}.`);
   };
 
-  const save = () => { void useLibrary.getState().flush().then(() => toast(cur.readOnly ? 'Examples are read-only — type to make your own copy.' : 'Saved on this device')); };
+  const save = () => {
+    if (cur.readOnly) toast('Examples are read-only — type to make your own copy.');
+    else void toastWhenSaved(cur.id!, 'Saved on this device');
+  };
 
   const status = cur.readOnly
     ? <Badge tone="outline">Example · read-only</Badge>
+    : failed ? <Badge tone="error"><Icon name="alert" size={12} />Not saved</Badge>
     : saving ? <Badge tone="neutral">Saving…</Badge> : <Badge tone="ok"><Icon name="check" size={12} />Saved</Badge>;
 
   const check = !compilerAvailable ? <Badge tone="info">checker pending</Badge>
@@ -242,7 +258,7 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
             label="Pattern actions"
             items={[
               { label: 'New pattern…', icon: 'plus', onSelect: onNew },
-              { label: cur.readOnly ? 'Duplicate to My patterns' : 'Duplicate', icon: 'copy', onSelect: () => { cur.duplicate(); toast('Duplicated'); } },
+              { label: cur.readOnly ? 'Duplicate to My patterns' : 'Duplicate', icon: 'copy', onSelect: () => { const to = cur.duplicate(); if (to) void toastWhenSaved(to, 'Duplicated'); } },
               'separator',
               { label: 'Download notation (.cro)', icon: 'download', onSelect: () => exportPattern(rec, 'cro') },
               { label: 'Download graph (.crochet.json)', icon: 'download', onSelect: () => exportPattern(rec, 'json'), disabled: !cur.pattern },
@@ -258,7 +274,7 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
       {cur.readOnly && (
         <div className="ed-banner">
           <Icon name="info" />
-          <span>This is an example pattern. Start typing to make your own copy, or <button type="button" className="ed-linkbtn tap-text" onClick={() => { cur.duplicate(); toast('Copied to My patterns'); }}>duplicate it</button>.
+          <span>This is an example pattern. Start typing to make your own copy, or <button type="button" className="ed-linkbtn tap-text" onClick={() => { const to = cur.duplicate(); if (to) void toastWhenSaved(to, 'Copied to My patterns'); }}>duplicate it</button>.
             {aboutParts(cur.text).length > 0 && <><br /><span className="muted small" data-about>{aboutParts(cur.text).join(' · ')}</span></>}</span>
         </div>
       )}
@@ -367,7 +383,7 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
         body={<>“{rec.title}” will be removed from this device. Download it first if you want to keep a copy.</>}
         confirmLabel="Delete"
         danger
-        onConfirm={() => { void useLibrary.getState().remove(rec.id); navigate('/library'); toast('Pattern deleted'); }}
+        onConfirm={() => { void deletePattern(rec.id); navigate('/library'); }}
       />
     </Page>
   );

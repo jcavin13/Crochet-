@@ -46,6 +46,7 @@ import {
 } from '@/core/pixel';
 import { SeedNote, copyShareLink, seedWords } from '@/features/designer/contract';
 import { useCopy, useLibrary, useSettings } from '@/store';
+import { toastWhenSaved } from '@/app/savedToast';
 import { downloadFile } from '@/store/io';
 import {
   Badge,
@@ -409,7 +410,7 @@ export function PixelEditor({
 
   const handleSave = () => {
     const id = ensureSaved();
-    toast('Saved to My patterns', { action: { label: 'Open', onClick: () => navigate(patternHref('editor', id)) } });
+    void toastWhenSaved(id, 'Saved to My patterns', { action: { label: 'Open', onClick: () => navigate(patternHref('editor', id)) } });
   };
 
   // Image import -> offscreen canvas -> pure imageToRectGrid / imageToRoundGrid

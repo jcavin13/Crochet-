@@ -20,13 +20,14 @@ export type Settings = {
 export const SETTINGS_KEY = 'crochet-tools:settings';
 export const defaultSettings: Settings = { theme: 'system', terms: 'US', paramsSet: 'auto' };
 
-function load(): Settings {
+function stored(): Partial<Settings> {
   try {
     const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
-    if (raw) return { ...defaultSettings, ...JSON.parse(raw) };
+    if (raw) return { ...JSON.parse(raw) };
   } catch { /* private mode, corrupt JSON */ }
-  return { ...defaultSettings };
+  return {};
 }
+const load = (): Settings => ({ ...defaultSettings, ...stored() });
 
 function save(s: Settings) {
   try { globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* ignore */ }
@@ -37,12 +38,26 @@ type SettingsState = Settings & { set: (patch: Partial<Settings>) => void; reset
 export const useSettings = create<SettingsState>((set, get) => ({
   ...load(),
   set: (patch) => {
-    set(patch);
+    // only what is being changed: another tab may have changed the other settings since
+    const { lastPatternId: _l, ...others } = stored();
+    set({ ...others, ...patch });
     const { set: _s, reset: _r, ...data } = get();
     save(data);
   },
   reset: () => { set({ ...defaultSettings }); save(defaultSettings); },
 }));
+
+/** Follow the settings changed in another tab (not the pattern open there). Returns a function that stops it. */
+export function syncSettings(): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const on = (e: StorageEvent) => {
+    if (e.key !== SETTINGS_KEY) return;
+    const { lastPatternId: _l, ...others } = load();
+    useSettings.setState(others);
+  };
+  window.addEventListener('storage', on);
+  return () => window.removeEventListener('storage', on);
+}
 
 /**
  * The terms rule (A3; features/README.md "Stitch terms"): the app's own words follow the reader's

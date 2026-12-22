@@ -10,7 +10,8 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // a new version waits until the person reloads (src/app/pwa.ts); it never reloads the page itself
+      registerType: 'prompt',
       injectRegister: false, // registered from src/app/pwa.ts
       includeAssets: ['icon.svg', 'favicon-32.png', 'apple-touch-icon.png'],
       manifest: {
@@ -39,9 +40,9 @@ export default defineConfig({
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         // take control of the page on the first visit, so lazy chunks (3D view, worker) come from
-        // the precache once "Ready to work offline" is shown (review R13)
+        // the precache once "Ready to use offline" is shown (review R13)
         clientsClaim: true,
-        skipWaiting: true,
+        skipWaiting: false,
       },
       devOptions: { enabled: false },
     }),

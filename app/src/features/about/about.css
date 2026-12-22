@@ -1,5 +1,5 @@
 .about-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: var(--s-6); align-items: start; }
-@media (max-width: 899px) { .about-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s-5); } .about-settings { order: -1; } }
+@media (max-width: 899px) { .about-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s-5); } .about-settings.about-settings { order: -1; position: static; } }
 .about-prose { max-width: 66ch; }
 .about-prose ul { padding-left: 1.2em; margin: 0 0 var(--s-3); }
 .about-prose li { margin-bottom: var(--s-2); }
@@ -35,3 +35,11 @@
 .guide td:first-child { white-space: nowrap; font-family: var(--font-mono); }
 .guide-toc { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0 0 var(--s-4); padding: 0; list-style: none; }
 .guide-toc a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-3); border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: var(--text-sm); text-decoration: none; }
+
+/* ---- back up and restore ---- */
+.about-backup { margin: var(--s-4) 0; }
+.about-backup__row { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-2); }
+.about-backup__result { padding: var(--s-3) var(--s-4); margin: 0 0 var(--s-3); border: 1px solid var(--border-strong); border-left: 4px solid var(--ok); border-radius: var(--radius); background: var(--surface); font-size: var(--text-sm); }
+.about-backup__result.is-error { border-left-color: var(--error); }
+.about-prose .about-backup__result ul { margin: var(--s-1) 0 0; }
+.about-prose .about-backup__result li:last-child { margin-bottom: 0; }

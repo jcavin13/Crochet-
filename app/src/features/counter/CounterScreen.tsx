@@ -128,19 +128,34 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const navigate = useNavigate();
   const P = { ...DEFAULT_PREFS, ...prefs };
 
+  const fitted = useRef(false);
+  const [focused, setFocused] = useState(0);
+  useEffect(() => {
+    const on = () => setFocused((n) => n + 1);
+    window.addEventListener('focus', on);
+    return () => window.removeEventListener('focus', on);
+  }, []);
+
   // create / reconcile saved progress once storage is read
   useEffect(() => {
     if (!hydrated) return;
-    if (!saved) { setSaved(newProgress(id, pattern, Date.now(), P.granularity)); return; }
+    // each of these looks at what is stored at that moment: another tab may have moved on
+    const fresh = () => newProgress(id, pattern, Date.now(), P.granularity);
+    if (!saved) { setSaved((cur) => cur ?? fresh()); return; }
     // a record saved before colour steps (v1, issue M13): read as v2 and written back only once read;
     // one that cannot be read starts afresh
-    if (saved.v !== 2) { setSaved(migrateProgress(saved) ?? newProgress(id, pattern, Date.now(), P.granularity)); return; }
+    if (saved.v !== 2) { setSaved((cur) => (cur && cur.v === 2 ? cur : migrateProgress(cur) ?? fresh())); return; }
     if (saved.textHash !== hash || saved.nodeCount !== N || saved.nodeIndex > N) {
-      const r = reconcile(saved, pattern, Date.now());
-      setSaved(r.progress);
+      // two tabs with different versions of one pattern must not keep moving the pointer to and
+      // fro: after the first time, only the one in use does it
+      if (fitted.current && !document.hasFocus()) return;
+      fitted.current = true;
+      const now = Date.now();
+      const r = reconcile(saved, pattern, now);
+      setSaved((cur) => (cur && cur.v === 2 && (cur.textHash !== hash || cur.nodeCount !== N || cur.nodeIndex > N) ? reconcile(cur, pattern, now).progress : cur));
       if (r.message) toast(r.message, { ms: 9000 });
     }
-  }, [hydrated, saved, hash, N]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hydrated, saved, hash, N, focused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const p = saved && saved.v === 2 && saved.textHash === hash && saved.nodeCount === N ? saved : null;
   const granularity = p?.granularity ?? P.granularity;
@@ -563,9 +578,11 @@ function JumpBody({ list, graph, id }: { list: StepList; graph: Pattern; id: num
 }
 
 function NoteEditor({ value, onSave, rows = 3 }: { value: string; onSave: (t: string) => void; rows?: number }) {
+  // kept with the counter on every key, so a note is never left unsaved; `value` changes on its own
+  // only when another tab wrote the note
   const [t, setT] = useState(value);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const [last, setLast] = useState(value);
+  if (value !== last) { setLast(value); setT(value); }
   return (
     <textarea
       className="ctr-notearea"
@@ -573,8 +590,7 @@ function NoteEditor({ value, onSave, rows = 3 }: { value: string; onSave: (t: st
       value={t}
       placeholder="e.g. changed to the blue ball here"
       rows={rows}
-      onChange={(e) => { const v = e.target.value; setT(v); clearTimeout(timer.current); timer.current = setTimeout(() => onSave(v), 400); }}
-      onBlur={() => { clearTimeout(timer.current); if (t !== value) onSave(t); }}
+      onChange={(e) => { setT(e.target.value); onSave(e.target.value); }}
     />
   );
 }

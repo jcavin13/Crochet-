@@ -11,6 +11,7 @@ import { PatternGlyph } from '@/app/PatternGlyph';
 import { NewPatternDialog } from '@/features/editor/NewPatternDialog';
 import { readHeaders, summaryLine, textSummary } from '@/store/text';
 import { useSettings } from '@/store/settings';
+import { useLibrary } from '@/store/library';
 import type { PatternRecord } from '@/store/types';
 import './gallery.css';
 import { plainYarnHook } from '@/store/headerWords';
@@ -21,6 +22,7 @@ const DESIGNERS = NAV.filter((n) => n.tab === 'design' && n.sub);
 
 export default function HomePage() {
   const { mine, hydrated } = useAllPatterns();
+  const damaged = useLibrary((s) => Object.keys(s.damaged).length);
   const lastId = useSettings((s) => s.lastPatternId);
   const [newOpen, setNewOpen] = useState(false);
   const last = lastId ? builtinById[lastId] ?? mine.find((r) => r.id === lastId) : undefined;
@@ -71,6 +73,9 @@ export default function HomePage() {
           <div className="gal-patterns">
             {mine.slice(0, 4).map((p) => <PatternCard key={p.id} p={p} mark={marks.get(p.id)} />)}
           </div>
+        )}
+        {damaged > 0 && (
+          <p className="gal-damaged"><Icon name="alert" size={18} /><span>{damaged === 1 ? 'One saved pattern is' : `${damaged} saved patterns are`} damaged and cannot be opened. <Link to="/library">See {damaged === 1 ? 'it' : 'them'} in the Library</Link>.</span></p>
         )}
       </Section>
 

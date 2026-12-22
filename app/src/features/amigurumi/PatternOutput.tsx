@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Badge, Button, toast } from '@/ui';
 import { patternHref, useCompiled } from '@/app';
 import { useLibrary } from '@/store';
+import { toastWhenSaved } from '@/app/savedToast';
 import { copyShareLink, savedDesign } from '@/features/designer/contract';
 import type { GeneratorCall } from '@/app/frozen/key';
 import type { FrozenEntry } from '@/app/frozen/manifest';
@@ -51,7 +52,7 @@ export function PatternOutput({ text, maxHeight, compact, source }: { text: stri
         <span className="spacer" />
         <Button size="sm" icon="copy" onClick={copy}>Copy</Button>
         <Button size="sm" variant="ghost" onClick={() => copyShareLink(text)} title="A link that carries this pattern itself">Share link</Button>
-        <Button size="sm" variant="primary" icon="download" onClick={() => { const id = save(); setSaved({ text, id }); toast('Saved to My patterns'); }}>
+        <Button size="sm" variant="primary" icon="download" onClick={() => { const id = save(); void toastWhenSaved(id, 'Saved to My patterns').then((ok) => { if (ok) setSaved({ text, id }); }); }}>
           {saveLabel(saved, text)}
         </Button>
       </div>

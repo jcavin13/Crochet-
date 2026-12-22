@@ -1,7 +1,7 @@
 // Offline on the first visit (review R13), checked in a real browser:
 //   npm run build && npm run offline:check
 // First load with an empty profile → wait for <html data-offline="ready"> (set together with the
-// "Ready to work offline" toast, only once the service worker controls the page) → go offline →
+// "Ready to use offline" toast, only once the service worker controls the page) → go offline →
 // open every route, including the lazily loaded 3D view (#/sim) → fail on any page or console error.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -12,6 +12,9 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const APP = fileURLToPath(new URL('..', import.meta.url));
+
+/** The toast's words in src/app/pwa.ts (kept the same by src/app/update.test.ts). */
+const READY = 'Ready to use offline';
 
 const ROUTES = [
   ['/', '.gal-hero'], ['/library', '.lib-list'], ['/editor/fixture%3Asimple_doily', '.ed-box'],
@@ -51,8 +54,8 @@ async function main() {
     const controlled = await page.evaluate(() => !!navigator.serviceWorker.controller);
     console.log(`ready to work offline after ${Date.now() - t0} ms; controlled by the service worker: ${controlled}`);
     if (!controlled) errors.push('data-offline="ready" but the page is not controlled by the service worker');
-    const toast = await page.getByText('Ready to work offline').count();
-    if (!toast) errors.push('no "Ready to work offline" toast');
+    const toast = await page.getByText(READY).count();
+    if (!toast) errors.push(`no "${READY}" toast`);
     await ctx.setOffline(true);
     for (const [path, sel] of ROUTES) {
       await page.evaluate((p) => { location.hash = `#${p}`; }, path);

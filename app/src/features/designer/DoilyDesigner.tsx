@@ -8,6 +8,7 @@ import {
 } from '@/ui';
 import { patternHref } from '@/app';
 import { useLibrary, useCopy } from '@/store';
+import { toastWhenSaved } from '@/app/savedToast';
 import type { SavedSettings } from '@/store/types';
 import { ChartView } from '@/features/chart/ChartView';
 import { SymmetryPanel } from '@/features/symmetry/SymmetryPanel';
@@ -76,7 +77,7 @@ export function useSaveOpen(text: string, source?: DesignSource) {
   const save = () => {
     const again = saved.current?.text === text || Object.values(useLibrary.getState().records).some((r) => r.origin === 'designer' && r.text === text);
     const id = ensureSaved();
-    toast(again ? 'Already in My patterns' : 'Saved to My patterns', { action: { label: 'Open', onClick: () => navigate(patternHref('editor', id)) } });
+    void toastWhenSaved(id, again ? 'Already in My patterns' : 'Saved to My patterns', { action: { label: 'Open', onClick: () => navigate(patternHref('editor', id)) } });
   };
   const open = (feature: string) => navigate(patternHref(feature, ensureSaved()));
   const actions = (

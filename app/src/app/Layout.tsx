@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { BrandMark, Icon, IconButton, Toaster } from '@/ui';
 import { useSettings, type ThemePref } from '@/store/settings';
 import { LabelWithNew } from './NewBadge';
+import { Notices } from './Notices';
 import { NAV, PATTERN_VIEWS, TABS, activePage, pageTitle, type MainTab } from './nav';
 import { patternHref, safeDecode } from './hooks';
 
@@ -108,6 +109,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </header>
 
       <main id="main" className="shell-main" tabIndex={-1}>
+        <Notices />
         {onPattern && <PatternViews pathname={pathname} className="shell-views shell-views--desk" />}
         {children}
       </main>

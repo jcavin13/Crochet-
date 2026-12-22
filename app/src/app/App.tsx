@@ -2,10 +2,12 @@ import { Component, Fragment, Suspense, lazy, useEffect, type ComponentType, typ
 import { HashRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { Button, EmptyState, buttonClass } from '@/ui';
 import { useLibrary } from '@/store/library';
+import { startSync } from '@/store/tabs';
 import { useSettings } from '@/store/settings';
 import { deletePersistent } from '@/store/persistentState';
 import { designerStateKeys } from './designerReset';
 import { Layout } from './Layout';
+import { isMissingCode, reloadNow } from './update';
 import { ROUTE_TABLE, type PageKey, type RouteDef } from './routes';
 
 // Each feature is a lazily loaded page: src/features/<name>/index.tsx, default export.
@@ -45,6 +47,13 @@ class RouteErrorBoundary extends Component<{ children: ReactNode; resetKey: stri
   render() {
     // a new epoch remounts the page, so its saved state is read again from storage
     if (!this.state.error) return <Fragment key={this.state.epoch}>{this.props.children}</Fragment>;
+    if (isMissingCode(this.state.error)) {
+      return (
+        <EmptyState title="Reload to open this page" actions={<><Button variant="primary" onClick={() => void reloadNow()}>Reload</Button><Link className={buttonClass()} to="/">Go home</Link></>}>
+          This page could not be loaded: the app may have been updated while it was open, or the connection dropped. Your work is saved before the page reloads.
+        </EmptyState>
+      );
+    }
     const keys = designerStateKeys(this.props.pathname, this.props.search);
     return (
       <EmptyState
@@ -134,11 +143,7 @@ export function App() {
   useThemeEffect();
   useEffect(() => {
     void useLibrary.getState().hydrate();
-    const flush = () => { void useLibrary.getState().flush(); };
-    const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
-    window.addEventListener('pagehide', flush);
-    document.addEventListener('visibilitychange', onHide);
-    return () => { window.removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', onHide); };
+    return startSync(); // other tabs, and writing what is unsaved when the page is hidden or left
   }, []);
   return (
     <HashRouter>

@@ -3,6 +3,8 @@
 import { compilePattern, isPatternJson, type Pattern } from '@/app/coreApi';
 import { extractTitle } from './text';
 import type { PatternRecord } from './types';
+import { BACKUP_FORMAT } from './backupFormat';
+import { graphProblem } from './validGraph';
 
 export function slugify(title: string): string {
   return title.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_-]+/g, '-').slice(0, 60) || 'pattern';
@@ -12,7 +14,8 @@ export type ParsedImport = { text: string; title: string; graph?: Pattern };
 
 /**
  * Turn an uploaded file's contents into something the library can store.
- * JSON must be a crochet-pattern graph; if it carries `notation`, that becomes the text.
+ * JSON must be a crochet-pattern graph; if it carries `notation`, that becomes the text. Otherwise its
+ * stitches must be sound (validGraph.ts): one that points nowhere would crash every page that opens it.
  */
 export function parseImport(fileName: string, content: string): ParsedImport {
   const trimmed = content.trimStart();
@@ -21,16 +24,26 @@ export function parseImport(fileName: string, content: string): ParsedImport {
     let data: unknown;
     try {
       data = JSON.parse(content);
-    } catch (e) {
-      throw new Error(`${fileName} is not valid JSON: ${(e as Error).message}`);
+    } catch {
+      throw new Error(`${fileName} cannot be read: it is not valid JSON. The file may be incomplete.`);
     }
-    if (!isPatternJson(data)) throw new Error(`${fileName} is not a crochet pattern graph (expected "format": "crochet-pattern").`);
-    const title = String(data.meta?.title || fileName.replace(/\.(crochet\.)?json$/i, ''));
+    if ((data as { format?: unknown } | null)?.format === BACKUP_FORMAT) throw new Error(`${fileName} is a backup of everything, not one pattern. Restore it in Settings.`);
+    if (!isPatternJson(data)) throw new Error(`${fileName} is not a crochet pattern made by this app.`);
+    const named = data.meta?.title as unknown;
+    const title = typeof named === 'string' && named ? named : fileName.replace(/\.(crochet\.)?json$/i, '');
     if (typeof data.notation === 'string' && data.notation.trim()) {
       return { text: data.notation, title: extractTitle(data.notation, title) };
     }
+    // a file without a name takes the file's; anything else amiss is refused
+    const graph: Pattern = data.meta && typeof data.meta === 'object' && !named ? { ...data, meta: { ...data.meta, title } } : data;
+    const problem = graphProblem(graph);
+    if (problem) {
+      console.warn('[import] refused', fileName, problem);
+      throw new Error(`${fileName} is damaged and cannot be opened, so it was not added.`);
+    }
+    if (!data.graph.nodes.length && data.graph.rounds.length) throw new Error(`${fileName} has no stitches in it, so it was not added.`);
     const text = `# Imported from ${fileName} (graph only, no notation).\n# Editing this text replaces the imported graph.\ntitle: ${title}\n`;
-    return { text, title, graph: data };
+    return { text, title, graph };
   }
   const text = content.replace(/\r\n?/g, '\n');
   const fallback = fileName.replace(/\.(cro|txt)$/i, '').replace(/[_-]+/g, ' ');
@@ -70,16 +83,17 @@ export function downloadFile(f: ExportFile) {
 }
 
 /** Open a file picker; resolves with the chosen files' names and text (empty if cancelled). */
-export function pickFiles(accept = '.cro,.txt,.json'): Promise<{ name: string; content: string }[]> {
+export function pickFiles(accept = '.cro,.txt,.json', multiple = true): Promise<{ name: string; content: string }[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = accept;
-    input.multiple = true;
+    input.multiple = multiple;
     input.onchange = async () => {
       const files = [...(input.files ?? [])];
       resolve(await Promise.all(files.map(async (f) => ({ name: f.name, content: await f.text() }))));
     };
+    input.oncancel = () => resolve([]);
     input.click();
   });
 }

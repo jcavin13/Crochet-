@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Badge, Button, Card, EmptyState, Page, PageHeader, buttonClass, toast } from '@/ui';
 import { patternHref, useCompiled } from '@/app';
 import { useLibrary } from '@/store/library';
+import { toastWhenSaved } from '@/app/savedToast';
 import { decodeShare } from '@/store/share';
 import { extractTitle } from '@/store/text';
 import './shared.css';
@@ -53,7 +54,7 @@ export default function SharedPage() {
     if (!hydrated) { toast('Still reading your patterns — try again in a moment.'); return; }
     const { id, existed } = saveShared(text);
     if (where) navigate(patternHref(where, id), { replace: true });
-    else toast(existed ? 'Already in My patterns' : 'Saved to My patterns', { action: { label: 'Open', onClick: () => navigate(patternHref('editor', id)) } });
+    else void toastWhenSaved(id, existed ? 'Already in My patterns' : 'Saved to My patterns', { action: { label: 'Open', onClick: () => navigate(patternHref('editor', id)) } });
   };
   return (
     <Page>

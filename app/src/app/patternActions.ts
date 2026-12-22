@@ -4,6 +4,7 @@ import { downloadFile, exportCro, exportGraphJson, parseImport, pickFiles } from
 import { useLibrary } from '@/store/library';
 import { shareLink } from '@/store/share';
 import type { PatternRecord } from '@/store/types';
+import { NOT_SAVED } from './savedToast';
 
 export function exportPattern(rec: PatternRecord, kind: 'cro' | 'json') {
   try {
@@ -15,6 +16,11 @@ export function exportPattern(rec: PatternRecord, kind: 'cro' | 'json') {
   }
 }
 
+async function toastAfter(ids: string[], message: string) {
+  const ok = await Promise.all(ids.map((id) => useLibrary.getState().whenSaved(id)));
+  if (ok.every(Boolean)) toast(message); else toast(NOT_SAVED, { tone: 'error', ms: 8000 });
+}
+
 /** Ask for files, add them to My patterns. Resolves with the new ids. */
 export async function importPatterns(): Promise<string[]> {
   const files = await pickFiles();
@@ -24,10 +30,10 @@ export async function importPatterns(): Promise<string[]> {
       const p = parseImport(f.name, f.content);
       ids.push(useLibrary.getState().create({ text: p.text, title: p.title, graph: p.graph, origin: 'user' }).id);
     } catch (e) {
-      toast((e as Error).message, { tone: 'error', ms: 5000 });
+      toast((e as Error).message, { tone: 'error', ms: 8000 });
     }
   }
-  if (ids.length) toast(ids.length === 1 ? 'Pattern imported' : `${ids.length} patterns imported`);
+  if (ids.length) void toastAfter(ids, ids.length === 1 ? 'Pattern imported' : `${ids.length} patterns imported`);
   return ids;
 }
 

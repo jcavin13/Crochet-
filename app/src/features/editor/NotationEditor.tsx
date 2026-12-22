@@ -1,4 +1,5 @@
-import { forwardRef, memo, useImperativeHandle, useMemo, useRef } from 'react';
+import { forwardRef, memo, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
+import { caretAfter } from './caret';
 import type { Diagnostic } from '@/app/coreApi';
 import { diagnosticMarks, isRoundLine, offsetOf, segments, tokenizeLine } from './highlight';
 
@@ -21,6 +22,17 @@ export const NotationEditor = forwardRef<NotationEditorHandle, {
 }>(function NotationEditor({ value, onChange, diagnostics, stale, label = 'Pattern notation', onSave, lineOffset = 0 }, ref) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
+
+  // The text can change under the caret (another tab's edit, a new title line in a copy): the browser
+  // would put the caret at the end, so it is put back beside the same words.
+  const caret = useRef({ text: value, start: 0, end: 0 });
+  const remember = () => { const el = ta.current; if (el) caret.current = { text: el.value, start: el.selectionStart, end: el.selectionEnd }; };
+  useLayoutEffect(() => {
+    const el = ta.current, was = caret.current;
+    if (!el || was.text === value) return;
+    if (document.activeElement === el) el.setSelectionRange(caretAfter(was.text, value, was.start), caretAfter(was.text, value, was.end));
+    remember();
+  }, [value]);
 
   useImperativeHandle(ref, () => ({
     focus: () => ta.current?.focus(),
@@ -47,7 +59,8 @@ export const NotationEditor = forwardRef<NotationEditorHandle, {
         ref={ta}
         className="ed-input"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => { remember(); onChange(e.target.value); }}
+        onSelect={remember}
         onKeyDown={onKeyDown}
         aria-label={label}
         spellCheck={false}

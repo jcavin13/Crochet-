@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Badge, Button, ConfirmDialog, Dialog, EmptyState, Input, Menu, Select, toast } from '@/ui';
 import { paramsFile, paramSetById, type ParamSet } from '@/core/params';
 import { categoryKey, yarnDefaults } from '@/core/yarn';
-import { useMyYarns, type MyYarn } from '@/store';
+import { MY_YARNS_KEY, useMyYarns, type MyYarn } from '@/store';
+import { toastWhenStateSaved } from '@/app/savedToast';
 import { CalibrateDialog } from './CalibrateDialog';
 import { NumField } from './fields';
 import './yarn.css';
@@ -76,7 +77,7 @@ export function MyYarnsManager({ appParams }: { appParams: ParamSet }) {
         onClose={() => setEdit(null)}
         onSave={(d) => {
           if (edit?.id) update(edit.id, d); else add({ ...d, label: d.label || 'My yarn' });
-          toast(edit?.id ? 'Yarn saved' : 'Yarn added');
+          void toastWhenStateSaved(MY_YARNS_KEY, edit?.id ? 'Yarn saved' : 'Yarn added');
           setEdit(null);
         }}
       />
