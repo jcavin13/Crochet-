@@ -14,6 +14,9 @@ data/
   presets/<designer>/<id>.cro    frozen text of each curated designer preset (decision 67): the app
                                  opens presets from these; written by `npm run presets:freeze`
   presets/manifest.json          index of the frozen presets (generator, input key, sha256)
+  pixel/<id>.cro, .grid.json     examples from the pixel designer: the pattern and the grid it was made from;
+                                 written by `npm run pixel:examples`, which also writes their manifest
+                                 rows to `pixel/MANIFEST_PROPOSED.csv` (copy changed rows to MANIFEST.csv)
   synthetic/swatches/            synthetic swatch photos + ground truth (see below)
 ```
 

@@ -8,19 +8,12 @@ import pytest
 
 from crolab import FIXTURES_DIR
 from crolab import graph as G
-from crolab.compare import lab_diff
 from crolab.export_network import project_sources
-from crolab.fixtures import PROJECTS_KNOWN, project_record
+from crolab.fixtures import BODY_CURL_KNIFE_EDGE, PROJECTS_KNOWN, project_diff, project_record
 from crolab.network import BEND_COURSE, COURSE, WALE, build_network
 
 PROJECTS = dict(project_sources())
 
-# The bordered 2x2's body curl sits near its line (reference 0.091, 0.086 on another machine,
-# against REGION_TAU["body"] = 0.10) and the relaxed state differs between CPUs: on 2026-12-05 the
-# same commit read "flat" on one GitHub runner and "curling" on another. Its body class (and the
-# overall verdicts derived from it) is therefore not asserted; pieces, joins, sides and corners are,
-# as in the app's test of the same project (app/src/core/sim/project.test.ts).
-BODY_CURL_KNIFE_EDGE = {"project_granny_2x2_border"}
 
 
 @pytest.fixture(scope="module")
@@ -133,18 +126,13 @@ def test_deterministic(nets):
     assert np.array_equal(net.L, again.L) and np.array_equal(net.i, again.i)
 
 
-@pytest.mark.parametrize("name", ["project_granny_2x2_jayg", "project_granny_2x2_sc_seam", "project_hex_3_jayg",
-                                  "project_hex_halves", "project_granny_2x2_border"])
+@pytest.mark.parametrize("name", sorted(PROJECTS))
 def test_project_lab_record(name):
     """The lab's project record is current, and flat everywhere (or known, with the reason)."""
     rec = project_record(name, G.load(PROJECTS[name]))
     ref = json.loads((FIXTURES_DIR / "extra" / "projects" / f"{name}.lab.json").read_text(encoding="utf-8"))
-    diff = lab_diff(rec, ref)
     edge = name in BODY_CURL_KNIFE_EDGE
-    if edge:
-        # only the body's curl class and the two overall verdicts derived from it may differ
-        diff = [d for d in diff if not d.startswith(("/overall:", "/regions/overall:", "/regions/body/class:"))]
-    assert not diff
+    assert not project_diff(name, rec, ref)
     if name not in PROJECTS_KNOWN:
         assert all(p["class"] == "flat" for p in rec["pieces"]), rec["pieces"]
         assert all(j["verdict"] == "flat" for j in rec["joins"])

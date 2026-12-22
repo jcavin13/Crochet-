@@ -38,8 +38,7 @@ def test_fixture_shape_class(name, sim_cache):
 
 @pytest.mark.parametrize("name", ALL)
 def test_builder_and_compiled_agree(name, sim_cache):
-    if not G.fixture_graph_path(name).exists():
-        pytest.skip("no compiled graph")
+    assert G.fixture_graph_path(name).exists(), "no compiled graph (run `npm run fixtures` in app/)"
     mc = classify_result(sim_cache(name, "compiled")[1])
     mb = classify_result(sim_cache(name, "builder")[1])
     assert mc["class"] == mb["class"]
@@ -51,8 +50,7 @@ def test_builder_and_compiled_agree(name, sim_cache):
 def test_lab_json_up_to_date(name, sim_cache):
     """The committed lab.json equals what the current code produces (run `make lab-fixtures`)."""
     path = FIXTURES_DIR / f"{name}.lab.json"
-    if not path.exists():
-        pytest.skip("no lab.json yet")
+    assert path.exists(), "no lab.json (run `make lab-fixtures`)"
     _, src = fixture_pattern(name)
     pat, res = sim_cache(name, src)
     rec, _ = lab_record(name, pat, src, res)

@@ -117,7 +117,35 @@ def project_record(name: str, pattern: dict) -> dict:
 
 #: projects whose lab record is not expected to come out flat everywhere, with the reason
 PROJECTS_KNOWN: dict[str, str] = {
+    "project_picot_squares": "its second join touches only at two chain loops, 10 mm apart, and the strain measure "
+                             "(regions._ref_path) takes two half stitch widths, 1.2-1.7 mm, as their unstretched distance: "
+                             "it reads 'puckers' (strain 2.86) although the two spans are within 5 % of each other "
+                             "(10.4 and 10.8 mm) and every piece and the whole are flat",
 }
+
+# The bordered 2x2's body curl sits near its line (reference 0.091, 0.086 on another machine,
+# against REGION_TAU["body"] = 0.10) and the relaxed state differs between CPUs: on 2026-12-05 the
+# same commit read "flat" on one GitHub runner and "curling" on another. Its body class (and the
+# overall verdicts derived from it) is therefore not asserted; pieces, joins, sides and corners are,
+# as in the app's test of the same project (app/src/core/sim/project.test.ts).
+BODY_CURL_KNIFE_EDGE = {"project_granny_2x2_border"}
+
+
+def project_diff(name: str, rec: dict, ref: dict) -> list[str]:
+    """`lab_diff` of a project record, without the verdicts that differ between machines."""
+    diff = lab_diff(rec, ref)
+    if name in BODY_CURL_KNIFE_EDGE:
+        # only the body's curl class and the two overall verdicts derived from it may differ
+        diff = [d for d in diff if not d.startswith(("/overall:", "/regions/overall:", "/regions/body/class:"))]
+    return diff
+
+
+def project_flat(name: str, rec: dict) -> bool:
+    """The project lies flat everywhere (all but its body's curl, where that is a knife edge)."""
+    if name not in BODY_CURL_KNIFE_EDGE:
+        return rec["overall"] == "flat"
+    reg = rec["regions"]
+    return all(x.get("class", x.get("verdict")) == "flat" for x in rec["pieces"] + rec["joins"] + reg["sides"] + reg["corners"])
 
 
 def dumps(rec: dict) -> str:
@@ -184,14 +212,14 @@ def main(argv=None) -> int:
         t0 = time.perf_counter()
         rec = project_record(name, pat)
         dt = time.perf_counter() - t0
-        ok = rec["overall"] == "flat" or name in PROJECTS_KNOWN
+        ok = project_flat(name, rec) or name in PROJECTS_KNOWN
         bad += not ok
         note = "" if ok else "   <-- NOT FLAT"
         if rec["overall"] != "flat" and name in PROJECTS_KNOWN:
             note = "   (known: " + PROJECTS_KNOWN[name][:60] + "…)"
         path = p.parent / f"{name}.lab.json"
         if a.check:
-            diff = lab_diff(rec, json.loads(path.read_text(encoding="utf-8"))) if path.exists() else ["missing"]
+            diff = project_diff(name, rec, json.loads(path.read_text(encoding="utf-8"))) if path.exists() else ["missing"]
             if diff:
                 bad += 1
                 note += "   <-- STALE " + "; ".join(diff[:3])

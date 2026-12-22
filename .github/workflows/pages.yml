@@ -33,9 +33,31 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: app/dist }
-  deploy:
-    needs: build
+  # the lab job of ci.yml, step for step (change both): beside the build, and quicker than it, so
+  # a red lab stops the deploy without making a green one wait
+  lab:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults: { run: { working-directory: lab } }
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      PYTHONHASHSEED: "0"
+      UV_PYTHON: "3.13"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: { version: "0.11.32", enable-cache: true, cache-dependency-glob: lab/uv.lock }
+      - run: uv sync --locked
+      - run: uv run pytest -q
+      - run: uv run python -m crolab.export_network --check
+      - run: uv run python -m crolab.blocking_refs --check
+      - run: uv run python -m crolab.fixtures --check
+  deploy:
+    needs: [build, lab]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
     steps:
       - id: deployment
