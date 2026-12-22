@@ -74,6 +74,7 @@ import { mergeInlineFoundation, splitInlineFoundation } from './foundation';
 import { applyEdging, planEdging } from './edging';
 import { applyClosing, planClosing } from './closing';
 import { applySideRows, sideRowsOf } from './sideRows';
+import { fanAngles } from './fan';
 import { applyWrapRows, wrapRowsOf } from './wrapRows';
 import { applyMitre, mitreFrameOf, mitreStacks } from './mitre';
 import { applyLobes, planLobes } from './lobes';
@@ -82,18 +83,6 @@ import { spikeSymbol, symbolOf } from './symbols';
 import type { Bounds, ChartArm, ChartLayout, ChartNode, ChartNodeKind, ChartRound, ChartSpace, LayoutOptions, Pt } from './types';
 
 const TAU = Math.PI * 2;
-
-/** Stitches worked into one place of a leaf's edge: the chains between two of them open them by up to this much more (radians)… */
-const LEAF_V_OPEN = 0.3;
-/** …and they fan no wider than this (radians). */
-const LEAF_FAN_MAX = 2.6;
-/** The turn of each of the stitches `mem` (ids in working order) worked into one place, about their middle. */
-function fanAngles(mem: number[], step = 0.45): number[] {
-  const off = [0];
-  for (let q = 1; q < mem.length; q++) off.push(off[q - 1] + step + Math.min(LEAF_V_OPEN, (LEAF_V_OPEN / 3) * (mem[q] - mem[q - 1] - 1)));
-  const all = off[off.length - 1], shut = Math.min(1, LEAF_FAN_MAX / Math.max(1e-9, all));
-  return off.map((o) => (o - all / 2) * shut);
-}
 
 /** A stitch drawn exactly on an earlier round's in the same place leans aside by this (radians). */
 const TWIN_LEAN = 0.7;
@@ -1911,7 +1900,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     })();
     /** An earlier round's stitch worked into the same place as `id` that stands at (x, y) already. */
     const twinBelow = (id: number, x: number, y: number): boolean => {
-      const a = graph.nodes[id].into[0], key = anchorKey(a);
+      const a = graph.nodes[id].into[0];
+      if (!a) return false; // (hangs on another piece)
+      const key = anchorKey(a);
       const sibs = 'node' in a ? kids.nodes[a.node] : kids.spaces[a.space];
       return (sibs ?? []).some((q) => q < first && placed[q] && kind[q] === 'stitch' && graph.nodes[q].into.length === 1
         && anchorKey(graph.nodes[q].into[0]) === key && Math.hypot(TX[q] - x, TY[q] - y) < 0.2);

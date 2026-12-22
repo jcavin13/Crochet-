@@ -8,6 +8,7 @@
  */
 import type { Graph, Node } from '../graph';
 import { anchorKey, anchorNodes } from './anchors';
+import { fanAngles } from './fan';
 import type { ChartLayout, ChartNode, Pt } from './types';
 
 interface Wrap { k: number; sts: number[]; c: Pt }
@@ -75,6 +76,13 @@ export function applyWrapRows(out: ChartLayout, graph: Graph, wraps: Wrap[], hOf
   for (const W of wraps) {
     const { c } = W;
     const ang: number[] = [], rad: number[] = [];
+    // (stitches of the run worked into one stitch of the fan — "(tr, ch 1, tr) in next st" — open out
+    // from it either side of its line, the way the run goes round: not one on the other)
+    const same = new Map<string, number[]>();
+    for (const id of W.sts) { const q = anchorKey(graph.nodes[id].into[0]); same.set(q, [...(same.get(q) ?? []), id]); }
+    const mid = (id: number) => meanPt(anchorNodes(graph.nodes[id].into[0] as { node: number; between?: number }).map((t) => out.nodes[t]));
+    let way = 0;
+    for (let j = 0; j + 1 < W.sts.length; j++) { const p = mid(W.sts[j]), q = mid(W.sts[j + 1]); way += (p.x - c.x) * (q.y - c.y) - (p.y - c.y) * (q.x - c.x); }
     for (const id of W.sts) {
       const n = out.nodes[id], a = graph.nodes[id].into[0] as { node: number; between?: number };
       // (between two stitches of the fan: from the gap's middle)
@@ -85,6 +93,11 @@ export function applyWrapRows(out: ChartLayout, graph: Graph, wraps: Wrap[], hOf
       let ux = A.x - B.x, uy = A.y - B.y;
       const d = Math.hypot(ux, uy) || 1;
       ux /= d; uy /= d;
+      const mem = same.get(anchorKey(a))!;
+      if (mem.length > 1) {
+        const t = (Math.sign(way) || 1) * fanAngles(mem)[mem.indexOf(id)];
+        [ux, uy] = [ux * Math.cos(t) - uy * Math.sin(t), ux * Math.sin(t) + uy * Math.cos(t)];
+      }
       const h = hOf(graph.nodes[id]);
       const old = { x: n.x, y: n.y };
       n.x = A.x + ux * h; n.y = A.y + uy * h;
