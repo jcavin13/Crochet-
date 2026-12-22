@@ -7,10 +7,11 @@ The owner is not named here on purpose.
 
 ## State
 
-- `main` holds everything up to pull request #43; see `git log origin/main`. No agents running.
+- `main` holds everything up to pull request #43; see `git log origin/main`. In flight 2026-12-22: physics and blocking audits
+  (reports go to `docs/audit/2026-12-22-physics/`) and a realistic yarn look for the 3D views.
 - 243 presets (the original 241 unchanged; 2 new `after:…@2` reconstructions). Freeze check must
   report 243.
-- Decisions run to row 103 in `docs/decisions.md`; open items are in `docs/issues.md`
+- Decisions run to row 104 in `docs/decisions.md`; open items are in `docs/issues.md`
   ("Internal audit 2026-12-22" is the newest section).
 - Local worktrees under `.claude/worktrees/` (pixel-r3, pixel-fix, agent-*) are leftovers from
   merged work; safe to ignore. Scratchpad contents may be gone after a container restart.
@@ -38,11 +39,12 @@ The owner is not named here on purpose.
 
 | PR | Content | Decision |
 |---|---|---|
-| #38 | Compiler: groups repeated over places; the one exception so far to decision 65 | 99 |
+| #38 | Compiler: groups repeated over places; first exception to decision 65 | 99 |
 | #39 | Frozen pattern texts (`npm run texts:freeze`), swatch task 14, audit reports | |
 | #40 | No lost work with two tabs, on reload or on restore; damaged items set aside | 100 |
 | #41 | Every chart checked against its stitch graph, with a notice when it does not match | 101 |
 | #42 | Tests for breaks nothing noticed; the site deploys only if the lab tests pass too | |
+| #44 | Five misread phrases fixed: second exception to decision 65 | 104 |
 | #43 | Seeds repeat, doily v9 / engine 9 obeys its settings, large designs in a worker; blanket chart rows stay straight | 102, 103 |
 
 ## Audits
@@ -64,8 +66,6 @@ The owner is not named here on purpose.
 - Swatches (`docs/guides/gauge_measurement_sheet.md`, tasks 1 and 14 first, then 9, 4, 8, 13a–b). They gate: any
   flatness retuning (v0.4.4 stays), physics changes, the 5 held-back catalogue rebuilds, and
   removing the New label from round pixel pieces.
-- Whether to fix the five misread phrases (issues, "Open, owner decision"), which would be a second exception
-  to decision 65. Asked several times on 2026-12-22, no answer yet; change nothing without a yes.
 - D1 code licence (`docs/licence_options.md`); D9 GitHub link on the About page (keep removed
   without say-so).
 - Audit 3: the owner lost track of the earlier audit, so a new self-contained package went to them on

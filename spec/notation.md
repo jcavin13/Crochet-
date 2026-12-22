@@ -73,7 +73,8 @@ Rnd 3: *sc, inc* x6. (18)
     or after its starting chain, before anything is worked into the round below (`ch 1, turn, sc in each st
     around`) — turns that round; a `turn` after a stitch (`…, join, turn.`) turns the next round.
     A counting chain is a starting chain too: `ch 3 (counts as dc), turn` turns that round and the
-    chain stands where it stands after `turn, ch 3 (counts as dc)` (audit 2, 2026-12-08).
+    chain stands where it stands after `turn, ch 3 (counts as dc)` (audit 2, 2026-12-08); so does
+    `ch 4 (counts as dc, ch 1), turn` (2026-12-22, decision 104; before, it turned the next round).
 * Keywords and stitch names are case-insensitive. `×` and `x` are interchangeable.
 * Item separators inside a round: `,` `;` and `.` are equivalent. A trailing separator is allowed.
 
@@ -207,7 +208,7 @@ The machine-readable vocabulary is `stitches.json`. Canonical (US) names and wha
 | `inc` (also `sc inc`), `hdc inc`, `dc inc`, `tr inc` | 2 stitches into the same target; nodes share `group {kind:"inc"}` |
 | `dec`, `invdec` | `sc2tog` |
 | `<st>Ntog` e.g. `sc2tog`, `dc3tog`, `tr2tog` | ONE node of the base type with N anchors (one per leg). Default target: the next N stitches. With an explicit single place (`dc3tog in next st`) all N legs go into that one place. |
-| `cl`, `N-dc cl`, `N-tr cl` (cluster), `bobble` (= `5-dc cl`) | `dcNtog` into a single place (default N=3, default place: next st); node has `tag: "cluster"` |
+| `cl`, `N-dc cl`, `N-tr cl` (cluster), `bobble` (= `5-dc cl`) | `dcNtog` into a single place (default N=3, default place: next st); node has `tag: "cluster"`. With `over next N sts`, N its own size, it is one decrease, as `dcNtog over next N sts` (2026-12-22, decision 104), counted by `cl` or by its stitch |
 | `puff`, `N-loop puff` | one `puff` node, 1 anchor, `loops: N` (default 3) |
 | `pc`, `popcorn`, `N-dc pc` | one `popcorn` node, 1 anchor, `legs: N` (default 5) |
 | `picot`, `ch-N picot`, `picot N` | one `picot` node, no anchor, `chains: N` (default 3). It sits on the previous stitch. Both lengths at once (`ch-4 picot 5`) is `E_SYNTAX`. |
@@ -232,6 +233,11 @@ compound names (`tr3tog`→`dc3tog`, `fptr`→`fpdc`, `3-tr cl`→`3-dc cl`). Th
   stitch of the round below as usual. A chain of the round before (a foundation chain) or the chains
   of a space are not "this round's chain": there, as before, only `next ch` / `each ch` walk them
   while stitches are left.
+  Once the round has gone on from such a chain (worked or skipped a stitch of the round below, or
+  made more chains right after closing a picot on it), a stitch with no target takes the round below:
+  `ch 5, sl st in 3rd ch from hook, ch 2, sk next 3 sts, sc` works that sc in the 4th stitch. Only
+  `next ch` / `each ch` still walk the chain (2026-12-22, decision 104; before, the sc went into the
+  picot's chain).
 * `N st in <single place>` means N stitches into that one place: `2 sc in next st`, `15 dc in ring`,
   `3 dc in same sp`.
 * `st in next N sts` / `st in each of next N sts` means N stitches, one per target.
@@ -391,6 +397,10 @@ Worked onto `Rnd 1: mr, ch 1, 6 sc in ring, join. (6)`:
   ended `…, ch 2, join` — no warning). J is used once: after `same st` took it, a round that wants
   it again with `next st` finds none left (`E_NO_TARGET`, "Rnd 1 has none left"), exactly like any
   stitch worked twice by `next`; a second stitch in J is written `same st` right after it.
+* **`join with sl st in first ch`** closing a round that opened with a chain joins to that chain: to
+  its top when it counts as a stitch (as a bare `join`), else to the round's first chain (2026-12-22,
+  decision 104; before, to the first chain of the round's last chain run). In mid-round `first ch` is
+  the first of the chain just made, closing a ring.
 * **Joins into something that is not a stitch target** leave the list as in notation 1: a join
   into a chain space (`join with sl st in first ch-3 sp`), into a chain that is not a stitch
   target (a beginning chain that does not count), the slip-stitch-and-loop rounds that
@@ -611,6 +621,9 @@ Spaces are first-class graph entities (`graph.spaces`).
     graph it had there (fixture `spec/fixtures/extra/n9/tatring_round_travel.cro`).
 * **Individual chains** can be addressed with the `ch` unit (`sc in next ch`, `sc in each ch
   across`, `sc in 2nd ch from hook`); the anchor is then the chain node, not the space.
+  `next ch` walks the chains of a space one by one; once the round takes or skips a target after that
+  space, the chains left in it are passed, and `next ch` enters the next space (2026-12-22, decision
+  104; before, it went back to them).
 
 ### 3.5 Joins and round structure
 
