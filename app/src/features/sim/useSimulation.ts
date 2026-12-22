@@ -143,7 +143,7 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
     };
     const init = (): ToWorker => ({
       type: 'init', job, graph, params, config: simConfig, uptoRound: latest.current.upto, blocked: latest.current.blocked,
-      table, pins: extra.current.pins?.length ? extra.current.pins : undefined, pinMode: extra.current.pinMode,
+      table, pins: extra.current.pins?.length ? extra.current.pins : undefined, pinMode: extra.current.pinMode, start: 'form',
     });
     let client: Client | null = null;
     const fallback = () => {

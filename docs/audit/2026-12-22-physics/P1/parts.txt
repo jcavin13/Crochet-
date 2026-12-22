@@ -1,0 +1,18 @@
+cylinder + skirt 653 project true start today E 0.9856 0.9856 same true W 0.528
+cylinder + brim 730 project true start today E 0.2654 0.2654 same true W 0.155
+head and body + skirt 918 project true start today E 1.4989 1.4989 same true W 0.470
+mushroom + skirt 910 project true start today E 2.6798 2.6798 same true W 0.167
+project_granny_2x2_border.cro 747 start today
+project_granny_2x2_jayg.cro 512 start today
+project_granny_2x2_sc_seam.cro 564 start today
+project_granny_pair_explicit.cro 256 start today
+project_hex_3_jayg.cro 531 start today
+project_hex_halves.cro 463 start today
+project_picot_flowers.cro 251 start today
+project_picot_squares.cro 196 start today
+circle-trio-coasters.cro 300 start today
+granny-blanket-3x3-jayg.cro 3167 start today
+hexagon-honeycomb-cushion.cro 1062 start today
+solid-squares-whipstitched.cro 1185 start today
+vintage-priscilla-square-medallion-strip.cro 1550 start today
+vintage-white-tidy-four-squares.cro 5304 start today

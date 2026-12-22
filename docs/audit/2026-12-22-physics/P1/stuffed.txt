@@ -1,0 +1,40 @@
+sc_sphere: trial term's gradient against finite differences: 1.4e-10
+sc_sphere: drawn 62 x 31 mm; as shipped: widest 62 tall 43 mm, out of round 84 %, volume 92 cm3, max stretch 2 %
+   not stuffed from own form: widest 62 tall 38 mm, out of round 8 %, volume 108 cm3, max stretch 1 %; converged 44 ms
+   not stuffed from grown   : widest 62 tall 43 mm, out of round 84 %, volume 92 cm3, max stretch 2 %; converged 0 ms
+   stuffed to 1 x own volume from own form: widest 62 tall 38 mm, out of round 8 %, volume 108 cm3, max stretch 1 %; converged 189 ms
+   stuffed to 1 x own volume from grown   : widest 63 tall 44 mm, out of round 43 %, volume 108 cm3, max stretch 2 %; converged 415 ms
+   stuffed to 1.1 x own volume from own form: widest 64 tall 46 mm, out of round 9 %, volume 118 cm3, max stretch 3 %; converged 97 ms
+   stuffed to 1.1 x own volume from grown   : widest 64 tall 46 mm, out of round 13 %, volume 118 cm3, max stretch 3 %; converged 156 ms
+   stuffed to 1.3 x own volume from own form: widest 66 tall 54 mm, out of round 21 %, volume 138 cm3, max stretch 15 %; converged 53 ms
+   stuffed to 1.3 x own volume from grown   : widest 66 tall 54 mm, out of round 21 %, volume 138 cm3, max stretch 15 %; converged 88 ms
+ami sphere: trial term's gradient against finite differences: 2.1e-10
+ami sphere: drawn 62 x 60 mm; as shipped: widest 62 tall 63 mm, out of round 11 %, volume 124 cm3, max stretch 1 %
+   not stuffed from own form: widest 62 tall 63 mm, out of round 3 %, volume 124 cm3, max stretch 1 %; converged 27 ms
+   not stuffed from grown   : widest 62 tall 63 mm, out of round 11 %, volume 124 cm3, max stretch 1 %; converged 0 ms
+   stuffed to 1 x own volume from own form: widest 62 tall 63 mm, out of round 3 %, volume 124 cm3, max stretch 1 %; converged 110 ms
+   stuffed to 1 x own volume from grown   : widest 62 tall 63 mm, out of round 11 %, volume 124 cm3, max stretch 1 %; converged 67 ms
+   stuffed to 1.1 x own volume from own form: widest 64 tall 65 mm, out of round 22 %, volume 135 cm3, max stretch 5 %; converged 60 ms
+   stuffed to 1.1 x own volume from grown   : widest 64 tall 65 mm, out of round 22 %, volume 135 cm3, max stretch 5 %; converged 55 ms
+   stuffed to 1.3 x own volume from own form: widest 67 tall 69 mm, out of round 29 %, volume 157 cm3, max stretch 14 %; converged 42 ms
+   stuffed to 1.3 x own volume from grown   : widest 67 tall 69 mm, out of round 29 %, volume 157 cm3, max stretch 14 %; converged 42 ms
+ami egg: trial term's gradient against finite differences: 1.6e-10
+ami egg: drawn 60 x 74 mm; as shipped: widest 60 tall 76 mm, out of round 25 %, volume 151 cm3, max stretch 1 %
+   not stuffed from own form: widest 60 tall 75 mm, out of round 3 %, volume 153 cm3, max stretch 0 %; converged 32 ms
+   not stuffed from grown   : widest 60 tall 76 mm, out of round 25 %, volume 151 cm3, max stretch 1 %; converged 0 ms
+   stuffed to 1 x own volume from own form: widest 60 tall 75 mm, out of round 3 %, volume 153 cm3, max stretch 0 %; converged 122 ms
+   stuffed to 1 x own volume from grown   : widest 60 tall 76 mm, out of round 12 %, volume 153 cm3, max stretch 1 %; converged 177 ms
+   stuffed to 1.1 x own volume from own form: widest 63 tall 78 mm, out of round 21 %, volume 166 cm3, max stretch 7 %; converged 68 ms
+   stuffed to 1.1 x own volume from grown   : widest 63 tall 78 mm, out of round 21 %, volume 166 cm3, max stretch 7 %; converged 71 ms
+   stuffed to 1.3 x own volume from own form: widest 66 tall 82 mm, out of round 26 %, volume 193 cm3, max stretch 17 %; converged 53 ms
+   stuffed to 1.3 x own volume from grown   : widest 66 tall 82 mm, out of round 26 %, volume 193 cm3, max stretch 17 %; converged 53 ms
+ami headbody: trial term's gradient against finite differences: 2.5e-10
+ami headbody: drawn 77 x 132 mm; as shipped: widest 62 tall 142 mm, out of round 162 %, volume 198 cm3, max stretch 3 %
+   not stuffed from own form: widest 77 tall 134 mm, out of round 8 %, volume 381 cm3, max stretch 1 %; converged 245 ms
+   not stuffed from grown   : widest 62 tall 142 mm, out of round 162 %, volume 198 cm3, max stretch 3 %; converged 0 ms
+   stuffed to 1 x own volume from own form: widest 77 tall 134 mm, out of round 8 %, volume 381 cm3, max stretch 1 %; converged 827 ms
+   stuffed to 1 x own volume from grown   : widest 77 tall 136 mm, out of round 51 %, volume 380 cm3, max stretch 5 %; converged 919 ms
+   stuffed to 1.1 x own volume from own form: widest 79 tall 143 mm, out of round 20 %, volume 416 cm3, max stretch 7 %; converged 420 ms
+   stuffed to 1.1 x own volume from grown   : widest 79 tall 143 mm, out of round 20 %, volume 416 cm3, max stretch 7 %; converged 656 ms
+   stuffed to 1.3 x own volume from own form: widest 82 tall 154 mm, out of round 26 %, volume 484 cm3, max stretch 18 %; converged 355 ms
+   stuffed to 1.3 x own volume from grown   : widest 82 tall 154 mm, out of round 26 %, volume 484 cm3, max stretch 18 %; converged 536 ms
