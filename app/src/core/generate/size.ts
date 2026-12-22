@@ -86,8 +86,9 @@ export function cutToSize(base: Omit<DoilySpec, 'rounds'>, blocks: RoundSpec[][]
  * A draft cut so that the finished design has the number of rounds asked for (doily version 9): the
  * rounds the planner adds (a straightening or opening round) and every round of a multi-round layer
  * are counted, as the maker counts them. The draft is planned once; every layer boundary is a possible
- * cut, a block end preferred; `afters` are the endings to try, the first preferred (tail and edge,
- * then the edge alone). The likeliest cuts are planned to the end and counted; the one nearest `want`
+ * cut, a block end preferred; `afters` are the endings to try in order (tail and edge, then the edge
+ * alone): a later one only when no cut before an earlier one lands in the range, so vintage growth keeps
+ * its late re-cut. The likeliest cuts are planned to the end and counted; the one nearest `want`
  * inside `range` wins, else the nearest to the range.
  */
 export function cutToRounds(base: Omit<DoilySpec, 'rounds'>, blocks: RoundSpec[][], afters: RoundSpec[][], want: number, range: [number, number], params: ParamSet): { rounds: RoundSpec[]; n: number } {
@@ -105,7 +106,7 @@ export function cutToRounds(base: Omit<DoilySpec, 'rounds'>, blocks: RoundSpec[]
   const p = plan!;
   const [lo, hi] = range;
   const outside = (n: number) => (n < lo ? lo - n : n > hi ? n - hi : 0);
-  const score = (n: number, cut: number, a: number) => 100 * outside(n) + Math.abs(n - want) + (blockEnds.has(cut) ? 0 : 0.6) + 0.6 * a;
+  const score = (n: number, cut: number, a: number) => 100 * outside(n) + Math.abs(n - want) + (blockEnds.has(cut) ? 0 : 0.6) + 20 * a;
   const guesses: { cut: number; a: number; s: number }[] = [];
   for (let cut = 1; cut <= draft.length; cut++) {
     const body = lastOfLayers(p, cut) + 1;
