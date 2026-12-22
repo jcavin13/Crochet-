@@ -87,6 +87,9 @@ const TAU = Math.PI * 2;
 /** A stitch drawn exactly on an earlier round's in the same place leans aside by this (radians). */
 const TWIN_LEAN = 0.7;
 
+/** The flatness rule the app shows (spec/flatness.md): the chart's bands are judged by it, as the list beside the chart is. */
+export const SHOWN_RULE = 'v0.4.4' as const;
+
 /** Display constants (chart units = sc widths). */
 export const DIM = {
   stHalf: 0.32,
@@ -236,7 +239,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const knotLen = (n: Node) => Math.min(6, n.length ? n.length / unit : 2 * DIM.chainPitch);
   const wRel = (n: Node) => stitchParam(params, n.type).width / unit;
   // (a body in rows with a border: the border rounds are judged by the edge fit and the corner rule)
-  const flat = radial || borderStart > 0 ? safe(() => analyzeFlatness(asMade, params), undefined) : undefined;
+  const flat = radial || borderStart > 0 ? safe(() => analyzeFlatness(asMade, params, { rule: SHOWN_RULE }), undefined) : undefined;
   // Rotational order of the piece up to each round (core/symmetry): a closed round of an n-fold
   // piece is laid out exactly n-fold (its seam — turning chain, join — tucked in without
   // displacing its neighbours).
