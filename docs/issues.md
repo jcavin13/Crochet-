@@ -335,8 +335,17 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 ### Blocking audit 2026-12-22 (`docs/audit/2026-12-22-physics/P2_blocking.md`)
 - Fixed: false "puckers" (decision 108), pins inside the fabric (109), contradictory cards (110).
 - In work: the middle of round pieces off centre, from a too short tie between a round's join and the next round (owner approved).
-- Open, first audit cycle: `blanket/c2c-square` and `blanket/c2c-stripes` read "will not block flat" (138 % and 50 % stretch); corner-to-corner squares lie flat in life.
+- Fixed: bordered corner-to-corner blankets read "will not block flat" (decision 114).
 - Open, first audit cycle: gaps of over 60 mm between pins on two crosswise frames and one corner-to-corner blanket.
 - Waits for swatches: rows, borders and layered pieces are never told they are too full; the room check with its limits; pin spacing by yarn.
 - Not solved again after the pin change: `blanket/motifs` (26,662 stitches) and `blanket/moss-throw`.
 
+### Lace audit cycles (`docs/audit/lace-cycles/`; tool, samples and results)
+Cycle 1: 130 varied pieces and a control set of 35.
+- Fixed: bordered corner-to-corner pieces; edgings with rings made mid-row collapsed (decision 114).
+- Open: `new/edging-840745-repeats` reads flat at 8 % but its foundation is wavy, some stitches are 5 times their length and one pin gap is wide.
+- Open: covered rings still cross the row they lie on (13 to 36 crossings per 100 stitches).
+- Open: bordered corner-to-corner strips one tile wide, and a 2 x 2 tile coaster with a border, read "will not block flat".
+- Open: flat bordered corner-to-corner blankets take about 6.5 s to block (they now go through the size search).
+- Open, seen on the sheets, cause not yet known: petals of layered roses tangled under the next round; bunching at a round's join; corner tangle in `crosswise-frame-2`.
+- Lab does not have the "not judged" wording nor the side-length correction for tiles (app only, noted in the spec).

@@ -714,7 +714,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   // layout (outline.ts): wale, shear and wale-bend rest lengths are layout distances; course
   // springs keep the stitch widths, bent by the chord/arc ratio of the reference curve; the
   // foundation span takes the first row's length
-  const outline = buildOutline(g, wEff, w, h, cfg.flatness?.chain_nominal ?? 0.85, cfg.flatness?.tol ?? 0.1, v1 ? {} : { evenSides: true, wedges: true, roundFans: true });
+  const outline = buildOutline(g, wEff, w, h, cfg.flatness?.chain_nominal ?? 0.85, cfg.flatness?.tol ?? 0.1, v1 ? {} : { evenSides: true, wedges: true, roundFans: true, c2c });
   if (outline) applyOutline(outline, g.nodes.map((nd) => nd.round), counting, chspChain, Lc, gi, gj, gL, gt);
   // E2o (round 12, not for version 1): an oval round a foundation chain takes its wale, shear and
   // wale-bend rest lengths from its stadium (stadium.ts), its foundation chain the straight sides'
@@ -1093,6 +1093,10 @@ function applyOutline(o: Outline, round: number[], counting: boolean[], chsp: Ui
   for (let idx = 0; idx < gi.length; idx++) {
     const a = gi[idx], b = gj[idx], t = gt[idx];
     if (t === WALE || t === SHEAR || t === BEND_WALE) {
+      // a border stitch worked into a corner-to-corner tile: into the tile's free edge, which is up to a
+      // cell away from the node that stands for its row end, so its springs take the layout's distance
+      const q = has(a) ? o.tiles?.get(b) : undefined;
+      if (q && counting[a]) { gL[idx] = hyp(o.qx[a] - q[0], o.qy[a] - q[1]); continue; }
       if (counting[a] && has(a) && has(b) && !(o.colScale[b] > 0)) gL[idx] = dist(a, b);
       // the base round of a polygon worked into a magic ring: spokes to the n-gon's centre
       else if (t === WALE && b >= n && counting[a] && has(a) && (o.roundKind[round[a]] === 'polybase' || o.roundKind[round[a]] === 'halfbase')) gL[idx] = hyp(o.qx[a], o.qy[a]);
@@ -1133,6 +1137,23 @@ function applyOutline(o: Outline, round: number[], counting: boolean[], chsp: Ui
       // the reference chord (corner bend and height steps included), scaled from the reference
       // path to the stitches' own (compliant) length
       gL[idx] = (dist(lo, hi) * arc) / path;
+    }
+  }
+  // N30: the cover of a row's mid ring goes round the ring: its bends are chords of the circle its tops
+  // are on, its course springs the widths they have there (the straight row's 2·w coiled it up)
+  if (o.rings) {
+    const at = new Map<number, number>();
+    o.rings.forEach((rg, k) => { for (const v of rg.cover) at.set(v, k); });
+    for (let idx = 0; idx < gi.length; idx++) {
+      if (gt[idx] !== COURSE && gt[idx] !== BEND_COURSE) continue;
+      const lo = Math.min(gi[idx], gj[idx]), hi = Math.max(gi[idx], gj[idx]);
+      const k = at.get(lo);
+      if (k !== undefined && at.get(hi) === k) {
+        const { R, f } = o.rings[k];
+        let arc = 0;
+        for (let v = lo; v < hi; v++) arc += Lc(v, v + 1) * f;
+        gL[idx] = gt[idx] === COURSE ? arc : 2 * R * dsin(Math.min(arc / (2 * R), Math.PI / 2));
+      } else if (gt[idx] === BEND_COURSE && has(lo) && has(hi) && (k !== undefined || at.has(hi) || at.has(lo + 1))) gL[idx] = dist(lo, hi);
     }
   }
 }

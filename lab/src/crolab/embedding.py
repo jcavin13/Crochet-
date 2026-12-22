@@ -208,6 +208,13 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
             if inc[i] and o.has[i]:
                 P[i] = (o.qx[i], o.qy[i])
                 placed[i] = True
+        if getattr(net, "c2c", None) is not None:
+            # a border laid out round corner-to-corner tiles: the tiles on their own grid
+            def put_tile(i, x, y):
+                if inc[i] and not placed[i]:
+                    P[i] = (x, y)
+                    placed[i] = True
+            c2c_positions(net.graph, net.c2c, put_tile)
     elif getattr(net, "c2c", None) is not None:
         # E5c: corner-to-corner tiles on their grid (N23)
         kind = "outline"

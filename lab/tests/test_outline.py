@@ -246,3 +246,57 @@ def test_rosette_of_loops_is_not_a_polygon():
     assert detect_polygon_unguided(_loop_rosette(LOOP_CHAINS - 1)) is not None
     assert detect_polygon_unguided(_loop_rosette(LOOP_CHAINS)) is None
     assert detect_polygon_unguided(_loop_rosette(11)) is None
+
+
+def test_a_rows_ring_cover_goes_round_its_ring():
+    """N30: a ring made mid-row beside a stitch worked into a chain space leaves its row the width of
+    the band, and its cover's springs are those of the circle it goes round (app: blocked12.test.ts)."""
+    from crolab.params import load_sim_config
+    from crolab.network import BEND_COURSE, COURSE
+    from crolab.outline import RING_PACK_MIN
+    assert RING_PACK_MIN == load_sim_config()["flatness"]["pack_min"]
+    net = build_network(G.load(FIXTURES_DIR / "extra" / "blocking" / "edging_ring_arches.graph.json"))
+    o, g = net.outline, net.graph
+    at = {v: k for k, (cover, _R, _f) in enumerate(o.rings) for v in cover}
+    assert len(o.rings) == 14
+
+    def wide(r):
+        xs = [o.qx[i] for i, nd in enumerate(g.nodes) if nd["round"] == r and nd["type"] == "sc" and i not in at]
+        return max(xs) - min(xs)
+    assert abs(wide(1) / wide(0) - 1) < 0.05
+    seen = 0
+    for a, b, L, kind in zip(net.i, net.j, net.L, net.kind):
+        if kind in (COURSE, BEND_COURSE) and a in at and at.get(b) == at[a]:
+            assert abs(L / math.hypot(o.qx[a] - o.qx[b], o.qy[a] - o.qy[b]) - 1) < 0.03
+            seen += 1
+    assert seen == 17 * len(o.rings)
+
+
+def test_a_border_round_corner_to_corner_tiles_is_laid_round_their_grid():
+    """N23 (d): the tiles are read under the border, the border rounds lie round the grid with a corner at
+    each vertex, and a border stitch's wale reaches the tile's node (app: blocked12.test.ts)."""
+    from crolab.embedding import reference_embedding
+    from crolab.network import WALE
+    g = G.load(FIXTURES_DIR / "extra" / "blocking" / "c2c_border_5x3.graph.json")
+    net = build_network(g)
+    g, o, plan = net.graph, net.outline, net.c2c
+    assert len(plan.tiles) == 15 and sorted(max(c[k] for c in plan.cell) + 1 for k in (0, 1)) == [3, 5]
+    r0 = max(t.row for t in plan.tiles) + 1
+    for r in range(r0, len(g.rounds)):
+        assert o.round_kind[r] == "border"
+        assert len({int(o.region_index[i]) for i, nd in enumerate(g.nodes) if nd["round"] == r and o.region[i] == 3}) == 4
+    P = reference_embedding(net).P
+    seen = 0
+    for i, j, L, kind in zip(net.i, net.j, net.L, net.kind):
+        a, b = max(i, j), min(i, j)
+        if kind == WALE and g.nodes[a]["round"] == r0 and g.nodes[a]["type"] == "sc" and g.nodes[b]["round"] < r0:
+            assert abs(L - math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1])) < 1e-6
+            seen += 1
+    assert seen > 40
+
+
+def test_a_c2c_rectangle_two_tiles_wide_goes_on_its_grid():
+    """N23 (e): the tile begun on its own chains lies beside the last tile of the row below."""
+    from crolab.spine import c2c_plan
+    cell = c2c_plan(G.Graph(G.load(FIXTURES_DIR / "extra" / "blocking" / "c2c_rect_2x4.graph.json")), 1.0, 1.0).cell
+    assert sorted(max(c[k] for c in cell) for k in (0, 1)) == [1, 3]

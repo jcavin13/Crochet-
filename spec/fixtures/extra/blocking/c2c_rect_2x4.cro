@@ -1,0 +1,15 @@
+title: Corner-to-corner rectangle, 2 x 4 tiles
+terms: US
+yarn: medium-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+source: original (written for this project, 2026)
+license: CC0-1.0
+notes: Reference for the grid of a corner-to-corner rectangle two tiles wide (lab/SPEC_NOTES N23): in Row 3 one tile stands on the row below, and the tile begun on its own chains is beside the last tile of Row 2.
+notation: 2
+
+Row 1: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch. (1 ch-3 sp)
+Row 2: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp. (2 ch-3 sps)
+Row 3: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, sk next ch-3 sp. (2 ch-3 sps)
+Row 4: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2. (2 ch-3 sps)
+Row 5: sl st in next 3 sts, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, sk next ch-3 sp. (1 ch-3 sp) Fasten off.

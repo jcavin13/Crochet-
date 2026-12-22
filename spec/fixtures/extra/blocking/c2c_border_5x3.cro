@@ -1,0 +1,25 @@
+title: Custom corner-to-corner blanket
+terms: US
+yarn: medium-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+source: generated (blanket designer)
+license: CC0-1.0
+colors: A Oatmeal #e9dfcc; E Walnut #6b4f3a
+notes: Custom, 10.4 x 7.2 cm finished (target 10 x 8 cm). Body: corner-to-corner (C2C), 5 x 3 tiles (15 tiles, about 1.6 cm each) in 7 diagonal rows: 3 increase rows, 2 straight-side rows, 2 decrease rows; border 1.2 cm in 2 rounds. Counts in brackets are tiles (ch-3 sps). Colour changes are marked on the row labels, as in "Row 3 (B):".
+notation: 2
+
+# Body
+Row 1 (A): ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch. (1 ch-3 sp)
+Row 2: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp. (2 ch-3 sps)
+Row 3: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2. (3 ch-3 sps)
+Row 4: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3. (3 ch-3 sps)
+Row 5: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, sk next ch-3 sp. (3 ch-3 sps)
+Row 6: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, sk next ch-3 sp. (2 ch-3 sps)
+Row 7: sl st in next 3 sts, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, sk next ch-3 sp. (1 ch-3 sp)
+
+# Border
+# Rnd 1: edge round: sc round the tiles, 3 sc at each corner
+Rnd 1 (E): ch 1, sc in corner, sk next 2 sts, 3 sc in corner, 2 sc in next ch-3 sp, sk next row end, 3 sc in next row end, 6 sc in next row end, 3 sc in next row end, 2 sc in next row end, 3 sc in next row end, sk next row end, sc in corner, sk next ch, 3 sc in corner, 2 sc in next row end, 3 sc in next row end, 6 sc in next row end, 3 sc in next row end, 2 sc in next row end, 3 sc in next row end, sk next row end, join. (46)
+# Rnd 2: Single crochet round
+Rnd 2: ch 1, sc in same st, sc in next st, 3 sc in corner, sc in next 9 sts, 3 sc in next st, sc in next 10 sts, sc in corner, sc in next st, 3 sc in corner, sc in next 9 sts, 3 sc in next st, sc in next 10 sts, join. (54) Fasten off.

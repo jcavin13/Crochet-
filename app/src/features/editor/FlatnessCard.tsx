@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { Pattern } from '@/core/graph';
-import { analyzeFlatness, plainFlatness, shapeVerdict, verdictLabel, type RoundFlatness } from '@/core/flatness';
+import { TILES_NOTE, analyzeFlatness, plainFlatness, shapeVerdict, verdictLabel, type RoundFlatness } from '@/core/flatness';
 import { setHeader } from '@/core/notation';
 import type { ParamSet } from '@/core/params';
 import type { SymmetryReport } from '@/core/symmetry';
@@ -49,6 +49,7 @@ export function FlatnessCard({ pattern, text, params, symmetry, busy, onApply, o
   useEffect(() => { setFixes(null); setOpen(null); }, [text]);
 
   if (!flat.applicable) {
+    if (flat.rule.name === 'tiles') return <p className="muted small" style={{ margin: 0 }}>{TILES_NOTE}</p>;
     return <p className="muted small" style={{ margin: 0 }}>Worked in rows — the flatness check and its fixes apply to pieces worked in the round and to borders worked round rows.</p>;
   }
   const how = flat.rule.source === 'declared' ? 'declared' : flat.rule.source === 'detected' ? 'detected' : '';

@@ -442,6 +442,12 @@ its chain instead; mixed groups get no rewrite ("use a bigger / smaller corner g
 
 A round that follows rows is worked round the piece (notation.md 3.9); so is every later round
 worked into a list with corners (`borderLists`). Such rounds are `border`; the rows stay `n/a`.
+Not judged (2026-12-22): a border round corner-to-corner tiles (rows that are diagonals of tiles,
+lab/SPEC_NOTES N23). It is worked over the tiles' free sides, not along a first row, a last row and two
+columns of row ends, and its corners are not the compiler's, so none of the measures below holds (they
+read `c2c-square`'s Rnd 1 as 15 times too full). Its rounds are `n/a` ("the stitch-count check does not
+apply"), `rule.name` is `tiles`; the blocked simulation judges it, and the blanket studio its own edge fit.
+
 The rules are the blanket studio's, now in one place (`app/src/core/flatness/polygon.ts`:
 `edgeFit`, `polygonCheck`, `polygonCornerGrowth`, the row-end rules; `core/blanket` re-exports and
 calls them):

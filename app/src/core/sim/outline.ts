@@ -35,7 +35,7 @@ import { borderLists, type Entry } from '../graph/targets';
 import { cornerGroups, detectPolygon } from '../flatness/corners';
 import { closedLoops, midRingCovers, midRingStalks } from '../flatness/midring';
 import { dcos, dsin, npMean } from './detmath';
-import { c2cTilesSim } from './c2c';
+import { c2cPositions, c2cTilesSim, type C2CNet } from './c2c';
 
 export type OutlineKind = 'foundation' | 'row' | 'border' | 'polygon' | 'polybase' | 'halfbase' | 'half';
 type P2 = [number, number];
@@ -71,6 +71,8 @@ export interface OutlineCourse {
 }
 
 export interface Outline {
+  /** corner-to-corner tiles under a border (N23): their nodes' places on the grid the border was laid round */
+  tiles?: Map<number, P2>;
   /** reference position per node (NaN where none) */
   qx: Float64Array;
   qy: Float64Array;
@@ -103,7 +105,15 @@ export interface Outline {
    * (side run or corner group) are its stitch widths × this; 1 elsewhere. See `segLam`.
    */
   lam: Float64Array;
+  /**
+   * A row's mid rings covered with stitches only (N30): the cover in working order, the radius R of the
+   * circle its tops are drawn on, and the part f of their widths its stitches have there (1: they fit).
+   */
+  rings?: { cover: number[]; R: number; f: number }[];
 }
+
+/** a ring's cover packs to this part of its stitch widths and no further (`flatness.pack_min`, R3) */
+export const RING_PACK_MIN = 0.6;
 
 // ---------------------------------------------------------------------------------------------
 // small geometry
@@ -279,7 +289,7 @@ export interface Acc { A: number; B: number; R: number }
  * mitre to mitre (`evenSides`), crosswise short-row wedges turned (`wedges`) and a side fan with a
  * row worked round it laid as two arcs (`roundFans`). Omitted: off.
  */
-export interface OutlineOptions { evenSides?: boolean; wedges?: boolean; roundFans?: boolean }
+export interface OutlineOptions { evenSides?: boolean; wedges?: boolean; roundFans?: boolean; c2c?: C2CNet | null }
 
 export function buildOutline(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number, opts: OutlineOptions = {}): Outline | null {
   const out = buildLayout(g, wEff, w, h, chainNominal, tol, opts);
@@ -483,10 +493,19 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       const cov = midRingCovers(g).get(sp.id) ?? [];
       // (round 9) its cover round it, half a stitch out, in working order the way its chains go
       const round = cov.filter((v) => v !== z0);
+      // (N30) a cover of stitches only stands its full height out from the ring, where its tops have
+      // the room of that circle; its course and bend springs follow it there (`applyOutline`)
+      const plain = round.length >= 3 && round.every((v) => counts(g, v));
       round.forEach((v, k) => {
-        const th = -0.5 * Math.PI - f * (2 * Math.PI * (k + 0.5)) / round.length, rc = rr + 0.5 * h[v];
+        const th = -0.5 * Math.PI - f * (2 * Math.PI * (k + 0.5)) / round.length, rc = rr + (plain ? 1 : 0.5) * h[v];
         set(v, xm + rc * dcos(th), y0 + up + rr + rc * dsin(th)); out.region[v] = 1;
       });
+      if (plain) {
+        let Ct = 0;
+        for (const v of round) Ct += w[v];
+        const R = rr + npMean(round.map((v) => h[v]));
+        (out.rings ??= []).push({ cover: round, R, f: Math.min(1, Math.max(RING_PACK_MIN, (2 * Math.PI * R) / Ct)) });
+      }
       const back: number[] = [];
       for (let q = (cov.length ? cov[cov.length - 1] : ch[ch.length - 1]) + 1; stalk.has(q); q++) back.push(q);
       const z = back.length ? back[back.length - 1] + 1 : -1;
@@ -614,6 +633,27 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         return null;
       };
       const pos = new Map(ids.map((i, k) => [i, k] as [number, number]));
+      // a ring beside a stitch worked into a chain space (`sc in next ch-3 sp, ch 7, sl st in 6th ch from
+      // hook, 10 sc in ring, ch 1, sc in next st`): the room between the nearest stitches either side that
+      // are worked into stitches, less what the row's other nodes take of it, shared among the rings there
+      const ringRoom = (kp: number, kq: number) => {
+        const on = (k: number) => counts(g, ids[k]) && !ringCover.has(ids[k]) && !!ax(ids[k]);
+        let a = kp, b = kq;
+        while (a >= 0 && !on(a)) a--;
+        while (b < ids.length && !on(b)) b++;
+        if (a < 0 || b >= ids.length) return NaN;
+        const xa = ax(ids[a])!, xb = ax(ids[b])!;
+        let left = hyp2(xb[0] - xa[0], xb[1] - xa[1]) - 0.5 * (out.c[ids[a]] + out.c[ids[b]]), rings = 0;
+        for (let k = a + 1; k < b; ) {
+          // from one of the row's stitches to the next: with a ring between them it takes a share, else its own width
+          let e = k, own = 0, has = false;
+          while (e < b && (!counts(g, ids[e]) || ringCover.has(ids[e]))) { own += out.c[ids[e]]; if (midRing.has(ids[e])) has = true; e++; }
+          if (has) rings++; else left -= own;
+          if (e < b) left -= out.c[ids[e]];
+          k = e + 1;
+        }
+        return rings ? left / rings : NaN;
+      };
       const halves: number[] = [];
       let p = -1;
       for (const i of ids) {
@@ -627,6 +667,7 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       const room = first ? firstRoom(p, i) : (() => {
             const knots = between.some((x) => g.nodes[x].tag === 'knot');
             const xp = ax(p, knots), xq = ax(i, knots);
+            if (!(xp && xq) && between.some((x) => midRing.has(x))) return ringRoom(pos.get(p)!, pos.get(i)!);
             return xp && xq ? hyp2(xq[0] - xp[0], xq[1] - xp[1]) - 0.5 * (out.c[p] + out.c[i]) : NaN;
           })();
           const ring = between.filter((x) => stalk.has(x) || midRing.has(x));
@@ -1105,6 +1146,14 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
     return out;
   }
 
+  // ---------------- a border round corner-to-corner tiles (N23) ----------------
+  // the tiles themselves keep their own plan (c2cPositions); only the rounds worked round them are laid
+  // out here, round the grid's rectangle. The pattern's corner entries are the ends of the last tile and
+  // of the first one, a tile apart, so the four corners are found as a hook finds them: the place nearest
+  // each vertex that takes two or more stitches (`3 sc in corner`, `6 sc in next row end`), else the place
+  // nearest it. A round whose corners do not fit stays unplaced: blocked, it is not judged (`c2cUnlaid`)
+  if (opts.c2c) return c2cBorder(g, out, opts.c2c, h, hbar, tol) ? out : null;
+
   // ---------------- half polygons in rows from a ring (N16) ----------------
   if (halfLayout(g, out, h)) return out;
 
@@ -1176,6 +1225,60 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
   if (!out.courses.size) return null;
   out.K = nc;
   return out;
+}
+
+/** The border rounds of a corner-to-corner piece round its grid of tiles; false when there are none or they do not fit. */
+function c2cBorder(g: Graph, out: Outline, plan: C2CNet, h: ArrayLike<number>, hbar: (r: number) => number, tol: number): boolean {
+  const c = plan.c, r0 = Math.max(...plan.tiles.map((t) => t.row)) + 1, nR = g.rounds.length;
+  if (r0 >= nR) return false;
+  const W = c * (Math.max(...plan.cell.map((q) => q[0])) + 1), H = c * (Math.max(...plan.cell.map((q) => q[1])) + 1);
+  const body = makePoly([[0, 0], [W, 0], [W, H], [0, H]]);
+  const at = new Map<number, P2>();
+  c2cPositions(g, plan, (i, x, y) => at.set(i, [x, y]));
+  let prev = body, shares = new Map<number, Share>();
+  const acc = new Map<string, Acc>();
+  for (let r = r0; r < nR; r++) {
+    // the places of the round before that take two or more stitches of this one
+    const into = new Map<string, { a: Anchor; k: number }>();
+    for (const i of roundIds(g, r)) for (const a of g.nodes[i].into) { const e = into.get(keyOf(a)) ?? { a, k: 0 }; e.k++; into.set(keyOf(a), e); }
+    const place = (a: Anchor): P2 | null => {
+      if (r > r0) { const x = entryShare(g, keyOf(a), shares, prev.P); return x && pointAt(prev, norm(prev, 0.5 * (x.lo + x.hi))); }
+      const t = plan.tileOf['space' in a ? g.spaces[a.space].chains[0] ?? -1 : a.node] ?? -1;
+      if (t < 0) return null;
+      return 'space' in a || a.part === 'side' ? [(plan.cell[t][0] + 0.5) * c, (plan.cell[t][1] + 0.5) * c] : at.get(a.node) ?? null;
+    };
+    const keys: string[] = [];
+    for (let v = 0; v < 4; v++) {
+      let best: { key: string; a: Anchor } | null = null;
+      for (const [least, reach] of [[2, 1.5 * c], [1, Infinity]]) {
+        let bd = reach;
+        for (const [key, e] of into) {
+          const p = e.k >= least && !keys.includes(key) ? place(e.a) : null;
+          const d = p ? hyp2(p[0] - prev.V[v][0], p[1] - prev.V[v][1]) : Infinity;
+          if (d < bd) { bd = d; best = { key, a: e.a }; }
+        }
+        if (best) break;
+      }
+      if (!best) return r > r0;
+      keys.push(best.key);
+      if (r === r0) {
+        // a corner tile worked into its row end or its ch-3 sp is gone round on both its free sides; a corner stitch is a point
+        const a = best.a, tile = 'space' in a || a.part === 'side';
+        for (const i of 'space' in a ? g.spaces[a.space].chains : [a.node]) {
+          const half = tile ? c : 0.5 * out.c[i];
+          shares.set(i, { lo: prev.cum[v] - half, hi: prev.cum[v] + half });
+        }
+      }
+    }
+    // outlineRound takes the corners in working order
+    const seq = [...into.keys()];
+    keys.sort((a, b) => seq.indexOf(a) - seq.indexOf(b));
+    const res = outlineRound(g, out, r, 'border', keys, prev, shares, 4, h, hbar(r), tol, acc);
+    if (!res) return r > r0;
+    prev = res.poly; shares = res.shares;
+    if (r === r0) { out.body = body; out.K = 4; out.tiles = at; }
+  }
+  return true;
 }
 
 /**

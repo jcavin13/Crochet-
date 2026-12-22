@@ -468,6 +468,18 @@ tension-only, its bends take k_course·min s_course. Embedding E5c (physics.md �
 at their cells (posts across the cell, turning chains up the first post, a tile's own chains under
 the posts worked into them), the rest by the harmonic fill. `c2c_square_5` went from a crossing
 tangle (17 % in a row) to a grid of tiles; the rectangles block flat. Only C2C pieces change.
+(d) *Borders* (2026-12-22, lace audit cycle 1). One round after the rows and there had been no tiles: the
+piece was laid out as straight rows (N8a) and read "will not block flat" (`c2c-square` 138 %). The tiles
+are now read in the leading rows, if only rounds follow. `c2cBorder` / `_c2c_border` lays those rounds
+round the grid's rectangle with N9's `outlineRound`; the compiler's corner entries are the ends of the
+last and the first tile, one tile apart, so the corners are the places nearest the four vertices: one
+taking two or more stitches within 1.5 cells, else the nearest of all. A corner tile worked into its row
+end or ch-3 sp is shared by both its sides (± c), a corner stitch is a point. A border stitch's wale,
+shear and wale bend into a tile take the layout's distance to the tile's node: the row end's node may
+be a cell away from the side it stands for. All three are needed (138 → 54 → 66 → 3 %).
+(e) *Two tiles wide* (2026-12-22). A tile on its own chains has two free diagonal neighbours when its row
+has one worked tile: it is the one beside the last tile of the row below, where the hook is. It had been
+the first tried, which put the third row of a rectangle two tiles wide on the wrong side.
 
 **N24 — a spike is drawn up to the working height.** (2026-12-05, round 6.) `spikeHeights` /
 `spike_heights`: a counting stitch with one leg on a node d ≥ 2 rounds down (no `part`, no
@@ -541,6 +553,22 @@ projects (seam rows). Networks changed: `unturned_rows` only.
 The lab's `borders.py` `perimeter_targets` now decides each row's direction as `targets.ts` does
 since M7 (count the turned rows above, not the row parity): `unturned_rows`' border corners were in
 the wrong order in the lab (no N9 border; TS had it).
+
+**N30 — a row's rings: their room, and their cover.** (2026-12-22, lace audit cycle 1.) Two faults of
+the edging designer's ring bands (`sc in next ch-3 sp, ch 7, sl st in 6th ch from hook to form ring,
+10 sc in ring, ch 1, sc in next st`), which read "will not block flat", the ring row in a heap.
+(a) N8's room for a ring between two stitches of its row was measured only when both are worked into
+stitches; beside one worked into a chain space there was none, and the ring's chains widened the row
+by a third. It is now the room between the nearest stitches either side that are worked into stitches,
+less the widths of the row's other nodes there, shared equally among the rings between them
+(`ringRoom`). (b) The ring's cover kept the springs of a straight row (bends 2·w) and was drawn half a
+stitch height out, on a circle 0.7 times as long as the cover: pinned, the ring coiled up. A cover of
+three or more stitches and nothing else is drawn its full height h out (radius R = r_ring + h: for 10
+sc on 6 chains 2πR is 0.97 of its widths); its course springs are its widths × f, f = min(1,
+max(`pack_min`, 2πR / Σw)), its bends the chords of those arcs on R; the bends between the ring and the
+row beside it are layout distances. A cover too wide for that even packed keeps the excess and folds as
+before. Covers with chains or picots among them (clovers) are unchanged. Networks changed:
+`edging_ring_band`, `edging_ring_trim`; new reference `edging_ring_arches`.
 
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 

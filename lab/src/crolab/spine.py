@@ -590,7 +590,9 @@ def c2c_tiles(g):
     from .graph import _graph_dict
     if len(g.rounds) < 2 or _graph_dict(g).get("pieces"):
         return None
-    if not all(r["kind"] == "row" for r in g.rounds):
+    # the body is the rows; rounds worked round it afterwards are its border, as the chart reads it
+    end = next((k for k, r in enumerate(g.rounds) if r["kind"] != "row"), len(g.rounds))
+    if end < 2 or any(r["kind"] != "round" for r in g.rounds[end:]):
         return None
     space_of_chain = {}
     for sp in g.spaces:
@@ -598,7 +600,7 @@ def c2c_tiles(g):
             space_of_chain[c] = sp["id"]
     tiles = []
     into = 0
-    for R in g.rounds:
+    for R in g.rounds[:end]:
         if R["first"] < 0:
             continue
         i = R["first"]
@@ -698,7 +700,10 @@ def c2c_plan(g, dc_width: float, dc_height: float):
                 cand = [c for c in ((i - 1, j + 1), (i + 1, j - 1)) if c[0] >= 0 and c[1] >= 0 and c not in taken]
                 if not cand:
                     return None
-                cell[k] = cand[0]
+                # (2026-12-22) both free (a rectangle two tiles wide): the one beside the last tile of the
+                # row below, where the hook is when it makes the chains
+                u = cell[rows[q - 1][-1]]
+                cell[k] = next((c for c in cand if abs(c[0] - u[0]) + abs(c[1] - u[1]) == 1), cand[0])
         for k in ks:
             taken.add(cell[k])
             A[k] = a

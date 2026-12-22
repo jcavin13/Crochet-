@@ -774,7 +774,7 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         # (round 11) the app's current network (not version 1): mitred strips mitre to mitre, crosswise
         # wedges turned, a row worked round a side fan rounded
         outline = build_outline(g, w_eff, w, h, fl.get("chain_nominal", 0.85), fl.get("tol", 0.1),
-                                {"even_sides": True, "wedges": True, "round_fans": True})
+                                {"even_sides": True, "wedges": True, "round_fans": True, "c2c": c2c})
         if outline is not None:
             counting = [g.counts_as_stitch(i) for i in range(n)]
             apply_outline(outline, [nd["round"] for nd in g.nodes], counting, chsp_chain, Lc, gen, n)
