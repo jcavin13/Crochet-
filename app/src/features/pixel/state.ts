@@ -990,6 +990,7 @@ export function applySurprise(state: PixelEditorState, params: ParamSet): PixelE
           palette: state.grid.palette,
           rings: state.grid.rings,
           startSectors: state.grid.plan[0]?.sectors,
+          baseStitch: state.grid.baseStitch,
         });
   // Preserve explicit user options where compatible
   if (generated.shape === 'rect' && state.grid.shape === 'rect') {

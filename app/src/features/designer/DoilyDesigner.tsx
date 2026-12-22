@@ -12,7 +12,7 @@ import { toastWhenSaved } from '@/app/savedToast';
 import type { SavedSettings } from '@/store/types';
 import { ChartView } from '@/features/chart/ChartView';
 import { SymmetryPanel } from '@/features/symmetry/SymmetryPanel';
-import { PRESETS, MOTIFS, compatibleOrders, planDoily, type GenerateResult, type Height, type TargetShape } from '@/core/generate';
+import { PRESETS, MOTIFS, ROUNDS_MAX, ROUNDS_MIN, compatibleOrders, type GenerateResult, type Height, type TargetShape } from '@/core/generate';
 import { doilyTemplateSvg } from '@/core/generate/snowflake';
 import { paramsFile } from '@/core/params';
 import { historyOf, record, redo, sync, undo, type History } from './history';
@@ -22,8 +22,10 @@ import { TemplateCard } from './TemplateCard';
 import { RedoIcon, UndoIcon } from './icons';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { useDesignYarn } from './yarn';
-import { afterPick, clampSym, compute, doilySettings, initialState, ovalPick, presetPick, resolveUnlocked, shareCode, sizeCmOf, sizeSetsRounds, toLayers, type DesignerState, type Layer } from './state';
-import { DesignError, guarded } from './guard';
+import { afterPick, clampSym, doilySettings, initialState, ovalPick, presetPick, resolveUnlocked, shareCode, sizeCmOf, sizeSetsRounds, toLayers, type DesignerState, type Layer } from './state';
+import { DesignError } from './guard';
+import { isQuick, makeDoily, sizeMiss } from './make';
+import { Working, useMade } from './useMade';
 import { FrozenNote, SeedNote, copyShareLink, savedDesign } from './contract';
 import { useFrozenText } from '@/app/frozen/frozen';
 import doilyTexts from '@/app/frozen/texts/doily';
@@ -46,6 +48,12 @@ const DOILY_USUAL = [4, 5, 6, 8, 10, 12, 16];
 const HEIGHTS: Height[] = ['sc', 'hdc', 'dc', 'tr'];
 type Design = Pick<DesignerState, 'symmetry' | 'rounds'>;
 const designOf = (s: DesignerState): Design => ({ symmetry: s.symmetry, rounds: s.rounds });
+/** Under the rounds sliders: what they count, and a miss when no design came out in the range. */
+function roundsHint(s: DesignerState, made?: number): string {
+  const { roundsMin: lo, roundsMax: hi } = s.random;
+  if (made !== undefined && (made < lo || made > hi)) return `No design tried came out flat with ${lo === hi ? lo : `${lo} to ${hi}`} rounds: this one has ${made}.`;
+  return 'Counted as the finished pattern numbers them.';
+}
 const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
 
 /**
@@ -104,12 +112,6 @@ export function copyText(text: string) {
   navigator.clipboard.writeText(text).then(() => toast('Notation copied'), () => toast('Copy failed — select the text and copy it by hand', { tone: 'error' }));
 }
 
-/** Generate the doily and plan its rounds (both can throw on a design the generator cannot make). */
-function makeDoily(state: DesignerState, cat: Parameters<typeof compute>[1]) {
-  const c = compute(state, cat);
-  return { ...c, plan: planDoily(c.spec, c.params) };
-}
-
 export function DoilyDesigner({ state, setState, kindSwitch }: { state: DesignerState; setState: (s: DesignerState) => void; kindSwitch: ReactNode }) {
   const copy = useCopy();
   const [pane, setPane] = useState('design');
@@ -146,12 +148,12 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
 
   const cat = useCatalogue();
   const deferred = useDeferredValue(state);
-  // the generator runs during render: a design it cannot make shows a notice in the designer and the
-  // last design that worked, instead of crashing the page on every visit (the state is saved)
-  const lastGood = useRef<ReturnType<typeof makeDoily> | null>(null);
-  const made = useMemo(() => guarded(() => makeDoily(deferred, cat), () => lastGood.current ?? makeDoily(initialState, cat)), [deferred, cat]);
-  useEffect(() => { if (!made.error) lastGood.current = made.value; }, [made]);
-  const { spec, result, params, plan, call } = made.value;
+  // small designs are made during render, the rest in a worker (a 40 cm doily takes most of a minute);
+  // a design the generator cannot make shows a notice and the last design that worked, instead of
+  // crashing the page on every visit (the state is saved)
+  const usesCat = deferred.mode === 'random' && (!!deferred.random.vintage || !!deferred.random.like);
+  const made = useMade({ kind: 'doily', state: deferred, catalogue: !!cat }, JSON.stringify([deferred, usesCat && !!cat]), isQuick(deferred), () => makeDoily(initialState));
+  const { spec, result, params, plan, call, strays } = made.value;
   // a preset opens from its frozen text (data/presets), anything else from the generator
   const shown = useFrozenText(call, result.text, doilyTexts);
   // entry points from the Vintage collection and the Techniques view (?after=, ?like=, ?add=…)
@@ -160,13 +162,13 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
     const rounds = c.layers ?? (c.append ? [...s.rounds, ...c.append] : undefined);
     const { symmetry, ...extra } = c.state ?? {};
     // a design loaded whole (after a vintage piece, a technique) carries only the engine it names
-    commit({ ...(rounds ? { rounds } : {}), ...(symmetry ? { symmetry } : {}) }, c.layers ? { engine: undefined, oval: undefined, ...extra } : extra);
+    commit({ ...(rounds ? { rounds } : {}), ...(symmetry ? { symmetry } : {}) }, c.layers ? { engine: undefined, oval: undefined, drawHeights: undefined, ...extra } : extra);
     if (c.append) setSelected(s.rounds.length + c.append.length - 1);
     notifyLater(c.message);
   }, [commit]);
   useVintageEntry(cat, applyEntry);
-  const stale = deferred !== state;
-  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry, settings: doilySettings(deferred) });
+  const stale = deferred !== state || made.pending;
+  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry, settings: made.standIn ? undefined : doilySettings(made.value.state) });
   const yarn = useDesignYarn(result.pattern, params);
 
   const setLayers = (rounds: Layer[]) => commit({ rounds }, { presetId: undefined });
@@ -175,15 +177,19 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
   const highlight = selRound && result.pattern ? result.pattern.graph.rounds[selRound.number - 1]?.first : undefined;
 
   const toGuided = () => {
-    commit({ symmetry: spec.symmetry, rounds: toLayers(spec) }, { mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}), engine: spec.engine, oval: undefined });
+    commit({ symmetry: spec.symmetry, rounds: toLayers(spec) }, { mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}), engine: spec.engine, oval: undefined, drawHeights: spec.style?.heights });
     toast('Opened in the layer builder — every round can be changed.');
   };
 
   const summary = (
     <div className="dz-summary" aria-live="polite">
-      <OverallBadge result={result} />
-      <span>{result.stats.rounds} rnds</span>
-      <span title="Estimated from typical stitch sizes, not measured">≈ {cm(result.stats.diameterMm)}{state.targetCm ? ` of ${state.targetCm} cm` : ''}</span>
+      {!made.standIn && (
+        <>
+          <OverallBadge result={result} />
+          <span>{result.stats.rounds} rnds</span>
+          <span title="Estimated from typical stitch sizes, not measured">≈ {cm(result.stats.diameterMm)}{state.targetCm && !stale && !made.stopped ? ` of ${state.targetCm} cm` : ''}</span>
+        </>
+      )}
       {stale && <Badge>designing…</Badge>}
     </div>
   );
@@ -203,7 +209,8 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           onStartOver={() => { setHist(historyOf(designOf(initialState))); setState({ ...initialState, kind: state.kind }); }}
         />
       )}
-      <FrozenNote chosen={shown} />
+      <Working made={made} what="doily" />
+      {!made.standIn && <FrozenNote chosen={shown} />}
       {state.mode !== 'guided' && (
         <Button size="sm" variant="ghost" icon="chevron-left" className="dz-back" onClick={() => patch({ mode: 'guided' })}>
           {state.mode === 'random' ? 'Back to my layers' : 'Back to building'}
@@ -279,7 +286,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <div className="dz-seed">
             <label className="dz-label" htmlFor="dz-seed">Variation</label>
             <Input id="dz-seed" inputMode="numeric" value={String(state.random.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patchRandom({ seed: Number.isFinite(v) ? v : 0 }); }} />
-            <Button variant="primary" icon="sparkle" disabled={stale} aria-busy={stale} onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 8 })}>{stale ? 'Designing…' : 'Another one'}</Button>
+            <Button variant="primary" icon="sparkle" aria-busy={stale} onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 9 })}>Another one</Button>
           </div>
           <SeedNote seed={state.random.seed} />
           {!state.random.vintage && !state.random.like && (
@@ -287,22 +294,25 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           )}
           <p className="small muted dz-share">Design code (this version of the app only; to keep the design, save it or copy its share link): <code>{shareCode(state, spec)}</code></p>
           <VintageRandom cat={cat} state={state} patch={patchRandom} />
-          {sizeSetsRounds(state)
+          {state.random.like
+            ? <p className="small muted" data-rounds-by-piece>Rounds: “more like this” follows the vintage piece's own layers, so it has about as many rounds as the piece.</p>
+            : sizeSetsRounds(state)
             ? <p className="small muted" data-rounds-by-size>Rounds: the target size ({sizeCmOf(state)} cm) decides how many. Set the size to “no target” to choose a range.</p>
             : (
               <>
-                <Slider label="Fewest rounds" min={3} max={16} value={state.random.roundsMin} onChange={(v) => patchRandom({ roundsMin: v, roundsMax: Math.max(v, state.random.roundsMax) })} />
-                <Slider label="Most rounds" min={3} max={16} value={state.random.roundsMax} onChange={(v) => patchRandom({ roundsMax: v, roundsMin: Math.min(v, state.random.roundsMin) })} />
+                <Slider label="Fewest rounds" min={ROUNDS_MIN} max={ROUNDS_MAX} value={state.random.roundsMin} onChange={(v) => patchRandom({ roundsMin: v, roundsMax: Math.max(v, state.random.roundsMax) })} />
+                <Slider label="Most rounds" min={ROUNDS_MIN} max={ROUNDS_MAX} value={state.random.roundsMax} onChange={(v) => patchRandom({ roundsMax: v, roundsMin: Math.min(v, state.random.roundsMin) })}
+                  hint={roundsHint(state, stale || made.stopped ? undefined : result.stats.rounds)} />
               </>
             )}
           <Toggle label="Let the variation choose the symmetry" checked={state.random.anySymmetry} onChange={(v) => patchRandom({ anySymmetry: v })} />
-          <div className="dz-picked">
-            <div className="dz-label">This design</div>
+          {!made.standIn && <div className="dz-picked" data-stale={stale}>
+            <div className="dz-label">{stale || made.stopped ? 'The design before' : 'This design'}</div>
             <ol className="dz-mini">
               {result.rounds.map((r) => <li key={r.number}><span>{MOTIFS[r.motif].label}</span><RoundShapeBadge r={r} /></li>)}
             </ol>
-            <Button variant="primary" icon="edit" onClick={toGuided}>Edit layer by layer</Button>
-          </div>
+            <Button variant="primary" icon="edit" disabled={stale || made.stopped} onClick={toGuided}>Edit layer by layer</Button>
+          </div>}
         </Card>
       )}
 
@@ -386,7 +396,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         <Slider
           label="Target size" min={0} max={60} step={1} value={state.targetCm}
           format={(v) => (v ? `about ${v} cm in ${params.label.split(',')[0].toLowerCase()}` : 'no target')}
-          hint={state.targetCm ? `Now about ${cm(result.stats.diameterMm)} across (estimated). Suggestions and “Surprise me” keep to it.` : 'Suggestions and “Surprise me” will keep to it.'}
+          hint={state.targetCm ? `${stale ? '' : `Now about ${cm(result.stats.diameterMm)} across (estimated). ${sizeSetsRounds(state) && state.mode === 'random' && !made.stopped ? sizeMiss(result.stats.diameterMm / 10, state.targetCm) : ''}`}Suggestions and “Surprise me” keep to it.` : 'Suggestions and “Surprise me” will keep to it.'}
           onChange={(v) => patch({ targetCm: v })}
         />
         <label className="ui-field">
@@ -414,7 +424,9 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             <Slider label={state.target.shape === 'ruffle' ? 'How much over' : 'How much under'} min={0.05} max={0.4} step={0.05} value={state.target.amount ?? 0.15} onChange={(v) => patch({ target: { ...state.target, amount: v } })} format={(v) => `${Math.round(v * 100)}% past flat`} />
           </>
         )}
-        <Slider label="Texture" min={0} max={1} step={0.05} value={state.lacy} onChange={(v) => patch({ lacy: v })} format={(v) => (v < 0.34 ? 'solid' : v > 0.66 ? 'lacy' : 'balanced')} hint="Breaks ties between flat choices: longer chains when lacy." />
+        <Slider label="Texture" min={0} max={1} step={0.05} value={state.lacy} onChange={(v) => patch({ lacy: v })} format={(v) => (v < 0.34 ? 'solid' : v > 0.66 ? 'lacy' : 'balanced')} hint={state.mode === 'random' && !state.random.vintage && !state.random.like
+          ? 'Solid: more closed rounds. Lacy: more nets, rays and trellis, fewer closed rounds.'
+          : 'Here the layers are already chosen, so this only decides close calls: longer chains when lacy. In “Surprise me” it also decides how many rounds are open.'} />
         <div className="ui-field">
           <span className="ui-field__label"><span>Stitch heights</span></span>
           <div className="row" role="group" aria-label="Stitch heights the designer may use">
@@ -422,12 +434,21 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
               const on = state.heights.includes(h);
               return (
                 <button key={h} type="button" className="dz-toggle" aria-pressed={on}
-                  onClick={() => { const next = on ? state.heights.filter((x) => x !== h) : HEIGHTS.filter((x) => x === h || state.heights.includes(x)); if (next.length) patch({ heights: next }); }}>
+                  onClick={() => { const next = on ? state.heights.filter((x) => x !== h) : HEIGHTS.filter((x) => x === h || state.heights.includes(x)); if (next.length) patch({ heights: next, drawHeights: undefined }); }}>
                   {copy(h)}
                 </button>
               );
             })}
           </div>
+          {!stale && !made.stopped && strays && <p className="dz-warn dz-strays" role="status">{strays}</p>}
+          {state.heights.length < HEIGHTS.length && (
+            <span className="ui-field__hint">
+              {state.mode === 'random' && !state.random.vintage && !state.random.like
+                ? copy('The whole design keeps to these. ')
+                : 'The layers here are already chosen, so a round that cannot be worked in these keeps its own stitches, and is named here. '}
+              {copy('Chain loops are still held by sc; popcorns, bobbles and clusters count as dc, puffs as hdc, anything taller than tr as tr.')}
+            </span>
+          )}
         </div>
       </Card>
 
@@ -440,8 +461,9 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
 
   const total = result.rounds.length;
   const shownUpto = upto ?? total - 1;
-  const results = (
+  const results = made.standIn ? <div className="dz-results"><Working made={made} what="doily" /></div> : (
     <div className="dz-results" data-stale={stale}>
+      <Working made={made} what="doily" />
       <div className="dz-stats" aria-label="Pattern statistics">
         <Stat k="Rounds" v={String(result.stats.rounds)} />
         <Stat k="Stitches" v={result.stats.stitches.toLocaleString()} />
@@ -512,12 +534,12 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
     <Page wide className="dz-page">
       <DesignerHeader
         title="Doily designer"
-        actions={actions}
+        actions={!made.standIn && actions}
         kind={kindSwitch}
         tools={<>
           <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>
           <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new design: a random variation"
-            onClick={() => { patch({ mode: 'random', random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 8 } }); setPane('design'); }}>Surprise me</QuickButton>
+            onClick={() => { patch({ mode: 'random', random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 9 } }); setPane('design'); }}>Surprise me</QuickButton>
         </>}
         how={<>
           <p>Build a doily layer by layer from the centre out: pick a kind of round for each layer, or take one of the suggestions for what fits next. For every round the designer works out the chain lengths, stitch counts and increases so that it should lie flat, and shows the alternatives it considered.</p>

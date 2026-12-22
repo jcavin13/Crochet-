@@ -49,6 +49,9 @@ export type { Candidate, Motif, MotifCtx } from './motifkit';
 
 const TEXTBOOK: Record<Height, number> = { sc: 6, hdc: 8, dc: 12, tr: 18 };
 
+/** Stitches that fill a magic ring flat, by height (the usual 8 sc, 12 hdc, 16 dc, 22 tr). */
+const MAGIC_RING: Record<Height, number> = { sc: 8, hdc: 12, dc: 16, tr: 22 };
+
 const centre: Motif = {
   id: 'centre', label: 'Centre', texture: 'solid', accepts: ['ring'],
   blurb: 'Stitches into a magic ring or chain ring — solid, spoked with chains between, or granny groups (`3 dc in ring, ch 2` round the ring).',
@@ -86,6 +89,9 @@ const centre: Motif = {
       const base = 0.35 * Math.abs(Math.log(S / T)) + (style === 'spoked' ? 0.1 : 0);
       const params: RoundParams = { style, st: h, per, ring, ...(style !== 'solid' ? { ch: k } : {}) };
       if (ring === 'mr') {
+        // engine 9: more than half as many again as lie flat cannot be drawn up round a magic ring
+        // (33 sc once were, when sc was the only height allowed): those stand round a chain ring
+        if ((ctx.engine ?? 0) >= 9 && S > 1.5 * MAGIC_RING[h] && !('ring' in fixed && 'per' in fixed)) continue;
         out.push({ params, ops, ringChains: 0, cost: base + (S > 1.6 * T ? 0.4 : 0) });
       } else {
         // ring sizes near the one that makes round 1 exactly flat: N·w_ch/2π + h = C/2π
@@ -131,7 +137,11 @@ const filler: Motif = {
     { key: 'fill', label: 'Stitches per chain', values: FILLS, format: (v) => `${v}×` },
     { key: 'inc', label: 'Increases per repeat', values: range(0, 12), hint: 'on solid fabric' },
   ],
-  candidates(ctx, fixed) { return bandCandidates(this, ctx, fixed, ['sc', 'hdc']); },
+  candidates(ctx, fixed) {
+    // engine 9: with neither sc nor hdc among the heights allowed, straightened in the ones that are
+    if (ctx.only && !ctx.only.includes('sc') && !ctx.only.includes('hdc')) return bandCandidates({ ...this, params: [heightDef(), ...this.params.slice(1)] }, ctx, fixed, ctx.only);
+    return bandCandidates(this, ctx, fixed, ['sc', 'hdc']);
+  },
 };
 
 const ACCENTS: Record<string, Stitch> = {

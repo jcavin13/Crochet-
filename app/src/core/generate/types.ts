@@ -246,6 +246,12 @@ export interface StyleSpec {
   lacy?: number;
   /** Stitch heights the solver may use when a round's height is on auto. */
   heights?: Height[];
+  /**
+   * Engine 9: the whole design keeps to these heights (heights.ts), not only the rounds whose height is
+   * on auto. Set when the maker turned a height off; a layer that cannot be worked in them alone is
+   * kept, and the design says which stitch it needs. Absent: no limit.
+   */
+  only?: Height[];
 }
 
 export interface RoundSpec {
@@ -296,10 +302,12 @@ export interface RoundSpec {
  *    and the deep loop net may anchor a loop by `sc in next 2 sts` centred on such an axis; star-point
  *    and counterchange wedges, and parallel petals, are also centred on every axis (a leading skip).
  *    Only adds candidates, and only where the round below keeps a mirror axis.
+ * 9: the stitch heights allowed are obeyed by whole rounds (`StyleSpec.only`, heights.ts), and a magic
+ *    ring holds no more stitches than can be drawn up flat round it (2026-12-22).
  */
-export type Engine = 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type Engine = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 /** The engine new "surprise me" designs use ("Regenerate with the latest designer" solves saved layers on it). */
-export const LATEST_ENGINE: Engine = 8;
+export const LATEST_ENGINE: Engine = 9;
 /** The engine level of a spec or context (0: none). */
 export const engineOf = (x: { engine?: Engine } | undefined): number => x?.engine ?? 0;
 

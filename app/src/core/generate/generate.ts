@@ -21,10 +21,11 @@ import { analyzeFlatness } from '../flatness';
 import { simConfig, stitchParam, type ParamSet } from '../params';
 import type { Pattern } from '../graph';
 import { estimateYarn } from '../yarn';
-import { countAnnotation, isCrab, picotCount, sectorEntries, writeRound } from './emit';
+import { countAnnotation, isCrab, picotCount, plainName, sectorEntries, writeRound } from './emit';
 import { buildModel, mirrorStatus, sectorAxes, type MirrorModel } from './mirror';
 import { naturalText } from './natural';
 import { MOTIFS, spaceSlots, type Candidate, type MotifCtx } from './motifs';
+import { onlyHeights, outsideHeights } from './heights';
 import { predictCandidate, type Hist } from './motifkit';
 import { startState, type FlatState, type Prediction } from './predict';
 import type {
@@ -241,11 +242,20 @@ const PLAN_BUDGET_PLAIN = 10;
 let PLANS = 0;
 export const plansMade = () => PLANS;
 
+/** What a generator is doing, for a progress line: the sampler's draw (1, 2, …) and the layouts worked out so far. */
+export interface Work { draw: number; plans: number }
+let watcher: ((w: Work) => void) | null = null;
+const work: Work = { draw: 0, plans: 0 };
+/** Tell `fn` about the work as it goes (null: stop). It only listens: no design depends on it. */
+export function watchWork(fn: ((w: Work) => void) | null): void { watcher = fn; work.draw = 0; work.plans = 0; }
+export function drawStarted(): void { work.draw++; watcher?.({ ...work }); }
+
 export function planDoily(spec: DoilySpec, params: ParamSet, opts: PlanOptions = {}): Plan {
   if (engineOf(spec) >= 5 && !opts.prefix && opts.backtrack === undefined && opts.track === undefined) {
     let m = PLAN_CACHE.get(params);
     if (!m) PLAN_CACHE.set(params, (m = new Map()));
-    const key = JSON.stringify(spec);
+    // (planning reads neither the title nor the notes: adding them plans nothing again)
+    const key = JSON.stringify({ ...spec, title: undefined, notes: undefined });
     const hit = m.get(key);
     if (hit) { PLANS += hit.plans; return hit.plan; }
     const before = PLANS;
@@ -329,7 +339,29 @@ function planSearch7(spec: DoilySpec, params: ParamSet, opts: PlanOptions): Plan
     }
     if (!improved) break;
   }
+  keepWritten(best);
   return best;
+}
+
+/**
+ * The text and compiled pattern a verdict was read from, for writing the same plan out in full (speed;
+ * no design changes): the search compiles the plan it settles on to judge it, and generateDoily then
+ * needs exactly that. Taken once, like the hand-off below, so no two results share a pattern; only the
+ * plan a search returns keeps its own, and only the newest few of those.
+ */
+interface Written { spec: string; params: ParamSet; text: string; compiled: ReturnType<typeof compilePattern>; roundLines: string[]; flatness: ReturnType<typeof analyzeFlatness> | undefined }
+const WRITTEN = new Map<Plan, Written>();
+const KEPT: Plan[] = [];
+function keepWritten(best: Plan) {
+  for (const p of [...WRITTEN.keys()]) if (p !== best && !KEPT.includes(p)) WRITTEN.delete(p);
+  if (WRITTEN.has(best) && !KEPT.includes(best)) KEPT.push(best);
+  while (KEPT.length > 2) WRITTEN.delete(KEPT.shift()!);
+}
+function takeWritten(plan: Plan, spec: DoilySpec, params: ParamSet): Written | undefined {
+  const w = WRITTEN.get(plan);
+  if (!w || w.params !== params || w.spec !== JSON.stringify(spec)) return undefined;
+  WRITTEN.delete(plan);
+  return w;
 }
 
 function planSearch(spec: DoilySpec, params: ParamSet, opts: PlanOptions): Plan {
@@ -434,12 +466,12 @@ function planPlain(spec: DoilySpec, params: ParamSet, opts: PlanOptions, left = 
 type Ranked = { cand: { c: Candidate; p: Prediction; s: number; entries: Entry[]; m?: MirrorModel | null }; comb: number }[];
 type PlaceEntry = { ranked: Ranked; made: { planned: Planned; s: number; model: MirrorModel | null | undefined }[] };
 type PlaceBucket = Map<string, PlaceEntry>;
-interface PlaceCache { root: PlaceBucket; byPrev: WeakMap<Planned, PlaceBucket> }
+interface PlaceCache { root: PlaceBucket; byPrev: Map<Planned, PlaceBucket> }
 let PLACE = new WeakMap<ParamSet, Map<string, PlaceCache>>();
 let placeCacheSize = 0;
-const PLACE_CACHE_MAX = 5_000;
+const PLACE_CACHE_MAX = 5000;
 function clearPlaceCache() { PLACE = new WeakMap(); placeCacheSize = 0; }
-function newBucket(m: WeakMap<Planned, PlaceBucket>, prev: Planned): PlaceBucket {
+function newBucket(m: Map<Planned, PlaceBucket>, prev: Planned): PlaceBucket {
   const b: PlaceBucket = new Map();
   m.set(prev, b);
   return b;
@@ -450,16 +482,18 @@ function placeCacheFor(spec: DoilySpec, params: ParamSet, mirrorOn: boolean): Pl
   let m = PLACE.get(params);
   if (!m) PLACE.set(params, (m = new Map()));
   let c = m.get(key);
-  if (!c) m.set(key, (c = { root: new Map(), byPrev: new WeakMap() }));
+  if (!c) m.set(key, (c = { root: new Map(), byPrev: new Map() }));
   return c;
 }
 
 function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, number>, prefix?: PlanOptions['prefix'], track = true): Plan {
   PLANS++;
+  if (watcher) { work.plans++; watcher({ ...work }); }
   const n = Math.round(Math.min(MAX_SYMMETRY, Math.max(MIN_SYMMETRY, spec.symmetry)));
   const warnings: string[] = [];
   if (n !== spec.symmetry) warnings.push(`Symmetry ${spec.symmetry} is outside ${MIN_SYMMETRY}–${MAX_SYMMETRY}; using ${n}.`);
-  const heights: Height[] = spec.style?.heights?.length ? spec.style.heights : ['sc', 'hdc', 'dc', 'tr'];
+  const only = engineOf(spec) >= 9 ? onlyHeights(spec.style?.only) : undefined;
+  const heights: Height[] = only ?? (spec.style?.heights?.length ? spec.style.heights : ['sc', 'hdc', 'dc', 'tr']);
   const lacy = spec.style?.lacy ?? 0.5;
   const target = spec.target ?? { shape: 'flat' };
   const offRounds = target.shape === 'flat' ? 0 : Math.max(1, target.rounds ?? 2);
@@ -507,6 +541,7 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
       ...(history ? { history } : {}),
       ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}),
       ...(spec.engine ? { engine: spec.engine } : {}),
+      ...(only ? { only } : {}),
     };
     return scoreFresh(rs, aim, ctx, stepParams(rs.params, step), st, index);
   };
@@ -552,6 +587,16 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     }
     return out;
   };
+  /**
+   * Engine 9: the first `most` ways to work a round that keep to the heights allowed; when there are
+   * none the layer keeps its own stitches (writeDoily says so).
+   */
+  const allowed = (cands: Candidate[], most = Infinity): Candidate[] => {
+    if (!only) return cands.length > most ? cands.slice(0, most) : cands;
+    const kept: Candidate[] = [];
+    for (const c of cands) if (!outsideHeights(c.ops, only).length && kept.push(c) >= most) break;
+    return kept.length ? kept : cands.slice(0, most);
+  };
   /** Every candidate of a round, scored and sorted (before the mirror pass). */
   const scoreFresh = (rs: RoundSpec, aim: GeneratedRound['aim'], ctx: MotifCtx, fixed: RoundParams, st: FlatState, index: number): Scored[] => {
     const out: Scored[] = [];
@@ -561,8 +606,9 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     // (stable, so ties keep the motif's order). An edge over a large piece offered thousands, and
     // predicting each, again in every lookahead, took most of a minute
     if ((spec.engine ?? 0) >= 5 && cands.length > CANDIDATE_CAP) {
-      cands = cands.map((c, i) => ({ c, i })).sort((x, y) => x.c.cost - y.c.cost || x.i - y.i).slice(0, CANDIDATE_CAP).map((x) => x.c);
-    }
+      const byCost = cands.map((c, i) => ({ c, i })).sort((x, y) => x.c.cost - y.c.cost || x.i - y.i).map((x) => x.c);
+      cands = allowed(byCost, CANDIDATE_CAP);
+    } else cands = allowed(cands);
     // a motif that predicts from the entries alone gives one prediction per entries (shared by the
     // candidates a motif hands the same entries)
     const prefer = Object.entries(rs.prefer ?? {});
@@ -601,7 +647,7 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     // the ranking is a function of the rounds placed so far (the previous Planned object stands for
     // all of them: every one is made once, here) and of what this call reads (see placeCache)
     const bucket = prev ? (cache.byPrev.get(prev) ?? newBucket(cache.byPrev, prev)) : cache.root;
-    const key = `${userIndex}|${auto ? 1 : 0}|${autoReason ?? ''}|${step}|${span}|${aim}|${reps}|${pendingDouble ? 1 : 0}|${pendingRegroup ? pendingRegroup.from : ''}|${JSON.stringify(rs)}|${JSON.stringify(nextUser ?? null)}|${nxt ? `${JSON.stringify(nxt.rs)}|${nxt.aim}|${nxt.step}|${nxt.span}` : '-'}|${iface.kind}|${JSON.stringify(iface.entries)}`;
+    const key = `${userIndex}|${auto ? 1 : 0}|${autoReason ?? ''}|${step}|${span}|${aim}|${reps}|${pendingDouble ? 1 : 0}|${pendingRegroup ? pendingRegroup.from : ''}|${JSON.stringify(rs)}|${JSON.stringify(nextUser ?? null)}|${nxt ? `${JSON.stringify(nxt.rs)}|${nxt.aim}|${nxt.step}|${nxt.span}` : '-'}|${prev && iface === prev.iface ? '=' : `${iface.kind}|${JSON.stringify(iface.entries)}`}`;
     let entry = bucket.get(key);
     if (!entry) {
       entry = { ranked: rankRound(rs, aim, userIndex, auto, step, span, prev, nxt, nextUser), made: [] };
@@ -794,6 +840,21 @@ export function zoneNote(planned: { motif: MotifId }[]): string {
   return after.length ? ` Zones ${after.join('; ')}.` : '';
 }
 
+/** "Rnd 4 (petal ring) needs dc and tr, …" for the rounds outside the heights allowed; undefined when none is. */
+export function heightStrays(spec: DoilySpec, planned: Pick<Planned, 'motif' | 'cand'>[], terms: 'US' | 'UK' = 'US'): string | undefined {
+  const only = engineOf(spec) >= 9 ? onlyHeights(spec.style?.only) : undefined;
+  if (!only) return undefined;
+  return straysOf(planned, only, terms);
+}
+/** The same for any engine's plan and any choice of heights (the page shows it beside the setting). */
+export function straysOf(planned: Pick<Planned, 'motif' | 'cand'>[], only: Height[], terms: 'US' | 'UK' = 'US'): string | undefined {
+  const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0]);
+  const out = planned.map((p, i) => ({ i, p, hs: outsideHeights(p.cand.ops, only) })).filter((x) => x.hs.length);
+  if (!out.length) return undefined;
+  const parts = out.map((x) => `Rnd ${x.i + 1} (${MOTIFS[x.p.motif].label.toLowerCase()}) needs ${list(x.hs.map((h) => plainName(h, terms)))}`);
+  return `Stitch heights: ${parts.join('; ')}, although only ${list(only.map((h) => plainName(h, terms)))} ${only.length > 1 ? 'were' : 'was'} asked for.`;
+}
+
 export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHooks = {}): GenerateResult {
   if (HANDOFF && HANDOFF.params === params && Object.keys(hooks).length === 0 && HANDOFF.key === JSON.stringify(spec)) {
     const { result, plans } = HANDOFF;
@@ -836,6 +897,9 @@ function writeDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHooks, verdic
       ? `Mirror symmetry: the flat plan for these layers repeats by rotation only (C${n}); no mirror-true plan of them lies flat.`
       : `Mirror symmetry: kept through Rnd ${plan.mirrorLost}; from Rnd ${plan.mirrorLost + 1} the rounds repeat by rotation only (C${n}) — no candidate for that layer keeps the axes.`);
   }
+  // engine 9: the rounds that needed a stitch that was turned off, said in the pattern and beside the setting
+  const strays = heightStrays(spec, planned, terms);
+  if (strays) warnings.push(strays);
   const title = spec.title?.trim() || (hooks.title ? hooks.title(spec, n) : defaultTitle({ ...spec, symmetry: n }));
 
   let lines: string[] = [];
@@ -852,7 +916,7 @@ function writeDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHooks, verdic
   const credits = [...new Set(planned.map((p) => p.motif))].map((m) => MOTIFS[m]).filter((m) => m.credit)
     .map((m) => `${m.label.toLowerCase()} after ${m.credit!.book}, ${m.credit!.year}, ${m.credit!.piece}`);
   const creditNote = credits.length ? ` Vintage techniques: ${credits.join('; ')}.` : '';
-  lines.push(`notes: ${spec.notes ? spec.notes + ' ' : ''}${planned.map((p) => MOTIFS[p.motif].label.toLowerCase()).join(', ')}.${shapeNote}${creditNote}${zoneNote(planned)}`);
+  lines.push(`notes: ${spec.notes ? spec.notes + ' ' : ''}${planned.map((p) => MOTIFS[p.motif].label.toLowerCase()).join(', ')}.${shapeNote}${strays ? ` ${strays}` : ''}${creditNote}${zoneNote(planned)}`);
   if (hooks.header) lines = hooks.header({ title, n, planned });
   // the zone grammar declares the symmetry it means (absent on every design made before it)
   if (spec.mirror !== undefined) lines.push(symmetryHeader(planned, spec.mirror));
@@ -873,14 +937,16 @@ function writeDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHooks, verdic
     roundLines.push(`${label}: ${body}. ${count}`);
   });
   // notation 2 (notation.md 3.3): the same graph, `next st` after a join read as a crocheter reads it
-  const v2 = generatedNotation2([...lines, ...roundLines].join('\n') + '\n');
-  let text = v2.text;
-  for (let i = 0; i < roundLines.length; i++) roundLines[i] = v2.line(roundLines[i]);
+  const plainHooks = !Object.keys(hooks).some((k) => k !== 'plan');
+  const done = plainHooks && !verdict ? takeWritten(plan, spec, params) : undefined;
+  const v2 = done ? undefined : generatedNotation2([...lines, ...roundLines].join('\n') + '\n');
+  let text = done?.text ?? v2!.text;
+  for (let i = 0; i < roundLines.length; i++) roundLines[i] = done?.roundLines[i] ?? v2!.line(roundLines[i]);
 
-  let compiled = compilePattern(text);
+  let compiled = done?.compiled ?? compilePattern(text);
   // engine 3: natural notation-2 round starts (natural.ts), kept only when they compile to the same
   // diagnostics (the structure is the same by construction; generate.test checks it)
-  if ((spec.engine ?? 0) >= 3) {
+  if (!done && (spec.engine ?? 0) >= 3) {
     const nat = naturalText(text);
     if (nat.text !== text) {
       const c2 = compilePattern(nat.text);
@@ -904,6 +970,7 @@ function writeDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHooks, verdic
   // engine 6: declare the group the stitches have (G7). The planner keeps the mirror where a flat plan
   // can; where single-stitch features fall between the axes or a ring turns one way, the finished
   // rounds read rotation only, and the header says so rather than promise a mirror
+  let redeclared = false;
   if (!verdict && engineOf(spec) >= 6 && spec.mirror !== undefined && compiled.pattern) {
     const declared = intendedGroup(planned, spec.mirror);
     const got = analyzeSymmetry(compiled.pattern.graph, { intended: declared }).group;
@@ -913,7 +980,7 @@ function writeDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHooks, verdic
       const t2 = text.replace(`\n${was}\n`, `\n${now}\n`);
       const c2 = t2 !== text ? compilePattern(t2) : null;
       if (c2?.pattern) {
-        text = t2; compiled = c2;
+        text = t2; compiled = c2; redeclared = true;
         warnings.push(spec.mirror && got[0] === 'C'
           ? `Symmetry: declared ${got} — the finished rounds repeat by rotation only (some groups cannot sit on a mirror line).`
           : `Symmetry: declared ${got}, the group the finished stitches have.`);
@@ -926,7 +993,8 @@ function writeDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHooks, verdic
   for (const d of diagnostics) warnings.push(`Compiler ${d.severity}: ${d.message}`);
   const pattern = compiled.pattern;
   // engine 7: judged by the rule the app displays (v0.4.4); earlier engines by the default rule
-  const flatness = pattern ? analyzeFlatness(pattern.graph, params, engineOf(spec) >= 7 ? { rule: 'v0.4.4' } : {}) : undefined;
+  const flatness = done && !redeclared ? done.flatness : pattern ? analyzeFlatness(pattern.graph, params, engineOf(spec) >= 7 ? { rule: 'v0.4.4' } : {}) : undefined;
+  if (verdict && plainHooks) WRITTEN.set(plan, { spec: JSON.stringify(spec), params, text, compiled, roundLines: [...roundLines], flatness });
 
   let chspByRound: number[] | undefined;
   if (pattern) {

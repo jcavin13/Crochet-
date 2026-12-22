@@ -1,6 +1,6 @@
 // Designer page state (persisted with usePersistentState), migrations, and how it becomes a spec.
 import {
-  generateDoily, randomSpec, PRESETS, MIN_SYMMETRY, MAX_SYMMETRY,
+  generateDoily, onlyHeights, randomSpec, PRESETS, MIN_SYMMETRY, MAX_SYMMETRY,
   type DoilySpec, type Engine, type GenerateResult, type Height, type RoundSpec, type ShapeTarget,
 } from '@/core/generate';
 import { SNOWFLAKE_PRESETS, type SnowflakeSpec } from '@/core/generate/snowflake';
@@ -31,11 +31,11 @@ export interface RandomSettings {
   /** "More like this": vary the reconstruction of this vintage piece (corpus slug). */
   like?: string;
   /**
-   * Sampler version (RandomConstraints.version): 8 (issues G10) is the only one. A save made with
-   * an earlier version opens on 8: a seed is the same design only within one version of the app
+   * Sampler version (RandomConstraints.version): 9 (2026-12-22) is the only one. A save made with
+   * an earlier version opens on 9: a seed is the same design only within one version of the app
    * (decision 65), and a saved pattern keeps its text.
    */
-  version?: 8;
+  version?: 9;
   /**
    * The growth style ('vintage': the count held, one late ×3 – ×6 re-cut; 'double': one ×2 or ×1.5
    * step). Absent: the seed chooses (vintage growth about two times in three).
@@ -83,6 +83,12 @@ export interface DesignerState {
    */
   engine?: Engine;
   /**
+   * A "surprise me" design opened layer by layer: the heights its draw preferred where a layer leaves
+   * the choice open (vintage growth prefers no tr). Without them the same layers come out differently.
+   * Gone once the maker sets the heights or loads another design.
+   */
+  drawHeights?: Height[];
+  /**
    * The oval start (round catalogue #10): the design is an oval worked round a foundation chain
    * (core/generate/oval.ts) instead of the layers; absent on every round design.
    */
@@ -106,7 +112,7 @@ export const initialState: DesignerState = {
   terms: 'US',
   paramsId: 'thread-10_1.5mm',
   title: '',
-  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 8 },
+  random: { seed: 2026, roundsMin: 12, roundsMax: 18, maxCm: 0, anySymmetry: false, version: 9 },
   presetId: classic.id,
   targetCm: 0,
 };
@@ -123,8 +129,11 @@ export function migrateState(saved: unknown): DesignerState {
   if (saved.v !== 1 && saved.v !== 2) return initialState;
   const s = saved as Partial<DesignerState> & Record<string, unknown>;
   const num = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
-  // every save opens on the one sampler left (version 8): its seed draws today's design
-  const random = isObj(s.random) ? { ...initialState.random, ...(s.random as Partial<RandomSettings>), version: 8 as const } : initialState.random;
+  // every save opens on the one sampler left (version 9): its seed draws today's design
+  const random = isObj(s.random) ? { ...initialState.random, ...(s.random as Partial<RandomSettings>), version: 9 as const } : initialState.random;
+  // up to version 8 the range counted layers (7 – 10 of them made 10 – 20 rounds); it counts finished
+  // rounds now, so a page left on the old start takes the new one. A range the maker chose is kept
+  if (isObj(s.random) && s.random.version !== 9 && random.roundsMin === 7 && random.roundsMax === 10) { random.roundsMin = initialState.random.roundsMin; random.roundsMax = initialState.random.roundsMax; }
   const out: DesignerState = {
     v: 2,
     kind: s.v === 2 && (s.kind === 'snowflake' || s.kind === 'doily' || s.kind === 'mandala') ? s.kind : 'doily',
@@ -142,7 +151,8 @@ export function migrateState(saved: unknown): DesignerState {
     // v1 had only "largest diameter" in the random settings: carry it over as the size target
     targetCm: s.v === 2 ? num(s.targetCm, 0) : num(random.maxCm, 0),
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
-    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 || s.engine === 7 || s.engine === 8 ? { engine: s.engine } : {}),
+    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 || s.engine === 7 || s.engine === 8 || s.engine === 9 ? { engine: s.engine } : {}),
+    ...(Array.isArray(s.drawHeights) && s.drawHeights.length ? { drawHeights: s.drawHeights } : {}),
     ...(okOval(s.oval) ? { oval: s.oval } : {}),
   };
   return out;
@@ -205,7 +215,7 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
       target: state.target,
       terms: state.terms,
       params: paramsOf(state),
-      version: 8,
+      version: 9,
       ...(state.mirror !== undefined ? { mirror: state.mirror } : {}),
       ...(r.growth ? { growth: r.growth } : {}),
     });
@@ -215,7 +225,8 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
     symmetry: clampSym(state.symmetry),
     rounds: layerSpecs(state.rounds),
     target: state.target,
-    style,
+    // engine 9: heights switched off bind the rounds (heights.ts); earlier engines read them as before
+    style: { lacy: state.lacy, heights: state.drawHeights ?? state.heights, ...((state.engine ?? 0) >= 9 && onlyHeights(state.heights) ? { only: onlyHeights(state.heights) } : {}) },
     terms: state.terms,
     title: state.title || undefined,
     ...(state.mirror !== undefined ? { mirror: state.mirror } : {}),
@@ -227,9 +238,8 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
  * The generator and its exact input for the page (no generation): what a frozen preset is looked up
  * by (app/frozen) and what a saved design keeps so it can be regenerated later.
  */
-export function doilyCall(state: DesignerState, cat?: Catalogue | null): GeneratorCall & { spec: DoilySpec; params: ParamSet } {
+export function doilyCall(state: DesignerState, cat?: Catalogue | null, spec: DoilySpec = specOf(state, cat)): GeneratorCall & { spec: DoilySpec; params: ParamSet } {
   const params = paramsOf(state);
-  const spec = specOf(state, cat);
   // the oval start: its own generator (two sectors, solved against the oval check)
   if (state.oval && state.mode !== 'random') {
     const oval: OvalDesign = { oval: state.oval, title: state.title || undefined, terms: state.terms };
@@ -254,8 +264,9 @@ export function latestDoilyCall(saved: unknown): GeneratorCall {
   return call;
 }
 
-export function compute(state: DesignerState, cat?: Catalogue | null): { spec: DoilySpec; result: GenerateResult; params: ParamSet; call: GeneratorCall } {
-  const { spec, params, ...call } = doilyCall(state, cat);
+/** `drawn`: the page's spec when it is already known (make.ts keeps the last draw). */
+export function compute(state: DesignerState, cat?: Catalogue | null, drawn?: DoilySpec): { spec: DoilySpec; result: GenerateResult; params: ParamSet; call: GeneratorCall } {
+  const { spec, params, ...call } = doilyCall(state, cat, drawn);
   const result = call.generator === 'oval' ? generateOval((call.input as { spec: OvalDesign }).spec, params) : generateDoily(spec, params);
   return { spec, result, params, call };
 }
@@ -277,7 +288,7 @@ export function presetPick(p: PresetLike, family: 'classic' | 'recipe', state: P
     target: family === 'classic' ? p.spec.target ?? { shape: 'flat' } : { shape: 'flat' },
     lacy: p.spec.style?.lacy ?? state.lacy,
     mirror: family === 'classic' ? undefined : p.spec.mirror,
-    engine: p.spec.engine, oval: undefined,
+    engine: p.spec.engine, oval: undefined, drawHeights: undefined,
   };
 }
 
@@ -290,7 +301,7 @@ export function ovalPick(p: { id: string; title: string; oval: OvalSpec }): Part
 export function afterPick(id: string, recon: { spec: DoilySpec }): Pick<DesignerState, 'symmetry' | 'rounds'> & Partial<DesignerState> {
   return {
     symmetry: recon.spec.symmetry, rounds: recon.spec.rounds as Layer[],
-    presetId: id, title: recon.spec.title ?? '', target: { shape: 'flat' }, mirror: undefined, engine: recon.spec.engine, oval: undefined,
+    presetId: id, title: recon.spec.title ?? '', target: { shape: 'flat' }, mirror: undefined, engine: recon.spec.engine, oval: undefined, drawHeights: undefined,
   };
 }
 /** Preset ids of vintage reconstructions (vintage.tsx `AFTER`). */
@@ -300,7 +311,7 @@ export const AFTER_PREFIX = 'after:';
 export function shareCode(state: DesignerState, spec: DoilySpec): string {
   const r = state.random;
   return [
-    `seed ${r.seed} (${r.vintage || r.like ? `vintage v${r.vintageVersion ?? 1}` : 'v8'})`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
+    `seed ${r.seed} (${r.vintage || r.like ? `vintage v${r.vintageVersion ?? 1}` : 'v9'})`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
     `lacy ${Math.round(state.lacy * 100)}%`, state.heights.join('/'),
     state.target.shape !== 'flat' ? state.target.shape : '',
   ].filter(Boolean).join(' · ');

@@ -15,32 +15,34 @@ import type { Iface } from './types';
 const THREAD = paramSetById('thread-10_1.5mm')!;
 const WORSTED = paramSetById('worsted-4_5.0mm')!;
 
-// doily random v7 became version 8 (issues G10, 2026-12-11): the same draws and judge on engine 8
-describe('doily random v8', () => {
+// doily random v7 became version 8 (issues G10, 2026-12-11), the same draws and judge on engine 8, and
+// that version 9 (2026-12-22), on engine 9: `rounds` counts finished rounds ([7, 10] layers came out as
+// about [12, 18]), so the ranges asked here are the new way of asking for the same designs
+describe('doily random v9', () => {
   for (const seed of [1, 6]) {
-    it(`seed ${seed}: engine 8, flat by rule v0.4.4, declares the group its stitches have`, () => {
-      const spec = randomSpec(seed, { version: 8, params: THREAD, symmetry: 12, rounds: [7, 10] });
-      expect(spec.engine).toBe(8);
+    it(`seed ${seed}: engine 9, flat by rule v0.4.4, declares the group its stitches have`, () => {
+      const spec = randomSpec(seed, { version: 9, params: THREAD, symmetry: 12, rounds: [12, 18] });
+      expect(spec.engine).toBe(9);
       const r = generateDoily(spec, THREAD);
       const g = compilePattern(r.text).pattern!.graph;
       expect(analyzeFlatness(g, THREAD, { rule: 'v0.4.4' }).rounds.filter((x) => x.class !== 'flat' && x.class !== 'n/a')).toEqual([]);
       const declared = r.text.match(/^symmetry: (\S+)/m)![1];
       expect(analyzeSymmetry(g).group).toBe(declared);
-      expect(randomSpec(seed, { version: 8, params: THREAD, symmetry: 12, rounds: [7, 10] })).toEqual(spec);
+      expect(randomSpec(seed, { version: 9, params: THREAD, symmetry: 12, rounds: [12, 18] })).toEqual(spec);
     });
   }
   it('with a size asked, lands within 10 % of it', () => {
-    const spec = randomSpec(3, { version: 8, params: THREAD, symmetry: 12, sizeCm: 20 });
+    const spec = randomSpec(3, { version: 9, params: THREAD, symmetry: 12, sizeCm: 20 });
     const cm = generateDoily(spec, THREAD).stats.diameterMm / 10;
     expect(Math.abs(cm - 20) / 20).toBeLessThan(0.1);
   });
 });
 
-describe('doily random v8 at a size keeps the mirror it asks for (issues G10)', () => {
+describe('doily random v9 at a size keeps the mirror it asks for (issues G10)', () => {
   // seed 16 at 15 cm (the page's thread, 12-fold): version 7 lost the mirror on its narrow rays
   // straight off the hub ("2 dc in each st" leaves every axis between two stitches)
   it('seed 16, 15 cm: mirror-symmetric, flat, within 10 %', () => {
-    const spec = randomSpec(16, { version: 8, params: THREAD, symmetry: 12, rounds: [7, 10], sizeCm: 15 });
+    const spec = randomSpec(16, { version: 9, params: THREAD, symmetry: 12, rounds: [12, 18], sizeCm: 15 });
     expect(spec.mirror).toBe(true);
     const r = generateDoily(spec, THREAD);
     const g = compilePattern(r.text).pattern!.graph;

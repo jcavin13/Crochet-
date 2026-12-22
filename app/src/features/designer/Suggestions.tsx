@@ -3,22 +3,32 @@
 // one-line reason; edgings to finish; and "suggest the next 3 rounds" in three styles.
 import { useEffect, useState } from 'react';
 import { Badge, Button, ShapeBadge } from '@/ui';
-import { suggestNext, CATALOGUE_ORDER, CATALOGUE3_LAYERS, VINTAGE_ORDER, MOTIFS, type DoilySpec, type MotifId, type Suggestion, type Suggestions as Sug } from '@/core/generate';
+import { CATALOGUE_ORDER, CATALOGUE3_LAYERS, VINTAGE_ORDER, MOTIFS, type DoilySpec, type MotifId, type Suggestion, type Suggestions as Sug } from '@/core/generate';
 import type { ParamSet } from '@/core/params';
 import { DoilyThumb } from './Thumbs';
 import type { Layer } from './state';
+import { QUICK_LAYERS, perform } from './make';
+import { canWork, usePool } from './useMade';
 
 const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
 const pct = (x: number) => (Math.round(Math.abs(x) * 100) === 0 ? '±0 %' : `${x >= 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)} %`);
 
-/** Compute suggestions off the click path (they solve ~20 candidate doilies). */
+/** Compute suggestions off the click path (they solve ~20 candidate doilies), those for a large design in a worker. */
 function useSuggestions(spec: DoilySpec, params: ParamSet, targetCm: number, on: boolean, motifs?: MotifId[]): Sug | null {
   const key = on ? JSON.stringify([spec.symmetry, spec.rounds, spec.style, spec.target, params.id, targetCm, motifs ?? null]) : '';
   const [state, setState] = useState<{ key: string; value: Sug } | null>(null);
+  const pool = usePool();
   useEffect(() => {
     if (!on || state?.key === key) return;
-    const t = setTimeout(() => setState({ key, value: suggestNext(spec, params, { targetCm: targetCm || undefined, ...(motifs ? { motifs, motifsOnly: true } : {}) }) }), 30);
-    return () => clearTimeout(t);
+    const job = { kind: 'suggest' as const, spec, params, options: { targetCm: targetCm || undefined, ...(motifs ? { motifs, motifsOnly: true } : {}) } };
+    const done = (value: Sug) => setState({ key, value });
+    let stop: (() => void) | undefined;
+    const t = setTimeout(() => {
+      const here = () => done(perform(job));
+      if (!canWork() || spec.rounds.length <= QUICK_LAYERS) here();
+      else stop = pool().start(job, { done, error: (m) => console.error('[designer] the suggestions failed', m), broken: here }).stop;
+    }, 30);
+    return () => { clearTimeout(t); stop?.(); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return state?.key === key ? state.value : null;
 }

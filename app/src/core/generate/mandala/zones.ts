@@ -114,7 +114,9 @@ const hub: Motif = {
       // or hdc round off the centre wants about 6 – 9 more, so the disc's second round is dc (whose
       // rise wants about a repeat more: 15 dc → 30, 24 dc → 36); engine ≤ 4 kept
       const wide = (ctx.engine ?? 0) >= 5 && ctx.repeats >= 11 && form === 'disc' && step === 1 && !('st' in fixed);
-      const pin = wide ? { ...pin0, st: 'dc' } : pin0;
+      const pin: RoundParams = wide ? { ...pin0, st: 'dc' } : { ...pin0 };
+      // engine 9: a pinned height that was turned off goes back to auto
+      if (ctx.only && typeof pin.st === 'string' && !ctx.only.includes(pin.st as Height)) delete pin.st;
       const sub = { ...ctx, step: undefined, span: undefined, history: ctx.history };
       for (const c of MOTIFS[mid].candidates(sub, { ...pin, ...(step === 0 ? pass : {}) })) {
         out.push({ ...c, params: { form, ...c.params } });
@@ -757,6 +759,11 @@ function ringsCrowd(ctx: MotifCtx, m: number, big: number, small: number): boole
   const have = m * 2 * (top + D / 2) * Math.sin(Math.PI / (n * m));
   return need > have;
 }
+/** A candidate whose ops are written out when first read, then kept (copying the candidate reads them). */
+function lazyOps(write: () => Op[], rest: Omit<Candidate, 'ops'>): Candidate {
+  let ops: Op[] | undefined;
+  return { ...rest, get ops() { return (ops ??= write()); } };
+}
 const tatring: Motif = {
   id: 'tatring', label: 'Tatting ring round', texture: 'lacy', accepts: ['solid', 'lace'], zone: 'Ring round', after: AFTER_TATTING,
   blurb: 'The ring-and-chain round of tatting, in crochet: an sc, a chain ring closed on it and covered at once with sc and picots (`ch 8, sl st in same st, (3 sc, picot, 4 sc, picot, 3 sc) in last ch-8 sp`), then a chain arc to the next ring. Rings may alternate large and small. Written as a ring made mid-round (`ch 8, sl st in 8th ch from hook to form ring, (…) in ring just made`), the rings of a repeat can be joined picot to picot (`sl st in last picot of 2nd last ring`).',
@@ -779,6 +786,15 @@ const tatring: Motif = {
     const a = stitchCount(ctx.prev.entries);
     const p = spaceSlots(ctx.prev.entries).slots.length;
     const lens = new Set(spaceSlots(ctx.prev.entries).slots.map((s) => s.len));
+    // where the rings can stand depends on their number alone: worked out once per number, and a
+    // candidate's ops are written out when first read (a large round offers thousands of candidates,
+    // of which the planner reads the few hundred cheapest)
+    const spots = new Map<number, ReturnType<typeof anchorAll>>();
+    const spotsFor = (m: number) => {
+      let x = spots.get(m);
+      if (!x) spots.set(m, (x = anchorAll(ctx.prev, { m, group: () => [sc1()], chain: 0, maxSkip: 3 })));
+      return x;
+    };
     for (const R of vals(fixed, 'ring', range(5, 12)).map(Number)) {
       for (const pc of vals(fixed, 'picots', [1, 2, 3]).map(Number)) {
         for (const alt of vals(fixed, 'alt', [0, 1]).map(Number)) for (const join of joins) {
@@ -793,26 +809,29 @@ const tatring: Motif = {
               if (alt && m % 2) continue;
               // joins are made between the rings of one repeat: two or more of them
               if (join && m < 2) continue;
-              for (const r of anchorAll(ctx.prev, { m, group: () => [sc1()], chain: 0, maxSkip: 3 })) {
+              // (the next round finds a space by its length: no ring as long as a space of this one)
+              if (lens.has(R) || (alt && lens.has(small))) continue;
+              // rings made mid-round must stand side by side on the round: m covered rings, each
+              // about its outline's diameter across, against the course they stand on
+              if (hookForm && ringsCrowd(ctx, m, R, alt ? small : R)) continue;
+              for (const r of spotsFor(m)) {
               // after each anchor: the ring, then the arc
+              const write = (): Op[] => {
               const ops: Op[] = [];
               let j = 0;
               for (const o of r.ops) {
                 ops.push(o);
                 if (o.k === 'into') {
                   const ch = alt && j % 2 === 1 ? small : R;
-                  if (lens.has(ch)) { ops.length = 0; break; }
                   ops.push(hookForm
                     ? { k: 'ring', ch, items: ringCover(ch, pc), form: 'hook', ...(join && j > 0 ? { join: true } : {}) }
                     : { k: 'ring', ch, items: ringCover(ch, pc) }, { k: 'ch', n: arc });
                   j++;
                 }
               }
-              if (!ops.length) continue;
-              // rings made mid-round must stand side by side on the round: m covered rings, each
-              // about its outline's diameter across, against the course they stand on
-              if (hookForm && ringsCrowd(ctx, m, R, alt ? small : R)) continue;
-              out.push({ params: { ring: R, picots: pc, alt, arc, per: m / (alt ? 2 : 1), ...(hookForm ? { form: 'ring', join } : {}) }, ops, cost: r.cost + 0.03 * Math.abs(R - 8) + 0.02 * Math.abs(arc - 5) + (lace ? 0 : 0.05 * Math.abs(a / m - 2)) });
+              return ops;
+              };
+              out.push(lazyOps(write, { params: { ring: R, picots: pc, alt, arc, per: m / (alt ? 2 : 1), ...(hookForm ? { form: 'ring', join } : {}) }, cost: r.cost + 0.03 * Math.abs(R - 8) + 0.02 * Math.abs(arc - 5) + (lace ? 0 : 0.05 * Math.abs(a / m - 2)) }));
               }
             }
           }

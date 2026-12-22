@@ -110,7 +110,7 @@ export function migrateMandala(saved: unknown): MandalaState {
     anySymmetry: s.anySymmetry === true,
     presetId: typeof s.presetId === 'string' ? s.presetId : undefined,
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
-    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 || s.engine === 7 || s.engine === 8 ? { engine: s.engine } : {}),
+    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 || s.engine === 7 || s.engine === 8 || s.engine === 9 ? { engine: s.engine } : {}),
     // every save opens on the one sampler left (version 6): its seed draws today's design
     surprise: 6,
     ...(s.growth === 'double' || s.growth === 'vintage' ? { growth: s.growth } : {}),
@@ -146,7 +146,7 @@ export function surpriseConstraints(state: Pick<MandalaState, 'anySymmetry' | 's
 /** The "surprise me" draw for the state's seed and size (colours from the state's palette and plan). */
 export function surpriseSpec(state: MandalaState): MandalaSpec {
   const params = mandalaParams(state);
-  const spec = randomMandala(state.seed, { ...surpriseConstraints(state), sizeCm: state.targetCm || 30, params, target: state.target, terms: state.terms, colorPlan: state.colorPlan });
+  const spec = randomMandala(state.seed, { ...surpriseConstraints(state), sizeCm: surpriseCm(state), params, target: state.target, terms: state.terms, colorPlan: state.colorPlan });
   return { ...spec, palette: state.palette, colorPlan: state.colorPlan, title: state.title || undefined };
 }
 
@@ -201,3 +201,12 @@ export function variationSeeds(base: number): number[] {
 export function variationHolds(base: number, seed: number): boolean {
   return seed === base || variationSeeds(base).includes(seed);
 }
+
+/**
+ * The smallest mandala "surprise me" can be asked for in a yarn, cm: a centre, a ring of petals, a zone
+ * and an edge take about 31 sc widths. Measured over 15 seeds at the page's orders (2026-12-22):
+ * worsted at 20 cm, none more than 10 % off (at 18 cm 3, at 10 cm 14).
+ */
+export const minMandalaCm = (params: ParamSet): number => Math.max(10, Math.round((params.stitches.sc.width ?? 6.5) * 3.1));
+/** The size "surprise me" works to: the one asked, or the smallest the yarn allows. */
+export const surpriseCm = (s: Pick<MandalaState, 'targetCm' | 'paramsId'>): number => Math.max(minMandalaCm(mandalaParams(s)), s.targetCm || 30);
