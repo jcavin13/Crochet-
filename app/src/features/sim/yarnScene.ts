@@ -1,0 +1,270 @@
+// The yarn look, step 4: the strands on the graphics card. Every segment of yarn is one instance of
+// a short tube, all reading one shared buffer of points, so a stitch costs about a kilobyte. The
+// piece is cut into groups of neighbouring stitches; each group is drawn in as much detail as its
+// size on the screen can show, and the full paths are only built for groups seen close enough.
+import * as THREE from 'three';
+import type { Network } from '@/core/sim';
+import { categoryKey } from '@/core/yarn';
+import { buildYarnModel, placeFrames, type YarnFrames, type YarnModel } from './yarnFrames';
+import { drawRings, finishStrands, groupNodes, Neighbours, StitchPen, Strands, STRIDE, type Tubes } from './yarnPaths';
+import { fuzzMaterial, strandDepthMaterial, strandMaterial } from './yarnMaterial';
+
+/** Tube detail: sides round, rings along a segment. */
+const TUBES = [
+  { sides: 4, rings: 1 },   // far: simple paths
+  { sides: 5, rings: 1 },
+  { sides: 7, rings: 2 },
+  { sides: 14, rings: 4 },  // close-up: the plies show in the outline
+] as const;
+/** Strand radius on the screen (device pixels) from which each detail is used. */
+export const DETAIL_PX = [0, 1.15, 2.8, 7];
+/** Most triangles drawn at once; above it the details step down. Fewer on a phone or tablet. */
+export const TRIANGLE_BUDGET = 1_500_000, TOUCH_BUDGET = 900_000;
+
+const one = (level: number) => TUBES[level].sides * TUBES[level].rings * 2;
+/** Triangles for this many segments (close up, the loose fibres are a second, coarser tube). */
+const triangles = (level: number, segments: number) => segments * (one(level) + (level === 3 ? one(2) : 0));
+
+/**
+ * Detail level per group, from its strand size on screen: the sizes ask, the budget limits.
+ * Pure, so it is tested without a graphics card.
+ */
+export function chooseDetail(px: number[], simple: number[], full: (k: number) => number, budget = TRIANGLE_BUDGET): number[] {
+  let scale = 1, level: number[] = [];
+  for (let tries = 0; tries < 14; tries++) {
+    level = px.map((v) => { const s = v * scale; let l = 0; for (let k = 1; k < DETAIL_PX.length; k++) if (s >= DETAIL_PX[k]) l = k; return v <= 0 ? -1 : l; });
+    let sum = 0;
+    level.forEach((l, k) => { if (l >= 0) sum += triangles(l, l === 0 ? simple[k] : full(k)); });
+    if (sum <= budget) break;
+    scale *= 0.75;
+  }
+  return level;
+}
+
+function tubeBase(sides: number, rings: number): { position: THREE.BufferAttribute; index: THREE.BufferAttribute } {
+  const pos = new Float32Array(3 * (sides + 1) * (rings + 1)), idx = new Uint16Array(6 * sides * rings);
+  let o = 0;
+  for (let j = 0; j <= rings; j++) for (let i = 0; i <= sides; i++) { pos[o++] = i / sides; pos[o++] = j / rings; o++; }
+  o = 0;
+  for (let j = 0; j < rings; j++) for (let i = 0; i < sides; i++) {
+    const a = j * (sides + 1) + i, b = a + 1, c = a + sides + 1, d = c + 1;
+    idx[o++] = a; idx[o++] = b; idx[o++] = c; idx[o++] = b; idx[o++] = d; idx[o++] = c;
+  }
+  return { position: new THREE.BufferAttribute(pos, 3), index: new THREE.BufferAttribute(idx, 1) };
+}
+
+/** The points of some strands as GPU buffers, reused while they fit. */
+class Points {
+  private cap = 0;
+  private main!: THREE.InstancedInterleavedBuffer; private occ!: THREE.InstancedInterleavedBuffer; private col!: THREE.InstancedBufferAttribute;
+  private geo = new Map<number, THREE.InstancedBufferGeometry>();
+  tubes!: Tubes;
+  constructor(private bases: ReturnType<typeof tubeBase>[], private sphere: THREE.Sphere) {}
+
+  set(t: Tubes, shade: Int8Array | null, live: boolean) {
+    this.tubes = t;
+    if (t.points > this.cap || !this.main) {
+      this.dispose();
+      this.cap = live ? Math.ceil(t.points * 1.4) + 256 : t.points;
+      const usage = live ? THREE.DynamicDrawUsage : THREE.StaticDrawUsage;
+      this.main = new THREE.InstancedInterleavedBuffer(live ? new Float32Array(this.cap * STRIDE) : t.data, STRIDE, 1).setUsage(usage) as THREE.InstancedInterleavedBuffer;
+      this.occ = new THREE.InstancedInterleavedBuffer(new Int8Array(4 * this.cap), 4, 1);
+      this.col = new THREE.InstancedBufferAttribute(new Uint8Array(4 * this.cap), 4, true).setUsage(usage) as THREE.InstancedBufferAttribute;
+    }
+    if (this.main.array !== t.data) (this.main.array as Float32Array).set(t.data);
+    const range = (b: { clearUpdateRanges(): void; addUpdateRange(a: number, n: number): void; needsUpdate: boolean }, k: number) => { b.clearUpdateRanges(); b.addUpdateRange(0, k * t.points); b.needsUpdate = true; };
+    range(this.main, STRIDE);
+    if (shade) (this.occ.array as Int8Array).set(shade); else (this.occ.array as Int8Array).fill(0);
+    range(this.occ, 4);
+    for (const g of this.geo.values()) g.instanceCount = this.segments;
+  }
+  get segments() { return Math.max(0, this.tubes.points - 1); }
+
+  paint(rgb: Uint8Array) {
+    const c = this.col.array as Uint8Array, { node, stuff, points } = this.tubes;
+    for (let q = 0; q < points; q++) {
+      const n = node[q], o = 4 * q;
+      if (n < 0) { c[o + 3] = 0; continue; }
+      const s = stuff[q];
+      // a cord and a ring are not the pattern's yarn: undyed cotton, pale wood
+      if (s === 1) { c[o] = 178; c[o + 1] = 160; c[o + 2] = 128; } else if (s === 2) { c[o] = 160; c[o + 1] = 104; c[o + 2] = 52; } else { c[o] = rgb[3 * n]; c[o + 1] = rgb[3 * n + 1]; c[o + 2] = rgb[3 * n + 2]; }
+      c[o + 3] = s === 2 ? 40 : 255;
+    }
+    this.col.clearUpdateRanges(); this.col.addUpdateRange(0, 4 * points); this.col.needsUpdate = true;
+  }
+
+  geometry(level: number): THREE.InstancedBufferGeometry {
+    let g = this.geo.get(level);
+    if (!g) {
+      g = new THREE.InstancedBufferGeometry();
+      const b = this.bases[level];
+      g.setIndex(b.index); g.setAttribute('position', b.position); g.setAttribute('normal', b.position);   // three shades flat without a normal; the shader makes its own
+      const at = (size: number, offset: number) => new THREE.InterleavedBufferAttribute(this.main, size, offset);
+      // the two ends of a segment are neighbouring points of the same buffer
+      g.setAttribute('aP0', at(4, 0)); g.setAttribute('aN0', at(4, 4)); g.setAttribute('aT0', at(3, 8));
+      g.setAttribute('aP1', at(4, STRIDE)); g.setAttribute('aN1', at(4, STRIDE + 4)); g.setAttribute('aT1', at(3, STRIDE + 8));
+      g.setAttribute('aO0', new THREE.InterleavedBufferAttribute(this.occ, 3, 0, true)); g.setAttribute('aO1', new THREE.InterleavedBufferAttribute(this.occ, 3, 4, true));
+      g.setAttribute('aCol', this.col);
+      g.boundingSphere = this.sphere;
+      g.instanceCount = this.segments;
+      this.geo.set(level, g);
+    }
+    return g;
+  }
+  get bytes() { return this.cap * (STRIDE * 4 + 8); }
+  dispose() { for (const g of this.geo.values()) g.dispose(); this.geo.clear(); }
+}
+
+interface Group { nodes: number[]; box: THREE.Box3; sphere: THREE.Sphere; mesh: THREE.Mesh; fuzz: THREE.Mesh; simple: Points; full?: Points; level: number }
+
+/** Average points per stitch of the full drawing, before a group has been built (for the budget). */
+const GUESS = 27;
+
+export interface YarnStats { stitches: number; groups: number; buildMs: number; bytes: number; triangles: number }
+
+export class YarnScene {
+  readonly group = new THREE.Group();
+  readonly model: YarnModel;
+  readonly box = new THREE.Box3();
+  private bases = TUBES.map((t) => tubeBase(t.sides, t.rings));
+  private mat = strandMaterial(false);
+  private nearMat = strandMaterial(true);
+  private depth = strandDepthMaterial();
+  private fuzzMat: THREE.Material;
+  private groups: Group[] = [];
+  private frames: YarnFrames | null = null;
+  private near: Neighbours | null = null;
+  private rgb: Uint8Array;
+  private live = false;
+  stats: YarnStats = { stitches: 0, groups: 0, buildMs: 0, bytes: 0, triangles: 0 };
+
+  constructor(net: Network, private budget = TRIANGLE_BUDGET) {
+    this.fuzzMat = fuzzMaterial(/^thread|^lace/.test(categoryKey(net.params.yarn_weight)) ? 0.35 : 1);
+    this.model = buildYarnModel(net);
+    this.rgb = new Uint8Array(3 * this.model.n).fill(160);
+  }
+
+  /**
+   * New positions. `settled` false: the simulation is still running, so one group in the simplest
+   * detail without the shade between strands; true: everything.
+   */
+  place(positions: ArrayLike<number>, rotation: number[], settled: boolean) {
+    const t0 = performance.now();
+    const f = (this.frames = placeFrames(this.model, positions, rotation));
+    const live = !settled;
+    const sets = live ? [groupNodes(f, Infinity)[0] ?? []] : groupNodes(f);
+    if (this.live !== live || sets.length !== this.groups.length || !live) this.clear();
+    this.live = live;
+    const r = this.model.r, built: Tubes[] = [];
+    sets.forEach((nodes, k) => {
+      const s = new Strands(), pen = new StitchPen(f, s);
+      for (const i of nodes) pen.draw(i, false);
+      if (k === 0) drawRings(f, s);
+      built.push(finishStrands(s));
+    });
+    this.near = null;
+    if (settled) {
+      const n = built.reduce((a, b) => a + b.points, 0), all = new Float32Array(n * STRIDE);
+      let o = 0;
+      for (const b of built) { all.set(b.data, o); o += b.points * STRIDE; }
+      this.near = new Neighbours({ data: all, points: n, node: new Int32Array(0), stuff: new Uint8Array(0) }, r);
+    }
+    this.box.makeEmpty();
+    built.forEach((t, k) => {
+      let g = this.groups[k];
+      const sphere = g?.sphere ?? new THREE.Sphere();
+      const box = g?.box ?? new THREE.Box3();
+      bounds(t, box, sphere, 3 * r);
+      this.box.union(box);
+      if (!g) {
+        const mesh = new THREE.Mesh(undefined, this.mat);
+        mesh.customDepthMaterial = this.depth;
+        mesh.castShadow = mesh.receiveShadow = true;
+        const fuzz = new THREE.Mesh(undefined, this.fuzzMat);
+        fuzz.visible = false;
+        g = { nodes: sets[k], box, sphere, mesh, fuzz, simple: new Points(this.bases, sphere), level: 0 };
+        this.groups.push(g); this.group.add(mesh, fuzz);
+      }
+      g.nodes = sets[k];
+      g.simple.set(t, this.near ? this.near.shade(t, r) : null, live);
+      g.simple.paint(this.rgb);
+      g.mesh.geometry = g.simple.geometry(0); g.mesh.material = this.mat; g.level = 0; g.fuzz.visible = false;
+    });
+    this.stats.buildMs = performance.now() - t0;
+    this.count();
+  }
+
+  /** Colour per stitch, linear 0…255 per channel. */
+  paint(rgb: Uint8Array) {
+    this.rgb = rgb;
+    for (const g of this.groups) { g.simple.paint(rgb); g.full?.paint(rgb); }
+  }
+
+  /** The middle of stitch i as drawn; false when it is not placed. */
+  middle(i: number, to: THREE.Vector3): boolean {
+    const f = this.frames;
+    if (!f || !f.ok[i]) return false;
+    const h = 0.45 * this.model.height[i], o = 3 * i;
+    to.set(f.pos[o] - f.U[o] * h, f.pos[o + 1] - f.U[o + 1] * h, f.pos[o + 2] - f.U[o + 2] * h);
+    return true;
+  }
+
+  /** Choose each group's detail for this camera. Returns true when more is still to be built. */
+  update(camera: THREE.PerspectiveCamera, height: number): boolean {
+    if (this.live || !this.frames) return false;
+    const scale = height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const px = this.groups.map((g) => (view.intersectsSphere(g.sphere)
+      ? (this.model.r * scale) / Math.max(camera.near, g.box.distanceToPoint(camera.position)) : 0));
+    const want = chooseDetail(px, this.groups.map((g) => g.simple.segments), (k) => this.groups[k].full?.segments ?? GUESS * this.groups[k].nodes.length, this.budget);
+    let spent = 0, more = false;
+    this.groups.forEach((g, k) => {
+      let l = want[k];
+      if (l < 0) return;
+      if (l > 0 && !g.full) {
+        if (spent > 24) { more = true; l = 0; } else { const t = performance.now(); this.detail(g); spent += performance.now() - t; }
+      }
+      if (l === g.level) return;
+      g.level = l;
+      g.mesh.geometry = (l === 0 ? g.simple : g.full!).geometry(l);
+      g.mesh.material = l === 3 ? this.nearMat : this.mat;
+      g.fuzz.visible = l === 3;
+      if (l === 3) g.fuzz.geometry = g.full!.geometry(2);
+    });
+    if (spent > 0) this.stats.buildMs += spent;
+    this.count();
+    return more;
+  }
+
+  private detail(g: Group) {
+    const s = new Strands(), pen = new StitchPen(this.frames!, s);
+    for (const i of g.nodes) pen.draw(i, true);
+    if (g === this.groups[0]) drawRings(this.frames!, s);
+    const t = finishStrands(s);
+    g.full = new Points(this.bases, g.sphere);
+    g.full.set(t, this.near ? this.near.shade(t, this.model.r) : null, false);
+    g.full.paint(this.rgb);
+  }
+
+  private count() {
+    let tri = 0, bytes = 0, n = 0;
+    for (const g of this.groups) { tri += triangles(g.level, (g.level ? g.full! : g.simple).segments); bytes += g.simple.bytes + (g.full?.bytes ?? 0); n += g.nodes.length; }
+    this.stats = { ...this.stats, stitches: n, groups: this.groups.length, bytes, triangles: tri };
+  }
+
+  private clear() {
+    for (const g of this.groups) { g.simple.dispose(); g.full?.dispose(); this.group.remove(g.mesh, g.fuzz); }
+    this.groups = [];
+  }
+
+  dispose() { this.clear(); this.mat.dispose(); this.nearMat.dispose(); this.depth.dispose(); this.fuzzMat.dispose(); }
+}
+
+function bounds(t: Tubes, box: THREE.Box3, sphere: THREE.Sphere, pad: number) {
+  const v = new THREE.Vector3();
+  box.makeEmpty();
+  for (let q = 0; q < t.points; q++) box.expandByPoint(v.set(t.data[STRIDE * q], t.data[STRIDE * q + 1], t.data[STRIDE * q + 2]));
+  if (box.isEmpty()) { sphere.set(v.set(0, 0, 0), 0); return; }
+  box.getBoundingSphere(sphere);
+  sphere.radius += pad;
+}
