@@ -121,4 +121,6 @@ The owner is not named here on purpose.
 - Cycle 3 sample drawn (`samples/3.json`), run `3-before`. Compare earlier samples with `2-final`, `control-final2`, `1-final2`.
 - Owner approved TESTING N43 (db2c79e on `worktree-agent-accf121672bbcfb38`) together with the course spring from a short to a taller stitch
   resting at its true length. Show every changed verdict and pictures BEFORE merging; merging it is not approved yet.
-
+- PR 55 merged (73f5474) and live. Owner: merge the cycle 3 frame and round fixes at green (approved). N43 + N45 (roll stitches, sc-to-tall
+  step) is NOT part of that: show results, then ask.
+- Cycle 3 agents: `aeccd24485d2af7d3` round pieces (N50+); `accf121672bbcfb38` N43+N45 test, then frames (N46-N49, branched without N43/N45).
