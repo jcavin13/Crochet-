@@ -15,7 +15,8 @@ import { regionShape, type RegionReport } from './regions';
 import { restOnTable } from './rest';
 import { projectReport, type ProjectReport } from './projectReport';
 import { projectPins } from './projectPins';
-import { GOLDEN, makeGrower } from './solve';
+import { GOLDEN, Grower, makeGrower } from './solve';
+import { BestStart, startFor, type FreeStates } from './formStart';
 import { NO_LAYOUT, setupFlatBlock, type FlatSolvePool, type FlatBlockJob, type FlatBlockResult, type RoundStrain, type FlatVerdict, type FlatReason, type Disagreement, type FlatConvergence, type NotJudged } from './blockflat';
 import { referenceEmbedding, travelNodes, type PinMode } from './embedding';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
@@ -60,6 +61,12 @@ export interface CreateSimOptions {
    * the old behaviour (blocked from the free relaxed state, physics.md §6; table grown flat).
    */
   fromReference?: boolean;
+  /**
+   * (2026-12-22) Viewer option, free state only. 'form': a cup, tube or closed form is also grown from its own
+   * surface of revolution, an oval also with a nudge in y (formStart.ts); each round keeps the state of lower
+   * energy. Same springs and tolerances. Default 'grown': physics.md §4 alone. Blocked, table: unaffected.
+   */
+  start?: 'grown' | 'form';
   /**
    * (2026-12-11) Helpers for the blocked solve from the reference (FlatBlockOptions.pool): called with
    * the round when its blocked job starts; the pool is disposed when that job ends or is dropped.
@@ -216,6 +223,16 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
   // the grower runs only for the free state (and, without the reference, for the legacy table and blocked states)
   const grower = makeGrower(net, cfg, { gtolRound: opts.gtolRound ?? tol.gtolRound, gtolFinal: opts.gtolFinal ?? tol.gtolFinal, table: !!opts.table && !useRef });
   const tableRef = !!opts.table && useRef;
+  // the free state's own solver: today's growth, or (start: 'form') the better of it and another start. Made
+  // when first needed; it drives `grower`, which stays as it is for the legacy blocked and table states.
+  let freeGrower: FreeStates | null = null;
+  function free(): FreeStates {
+    if (!freeGrower) {
+      const other = opts.start === 'form' && !opts.table && grower instanceof Grower ? startFor(net, cfg) : null;
+      freeGrower = other ? new BestStart(grower as Grower, new Grower(net, cfg, { gtolRound: opts.gtolRound ?? tol.gtolRound, gtolFinal: opts.gtolFinal ?? tol.gtolFinal, placer: other.placer })) : grower;
+    }
+    return freeGrower;
+  }
   const positions = new Float32Array(3 * net.nParticles).fill(NaN);
   let target = clampRound(opts.uptoRound ?? nRounds - 1);
   let blocked = !!opts.blocked;
@@ -248,10 +265,10 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
   }
 
   /** Relaxed state of round r if available: snapshot (r < last) or final (r = last, after the final pass). */
-  function relaxedState(r: number): Float64Array | null {
+  function relaxedState(r: number, gr: FreeStates = free()): Float64Array | null {
     if (tableRef) return tableCache.get(r)?.X ?? null;
-    if (r === nRounds - 1) return grower.phase === 'done' ? grower.X : null;
-    return grower.snapshots[r] ?? null;
+    if (r === nRounds - 1) return gr.phase === 'done' ? gr.X : null;
+    return gr.snapshots[r] ?? null;
   }
 
   function show(X: Float64Array) {
@@ -259,10 +276,13 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
     for (let q = 0; q < positions.length; q++) positions[q] = X[q];
   }
 
+  /** the solver behind the state being shown: the legacy blocked states always start from today's growth */
+  const solver = (): FreeStates => (blocked ? grower : free());
+
   function step(budgetMs: number): StepResult {
     const deadline = now() + Math.max(1, budgetMs);
     const res = (done: boolean, phase: SimPhase): StepResult =>
-      ({ done, energy: lastEnergy, phase, roundsGrown: grower.snapshots.length, shownRound: target });
+      ({ done, energy: lastEnergy, phase, roundsGrown: solver().snapshots.length, shownRound: target });
     if (disposed || nRounds === 0) return res(true, 'ready');
     // blocked from the reference embedding (physics.md §7): no growth needed
     if (blocked && useRef && !(opts.pins?.length && target === nRounds - 1)) {
@@ -304,14 +324,15 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
     }
     if (oversize && !(blocked && useRef)) throw tooBig();
     // 1. grow until the target round's relaxed state exists (not needed when blocking from the reference)
-    let X = blocked && useRef ? reference3(target) : relaxedState(target);
+    let X = blocked && useRef ? reference3(target) : relaxedState(target, solver());
     if (!X) {
-      grower.advance(deadline);
-      lastEnergy = grower.energy;
-      X = relaxedState(target);
+      const gr = solver();
+      gr.advance(deadline);
+      lastEnergy = gr.energy;
+      X = relaxedState(target, gr);
       if (!X) {
-        show(grower.X);
-        return res(false, grower.phase === 'final' ? 'relaxing' : 'growing');
+        show(gr.X);
+        return res(false, gr.phase === 'final' ? 'relaxing' : 'growing');
       }
     }
     if (!blocked) {
@@ -354,8 +375,8 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
       if (blocked) return blockCache.get(target)?.converged;
       if (tableRef) return tableCache.get(target)?.converged;
       if (!relaxedState(target)) return undefined;
-      if (target === nRounds - 1) return grower.converged;
-      return grower.roundConverged[target];
+      if (target === nRounds - 1) return free().converged;
+      return free().roundConverged[target];
     },
     metric() {
       if (tableRef) return tableCache.get(target)?.metric;
