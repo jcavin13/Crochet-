@@ -1201,9 +1201,55 @@ def pin_targets(pins: Pins, Q: np.ndarray, centre: tuple) -> np.ndarray:
     return np.array([out[i] for i in pins.nodes], float).reshape(-1, 2)
 
 
+#: directions tried round a boundary candidate, and how many in a row (1 degree each) must be free of fabric
+SEEN_DIRECTIONS, SEEN_MIN = 360, 30
+
+
+def seen_from_outside(net: Network, P: np.ndarray, nodes: list[int]) -> list[int]:
+    """The nodes that can be seen from outside the piece: some angle of at least SEEN_MIN degrees at
+    the node is crossed by no course or wale of the layout, however far out (TypeScript
+    `seenFromOutside`). An edge stitch sees at least a notch's width (measured: 40 degrees and more, a
+    straight side 180), a stitch with fabric all round it at most a row end's slit (almost always 0)."""
+    n, K = net.n_nodes, SEEN_DIRECTIONS
+    a, b, kind = np.asarray(net.i), np.asarray(net.j), np.asarray(net.kind)
+    keep = ((kind == COURSE) | (kind == WALE)) & (a < n) & (b < n)
+    a, b = a[keep], b[keep]
+    ok = ~(np.isnan(P[a, 0]) | np.isnan(P[b, 0]))
+    a, b = a[ok], b[ok]
+    out = []
+    for p in nodes:
+        x, y = P[:n, 0] - P[p, 0], P[:n, 1] - P[p, 1]
+        off = np.isnan(x) | (x * x + y * y < 1e-12)
+        th = np.arctan2(np.where(off, 0.0, y), np.where(off, 1.0, x))
+        # the directions lie 0.37 degrees off the whole ones, away from the angles symmetric layouts repeat
+        bins = np.maximum(0, np.ceil((th + math.pi) / TAU * K - 0.37)).astype(int)
+        u, v = np.minimum(bins[a], bins[b]), np.maximum(bins[a], bins[b])
+        # a segment through the node itself hides neither side
+        w = np.abs(th[a] - th[b])
+        through = np.abs(w - math.pi) < 1e-6
+        use = ~(off[a] | off[b] | (u == v) | through)
+        u, v, near = u[use], v[use], w[use] < math.pi
+        d = np.zeros(K + 1, int)
+        np.add.at(d, u[near], 1)
+        np.add.at(d, v[near], -1)
+        d[0] += int((~near).sum())
+        np.add.at(d, u[~near], -1)
+        np.add.at(d, v[~near], 1)
+        free = np.cumsum(d[:K]) == 0
+        run = best = 0
+        for f in np.concatenate([free, free]):
+            run = run + 1 if f else 0
+            best = max(best, run)
+        if best >= SEEN_MIN:
+            out.append(p)
+    return out
+
+
 def boundary_nodes(net: Network, emb: Embedding, max_bins: int = 1440) -> list[int]:
-    """The outermost node in each of K equal angular sectors about the centre (ties: the lower id),
-    ordered by angle. K = floor(2 pi r_max / (1.5 w_med)) clamped to [12, max_bins], r_max the
+    """The edge: the outermost node in each of K equal angular sectors about the centre (ties: the
+    lower id), ordered by angle, without those that have fabric all round them (`seen_from_outside`: on
+    the far side of a long piece a sector can be narrower than a stitch, miss the edge and find an
+    inner one). K = floor(2 pi r_max / (1.5 w_med)) clamped to [12, max_bins], r_max the
     largest distance of a node from the centre, w_med the median course width of the nodes: about
     one sector per stitch and a half of the outermost edge."""
     P, n = emb.P, net.n_nodes
@@ -1227,7 +1273,7 @@ def boundary_nodes(net: Network, emb: Embedding, max_bins: int = 1440) -> list[i
         cur = best.get(b)
         if cur is None or r > cur[0]:
             best[b] = (r, i)
-    return [best[b][1] for b in sorted(best)]
+    return seen_from_outside(net, P, [best[b][1] for b in sorted(best)])
 
 
 def pin_round(net: Network, emb: Embedding) -> int:
