@@ -145,3 +145,18 @@ def test_turned_rows_hang_uncrossed():
     assert seen > 1
     L = max(net.L[q] / max(net.height[net.i[q]], net.height[net.j[q]]) for q in range(net.m) if net.kind[q] == WALE)
     assert L < 6
+
+
+def test_step_up_into_a_round():
+    """N30: from the join to the foot of the next round's first node, then up its height."""
+    pat = G.load(SPEC_DIR / "fixtures" / "chain_space_motif.graph.json")
+    net = build_network(pat)
+    nodes = pat["graph"]["nodes"]
+    seen = 0
+    for i in range(1, len(nodes)):
+        if nodes[i]["round"] == nodes[i - 1]["round"] or nodes[i]["type"] != "slst" or nodes[i - 1]["type"] != "slst":
+            continue
+        L, _ = next((net.L[q], q) for q in range(net.m) if net.kind[q] == 0 and {net.i[q], net.j[q]} == {i - 1, i})
+        assert L > 1.25 * 0.5 * (net.width[i - 1] + net.width[i])   # it was one mean width
+        seen += 1
+    assert seen == 2

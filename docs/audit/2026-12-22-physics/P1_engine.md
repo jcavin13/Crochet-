@@ -264,3 +264,70 @@ Positions do not change, only what is measured along (and the legacy blocking pl
   The corpus report's shape columns.
 - Tests corrected because they asserted the old rule: `sim.test.ts` "PCA axis" (a flat disc now takes the rounds' rule;
   the case still checks PCA too) and the legacy blocking hash in `formStart.test.ts` (it flattens along this axis).
+
+## Fixed: the step up into a round (off-centre middles)
+
+Spec §3 "The step up into a round", SPEC_NOTES N30, `stepUp` in the app and `step_up` in the lab. Ran; the fault was
+found and first measured by the coordinator.
+
+![Before and after, blocked](P1/join_picture.png)
+
+**The fault.** The spring from a joining slip stitch, or from a round's last chain, to the next round's first stitch was
+one stitch's width long and tied to that stitch's top: 1.8 mm to a dc 4.6 mm tall, at the same place in every round.
+
+**The rule.** The yarn runs to the foot of the next stitch and up its height, laid flat: √(height² + way²). The way is
+the distance to the foot, but no more than to the next stitch or chain, plus the way along the loop worked into.
+
+| Case | Covered? |
+|---|---|
+| Same stitch | Yes: way 0, so the height |
+| Next stitch | Yes |
+| Skipped stitches | Yes, by the limit: they are drawn together, as inside a round |
+| Chain loop | Yes: to the loop's near end and along it to the foot |
+| Spiral ending on a chain or picot | Yes |
+| Spiral ending on a stitch | Its own rule already did this; unchanged |
+| Starting chain, counted or not | Exception: it climbs chain by chain, which is already the yarn's way |
+| Next round worked behind, or into an older round | Exception: old length kept; the two rounds share no angle in the network |
+| Rows, foundations, spines and arms | Unchanged |
+
+Without the limit, `one_round_leaves` (its next loop is on a leaf's tip) got a 44 mm step, and `star-16` needed 10 %
+stretch instead of 4 %. With "height only", the column wheel stayed 3.7 mm off.
+
+**Centres**, blocked view, 351 pieces worked in rounds (all in `P1/centre.txt`): 116 move nearer the middle, 28 move away,
+207 stay within 0.05 mm.
+
+| Target | Before | After | |
+|---|---|---|---|
+| column wheel | 10.7 mm | 1.6 mm | "can't judge" -> blocks flat |
+| chain-lace | 3.1 | 1.5 | |
+| pineapple-ring | 1.2 | 0.5 | |
+| mesh-wheel-8 | 1.6 | 0.8 | |
+
+- Worst move away: 1.0 mm (`eight-sixteen-checked`, radius 219 mm). `rosette-11` goes 0.9 -> 1.7 mm of 28.
+- **Verdicts that change: three, all from "can't judge" to blocks flat**: column wheel, `clark-button-5` (1.6 -> 0.7 mm),
+  `antimacassar-circle-8` (1.4 -> 1.9 mm, so its centre is no better; it now comes taut inside the sizes tried).
+- Needed stretch moves by over 1.5 points on four: `irish-rosette-6` 18 -> 26 %, `spiderweb` 3 -> 5 %, the gap-shell
+  preset 44 -> 46 %, fixture `turned_hexagon` 25 -> 14 %. Verdicts the same.
+- Rows and projects (81 pieces): no blocked verdict or shape word changes.
+- Free and table (350 pieces up to 1200 stitches): no closed form changes word (19). In Free, 18 other words change, all
+  between crumpled shapes or beside the 0.25 line (`granny-mandala` W 0.24 -> 0.31 and `wheel-square` 0.24 -> 0.33 become
+  "ruffle", at the same energy as before; `fan-border-square` becomes flat). On the table three: `clark-button-5` flat ->
+  cup, its preset cup -> flat, fixture `roll_wheel` ruffle -> cup.
+
+**Solver limit raised.** With the new step, `rosette-6` needs 23,574 steps to settle in the blocked view and was cut
+off at 20,000 (3,073 before), which its own test caught. The limit is now 40,000, app and lab. Of 224 moved pieces solved
+before and after, it was the only one cut off. The seven whose search had an unsettled solve give the same verdict,
+stretch and centre with either limit. Crossed links fall from 617 to 584.
+
+**Not fixed.** The same short step sits inside a round after travelling slip stitches (`sl st in next 2 sts, sc`) and after
+a ring of chains is joined. It is what still strains the join of `irish-doily-16` (12.6 -> 9.0 mm off); the plate doily
+(23.0 -> 8.7) and the loop wheel (11.2 -> 4.3) also keep an offset. In a trial on eleven pieces it changed little.
+
+**Seen outside the simulator.** The snowflake designer sizes its bridges from this network, so new random snowflakes
+change: 55 of the 87 seeds compared. Of the first 20, 15 change: 14 by a millimetre or so in the printed blocking
+size, one (seed 4) by a chain in its arms. Saved snowflakes, version 1 seeds, presets, doilies and mandalas do not.
+
+**References moved**, all pieces with joined rounds: networks and lab records of the grannies, hexagons, `simple_doily`,
+`chain_space_motif`, `picot_flowers`, the two snowflakes and `motif_leaf_square`; eleven blocking records (verdicts the
+same); the corpus report. `mitred_square.lab.json` was solver noise and was put back. Tests corrected: three position hashes in
+`formStart.test.ts` and one snowflake hash in `mainidentity.test.ts`; they recorded the old engine's output.

@@ -1008,7 +1008,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     Y2.set(base);
     const x0 = new Float64Array(2 * free.length);
     free.forEach((p, q) => { x0[2 * q] = base[2 * p]; x0[2 * q + 1] = base[2 * p + 1]; });
-    return new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 20000, strict: true, maxLs: LINE_SEARCH_MAX });
+    return new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 40000, strict: true, maxLs: LINE_SEARCH_MAX });
   };
   const keyOf = (s: number, start: SolveRec | null, sStart: number) => solveKey(s, start ? start.key : 'ref', sStart);
   const request = (s: number, start: SolveRec | null, sStart: number): FlatSolveRequest => ({ key: keyOf(s, start, sStart), s, start: start ? start.Y : null, sStart });

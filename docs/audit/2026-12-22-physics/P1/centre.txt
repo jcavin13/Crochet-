@@ -1,0 +1,355 @@
+Blocked view, every piece worked only in rounds up to 9000 stitches (centre.ts): largest distance of a round's middle from the last round's, mm,
+before and after the join step (physics.md 3, N30), and the verdict with the stretch needed. Sorted by change.
+
+piece                                                              radius before  after  verdict
+corpus/vintage-priscilla-plate-doily-15                             118.4   23.0    8.7  blocks flat 0.7 % -> blocks flat 0.9 %
+fixtures/extra/notation1/vintage-priscilla-plate-doily-15           118.4   23.0    8.7  blocks flat 0.7 % -> blocks flat 0.9 %
+presets/doily/after-vintage-priscilla-plate-doily-15-2              103.1   15.8    5.3  blocks flat 1.1 % -> blocks flat 0.4 %
+corpus/vintage-mee-doily-column-wheel-10                             59.1   10.7    1.6  can't judge (floor) 2.4 % -> blocks flat 3.2 %
+corpus/vintage-mee-doily-wedge-wheel-6                               64.8    9.7    1.2  blocks flat 2.0 % -> blocks flat 1.5 %
+corpus/vintage-mee-doily-fan-wheel-8                                 51.6    7.8    0.7  blocks flat 1.4 % -> blocks flat 1.7 %
+corpus/vintage-mee-doily-loop-wheel-10                               49.1   11.2    4.3  blocks flat 0.9 %
+presets/doily/after-vintage-priscilla-plate-doily-15                102.2   15.7   10.0  blocks flat 1.7 % -> blocks flat 1.8 %
+presets/doily/after-vintage-mee-doily-loop-wheel-10                  53.4   13.7    8.1  will not block flat 76.9 %
+corpus/vintage-mee-doily-block-wheel-9                               53.8    7.8    2.4  blocks flat 3.3 % -> blocks flat 4.8 %
+presets/doily/after-vintage-corticelli-1919-wedge-wheel-8            52.7    6.5    1.2  blocks flat 3.3 % -> blocks flat 3.8 %
+corpus/vintage-priscilla-irish-doily-16                              62.2   12.6    9.0  blocks flat 3.8 % -> blocks flat 4.2 %
+presets/motif/leaf-square                                           140.7    9.1    5.9  blocks flat 2.2 % -> blocks flat 2.1 %
+fixtures/extra/blocking/motif_leaf_square                           140.7    9.1    5.9  blocks flat 2.2 % -> blocks flat 2.1 %
+corpus/vintage-white-wheel-12                                        38.1    4.9    2.3  blocks flat 0.0 %
+fixtures/extra/earlier/gap_flower                                    32.3    3.6    1.4  can't judge (floor) 0.0 %
+presets/doily/spiderweb                                              39.5    3.1    1.1  blocks flat 3.3 % -> blocks flat 5.1 %
+presets/doily/trtr-wheel                                             33.3    2.9    1.2  blocks flat 4.8 % -> blocks flat 4.0 %
+presets/doily/held-count                                             60.5    2.9    1.2  blocks flat 4.4 %
+presets/doily/chain-lace                                             36.6    3.1    1.5  blocks flat 0.0 %
+corpus/vintage-white-mat-leaves-8                                    40.8    8.7    7.1  blocks flat 0.9 % -> blocks flat 0.7 %
+fixtures/extra/blocking/vintage_mat_leaves_8                         40.8    8.7    7.1  blocks flat 0.9 % -> blocks flat 0.7 %
+presets/doily/irish-rose                                             27.7    2.8    1.4  blocks flat 0.5 %
+corpus/vintage-clark-coaster-doily-11                                30.3    5.3    3.9  blocks flat 0.0 %
+fixtures/extra/earlier/split_legs                                    36.9    2.3    1.0  can't judge (floor) 0.0 %
+fixtures/extra/earlier/picot_gather                                  30.9    2.8    1.6  can't judge (floor) 0.0 %
+presets/doily/leaf-rosette                                           43.0    2.8    1.7  blocks flat 1.7 %
+presets/doily/classic-12                                             41.1    1.9    0.8  blocks flat 0.4 %
+corpus/vintage-priscilla-1914-fan-medallion-16                       26.8    2.0    1.0  can't judge (unjudged) 4.0 % -> can't judge (unjudged) 4.2 %
+presets/doily/wedge-star                                             66.5    2.4    1.4  blocks flat 0.8 % -> blocks flat 0.7 %
+corpus/vintage-beeton-doyley-star-16                                 38.3    2.4    1.5  blocks flat 4.2 % -> blocks flat 3.7 %
+fixtures/extra/blocking/vintage_star_16                              38.3    2.4    1.5  blocks flat 4.2 % -> blocks flat 3.7 %
+presets/doily/graded-rings-checked                                   75.2    2.2    1.3  blocks flat 3.2 % -> blocks flat 3.1 %
+presets/doily/graded-rings                                           75.2    2.2    1.3  blocks flat 3.2 % -> blocks flat 3.1 %
+presets/mandala/fives-checked                                       147.6    2.7    1.8  blocks flat 5.2 %
+corpus/vintage-irish-rosette-6                                       28.9    2.0    1.1  firm pinning 17.8 % -> firm pinning 25.9 %
+fixtures/extra/earlier/one_round_leaves                              23.4    7.3    6.4  blocks flat 3.0 % -> blocks flat 2.4 %
+fixtures/extra/earlier/picot_wheel                                   38.3    3.0    2.1  will not block flat 26.9 % -> will not block flat 26.4 %
+corpus/vintage-clark-button-5                                        14.2    1.6    0.7  can't judge (floor) 0.0 % -> blocks flat 0.0 %
+corpus/vintage-kerzman-leaf-rosette-8                                50.6    2.6    1.8  blocks flat 6.5 % -> blocks flat 6.8 %
+presets/doily/star-in-mesh                                           82.5    1.5    0.8  blocks flat 2.5 % -> blocks flat 2.7 %
+presets/snowflake/bold-star                                          32.2    1.3    0.5  can't judge (floor) 3.4 %
+corpus/vintage-beeton-doyley-mesh-wheel-8                            44.1    1.6    0.8  blocks flat 1.0 % -> blocks flat 0.8 %
+corpus/vintage-white-fringe-wheel-20                                 32.9    1.8    1.1  firm pinning 20.4 % -> firm pinning 19.9 %
+fixtures/extra/flatness/fringe_wheel                                 32.9    1.8    1.1  firm pinning 20.4 % -> firm pinning 19.9 %
+corpus/wheel-mesh-centrepiece-8                                      75.9    1.8    1.1  blocks flat 1.9 % -> blocks flat 2.1 %
+presets/doily/pineapple-ring                                         53.6    1.2    0.5  blocks flat 0.7 % -> blocks flat 0.8 %
+presets/mandala/three-six-twelve-checked                            202.8    4.3    3.7  blocks flat 5.6 % -> blocks flat 5.7 %
+presets/mandala/three-six-twelve                                    202.8    4.3    3.7  blocks flat 5.6 % -> blocks flat 5.7 %
+corpus/vintage-coats-1920-medallion-9                                56.8    2.2    1.6  blocks flat 0.0 %
+corpus/spiderweb-doily-10                                            64.2    1.6    1.0  blocks flat 0.4 % -> blocks flat 0.5 %
+fixtures/extra/earlier/layered_flower                                45.4    1.3    0.8  blocks flat 0.4 % -> blocks flat 0.3 %
+presets/motif/granny-octagon                                        110.5    1.6    1.1  blocks flat 3.4 %
+fixtures/extra/flatness/motif_granny_octagon                        110.5    1.6    1.1  blocks flat 3.4 %
+presets/doily/after-vintage-beeton-clover-border                     32.4    1.5    1.0  blocks flat 3.7 % -> blocks flat 3.8 %
+presets/doily/after-vintage-beeton-doyley-wheel-10                   23.7    2.2    1.7  blocks flat 1.2 % -> blocks flat 1.4 %
+fixtures/extra/n8/roll_wheel                                         36.7    2.1    1.6  can't judge (floor) 8.1 % -> can't judge (floor) 8.0 %
+corpus/petal-doily-12                                                57.3    1.8    1.4  blocks flat 0.4 %
+presets/doily/after-vintage-beeton-doyley-mesh-wheel-8               43.8    2.1    1.6  blocks flat 0.0 %
+fixtures/extra/earlier/branched_snowflake                            62.9    1.2    0.8  can't judge (floor) 1.4 %
+fixtures/extra/earlier/joined_petals                                 10.2    0.7    0.4  can't judge (floor) 0.4 % -> can't judge (floor) 0.3 %
+corpus/vintage-beeton-doyley-loop-rose-5                             19.8    0.8    0.5  blocks flat 0.3 % -> blocks flat 0.4 %
+fixtures/extra/blocking/vintage_loop_rose_5                          19.8    0.8    0.5  blocks flat 0.3 % -> blocks flat 0.4 %
+presets/mandala/fives                                               148.4    2.3    2.0  blocks flat 5.3 %
+presets/doily/ten-fifteen                                            48.7    2.2    1.9  will not block flat 4.7 %
+presets/doily/petal-flower                                           48.0    0.9    0.6  blocks flat 0.0 %
+presets/mandala/star-outline-checked                                171.8    5.4    5.1  blocks flat 5.1 %
+presets/motif/lacy-square                                            63.1    4.1    3.9  blocks flat 0.9 %
+corpus/vintage-beeton-doyley-trefoil-3                               30.9    0.8    0.6  firm pinning 37.0 % -> firm pinning 35.9 %
+presets/doily/after-vintage-clark-coaster-doily-11                   32.1    1.3    1.0  blocks flat 0.0 %
+presets/doily/point-rosette                                          20.1    1.0    0.7  blocks flat 3.0 % -> blocks flat 3.2 %
+presets/doily/picot-scallops                                         18.1    0.8    0.6  blocks flat 0.0 %
+corpus/vintage-beeton-doyley-point-star-6                            40.9    0.4    0.2  blocks flat 0.7 %
+corpus/vintage-beeton-doyley-fan-rosette-6                           29.0    0.5    0.2  blocks flat 0.1 %
+presets/motif/bobble-flower-octagon                                  70.9    1.2    1.0  blocks flat 1.7 % -> blocks flat 1.6 %
+corpus/vintage-beeton-doyley-wheel-24                                24.6    0.7    0.5  blocks flat 0.0 %
+presets/motif/rose-hexagon                                          109.2    4.5    4.3  will not block flat 0.9 %
+presets/doily/after-vintage-beeton-doyley-loop-rose-5                21.0    0.7    0.5  blocks flat 0.0 %
+presets/snowflake/framed                                             31.3    0.9    0.7  can't judge (floor) 0.0 %
+fixtures/extra/blocking/snowflake_framed_6                           31.3    0.9    0.7  can't judge (floor) 0.0 %
+presets/snowflake/simple-star                                        29.5    0.6    0.4  blocks flat 0.0 %
+corpus/vintage-white-cosy-rosette-8                                  24.5    0.8    0.6  blocks flat 0.0 %
+presets/doily/annulus                                                45.7    1.9    1.7  blocks flat 2.3 %
+presets/motif/sunburst-square                                        91.0    2.0    1.8  blocks flat 0.3 %
+fixtures/extra/notation1/vintage-white-cosy-rosette-8                24.5    0.8    0.6  blocks flat 0.0 %
+fixtures/extra/snowflake_lacy                                        35.3    0.8    0.6  blocks flat 0.0 %
+presets/doily/after-vintage-coats-1920-medallion-9                   56.7    1.3    1.1  blocks flat 0.0 %
+presets/doily/after-vintage-priscilla-irish-doily-16                 71.6    2.0    1.9  blocks flat 1.8 %
+corpus/vintage-lady-linked-ring-25                                   43.3    0.9    0.8  blocks flat 0.0 %
+presets/snowflake/lacy-hexagon                                       35.3    0.8    0.7  blocks flat 0.0 %
+corpus/hexagon-motif-6                                               57.2    0.8    0.7  blocks flat 1.6 %
+presets/doily/after-vintage-white-wheel-12                           40.0    1.3    1.1  blocks flat 0.0 %
+presets/doily/quincunx-checked                                       56.5    0.9    0.7  blocks flat 5.5 % -> blocks flat 5.7 %
+presets/snowflake/trefoil                                            30.5    0.6    0.5  blocks flat 0.0 %
+presets/doily/after-vintage-caulfeild-raised-rose-6                  18.2    2.3    2.1  can't judge (floor) 1.8 %
+presets/doily/after-vintage-mee-doily-wedge-wheel-6                  75.3    1.2    1.1  blocks flat 3.1 % -> blocks flat 3.4 %
+presets/motif/popcorn-square                                         79.6    3.9    3.7  blocks flat 0.3 % -> blocks flat 0.4 %
+corpus/vintage-beeton-doyley-layered-rose-6                          22.0    1.3    1.2  blocks flat 1.2 %
+presets/motif/wagon-wheel-hexagon                                    67.8    1.8    1.7  blocks flat 0.7 % -> blocks flat 0.6 %
+corpus/vintage-caulfeild-wool-aster-12                               72.7    3.8    3.7  can't judge (floor) 5.4 % -> can't judge (floor) 5.3 %
+corpus/uk-terms-wheel-16                                             39.6    1.1    1.0  blocks flat 2.2 % -> blocks flat 2.1 %
+fixtures/extra/notation1/uk-terms-wheel-16                           39.6    1.1    1.0  blocks flat 2.2 % -> blocks flat 2.1 %
+corpus/vintage-kerzman-ridged-square-4                               68.1    0.6    0.5  blocks flat 0.0 %
+fixtures/chain_space_motif                                           19.7    0.5    0.4  blocks flat 0.0 %
+fixtures/extra/flatness/ridged_square                                68.1    0.6    0.5  blocks flat 0.0 %
+fixtures/extra/snowflake_fern                                        43.4    0.8    0.7  blocks flat 0.0 %
+presets/snowflake/fern                                               43.5    0.8    0.7  blocks flat 0.0 %
+presets/mandala/eight-sixteen                                       212.0    6.6    6.5  blocks flat 4.2 %
+presets/snowflake/tiny                                               20.4    0.4    0.3  blocks flat 0.0 %
+presets/doily/after-vintage-mee-doily-column-wheel-10                66.7    0.8    0.7  blocks flat 1.3 % -> blocks flat 1.8 %
+presets/motif/puff-flower-hexagon                                    72.5    0.9    0.9  blocks flat 0.9 % -> blocks flat 0.8 %
+corpus/sunburst-dtr-doily-20                                         59.7    0.5    0.4  blocks flat 0.1 % -> blocks flat 0.0 %
+presets/doily/after-vintage-priscilla-1912-layered-rose-6            23.8    1.4    1.4  blocks flat 1.4 %
+presets/motif/scallop-square                                         58.0    2.8    2.7  blocks flat 0.4 % -> blocks flat 0.2 %
+presets/doily/after-vintage-kerzman-leaf-rosette-8                   29.7    2.3    2.2  can't judge (floor) 8.3 % -> can't judge (floor) 8.2 %
+fixtures/extra/granny_octagon                                        83.3    1.3    1.2  blocks flat 0.8 %
+fixtures/extra/notation1/simple_doily                                29.3    0.8    0.7  blocks flat 0.2 %
+fixtures/simple_doily                                                29.3    0.8    0.7  blocks flat 0.2 %
+presets/doily/leaning-wings-checked                                  55.6    0.7    0.7  blocks flat 3.6 %
+presets/doily/leaning-wings                                          55.6    0.7    0.7  blocks flat 3.6 %
+corpus/vintage-beeton-doyley-gap-wheel-28                            28.0    2.8    2.7  firm pinning 30.0 %
+fixtures/extra/n9/tatring_round_travel                               26.5    1.8    1.7  blocks flat 0.4 %
+corpus/vintage-beeton-doyley-flower-4                                13.8    0.1    0.1  can't judge (unjudged) 1.0 %
+corpus/vintage-orr-1915-star-doily-10                                29.6    0.4    0.3  will not block flat 0.5 % -> will not block flat 0.8 %
+corpus/vintage-priscilla-gap-shell-rosette-6                         19.7    0.5    0.4  will not block flat 42.0 % -> will not block flat 41.0 %
+corpus/vintage-riego-medieval-rose-6                                 41.6    0.5    0.4  can't judge (floor) 8.8 % -> can't judge (floor) 8.6 %
+presets/doily/after-vintage-clark-button-5                           13.3    0.4    0.3  can't judge (floor) 5.2 % -> can't judge (floor) 5.4 %
+presets/doily/ruffle-rim                                             47.9    0.7    0.7  firm pinning 19.8 %
+corpus/puff-star-coaster-5                                           20.1    0.4    0.4  blocks flat 0.8 %
+corpus/vintage-caulfeild-raised-rose-6                               18.2    0.7    0.7  can't judge (floor) 2.0 %
+corpus/vintage-beeton-doyley-picot-rosette-6                         25.0    0.7    0.7  blocks flat 0.7 %
+presets/doily/after-vintage-priscilla-gap-shell-rosette-6            20.1    0.8    0.8  will not block flat 44.1 % -> will not block flat 46.2 %
+presets/doily/tiered-star                                            36.8    0.7    0.7  can't judge (floor) 5.6 % -> can't judge (floor) 5.7 %
+presets/mandala/moss-medallion                                      118.3    1.2    1.2  blocks flat 2.3 %
+fixtures/extra/n10/first_slst_close                                  27.2    0.6    0.6  can't judge (floor) 11.5 %
+corpus/vintage-kerzman-rosette-8                                     18.5    0.5    0.5  blocks flat 0.0 %
+fixtures/extra/blocking/vintage_kerzman_8                            18.5    0.5    0.5  blocks flat 0.0 %
+presets/doily/medallion-ring-checked                                 58.0    0.8    0.8  blocks flat 3.1 % -> blocks flat 3.3 %
+presets/doily/victorian-fans                                         28.2    0.9    0.9  blocks flat 3.2 %
+corpus/spiral-sc-mat-fan-edge                                        75.7    3.4    3.4  blocks flat 0.3 %
+presets/doily/after-vintage-beeton-doyley-gap-wheel-28               31.1    0.3    0.3  firm pinning 67.5 % -> firm pinning 67.6 %
+presets/doily/after-vintage-beeton-doyley-point-star-6               22.2    0.3    0.3  can't judge (floor) 1.8 %
+presets/doily/after-vintage-beeton-doyley-rosette-4                  32.0    0.4    0.4  blocks flat 4.4 %
+presets/doily/after-vintage-beeton-doyley-rosette-6                  27.2    0.2    0.2  blocks flat 1.2 %
+presets/doily/after-vintage-riego-medieval-rose-6                    22.7    0.7    0.6  can't judge (floor) 3.6 % -> can't judge (floor) 3.7 %
+presets/motif/picot-join-square                                      53.9    1.4    1.4  blocks flat 0.3 %
+presets/snowflake/double-pointed                                     35.6    0.5    0.4  can't judge (unjudged) 0.1 %
+corpus/picot-coaster-24                                              13.3    0.6    0.6  blocks flat 0.6 %
+corpus/popcorn-ridge-mat-8                                           72.4    1.2    1.2  blocks flat 3.3 %
+corpus/rep-from-star-rosette-8                                       34.8    0.6    0.6  blocks flat 3.8 %
+corpus/solid-centre-lace-border-24                                   91.4    1.5    1.5  blocks flat 0.6 %
+corpus/teaching-cup-basket                                           76.6    5.0    5.0  will not block flat 61.4 %
+corpus/teaching-ruffle-shell-doily                                   80.1    2.5    2.5  will not block flat 3.8 %
+corpus/vintage-beeton-doyley-cone-star-7                             25.6    1.0    1.0  blocks flat 0.7 %
+corpus/vintage-beeton-doyley-star-petals-8                           27.1    3.4    3.4  can't judge (floor) 3.0 %
+corpus/vintage-beeton-point-rosette-11                               21.7    0.5    0.5  blocks flat 0.0 %
+corpus/vintage-corticelli-1919-oval-cover                           149.6    0.9    0.9  blocks flat 3.0 %
+corpus/vintage-corticelli-1919-wedge-wheel-8                         58.9    0.7    0.7  blocks flat 2.6 %
+corpus/vintage-dillmont-coloured-star-6                              27.6    0.3    0.3  blocks flat 2.3 %
+corpus/vintage-hnm-1915-pinwheel-centrepiece-8                      114.6    1.1    1.1  blocks flat 8.6 %
+corpus/vintage-hnm-1916-rose-medallion-8                             23.3    0.4    0.4  blocks flat 0.3 %
+corpus/vintage-lambert-star-bottom-7                                 80.6    0.4    0.4  firm pinning 10.7 %
+corpus/vintage-priscilla-1912-layered-rose-6                         23.6    1.8    1.8  blocks flat 1.5 %
+corpus/vintage-priscilla-tatting-ball                                14.5    1.4    1.4  will not block flat 642.8 %
+corpus/vintage-priscilla-tatting-butterfly-body                      19.4    4.5    4.5  will not block flat 284.2 %
+corpus/vintage-priscilla-tatting-ornament                            18.4    2.6    2.6  will not block flat 841.8 %
+corpus/vintage-riego-vine-leaf-3                                     17.6    1.2    1.2  can't judge (floor) 0.2 %
+presets/amigurumi/bead                                               42.0    4.2    4.2  will not block flat 577.3 %
+presets/amigurumi/bowl                                               77.5    2.6    2.6  will not block flat 25.4 %
+presets/amigurumi/cone                                               89.5    8.5    8.5  will not block flat 202.7 %
+presets/amigurumi/cylinder                                           97.4    7.6    7.6  will not block flat 221.1 %
+presets/amigurumi/egg                                                89.3   11.3   11.3  will not block flat 1318.2 %
+presets/amigurumi/headbody                                          162.7    9.8    9.8  will not block flat 2523.1 %
+presets/amigurumi/mushroom                                           99.8    8.6    8.6  will not block flat 467.3 %
+presets/amigurumi/pear                                              105.0   10.7   10.7  will not block flat 1568.4 %
+presets/amigurumi/sphere                                             78.8    6.0    6.0  will not block flat 1151.4 %
+presets/blanket/hexagon                                             462.1    2.2    2.2  blocks flat 4.3 %
+presets/doily/after-vintage-beeton-doyley-cone-star-7                19.8    0.4    0.4  blocks flat 0.4 %
+presets/doily/after-vintage-beeton-doyley-fan-rosette-6              19.8    0.7    0.7  blocks flat 0.0 %
+presets/doily/after-vintage-beeton-doyley-picot-rosette-6            22.2    0.4    0.4  blocks flat 0.9 %
+presets/doily/after-vintage-beeton-doyley-star-16                    37.5    0.9    0.9  firm pinning 10.5 %
+presets/doily/after-vintage-beeton-doyley-star-petals-8              51.1    2.3    2.3  will not block flat 46.6 %
+presets/doily/after-vintage-beeton-doyley-trefoil-3                  32.0    0.7    0.7  firm pinning 41.1 % -> firm pinning 40.9 %
+presets/doily/after-vintage-beeton-point-rosette-11                  24.0    0.8    0.8  blocks flat 0.8 %
+presets/doily/after-vintage-caulfeild-raised-rose-8                  29.1    1.0    1.0  blocks flat 2.0 %
+presets/doily/after-vintage-clark-popcorn-belt                       52.7    1.2    1.2  will not block flat 46.1 %
+presets/doily/after-vintage-corticelli-1919-oval-cover               34.7    0.7    0.7  firm pinning 12.0 %
+presets/doily/after-vintage-dillmont-cluster-stitch                  23.3    0.4    0.4  blocks flat 0.0 %
+presets/doily/after-vintage-dillmont-coloured-star-6                 28.2    0.5    0.5  blocks flat 1.6 %
+presets/doily/after-vintage-dillmont-hexagon-6                       22.8    0.2    0.2  will not block flat 28.7 %
+presets/doily/after-vintage-hnm-1915-pinwheel-centrepiece-8         130.1    0.6    0.6  firm pinning 10.1 %
+presets/doily/after-vintage-kerzman-ridged-square-4                  45.6    0.7    0.7  firm pinning 11.6 %
+presets/doily/after-vintage-kerzman-rosette-8                        18.7    0.4    0.4  blocks flat 0.0 %
+presets/doily/after-vintage-kerzman-scallop-edging                   34.8    0.6    0.6  blocks flat 0.0 %
+presets/doily/after-vintage-kerzman-shell-stitch                     31.0    0.4    0.4  can't judge (floor) 5.5 %
+presets/doily/after-vintage-kirchmaier-filet-insertion               45.1    0.2    0.2  can't judge (floor) 0.1 %
+presets/doily/after-vintage-lambert-star-bottom-7                    54.5    0.5    0.5  firm pinning 11.1 %
+presets/doily/after-vintage-mee-doily-fan-wheel-8                    40.1    0.5    0.5  blocks flat 0.0 %
+presets/doily/after-vintage-orr-1915-star-doily-10                   57.4    1.1    1.1  blocks flat 4.2 %
+presets/doily/after-vintage-priscilla-1914-fan-medallion-16          25.9    0.2    0.2  firm pinning 29.2 %
+presets/doily/after-vintage-priscilla-tatting-ball                   15.7    0.8    0.8  will not block flat 34.8 %
+presets/doily/after-vintage-priscilla-tatting-butterfly-body         20.5    0.4    0.4  will not block flat 35.4 %
+presets/doily/after-vintage-priscilla-tatting-ornament               18.9    2.3    2.3  will not block flat 53.5 %
+presets/doily/after-vintage-riego-vine-leaf-3                         9.4    0.1    0.1  blocks flat 0.2 %
+presets/doily/after-vintage-rundall-fan-medallion-4                  24.4    0.4    0.4  blocks flat 0.0 %
+presets/doily/after-vintage-white-cosy-rosette-8                     19.3    0.7    0.7  blocks flat 0.0 %
+presets/doily/after-vintage-white-fringe-wheel-20                    32.6    0.7    0.7  blocks flat 0.0 %
+presets/doily/bowl                                                   16.3    1.0    1.0  will not block flat 35.1 %
+presets/doily/cat3-insertion                                         50.7    0.7    0.7  blocks flat 1.0 %
+presets/doily/cat3-lily                                              68.1    0.4    0.4  blocks flat 5.1 %
+presets/doily/cat3-starlattice                                       66.3    0.5    0.5  blocks flat 5.4 %
+presets/doily/crab-coaster                                           21.4    0.3    0.3  blocks flat 2.8 %
+presets/doily/fringe-rosette                                         24.6    0.7    0.7  blocks flat 2.5 %
+presets/doily/oval-beaded                                            40.7    2.4    2.4  blocks flat 1.3 %
+presets/doily/oval-mat-sc                                            36.7    0.4    0.4  blocks flat 0.3 %
+presets/doily/oval-runner                                            66.7    1.9    1.9  blocks flat 2.4 %
+presets/doily/popcorn-mandala                                        36.2    0.5    0.5  blocks flat 3.9 %
+presets/doily/quincunx                                               56.2    0.8    0.8  blocks flat 6.4 %
+presets/doily/raised-coaster                                         21.3    0.4    0.4  blocks flat 0.2 %
+presets/doily/ridged-rosette                                         26.3    0.7    0.7  blocks flat 3.1 %
+presets/doily/sixteen-lobed-checked                                  48.1    1.0    1.0  blocks flat 7.9 %
+presets/doily/sixteen-lobed                                          48.1    1.0    1.0  blocks flat 7.9 %
+presets/mandala/double-lotus                                        155.0    1.6    1.6  blocks flat 8.8 %
+presets/mandala/four-eight-twelve-checked                           164.7    1.8    1.8  firm pinning 16.4 %
+presets/mandala/four-eight-twelve                                   164.7    1.8    1.8  firm pinning 16.4 %
+presets/mandala/granny-mandala                                      119.6    3.7    3.7  blocks flat 0.4 %
+presets/mandala/petal-wheel                                         134.5    1.1    1.1  firm pinning 12.0 %
+presets/mandala/popcorn-garden                                      143.7    1.1    1.1  blocks flat 5.3 %
+presets/mandala/rainbow-rings                                       150.3    1.1    1.1  blocks flat 6.6 %
+presets/mandala/ribbed-spokes                                       166.5    1.7    1.7  blocks flat 8.9 %
+presets/mandala/ripple-rings                                        109.4    1.1    1.1  blocks flat 7.3 %
+presets/mandala/simple-coaster                                       37.6    0.9    0.9  blocks flat 8.8 %
+presets/mandala/starburst                                           139.7    3.4    3.4  blocks flat 6.3 %
+presets/mandala/sunburst                                            141.0    0.7    0.7  blocks flat 4.0 % -> blocks flat 4.1 %
+presets/mandala/triple-whorl                                        169.0    1.2    1.2  firm pinning 10.2 %
+presets/motif/circle-in-square                                       88.9    1.1    1.1  blocks flat 4.2 %
+presets/motif/cluster-flower-square                                  78.5    1.2    1.2  blocks flat 0.9 %
+presets/motif/coaster                                                61.6    1.2    1.2  blocks flat 1.5 %
+presets/motif/crab-square                                            70.5    1.7    1.7  blocks flat 0.7 %
+presets/motif/flower-hexagon                                         81.4    1.5    1.5  blocks flat 0.5 %
+presets/motif/granny-hexagon                                         80.8    1.3    1.3  blocks flat 0.2 %
+presets/motif/granny-triangle                                        75.7    1.6    1.6  blocks flat 0.5 %
+presets/motif/lacy-corner-square                                     59.5    2.7    2.7  blocks flat 0.6 %
+presets/motif/lacy-mesh-square                                       70.6    2.1    2.1  blocks flat 1.1 %
+presets/motif/octagon-square                                         35.3    0.8    0.8  blocks flat 0.9 %
+presets/motif/octagon                                                90.0    2.0    2.0  blocks flat 1.1 %
+presets/motif/picot-circle-24                                       108.8    1.2    1.2  blocks flat 1.3 %
+presets/motif/picot-circle-8                                         43.8    1.1    1.1  blocks flat 0.9 %
+presets/motif/picot-filler-3                                         17.1    0.2    0.2  can't judge (floor) 3.7 %
+presets/motif/picot-filler-4                                         19.0    0.3    0.3  can't judge (floor) 4.0 %
+presets/motif/popcorn-row-square                                     77.9    0.9    0.9  blocks flat 2.8 %
+presets/motif/ridged-cross-square                                    81.4    1.5    1.5  can't judge (floor) 4.2 %
+presets/motif/solid-granny                                           81.7    1.1    1.1  blocks flat 1.4 %
+presets/motif/solid-hexagon                                          62.9    0.7    0.7  blocks flat 1.8 %
+presets/motif/solid-triangle                                         98.4    0.9    0.9  blocks flat 1.0 %
+presets/motif/spoke-hexagon                                          70.1    1.2    1.2  blocks flat 0.9 %
+presets/motif/turned-hexagon                                         57.6    1.3    1.3  blocks flat 5.8 %
+fixtures/extra/blocking/doily_spikes_8                               21.4    0.3    0.3  firm pinning 14.2 %
+fixtures/extra/blocking/oval_mat                                     97.8    1.0    1.0  blocks flat 0.4 %
+fixtures/extra/blocking/vintage_cone_star_7                          25.6    1.0    1.0  blocks flat 0.7 %
+fixtures/extra/blocking/vintage_star_petals_8                        27.1    3.4    3.4  can't judge (floor) 3.0 %
+fixtures/extra/earlier/cluster_fans                                  44.9    2.1    2.1  blocks flat 2.4 %
+fixtures/extra/earlier/ring_round                                    50.4    5.7    5.7  blocks flat 0.0 %
+fixtures/extra/earlier/tall_star                                     51.7    1.5    1.5  blocks flat 1.7 %
+fixtures/extra/flatness/crowded_ring                                 36.8    0.8    0.8  firm pinning 39.4 %
+fixtures/extra/flatness/granny_square_3                              56.7    2.2    2.2  blocks flat 0.8 %
+fixtures/extra/flatness/motif_circle_in_square                       88.9    1.1    1.1  blocks flat 4.2 %
+fixtures/extra/flatness/motif_spoke_hexagon                          70.1    1.2    1.2  blocks flat 0.9 %
+fixtures/extra/flatness/point_rosette                                21.7    0.5    0.5  blocks flat 0.0 %
+fixtures/extra/flatness/points_crowded                               31.6    0.7    0.7  will not block flat 0.0 %
+fixtures/extra/flatness/rectangle_in_the_round                       38.2   24.0   24.0  blocks flat 8.4 %
+fixtures/extra/flatness/ring_overcrowded                             11.1    0.0    0.0  not judged 0.0 %
+fixtures/extra/flatness/square_corners_off                           34.8    1.5    1.5  firm pinning 10.3 %
+fixtures/extra/granny_square_3                                       56.7    2.2    2.2  blocks flat 0.8 %
+fixtures/extra/guided/arc_corner_square                              38.9    1.0    1.0  firm pinning 11.6 %
+fixtures/extra/mitred_square                                         60.2    0.8    0.8  blocks flat 0.2 %
+fixtures/extra/n10/group_treble                                      17.1    3.8    3.8  not judged 0.0 %
+fixtures/extra/n8/drop_petals                                        31.0    2.1    2.1  can't judge (floor) 4.0 %
+fixtures/extra/n8/knot_lattice                                       37.2    0.7    0.7  blocks flat 0.6 %
+fixtures/extra/waves/tidy_square                                     48.2    0.7    0.7  can't judge (unjudged) 15.0 %
+fixtures/flat_dc_circle                                              64.8    1.1    1.1  blocks flat 0.2 %
+fixtures/flat_sc_circle                                              49.7    0.0    0.0  blocks flat 0.1 %
+fixtures/hyperbolic_plane                                            47.6    0.4    0.4  will not block flat 88.5 %
+fixtures/sc_cone                                                     43.0    2.3    2.3  will not block flat 46.5 %
+fixtures/sc_sphere                                                   73.5   11.2   11.2  will not block flat 1084.9 %
+presets/doily/after-vintage-beeton-doyley-petal-5                    25.9    0.7    0.7  blocks flat 0.0 %
+corpus/vintage-beeton-doyley-petal-5                                 28.1    0.1    0.1  blocks flat 4.7 %
+presets/doily/after-vintage-beeton-antimacassar-circle-8             37.8    0.9    0.9  blocks flat 2.2 %
+presets/doily/after-vintage-beeton-doyley-rosette-11                 29.5    1.3    1.3  blocks flat 6.3 %
+presets/doily/after-vintage-beeton-doyley-wheel-24                   25.5    0.4    0.4  blocks flat 0.0 %
+presets/doily/after-vintage-caulfeild-wool-aster-12                  26.5    1.3    1.3  can't judge (floor) 0.3 %
+presets/doily/cat3-spikegather                                       48.4    1.1    1.1  blocks flat 4.8 % -> blocks flat 4.9 %
+presets/doily/medallion-ring                                         58.2    1.0    1.1  blocks flat 3.2 %
+fixtures/extra/flatness/octagon_corners_third                        75.6    1.1    1.1  blocks flat 2.1 %
+presets/mandala/star-outline                                        193.8    3.3    3.3  blocks flat 9.4 %
+corpus/vintage-beeton-doyley-petal-rosette-6                         24.2    0.6    0.6  blocks flat 0.9 %
+fixtures/extra/blocking/vintage_petal_rosette_6                      24.2    0.6    0.6  blocks flat 0.9 %
+fixtures/extra/earlier/turned_hexagon                                36.1    0.4    0.4  firm pinning 25.4 % -> firm pinning 13.9 %
+corpus/granny-square-motif                                           93.5    2.9    2.9  blocks flat 1.2 %
+corpus/vintage-caulfeild-raised-rose-8                               27.4    0.8    0.8  blocks flat 2.0 %
+corpus/vintage-priscilla-star-mesh-doily-5                          130.4    1.3    1.3  blocks flat 4.8 % -> blocks flat 5.1 %
+corpus/vintage-rundall-point-medallion-8                             33.2    1.5    1.5  can't judge (floor) 0.1 %
+presets/doily/after-vintage-lady-linked-ring-25                      16.8    0.3    0.3  blocks flat 0.0 %
+presets/motif/classic-granny                                         93.5    2.9    2.9  blocks flat 1.2 %
+presets/snowflake/branched                                           34.4    0.6    0.6  blocks flat 0.0 %
+fixtures/extra/flatness/granny_square_motif                          93.5    2.9    2.9  blocks flat 1.2 %
+fixtures/extra/notation1/granny-square-motif                         93.5    2.9    2.9  blocks flat 1.2 %
+corpus/bobble-flower-coaster-6                                       51.2    2.0    2.0  blocks flat 1.9 %
+corpus/vintage-dillmont-hexagon-6                                    25.0    0.2    0.2  will not block flat 20.6 % -> will not block flat 20.7 %
+fixtures/extra/flatness/dillmont_hexagon                             25.0    0.2    0.2  will not block flat 20.6 % -> will not block flat 20.7 %
+fixtures/extra/notation1/vintage-dillmont-hexagon-6                  25.0    0.2    0.2  will not block flat 20.6 % -> will not block flat 20.7 %
+presets/doily/after-vintage-beeton-doyley-layered-rose-6             22.4    1.1    1.1  blocks flat 0.9 % -> blocks flat 1.0 %
+presets/doily/after-vintage-hnm-1916-rose-medallion-8                20.6    0.8    0.8  blocks flat 0.0 %
+presets/doily/after-vintage-priscilla-star-medallion-8               64.2    0.8    0.8  firm pinning 10.2 %
+corpus/vintage-lady-star-5                                           34.1    2.3    2.3  blocks flat 0.1 %
+fixtures/extra/earlier/pointed_leaves                                20.2    2.6    2.7  can't judge (floor) 1.0 %
+fixtures/extra/flatness/lady_star                                    34.1    2.3    2.3  blocks flat 0.1 %
+presets/motif/popcorn-flower-square                                  57.9    2.2    2.3  blocks flat 0.9 %
+presets/doily/after-vintage-beeton-doyley-flower-4                   13.0    0.3    0.3  can't judge (unjudged) 1.3 %
+presets/doily/shell-fan                                              30.4    1.8    1.9  can't judge (floor) 12.8 %
+presets/motif/fan-border-square                                     114.5    2.5    2.5  blocks flat 1.2 %
+corpus/vintage-priscilla-pair-wheel-6                                29.9    0.4    0.4  blocks flat 0.0 %
+presets/doily/after-vintage-priscilla-pair-wheel-6                   29.9    0.4    0.4  blocks flat 0.0 %
+presets/motif/rose-square                                           124.2    2.1    2.1  can't judge (floor) 1.8 %
+presets/motif/wheel-square                                           75.6    2.4    2.5  can't judge (floor) 1.7 %
+fixtures/extra/flatness/motif_wheel_square                           75.6    2.4    2.5  can't judge (floor) 1.7 %
+presets/doily/after-vintage-beeton-doyley-rosette-8                  39.1    0.4    0.4  firm pinning 11.4 %
+corpus/vintage-priscilla-star-medallion-8                            62.4    0.7    0.7  firm pinning 10.4 % -> firm pinning 10.9 %
+presets/doily/after-vintage-beeton-doyley-petal-rosette-6            24.5    0.9    1.0  blocks flat 0.9 %
+fixtures/extra/earlier/slip_loops                                    19.2    0.7    0.8  blocks flat 5.7 % -> blocks flat 5.9 %
+presets/doily/after-vintage-lady-star-5                              32.7    0.6    0.6  can't judge (floor) 8.1 %
+fixtures/extra/guided/arc_corner_medallion                           81.6    0.8    0.8  blocks flat 0.2 %
+presets/doily/after-vintage-rundall-point-medallion-8                27.6    0.5    0.6  can't judge (floor) 0.4 % -> can't judge (floor) 0.3 %
+corpus/vintage-beeton-doyley-rosette-4                               30.3    0.5    0.6  blocks flat 5.8 % -> blocks flat 5.4 %
+presets/doily/annulus-checked                                        45.5    1.6    1.7  blocks flat 2.3 %
+corpus/vintage-beeton-doyley-rosette-8                               37.3    2.5    2.7  firm pinning 11.0 %
+fixtures/extra/blocking/vintage_rosette_8                            37.3    2.5    2.7  firm pinning 11.0 %
+corpus/vintage-beeton-doyley-wheel-10                                23.6    0.2    0.4  blocks flat 1.6 % -> blocks flat 1.8 %
+presets/doily/after-vintage-mee-doily-fan-wheel-8-2                  49.2    0.5    0.7  blocks flat 2.7 % -> blocks flat 2.6 %
+presets/doily/ten-fifteen-checked                                    54.7    1.2    1.5  blocks flat 3.8 % -> blocks flat 4.1 %
+corpus/vintage-beeton-doyley-rosette-6                               29.8    0.3    0.6  blocks flat 1.2 %
+presets/doily/after-vintage-irish-rosette-6                          28.5    1.3    1.6  firm pinning 29.9 % -> firm pinning 29.2 %
+presets/doily/coaster                                                22.3    0.7    1.1  can't judge (floor) 1.0 %
+presets/doily/after-vintage-mee-doily-block-wheel-9                  62.0    0.6    1.0  blocks flat 2.4 % -> blocks flat 2.6 %
+fixtures/extra/flatness/granny_split_seam                            46.9    2.3    2.7  can't judge (floor) 4.0 % -> can't judge (floor) 4.1 %
+corpus/vintage-beeton-antimacassar-circle-8                          33.6    1.4    1.9  can't judge (floor) 1.7 % -> blocks flat 1.5 %
+corpus/vintage-rundall-fan-medallion-4                               23.4    1.1    1.6  blocks flat 2.2 % -> blocks flat 0.7 %
+presets/doily/after-vintage-priscilla-star-mesh-doily-5             133.6    1.4    2.0  firm pinning 40.6 % -> firm pinning 40.4 %
+presets/doily/after-vintage-white-mat-leaves-8                       34.4    1.0    1.6  blocks flat 1.1 % -> blocks flat 1.4 %
+corpus/vintage-beeton-doyley-rosette-11                              28.3    0.9    1.7  blocks flat 7.4 %
+presets/mandala/eight-sixteen-checked                               218.6    3.2    4.2  blocks flat 2.1 % -> blocks flat 2.4 %

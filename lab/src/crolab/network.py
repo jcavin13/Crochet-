@@ -681,6 +681,33 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     ref = Reference(g, anchors, cg, n) if metric else None
     G = cg.group
 
+    def step_up(p: int, i: int) -> float:
+        # N30: the yarn's step up into the next round, where it does not leave from a stitch (_seam):
+        # from the stitch a joining slip stitch is worked into (or from the round's last chain or picot)
+        # to the foot of node i, then up its height. Along: the distance between the two, but no more than
+        # to the next stitch or chain (stitches passed over are drawn together, as inside a round) and, into a chain
+        # loop, the way along that loop from its nearer end to the foot, which sits on it.
+        kp, ki = int(g.nodes[p]["round"]), int(g.nodes[i]["round"])
+        rp, ri = g.rounds[kp], g.rounds[ki]
+        if kp == ki or rp["kind"] != "round" or ri["kind"] != "round" or rp.get("piece") != ri.get("piece"):
+            return 0.0
+        if not anchors[i] or anchors[i][0] >= n or i in standing or p in standing:
+            return 0.0
+        a, f = anchors[i][0], p
+        if g.nodes[p]["type"] == "slst" and anchors[p] and anchors[p][0] < n:
+            f = anchors[p][0]
+        if G[f] != G[a] or not cg.closed[G[a]]:
+            return 0.0   # worked behind, or into another course: not known here
+
+        def way(x: int, y: int) -> float:
+            return 2 * cg.C[G[a]] / (2 * math.pi) * abs(math.sin(math.pi * (cg.u[x] - cg.u[y])))
+
+        end = a
+        if chsp_chain[a]:
+            loop = next(s["chains"] for s in g.spaces if s["kind"] == "chsp" and a in s["chains"])
+            end = loop[-1] if way(loop[-1], f) < way(loop[0], f) else loop[0]
+        return math.hypot(hw[i], min(way(a, f), (Lc(p, p + 1) if i - p == 2 else 0.0) + Lc(f, end) + way(a, end)))
+
     gen: list[tuple[int, int, float, float, int]] = []
     kc, kw, ks, kb = cfg["k_course"], cfg["k_wale"], cfg["k_shear"], cfg["k_bend"]
     for i in range(1, n):
@@ -689,6 +716,8 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             L = circle_chord(L, cg.rho_g.get(G[i], math.inf))   # C = 0 course (e.g. only sl sts): straight
         elif metric and _seam(g, ref, i - 1, i):
             L = ref.cell(i, i - 1, h[i])
+        elif metric:
+            L = max(L, step_up(i - 1, i))
         gen.append((i - 1, i, L, kc * min(s_course[i - 1], s_course[i]), COURSE))
     for i in range(n):
         for p in anchors[i]:
@@ -746,8 +775,8 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         k1 = G[i - 1]
         cont = metric and G[i - 2] == k1 == G[i] and cg.closed[k1] and k1 not in ref.lace
         L = circle_chord(arc, cg.rho_g.get(k1, math.inf)) if cont else arc
-        if metric and not cont and _seam(g, ref, i - 2, i):
-            L = ref.cell(i, i - 2, h[i])
+        if metric and not cont:
+            L = ref.cell(i, i - 2, h[i]) if _seam(g, ref, i - 2, i) else max(L, step_up(i - 2, i))
         gen.append((i - 2, i, L, kb, BEND_COURSE))
     for i in range(n):
         if not anchors[i]:

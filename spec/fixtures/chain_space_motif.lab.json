@@ -2,10 +2,10 @@
  "name": "chain_space_motif",
  "source": "compiled",
  "class": "flat",
- "A": 0.0186,
- "W": 0.0287,
- "Rg": 12.1485,
- "outer_radius": 15.0276,
+ "A": 0.02,
+ "W": 0.0285,
+ "Rg": 12.2436,
+ "outer_radius": 15.1414,
  "n_nodes": 178,
  "energy": 0.0,
  "per_round": [
@@ -26,16 +26,16 @@
   {
    "round": 2,
    "class": "flat",
-   "A": 0.027,
+   "A": 0.0264,
    "W": 0.0357,
-   "Rg": 8.7967
+   "Rg": 8.8281
   },
   {
    "round": 3,
    "class": "flat",
-   "A": 0.0184,
-   "W": 0.0279,
-   "Rg": 12.1493
+   "A": 0.0219,
+   "W": 0.0263,
+   "Rg": 12.2464
   }
  ]
 }

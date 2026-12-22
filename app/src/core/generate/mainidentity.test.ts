@@ -52,8 +52,10 @@ describe('main identity: recipe presets', () => {
 
 // Snowflake random v2 is live: its seeds are pinned. Hashes taken before designers round 3 changed
 // anything (`scripts/designer-hashes.ts --live` lists seeds 0–49 at the defaults and the pages' settings).
+// Seed 0 taken again on 2026-12-22: the body pull reads the current spring network, whose step from a join
+// into the next round changed (physics.md §3); its printed blocking size moved by 1 mm, its rounds did not.
 describe('live identity: snowflake v2', () => {
-  const SNOW: Record<number, string> = { 0: '8aba111d280798df', 1: '4747bb362035d08e' };
+  const SNOW: Record<number, string> = { 0: '92c765ef4d23ae81', 1: '4747bb362035d08e' };
   for (const [s, hash] of Object.entries(SNOW)) {
     it(`snowflake v2 seed ${s}`, () => expect(h(generateSnowflake(randomSnowflake(Number(s), { version: 2 }), P).text)).toBe(hash));
   }
