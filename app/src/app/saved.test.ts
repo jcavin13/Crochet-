@@ -39,8 +39,8 @@ describe('saved data still loads after the navigation change', () => {
         const saved = { v: 2, kind, mode, symmetry: 8, rounds: [{ motif: 'centre', params: { style: 'solid', st: 'sc' } }], random: { seed: 77, roundsMin: 6, roundsMax: 9, maxCm: 0, anySymmetry: false, version: 6 } };
         const s = migrateState(JSON.parse(JSON.stringify(saved)));
         // the seed is kept; the sampler moves to the one version left (decision 65; version 8 since
-        // issues G10, 2026-12-11)
-        expect([s.kind, s.mode, s.symmetry, s.random.seed, s.random.version]).toEqual([kind, mode, 8, 77, 8]);
+        // issues G10, 2026-12-11; version 9 since 2026-12-22)
+        expect([s.kind, s.mode, s.symmetry, s.random.seed, s.random.version]).toEqual([kind, mode, 8, 77, 9]);
         const r = resolveRoute(`/designer?kind=${s.kind}`);
         expect(r.page).toBe('lace');
         expect(activeTab('/designer', `?kind=${s.kind}`)).toBe('design');
