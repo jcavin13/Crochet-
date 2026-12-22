@@ -7,8 +7,8 @@ export type At = { v: number; at: string };
 export interface Metrics {
   offset: { mm: number; share: number; at: string; layoutMm: number } | null;
   uneven: { repeats: number; p90: number; max: number } | null;
-  crossings: { n: number; per100: number; layout: number; at: string };
-  overlaps: { n: number; per100: number; layout: number; at: string };
+  crossings: { n: number; per100: number; layout: number; at: string; petals: number };
+  overlaps: { n: number; per100: number; layout: number; at: string; petals: number };
   long: { n: number; worst: number; at: string; layoutWorst: number };
   squashed: { n: number; worst: number; at: string };
   chains: { worst: number; at: string };
@@ -19,7 +19,7 @@ export interface Metrics {
   marks: Record<string, number[]>;
 }
 type XY = ArrayLike<number>;
-const LONG = 1.75, SHORT = 0.4, CLOSE = 0.35;   // which single stitches are counted (the flags in flags.ts judge the counts)
+const LONG = 1.75, SHORT = 0.4, CLOSE = 0.35, SPACING = 25;   // which single stitches are counted (the flags in flags.ts judge the counts)
 
 const med = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : 0; };
 function hull(pts: [number, number][]): [number, number][] {
@@ -54,6 +54,35 @@ function tooClose(ids: number[], w: XY, X: XY, tier: (i: number) => number): Set
   for (const i of ids) { const c = `${Math.floor(X[2 * i] / cell)},${Math.floor(X[2 * i + 1] / cell)}`; (grid.get(c) ?? grid.set(c, []).get(c)!).push(i); }
   for (const i of ids) { const cx = Math.floor(X[2 * i] / cell), cy = Math.floor(X[2 * i + 1] / cell); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of grid.get(`${cx + a},${cy + b}`) ?? []) if (j > i && tier(i) === tier(j) && Math.hypot(X[2 * i] - X[2 * j], X[2 * i + 1] - X[2 * j + 1]) < CLOSE * 0.5 * (w[i] + w[j])) out.add(`${i},${j}`); }
   return out;
+}
+
+/**
+ * A layered rose's crowded petals: rounds of petals (three or more stitches on each chain loop, nothing worked into them, the
+ * next round worked behind them) that need more width than the circle they reach. They cannot lie side by side, so in the
+ * piece each lies over its neighbours and over the loops these stand on: that is a layer, not a tangle. Returns, for a link or
+ * a stitch pair, whether it is such a lap. A petal crossing itself or its own loop is still counted, and so are petals with room.
+ */
+export function petalLaps(net: any, X: XY, [cx, cy]: [number, number] = [0, 0]): (p: number[], q: number[]) => boolean {
+  const g = net.graph, no = () => false, { behind, count } = roundLayers(g); if (g.pieces?.length || count < 2) return no;
+  const chsp = (i: number) => g.nodes[i].into.length === 1 && 'space' in g.nodes[i].into[0] && g.spaces[g.nodes[i].into[0].space].kind === 'chsp' ? g.nodes[i].into[0].space : -1;
+  const used = new Set<number>(), petal = new Map<number, number>(), bases = new Map<number, number>(), loops = new Map<number, number[]>();
+  for (let i = 0; i < net.nNodes; i++) if (countsAsStitch(g.nodes[i])) for (const a of net.anchors[i]) if (a < net.nNodes && g.nodes[a].round < g.nodes[i].round) used.add(g.nodes[a].round);
+  g.rounds.forEach((R: any, r: number) => {
+    if (!behind[r + 1] || R.first < 0 || used.has(r)) return;
+    const on = new Map<number, number[]>(); let room = 0, need = 0;
+    for (let i = R.first; i <= R.last; i++) { if (!countsAsStitch(g.nodes[i])) continue; const s = chsp(i); if (s < 0 || g.spaces[s].round !== r - 1) return; (on.get(s) ?? on.set(s, []).get(s)!).push(i); need += net.width[i]; const d = Math.hypot(X[2 * i] - cx, X[2 * i + 1] - cy); if (d > room) room = d; }
+    if (on.size < 3 || [...on.values()].some((v) => v.length < 3) || need <= 2 * Math.PI * room) return;
+    bases.set(r - 1, r); for (const [s, v] of on) for (const i of v) petal.set(i, s);
+    // the loops a node of the round below belongs to: a chain its own, a stitch between two loops both
+    const B = g.rounds[r - 1], own = new Map<number, number>(); for (const s of on.keys()) for (const c of g.spaces[s].chains) own.set(c, s);
+    let last = -1; for (let i = B.last; i >= B.first && last < 0; i--) last = own.get(i) ?? -1;
+    for (let i = B.first; i <= B.last; i++) { const o = own.get(i); if (o !== undefined) { loops.set(i, [o]); last = o; } else loops.set(i, [last]); }
+    let next = -1; for (let i = B.first; i <= B.last && next < 0; i++) next = own.get(i) ?? -1;
+    for (let i = B.last; i >= B.first; i--) { const o = own.get(i); if (o !== undefined) next = o; else loops.get(i)!.push(next); }
+  });
+  if (!petal.size) return no;
+  const ids = (v: number[]) => { const r = Math.max(...v.map((i) => g.nodes[i].round)); return { r, of: v.filter((i) => g.nodes[i].round === r).flatMap((i) => (petal.has(i) ? [petal.get(i)!] : loops.get(i) ?? [])), petal: v.some((i) => petal.has(i)) }; };
+  return (p, q) => { const a = ids(p), b = ids(q); if (!a.petal && !b.petal) return false; if (a.r !== b.r && bases.get(a.r) !== b.r && bases.get(b.r) !== a.r) return false; return a.of.length > 0 && b.of.length > 0 && !a.of.some((x) => b.of.includes(x)); };
 }
 
 export function metrics(net: any, emb: any, X3: XY, f: { pins: { node: number }[]; repeats: number; shownS: number }): Metrics {
@@ -95,12 +124,12 @@ export function metrics(net: any, emb: any, X3: XY, f: { pins: { node: number }[
   const segs: [number, number][] = [], seen = new Set<number>();
   for (let q = 0; q < net.m; q++) { const a = net.I[q], b = net.J[q]; if (net.kind[q] > 1 || a >= n || b >= n || !ok(a) || !ok(b) || trav.has(a) || trav.has(b) || g.nodes[a].type === 'slst' || g.nodes[b].type === 'slst') continue; const k = Math.min(a, b) * n + Math.max(a, b); if (!seen.has(k)) { seen.add(k); segs.push([a, b]); } }
   const sTier = segs.map(([a, b]) => Math.max(tier(a), tier(b))), same = (p: number, q: number) => sTier[p] === sTier[q];
-  const cx = crossing(segs, X, same), cp = crossing(segs, P, same), fresh = [...cx].filter((k) => !cp.has(k));
+  const cx = crossing(segs, X, same), cp = crossing(segs, P, same), all = [...cx].filter((k) => !cp.has(k)), laps = petalLaps(net, X, emb.centre), fresh = all.filter((k) => !laps(segs[Math.floor(k / segs.length)], segs[k % segs.length]));
   const cr = fresh.map((k) => Math.max(...segs[Math.floor(k / segs.length)])); marks.crossings = cr;
   const busiest = (v: number[]) => { const c = new Map<number, number>(); for (const i of v) c.set(g.nodes[i].round, (c.get(g.nodes[i].round) ?? 0) + 1); const b = [...c].sort((a, b) => b[1] - a[1])[0]; return b ? `${g.pieces?.length ? g.pieces[g.rounds[b[0]].piece]?.name + ' ' : ''}${g.rounds[b[0]].label} (${b[1]})` : ''; };
 
   // 4. stitch tops lying on each other
-  const oX = tooClose(stitches, net.width, X, tier), oP = tooClose(stitches, net.width, P, tier), oNew = [...oX].filter((k) => !oP.has(k)).map((k) => Number(k.split(',')[1])); marks.overlaps = oNew;
+  const oX = tooClose(stitches, net.width, X, tier), oP = tooClose(stitches, net.width, P, tier), oAll = [...oX].filter((k) => !oP.has(k)).map((k) => k.split(',').map(Number)), oNew = oAll.filter(([a, b]) => !laps([a], [b])).map((k) => k[1]); marks.overlaps = oNew;
 
   // 5. stitches against their own height in the stitch table; chain runs against their chains' width
   const ratio = (Y: XY, i: number) => {
@@ -119,6 +148,9 @@ export function metrics(net: any, emb: any, X3: XY, f: { pins: { node: number }[
   const pins = f.pins.map((p) => p.node).filter(ok), [ccx, ccy] = emb.centre, ang = (i: number) => Math.atan2(P[2 * i + 1] - ccy, P[2 * i] - ccx), dist = (a: number, b: number) => Math.hypot(X[2 * a] - X[2 * b], X[2 * a + 1] - X[2 * b + 1]);
   const inside = pins.filter((i) => seenAngle(net, X, i) < 30), ord = [...pins].sort((a, b) => ang(a) - ang(b)), gaps = ord.map((p, k) => dist(p, ord[(k + 1) % ord.length])); marks.inside = inside;
   const B: number[] = boundaryNodes(net, emb).filter(ok), points: number[] = [];
+  const bareAt = (p: number, q: number, d: number) => { const mx = (X[2 * p] + X[2 * q]) / 2, my = (X[2 * p + 1] + X[2 * q + 1]) / 2; for (let i = 0; i < n; i++) if (ok(i) && Math.hypot(X[2 * i] - mx, X[2 * i + 1] - my) < d / 4) return false; return true; };
+  // the mouth between the two ends of an open strip holds no fabric: it is no gap in the pinning
+  gaps.forEach((d, k) => { const a = ang(ord[k]), span = B.filter((b) => { const t = (ang(b) - a + 4 * Math.PI) % (2 * Math.PI), e = (ang(ord[(k + 1) % ord.length]) - a + 4 * Math.PI) % (2 * Math.PI); return t <= e; }).sort((p, q) => ((ang(p) - a + 4 * Math.PI) % (2 * Math.PI)) - ((ang(q) - a + 4 * Math.PI) % (2 * Math.PI))); let open = 0; for (let j = 0; j + 1 < span.length; j++) { const d1 = dist(span[j], span[j + 1]); if (d1 > open && d1 > 5 * W && bareAt(span[j], span[j + 1], d1)) open = d1; } if (open) gaps[k] = Math.max(0, d - open); });
   if (B.length > 8) {
     const reach = 3 * W, turnAt = B.map((b, k) => { const go = (s: number) => { for (let j = 1; j < B.length / 2; j++) { const c = B[(((k + s * j) % B.length) + B.length) % B.length]; if (dist(b, c) >= reach) return c; } return -1; }; const p = go(-1), q = go(1); if (p < 0 || q < 0) return 180; const ux = X[2 * p] - X[2 * b], uy = X[2 * p + 1] - X[2 * b + 1], vx = X[2 * q] - X[2 * b], vy = X[2 * q + 1] - X[2 * b + 1], a = Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / Math.hypot(ux, uy) / Math.hypot(vx, vy)))) * 180 / Math.PI; const mx = ux + vx, my = uy + vy; return mx * (X[2 * b] - ccx) + my * (X[2 * b + 1] - ccy) < 0 ? a : 360 - a; });
     B.forEach((b, k) => { if (turnAt[k] > 120) return; for (const [j, c] of B.entries()) if (j !== k && dist(b, c) < reach && (turnAt[j] < turnAt[k] || (turnAt[j] === turnAt[k] && j < k))) return; points.push(b); });
@@ -135,9 +167,9 @@ export function metrics(net: any, emb: any, X3: XY, f: { pins: { node: number }[
   const fl = analyzeFlatness(g, net.params, { rule: 'v0.4.4' }).rounds.filter((r: any) => r.class !== 'n/a'), w = [...fl].sort((a: any, b: any) => Math.abs(b.e) - Math.abs(a.e))[0] as any;
   const per = (k: number) => (100 * k) / n;
   return {
-    offset, uneven: un, crossings: { n: fresh.length, per100: per(fresh.length), layout: cp.size, at: busiest(cr) }, overlaps: { n: oNew.length, per100: per(oNew.length), layout: oP.size, at: busiest(oNew) },
+    offset, uneven: un, crossings: { n: fresh.length, per100: per(fresh.length), layout: cp.size, at: busiest(cr), petals: all.length - fresh.length }, overlaps: { n: oNew.length, per100: per(oNew.length), layout: oP.size, at: busiest(oNew), petals: oAll.length - oNew.length },
     long: { n: longs.length, worst: hi.v, at: hi.at, layoutWorst: hiP }, squashed: { n: shorts.length, worst: Number.isFinite(lo.v) ? lo.v : 1, at: lo.at }, chains: { worst: ch.v, at: ch.at },
-    pins: { n: pins.length, inside: inside.length, insideAt: inside.slice(0, 4).map(name).join('; '), gapMm: Math.max(0, ...gaps), gapRatio: gaps.length ? Math.max(...gaps) / Math.max(1e-6, med(gaps)) : 0, points: points.length, bare: bare.length, bareAt: bare.slice(0, 3).map(name).join('; ') },
+    pins: { n: pins.length, inside: inside.length, insideAt: inside.slice(0, 4).map(name).join('; '), gapMm: Math.max(0, ...gaps), gapRatio: gaps.length ? Math.max(...gaps) / Math.max(SPACING, med(gaps)) : 0, points: points.length, bare: bare.length, bareAt: bare.slice(0, 3).map(name).join('; ') },
     wave: { edge: edgeWave, any: any.v, at: any.at }, count: w ? { worst: w.e, class: w.class, at: w.label } : { worst: 0, class: 'n/a', at: '' }, marks,
   };
 }
