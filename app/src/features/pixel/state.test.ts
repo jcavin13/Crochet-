@@ -145,6 +145,17 @@ describe('pixel editor state & editing operations (E1–E6)', () => {
     expect((surprisedRound.grid as RoundGrid).plan[0].sectors).toBe(8);
   });
 
+  it('keeps the chosen stitch of a round grid when surprised (audit D10)', () => {
+    for (const mode of ['color', 'stitch', 'filet'] as const) for (const baseStitch of ['sc', 'hdc', 'dc'] as const) {
+      let st = { ...initialPixelState(), grid: createRoundGrid({ rings: 8, mode, baseStitch, params: WORSTED }) };
+      const kept = st.grid.baseStitch;
+      for (let k = 0; k < 4; k++) {
+        st = applySurprise(st, WORSTED) as typeof st;
+        expect(st.grid.baseStitch, `${mode} ${baseStitch}`).toBe(kept);
+      }
+    }
+  });
+
   it('stores and restores pixel design settings beside saved pattern text without losing grid edits (catches E5)', () => {
     const base = initialPixelState();
     const edited = {
