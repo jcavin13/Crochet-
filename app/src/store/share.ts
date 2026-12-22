@@ -11,6 +11,7 @@
 export const SHARE_PATH = '/shared';
 /** Longest text a link may carry (decoded), a guard against a hostile or broken link. */
 export const SHARE_MAX_CHARS = 2_000_000;
+const TOO_BIG = 'This link carries more than a pattern can hold.';
 
 const b64url = (bytes: Uint8Array): string => {
   let s = '';
@@ -25,9 +26,24 @@ const fromB64url = (s: string): Uint8Array => {
   return out;
 };
 
-async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
-  const body = new Blob([bytes as BlobPart]).stream().pipeThrough(stream);
-  return new Uint8Array(await new Response(body).arrayBuffer());
+class TooBig extends Error {}
+
+/** Run bytes through a stream, giving up as soon as more than `max` bytes have come out. */
+async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream, max = Infinity): Promise<Uint8Array> {
+  const reader = (new Blob([bytes as BlobPart]).stream().pipeThrough(stream) as ReadableStream<Uint8Array>).getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { void reader.cancel().catch(() => {}); throw new TooBig(); }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
 }
 
 const canCompress = () => typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined';
@@ -47,12 +63,13 @@ export async function decodeShare(p: string): Promise<string> {
     if (kind === 'u') bytes = fromB64url(body);
     else if (kind === 'z') {
       if (!canCompress()) throw new Error('This browser cannot open compressed links.');
-      bytes = await pipe(fromB64url(body), new DecompressionStream('deflate-raw'));
+      bytes = await pipe(fromB64url(body), new DecompressionStream('deflate-raw'), SHARE_MAX_CHARS);
     } else throw new Error('unknown kind');
   } catch (e) {
+    if (e instanceof TooBig) throw new Error(TOO_BIG);
     throw new Error(e instanceof Error && /browser/.test(e.message) ? e.message : 'This link is damaged or incomplete — ask for it again, or for the pattern text.');
   }
-  if (bytes.length > SHARE_MAX_CHARS) throw new Error('This link carries more than a pattern can hold.');
+  if (bytes.length > SHARE_MAX_CHARS) throw new Error(TOO_BIG);
   const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
   if (!text.trim()) throw new Error('This link carries an empty pattern.');
   return text;

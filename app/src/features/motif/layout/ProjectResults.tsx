@@ -7,6 +7,7 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { patternHref } from '@/app';
 import { useLibrary } from '@/store';
+import { toastWhenSaved } from '@/app/savedToast';
 import { checkBadge, numberRanges, type LayoutPlan } from '@/core/motif/layout';
 import type { ParamSet } from '@/core/params';
 import { formatLength, resolveYarn, yarnAmount, type YarnEstimate } from '@/core/yarn';
@@ -44,7 +45,7 @@ function useSaveProject(check?: WireCheck) {
   const tooBig = !check?.totals || check.scaled || check.totals.nodes > COUNTER_MAX;
   return {
     ok, tooBig,
-    save: () => { if (!ok) return; const id = ensure(); toast('Saved to My patterns', { action: { label: 'Open', onClick: () => navigate(patternHref('editor', id)) } }); },
+    save: () => { if (!ok) return; const id = ensure(); void toastWhenSaved(id, 'Saved to My patterns', { action: { label: 'Open', onClick: () => navigate(patternHref('editor', id)) } }); },
     open: (where: 'editor' | 'chart' | 'sim' | 'counter') => {
       if (!ok) return;
       if (where === 'counter' && tooBig) { toast('This project is too big for the stitch-by-stitch counter (it compiles the whole project on this device) — open the Editor, or count one motif.', { ms: 6000 }); return; }

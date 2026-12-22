@@ -2,7 +2,7 @@
    tab bar; ≥ 900 px: counter left, chart + notation right. */
 
 .ctr-screen {
-  --ctr-h: calc(100dvh - var(--topbar-h) - var(--safe-top) - var(--tabbar-h) - var(--safe-bottom));
+  --ctr-h: calc(100dvh - var(--topbar-h) - var(--safe-top) - var(--tabbar-h) - var(--safe-bottom) - var(--notices-h, 0px));
   display: flex;
   gap: var(--s-5);
   height: var(--ctr-h);
@@ -11,7 +11,7 @@
   overflow: hidden;
 }
 @media (min-width: 760px) {
-  .ctr-screen { --ctr-h: 100dvh; padding: var(--s-4) var(--s-5); }
+  .ctr-screen { --ctr-h: calc(100dvh - var(--notices-h, 0px)); padding: var(--s-4) var(--s-5); }
 }
 .ctr-screen--empty { display: block; height: auto; overflow: visible; }
 .ctr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

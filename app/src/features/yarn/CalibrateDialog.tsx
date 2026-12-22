@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Dialog, Input, SegmentedControl, Select, toast } from '@/ui';
 import { calibrationFromSwatches, resolveYarn, swatchModel, yarnDefaults, type SwatchInput } from '@/core/yarn';
 import type { ParamSet } from '@/core/params';
-import type { MyYarn, YarnCalibration } from '@/store';
+import { MY_YARNS_KEY, type MyYarn, type YarnCalibration } from '@/store';
+import { toastWhenStateSaved } from '@/app/savedToast';
 import { NumField } from './fields';
 
 const STITCHES = ['sc', 'hdc', 'dc', 'tr'] as const;
@@ -65,7 +66,7 @@ export function CalibrateDialog({ open, onClose, params, category, yarns, yarnId
       paramsId: params.id, category, swatches: inputs.map((s) => ({ ...s })), date: Date.now(),
     };
     onSave(target === 'new' ? { label: label.trim() || `My ${cat?.label.replace(/\s*\(.*\)$/, '').toLowerCase() ?? 'yarn'}`, metersPer100g: m100, ballGrams } : { yarnId: target, metersPer100g: m100 }, cal);
-    toast(`Calibration saved: ×${result.factor.toFixed(2)}`);
+    void toastWhenStateSaved(MY_YARNS_KEY, `Calibration saved: ×${result.factor.toFixed(2)}`);
     onClose();
   };
 

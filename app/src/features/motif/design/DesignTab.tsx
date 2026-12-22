@@ -7,7 +7,8 @@
 import { WrittenText } from '@/app/WrittenText';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Badge, Button, Card, Dialog, Icon, IconButton, Input, SegmentedControl, ShapeBadge, SplitPane, Toggle, toast } from '@/ui';
-import { useLibrary, useCopy } from '@/store';
+import { useLibrary, useCopy, MY_MOTIFS_KEY } from '@/store';
+import { NOT_SAVED, toastWhenStateSaved } from '@/app/savedToast';
 import { paramsFile, type ParamSet } from '@/core/params';
 import {
   COLOR_PLANS, LAYERS, LAYER_ORDER, MOTIF_PALETTES, MOTIF_PRESETS, MOTIF_SHAPES, SIDES_OF, compatibleRepeats, designMotif, explainLayer, fillerFor,
@@ -93,7 +94,8 @@ export function DesignTab({ state, setState, design, call, frozen, stale, params
     setState((s) => ({ ...s, editingId: rec.id }));
     const lib = useLibrary.getState();
     if (!Object.values(lib.records).some((r) => r.origin === 'designer' && r.text === design.text)) saveDesignText(design.text, source);
-    toast(state.editingId ? 'Updated in My motifs (and saved to My patterns)' : 'Saved to My motifs (and to My patterns)');
+    if (!(await useLibrary.getState().flush())) { toast(NOT_SAVED, { tone: 'error', ms: 8000 }); return; }
+    void toastWhenStateSaved(MY_MOTIFS_KEY, state.editingId ? 'Updated in My motifs (and saved to My patterns)' : 'Saved to My motifs (and to My patterns)');
   };
 
   const flatCount = design.rounds?.filter((r) => r.class === 'flat' && !r.loose).length ?? 0;

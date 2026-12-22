@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Badge, Button, ConfirmDialog, Dialog, EmptyState, Icon, Input, Menu, Page, PageHeader, Section, ShapeBadge, toast } from '@/ui';
+import { Badge, Button, ConfirmDialog, Dialog, EmptyState, Icon, Input, Menu, Page, PageHeader, Section, ShapeBadge } from '@/ui';
 import { builtins, isVintage, vintageSpan, type BuiltinRecord } from '@/app/builtins';
 import { patternHref, useAllPatterns } from '@/app/hooks';
 import { LabelWithNew } from '@/app/NewBadge';
 import { PIXEL_IS_NEW } from '@/app/newFeatures';
 import { PatternGlyph } from '@/app/PatternGlyph';
 import { exportPattern, importPatterns } from '@/app/patternActions';
+import { deletePattern, toastWhenSaved } from '@/app/savedToast';
+import { DamagedItems } from '@/app/DamagedItems';
 import { TITLE_MAX, renamePatternText } from '@/app/renamePattern';
 import { NewPatternDialog } from '@/features/editor/NewPatternDialog';
 import { useLibrary } from '@/store/library';
@@ -54,7 +56,7 @@ export default function LibraryPage() {
     <Page>
       <PageHeader
         title="Library"
-        description="Your patterns are saved in this browser on this device. Download them to keep a copy or to move them to another device."
+        description="Your patterns are saved in this browser on this device. Download one to keep a copy, or back up everything in Settings."
         actions={<>
           <Button icon="upload" onClick={onImport}>Import</Button>
           <Button variant="primary" icon="plus" onClick={() => setNewOpen(true)}>New pattern</Button>
@@ -89,6 +91,8 @@ export default function LibraryPage() {
         )}
       </Section>
 
+      <DamagedItems />
+
       <div className="lib-filter" role="group" aria-label="Show">
         <button type="button" className="lib-chip" aria-pressed={only === 'all'} onClick={() => setOnly('all')}>All examples</button>
         <button type="button" className="lib-chip" aria-pressed={only === 'vintage'} onClick={() => setOnly('vintage')}>Vintage {vintageSpan} <span className="ui-count">{builtins.filter(isVintage).length}</span></button>
@@ -112,7 +116,7 @@ export default function LibraryPage() {
         body={<>“{toDelete?.title}” will be removed from this device. This cannot be undone.</>}
         confirmLabel="Delete"
         danger
-        onConfirm={() => { if (toDelete) { void useLibrary.getState().remove(toDelete.id); toast('Pattern deleted'); } }}
+        onConfirm={() => { if (toDelete) void deletePattern(toDelete.id); }}
       />
     </Page>
   );
@@ -130,7 +134,7 @@ function RenameDialog({ rec, onClose }: { rec: PatternRecord | null; onClose: ()
     if (!r.ok) { setError(r.reason); return; }
     if (r.title !== rec.title || r.text !== rec.text) {
       useLibrary.getState().retitle(rec.id, r.title, r.text);
-      toast(`Renamed to “${r.title}”`);
+      void toastWhenSaved(rec.id, `Renamed to “${r.title}”`);
     }
     onClose();
   };
@@ -157,7 +161,7 @@ function Row({ r, mark, onDelete, onRename }: { r: PatternRecord | BuiltinRecord
   const b = r as BuiltinRecord;
   const duplicate = () => {
     const copy = useLibrary.getState().duplicate(r);
-    toast(`“${copy.title}” added to My patterns`);
+    void toastWhenSaved(copy.id, `“${copy.title}” added to My patterns`);
     navigate(patternHref('editor', copy.id));
   };
   return (

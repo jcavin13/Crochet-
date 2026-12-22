@@ -107,3 +107,6 @@
 .hub-kind span { color: var(--ink-3); }
 .hub-kind + .hub-kind { border-left: 1px solid var(--border); }
 .hub-kind:hover { background: var(--surface-2); color: var(--ink); }
+
+.gal-damaged { display: flex; align-items: flex-start; gap: var(--s-2); margin: var(--s-3) 0 0; font-size: var(--text-sm); color: var(--ink-2); }
+.gal-damaged > svg { flex: none; color: var(--warning); margin-top: 2px; }

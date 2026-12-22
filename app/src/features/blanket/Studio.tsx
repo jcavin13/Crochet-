@@ -8,6 +8,7 @@ import {
 } from '@/ui';
 import { patternHref } from '@/app';
 import { useLibrary, useCopy } from '@/store';
+import { toastWhenSaved } from '@/app/savedToast';
 import { ChartView } from '@/features/chart/ChartView';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { estimateYarnFromCounts, resolveYarn, yarnAmount, type YarnEstimate } from '@/core/yarn';
@@ -171,7 +172,7 @@ function useSaveOpen(design: BlanketDesign | undefined, text: string, source?: {
   const save = () => {
     if (!design) return;
     const id = ensureSaved();
-    toast('Saved to My patterns', { action: { label: 'Open', onClick: () => navigate(patternHref('editor', id)) } });
+    void toastWhenSaved(id, 'Saved to My patterns', { action: { label: 'Open', onClick: () => navigate(patternHref('editor', id)) } });
   };
   const tooBig = !design || (design.project?.status === 'ok' ? !!design.project.scaled || (design.project.totals?.nodes ?? 0) > COUNTER_MAX : design.compiled !== 'full' || design.counts.nodes > COUNTER_MAX);
   const openCounter = () => {

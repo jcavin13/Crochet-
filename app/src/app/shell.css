@@ -165,3 +165,36 @@
 .written-details__list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-1); margin: 0 0 var(--s-2); }
 .written-details__row { display: grid; grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr); gap: var(--s-3); }
 @media (max-width: 480px) { .written-details__row { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+
+/* ---- notices: not saved, two versions, damaged, new version (src/app/Notices.tsx) ---- */
+.notices { position: sticky; top: 0; z-index: 19; }
+@media (max-width: 759px) { .notices { top: calc(var(--topbar-h) + var(--safe-top)); } }
+.notice {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3);
+  padding: var(--s-2) var(--s-4);
+  background: var(--info-soft); color: var(--ink);
+  border-bottom: 1px solid var(--border-strong);
+  font-size: var(--text-sm); line-height: 1.45;
+}
+.notice > svg { flex: none; color: var(--info); }
+.notice--warning { background: var(--warning-soft); }
+.notice--warning > svg { color: var(--warning); }
+.notice--error { background: var(--error-soft); }
+.notice--error > svg { color: var(--error); }
+.notice__text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.notice__actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.notice .ui-btn { min-height: var(--tap); }
+@media (max-width: 759px) {
+  .notice__text { flex-basis: calc(100% - 2 * var(--tap) - var(--s-4)); }
+  .notice__actions { order: 3; flex: 1 1 100%; }
+}
+
+/* ---- damaged items (src/app/DamagedItems.tsx) ---- */
+.damaged { border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); padding: var(--s-4); margin: var(--s-4) 0; }
+.damaged__title { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-2); font-size: var(--text-lg); }
+.damaged__title svg { color: var(--warning); }
+.damaged__list { list-style: none; margin: 0; padding: 0; }
+.damaged__item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-2) 0; }
+.damaged__item + .damaged__item { border-top: 1px solid var(--border); }
+.damaged__text { flex: 1 1 12rem; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.damaged__actions { display: flex; gap: var(--s-2); }

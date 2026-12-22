@@ -7,6 +7,8 @@ import { useAllPatterns, useStitchParams } from '@/app/hooks';
 import { useSettings, type ThemePref, type Terms } from '@/store/settings';
 import { MyYarnsManager } from '@/features/yarn/MyYarns';
 import type { ParamSet } from '@/core/params';
+import { DamagedItems } from '@/app/DamagedItems';
+import { BackupCard } from './BackupCard';
 import './about.css';
 
 export default function SettingsPage() {
@@ -73,13 +75,14 @@ export default function SettingsPage() {
             <MyYarnsManager appParams={params.selected as unknown as ParamSet} />
           </Section>
 
-          <Section title="Your patterns stay on this device">
+          <Section title="Your patterns stay on this device" id="backup">
             <p>
               There is no account and nothing is uploaded. Your patterns, counters and settings are saved in this
               browser on this device, and there are no analytics. If you clear this site's data in your browser,
-              your patterns go with it: use <strong>Download .cro</strong> in the Library to keep copies or move them
-              to another device.
+              your patterns go with it. A backup keeps a copy, and moves everything to another device.
             </p>
+            <BackupCard />
+            <DamagedItems everything />
             <p className="muted small">
               {mine.length} pattern{mine.length === 1 ? '' : 's'} of your own on this device.
               {offline ? ' Everything is ready to use offline.' : ' Added to your home screen, the app works offline.'}
