@@ -27,6 +27,7 @@
  */
 import type { Anchor, Graph, Piece, PieceJoin } from '../graph';
 import { anchorId, entryAnchor, type Entry } from '../graph/targets';
+import { anchorNodes } from './anchors';
 import { seatClones } from './clones';
 import { cornerGroups } from '../flatness/corners';
 import { heightOf, stitchParam, type ParamSet } from '../params';
@@ -112,9 +113,9 @@ function signature(g: Graph, extra: string): string {
 /** Position (local) of a global anchor inside a piece. */
 function localPos(view: PieceView, L: ChartLayout, g: Graph, a: Anchor): Pt | undefined {
   if ('node' in a) {
-    const l = view.local.get(a.node);
-    const n = l === undefined ? undefined : L.nodes[l];
-    return n ? { x: n.x, y: n.y } : undefined;
+    // (between two stitches: the gap's middle)
+    const at = anchorNodes(a).map((t) => view.local.get(t)).map((l) => (l === undefined ? undefined : L.nodes[l])).filter((n): n is ChartNode => !!n);
+    return at.length ? { x: at.reduce((q, n) => q + n.x, 0) / at.length, y: at.reduce((q, n) => q + n.y, 0) / at.length } : undefined;
   }
   const sp = g.spaces[a.space];
   if (!sp) return undefined;
@@ -511,7 +512,11 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
     lp.layout.nodes.forEach((nd, l) => { const gid = v.nodes[l]; nodes[gid] = xf(nd, P, gid, v.rounds[nd.round]); });
   }
   const gpos = (a: Anchor): Pt | undefined => {
-    if ('node' in a) { const nd = nodes[a.node]; return nd ? { x: nd.x, y: nd.y } : undefined; }
+    if ('node' in a) {
+      // (between two stitches: the gap's middle)
+      const at = anchorNodes(a).map((t) => nodes[t]).filter((nd): nd is ChartNode => !!nd);
+      return at.length ? { x: at.reduce((s, nd) => s + nd.x, 0) / at.length, y: at.reduce((s, nd) => s + nd.y, 0) / at.length } : undefined;
+    }
     const sp = graph.spaces[a.space];
     if (!sp) return undefined;
     let x = 0, y = 0, k = 0;
@@ -584,6 +589,18 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
     for (let gid = P.firstNode; gid >= 0 && gid <= P.lastNode; gid++) {
       if (!isJoin(graph, gid)) continue;
       const g0 = graph.nodes[gid];
+      // (a stitch worked into a round of another piece — a skirt into the body's free loops,
+      // Piece.worksInto — is the piece's own round, laid out with it: not a join mark, a slip-stitch
+      // dot halfway to the body)
+      if (!g0.joinAt && nodes[gid] && nodes[gid]!.kind !== 'chain' && g0.into.length && g0.into.every((a) => {
+        const r = 'node' in a ? graph.nodes[a.node]?.round : graph.spaces[a.space]?.round;
+        return !!P.worksInto?.some((w) => w.round === r);
+      })) {
+        // (its foot just inside it, not at the middle of the empty round, where all their loop marks met)
+        const nd = nodes[gid]!, d = sub(centreOf(id), nd), l = len(d);
+        if (nd.legs.length && l > 0.9) nd.legs = nd.legs.map(() => add(nd, d, 0.9 / l));
+        continue;
+      }
       const own = nodes[gid] ? { x: nodes[gid]!.x, y: nodes[gid]!.y } : (() => {
         const pv = yarnPrev(graph, gid);
         const q = pv !== undefined ? nodes[pv] : undefined;
@@ -858,6 +875,9 @@ function layoutBorder(
           else { const p = gpos(a); if (p) { const pr = projectOnOutline(G, p); f = { j: pr.j, t: pr.t }; } }
         }
         if (f) ss.push('v' in f ? C.sOfArc(f.v, f.a) : C.sOfSeg(f.j, f.t));
+        // (between two stitches: the mean of the two)
+        const f2 = f && 'node' in a && a.between !== undefined ? feat.get(a.between) : undefined;
+        if (f2) ss.push('v' in f2 ? C.sOfArc(f2.v, f2.a) : C.sOfSeg(f2.j, f2.t));
       }
       if (!ss.length) return NaN;
       // mean on the loop

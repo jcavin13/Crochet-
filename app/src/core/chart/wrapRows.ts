@@ -7,6 +7,8 @@
  * into those stitches (the sl sts back along them) follows.
  */
 import type { Graph, Node } from '../graph';
+import { anchorKey, anchorNodes } from './anchors';
+import { fanAngles } from './fan';
 import type { ChartLayout, ChartNode, Pt } from './types';
 
 interface Wrap { k: number; sts: number[]; c: Pt }
@@ -20,7 +22,7 @@ function fansOf(graph: Graph, out: ChartLayout, k: number): Map<number, Pt> {
   for (let id = R.first; id <= R.last; id++) {
     const nd = graph.nodes[id], a = nd.into[0];
     if (nd.into.length !== 1 || !a || nd.type === 'slst' || nd.type === 'ch' || !out.nodes[id]?.legs.length) continue;
-    const key = 'space' in a ? 's' + a.space : 'part' in a && a.part ? '' : 'n' + a.node;
+    const key = 'space' in a ? 's' + a.space : 'part' in a && a.part ? '' : anchorKey(a);
     if (!key) continue;
     if (!grp.has(key)) grp.set(key, []);
     grp.get(key)!.push(id);
@@ -38,6 +40,9 @@ function fansOf(graph: Graph, out: ChartLayout, k: number): Map<number, Pt> {
   return res;
 }
 
+/** The mean of points. */
+const meanPt = (ps: Pt[]): Pt => ({ x: ps.reduce((s, p) => s + p.x, 0) / ps.length, y: ps.reduce((s, p) => s + p.y, 0) / ps.length });
+
 export function wrapRowsOf(graph: Graph, out: ChartLayout): Wrap[] {
   const res: Wrap[] = [];
   graph.rounds.forEach((R, k) => {
@@ -50,7 +55,9 @@ export function wrapRowsOf(graph: Graph, out: ChartLayout): Wrap[] {
       const nd = graph.nodes[id];
       if (nd.type === 'ch' && !nd.into.length) continue;
       const a = nd.into[0];
-      const f = nd.into.length === 1 && a && 'node' in a && !('part' in a && a.part) && nd.type !== 'slst' ? fans.get(a.node) : undefined;
+      let f = nd.into.length === 1 && a && 'node' in a && !('part' in a && a.part) && nd.type !== 'slst' ? fans.get(a.node) : undefined;
+      // (between two stitches: both of one fan)
+      if (f && a && 'node' in a && a.between !== undefined) { const f2 = fans.get(a.between); if (!f2 || Math.hypot(f2.x - f.x, f2.y - f.y) > 1e-6) f = undefined; }
       if (!f || (c && Math.hypot(c.x - f.x, c.y - f.y) > 1e-6)) { flush(); if (!f) continue; }
       c = f; run.push(id);
     }
@@ -69,14 +76,28 @@ export function applyWrapRows(out: ChartLayout, graph: Graph, wraps: Wrap[], hOf
   for (const W of wraps) {
     const { c } = W;
     const ang: number[] = [], rad: number[] = [];
+    // (stitches of the run worked into one stitch of the fan — "(tr, ch 1, tr) in next st" — open out
+    // from it either side of its line, the way the run goes round: not one on the other)
+    const same = new Map<string, number[]>();
+    for (const id of W.sts) { const q = anchorKey(graph.nodes[id].into[0]); same.set(q, [...(same.get(q) ?? []), id]); }
+    const mid = (id: number) => meanPt(anchorNodes(graph.nodes[id].into[0] as { node: number; between?: number }).map((t) => out.nodes[t]));
+    let way = 0;
+    for (let j = 0; j + 1 < W.sts.length; j++) { const p = mid(W.sts[j]), q = mid(W.sts[j + 1]); way += (p.x - c.x) * (q.y - c.y) - (p.y - c.y) * (q.x - c.x); }
     for (const id of W.sts) {
-      const n = out.nodes[id], a = graph.nodes[id].into[0] as { node: number };
-      const A = out.nodes[a.node];
+      const n = out.nodes[id], a = graph.nodes[id].into[0] as { node: number; between?: number };
+      // (between two stitches of the fan: from the gap's middle)
+      const As = anchorNodes(a).map((t) => out.nodes[t]);
+      const A = meanPt(As);
       // (out along the fan's stitch: from its leg through its top)
-      const B = A.legs[0] ?? c;
+      const B = meanPt(As.map((q) => q.legs[0] ?? c));
       let ux = A.x - B.x, uy = A.y - B.y;
       const d = Math.hypot(ux, uy) || 1;
       ux /= d; uy /= d;
+      const mem = same.get(anchorKey(a))!;
+      if (mem.length > 1) {
+        const t = (Math.sign(way) || 1) * fanAngles(mem)[mem.indexOf(id)];
+        [ux, uy] = [ux * Math.cos(t) - uy * Math.sin(t), ux * Math.sin(t) + uy * Math.cos(t)];
+      }
       const h = hOf(graph.nodes[id]);
       const old = { x: n.x, y: n.y };
       n.x = A.x + ux * h; n.y = A.y + uy * h;
@@ -131,7 +152,11 @@ export function applyWrapRows(out: ChartLayout, graph: Graph, wraps: Wrap[], hOf
     if (moved.has(nd.id)) continue;
     const n: ChartNode | undefined = out.nodes[nd.id];
     if (!n) continue;
-    const ds = nd.into.map((a) => ('node' in a ? moved.get(a.node) : undefined));
+    const ds = nd.into.map((a) => {
+      if (!('node' in a)) return undefined;
+      const m = anchorNodes(a).map((t) => moved.get(t));
+      return m.some(Boolean) ? meanPt(m.map((q) => q ?? { x: 0, y: 0 })) : undefined;
+    });
     if (!ds.some(Boolean)) continue;
     if (n.legs.length === nd.into.length) n.legs = n.legs.map((p, i) => (ds[i] ? { x: p.x + ds[i]!.x, y: p.y + ds[i]!.y } : p));
     if (nd.type === 'slst' && ds[0] && rounds.has(nd.round - 1)) {

@@ -289,6 +289,7 @@
 /* a piece the chart cannot draw faithfully (core/chart faithful.ts): the notice in place of the drawing */
 .ch-view.ch-cannot { flex-direction: column; align-items: flex-start; gap: var(--s-3); }
 .ch-cannot p { max-width: 60ch; }
+.ch-faultnote { margin: var(--s-1) 0 0; color: var(--ink-2); }
 .ch-anyway { margin: 0; padding: var(--s-2) var(--s-3); color: var(--ink-2); }
 
 /* yarn colours (notation.md 3.10): a soft halo of the yarn colour under each symbol */
@@ -353,12 +354,18 @@
 .ch-subh { font-size: var(--text-sm); margin: var(--s-3) 0 var(--s-1); }
 .ch-problems { margin: var(--s-1) 0 0; padding-left: var(--s-4); color: var(--warning-ink, var(--ink-2)); }
 
-/* round numbers too small to read at this zoom (ChartView MIN_LABEL_PX): a quiet hint instead */
+/* round numbers too small to read at this zoom (ChartView MIN_LABEL_PX): a quiet hint in a strip of
+   its own above the drawing, never over the stitches */
+.ch-view.has-hint { display: flex; flex-direction: column; }
+.ch-view.has-hint .ch-svg { flex: 1 1 0; min-height: 0; }
 .ch-labelhint {
-  position: absolute; left: var(--s-2); top: var(--s-2); margin: 0; max-width: calc(100% - 7rem);
-  padding: 2px var(--s-2); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface) 88%, transparent);
+  flex: none; order: -1; margin: 0; padding: 4px var(--s-2) 2px;
   color: var(--ink-3); font-size: var(--text-xs); line-height: 1.3; pointer-events: none;
 }
+/* (what else stands at the top — tier chips, the one-repeat note — goes below the hint) */
+.ch-view.has-hint :is(.ch-tierbar, .ch-viewnote) { top: calc(var(--s-2) + 1.5rem); }
+.ch-labelhint:not([data-labels-hidden]) { visibility: hidden; }
+@media print { .ch-print-area .ch-labelhint { display: none !important; } }
 .ch-page.is-print .ch-labelhint { display: none; }
 
 /* touch: the view bar's buttons reach 44 px (a11y pass 2026-12-11) */
