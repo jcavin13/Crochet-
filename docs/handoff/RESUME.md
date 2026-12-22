@@ -11,7 +11,7 @@ The owner is not named here on purpose.
   `git log origin/main`. No agents running, nothing else unmerged.
 - 243 presets (the original 241 unchanged; 2 new `after:…@2` reconstructions). Freeze check must
   report 243.
-- Decisions run to row 98 in `docs/decisions.md`; open items are in `docs/issues.md`
+- Decisions run to row 99 in `docs/decisions.md`; open items are in `docs/issues.md`
   (the sections dated 2026-12-21 at the end are the newest).
 - Local worktrees under `.claude/worktrees/` (pixel-r3, pixel-fix, agent-*) are leftovers from
   merged work; safe to ignore. Scratchpad contents may be gone after a container restart.
@@ -52,9 +52,8 @@ The owner is not named here on purpose.
 - Swatches (`docs/guides/gauge_measurement_sheet.md`, tasks 8, 9, 13a–b first). They gate: any
   flatness retuning (v0.4.4 stays), physics changes, the 5 held-back catalogue rebuilds, and
   removing the New label from round pixel pieces.
-- Compiler bug (asked 2026-12-21, no answer yet): the counted ch 3 in `(sl st, ch 3, 3 dc) in each of
-  next N sps` links to the wrong space. Fixing it needs an exception to decision 65. Check every
-  built-in text first; stop and ask if any of the 243 presets would change.
+- In flight 2026-12-22: internal audit (six auditors on commit 1ba87e9; rules and reports in the
+  scratchpad folder `audit4/`, to be filed under `docs/audit/`). The compiler fix is decision 99.
 - D1 code licence (`docs/licence_options.md`); D9 GitHub link on the About page (keep removed
   without say-so).
 - Audit 3: the owner lost track of the earlier audit, so a new self-contained package went to them on
