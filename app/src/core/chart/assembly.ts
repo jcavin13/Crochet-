@@ -589,6 +589,18 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
     for (let gid = P.firstNode; gid >= 0 && gid <= P.lastNode; gid++) {
       if (!isJoin(graph, gid)) continue;
       const g0 = graph.nodes[gid];
+      // (a stitch worked into a round of another piece — a skirt into the body's free loops,
+      // Piece.worksInto — is the piece's own round, laid out with it: not a join mark, a slip-stitch
+      // dot halfway to the body)
+      if (!g0.joinAt && nodes[gid] && nodes[gid]!.kind !== 'chain' && g0.into.length && g0.into.every((a) => {
+        const r = 'node' in a ? graph.nodes[a.node]?.round : graph.spaces[a.space]?.round;
+        return !!P.worksInto?.some((w) => w.round === r);
+      })) {
+        // (its foot just inside it, not at the middle of the empty round, where all their loop marks met)
+        const nd = nodes[gid]!, d = sub(centreOf(id), nd), l = len(d);
+        if (nd.legs.length && l > 0.9) nd.legs = nd.legs.map(() => add(nd, d, 0.9 / l));
+        continue;
+      }
       const own = nodes[gid] ? { x: nodes[gid]!.x, y: nodes[gid]!.y } : (() => {
         const pv = yarnPrev(graph, gid);
         const q = pv !== undefined ? nodes[pv] : undefined;
