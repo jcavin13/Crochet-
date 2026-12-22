@@ -12,7 +12,7 @@ import type { Graph, Node, Pattern } from '../graph';
 import { isOval, stadiumReference, type Stadium } from './stadium';
 import { analyzeFlatness, closedLoops, knotLength, midRingCovers, midRingStalks, rollHeight } from '../flatness';
 import { roundLayers } from './layers';
-import { borderLists } from '../graph/targets';
+import { borderLists, turnParity } from '../graph/targets';
 import { simConfig as defaultConfig, type ParamSet, type SimConfig } from '../params';
 import { hyp, sq } from './lbfgs';
 import { dsin, npMean } from './detmath';
@@ -176,6 +176,7 @@ export function resolveAnchorParticles(g: Graph, spaceParticle: Map<number, numb
   // slip stitch that closes it, at its last chain: its members spread from there back to its first
   const covered = new Set<number>();
   for (const [s, lp] of closedLoops(g)) if (lp.cover.length > 1) covered.add(s);
+  const flips = turnParity(g);
   const out: number[][] = [];
   for (const nd of g.nodes) {
     const ps: number[] = [];
@@ -200,7 +201,9 @@ export function resolveAnchorParticles(g: Graph, spaceParticle: Map<number, numb
           q = Math.min(Math.max(q, 1), n);
           // N23: a C2C tile's space is its turning chain, entered from its top (the counting chain,
           // where the row arrives): its members spread from there down to the chain it rose from
-          p = (tiles && tchSpace(g, chains)) || covered.has(s) ? chains[n - q] : chains[q - 1];
+          // a turned round arrives at the loop's far end (physics.md §3)
+          const back = (tiles && tchSpace(g, chains)) || covered.has(s) || flips(sp.round, nd.round);
+          p = back ? chains[n - q] : chains[q - 1];
         }
       }
       if (!ps.includes(p)) ps.push(p);

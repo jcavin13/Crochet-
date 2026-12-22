@@ -288,12 +288,17 @@ def _flat_point(net, i):
 
 def _ref_path(net, edge):
     """Reference path along an edge's particles: their distances in the piece's own flat layout.
-    Consecutive join points need not be neighbours (joined at loops they are a side apart), so stitch
-    widths stand in only where the layout does not draw them (TypeScript `refPath`)."""
+    Consecutive join points need not be neighbours (joined at loops they are a side apart). Two stitches
+    made one after the other are a stitch width apart whatever shape the piece takes: a tube or a ball
+    has no true flat layout. Widths also stand in where the layout does not draw a stitch (TypeScript
+    `refPath`)."""
     pr = net.project
     L = 0.0
     for k in range(1, len(edge)):
         a, b = edge[k - 1], edge[k]
+        if abs(a - b) == 1 and max(a, b) < net.n_nodes and net.graph.nodes[a]["round"] == net.graph.nodes[b]["round"]:
+            L += 0.5 * (net.width[a] + net.width[b])
+            continue
         pn = pr.nets[int(pr.piece_of[a])]
         o = pn.net.outline if pn is not None else None
         la = pn.view["local"].get(a) if pn is not None else None

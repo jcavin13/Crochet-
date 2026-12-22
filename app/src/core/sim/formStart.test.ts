@@ -140,7 +140,8 @@ function hash(X: Float64Array): string {
 }
 
 describe('without the option nothing moves', () => {
-  // hashes taken from the code before the option existed (commit 3d16082)
+  // hashes taken from the code before the option existed (commit 3d16082); the legacy way flattens along
+  // the shape metric's axis, so its hash was taken again when that became the fabric's normal (2026-12-22, E5)
   const cases: [string, string, CreateSimOptions, string][] = [
     ['free', SPHERE, {}, '204a7882'],
     ['free, oval', OVAL, {}, 'c37c5372'],
@@ -148,7 +149,7 @@ describe('without the option nothing moves', () => {
     ['free, project', PROJECT, {}, '528877f0'],
     ['blocked', LACE, { blocked: true }, 'ea2a6bb4'],
     ['on a table', SPHERE, { table: true }, 'ac14f07d'],
-    ['blocked the legacy way', SPHERE, { blocked: true, fromReference: false }, 'd7aeb9ca'],
+    ['blocked the legacy way', SPHERE, { blocked: true, fromReference: false }, 'fcd81fb3'],
   ];
   it.each(cases)('%s (%s)', (_n, p, opts, want) => {
     expect(hash(run(file(p), opts).X)).toBe(want);

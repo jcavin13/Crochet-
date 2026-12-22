@@ -25,7 +25,7 @@ import numpy as np
 
 from . import graph as G
 from .borders import anchor_key, corner_targets, entry_key
-from .graph import Graph
+from .graph import Graph, turn_parity
 from .outline import _tch_columns, empty_outline, locate, make_poly, outline_round
 
 SEWN_FRACTION = 0.2
@@ -110,6 +110,7 @@ def global_legs(gd: dict, space_particle: dict) -> list[list[int]]:
             m = occ.setdefault(a["space"], {})
             if nd["id"] not in m:
                 m[nd["id"]] = len(m) + 1
+    flips = turn_parity(gd["rounds"])
     out = []
     for nd in gd["nodes"]:
         ps = []
@@ -126,8 +127,8 @@ def global_legs(gd: dict, space_particle: dict) -> list[list[int]]:
             elif sp["kind"] == "ring":
                 ps.append(sp["chains"][(jj - 1) * n // m])
             else:
-                q = int(math.floor(jj * (n + 1) / (m + 1) + 0.5))
-                ps.append(sp["chains"][min(max(q, 1), n) - 1])
+                q = min(max(int(math.floor(jj * (n + 1) / (m + 1) + 0.5)), 1), n)
+                ps.append(sp["chains"][n - q if flips(sp["round"], nd["round"]) else q - 1])
         out.append(ps)
     return out
 

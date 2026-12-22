@@ -439,3 +439,13 @@ export function unitNoun(unit: Unit, usName: (t: string) => string): string {
   }
 }
 
+/**
+ * Does round r meet the chains of a loop made in round s from their far end? Yes when the two rounds are
+ * worked in opposite directions (physics.md §3): `turned` turns the work from that round on, `reversed`
+ * (crab stitch) runs back for that round alone. Within one piece only.
+ */
+export function turnParity(g: Graph): (s: number, r: number) => boolean {
+  const n: number[] = []; let k = 0;
+  for (const R of g.rounds) { if (R.turned) k++; n.push(k + (R.reversed ? 1 : 0)); }
+  return (s, r) => r > s && g.rounds[r].piece === g.rounds[s].piece && Math.abs(n[r] - n[s]) % 2 === 1;
+}
