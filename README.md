@@ -27,23 +27,27 @@ Requirements: Node 22+, and [uv](https://docs.astral.sh/uv/) for the lab. Other 
 `make test` (everything), `cd app && npm test`, `cd lab && uv run pytest -q`,
 `cd app && npm run check -- path/to/pattern.cro` (command-line validator),
 `cd app && npm run build && npm run screenshots` (regenerate `docs/screenshots/`),
-`make lab-check` (reports are byte-reproducible), `cd app && npm run sim:corpus` (sim vs count rule on the corpus).
+`make lab-check` (the lab's recorded results are current; its reports are compared byte for byte, so run it on the kind of machine they were made on), `cd app && npm run sim:corpus` (sim vs count rule on the corpus).
 
 **Without running anything:** the lab results are pre-rendered in
 [`lab/reports/`](lab/reports) (open `index.html`). The app deploys to **GitHub Pages** from `main`
-via `.github/workflows/pages.yml`. **This work is on the branch `claude/new-session-1jt15o`, so
-nothing is published until it is merged to `main`.** Enable Pages once under *Settings → Pages → Source: GitHub
-Actions*; after that every push to `main` publishes the app, which you can open on a phone and
-"Add to Home Screen" (it is an offline-capable PWA).
+via `.github/workflows/pages.yml`: every push to `main` publishes the app once the app's and the
+lab's tests have passed. You can open it on a phone and "Add to Home Screen" (it is an
+offline-capable PWA). In a copy of this repository, enable Pages once under *Settings → Pages →
+Source: GitHub Actions*.
 
 ## What exists (Phase 1)
+
+**Nothing the app predicts has been compared with real crochet yet**: not the sizes, not the
+flatness, not the blocked shape, not the yarn amounts. "Works" below means that the feature does its
+job on screen. See [what is approximate](#honest-status-what-is-approximate-stubbed-or-missing).
 
 ### app/ — TypeScript, React, Vite, PWA; no backend, data stays on the device
 
 | Feature | Route | Status |
 |---|---|---|
 | **Home**: carry on with the last pattern, one link per designer, my patterns, example and vintage patterns | `#/` (Home tab) | works |
-| **Design hub**: one card per designer (round lace, motifs, blankets, edgings, amigurumi) | `#/design` (Design tab) | works |
+| **Design hub**: one card per designer (round lace, motifs, blankets, edgings, amigurumi, pixel grids) | `#/design` (Design tab) | works |
 | **Vintage patterns** with their original text, and the techniques found in them | `#/vintage`, `#/techniques` | works |
 | **Notation guide**: how to write a pattern, inside the app | `#/help/notation` | works |
 | **Editor**: notation → live validation with line/column diagnostics, stitch-count table, US ⇄ UK conversion | `#/editor` (Pattern tab: Editor) | works |
@@ -63,6 +67,7 @@ Actions*; after that every push to `main` publishes the app, which you can open 
 | **Library**: local patterns (IndexedDB), import/export `.cro` and graph JSON | `#/library` | works |
 | **Settings**: theme, US/UK terms, yarn and stitch size for the shape checks, units, My yarns, privacy, about | `#/settings` (Settings tab; `#/about` redirects here) | works |
 | **Edging designer** and **Blanket studio** | `#/edging`, `#/blanket` | works |
+| **Pixel grid designer**: pictures in tapestry crochet, corner-to-corner, filet lace or relief stitches, on rectangular or round grids | `#/pixel` | new (labelled "New" in the app); round pieces have not been tried in yarn, so how flat they lie is only a prediction |
 
 The core is pure TypeScript in `app/src/core/` (no DOM): `notation` (lexer, recursive-descent
 parser, printer), `graph` (compiler, validator, queries), `flatness`, `chart`, `sim`, `generate`,
@@ -126,15 +131,18 @@ header is notation 1 and compiles exactly as before. The editor offers "Update t
 
 **Not done**
 
-* **The shape models fail on real lace.** Thirteen vintage doilies that were made and blocked
-  flat are now in the corpus: the 3D sim calls none of them flat (9 cup, 4 ruffle) and the
-  analytic flatness rule calls 9 flat and 4 ruffle
+* **The 3D simulation does not work as a flatness check on real lace.** The corpus has 72 single
+  vintage pieces, nearly all of them made to lie flat. Left free, the simulation calls 12 flat, 38
+  ruffled and 22 cupped; the stitch-count rule calls 56 flat and 10 not, and does not judge the 6
+  worked in rows
   ([`docs/sim_corpus_report.md`](docs/sim_corpus_report.md)). Treat every lace verdict as
-  provisional until the models are calibrated against these pieces and real swatches. The 3D view
-  now opens such pieces **Blocked**: pinned at their points from a chart-like starting layout, with
-  a separate *blocking verdict* (all 20 vintage doilies "block flat" or "firm pinning"; the teaching
-  ruffle and cup, the hyperbolic plane, cone and sphere "will not"), but two of its thresholds were
-  set after looking at the corpus ([`spec/physics.md`](spec/physics.md) §7,
+  provisional until the models are calibrated against real swatches. The 3D view opens such pieces
+  **Blocked**: pinned at their points from a chart-like starting layout, with a separate *blocking
+  verdict*. It says "blocks flat" or "firm pinning" for 66 of the 72 vintage pieces, and "will not
+  block flat" for the teaching ruffle and cup. That is weaker evidence than it sounds: it can
+  also say "blocks flat" for rounds with far more stitches than fit
+  ([audit of 2026-12-22, F1 and F2](docs/audit/2026-12-22-internal/F_tests_history.md)), and two of
+  its thresholds were set after looking at the corpus ([`spec/physics.md`](spec/physics.md) §7,
   [`docs/blocking_research.md`](docs/blocking_research.md)).
 * **Most vintage candidates still cannot be transcribed.** 74 public-domain pieces are in the
   corpus after nine batches, but most of what the surveyed books print needs things the notation
@@ -153,10 +161,10 @@ header is notation 1 and compiles exactly as before. The editor offers "Update t
 
 **Where the two shape checks disagree** (found by the independent review, `docs/review.md` R1–R4)
 
-* The **3D view is a tendency, not a verdict.** On the 16 corpus patterns it agrees with the
-  count rule on 12 ([`docs/sim_corpus_report.md`](docs/sim_corpus_report.md)); it calls three
-  designs the count rule passes as flat "cup" or "ruffle", and it calls the deliberately ruffling
-  teaching doily a cup. The spring network resists stretching far more than bending, so it reacts
+* The **3D view is a tendency, not a verdict.** On the 88 corpus patterns it agrees with the
+  count rule on 26 ([`docs/sim_corpus_report.md`](docs/sim_corpus_report.md)): of the 70 the count
+  rule calls flat it calls 18 flat and the rest "cup" or "ruffle", and it calls the deliberately
+  ruffling teaching doily a cup. The spring network resists stretching far more than bending, so it reacts
   to mismatches of a few percent, while the count rule tolerates 10%. The flat/non-flat threshold
   (`tau_flat` = 0.25) was tuned on the seven fixtures. The UI now says all of this next to the result.
 * The **lace flatness check is lenient by construction**: chain loops can take up slack, so a
@@ -169,9 +177,11 @@ header is notation 1 and compiles exactly as before. The editor offers "Update t
 
 **Approximate**
 
-* *Flatness check*: treats every round as a circle and uses a mean stitch height per round. Square
-  and hexagonal motifs, scalloped rounds and tall leaning stitches are outside its assumptions.
-  Chain loops are treated as compliant, so the model will accept very long loops as "flat".
+* *Flatness check*: uses a mean stitch height per round. Round pieces are compared with a circle
+  (scalloped edges included); squares, hexagons and other polygons, ovals, and borders round a piece
+  worked in rows have rules of their own ([`spec/flatness.md`](spec/flatness.md)). Pieces worked in
+  rows are not judged, and tall leaning stitches are outside its assumptions. Chain loops are treated
+  as compliant, so the model will accept very long loops as "flat".
 * *Physics*: stitch-level springs, no self-collision (strong ruffles pass through themselves), no
   gravity, no stuffing — the sphere fixture relaxes like an empty bag, not a ball. The network resists stretching far more than bending, so the flat/non-flat
   threshold (`tau_flat`) was tuned on the fixtures — see `docs/decisions.md` 13–14 and
@@ -179,11 +189,11 @@ header is notation 1 and compiles exactly as before. The editor offers "Update t
 * *Blocking* is a boundary condition (pins at the points, the rest relaxed in the plane), not a change in the yarn.
 * *Chart*: a diagram, not a scale drawing; rounds are pushed apart for legibility.
 * *Amigurumi*: surfaces of revolution only; poles come out slightly flat; yarn estimates are rules of thumb.
-* *Designer*: 14 motifs; at very high symmetry orders a scalloped edge may not fit a repeat.
+* *Designer*: 74 kinds of round (not every designer offers all of them); at very high symmetry orders a scalloped edge may not fit a repeat.
 
 **Notation**: since v0.1 the notation has gained borders, colour changes, a declared shape,
 multi-piece patterns with joins, working into earlier rounds, picots and single chains as targets,
-and more ([`spec/notation.md`](spec/notation.md) 3.9–3.15). Still open: see
+and more ([`spec/notation.md`](spec/notation.md) 3.9–3.17). Still open: see
 `data/corpus/NOTATION_FEEDBACK.md`. New patterns carry `notation: 2`, where `next st` after a join
 starts after the join stitch, as most crocheters read it (decision 15); older files without the
 line compile exactly as before.
