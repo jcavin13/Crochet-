@@ -20,6 +20,7 @@ import {
 import { chartStepLabel } from '@/features/chart/stepLabel';
 import type { PinMode } from '@/core/sim';
 import { pieceColor, roundColor, toCss, type Palette } from './topology';
+import { LOOK_OPTIONS, useLook, type Look } from './look';
 import './sim.css';
 
 type Prefs = { colorBy: ColorBy; paramsId: string; pinMode: PinMode; showPins: boolean };
@@ -129,6 +130,9 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const held = status?.phase === 'held';
   const reliability = blk?.flat ? verdictReliability(blk.flat) : null;
   const palette = usePalette();
+  const [look, setLook] = useLook();
+  // without WebGL the flat projection is always the stitch map
+  const asYarn = look === 'yarn' && status?.renderer !== 'svg';
 
   return (
     <Page wide className="sim-page">
@@ -139,6 +143,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             <SegmentedControl<SimMode> label="Show" value={mode}
               onChange={(v) => { setPlaying(false); setMode(v); }}
               options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind) }, { value: 'free', label: 'Free', title: modeText('free', kind) }]} />
+            {status?.renderer !== 'svg' && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
             <span className="spacer" />
             <IconButton icon="cube" label="Reset view" onClick={() => setResetKey((k) => k + 1)} />
           </div>
@@ -158,7 +163,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                 format={(v) => (rowsAndRounds ? chartStepLabel(pattern.graph.rounds, v) : `${pattern.graph.rounds[v]?.label ?? v + 1} (${v + 1} of ${nRounds})`)} />
             )}
           </div>
-          <Legend by={prefs.colorBy} nRounds={nRounds} kind={kind} palette={palette} scale={status?.strainScale ?? 0.1} yarn={pattern.meta.palette}
+          <Legend by={asYarn ? 'yarn' : prefs.colorBy} asYarn={asYarn} nRounds={nRounds} kind={kind} palette={palette} scale={status?.strainScale ?? 0.1} yarn={pattern.meta.palette}
             pieces={isProject ? pattern.graph.pieces!.map((p) => p.name) : undefined}
             border={pattern.graph.rounds.some((r, i) => r.kind === 'round' && pattern.graph.rounds[i - 1]?.kind === 'row')} />
         </div>
@@ -288,13 +293,13 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
 
           <Card>
             <h2 className="ui-card__title">Display</h2>
-            <Select label="Colour" value={prefs.colorBy} onChange={(e) => setPrefs({ ...prefs, colorBy: e.target.value as ColorBy })}>
+            {!asYarn && <Select label="Colour" value={prefs.colorBy} onChange={(e) => setPrefs({ ...prefs, colorBy: e.target.value as ColorBy })}>
               <option value="round">By round</option>
               <option value="strain">By strain (stretched / compressed)</option>
               <option value="flatness">By flatness check of each round</option>
               {pattern.graph.nodes.some((n) => n.color !== undefined) && <option value="yarn">By yarn colour</option>}
               {isProject && <option value="piece">By piece</option>}
-            </Select>
+            </Select>}
             <Select label="Yarn & hook" value={prefs.paramsId} onChange={(e) => setPrefs({ ...prefs, paramsId: e.target.value })}>
               <option value="">Auto ({auto.selected.label})</option>
               {paramsFile.sets.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
@@ -303,9 +308,11 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
 
           <Card>
             <h2 className="ui-card__title">How to read this</h2>
-            <p className="small">Each stitch is a post from where it was worked to its top; the yarn runs through the tops. Thin grey arcs are chain loops. Drag to turn, pinch or scroll to zoom, two fingers to pan.</p>
+            <p className="small">{asYarn
+              ? 'The stitches are drawn as yarn at the places the simulation gives them. For colours by round, strain or flatness, choose Stitch map.'
+              : 'Each stitch is a post from where it was worked to its top; the yarn runs through the tops. Thin grey arcs are chain loops.'} Drag to turn, pinch or scroll to zoom, two fingers to pan.</p>
             <ul className="sim-limits">
-              <li>Stitch-level springs, not yarn: it shows the shape, not the drape or the texture.</li>
+              <li>{asYarn ? 'Only the places of the stitches are calculated; the yarn is drawn on them. Its thickness is typical for the yarn, and it does not push back where stitches crowd.' : 'Stitch-level springs, not yarn: it shows the shape, not the drape or the texture.'}</li>
               <li>Typical stitch sizes for the chosen yarn and hook (estimated, not measured); your tension will differ.</li>
               <li>No gravity, no stuffing, and no self-collision: strong ruffles may pass through themselves, and closed shapes relax like an empty bag.</li>
               <li>It reacts to mismatches of a few percent; the stitch-count check allows ±{Math.round(simConfig.flatness.tol * 100)} %. When they differ, neither is the final word: the 3D shape is a tendency, not a verdict.</li>
@@ -345,7 +352,7 @@ function RoundStrains({ rounds, labels, kind }: { rounds: { round: number; cours
 const fmtPct = (x: number) => `${x < 0.1 ? (x * 100).toFixed(1) : Math.round(x * 100)} %`;
 const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)} % length`;
 
-function Legend({ by, nRounds, kind, palette, scale, border, yarn, pieces }: { by: ColorBy; nRounds: number; kind: PieceKind; palette: Palette; scale: number; border?: boolean; yarn?: { key: string; name: string; hex?: string }[]; pieces?: string[] }) {
+function Legend({ by, asYarn, nRounds, kind, palette, scale, border, yarn, pieces }: { by: ColorBy; asYarn?: boolean; nRounds: number; kind: PieceKind; palette: Palette; scale: number; border?: boolean; yarn?: { key: string; name: string; hex?: string }[]; pieces?: string[] }) {
   const joins = pieces ? <li><span className="sim-swatch" style={{ background: toCss(palette.join) }} />joins and seams</li> : null;
   if (by === 'piece' && pieces) {
     return (
@@ -363,6 +370,7 @@ function Legend({ by, nRounds, kind, palette, scale, border, yarn, pieces }: { b
       </ul>
     );
   }
+  if (asYarn) return null;   // one plain yarn: nothing to explain
   if (by === 'strain') {
     const grad = `linear-gradient(90deg, ${toCss(palette.compression)}, ${toCss(palette.neutral)}, ${toCss(palette.tension)})`;
     return (

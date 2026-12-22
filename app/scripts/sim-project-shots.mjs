@@ -82,7 +82,7 @@ async function tilt(page, dy = 90, dx = 40) {
 }
 
 async function pickColour(page, value) {
-  await page.getByLabel('Colour').selectOption(value);
+  await page.getByRole('radio', { name: 'Stitch map' }).click(); await page.getByLabel('Colour').selectOption(value);
   await page.waitForTimeout(400);
 }
 
