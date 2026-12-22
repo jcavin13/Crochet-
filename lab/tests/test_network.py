@@ -160,3 +160,15 @@ def test_step_up_into_a_round():
         assert L > 1.25 * 0.5 * (net.width[i - 1] + net.width[i])   # it was one mean width
         seen += 1
     assert seen == 2
+
+
+def test_stitches_worked_into_the_chains_of_a_loop_shear():
+    """N33: a loop's chain that a stitch is worked into itself is a base like a stitch's top."""
+    pat = G.load(SPEC_DIR / "fixtures" / "extra" / "flatness" / "ridged_square.graph.json")
+    net = build_network(pat)
+    assert net.borne.any()
+    sh = [(int(net.i[q]), int(net.j[q])) for q in range(net.m) if net.kind[q] == SHEAR]
+    loop = {c for s in pat["graph"]["spaces"] if s["kind"] == "chsp" for c in s["chains"]}
+    onto = {x for p in sh for x in p if x in loop and net.borne[x]}
+    assert onto                                           # stitches shear onto borne chains (none did)
+    assert build_network(pat, variant="spec").borne.any() == 0

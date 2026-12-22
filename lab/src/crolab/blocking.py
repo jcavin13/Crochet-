@@ -325,7 +325,7 @@ def bar_energy(bp: dict | None, X: np.ndarray) -> tuple[float, np.ndarray]:
 
 def order_pairs(net, emb, inc: np.ndarray, k_order: float, contact: dict | None = None) -> dict | None:
     """Fan contact (physics.md §7.3; blockflat.ts orderPairs): consecutive stitch tops (a, b) of a
-    round, one of them a fan stitch (N20) or worked into one, with their bases p, q (first anchors);
+    round, one of them a fan stitch (N20), worked into a loop's chain itself (N33), or worked into either, with their bases p, q (first anchors);
     kept when the reference turns from a's top to b's about the midpoint of p and q in the round's
     direction sigma (the sign of its angular sweep about the centre)."""
     from .embedding import travel_nodes
@@ -334,6 +334,9 @@ def order_pairs(net, emb, inc: np.ndarray, k_order: float, contact: dict | None 
     if emb.kind != "circle" or getattr(net, "project", None) is not None or not k_order > 0:
         return None
     fans = fan_stitches(net)
+    if net.borne is not None:  # … and (N33) the stitches worked into a loop's chains one by one
+        fans |= {i for i in range(n) if g.counts_as_stitch(i)
+                 and any("node" in x and net.borne[x["node"]] for x in g.nodes[i]["into"])}
     if not fans:
         return None
     # a pair joined by a chain bar is held by bar contact instead (one contact energy per pair)
