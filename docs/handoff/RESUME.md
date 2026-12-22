@@ -49,7 +49,7 @@ The owner is not named here on purpose.
 
 ## Waiting on the owner
 
-- Swatches (`docs/guides/gauge_measurement_sheet.md`, tasks 8, 9, 13a–b first). They gate: any
+- Swatches (`docs/guides/gauge_measurement_sheet.md`, tasks 1 and 14 first, then 9, 4, 8, 13a–b). They gate: any
   flatness retuning (v0.4.4 stays), physics changes, the 5 held-back catalogue rebuilds, and
   removing the New label from round pixel pieces.
 - In flight 2026-12-22: internal audit (six auditors on commit 1ba87e9; rules and reports in the

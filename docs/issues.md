@@ -302,3 +302,10 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - Fixed: charts draw Clones knots and the cord or ring under stitches worked over it (decision 98).
 - Open: a cord dropped and picked up again with only chains between is drawn as one line, because the graph does not record the gap.
 - Open (older): in the SVG export of a narrow chart, flatness key labels overlap when "flat (loose loops)" is listed.
+
+### Internal audit 2026-12-22
+- Fixed: the check behind decision 65 covered only the 243 presets. `app/src/app/frozen/texts.test.ts` now also holds every `.cro` file (463) and 1,406 short texts to the stitches recorded in `texts.json`; it catches three deliberate compiler breaks the old check missed. After adding or editing a `.cro` file run `npm run texts:freeze`.
+- Reports: `docs/audit/2026-12-22-internal/`. In work: lost work and backup (E: C1-C3, C8, C11-C15), charts (E: C4-C6, C10; B8), generator settings and seeds (D1-D6, D8, D10).
+- Open, owner decision (decision 65): `last st` lands on the stitch just made (C2), `next ch` goes back to a space already passed (C3), a stitch after a written-out picot goes into the picot's chain (C4), `ch 4 (counts as dc, ch 1), turn` turns the wrong round (C5), `cl over next 3 sts` makes three clusters (C7), `join with sl st in first ch` finds the last loop (C8). `join with sl st in 3rd ch of beg ch-4` is refused with an unrelated message (C9; accepting it changes no existing text).
+- Open, frozen until swatches (decision 64): overfull rounds into chain spaces read flat (B1, B2, B4), a corner or an extra stitch in the last round flips verdicts (B3, B5), the blocked view rarely refuses too many stitches (A1-A4). Task 14 of the swatch sheet tests these.
+- Open: the free 3D class word is unstable (A8); "can't judge" is too weak (A7); the "Reconstruction of Crochet Mat No. 21" leaves out the joining round (E: C7).
