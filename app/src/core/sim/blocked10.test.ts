@@ -13,13 +13,13 @@ const net = (text: string) => { const p = compilePattern(text).pattern!; return 
 const edging = (id: string) => {
   const P = paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
   const pr = EDGING_PRESETS.find((p) => p.id === id);
-  return pr ? net(generateEdging(pr.spec, P).text) : null;
+  if (!pr) throw new Error(`no edging preset "${id}": this test would check nothing`);
+  return net(generateEdging(pr.spec, P).text);
 };
 
 describe('edging presets in the blocked view (round 10)', () => {
   it('knot stitches stand as loops between their stitches, not along the row at their drawn-out length', () => {
     const n = edging('knot-shell-v');
-    if (!n) return;
     const g = n.graph, o = n.outline!;
     let pairs = 0;
     for (const R of g.rounds) {
@@ -47,7 +47,6 @@ describe('edging presets in the blocked view (round 10)', () => {
   it('crosswise insertion, side fans and clover rings block flat (no mitre on V stitches, fans on a side edge)', () => {
     for (const id of ['crosswise-insertion', 'crosswise-fan', 'crosswise-picot-mesh', 'clover-rings']) {
       const n = edging(id);
-      if (!n) continue;
       const b = blockFlat(n);
       expect(b.verdict, id).toBe('blocks flat');
       expect(b.needed, id).toBeLessThan(0.05);

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
-import { buildNetwork, COURSE, paddingBulk, WALE } from './network';
+import { buildNetwork, COURSE, WALE } from './network';
 import { embeddingIssues, referenceEmbedding } from './embedding';
 import { analyzeFlatness, knotLength, rollHeight } from '../flatness';
 import { blockFlat, ringEnergy, ringOverlaps, ringPairs } from './blockflat';
@@ -178,7 +178,7 @@ describe('notation 3.15 in the sim', () => {
     for (let q = 0; q < nr.m; q++) {
       if (nr.kind[q] !== WALE || nr.J[q] !== p) continue;
       nw++;
-      expect(nr.L[q]).toBeGreaterThanOrEqual(nr.height[nr.I[q]] + 0.5 * paddingBulk(prm, pr.wraps) - 1e-9);
+      expect(nr.L[q]).toBeGreaterThanOrEqual(nr.height[nr.I[q]] + 0.5 * (sc.width / 3) * Math.sqrt(pr.wraps ?? 10) - 1e-9);
       expect(nr.L[q]).toBeGreaterThanOrEqual((16 * sc.width) / (2 * Math.PI) - 1e-9);
     }
     expect(nw).toBe(16);
@@ -186,6 +186,20 @@ describe('notation 3.15 in the sim', () => {
     const fk = analyzeFlatness(k.graph, paramsFor(k));
     expect(fk.rounds[1].class).toBe('flat');
   }, 120_000);
+
+  it('stitches worked over a padding ring stand half the thickness of its bundle out from the centre', () => {
+    // 30 wraps, the yarn a third of a stitch wide: a bundle about sqrt(30) yarns thick, 6.5 / 3 x 5.48 =
+    // 11.87 mm. Eight sc do not fill the ring, so it is the bundle that holds them out: their own
+    // height, 6.175 mm, and half of 11.87. (Worked out here, not read from the code it checks.)
+    const p = compilePattern('title: t\nterms: US\nparams: worsted-4_5.0mm\nnotation: 2\nRnd 1: pr (30 wraps), 8 sc in ring, join. (8)\nRnd 2: ch 1, *2 sc in next st* x8, join. (16)\n').pattern!;
+    const { width, height } = paramsFor(p).stitches.sc;
+    expect([width, height]).toEqual([6.5, 6.175]);
+    const nt = buildNetwork(p, paramsFor(p), simConfig);
+    const centre = nt.spaceParticle.get(p.graph.spaces.find((s) => s.padding)!.id)!;
+    const L = Array.from(nt.L).filter((_, q) => nt.kind[q] === WALE && nt.J[q] === centre);
+    expect(L).toHaveLength(8);
+    for (const x of L) expect(x).toBeCloseTo(6.175 + 11.867 / 2, 2);
+  });
 
   it('short rows: the held stitches stay on top, so the rows step where they ended — the piece is taller in its middle', () => {
     const p = n8('short_row_wedge');
