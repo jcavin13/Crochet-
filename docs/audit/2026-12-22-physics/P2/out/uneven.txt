@@ -1,0 +1,134 @@
+## uneven.ts
+doily~after-vintage-rundall-point-medallion-8 n=8 match 0.99 s=0.819 (uneven med/p90/max in stitch widths)
+   layout 0.00/0.05/0.2
+   found     E 0.5195 g 8.3e-6 uneven 0.36/1.13/1.6
+   averaged  E 35.4564 g 4.1e+0
+   relaxed from averaged E 0.5623 uneven 0.08/0.42/1.1 it 2405 converged
+   found, tighter        E 0.5195 uneven 0.36/1.13/1.6 it 951 converged
+   straight from layout  E 0.5198 uneven 0.37/1.19/1.5 it 3689
+   from averaged layout  E 0.5198 uneven 0.36/1.19/1.5 it 3889
+doily~chain-lace n=8 match 0.93 s=1.016 (uneven med/p90/max in stitch widths)
+   layout 0.01/0.08/0.2
+   found     E 0.0531 g 9.0e-6 uneven 0.15/1.27/1.7
+   averaged  E 78.1645 g 8.4e+0
+   relaxed from averaged E 0.0531 uneven 0.15/1.26/1.7 it 2400 converged
+   found, tighter        E 0.0531 uneven 0.15/1.27/1.7 it 2569 converged
+   straight from layout  E 0.0531 uneven 0.15/1.27/1.7 it 2447
+   from averaged layout  E 0.0531 uneven 0.15/1.27/1.7 it 2588
+doily~pineapple-ring n=6 match 0.99 s=0.972 (uneven med/p90/max in stitch widths)
+   layout 0.02/0.04/0.2
+   found     E 0.2564 g 9.6e-6 uneven 0.34/0.81/2.4
+   averaged  E 56.5762 g 6.7e+0
+   relaxed from averaged E 0.2564 uneven 0.33/0.80/1.6 it 11426 converged
+   found, tighter        E 0.2564 uneven 0.34/0.81/2.4 it 10167 converged
+   straight from layout  E 0.2568 uneven 0.34/0.81/1.6 it 10876
+   from averaged layout  E 0.2563 uneven 0.34/0.81/1.6 it 10456
+vintage-beeton-antimacassar-circle-8 n=8 match 0.96 s=0.739 (uneven med/p90/max in stitch widths)
+   layout 0.02/0.04/0.1
+   found     E 1.1223 g 9.0e-6 uneven 0.72/1.36/2.5
+   averaged  E 51.8492 g 6.8e+0
+   relaxed from averaged E 1.1223 uneven 0.53/1.22/2.5 it 2876 converged
+   found, tighter        E 1.1223 uneven 0.72/1.36/2.5 it 1444 converged
+   straight from layout  E 1.1223 uneven 0.68/1.38/2.5 it 2412
+   from averaged layout  E 1.1223 uneven 0.68/1.35/2.5 it 2410
+vintage-beeton-doyley-mesh-wheel-8 n=4 match 0.98 s=1.000 (uneven med/p90/max in stitch widths)
+   layout 0.02/0.07/0.2
+   found     E 0.9676 g 9.6e-6 uneven 0.45/1.21/2.1
+   averaged  E 83.4547 g 1.6e+1
+   relaxed from averaged E 0.9676 uneven 0.45/1.21/2.1 it 9164 converged
+   found, tighter        E 0.9676 uneven 0.45/1.21/2.1 it 10733 converged
+   straight from layout  E 0.9676 uneven 0.45/1.21/2.1 it 10250
+   from averaged layout  E 0.9676 uneven 0.46/1.21/2.1 it 9310
+vintage-kerzman-rosette-8 n=8 match 1.00 s=0.891 (uneven med/p90/max in stitch widths)
+   layout 0.00/0.01/0.1
+   found     E 0.3465 g 6.7e-6 uneven 0.10/0.21/0.3
+   averaged  E 1.7496 g 6.9e-1
+   relaxed from averaged E 0.3465 uneven 0.10/0.21/0.3 it 545 converged
+   found, tighter        E 0.3465 uneven 0.10/0.21/0.3 it 354 converged
+   straight from layout  E 0.3465 uneven 0.10/0.21/0.3 it 628
+   from averaged layout  E 0.3465 uneven 0.10/0.21/0.3 it 608
+## cause.ts
+doily~after-vintage-rundall-point-medallion-8 n=8 pins 8: found 0.36/1.13/1.6
+   pins: worst mismatch after a turn 0.00 mm
+   as it is                                       0.37/1.19/1.5  E 0.5198 it 3312
+   no fan-order contact                           0.19/1.12/1.6  E 0.5086 it 2437
+   no contact at all                              0.20/1.12/1.6  E 0.5086 it 2360
+   even springs: 1173 -> 1109; 92 seam-only springs dropped, 28 added, 0 rest lengths differed
+   even springs, no contact                       0.78/1.44/3.4  E 0.4252 it 2579
+   even springs, contact                          0.84/1.37/3.4  E 0.4552 it 16844
+doily~chain-lace n=8 pins 16: found 0.15/1.27/1.7
+   pins: worst mismatch after a turn 0.00 mm
+   as it is                                       0.15/1.27/1.7  E 0.0531 it 1898
+   no fan-order contact                           0.15/1.27/1.7  E 0.0531 it 1898
+   no contact at all                              0.16/1.32/1.9  E 0.0353 it 1596
+   even springs: 1268 -> 1164; 113 seam-only springs dropped, 9 added, 0 rest lengths differed
+   even springs, no contact                       0.06/0.16/0.9  E 0.0000 it 129
+   even springs, contact                          0.07/0.16/0.9  E 0.0000 it 168
+doily~pineapple-ring n=6 pins 30: found 0.34/0.81/2.4
+   pins: worst mismatch after a turn 0.00 mm
+   as it is                                       0.34/0.81/1.6  E 0.2568 it 6825
+   no fan-order contact                           0.33/0.79/1.6  E 0.2563 it 6610
+   no contact at all                              0.21/0.44/1.5  E 0.1276 it 6486
+   even springs: 3563 -> 3451; 134 seam-only springs dropped, 22 added, 1 rest lengths differed
+   even springs, no contact                       0.14/0.30/1.2  E 0.0297 it 3884
+   even springs, contact                          0.17/0.34/1.2  E 0.0366 it 20000
+vintage-beeton-antimacassar-circle-8 n=8 pins 8: found 0.72/1.36/2.5
+   pins: worst mismatch after a turn 0.00 mm
+   as it is                                       0.68/1.38/2.5  E 1.1223 it 1912
+   no fan-order contact                           0.59/1.29/2.5  E 1.1089 it 1680
+   no contact at all                              0.59/1.30/2.5  E 1.1089 it 1607
+   even springs: 2244 -> 2148; 111 seam-only springs dropped, 15 added, 1 rest lengths differed
+   even springs, no contact                       0.35/1.19/2.6  E 0.4601 it 3698
+   even springs, contact                          0.42/1.37/2.9  E 0.4605 it 5843
+vintage-beeton-doyley-mesh-wheel-8 n=4 pins 44: found 0.45/1.21/2.1
+   pins: worst mismatch after a turn 0.00 mm
+   as it is                                       0.45/1.21/2.1  E 0.9676 it 4410
+   no fan-order contact                           0.45/1.21/2.1  E 0.9674 it 3320
+   no contact at all                              0.51/1.22/1.8  E 0.9092 it 2594
+   even springs: 2795 -> 2505; 305 seam-only springs dropped, 15 added, 7 rest lengths differed
+   even springs, no contact                       0.37/0.63/0.8  E 0.0984 it 2648
+   even springs, contact                          0.36/0.63/0.8  E 0.0984 it 2703
+vintage-kerzman-rosette-8 n=8 pins 8: found 0.10/0.21/0.3
+   pins: worst mismatch after a turn 0.00 mm
+   as it is                                       0.10/0.21/0.3  E 0.3465 it 508
+   no fan-order contact                           0.10/0.21/0.3  E 0.3465 it 508
+   no contact at all                              0.10/0.21/0.3  E 0.3465 it 508
+   even springs: 485 -> 403; 98 seam-only springs dropped, 16 added, 7 rest lengths differed
+   even springs, no contact                       0.01/0.09/0.6  E 0.2475 it 606
+   even springs, contact                          0.01/0.09/0.6  E 0.2475 it 606
+## seamtest.ts
+doily~after-vintage-rundall-point-medallion-8 n=8 blocks flat: as it is 0.37/1.19/1.5 (0 springs)
+   without the yarn's step up to the next round  0.33/1.19/1.5 (8 springs)
+   without the closing slip stitch               0.30/1.01/1.4 (29 springs)
+   without start chains and slip stitches        0.78/2.59/4.1 (106 springs)
+   without any of them                           0.78/2.46/3.8 (125 springs)
+doily~chain-lace n=8 blocks flat: as it is 0.15/1.27/1.7 (0 springs)
+   without the yarn's step up to the next round  0.07/0.22/0.4 (10 springs)
+   without the closing slip stitch               0.06/0.20/0.8 (29 springs)
+   without start chains and slip stitches        0.12/0.72/1.4 (28 springs)
+   without any of them                           0.06/0.26/1.1 (52 springs)
+doily~pineapple-ring n=6 blocks flat: as it is 0.34/0.81/1.6 (0 springs)
+   without the yarn's step up to the next round  0.05/0.23/1.3 (18 springs)
+   without the closing slip stitch               0.13/0.30/1.1 (54 springs)
+   without start chains and slip stitches        0.07/0.28/1.2 (86 springs)
+   without any of them                           0.19/0.57/1.2 (122 springs)
+vintage-beeton-antimacassar-circle-8 n=8 blocks flat: as it is 0.68/1.38/2.5 (0 springs)
+   without the yarn's step up to the next round  0.21/0.68/2.2 (21 springs)
+   without the closing slip stitch               0.51/1.30/3.0 (4 springs)
+   without start chains and slip stitches        0.75/1.39/2.5 (60 springs)
+   without any of them                           0.15/0.47/1.5 (85 springs)
+vintage-beeton-doyley-mesh-wheel-8 n=4 blocks flat: as it is 0.45/1.21/2.1 (0 springs)
+   without the yarn's step up to the next round  0.17/0.58/2.3 (18 springs)
+   without the closing slip stitch               0.46/1.25/2.1 (10 springs)
+   without start chains and slip stitches        0.56/1.36/1.8 (57 springs)
+   without any of them                           0.34/0.63/0.9 (79 springs)
+vintage-kerzman-rosette-8 n=8 blocks flat: as it is 0.10/0.21/0.3 (0 springs)
+   without the yarn's step up to the next round  0.08/0.20/0.3 (7 springs)
+   without the closing slip stitch               0.09/0.34/0.5 (23 springs)
+   without start chains and slip stitches        0.05/0.19/0.4 (74 springs)
+   without any of them                           0.18/0.44/1.3 (95 springs)
+chain-lace, no start chains n=8 blocks flat: as it is 0.49/2.79/3.4 (0 springs)
+   without the yarn's step up to the next round  0.05/0.13/0.3 (15 springs)
+   without the closing slip stitch               0.06/0.34/0.8 (33 springs)
+   without start chains and slip stitches        0.42/2.33/3.5 (11 springs)
+   without any of them                           0.03/0.16/0.9 (47 springs)

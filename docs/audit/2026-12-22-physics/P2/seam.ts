@@ -1,0 +1,7 @@
+// B9: the springs that carry the energy, and what they are (start chain, join, turn of the round). npx tsx seam.ts name...
+import { sources } from './cache'; import { buildNetwork, paramsFor, blockFlat } from './lib';
+const names = process.argv.slice(2);
+for (const s of sources()) if (names.includes(s.name)) { const pat = s.load(), net = buildNetwork(pat, paramsFor(pat)); blockFlat(net); const H = (globalThis as any).__p2, S = H.springs, Y = H.Y, P = H.emb.P, g = net.graph; const rows: any[] = []; let E = 0;
+  const lab = (i: number) => { if (i >= net.nNodes) return `space#${i - net.nNodes}`; const nd = g.nodes[i], R = g.rounds[nd.round]; return `${R.label.replace('Rnd ', 'R')}+${i - R.first}/${R.last - R.first}:${nd.type}${nd.countsAs ? `=${nd.countsAs}` : ''}`; };
+  for (let q = 0; q < S.m; q++) { const a = S.I[q], b = S.J[q], d = Math.hypot(Y[2 * a] - Y[2 * b], Y[2 * a + 1] - Y[2 * b + 1]), d0 = Math.hypot(P[2 * a] - P[2 * b], P[2 * a + 1] - P[2 * b + 1]); const e = S.slack[q] && d < S.L[q] ? 0 : 0.5 * S.kL[q] * (d - S.L[q]) ** 2; E += e; rows.push({ q, e, a, b, L: S.L[q], d, d0, slack: S.slack[q] }); }
+  rows.sort((x, y) => y.e - x.e); console.log(`${s.name}: spring energy ${E.toFixed(4)}; ten largest carry ${(100 * rows.slice(0, 10).reduce((t, r) => t + r.e, 0) / E).toFixed(0)} %`); for (const r of rows.slice(0, 12)) console.log(`   ${(100 * r.e / E).toFixed(0).padStart(3)} %  ${lab(r.a)} - ${lab(r.b)}  rest ${r.L.toFixed(1)} now ${r.d.toFixed(1)} in layout ${r.d0.toFixed(1)}${r.slack ? ' (chain)' : ''}`); }

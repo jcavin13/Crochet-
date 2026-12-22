@@ -107,27 +107,67 @@ Looked at 10 pieces in the app's own Blocked view (`out/app_views.png` shows 8) 
 - **Long pieces are drawn small and diagonal.** The medallion strip lies at 45 degrees in the view.
 - **Star-petals-8 is a tangle of overlapping layers.** It says "can't judge", which fits.
 
+## 6. Follow-up: the words (B3, B4, B10 built)
+
+Display only; separate commit. Ran on 374 pieces before and after (`words.ts`, `words_diff.py`, list in `out/words.txt`). No verdict, size or stretch figure moved.
+
+- **B4:** 39 cards changed, all of them "can't judge". They now say what could not be judged and no longer print a verdict sentence or a stretch figure. Ten lose the words "the stitch-count check disagrees" from the headline; the count rule's reading stays in the card.
+- **B3:** no existing piece changes, because none has a wavy border. The 2 sc and 4 times cases of section 1 now name the border and never claim that every round reads flat (tests).
+- **B10:** three projects changed (circle trio, picot flowers, picot squares): "held at one point, so its length is not tested". The stored class is still "flat".
+
+## 7. Follow-up: why the middle is uneven (B9)
+
+**The uneven state really is the model's lowest-energy state found. The solver does not stop early and the pins are even.** All ran, `out/uneven.txt`.
+
+| Tested | Result |
+|---|---|
+| Pins turned by one repeat | match within 0.01 mm |
+| Tolerance 1,000 times tighter | same state |
+| Start from the averaged state, or an averaged layout | returns to the same uneven state in 5 of 6 pieces. Rundall also has a more even local minimum, at higher energy (0.562 against 0.520) |
+| All contact forces off | the five uneven pieces stay uneven (90 % distance 0.4 to 1.3) |
+| Chain-lace written without start chains | more uneven, not less |
+| Springs across the yarn's step up to the next round removed (8 to 21 springs) | unevenness (90 % distance) falls: chain-lace 1.27 to 0.22, pineapple 0.81 to 0.23, mesh wheel 1.21 to 0.58, antimacassar 1.38 to 0.68. Rundall unchanged |
+
+**Cause 1, most pieces:** the short springs from the last stitch of a round to the first of the next pull one place inwards or sideways. Slack chain rounds offer almost no resistance, so the whole middle shifts. **Cause 2, Rundall:** with every repeat given identical springs it is still uneven. Its centre is too full, and folding one way costs less than staying even.
+
+A real join also pulls, but a person pinning out a doily evens the repeats by hand (inferred, not compared with yarn).
+
+**Remedy, not applied (`evenrepeats.patch`):** after the verdict, solve once more with every repeat given the same springs, and draw that. Verdict, strains and pins still come from the ordinary solve. It is used only where the verdict is "blocks flat" or "firm pinning" and the even state reads no worse: at most 0.03 more fullness or stretch and at most one extra crossing, at the join. The one-crossing allowance was set after seeing that a limit of none rejected Rundall and pineapple-ring.
+
+Measured on all 191 round pieces (`out/even.txt`). 158 have a repeat in their flat layout, 135 of them an exact one; this compares each piece at its own repeat, so it covers more than the 88 above.
+
+| 135 pieces with an exact repeat | as solved | with the remedy |
+|---|---|---|
+| over half a stitch out of place | 58 | 20 |
+| over a whole stitch | 11 | 7 |
+| median 90 % distance | 0.44 | 0.00 |
+
+118 pieces are drawn evenly, 40 fail the guard and stay as solved. Verdict, message, size and stretch are the same in all 191. The extra time is 15 % of the solve (median, on a loaded machine; 48 % at the 90 % mark). Chain-lace, mesh wheel, pineapple-ring and the Rundall preset pass the guard; the corpus antimacassar, star-petals preset and plate-doily do not.
+
+By the drawn state's own springs, counting the join, its energy is higher in nearly every piece (median about 4 times): the join stitches are drawn stretched. So the picture would no longer be the solver's state, which the owner should know before choosing it. Without the guard the picture can mislead: plate-doily copies its fold into three places and a tangled star is combed smooth (`out/even_rejected.png`).
+
+Pictures: `out/even_before_after.png`, `out/even_more.png`. `evenhook.patch` goes on top of the first patch and is needed only by the measuring scripts.
+
 ## Fixes
 
 **(a) Plain bugs, code against spec or maths**
 1. Join reference distance, app and lab (B2). Use the piece's own flat layout.
-2. Disagreement flag ignores project borders, and claims every round reads flat when the border reads wavy (B3). The spec says the verdict is never silently at odds with the count rule.
-3. Do not print the solver's "Blocks flat" sentence and stretch figure under "can't judge" (B4). Display only.
+2. Disagreement flag ignores project borders, and claims every round reads flat when the border reads wavy (B3, **done**, section 6). The spec says the verdict is never silently at odds with the count rule.
+3. Do not print the solver's "Blocks flat" sentence and stretch figure under "can't judge" (B4, **done**, section 6). Display only.
 4. Boundary pins inside the fabric (B5). The spec's text must change with it, and pin fixtures will move, so the freeze needs the owner's yes.
-5. Single-point joins should say their length is not tested (B10).
+5. Single-point joins should say their length is not tested (B10, **done**, section 6).
 
 **(b) Modelling, needs a swatch or the owner's choice**
 1. The room rule (section 3) and its two limits.
 2. Rows: judge the change in width from row to row, or show "can't judge" when stitches are drawn many times their height (B1). The highest value on a library piece so far is 2.8; doubled rows reach 5.4.
 3. Pin spacing in stitch widths instead of millimetres (B6).
 4. Layers, leaf frames and crowded rings (B7, B8).
-5. Even repeats: solve one repeat, or average the repeats before drawing (B9).
+5. Even repeats: solve one repeat, or average the repeats before drawing (B9): prototype in section 7.
 
 **Most useful swatches:** a ch-5 mesh round with 9, 15 and 25 dc per loop; a rectangle with one row doubled; a granny 2 x 2 with 2 sc in each border stitch.
 
 ## Not looked at
 
 - Pieces over 9,000 stitches; free 3D; the bending model.
-- Why the inner rounds settle unevenly (B9), and whether a lower-energy even state exists.
 - The room rule in the lab, and lab verdicts for the families in section 1.
 - "On a table" for blocked pieces, the phone layout, and pin modes other than Auto.
