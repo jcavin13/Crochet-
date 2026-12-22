@@ -86,6 +86,14 @@ chain loop, the way along that loop from its nearer end to i's anchor. The bend 
 step follows the same rule. (Before, L was the mean width to i's *top*, so each join was pulled shut on the
 same side.)
 
+**Stitches worked into a loop's chains one by one.** (2026-12-22, SPEC_NOTES N33.) A stitch worked *into a
+chain space* gets no shear spring on that leg, and a chain-space chain is no shear neighbour: the loop is
+slack yarn its stitches slide on (N4). A chain that a counting stitch is worked into itself (`{node: c}`, as in
+`tr in each ch of next ch-5 sp`) is held by it, and the table's shear row applies to it as to any stitch's
+top: from the stitch in it to its neighbours, and from their stitches to it. (Before, such a round had shears
+only over the solid stretches below it, and its stitches slid along one another.) Its course springs stay
+tension-only.
+
 No gravity, no self-collision, no friction in v0.1 (known limitation: strong ruffles interpenetrate).
 
 ## 4. Solving
@@ -500,7 +508,8 @@ judged has the verdict **not judged** (never "blocks flat, 0 %").
 
 *Contact and order (circle embeddings, 2026-12-05 round 5).* The relaxed energy adds, per round,
 for each pair of consecutive counting stitches (a, b) (travel stitches and arm stitches aside, the
-pair in the round's working order) of which one is a fan stitch or anchored in one: with m the
+pair in the round's working order) of which one is a fan stitch, a stitch worked into a loop's chain
+itself (N33, 2026-12-22) or anchored in either: with m the
 midpoint of their first anchors and σ the round's working direction about the centre, the turn
 θ = angle from (a − m) to (b − m) taken in direction σ; when θ < 0 (b has swung past a) the
 energy ½·k·(s·ρ)²·θ², ρ the drawn mean distance of a and b from m, k = k_course·`order_stiffness`

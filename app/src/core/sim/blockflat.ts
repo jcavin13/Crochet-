@@ -154,7 +154,8 @@ export function ringRounds(net: Network): Set<number> {
 /**
  * Fan contact (physics.md §7.3, 2026-12-05). Pairs of consecutive stitch tops (a, b) of a round, at
  * least one of them a stitch of a fan on a chain loop (N18: FAN_ON_LOOP counting stitches worked
- * into one chain space) or worked into one, with their bases (first anchors) p, q. About the midpoint m of their
+ * into one chain space), a stitch worked into a loop's chain itself (N33), or a stitch worked into either,
+ * with their bases (first anchors) p, q. About the midpoint m of their
  * bases the reference embedding turns from a's top to b's in the round's direction σ (the sign of its
  * angular sweep about the centre); the blocked solves keep that order: a fan's cells cannot turn
  * inside out, a fan cannot swing over its neighbour or curl past its own loop. Pieces drawn on
@@ -196,7 +197,9 @@ export function orderPairs(net: Network, emb: Embedding, inc: Uint8Array, kOrder
   const A: number[] = [], B: number[] = [], Pa: number[] = [], Qb: number[] = [], S: number[] = [], R: number[] = [], K: number[] = [], TC: number[] = [];
   const done = (): OrderPairs => ({ a: Int32Array.from(A), b: Int32Array.from(B), p: Int32Array.from(Pa), q: Int32Array.from(Qb), sigma: Float64Array.from(S), rho: Float64Array.from(R), k: Float64Array.from(K), thc: Float64Array.from(TC) });
   if (emb.kind !== 'circle' || net.project || !(kOrder > 0)) return done();
+  // … and (N33) the stitches worked into a loop's chains one by one: a solid stretch across the loop
   const fans = fanStitches(net);
+  if (net.borne) for (let i = 0; i < n; i++) if (countsAsStitch(g.nodes[i]) && g.nodes[i].into.some((x) => 'node' in x && net.borne![x.node])) fans.add(i);
   if (!fans.size) return done();
   const held = new Set<string>();
   if (contact) for (let k = 0; k < contact.a.length; k++) held.add(`${contact.a[k]},${contact.b[k]}`);

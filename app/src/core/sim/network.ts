@@ -70,6 +70,8 @@ export interface Network {
   course?: CourseGroups;
   /** (round 12, not version 1) an oval worked round a foundation chain: its stadium reference (E2o, stadium.ts) */
   stadium?: Stadium;
+  /** (N33, not version 1) per node: a chain of a chain space that a counting stitch is worked into itself */
+  borne?: Uint8Array;
 }
 
 /** Plain-object view of the springs (for tests and debugging). */
@@ -678,6 +680,10 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       push(i, p, L, kw * sWale[i], WALE);
     }
   }
+  // N33: a loop's chain that a stitch is worked into itself (`tr in each ch of next ch-5 sp`) is held by it: it is a base
+  // like any stitch's top, and the stitches on it stand side by side
+  const borne = new Uint8Array(n);
+  if (!v1) for (let i = 0; i < n; i++) if (counting[i]) for (const x of g.nodes[i].into) if ('node' in x && x.node < n && chspChain[x.node]) borne[x.node] = 1;
   for (let i = 0; i < n; i++) {
     if (!counting[i]) continue;                          // N3
     for (const a of anchors[i]) {
@@ -694,12 +700,12 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
         for (const nb of [a - 1, a + 1]) if (nb >= 0 && nb < n && nb !== i && loopOf[nb] === loopOf[a]) push(i, nb, fanCell(i, nb), ks * sWale[i], SHEAR);
         continue;
       }
-      if (a >= n || chspChain[a]) continue;              // N4
+      if (a >= n || (chspChain[a] && !borne[a])) continue;              // N4, N33
       // (2026-12-09) nor against a picot's neighbours: a picot is a small closed loop standing out of
       // its round, and a stitch worked into it (a join) sits on its tip, not beside its base
       if (!v1 && g.nodes[a].type === 'picot') continue;
       for (const nb of [a - 1, a + 1]) {
-        if (nb >= 0 && nb < n && prounds[nb] === prounds[a] && nb !== i && !(tchChain[nb] || chspChain[nb])) {
+        if (nb >= 0 && nb < n && prounds[nb] === prounds[a] && nb !== i && !(tchChain[nb] || (chspChain[nb] && !borne[nb]))) {
           const L = packedLeg(i, a) ? hyp(h[i], Lc(a, nb) * (packF[nb] < 1 ? Math.max(packF[a], packF[nb]) : 1))
             : ref.has(i, a) && G[nb] === G[a] && !leafLeg(i, a) ? ref.cell(i, nb, hw[i]) : hyp(hw[i], Lc(a, nb));
           push(i, nb, L, ks * sWale[i], SHEAR);
@@ -1094,7 +1100,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   return {
     nNodes: n, nParticles, m, I, J, L, k: K, kind, slack, springs,
     particleRound: Int32Array.from(prounds), virtualSpace, spaceParticle, anchors,
-    width: w, height: h, graph: g, params, spines, pointedLoops, outline, course: cg, c2c,
+    width: w, height: h, graph: g, params, spines, pointedLoops, outline, course: cg, c2c, borne,
     ...(stadium ? { stadium } : {}),
   };
 }
