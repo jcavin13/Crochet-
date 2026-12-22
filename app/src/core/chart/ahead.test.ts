@@ -13,7 +13,7 @@ import { paramsFor } from '../params';
 import type { Anchor, Graph, Pattern, StitchType } from '../graph';
 import { pieceView } from '../project/pieces';
 import { chartToSvg, layoutChart, wedgeView } from './index';
-import type { ChartLayout } from './types';
+import type { ChartLayout, Pt } from './types';
 
 const compile = (text: string): Pattern => {
   const r = compilePattern(text);
@@ -61,6 +61,15 @@ const between = (g: Graph, k: number) => {
   }
   return out;
 };
+
+/** How far q is from the middle of the arc from A to B about the centre of their round. */
+const gapDist = (q: Pt, A: Pt, B: Pt, c: Pt = { x: 0, y: 0 }) => {
+  const mx = (A.x + B.x) / 2 - c.x, my = (A.y + B.y) / 2 - c.y, m = Math.hypot(mx, my);
+  const r = (Math.hypot(A.x - c.x, A.y - c.y) + Math.hypot(B.x - c.x, B.y - c.y)) / 2;
+  return Math.hypot(q.x - c.x - (mx / m) * r, q.y - c.y - (my / m) * r);
+};
+/** (A counting chain's node stands at its last chain's middle, a little below its top.) */
+const gapTol = (g: Graph, t: number, u: number) => (g.nodes[t].type === 'ch' || g.nodes[u].type === 'ch' ? 0.25 : 0.02);
 
 describe('a stitch worked between two stitches (notation.md 3.13), compiled from pattern text', () => {
   it('radial: half-way between the two stitches named, at their height', () => {
@@ -120,7 +129,7 @@ describe('a stitch worked between two stitches (notation.md 3.13), compiled from
       expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(1e-9);
       // both from the gap's middle
       const A = L.nodes[x.t], B = L.nodes[x.u];
-      expect(Math.hypot(a.x - (A.x + B.x) / 2, a.y - (A.y + B.y) / 2)).toBeLessThan(0.1);
+      expect(gapDist(a, A, B)).toBeLessThan(gapTol(g, x.t, x.u));
       expect(Math.hypot(L.nodes[x.id].x - L.nodes[y.id].x, L.nodes[x.id].y - L.nodes[y.id].y)).toBeGreaterThan(0.3);
     }
   });
@@ -132,7 +141,7 @@ describe('a stitch worked between two stitches (notation.md 3.13), compiled from
     const L = layoutChart(p.graph, paramsFor(p));
     for (const { id, t, u } of between(p.graph, 2)) {
       const q = L.nodes[id].legs[0], A = L.nodes[t], B = L.nodes[u];
-      expect(Math.hypot(q.x - (A.x + B.x) / 2, q.y - (A.y + B.y) / 2)).toBeLessThan(0.1);
+      expect(gapDist(q, A, B, L.project!.pieces[0].place)).toBeLessThan(gapTol(p.graph, t, u));
     }
   });
 });

@@ -7,7 +7,7 @@
  *  - `place`     every coordinate is a number;
  *  - `symbol`    every stitch is drawn as what it is (its type, its symbol);
  *  - `round`     the stitches of a plain round stand on that round, and point away from the centre
- *                (up, in rows);
+ *                (up, in rows); a row's stitches stand in the row;
  *  - `foot`      every stem starts at the stitch, space or gap it is worked into;
  *  - `overlap`   no two stitches are drawn one on the other;
  *  - `crowded`   the symbols do not lie across others they have nothing to do with: every stitch may
@@ -48,6 +48,10 @@ export const FOOT_TOL_LOOSE = 0.6;
 export const FOOT_TOL_TCH = 1.1;
 /** …and of the edge stitch whose row end it is worked into: the row's side, at any height of it. */
 export const FOOT_TOL_SIDE = 1.9;
+/** A border's stem beside a corner is cut short on purpose, pointing at its stitch (layout.ts): up to this far short of it, on the line to it. */
+export const BORDER_SHORT = 1.3;
+/** The tops of a row's stitches stand within this of the row's middle one: shells, rings and scallops reach 5.6; a row whose edge has drifted off it, 20 and more. */
+export const ROW_TOL = 8;
 /** A decrease drawn narrower than its stitches: the middle of its feet within this of the middle of its stitches. */
 export const TOG_TOL = 1.2;
 /** Crosses this close (half a cross) are drawn one on the other… */
@@ -103,6 +107,12 @@ function footOff(L: ChartLayout, g: Graph, n: ChartNode, a: Anchor, q: Pt): numb
   const at = anchorNodes(a).map((t) => N[t]);
   if (at.some((t) => !t)) return Infinity;
   const d = dist(q, mean(at)), t = at[0];
+  if (L.rounds[n.round]?.border && n.legs.length === 1 && d <= BORDER_SHORT && toSeg(q, n, mean(at)) < 0.1 && dist(n, mean(at)) > d) return 0;
+  if (at.length === 2) {
+    // (between the two, not at one of them: the middle half of the way across, at any height of it)
+    const [p, u] = at, wx = u.x - p.x, wy = u.y - p.y, f = ((q.x - p.x) * wx + (q.y - p.y) * wy) / Math.max(1e-9, wx * wx + wy * wy);
+    if (f < 0.25 || f > 0.75) return Infinity;
+  }
   // (a corner-to-corner piece: what is worked into a tile's edge is spread along that edge)
   if (a.part === 'side' || (a.part === 'base' && L.c2c)) return d / FOOT_TOL_SIDE;
   if (t.kind === 'tch') return d / FOOT_TOL_TCH;
@@ -186,6 +196,17 @@ export function chartFaults(layout: ChartLayout, graph: Graph): ChartFault[] {
     }
   }
   for (const [k, l] of inward) { const w = l.filter((id) => id >= 0); if (w.length * 2 > l.length) fail('round', k, ...w); }
+
+  // --- a row's stitches in the row
+  if (layout.mode !== 'radial' && !layout.project && !layout.edging && !layout.mitre && !layout.c2c) {
+    for (const R of layout.rounds) {
+      if (R.kind !== 'row' || R.first < 0 || R.border || R.side || R.frame) continue;
+      const ns = N.slice(R.first, R.last + 1).filter((n) => n && ok[n.id] && n.kind === 'stitch');
+      if (ns.length < 3) continue;
+      const mid = ns.map((n) => n.y).sort((a, b) => a - b)[ns.length >> 1];
+      for (const n of ns) { count('round', R.index); if (Math.abs(n.y - mid) > ROW_TOL) fail('round', R.index, n.id); }
+    }
+  }
 
   // --- one stitch drawn on another
   const sts = N.filter((n, id) => n && ok[id] && n.kind === 'stitch').sort((a, b) => a.x - b.x);

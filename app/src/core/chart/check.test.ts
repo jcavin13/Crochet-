@@ -67,8 +67,6 @@ describe('chartFaults: a wrong layout is caught, whatever is wrong with it', () 
       expect(chartFaults(L, p.graph), `${f} as drawn`).toEqual([]);
       const W = structuredClone(L);
       WRONG[what](W);
-      // (rows are not laid out about a centre: turning them inside out about it is no mistake a row can make)
-      if (what === 'rounds inside out' && L.mode !== 'radial') continue;
       const v = chartVerdict(W, p.graph);
       expect(v.faithful, `${f}: ${what}`).toBe(false);
       expect(v.unusable.length, `${f}: ${what}`).toBeGreaterThan(0);
@@ -98,7 +96,7 @@ describe('chartFaults: a wrong layout is caught, whatever is wrong with it', () 
   });
 
   it('a stitch between two stitches must start at the gap, not at the first of them', () => {
-    const p = load('data/presets/doily/gap-wheel-28.cro'), L = lay(p);
+    const p = load('data/corpus/vintage-beeton-doyley-gap-wheel-28.cro'), L = lay(p);
     expect(chartFaults(L, p.graph)).toEqual([]);
     let n = 0;
     for (const nd of p.graph.nodes) {
