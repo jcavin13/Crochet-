@@ -125,6 +125,14 @@ PROJECTS_KNOWN: dict[str, str] = {}
 # as in the app's test of the same project (app/src/core/sim/project.test.ts).
 BODY_CURL_KNIFE_EDGE = {"project_granny_2x2_border"}
 
+# Flowers in a chain, each joined to the next at one picot: they fold about those points at no energy
+# cost, so how far the assembly is folded is arbitrary. Measured 2026-12-22: rest lengths nudged by 1e-9
+# give Rg 16.1, 16.8 or 11.1 (and "ruffle" for the last) at energies within 0.3 %; the same commit gave
+# 16.1 on three GitHub runners and 17.1 on a fourth. The assembly's own shape (class, A, W, Rg) is not
+# asserted; its pieces, joins and overall verdict are, and its energy, which is determined, is as well.
+FREE_FOLD = {"project_picot_flowers"}
+FREE_FOLD_ENERGY_REL = 0.02
+
 
 def project_diff(name: str, rec: dict, ref: dict) -> list[str]:
     """`lab_diff` of a project record, without the verdicts that differ between machines."""
@@ -132,6 +140,10 @@ def project_diff(name: str, rec: dict, ref: dict) -> list[str]:
     if name in BODY_CURL_KNIFE_EDGE:
         # only the body's curl class and the two overall verdicts derived from it may differ
         diff = [d for d in diff if not d.startswith(("/overall:", "/regions/overall:", "/regions/body/class:"))]
+    if name in FREE_FOLD:
+        diff = [d for d in diff if not d.startswith(("/class:", "/A:", "/W:", "/Rg:"))]
+        if abs(rec["energy"] - ref["energy"]) > FREE_FOLD_ENERGY_REL * abs(ref["energy"]):
+            diff.append(f"/energy: {rec['energy']} != {ref['energy']}")
     return diff
 
 

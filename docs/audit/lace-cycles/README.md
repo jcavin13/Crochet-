@@ -42,13 +42,13 @@ those can be fitted to a wrong layout and then report no strain (`made/rows-doub
 |---|---|---|---|
 | offset | centre of each closed round against the edge's, less what the layout has, share of the edge's radius | 0.1 | 0.08 (classic granny) |
 | uneven | distance of a stitch from the mean place of its copies in the other repeats, 90 % value, stitch widths | 0.9 | 0.78 (classic granny) |
-| crossings | yarn links that cross now and not in the layout, same layer, well inside both links, per 100 nodes | 2 | 0.8 (2 x 2 granny project) |
+| crossings | yarn links that cross now and not in the layout, same layer, well inside both links, laps of crowded petals left out, per 100 nodes | 2 | 0.8 (2 x 2 granny project) |
 | overlaps | stitch tops under 0.35 of a width apart that were not in the layout, per 100 nodes | 2.5 | 0; a good snowflake reaches 2.4 where its arms fold |
 | long | drawn length over the stitch table's height, worst stitch (named) | 2.6 | 1.68; shell and petal edges reach 2.55 |
 | squashed | the same, inverted | 2.5 | 1.05 |
 | chains | a chain run's drawn length over its chains' width | 1.35 | 1.29 (mesh) |
 | inside | pins with less than 30 degrees of open space beside them | 1 pin | 0 |
-| gap | widest pin gap over the usual one | 2.5 | 1.9 (sc rows) |
+| gap | widest pin gap over the usual one or 25 mm, whichever is more (the mouth of an open frame left out) | 2.5 | 1.9 (sc rows) |
 | bare | corners or points of the edge (under 120 degrees) with no pin within 2.5 widths | 1 | 0 |
 | wave | the edge's extra length of path over the layout's | 0.15 | 0.01 |
 
@@ -60,6 +60,11 @@ octagon, ovals and the bordered 2 x 2 project, all looked at. Each limit is abov
 except `offset`, `uneven` and `chains`, where the granny square and the mesh come close. A limit was then kept only if the
 control pieces just above it looked wrong. `long` is set by fans instead: the outer stitches of a good shell are drawn 2 to
 2.5 times their height.
+
+**Crowded petals** (`petalLaps`, added after cycle 1). In a layered rose a round of petals with nothing worked into it, the
+next round behind it, may be wider than the circle it reaches; its petals then lie over their neighbours, as in life. Their
+crossings and overlaps with each other and with each other's loops are stored apart (`petals`) and raise no flag. A petal
+crossing itself or its own loop still counts.
 
 **What a piece should do** (`expect`): `flat` lies flat by construction, `made` is published or designed to lie flat (a hint,
 not proof), `full` was given far too many stitches, `tight` far too few, `unknown`. `verdicts-contradict.png` lists `flat` and
@@ -85,3 +90,19 @@ stitches drawn 10.6 times their height; `pineapple-ring` and `rundall-fan-medall
 `c2c_square_5` has its last tile folded over its pins.
 
 Cycle 1: 130 pieces, 65 flagged, 10 with contradictory words. It has not been worked through.
+
+Second pair of fixes (`results/*-after2.jsonl`). Layered roses: about two thirds of the marked crossings were petals lying
+over their neighbours, a fault of the measure (`img/roses-before.jpg`, `img/roses-after.jpg`: the pieces are the same, the
+marks are not). What is left is real: in the two roses whose petals need three to four times their circle, the petals press
+the loops under them into folds, because the flat solve has no way up. Crosswise frames: laid closed, and pinned at every
+scallop (`img/crosswise-before.jpg`, `img/crosswise-after.jpg`). The `gap` measure changed at the same time: small pins
+close together no longer make an ordinary gap look wide.
+
+Third fix (`results/*-after3.jsonl`, SPEC_NOTES N33), from looking at the Mee block wheel in the app. Its last round, worked
+into the chains of the loops one by one, had no shears between the blocks, so its stitches slid along one another: the edge
+stepped by 1.5 to 2 mm at the blocks' ends, and the three blocks without a pin sank by 1.5 mm
+(`img/block-wheel-yarn-before-after.jpg`; `img/loop-chains-before-after.jpg` for two others). `after3` also holds the step up into a round
+(N31), merged between the two runs; of the pieces both sets share, N33 changes only the column wheel, the
+antimacassar circle, chain-lace, the two corner-to-corner squares and `new/c2c-border`. Pinning every repeat alike (9, 18 or 27 pins
+for the 17 of the even spacing) was tried on the block wheel: 18 were no better and 9 worse, so the pins are as they were.
+Still poor: `vintage-mee-doily-loop-wheel-10`, whose edge is far too full for the size it is pinned at.

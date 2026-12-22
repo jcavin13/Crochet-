@@ -95,6 +95,14 @@ stitch worked right after it into the same loop (`sl st in next ch-5 sp, ch 1, s
 the loop: it attaches where that stitch does. (A starting chain that counts as a stitch stands on its slip
 stitch, which keeps its share.)
 
+**Stitches worked into a loop's chains one by one.** (2026-12-22, SPEC_NOTES N33.) A stitch worked *into a
+chain space* gets no shear spring on that leg, and a chain-space chain is no shear neighbour: the loop is
+slack yarn its stitches slide on (N4). A chain that a counting stitch is worked into itself (`{node: c}`, as in
+`tr in each ch of next ch-5 sp`) is held by it, and the table's shear row applies to it as to any stitch's
+top: from the stitch in it to its neighbours, and from their stitches to it. (Before, such a round had shears
+only over the solid stretches below it, and its stitches slid along one another.) Its course springs stay
+tension-only.
+
 No gravity, no self-collision, no friction in v0.1 (known limitation: strong ruffles interpenetrate).
 
 ## 4. Solving
@@ -198,6 +206,11 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   wedge's straight height taken out, the last wedge first. A row into row ends (the heading) is laid
   stitch by stitch beside its row end and turns with that row. (Before: the rows stacked straight and
   the crosswise frame folded on itself, "will not block flat 110 %".)
+  *A closed frame* (lab/SPEC_NOTES N32, 2026-12-22; `closeFrame`): three wedges or more that all turn the
+  same way and add up to 360° ± 15° (`FRAME_TURN`) make a frame whose two ends are sewn together. Each θ is
+  eased by the smallest share of itself (least squares) that brings the last row's tops onto the foundation
+  chain, half a chain's width off it, the whole turn exactly 360°; if one needs more than 30 %
+  (`FRAME_EASE`) the strip stays open. Pinned by `edging_crosswise_frame_closed`.
   (c) *A fan the next row goes round* (`roundFans`): a fan of ≥ 5 stitches in a chain loop (N8e) that
   only the next row works into, one stitch in each (`ch 1, (dc, ch 1) in each st across`): the fan is
   laid as a scallop as N8e lays a free one, and each of those stitches stands its height out from its
@@ -364,7 +377,8 @@ symmetric: angle θ0 + q·sgn·2π/n at the mean radius (θ0 the circular mean).
 r_valleys ≥ the *front reach* (the largest radius of any node of a lower tier than the pinned round's):
 valleys inside it lie under a tier in front, where no pin can go (Beeton star-petals-8: the bases of
 the outer petals lie under the third tier's petals). Outline pieces and
-projects: the boundary (outermost node per angular sector, left out when it has fabric all round it: no
+projects: the boundary (outermost node per angular sector, never one of the chains under
+a side scallop, below, 2026-12-22; left out when it has fabric all round it: no
 angle of 30° or more at the node is free of the layout's courses and wales all the way out, 2026-12-22;
 a sector narrower than a stitch can miss the edge of a long piece), its local radial maxima in the top
 `pin_point_band` of the relief (corners; symmetric when that moves none by > 5 % of r_max), valleys
@@ -389,6 +403,12 @@ Further pin rules (2026-12-09…10; listed here 2026-12-08, audit §1.4, `select
 * *Edging tips*: the last row of a row piece with nothing after it (an edging), when its relief is at
   least half a stitch high: one pin per run of the row standing in the upper half of its relief, at the
   run's highest node (the middle one of a level top).
+* *Side scallops* (2026-12-22, `sideScallops`): an edging worked crosswise has its scallops along its side: a
+  row that starts with at least 3 stitches, as many as its chains or more, over the chain loop that ended the
+  row below, nothing worked into them (not in corner-to-corner pieces). No pin goes through the loop's chains
+  or the chains the row turns up beside the scallop. Two or more of them are pinned like an edging's tips, each at its stitch furthest from the loop's foot
+  (the node the loop's first chain comes from). The loop is a hinge, so a scallop without a pin turned over
+  its neighbour at no cost in the solve.
 
 ### 7.3 Solve and verdict
 
@@ -499,7 +519,8 @@ judged has the verdict **not judged** (never "blocks flat, 0 %").
 
 *Contact and order (circle embeddings, 2026-12-05 round 5).* The relaxed energy adds, per round,
 for each pair of consecutive counting stitches (a, b) (travel stitches and arm stitches aside, the
-pair in the round's working order) of which one is a fan stitch or anchored in one: with m the
+pair in the round's working order) of which one is a fan stitch, a stitch worked into a loop's chain
+itself (N33, 2026-12-22) or anchored in either: with m the
 midpoint of their first anchors and σ the round's working direction about the centre, the turn
 θ = angle from (a − m) to (b − m) taken in direction σ; when θ < 0 (b has swung past a) the
 energy ½·k·(s·ρ)²·θ², ρ the drawn mean distance of a and b from m, k = k_course·`order_stiffness`

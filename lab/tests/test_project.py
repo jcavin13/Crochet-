@@ -122,6 +122,20 @@ def test_border_layout_round_the_assembly():
     assert net.project.border == 4
 
 
+def test_free_fold_record_still_catches_faults():
+    """A free fold may differ; a piece, a join, the overall verdict or the energy may not."""
+    name = "project_picot_flowers"
+    ref = json.loads((FIXTURES_DIR / "extra" / "projects" / f"{name}.lab.json").read_text(encoding="utf-8"))
+    cur = lambda **kw: {**json.loads(json.dumps(ref)), **kw}
+    assert not project_diff(name, cur(Rg=11.14, W=0.35, **{"class": "ruffle"}), ref)
+    assert project_diff(name, cur(energy=ref["energy"] * 1.05), ref)
+    assert project_diff(name, cur(overall="puckers"), ref)
+    bent = cur()
+    bent["pieces"][0]["class"] = "cup"
+    assert project_diff(name, bent, ref)
+    assert project_diff("project_picot_squares", cur(Rg=11.14), ref)
+
+
 def test_deterministic(nets):
     pat, net = nets["project_hex_3_jayg"]
     again = build_network(G.load(PROJECTS["project_hex_3_jayg"]))

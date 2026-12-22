@@ -332,7 +332,12 @@ same); the corpus report. `mitred_square.lab.json` was solver noise and was put 
 
 ## Fixed: loops hang free of the join (the doilies still off centre)
 
-Spec §3 "The step up into a round", SPEC_NOTES N34. Ran on b3f3ebb.
+Spec §3 "The step up into a round", SPEC_NOTES N34. The causes and this table were run on b3f3ebb with N34 alone. The branch
+now also holds N32 and N33 (merge of dcee202); the picture, `P1/centre.txt` and the survey figures below are for all three together.
+
+**One piece is worse with N33: `vintage-mee-doily-loop-wheel-10`.** With N34 alone it is 0.1 mm off and needs 0.9 % stretch; with N33 alone 3.2 mm
+and 1.2 %; with both 1.7 mm and 5.0 %, and its last round (200 dc, too many for the circle) buckles between the pins, so the picture
+shows a star. Its centre test in `joinStep.test.ts` (within 1 mm) FAILS on this branch and is left failing: the piece is being worked on under N33.
 
 ![Before and after, blocked](P1/loop_picture.png)
 
@@ -360,13 +365,13 @@ only pulls. (2) The bend across a step is as long as the two steps it spans. (3)
 step from stitch to stitch. (4) A slip stitch that starts a round in a loop sits where the round's first stitch is worked:
 N7's rule for snowflake arms, now for every loop. No stiffness, threshold or table weight changes.
 
-**All 351 round pieces** (`P1/centre.txt`): mean offset of the 230 that move 3.3 -> 2.7 % of the radius; 88 closer, 48 away.
-The largest moves away, the grannies (2.9 -> 4.2, triangle 1.6 -> 4.1), are the table's measure, which counts chains: by their
+**All 351 round pieces** (`P1/centre.txt`): mean offset of the 230 that move 3.3 -> 2.7 % of the radius; 92 come closer and 52 move away by over 0.05 mm.
+(N34 alone: the same mean.) The largest moves away, the grannies (2.9 -> 4.2, triangle 1.6 -> 4.1), are the table's measure, which counts chains: by their
 stitches alone they go 7.4 -> 0.5 and 7.0 -> 0.7 mm.
 
-**Verdicts that change: three**, all to blocks flat: `raised-rose-6` and the preset `after-...-flower-4` from "can't judge",
-the preset `rose-hexagon` from "will not block flat". Needed stretch moves over 1.5 points on four: `gap-wheel-28`
-30 -> 36 %, `trefoil-3` 36 -> 34 %, preset `lady-star-5` 8 -> 6 %, fixture `one_round_leaves` 2.4 -> 0.8 %.
+**Verdicts that change: five.** Three from N34, all to blocks flat: `raised-rose-6` and the preset `after-...-flower-4` from
+"can't judge", the preset `rose-hexagon` from "will not block flat". Two from N33, the same with N33 alone:
+`point-star-6` blocks flat -> firm pinning (13.7 %), `antimacassar-circle-8` blocks flat -> "can't judge".
 
 **What is still off, and why.**
 
@@ -399,6 +404,10 @@ the printed sizes. Version 1 (saved) snowflakes, presets, doilies and mandalas d
 `hexagon-motif-6`) as known faults; both are gone, so the list is too, and the test is stricter. Position hashes taken again:
 three in `formStart.test.ts`, three snowflake seeds in `mainidentity.test.ts`.
 
-**Projects, and the other views.** 11 of the rows pieces and projects have a changed network; no blocked verdict moves. Free and
+**Projects, and the other views.** (Free and On a table: N34 alone; not run again after the merge.) 11 of the rows pieces and projects have a changed network; no blocked verdict moves, merged code included. Free and
 On a table, over the 155 changed pieces up to 800 stitches: the shape word changes on 17 Free and 2 On a table, all lace whose free
 shape lies near the border between two words. The longer pieces' Free and table views were not compared.
+
+The lab's gradient check (`test_sim.py`) failed on the new `chain_space_motif` network by rounding: at an energy of 4200 a step of 1e-6
+leaves an error of 7e-7, over the test's 1e-7. The error falls as 1/step (7e-8 at 1e-5, 8e-9 at 1e-4), so the gradient is right; the test now
+uses 1e-5, with its tolerances as they were.

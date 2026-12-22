@@ -60,6 +60,7 @@ class Network:
     course: object = None   # CourseGroups of the reference geometry (N1); used by crolab.embedding
     c2c: object = None      # crolab.spine.C2CNet: corner-to-corner tiles on their grid (N23)
     stadium: object = None  # crolab.stadium.Stadium: (round 12) an oval round a foundation chain (E2o)
+    borne: np.ndarray = None  # bool [n]: a loop's chain a counting stitch is worked into itself (N33)
 
     @property
     def m(self) -> int:
@@ -804,6 +805,15 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             else:
                 L = ref.cell(i, p, hw[i]) if (metric and ref.has(i, p)) else hw[i]
             gen.append((i, p, L, kw * s_wale[i], WALE))
+    # N33: a loop's chain that a stitch is worked into itself (`tr in each ch of next ch-5 sp`) is held by
+    # it: it is a base like any stitch's top, and the stitches on it stand side by side
+    borne = np.zeros(n, bool)
+    if metric:
+        for i in range(n):
+            if g.counts_as_stitch(i):
+                for x in g.nodes[i]["into"]:
+                    if "node" in x and chsp_chain[x["node"]]:
+                        borne[x["node"]] = True
     for i in range(n):
         if metric and not g.counts_as_stitch(i):
             continue  # slip stitches lie flat in the fabric: no column, no shear (N3)
@@ -824,12 +834,12 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
                     if 0 <= nb < n and nb != i and loop_of[nb] == loop_of[a]:
                         gen.append((i, nb, fan_cell(i, nb), ks * s_wale[i], SHEAR))
                 continue
-            if a >= n or (metric and chsp_chain[a]):
-                continue  # a stitch worked into a slack loop does not shear against it (N4)
+            if a >= n or (metric and chsp_chain[a] and not borne[a]):
+                continue  # a stitch worked into a slack loop does not shear against it (N4, N33)
             if metric and g.nodes[a]["type"] == "picot":
                 continue  # nor against a picot's neighbours: it sits on the picot's tip (2026-12-09)
             for nb in (a - 1, a + 1):
-                if 0 <= nb < n and prounds[nb] == prounds[a] and nb != i and not (metric and (tch_chain[nb] or chsp_chain[nb])):
+                if 0 <= nb < n and prounds[nb] == prounds[a] and nb != i and not (metric and (tch_chain[nb] or (chsp_chain[nb] and not borne[nb]))):
                     if packed_leg(i, a):
                         L = math.hypot(h[i], Lc(a, nb) * (max(pack_f[a], pack_f[nb]) if pack_f[nb] < 1 else 1.0))
                     elif metric and ref.has(i, a) and G[nb] == G[a] and not leaf_leg(i, a):
@@ -1245,7 +1255,7 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         particle_round=np.array(prounds, dtype=np.int64), virtual_space=virtual_space,
         space_particle=space_particle, anchor_particles=anchors, width=w, height=h, graph=g,
         params=params, slack=np.array([is_slack(a[0], a[1], a[4]) for a in arr], dtype=bool),
-        spines=spines, pointed_loops=pointed, outline=outline, course=cg, c2c=c2c,
+        spines=spines, pointed_loops=pointed, outline=outline, course=cg, c2c=c2c, borne=borne,
         stadium=stadium,
     )
 

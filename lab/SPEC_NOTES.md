@@ -594,6 +594,30 @@ mat-leaves-8, one 1.2 mm spring that alone held the mat 7 mm off).
 apart and the ch 1 between them drew the loop shut: N7's rule, which said it could be extended to every loop, now
 is (`startSlipStitches` / `start_slip_stitches`).
 
+**N32 — a crosswise frame is laid closed, and its scallops are pinned.** (2026-12-22, lace audit cycle 1.)
+`crosswise-frame-2` was tangled at one corner. Its wedges turn 4 x 90.7 degrees and its first side is three
+rows longer than the third (the heading row, the first row of the designer's sequence and the last), so E1r (b)
+laid the strip's last rows, 17 mm of them, over its first. The ends are sewn together, so the layout closes: the
+smallest relative change of the wedge angles that meets three conditions (the last row's middle on the
+foundation, x and y; the turn 360 degrees), by Newton. It is 2 to 6 % of a wedge for the preset, up to 25 % for a
+frame of two scallops a side. The frame comes out a slight trapezium, as the pattern makes it. Generator 1's
+frames turn 292 degrees: they do not close and stay as they were. The two ends are not tied: the seam is not in
+the pattern, and in the solve it opens by about a row.
+Pins: `sideScallops` and `scallopTips` (physics.md section 7.2). The pins found inside the fabric after a
+turned row met a loop at its last chain were in chains under a scallop, about which it had turned.
+
+**N33 — stitches worked into a loop's chains one by one stand side by side.** (2026-12-22, `borne` in both
+networks; physics.md sections 3 and 7.3.) `tr in each ch of next ch-5 sp` makes the same solid fabric as `tr in
+next 5 sts`, but N4 gave its stitches no shear, since their bases are a loop's chains. In the Mee block wheel's
+last round (153 tr, 5 % more than its circle) 90 of the 306 shears existed, those over the blocks: the arcs
+between were free to slide down past the blocks' ends by 1.5 to 2 mm, and the blocks without a pin sank
+instead. Now a chain that a counting stitch is worked into itself is a base like a stitch's top. Stitches worked
+into the space are unchanged (they do slide), and so is N4's tension-only course.
+With the shears alone a round far too full for its circle folded into tight pleats, its cells turned inside out
+(fan wheel Rnd 10, 60 % over: 72 to 166 crossings), so the order contact covers these stitches too: 2 crossings.
+Verdicts: Beeton point star `blocks flat` to `firm pinning` (its Rnd 2 is 14 % too full, which the sliding hid).
+Not in the app's `version: 1` network.
+
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
 Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,
