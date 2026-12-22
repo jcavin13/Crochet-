@@ -165,3 +165,28 @@ def test_an_oval_is_pinned_round_its_edge_only():
     edge = boundary_nodes(net, emb)
     inner = [i for i in range(net.n_nodes) if nodes[i]["round"] == 2]
     assert seen_from_outside(net, emb.P, inner + edge) == edge
+
+
+def test_loop_edge_pins():
+    """N35: a smooth edge over chain loops is pinned at like stitches of its repeat (TypeScript loopEdgePins)."""
+    from types import SimpleNamespace
+
+    from crolab.embedding import loop_edge_pins
+
+    def edge(repeat: str, times: int):
+        """Stitch 100 + k on base k; repeat: 'n' a base that is a stitch, 'c' a loop's chain."""
+        row = repeat * times
+        nodes = [{"type": "sc"} for _ in range(100 + len(row))]
+        return SimpleNamespace(graph=SimpleNamespace(nodes=nodes, counts_as_stitch=lambda i: True), n_nodes=len(nodes),
+                               borne=[c == "c" for c in row] + [False] * (len(nodes) - len(row)),
+                               anchor_particles=[[]] * 100 + [[k] for k in range(len(row))]), [100 + k for k in range(len(row))]
+    net, seq = edge("ncccc", 20)                     # 20 loops, 100 stitches
+    assert loop_edge_pins(net, seq, 17) == seq[::5]
+    assert loop_edge_pins(net, seq, 10) == seq[::10]
+    assert loop_edge_pins(net, seq, 40) == []          # 20 are too few
+    net, seq = edge("cccnc", 20)
+    assert loop_edge_pins(net, seq, 17) == seq[3::5]
+    net, seq = edge("nnccc", 20)                     # no stitch with the same edge to either side stands on a stitch
+    assert loop_edge_pins(net, seq, 17) == []
+    net, seq = edge("n", 100)
+    assert loop_edge_pins(net, seq, 17) == []

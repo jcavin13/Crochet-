@@ -1515,6 +1515,34 @@ def _plateau_pick(vals: list[float], eps: float, want_max: bool) -> int:
 TWIN_MAX_REPEATS = 24
 
 
+def loop_edge_pins(net: Network, seq: list[int], want: int) -> list[int]:
+    """Pins of a smooth edge of solid fabric worked over chain loops (N33), about `want` of them, each on the
+    like stitch of the edge's repeat: a stitch with a stitch under it and the same edge to either side, every
+    whole number of repeats. Empty when none come within a third of `want` (TypeScript loopEdgePins)."""
+    g, L, borne = net.graph, len(seq), net.borne
+    A = net.anchor_particles
+    if borne is None or not all(g.counts_as_stitch(i) and A[i] for i in seq):
+        return []
+    on = [any(a < net.n_nodes and borne[a] for a in A[i]) for i in seq]
+    if not any(on) or all(on):
+        return []
+    sig = [(g.nodes[i].get("countsAs") or g.nodes[i]["type"], on[k], len(A[i])) for k, i in enumerate(seq)]
+    n = L
+    while n > 1 and (L % n or any(sig[k] != sig[(k + L // n) % L] for k in range(L))):
+        n -= 1
+    m = 0
+    for d in range(8, min(n, 64) + 1):
+        if n % d == 0 and 3 * max(d, want) <= 4 * min(d, want) and (not m or abs(d - want) <= abs(m - want)):
+            m = d
+    if not m:
+        return []
+    p = L // n
+    for j in range(p):
+        if not on[j] and all(sig[(j + k) % L] == sig[(j - k) % L] for k in range(1, p // 2 + 1)):
+            return [seq[j + q * L // m] for q in range(m)]
+    return []
+
+
 def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict | None = None) -> Pins:
     """Pins a blocker would put in (physics.md §7.2).
 
@@ -1641,16 +1669,23 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
         # smooth edge: evenly spaced pins
         rbar = sum(rr) / len(rr)
         npins = int(min(64, max(8, math.floor(TAU * rbar / spacing + 0.5))))
-        k0 = next(k for k in range(len(rr)) if rr[k] >= rmax - eps)   # first outermost (ties within eps)
-        step = TAU / npins
-        ks = []
-        for q in range(npins):
-            want = th[k0] + q * step
-            best = min(range(len(B)), key=lambda k: (abs(wrap_angle(th[k] - want)), k))
-            if best not in ks:
-                ks.append(best)
-        sym = len(ks) == npins
-        groups.append(([B[k] for k in ks], 1.0 if sym else 0))
+        in_order = loop_edge_pins(net, sorted(i for i in B if net.graph.nodes[i]["type"] != "slst"), npins) if emb.kind == "circle" else []
+        if in_order:
+            a, b = in_order[0], in_order[1]
+            d = wrap_angle(math.atan2(P[b, 1] - cy, P[b, 0] - cx) - math.atan2(P[a, 1] - cy, P[a, 0] - cx))
+            sym = True
+            groups.append((in_order, -1.0 if d < 0 else 1.0))
+        else:
+            k0 = next(k for k in range(len(rr)) if rr[k] >= rmax - eps)   # first outermost (ties within eps)
+            step = TAU / npins
+            ks = []
+            for q in range(npins):
+                want = th[k0] + q * step
+                best = min(range(len(B)), key=lambda k: (abs(wrap_angle(th[k] - want)), k))
+                if best not in ks:
+                    ks.append(best)
+            sym = len(ks) == npins
+            groups.append(([B[k] for k in ks], 1.0 if sym else 0))
     # (2026-12-09) the last row of a row piece with nothing after it (an edging): the tip of every
     # scallop or point, when the row's relief is at least half a stitch high (TypeScript selectPins)
     o = getattr(net, "outline", None)

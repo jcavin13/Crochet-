@@ -105,4 +105,11 @@ stepped by 1.5 to 2 mm at the blocks' ends, and the three blocks without a pin s
 (N31), merged between the two runs; of the pieces both sets share, N33 changes only the column wheel, the
 antimacassar circle, chain-lace, the two corner-to-corner squares and `new/c2c-border`. Pinning every repeat alike (9, 18 or 27 pins
 for the 17 of the even spacing) was tried on the block wheel: 18 were no better and 9 worse, so the pins are as they were.
-Still poor: `vintage-mee-doily-loop-wheel-10`, whose edge is far too full for the size it is pinned at.
+
+Loop wheel (SPEC_NOTES N35, `img/loop-wheel-pins.jpg`: 16 even pins, 20 pins at every second loop, and the same with the
+join's N34, not yet on this branch): the edge is too full by the pattern, 18 % at the chart size and about 60 % at the size the app
+pins it at. Alike pins make the lobes alike; they do not take the fullness out. It still reads "blocks flat", because the count
+rule calls the round flat (it stands on loops) and the wave measure (N29) looks only at rounds that rule calls too full;
+this audit's `wave` reads 0.43 to 0.49. `vintage-beeton-antimacassar-circle-8` reads "can't judge" since N33 with its shape
+hardly changed: its natural size was 75.1 % of the chart, the smallest size tried is 73.9 %, and the shears in its last
+round now make the pins pull there already (0.0105, limit 0.007; 0.0056 before).
