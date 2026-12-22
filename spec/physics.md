@@ -400,6 +400,11 @@ Further pin rules (2026-12-09…10; listed here 2026-12-08, audit §1.4, `select
   repeat's relief), the edge dips at least a third of the way to the valley between them and the point,
   they are at least two sc widths from it, they are not chains or on a mid-round ring's cover, and the
   edge has at most `TWIN_MAX_REPEATS` (24) repeats — the two picots of a fan, not every picot of a small repeat.
+* *A smooth edge over chain loops* (2026-12-22, `loopEdgePins`, SPEC_NOTES N35): an edge of solid fabric some of
+  whose stitches stand on a loop's chains (section 3, N33) and some on the stitches between is pinned at like places. Its
+  repeat is read from its stitches and what they stand on; the pins are every whole number of repeats, as many as come
+  nearest to the even spacing's count and within a third of it (8 to 64), each on a stitch that has a stitch under it and
+  the same edge to either side. Where there are none, the pins are evenly spaced as above.
 * *Edging tips*: the last row of a row piece with nothing after it (an edging), when its relief is at
   least half a stitch high: one pin per run of the row standing in the upper half of its relief, at the
   run's highest node (the middle one of a level top).

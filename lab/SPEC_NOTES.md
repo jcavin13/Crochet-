@@ -618,6 +618,15 @@ With the shears alone a round far too full for its circle folded into tight plea
 Verdicts: Beeton point star `blocks flat` to `firm pinning` (its Rnd 2 is 14 % too full, which the sliding hid).
 Not in the app's `version: 1` network.
 
+**N35 — a smooth edge over chain loops is pinned at like places.** (2026-12-22, `loop_edge_pins`; physics.md section 7.2.
+N34 is the join's.) The Mee loop wheel's last round, 200 dc over 40 loops, is 478 mm long: 18 % more than its circle
+as drawn, about 60 % more at the size it is pinned at. Held together by N33 it bends in lobes, and 16 pins,
+meeting its repeat at a new place each time, made about ten unlike ones and pulled the middle off. Pinned at every second
+loop, 20 pins, it makes 20 like ones. The excess is the pattern's; a different start does not remove it (solves from the
+layout, from the size above and from the 10-fold average all end in lobes, within 6 % in energy). A count that puts
+pins at two unlike places of the repeat (18 on the block wheel's 9) is no better than the even spacing, so a count is taken only
+when every pin is on the like stitch.
+
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
 Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,

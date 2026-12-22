@@ -335,7 +335,7 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 ### Blocking audit 2026-12-22 (`docs/audit/2026-12-22-physics/P2_blocking.md`)
 - Fixed: false "puckers" (decision 108), pins inside the fabric (109), contradictory cards (110).
 - Fixed: the middle of round pieces off centre (decision 115).
-- Open: the same short step remains after travelling slip stitches and after a ring of chains is joined; the Priscilla Irish doily is still 9.0 mm off centre, the plate doily 8.7, `leaf-square` 5.9, the loop wheel 4.3 (its preset 8.1).
+- Fixed: the same short step after travelling slip stitches (decision 119). Still off, mm: preset after the plate doily 3.9, `leaf-square` 3.2, preset after the loop wheel 2.4 (still bunched).
 - Fixed: bordered corner-to-corner blankets read "will not block flat" (decision 114).
 - Closed: the gaps of over 60 mm between pins on crosswise frames were the open mouths of older frames that do not close.
 - Waits for swatches: rows, borders and layered pieces are never told they are too full; the room check with its limits; pin spacing by yarn.
@@ -350,9 +350,12 @@ Cycle 1: 130 varied pieces and a control set of 35.
 - Open: flat bordered corner-to-corner blankets take about 6.5 s to block (they now go through the size search).
 - Fixed: corner tangle and folded scallops of crosswise frames (decision 116). Not a fault: petals of crowded layered roses overlap in life too; the flat view has no height to show it.
 - Open: the sewn seam of a crosswise frame opens in the blocked view (the seam is not in the pattern); some crossings on the long side of `crosswise-frame-2`; a 73 mm pin gap at a corner of the fixture `edging_crosswise_fan` (43 before); one pin inside `edging-833402`, not examined.
-- Open: bunching at a round's join and four doilies still off centre (being worked on).
+- Fixed: bunching at a round's join, and the doilies still off centre (decision 119).
 - Lab does not have the "not judged" wording nor the side-length correction for tiles (app only, noted in the spec).
 - Fixed: stepped edge and sunken blocks of `vintage-mee-doily-block-wheel-9` (decision 118).
-- Open: `vintage-mee-doily-loop-wheel-10` buckles in its plane between pins since decision 118 (unevenness 1.89 -> 2.33 stitches); its last round of 200 dc is now solid and too full for its circle.
+- Fixed: the loop wheel's uneven lobes and off-centre middle (decisions 119, 120).
+- Waits for the owner (flatness rule) and swatches: the loop wheel's last round is 18 % too long and reads "blocks flat", because the count rule calls it flat and the wave check then skips it. A ring with too many stitches, pinned flat, would settle it.
 - Waits for a rule change or swatches: the fan wheel's last round is about 60 % too full but reads flat.
 - Section 6 `block()` is still used by the snowflake designer's Blocked view (template pins) and as the fallback for pieces without a layout.
+- Open, seen in the yarn view: a thin dark straight strand at the edge of the Irish doily and a small knot at its inner join; kinked mesh chains round the plate doily's solid centre.
+- Open: `vintage-beeton-antimacassar-circle-8` reads "can't judge": its natural size lies at the smallest size tried.
