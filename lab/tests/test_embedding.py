@@ -149,3 +149,19 @@ def test_rows_without_outline_are_drawn_e5():
     assert all(_m.isfinite(float(x)) for x in emb.P[: net.n_nodes, 0])
     r = _bf(net)
     assert len(r["pin_nodes"]) >= 3 and r["verdict"] == "blocks flat"
+
+
+def test_an_oval_is_pinned_round_its_edge_only():
+    """Audit P2 (2026-12-22), B5: a sector narrower than a stitch misses the edge of a long piece and
+    finds an inner stitch; those are no boundary nodes (`seen_from_outside`)."""
+    from crolab.embedding import boundary_nodes, seen_from_outside
+    pat = G.load(BLOCKING_DIR / "oval_mat.graph.json")
+    net = build_network(pat)
+    emb = reference_embedding(net)
+    nodes, last = net.graph.nodes, len(net.graph.rounds) - 1
+    pins = select_pins(net, emb)
+    assert len(pins.nodes) >= 12
+    assert [i for i in pins.nodes if nodes[i]["round"] != last] == []
+    edge = boundary_nodes(net, emb)
+    inner = [i for i in range(net.n_nodes) if nodes[i]["round"] == 2]
+    assert seen_from_outside(net, emb.P, inner + edge) == edge

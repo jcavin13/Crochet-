@@ -1277,13 +1277,29 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       const fl = analyzeFlatness(g, net.params, { rule: 'v0.4.4', tol: config.flatness?.tol, chainSlackMin: config.flatness?.chain_slack_min, chainNominal: config.flatness?.chain_nominal });
       const cls = new Map(fl.rounds.map((x) => [x.round, x]));
       const read = judgedR.map((r) => cls.get(r)).filter((x): x is NonNullable<typeof x> => !!x && x.class !== 'n/a');
+      // a project's border is read along its sides, not as a round (joinfit.ts): its first round, by side
+      const border = fl.border, bRound = border ? g.pieces![border.piece].firstRound : -1;
+      const off = border && judgedR.includes(bRound) ? border.runs.filter((x) => x.class !== 'ok') : [];
+      const sides = (xs: typeof off, way: string) => {
+        const n = xs.map((x) => Math.round(Math.abs(x.off))), lo = Math.min(...n), hi = Math.max(...n);
+        return `about ${lo === hi ? lo : `${lo} to ${hi}`} ${hi === 1 ? 'stitch' : 'stitches'} too ${way} along ${xs.length} of its ${border!.runs.length} sides`;
+      };
+      const wavy = off.filter((x) => x.class === 'wavy'), tight = off.filter((x) => x.class !== 'wavy');
+      const borderSays = [wavy.length ? `${sides(wavy, 'many')} (waves)` : '', tight.length ? `${sides(tight, 'few')} (pulls in)` : ''].filter(Boolean).join(' and ');
       if (verdict === 'blocks flat' || verdict === 'firm pinning') {
         for (const x of read) if (x.class === 'ruffle' || x.class === 'cup') disagrees.push({ round: x.round, countClass: x.class, e: x.e });
+        const says = disagrees.map((d) => `${lab(d.round)} as ${pct(Math.abs(d.e))} % ${d.countClass === 'ruffle' ? 'over flat (ruffles)' : 'short of flat (cups)'}`);
+        if (borderSays) {
+          const rel = (x: (typeof off)[number]) => x.coverMm / x.lengthMm - 1;
+          const worst = off.reduce((a, x) => (Math.abs(rel(x)) > Math.abs(rel(a)) ? x : a));
+          disagrees.push({ round: bRound, countClass: worst.class === 'wavy' ? 'ruffle' : 'cup', e: rel(worst) });
+          says.push(`the border’s ${lab(bRound)} as ${borderSays}`);
+        }
         if (disagrees.length) {
-          const say = disagrees.map((d) => `${lab(d.round)} as ${pct(Math.abs(d.e))} % ${d.countClass === 'ruffle' ? 'over flat (ruffles)' : 'short of flat (cups)'}`).join(', ');
+          const say = says.join(', ');
           message += ` The stitch-count rule reads ${say}; the simulation finds room for ${disagrees.length > 1 ? 'them' : 'it'} in the plane. The two disagree — a swatch would settle it.`;
         }
-      } else if (read.length && read.every((x) => x.class === 'flat')) {
+      } else if (!borderSays && read.length && read.every((x) => x.class === 'flat')) {
         const x = read.find((y) => y.round === needRound) ?? read[read.length - 1];
         disagrees.push({ round: x.round, countClass: 'flat', e: x.e });
         message += ' The stitch-count rule reads every judged round as flat; the simulation does not find it blocks. The two disagree — a swatch would settle it.';

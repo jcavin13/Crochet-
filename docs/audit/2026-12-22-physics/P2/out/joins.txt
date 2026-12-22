@@ -1,0 +1,95 @@
+
+project_picot_squares Join Motif 1 – Motif 2: lies flat | strain 0.000 mismatch 0.000 gap 0.000 wave 0.000; pieces have outline/corners: false/0,false/0 sides 2,4
+  piece 0: join points 47:picot  measured 0.00 mm; app's reference (stitch widths) 0.00; own flat layout 0.00; yarn between 0.00
+  piece 1: join points 95:slst  measured 0.00 mm; app's reference (stitch widths) 0.00; own flat layout 0.00; yarn between 0.00
+  strain with own-layout distance: NaN
+
+project_picot_squares Join Motif 2 – Motif 3: puckers: Motif 2's side is 40 % longer | strain 2.887 mismatch 0.400 gap 0.000 wave 0.000; pieces have outline/corners: false/0,false/0 sides 2,4
+  piece 1: join points 109:ch,118:ch  measured 10.38 mm; app's reference (stitch widths) 1.68; own flat layout 15.58; yarn between 17.76
+  piece 2: join points 165:slst,192:slst  measured 10.88 mm; app's reference (stitch widths) 1.20; own flat layout 15.59; yarn between 53.28
+  strain with own-layout distance: 0.0314
+
+project_picot_flowers Join Flower 1 – Flower 2: lies flat | strain 0.000 mismatch 0.000 gap 0.000 wave 0.000; pieces have outline/corners: false/0,false/0 sides 1,1
+  piece 0: join points 64:picot  measured 0.00 mm; app's reference (stitch widths) 0.00; own flat layout 0.00; yarn between 0.00
+  piece 1: join points 127:slst  measured 0.00 mm; app's reference (stitch widths) 0.00; own flat layout 0.00; yarn between 0.00
+  strain with own-layout distance: NaN
+
+project_picot_flowers Join Flower 2 – Flower 3: lies flat | strain 0.000 mismatch 0.000 gap 0.000 wave 0.000; pieces have outline/corners: false/0,false/0 sides 1,1
+  piece 1: join points 148:picot  measured 0.00 mm; app's reference (stitch widths) 0.00; own flat layout 0.00; yarn between 0.00
+  piece 2: join points 211:slst  measured 0.00 mm; app's reference (stitch widths) 0.00; own flat layout 0.00; yarn between 0.00
+  strain with own-layout distance: NaN
+
+project_granny_2x2_jayg Join Motif 1 – Motif 2: lies flat | strain 0.025 mismatch -0.000 gap 0.000 wave 0.010; pieces have outline/corners: true/4,true/4 sides 2,4
+  piece 0: join points 92:ch,104:ch,100:ch,96:ch  measured 112.69 mm; app's reference (stitch widths) 13.65; own flat layout 121.58; yarn between 122.54
+  piece 1: join points 207:slst,246:slst,250:slst,254:slst  measured 110.55 mm; app's reference (stitch widths) 9.75; own flat layout 123.54; yarn between 283.00
+  strain with own-layout distance: 0.0320
+
+project_granny_2x2_jayg Join Motif 2 – Motif 3: lies flat | strain 0.022 mismatch 0.000 gap 0.000 wave 0.016; pieces have outline/corners: true/4,true/4 sides 3,1
+  piece 1: join points 245:ch,241:ch,237:ch,233:ch  measured 66.96 mm; app's reference (stitch widths) 13.65; own flat layout 72.77; yarn between 73.40
+  piece 2: join points 335:slst,339:slst,343:slst,348:slst  measured 67.89 mm; app's reference (stitch widths) 9.75; own flat layout 74.77; yarn between 77.95
+  strain with own-layout distance: 0.0122
+
+project_granny_2x2_jayg Join Motif 1 – Motif 4: lies flat | strain 0.023 mismatch 0.000 gap 0.000 wave 0.015; pieces have outline/corners: true/4,true/4 sides 3,1
+  piece 0: join points 118:ch,113:ch,109:ch,105:ch  measured 65.07 mm; app's reference (stitch widths) 13.65; own flat layout 74.77; yarn between 77.95
+  piece 3: join points 463:slst,467:slst,471:slst,475:slst  measured 64.34 mm; app's reference (stitch widths) 9.75; own flat layout 72.77; yarn between 73.40
+  strain with own-layout distance: 0.0140
+
+project_granny_2x2_jayg Join Motif 3 – Motif 4: lies flat | strain 0.002 mismatch 0.000 gap 0.000 wave 0.012; pieces have outline/corners: true/4,true/4 sides 4,2
+  piece 2: join points 334:ch,382:ch,378:ch,374:ch  measured 63.63 mm; app's reference (stitch widths) 13.65; own flat layout 72.77; yarn between 336.69
+  piece 3: join points 476:slst,480:slst,484:slst,489:slst  measured 64.99 mm; app's reference (stitch widths) 9.75; own flat layout 74.77; yarn between 77.95
+  strain with own-layout distance: 0.0053
+
+project_hex_3_jayg Join Motif 1 – Motif 2: lies flat | strain 0.006 mismatch -0.000 gap 0.000 wave 0.037; pieces have outline/corners: true/6,true/6 sides 3,6
+  piece 0: join points 128:ch,140:ch,136:ch,132:ch  measured 85.44 mm; app's reference (stitch widths) 13.65; own flat layout 85.42; yarn between 114.73
+  piece 1: join points 279:slst,344:slst,348:slst,352:slst  measured 90.18 mm; app's reference (stitch widths) 9.75; own flat layout 88.35; yarn between 413.08
+  strain with own-layout distance: 0.0206
+
+project_hex_3_jayg Join Motif 1 – Motif 3: lies flat | strain 0.012 mismatch -0.000 gap 0.000 wave 0.076; pieces have outline/corners: true/6,true/6 sides 4,1
+  piece 0: join points 154:ch,149:ch,145:ch,141:ch  measured 54.16 mm; app's reference (stitch widths) 13.65; own flat layout 54.86; yarn between 73.45
+  piece 2: join points 456:slst,460:slst,464:slst,468:slst  measured 52.50 mm; app's reference (stitch widths) 9.75; own flat layout 51.89; yarn between 68.90
+  strain with own-layout distance: 0.0244
+
+project_hex_3_jayg Join Motif 2 – Motif 3: lies flat | strain 0.007 mismatch 0.000 gap 0.000 wave 0.034; pieces have outline/corners: true/6,true/6 sides 5,2
+  piece 1: join points 343:ch,339:ch,335:ch,331:ch  measured 52.43 mm; app's reference (stitch widths) 13.65; own flat layout 51.89; yarn between 68.90
+  piece 2: join points 469:slst,473:slst,477:slst,482:slst  measured 54.31 mm; app's reference (stitch widths) 9.75; own flat layout 54.86; yarn between 73.45
+  strain with own-layout distance: 0.0203
+
+project_granny_2x2_sc_seam Seam Motif 1 – Motif 4: lies flat | strain 0.019 mismatch 0.000 gap 0.000 wave 0.017; pieces have outline/corners: true/4,true/4 sides 3,1
+  piece 0: join points 104:ch,106:dc,107:dc,108:dc,109:ch,110:dc,111:dc,112:dc,113:ch,114:dc,115:dc,116:dc,118:ch  measured 70.05 mm; app's reference (stitch widths) 72.15; own flat layout 77.15; yarn between 82.50
+  piece 3: join points 475:ch,474:dc,473:dc,472:dc,471:ch,470:dc,469:dc,468:dc,467:ch,466:dc,465:dc,464:dc,463:ch  measured 69.85 mm; app's reference (stitch widths) 72.15; own flat layout 72.77; yarn between 73.40
+  strain with own-layout distance: 0.0520
+
+project_granny_2x2_sc_seam Seam Motif 2 – Motif 3: lies flat | strain 0.047 mismatch 0.000 gap 0.000 wave 0.017; pieces have outline/corners: true/4,true/4 sides 3,1
+  piece 1: join points 233:ch,234:dc,235:dc,236:dc,237:ch,238:dc,239:dc,240:dc,241:ch,242:dc,243:dc,244:dc,245:ch  measured 69.08 mm; app's reference (stitch widths) 72.15; own flat layout 72.77; yarn between 73.40
+  piece 2: join points 348:ch,346:dc,345:dc,344:dc,343:ch,342:dc,341:dc,340:dc,339:ch,338:dc,337:dc,336:dc,334:ch  measured 70.59 mm; app's reference (stitch widths) 72.15; own flat layout 77.15; yarn between 82.50
+  strain with own-layout distance: 0.0343
+
+project_granny_2x2_sc_seam Seam Motif 1 – Motif 2: lies flat | strain 0.002 mismatch -0.000 gap 0.000 wave 0.014; pieces have outline/corners: true/4,true/4 sides 2,4
+  piece 0: join points 92:ch,93:dc,94:dc,95:dc,96:ch,97:dc,98:dc,99:dc,100:ch,101:dc,102:dc,103:dc,105:ch  measured 67.06 mm; app's reference (stitch widths) 72.15; own flat layout 74.96; yarn between 77.95
+  piece 1: join points 207:ch,205:dc,204:dc,203:ch,254:ch,253:dc,252:dc,251:dc,250:ch,249:dc,248:dc,247:dc,246:ch  measured 67.50 mm; app's reference (stitch widths) 72.15; own flat layout 74.96; yarn between 378.71
+  strain with own-layout distance: 0.0058
+
+project_granny_2x2_sc_seam Seam Motif 3 – Motif 4: lies flat | strain 0.009 mismatch 0.000 gap 0.000 wave 0.018; pieces have outline/corners: true/4,true/4 sides 4,2
+  piece 2: join points 335:ch,333:dc,332:dc,331:ch,382:ch,381:dc,380:dc,379:dc,378:ch,377:dc,376:dc,375:dc,374:ch  measured 67.51 mm; app's reference (stitch widths) 72.15; own flat layout 74.96; yarn between 378.71
+  piece 3: join points 476:ch,477:dc,478:dc,479:dc,480:ch,481:dc,482:dc,483:dc,484:ch,485:dc,486:dc,487:dc,489:ch  measured 67.33 mm; app's reference (stitch widths) 72.15; own flat layout 74.96; yarn between 77.95
+  strain with own-layout distance: 0.0023
+
+project_granny_pair_explicit Join Motif 1 – Motif 2: lies flat | strain 0.024 mismatch -0.000 gap 0.000 wave 0.009; pieces have outline/corners: true/4,true/4 sides 2,4
+  piece 0: join points 92:ch,105:ch,100:ch,96:ch  measured 112.47 mm; app's reference (stitch widths) 13.65; own flat layout 125.55; yarn between 131.64
+  piece 1: join points 207:slst,246:slst,250:slst,254:slst  measured 109.39 mm; app's reference (stitch widths) 9.75; own flat layout 123.54; yarn between 283.00
+  strain with own-layout distance: 0.0104
+
+project_hex_halves Join Motif 1 – Motif 2: lies flat | strain 0.014 mismatch -0.000 gap 0.000 wave 0.020; pieces have outline/corners: true/6,true/6 sides 3,6
+  piece 0: join points 127:ch,141:ch,136:ch,132:ch  measured 93.43 mm; app's reference (stitch widths) 13.65; own flat layout 94.19; yarn between 128.38
+  piece 1: join points 279:slst,344:slst,348:slst,352:slst  measured 90.90 mm; app's reference (stitch widths) 9.75; own flat layout 88.35; yarn between 413.08
+  strain with own-layout distance: 0.0369
+
+project_hex_halves Seam Motif 2 – Filler: lies flat | strain 0.057 mismatch 0.118 gap 0.000 wave 0.013; pieces have outline/corners: true/6,true/0 sides 1,2
+  piece 1: join points 278:ch,280:dc,281:dc,282:dc,283:ch,284:dc,285:dc,286:dc,287:ch,288:dc,289:dc,290:dc,292:ch  measured 58.14 mm; app's reference (stitch widths) 72.15; own flat layout 58.03; yarn between 78.00
+  piece 2: join points 423:ch,422:dc,421:dc,420:dc,419:ch,418:dc,417:dc,416:dc,415:ch,414:dc,413:dc,412:dc,411:ch  measured 54.92 mm; app's reference (stitch widths) 72.15; own flat layout 51.89; yarn between 72.15
+  strain with own-layout distance: 0.0566
+
+project_hex_halves Seam Motif 1 – Filler: lies flat | strain 0.068 mismatch 0.065 gap 0.000 wave 0.156; pieces have outline/corners: true/6,true/0 sides 2,1
+  piece 0: join points 115:ch,116:dc,117:dc,118:dc,119:ch,120:dc,121:dc,122:dc,123:ch,124:dc,125:dc,126:dc,128:ch  measured 58.34 mm; app's reference (stitch widths) 72.15; own flat layout 54.96; yarn between 73.45
+  piece 2: join points 436:dc,435:dc,434:dc,433:dc,432:ch,431:dc,430:dc,429:dc,428:ch,427:dc,426:dc,425:dc,424:ch  measured 58.28 mm; app's reference (stitch widths) 73.13; own flat layout 51.61; yarn between 73.13
+  strain with own-layout distance: 0.0678

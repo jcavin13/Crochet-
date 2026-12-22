@@ -327,7 +327,9 @@ symmetric: angle θ0 + q·sgn·2π/n at the mean radius (θ0 the circular mean).
 r_valleys ≥ the *front reach* (the largest radius of any node of a lower tier than the pinned round's):
 valleys inside it lie under a tier in front, where no pin can go (Beeton star-petals-8: the bases of
 the outer petals lie under the third tier's petals). Outline pieces and
-projects: the boundary (outermost node per angular sector), its local radial maxima in the top
+projects: the boundary (outermost node per angular sector, left out when it has fabric all round it: no
+angle of 30° or more at the node is free of the layout's courses and wales all the way out, 2026-12-22;
+a sector narrower than a stitch can miss the edge of a long piece), its local radial maxima in the top
 `pin_point_band` of the relief (corners; symmetric when that moves none by > 5 % of r_max), valleys
 as above, and blocking wires — extra boundary pins every `pin_spacing` mm. A smooth edge (relief <
 `smooth_relief`): max(8, min(64, round(2πr/spacing))) evenly spaced pins — except a *frame*: when

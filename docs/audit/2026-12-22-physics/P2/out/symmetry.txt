@@ -1,0 +1,22 @@
+191 pieces; 90 % distance over 0.5 stitch width: blocked 120, reference layout 80; over 1: 47, 35; medians of the 90 % value: blocked 0.66, layout 0.32
+(outer repeats can outnumber the piece's own symmetry, so read only pieces whose layout repeats exactly:) layout <= 0.25: 88; of them blocked > 0.5: 33, > 1: 5
+  preset mandala~star-outline-checked (24 repeats): blocked 0.38 / 1.59; layout 0.01 / 0.19
+  preset doily~after-vintage-rundall-point-medallion-8 (8 repeats): blocked 0.49 / 1.57; layout 0.01 / 0.09
+  corpus vintage-beeton-antimacassar-circle-8 (8 repeats): blocked 0.56 / 1.23; layout 0.02 / 0.09
+  preset doily~after-vintage-beeton-doyley-star-petals-8 (8 repeats): blocked 0.40 / 1.19; layout 0.00 / 0.00
+  corpus vintage-lady-star-5 (5 repeats): blocked 0.42 / 1.02; layout 0.01 / 0.10
+  corpus vintage-priscilla-1912-layered-rose-6 (6 repeats): blocked 0.44 / 1.00; layout 0.00 / 0.07
+  preset doily~after-vintage-beeton-doyley-point-star-6 (24 repeats): blocked 0.31 / 0.98; layout 0.00 / 0.06
+  corpus vintage-clark-button-5 (5 repeats): blocked 0.38 / 0.90; layout 0.00 / 0.00
+  preset doily~after-vintage-kirchmaier-filet-insertion (33 repeats): blocked 0.43 / 0.89; layout 0.05 / 0.08
+  corpus vintage-beeton-doyley-layered-rose-6 (6 repeats): blocked 0.40 / 0.84; layout 0.01 / 0.17
+  preset doily~after-vintage-priscilla-1912-layered-rose-6 (6 repeats): blocked 0.36 / 0.81; layout 0.01 / 0.05
+  preset doily~trtr-wheel (10 repeats): blocked 0.23 / 0.77; layout 0.01 / 0.11
+  preset doily~irish-rose (8 repeats): blocked 0.56 / 0.76; layout 0.01 / 0.16
+  corpus vintage-beeton-doyley-gap-wheel-28 (28 repeats): blocked 0.34 / 0.73; layout 0.00 / 0.00
+  corpus vintage-priscilla-1914-fan-medallion-16 (16 repeats): blocked 0.19 / 0.71; layout 0.01 / 0.02
+  corpus vintage-beeton-doyley-wheel-24 (24 repeats): blocked 0.30 / 0.70; layout 0.00 / 0.00
+  preset doily~tiered-star (5 repeats): blocked 0.21 / 0.69; layout 0.06 / 0.13
+  corpus vintage-beeton-doyley-petal-rosette-6 (6 repeats): blocked 0.20 / 0.67; layout 0.01 / 0.18
+  fixture vintage_petal_rosette_6 (6 repeats): blocked 0.20 / 0.67; layout 0.01 / 0.18
+  preset doily~after-vintage-beeton-doyley-wheel-10 (10 repeats): blocked 0.11 / 0.65; layout 0.01 / 0.14

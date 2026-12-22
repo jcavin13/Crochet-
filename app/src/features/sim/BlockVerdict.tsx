@@ -2,7 +2,7 @@
 // rule's disagreement and (2026-12-10) a plain note when the shown solve did not settle.
 import type { FlatBlockSummary } from '@/core/sim';
 import { ShapeBadge } from '@/ui';
-import { CANT_JUDGE, VERDICT_WORD, verdictReliability } from './explain';
+import { blockedMessage, CANT_JUDGE, pinnedOut, pinsSentence, VERDICT_WORD, verdictReliability, type PieceKind } from './explain';
 
 /** Beside a blocked verdict whose shown solve did not converge (FlatBlockResult.convergence). */
 export const UNSETTLED_NOTE = 'the solve did not settle; treat this verdict as uncertain';
@@ -28,8 +28,31 @@ export function BlockVerdict({ flat }: { flat: VerdictInput }) {
         : flat.verdict === 'not judged'
         ? <em>{VERDICT_WORD['not judged']}</em>
         : <ShapeBadge shape={flat.verdict === 'blocks flat' ? 'flat' : flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'} qualifier="tendency">{VERDICT_WORD[flat.verdict]}</ShapeBadge>}
-      {flat.disagrees?.length ? <span className="small muted" data-testid="sim-block-disputed" title="The simulation and the stitch-count check give different answers for this piece; a swatch would settle it."> — the stitch-count check disagrees</span> : null}
+      {!unreliable && flat.disagrees?.length ? <span className="small muted" data-testid="sim-block-disputed" title="The simulation and the stitch-count check give different answers for this piece; a swatch would settle it."> — the stitch-count check disagrees</span> : null}
       {flat.convergence?.converged === false ? <span className="small sim-unsettled" data-testid="sim-block-unsettled" title={UNSETTLED_TITLE}> — {UNSETTLED_NOTE}</span> : null}
     </p>
+  );
+}
+
+/**
+ * The lines under the verdict: why it cannot be judged (if so), the solver's message, the pins and the
+ * stretch it needs. The stretch is a verdict too, so it is not given when nothing could be judged.
+ */
+export function BlockExplain({ flat, kind }: { flat: FlatBlockSummary; kind: PieceKind }) {
+  const unreliable = verdictReliability(flat);
+  const message = blockedMessage(flat);
+  const need = Math.round(flat.needed * 100);
+  return (
+    <>
+      {unreliable && <p className="sim-explain sim-unreliable" role="note" data-testid="sim-block-unreliable">{unreliable.note}</p>}
+      {message && <p className="sim-explain">{message}</p>}
+      <p className="small muted">
+        {pinsSentence(flat, kind)}
+        {!unreliable && flat.verdict !== 'not judged' && <>
+          {' '}{need === 0 ? 'Needs no stretch to block' : `Needs ${need} % stretch to block`}
+          {flat.s !== null ? ` (${pinnedOut(flat.s, flat.natural, flat.naturalBound)})` : ''}.
+        </>}
+      </p>
+    </>
   );
 }

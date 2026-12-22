@@ -1,0 +1,32 @@
+== solved again with the new pins: 82 pieces; headline changed: [] ; not run: ['blanket~motifs']
+case project border: no corner increases, 8 rounds: NO -> NO; solver will not block flat -> will not block flat; stretch 41 % -> 45 %; pins 36 -> 28
+case project motifs: last rnd groups 1 dc: NO -> NO; solver will not block flat -> will not block flat; stretch 21 % -> 60 %; pins 45 -> 20
+case edging: plain corners, 4 rnds: NO -> NO; solver will not block flat -> will not block flat; stretch 27 % -> 29 %; pins 26 -> 21
+case polygon: 1+1: NO -> NO; solver will not block flat -> will not block flat; stretch 23 % -> 22 %; pins 26 -> 20
+case short rows: 1 wedge: FLAT -> FLAT; solver blocks flat -> blocks flat; stretch 5 % -> 7 %; pins 8 -> 8
+blanket~c2c-square: NO -> NO; solver will not block flat -> will not block flat; stretch 70 % -> 138 %; pins 91 -> 66
+blanket~c2c-stripes: NO -> NO; solver will not block flat -> will not block flat; stretch 56 % -> 50 %; pins 113 -> 66
+edging~frame-fan-arches-2: FLAT -> FLAT; solver blocks flat -> blocks flat; stretch 3 % -> 3 %; pins 36 -> 29
+edging~roll-fans: FIRM -> FIRM; solver firm pinning -> firm pinning; stretch 10 % -> 12 %; pins 31 -> 30
+vintage-kerzman-scallop-edging: can't judge (floor) -> can't judge (floor); solver blocks flat -> blocks flat; stretch 4 % -> 0 %; pins 19 -> 8
+project~vintage-priscilla-square-medallion-strip: FLAT -> FLAT; solver blocks flat -> blocks flat; stretch 7 % -> 2 %; pins 62 -> 27
+project~vintage-white-tidy-four-squares: can't judge (floor) -> can't judge (floor); solver firm pinning -> firm pinning; stretch 26 % -> 24 %; pins 33 -> 29
+c2c_rect_6x3: FLAT -> FLAT; solver blocks flat -> blocks flat; stretch 1 % -> 0 %; pins 14 -> 11
+edging_crosswise_fan2: can't judge (floor) -> can't judge (floor); solver firm pinning -> blocks flat; stretch 18 % -> 10 %; pins 26 -> 20
+edging_crosswise_fan2_gen2: FLAT -> FLAT; solver blocks flat -> blocks flat; stretch 5 % -> 3 %; pins 26 -> 21
+
+== join words:
+project~vintage-priscilla-square-medallion-strip not flat -> flat
+   Join Medallion 1 – Medallion 2: puckers: Medallion 1's side is 80 % longer (strain 4.121) -> Join Medallion 1 – Medallion 2: lies flat (strain 0.04)
+   Join Medallion 2 – Medallion 3: puckers: Medallion 2's side is 80 % longer (strain 4.057) -> Join Medallion 2 – Medallion 3: lies flat (strain 0.049)
+   Join Medallion 3 – Medallion 4: puckers: Medallion 3's side is 80 % longer (strain 4.132) -> Join Medallion 3 – Medallion 4: lies flat (strain 0.041)
+   Join Medallion 4 – Medallion 5: puckers: Medallion 4's side is 80 % longer (strain 4.071) -> Join Medallion 4 – Medallion 5: lies flat (strain 0.049)
+   Join Medallion 5 – Medallion 6: puckers: Medallion 5's side is 80 % longer (strain 4.102) -> Join Medallion 5 – Medallion 6: lies flat (strain 0.045)
+project~vintage-white-tidy-four-squares not flat -> not flat
+   Seam Motif 1 – Motif 4: puckers along the join (strain 0.002) -> Seam Motif 1 – Motif 4: puckers along the join (strain 0.062)
+   Seam Motif 2 – Motif 3: puckers along the join (strain 0.001) -> Seam Motif 2 – Motif 3: puckers along the join (strain 0.032)
+   Seam Motif 1 – Motif 2: puckers along the join (strain 0.002) -> Seam Motif 1 – Motif 2: puckers along the join (strain 0.035)
+   Seam Motif 3 – Motif 4: puckers along the join (strain 0) -> Seam Motif 3 – Motif 4: puckers along the join (strain 0.056)
+project_picot_squares not flat -> flat
+   Join Motif 1 – Motif 2: held at one point, so its length is not tested (strain 0) -> Join Motif 1 – Motif 2: held at one point, so its length is not tested (strain 0)
+   Join Motif 2 – Motif 3: puckers: Motif 2's side is 40 % longer (strain 2.519) -> Join Motif 2 – Motif 3: lies flat (strain 0)

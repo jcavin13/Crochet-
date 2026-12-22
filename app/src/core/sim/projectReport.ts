@@ -10,7 +10,7 @@
  *               along each edge, in the plane of the two pieces: a long bow of the free hinge is
  *               not a pucker), / w̄
  *      strain = |strain of side a − strain of side b|, each side's measured corner-to-corner length
- *               against its own layout (the longer side is gathered, the shorter stretched; both
+ *               against its own flat layout (the longer side is gathered, the shorter stretched; both
  *               moving together is the pieces' own relaxation, not the join)
  *    → 'gapes' when gap > JOIN_TAU.gap, else 'puckers' when wave > JOIN_TAU.wave or strain >
  *      JOIN_TAU.strain, else 'flat'. `mismatch` (reference side lengths, a/b − 1) says which side is
@@ -20,6 +20,7 @@
  */
 import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { npMean } from './detmath';
+import { referenceEmbedding } from './embedding';
 import { eigSym3, shapeMetric, type ShapeMetric } from './metrics';
 import type { Network } from './network';
 import { regionShape, type RegionReport } from './regions';
@@ -34,6 +35,8 @@ export interface JoinReport {
   verdict: JoinVerdict; gap: number; wave: number; strain: number; mismatch: number;
   /** "Seam Motif 1 – Motif 2: lies flat" */
   message: string;
+  /** the sides meet at one point only and no side corners measure them: the strain is 0 by construction, not a finding */
+  onePoint?: true;
   /** the join / seam nodes and the edge particles (for highlighting) */
   nodes: number[]; edgeA: number[]; edgeB: number[];
 }
@@ -114,7 +117,34 @@ function sideSpan(X: ArrayLike<number>, ends: [number[], number[]]): number {
   return d3(m(ends[0]), m(ends[1]));
 }
 
-/** Reference path along an edge's particles in their piece's own layout (stitch widths where it has none). */
+/** Each piece's own flat reference layout (embedding.ts; NaN where a node is not drawn), solved once. */
+const FLAT = new WeakMap<Network, Float64Array>();
+function flatLayout(net: Network): Float64Array {
+  let P = FLAT.get(net);
+  if (!P) FLAT.set(net, (P = referenceEmbedding(net).P));
+  return P;
+}
+
+/**
+ * Where the particle i stands in its piece's own flat reference layout. A stitch the piece alone does
+ * not have (a slip stitch made into the neighbour) stands at the stitch made before it in its round.
+ */
+function flatPoint(net: Network, i: number): [number, number] | null {
+  const pr = net.project!, nodes = net.graph.nodes;
+  const pn = pr.nets[pr.pieceOf[i]];
+  if (!pn) return null;
+  const P = flatLayout(pn.net);
+  const local = (p: number) => { const l = pn.view.local.get(p); return l !== undefined && !Number.isNaN(P[2 * l]) ? l : -1; };
+  let l = local(i);
+  for (let p = i - 1; l < 0 && i < net.nNodes && p >= 0 && nodes[p].round === nodes[i].round; p--) l = local(p);
+  return l < 0 ? null : [P[2 * l], P[2 * l + 1]];
+}
+
+/**
+ * Reference path along an edge's particles: the distances between them in their piece's own flat
+ * layout. Consecutive join points need not be neighbours (joined at loops they are a side apart), so
+ * stitch widths stand in only where the layout does not draw them.
+ */
 function refPath(net: Network, edge: number[]): number {
   const pr = net.project!;
   let L = 0;
@@ -123,8 +153,9 @@ function refPath(net: Network, edge: number[]): number {
     const pn = pr.nets[pr.pieceOf[a]];
     const o = pn?.net.outline;
     const la = pn?.view.local.get(a), lb = pn?.view.local.get(b);
-    if (o && la !== undefined && lb !== undefined && o.has[la] && o.has[lb]) L += Math.hypot(o.qx[la] - o.qx[lb], o.qy[la] - o.qy[lb]);
-    else L += 0.5 * (net.width[a] + net.width[b]);
+    if (o && la !== undefined && lb !== undefined && o.has[la] && o.has[lb]) { L += Math.hypot(o.qx[la] - o.qx[lb], o.qy[la] - o.qy[lb]); continue; }
+    const p = flatPoint(net, a), q = flatPoint(net, b);
+    L += p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : 0.5 * (net.width[a] + net.width[b]);
   }
   return L;
 }
@@ -191,12 +222,16 @@ export function joinReport(net: Network, X: ArrayLike<number>, J: ProjectJoin): 
   const what = J.seam >= 0 ? 'Seam' : 'Join';
   const longer = mismatch >= 0 ? na : nb;
   const pct = Math.round(Math.abs(mismatch) * 100);
-  const msg = verdict === 'flat' ? 'lies flat'
-    : verdict === 'puckers' ? (pct >= 2 ? `puckers: ${longer}'s side is ${pct} % longer` : 'puckers along the join')
+  // by the join points the two paths can differ by a chain at each corner: a side is called longer only
+  // when the strain, not the wave, is over its limit
+  const byLength = pct >= 2 && (!!ca || strain > JOIN_TAU.strain);
+  const onePoint = !(ca && cb) && (J.edgeA.length < 2 || J.edgeB.length < 2);
+  const msg = verdict === 'flat' ? (onePoint ? 'held at one point, so its length is not tested' : 'lies flat')
+    : verdict === 'puckers' ? (byLength ? `puckers: ${longer}'s side is ${pct} % longer` : 'puckers along the join')
       : `gapes: the edges are held ${(gap * wbar).toFixed(1)} mm apart`;
   void g;
   return {
-    a: J.a, b: J.b, seam: J.seam, method: J.method, sideA: J.sideA, sideB: J.sideB, verdict, gap, wave, strain, mismatch,
+    a: J.a, b: J.b, seam: J.seam, method: J.method, sideA: J.sideA, sideB: J.sideB, verdict, gap, wave, strain, mismatch, ...(onePoint ? { onePoint } : {}),
     message: `${what} ${na} – ${nb}: ${msg}`, nodes: J.nodes, edgeA: J.edgeA, edgeB: J.edgeB,
   };
 }

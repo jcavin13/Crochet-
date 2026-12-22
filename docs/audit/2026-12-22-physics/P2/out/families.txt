@@ -1,0 +1,52 @@
+| family | version | meant | shown | words | count rule (worst) | pins, stretch needed |
+|---|---|---|---|---|---|---|
+| project border | as written | flat | FLAT | Blocks flat. | Motif 1, Rnd 1 flat -11 % | 23 pins, needed 1 % |
+| project border | x2 (2 sc in each) | full | FLAT | Blocks flat. | Motif 1, Rnd 1 flat -11 % | 24 pins, needed 4 % |
+| project border | x4 (2 sc in each, twice) | full | NO | Rnd 1 stays 10 % too full even when pinned out 30 % beyond its natural size: it would ruffle. | Motif 1, Rnd 1 flat -11 % | 24 pins, needed 30 % |
+| project border | no corner increases, 8 rounds | tight | NO | Rnd 8 would have to stretch 41 % to lie flat: it would cup. | Motif 1, Rnd 1 flat -11 % | 36 pins, needed 41 % |
+| project motifs | as written | flat | FLAT | Blocks flat. | Motif 1, Rnd 1 flat -11 % | 20 pins, needed 1 % |
+| project motifs | last rnd groups 6 dc | full | FLAT | Blocks flat. | Motif 1, Rnd 3 ruffle 73 % | 20 pins, needed 0 % |
+| project motifs | last rnd groups 12 dc | full | NO | Rnd 3 folds over itself even when pinned out: it would ruffle. | Motif 1, Rnd 3 ruffle 855 % | 22 pins, needed 0 % |
+| project motifs | last rnd groups 1 dc | tight | NO | Rnd 3 would have to stretch 21 % to lie flat: it would cup. | Motif 1, Rnd 3 cup -52 % | 45 pins, needed 21 % |
+| rows | as written | flat | FLAT | Blocks flat. | - | 16 pins, needed 1 % |
+| rows | x2 from Row 7 | full | FLAT | Blocks flat. | - | 26 pins, needed 1 % |
+| rows | x3 from Row 7 | full | FLAT | Blocks flat. | - | 42 pins, needed 1 % |
+| rows | x2 last row only | full | FLAT | Blocks flat. | - | 21 pins, needed 1 % |
+| rows | x0.5 from Row 7 | tight | FLAT | Blocks flat. | - | 14 pins, needed 1 % |
+| edging | as written | flat | FLAT | Blocks flat. | Rnd 1 flat 0 % | 16 pins, needed 1 % |
+| edging | x2 | full | NO | Rnd 1 is 108 % too full along the side it is worked on: it would ruffle. | Rnd 1 ruffle 111 % | 16 pins, needed 108 % |
+| edging | x3 | full | NO | Rnd 1 is 213 % too full along the side it is worked on: it would ruffle. | Rnd 1 ruffle 216 % | 17 pins, needed 213 % |
+| edging | sides 1 per row | tight | FIRM | Blocks flat with firm pinning: Rnd 1 stretches 15 %. The stitch-count rule reads Rnd 1 as 47 % short of flat (cups); the simulation finds room for it in the plane. The tw | Rnd 1 cup -47 % | 18 pins, needed 15 % |
+| edging | plain corners, 4 rnds | tight | NO | Rnd 4 would have to stretch 27 % to lie flat: it would cup. | Rnd 1 cup -100 % | 26 pins, needed 27 % |
+| oval | as written | flat | FLAT | Blocks flat. | Rnd 6 flat 0 % | 19 pins, needed 0 % |
+| oval | x2 last round | full | FIRM | Blocks flat with firm pinning: Rnd 7 waves in the plane — its outline 78 % longer than its shape: it has more stitches than its room, pressed out by the pins. The stitch- | Rnd 7 ruffle 84 % | 16 pins, needed 78 % |
+| oval | x2 then 3 plain | full | NO | Rnd 7 stays 18 % too full even when pinned out 37 % beyond its natural size: it would ruffle. | Rnd 7 ruffle 84 % | 21 pins, needed 37 % |
+| oval | x3 last round | full | FIRM | Blocks flat with firm pinning: Rnd 7 waves in the plane — its outline 167 % longer than its shape: it has more stitches than its room, pressed out by the pins. The stitch | Rnd 7 ruffle 76 % | 16 pins, needed 167 % |
+| oval | no increases from Rnd 3 | tight | NO | Rnd 10 would have to stretch 77 % to lie flat: it would cup. | Rnd 10 cup -52 % | 37 pins, needed 77 % |
+| polygon | 2+2 per corner | flat | FLAT | Blocks flat. | Rnd 5 flat 4 % | 17 pins, needed 1 % |
+| polygon | 3+3 | full | FIRM | Blocks flat with firm pinning: Rnd 5 waves in the plane — its outline 16 % longer than its shape: it has more stitches than its room, pressed out by the pins. | Rnd 5 ruffle 45 % | 16 pins, needed 16 % |
+| polygon | 4+4 | full | FIRM | Blocks flat with firm pinning: Rnd 5 waves in the plane — its outline 52 % longer than its shape: it has more stitches than its room, pressed out by the pins. | Rnd 5 ruffle 87 % | 17 pins, needed 52 % |
+| polygon | 6+6 | full | FIRM | Blocks flat with firm pinning: Rnd 4 waves in the plane — its outline 109 % longer than its shape: it has more stitches than its room, pressed out by the pins. | Rnd 4 ruffle 158 % | 14 pins, needed 109 % |
+| polygon | 1+1 | tight | NO | Rnd 6 would have to stretch 23 % to lie flat: it would cup. | Rnd 6 cup -39 % | 26 pins, needed 23 % |
+| leaves | as written | flat | FLAT | Blocks flat. | Rnd 2 flat 136 % | 12 pins, needed 3 % |
+| leaves | frame ch 40 | full | can't judge (floor) | Blocks flat. | Rnd 3 flat 150 % | 41 pins, needed 1 % |
+| leaves | frame ch 5 | tight | FLAT | Blocks flat. | Rnd 2 flat 136 % | 6 pins, needed 3 % |
+| leaves | frame + 15 sc per loop | flat | FLAT | Blocks flat. | Rnd 2 flat 136 % | 12 pins, needed 2 % |
+| leaves | frame + 45 sc per loop | full | can't judge (unjudged) | Blocks flat. | Rnd 4 ruffle 254 % | 54 pins, needed 1 % |
+| leaves | frame + 4 sc per loop | tight | NO | Rnd 4 would have to stretch 101 % to lie flat: it would cup. | Rnd 2 flat 136 % | 6 pins, needed 101 % |
+| layered | as written | flat | FLAT | Blocks flat. | Rnd 3 flat 94 % | 8 pins, needed 0 % |
+| layered | last tier 15 dc petals | full | FLAT | Blocks flat. | Rnd 3 flat 94 % | 8 pins, needed 2 % |
+| layered | last tier 30 dc petals | full | FLAT | Blocks flat. | Rnd 6 ruffle 210 % | 8 pins, needed 3 % |
+| layered | behind loops ch 2 | tight | FLAT | Blocks flat. | Rnd 3 flat 94 % | 8 pins, needed 2 % |
+| mid-round rings | 6 rings | flat | FLAT | Blocks flat. | Rnd 3 cup -20 % | 12 pins, needed 0 % |
+| mid-round rings | 12 rings | full | NO | Rnd 3 folds over itself even when pinned out: it would ruffle. | Rnd 3 cup -20 % | 24 pins, needed 0 % |
+| mid-round rings | 24 rings | full | FIRM | Blocks flat with firm pinning: Rnd 3's rings are crowded — side by side they push the piece out 15 %. | Rnd 3 ruffle -20 % | 48 pins, needed 15 % |
+| mid-round rings | joined ch 9 | flat | FLAT | Blocks flat. | Rnd 3 cup -27 % | 18 pins, needed 0 % |
+| mid-round rings | joined ch 2 | tight | can't judge (floor) | Blocks flat. | Rnd 3 cup -75 % | 18 pins, needed 0 % |
+| mid-round rings | joined ch 30 | full | FLAT | Blocks flat. | Rnd 3 flat 117 % | 18 pins, needed 0 % |
+| short rows | 1 wedge | flat | FLAT | Blocks flat. | - | 8 pins, needed 5 % |
+| short rows | 1 wedge, x3 last row | full | FLAT | Blocks flat. | - | 21 pins, needed 6 % |
+| short rows | 1 wedge, x0.5 last rows | tight | NO | Row 12 would have to stretch 30 % to lie flat: it would cup. | - | 11 pins, needed 30 % |
+| snowflake frame | ch 15 | flat | can't judge (floor) | Blocks flat. | Rnd 4 flat 55 % | 6 pins, needed 0 % |
+| snowflake frame | ch 40 | full | FLAT | Blocks flat. | Rnd 4 flat 286 % | 41 pins, needed 0 % |
+| snowflake frame | ch 4 | tight | can't judge (floor) | Blocks flat. | Rnd 4 cup -47 % | 6 pins, needed 0 % |

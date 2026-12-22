@@ -1,0 +1,116 @@
+374 cached pieces; verdicts changed by set (n, shown as blocking now, changed by A/B/C):
+  preset {"n":236,"pos":191,"A":2,"B":5,"C":48}
+  corpus {"n":88,"pos":68,"A":1,"B":3,"C":25}
+  project {"n":14,"pos":12,"A":0,"B":0,"C":5}
+  fixture {"n":36,"pos":30,"A":0,"B":1,"C":7}
+A: highest values among pieces shown as blocking: 2.80 2.55 1.91 1.68 1.67 1.64 1.60 1.58 1.57 1.57 1.56 1.55 1.52 1.50 1.49
+changed by A or B:
+  preset doily~after-vintage-beeton-doyley-rosette-6: FLAT -> A cj* (2.55), B cj* (2.77), C FLAT
+  preset doily~after-vintage-white-fringe-wheel-20: FLAT -> A cj* (1.91), B cj* (2.40), C cj*
+  preset doily~leaf-rosette: FLAT -> A FLAT (1.46), B cj* (2.49), C FLAT
+  preset doily~ten-fifteen-checked: FLAT -> A FLAT (1.58), B cj* (2.40), C cj*
+  preset motif~leaf-square: FLAT -> A FLAT (1.41), B cj* (2.37), C FLAT
+  corpus vintage-beeton-doyley-point-star-6: FLAT -> A FLAT (1.49), B cj* (2.48), C cj*
+  corpus vintage-beeton-doyley-rosette-6: FLAT -> A cj* (2.80), B cj* (2.80), C FLAT
+  corpus vintage-kerzman-leaf-rosette-8: FLAT -> A FLAT (1.38), B cj* (2.37), C FLAT
+  fixture motif_leaf_square: FLAT -> A FLAT (1.41), B cj* (2.37), C FLAT
+
+A1 dc per ch-5 loop
+  5 dc                                         can't judge (floor)      A can't judge (floor)  B can't judge (floor)  C can't judge (floor)  (1.02, 1.02)
+  7 dc                                         FLAT                     A FLAT                 B FLAT                 C cj*                  (1.09, 1.20)
+  9 dc                                         FLAT                     A FLAT                 B FLAT                 C cj*                  (1.23, 1.51)
+  12 dc                                        FLAT                     A FLAT                 B cj*                  C cj*                  (1.54, 2.01)
+  15 dc                                        FLAT                     A cj*                  B cj*                  C cj*                  (1.86, 2.53)
+  18 dc                                        FLAT                     A cj*                  B cj*                  C cj*                  (2.09, 2.99)
+  25 dc                                        FLAT                     A cj*                  B NO*                  C cj*                  (2.79, 4.15)
+  35 dc                                        FLAT                     A NO*                  B NO*                  C cj*                  (3.77, 5.82)
+
+A1b + a plain dc round
+  7 dc                                         FIRM                     A FIRM                 B FIRM                 C FIRM                 (1.18, 1.30)
+  9 dc                                         FIRM                     A FIRM                 B FIRM                 C FIRM                 (1.38, 1.65)
+  12 dc                                        FIRM                     A cj*                  B cj*                  C FIRM                 (1.78, 2.19)
+  18 dc                                        FIRM                     A cj*                  B cj*                  C FIRM                 (2.71, 3.31)
+  35 dc                                        FIRM                     A NO*                  B NO*                  C FIRM                 (5.28, 6.48)
+
+A2 mesh (dc, ch 3), last round
+  x1                                           FLAT                     A FLAT                 B FLAT                 C cj*                  (0.99, 1.00)
+  x2                                           FLAT                     A FLAT                 B FLAT                 C cj*                  (0.96, 1.28)
+  x3                                           FLAT                     A FLAT                 B FLAT                 C cj*                  (1.26, 1.96)
+  x4                                           NO                       A NO                   B NO                   C NO                   (1.67, 2.62)
+  x6                                           NO                       A NO                   B NO                   C NO                   (2.57, 4.11)
+
+A3 round of sc on a flat 6-round disc
+  x1.1667                                      FLAT                     A FLAT                 B FLAT                 C FLAT                 (1.02, 1.02)
+  x1.5                                         FLAT                     A FLAT                 B FLAT                 C FLAT                 (1.08, 1.20)
+  x2                                           FIRM                     A FIRM                 B FIRM                 C NO*                  (1.30, 1.68)
+  x3                                           NO                       A NO                   B NO                   C NO                   (1.64, 2.50)
+  x4                                           NO                       A NO                   B NO                   C NO                   (2.34, 3.39)
+
+A3b the same, then 3 plain rounds
+  x1.1667                                      NO                       A NO                   B NO                   C NO                   (1.09, 1.09)
+  x1.5                                         FIRM                     A FIRM                 B FIRM                 C FIRM                 (1.11, 1.26)
+  x2                                           NO                       A NO                   B NO                   C NO                   (1.04, 1.29)
+  x3                                           FIRM                     A cj*                  B cj*                  C NO*                  (2.17, 2.47)
+  x4                                           NO                       A NO                   B NO                   C NO                   (2.93, 3.35)
+
+A4 sc disc, increases per round, 8 rounds
+  5/rnd                                        FLAT                     A FLAT                 B FLAT                 C FLAT                 (1.05, 1.05)
+  6/rnd                                        FLAT                     A FLAT                 B FLAT                 C FLAT                 (1.01, 1.02)
+  7/rnd                                        FLAT                     A FLAT                 B FLAT                 C FLAT                 (1.06, 1.08)
+  8/rnd                                        FLAT                     A FLAT                 B FLAT                 C FLAT                 (1.12, 1.15)
+  9/rnd                                        FIRM                     A FIRM                 B FIRM                 C FIRM                 (1.30, 1.30)
+  10/rnd                                       FIRM                     A FIRM                 B FIRM                 C FIRM                 (1.44, 1.44)
+  12/rnd                                       FIRM                     A FIRM                 B FIRM                 C NO*                  (1.62, 1.62)
+  16/rnd                                       NO                       A NO                   B NO                   C NO                   (1.87, 1.87)
+
+families
+  project border: as written                   FLAT                     A FLAT                 B FLAT                 C FLAT                 (1.09, 1.09)
+  project border: x2 (2 sc in each)            FLAT                     A cj*                  B FLAT                 C FLAT                 (1.99, 1.99)
+  project border: x4 (2 sc in each, twice)     NO                       A NO                   B NO                   C NO                   (2.60, 2.89)
+  project border: x0.5 (every other) compile: [{"severity":"error","code":"E_SYNTAX","message":"e
+  project motifs: as written                   FLAT                     A FLAT                 B FLAT                 C cj*                  (0.00, 0.00)
+  project motifs: last rnd groups 6 dc         FLAT                     A FLAT                 B FLAT                 C FLAT                 (0.00, 0.00)
+  project motifs: last rnd groups 12 dc        NO                       A NO                   B NO                   C NO                   (0.00, 0.00)
+  project motifs: last rnd groups 1 dc         NO                       A NO                   B NO                   C NO                   (0.00, 0.00)
+  rows: as written                             FLAT                     A FLAT                 B FLAT                 C FLAT                 (0.00, 0.00)
+  rows: x2 from Row 7                          FLAT                     A FLAT                 B FLAT                 C FLAT                 (0.00, 0.00)
+  rows: x3 from Row 7                          FLAT                     A FLAT                 B FLAT                 C FLAT                 (0.00, 0.00)
+  rows: x2 last row only                       FLAT                     A FLAT                 B FLAT                 C FLAT                 (0.00, 0.00)
+  rows: x0.5 from Row 7                        FLAT                     A FLAT                 B FLAT                 C FLAT                 (0.00, 0.00)
+  edging: as written                           FLAT                     A FLAT                 B FLAT                 C FLAT                 (0.16, 1.03)
+  edging: x2                                   NO                       A NO                   B NO                   C NO                   (0.25, 1.89)
+  edging: x3                                   NO                       A NO                   B NO                   C NO                   (0.33, 2.76)
+  edging: sides 1 per row                      FIRM                     A FIRM                 B FIRM                 C FIRM                 (0.15, 0.88)
+  edging: plain corners, 4 rnds                NO                       A NO                   B NO                   C NO                   (1.04, 1.12)
+  oval: as written                             FLAT                     A FLAT                 B FLAT                 C FLAT                 (1.00, 1.00)
+  oval: x2 last round                          FIRM                     A FIRM                 B FIRM                 C NO*                  (1.60, 1.82)
+  oval: x2 then 3 plain                        NO                       A NO                   B NO                   C NO                   (1.23, 1.39)
+  oval: x3 last round                          FIRM                     A cj*                  B cj*                  C NO*                  (2.02, 2.74)
+  oval: no increases from Rnd 3                NO                       A NO                   B NO                   C NO                   (1.24, 1.24)
+  polygon: 2+2 per corner                      FLAT                     A FLAT                 B FLAT                 C FLAT                 (1.02, 1.02)
+  polygon: 3+3                                 FIRM                     A FIRM                 B FIRM                 C FIRM                 (1.30, 1.30)
+  polygon: 4+4                                 FIRM                     A FIRM                 B FIRM                 C NO*                  (1.67, 1.68)
+  polygon: 6+6                                 FIRM                     A cj*                  B cj*                  C NO*                  (2.28, 2.38)
+  polygon: 1+1                                 NO                       A NO                   B NO                   C NO                   (1.06, 1.06)
+  leaves: as written                           FLAT                     A FLAT                 B FLAT                 C cj*                  (0.07, 0.19)
+  leaves: frame ch 40                          can't judge (floor)      A can't judge (floor)  B can't judge (floor)  C can't judge (floor)  (0.02, 0.11)
+  leaves: frame ch 5                           FLAT                     A FLAT                 B FLAT                 C FLAT                 (0.00, 0.24)
+  leaves: frame + 15 sc per loop               FLAT                     A FLAT                 B FLAT                 C FLAT                 (1.53, 1.53)
+  leaves: frame + 45 sc per loop               can't judge (unjudged)   A can't judge (unjudged) B can't judge (unjudged) C can't judge (unjudged) (2.95, 4.49)
+  leaves: frame + 4 sc per loop                NO                       A NO                   B NO                   C NO                   (0.50, 0.50)
+  layered: as written                          FLAT                     A FLAT                 B FLAT                 C cj*                  (1.06, 1.23)
+  layered: last tier 15 dc petals              FLAT                     A FLAT                 B FLAT                 C cj*                  (1.10, 1.23)
+  layered: last tier 30 dc petals              FLAT                     A FLAT                 B FLAT                 C cj*                  (1.10, 1.23)
+  layered: behind loops ch 2                   FLAT                     A FLAT                 B FLAT                 C cj*                  (1.14, 1.24)
+  mid-round rings: 6 rings                     FLAT                     A FLAT                 B FLAT                 C FLAT                 (1.02, 1.99)
+  mid-round rings: 12 rings                    NO                       A NO                   B NO                   C NO                   (1.00, 3.37)
+  mid-round rings: 24 rings                    FIRM                     A FIRM                 B NO*                  C FIRM                 (1.18, 4.64)
+  mid-round rings: joined ch 9                 FLAT                     A FLAT                 B FLAT                 C FLAT                 (0.62, 1.73)
+  mid-round rings: joined ch 2                 can't judge (floor)      A can't judge (floor)  B can't judge (floor)  C can't judge (floor)  (0.65, 1.83)
+  mid-round rings: joined ch 30                FLAT                     A FLAT                 B FLAT                 C cj*                  (0.60, 1.66)
+  short rows: 1 wedge                          FLAT                     A FLAT                 B FLAT                 C FLAT                 (0.00, 0.00)
+  short rows: 1 wedge, x3 last row             FLAT                     A FLAT                 B FLAT                 C FLAT                 (0.00, 0.00)
+  short rows: 1 wedge, x0.5 last rows          NO                       A NO                   B NO                   C NO                   (0.00, 0.00)
+  snowflake frame: ch 15                       can't judge (floor)      A can't judge (floor)  B can't judge (floor)  C can't judge (floor)  (0.50, 0.50)
+  snowflake frame: ch 40                       FLAT                     A FLAT                 B FLAT                 C cj*                  (0.44, 0.48)
+  snowflake frame: ch 4                        can't judge (floor)      A can't judge (floor)  B can't judge (floor)  C can't judge (floor)  (0.50, 0.50)

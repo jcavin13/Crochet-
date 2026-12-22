@@ -1,0 +1,15 @@
+simple-star template x0.6: easy, mean strain 0 %, slack course 0 % | Pins out to the template without overstretching.
+simple-star template x0.8: easy, mean strain 0 %, slack course 0 % | Pins out to the template without overstretching.
+simple-star template x1: firm, mean strain 1 %, slack course 2 % | Pins out to the template without overstretching.
+simple-star template x1.2: firm, mean strain 16 %, slack course 2 % | Pinning to the template stretches the arms 55 % and the chain loops 51 % and the body 32 %.
+simple-star template x1.6: firm, mean strain 51 %, slack course 2 % | Pinning to the template stretches the arms 147 % and the chain loops 144 % and the body 108 %.
+fern template x0.6: impossible, mean strain 3 %, slack course 12 % | Will not block flat: 12% of the fabric would have to be compressed (it would fold).
+fern template x0.8: firm, mean strain 1 %, slack course 6 % | Pins out to the template without overstretching.
+fern template x1: firm, mean strain 2 %, slack course 1 % | Pins out to the template without overstretching.
+fern template x1.2: firm, mean strain 18 %, slack course 1 % | Pinning to the template stretches the chain loops 59 % and the body 53 % and the arms 42 %.
+fern template x1.6: firm, mean strain 53 %, slack course 1 % | Pinning to the template stretches the chain loops 158 % and the body 156 % and the arms 137 %.
+trefoil template x0.6: firm, mean strain 3 %, slack course 7 % | Pins out to the template without overstretching.
+trefoil template x0.8: firm, mean strain 1 %, slack course 2 % | Pins out to the template without overstretching.
+trefoil template x1: easy, mean strain 1 %, slack course 0 % | Pins out to the template without overstretching.
+trefoil template x1.2: firm, mean strain 14 %, slack course 1 % | Pinning to the template stretches the chain loops 50 % and the body 32 % and the arms 23 %.
+trefoil template x1.6: firm, mean strain 48 %, slack course 1 % | Pinning to the template stretches the chain loops 145 % and the body 114 % and the arms 91 %.

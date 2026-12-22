@@ -1,0 +1,24 @@
+diff --git a/app/src/core/sim/blockflat.ts b/app/src/core/sim/blockflat.ts
+index 431bdb7..33d1926 100644
+--- a/app/src/core/sim/blockflat.ts
++++ b/app/src/core/sim/blockflat.ts
+@@ -1057,6 +1057,11 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
+     then(rec);
+   };
+ 
++    (globalThis as any).__p2 = { setS: (v: number) => { sNow = v; }, rounds: (Y: Float64Array) => roundStrains(net, Y, inc, 2, bars), judge: (Y: Float64Array) => { const r = roundStrains(net, Y, inc, 2, bars); return { c: worst(r, skip, -1, loopsR), t: worst(r, skip, 1), w: waveOf(Y, r) }; }, crossings: (Y: Float64Array) => { let n = 0; for (const [r, v] of courseCrossings(net, Y, inc, 2, bars)) if (!skip.has(r)) n += v[0]; return n; }, extra: (Y: Float64Array, G: Float64Array) => { let E = 0; if (order.a.length) E += orderEnergy(order, Y, G, sNow, 2); if (contact.a.length) E += barEnergy(contact, Y, G, 2); if (rings.a.length) E += ringEnergy(rings, Y, G, 2); return E; },
++      c, pinned, N, springs, order, contact, rings, freeIdx, nodes, inc, emb,
++      energy: (Y: Float64Array, ss: number = (globalThis as any).__p2.s) => { makeOpt(ss, Y, ss); const x = new Float64Array(2 * nFree), gg = new Float64Array(2 * nFree); for (let q = 0; q < nFree; q++) { x[2 * q] = Y[2 * freeIdx[q]]; x[2 * q + 1] = Y[2 * freeIdx[q] + 1]; } const E = fg(x, gg); let m = 0; for (const v of gg) m = Math.max(m, Math.abs(v)); const G = new Float64Array(2 * N); for (let q = 0; q < nFree; q++) { G[2 * freeIdx[q]] = gg[2 * q]; G[2 * freeIdx[q] + 1] = gg[2 * q + 1]; } return { E, g: m, G }; },
++      solve: (Y: Float64Array | null, gtol: number, ss: number = (globalThis as any).__p2.s, iters = 20000, from = ss) => { const o = makeOpt(ss, Y, from); (o as any).opts && ((o as any).opts.gtol = gtol); const o2 = new Lbfgs(fg, o.x, { gtol, maxIter: iters, strict: true, maxLs: LINE_SEARCH_MAX }); o2.run(Infinity); const r = rawOf(o2, clock()); return { ...r, E: fg(o2.x, new Float64Array(o2.x.length)) }; },
++    };
+   let best: SolveRec | null = null;
+   let r1: SolveRec | null = null;
+   let natural: SolveRec | null = null;
+@@ -1314,6 +1319,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
+     const positions = new Float64Array(3 * N).fill(NaN);
+     for (let p = 0; p < N; p++) if (inc[p]) { positions[3 * p] = shown.Y[2 * p]; positions[3 * p + 1] = shown.Y[2 * p + 1]; positions[3 * p + 2] = 0; }
+     const s = b ? b.s : shown.s;
++    Object.assign((globalThis as any).__p2, { s, Y: shown.Y });
+     // (P2 prototype, B9) drawing only: every repeat alike. Kept only where the verdict is that the piece
+     // blocks, and the even state reads no worse (fullness, stretch, crossings) than the solved one:
+     // (one crossing more is allowed, at the join; a fold copied into every repeat adds one per repeat):

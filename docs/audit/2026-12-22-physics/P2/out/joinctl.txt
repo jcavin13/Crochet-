@@ -1,0 +1,26 @@
+control: 3 dc a side joined at loops to 3 dc a side: 1 joins, 0 judged by corners, 0 single-point (strain 0 by construction); verdict now -> with own layout {"puckers->flat":1}
+   Join Motif 1 – Motif 2: puckers: Motif 1's side is 40 % longer | now 2.887, own layout 0.031 (rests 15.6 / 15.6 mm) -> flat
+control: 4 dc a side joined at loops to 3 dc a side: 1 joins, 0 judged by corners, 0 single-point (strain 0 by construction); verdict now -> with own layout {"puckers->flat":1}
+   Join Motif 1 – Motif 2: puckers: Motif 1's side is 40 % longer | now 3.449, own layout 0.033 (rests 15.6 / 17.7 mm) -> flat
+control: 5 dc a side joined at loops to 3 dc a side: 1 joins, 0 judged by corners, 0 single-point (strain 0 by construction); verdict now -> with own layout {"puckers->puckers":1}
+   Join Motif 1 – Motif 2: puckers: Motif 1's side is 40 % longer | now 3.689, own layout 0.120 (rests 15.6 / 19.8 mm) -> puckers
+control: 7 dc a side joined at loops to 3 dc a side: 1 joins, 0 judged by corners, 0 single-point (strain 0 by construction); verdict now -> with own layout {"puckers->puckers":1}
+   Join Motif 1 – Motif 2: puckers: Motif 1's side is 40 % longer | now 4.143, own layout 0.296 (rests 15.6 / 24.1 mm) -> puckers
+control: 9 dc a side joined at loops to 3 dc a side: 1 joins, 0 judged by corners, 0 single-point (strain 0 by construction); verdict now -> with own layout {"puckers->puckers":1}
+   Join Motif 1 – Motif 2: puckers: Motif 1's side is 40 % longer | now 4.823, own layout 0.457 (rests 15.6 / 28.4 mm) -> puckers
+control: corner loops ch 3 joined to ch 3: 1 joins, 0 judged by corners, 0 single-point (strain 0 by construction); verdict now -> with own layout {"puckers->flat":1}
+   Join Motif 1 – Motif 2: puckers: Motif 1's side is 40 % longer | now 2.887, own layout 0.031 (rests 15.6 / 15.6 mm) -> flat
+control: corner loops ch 6 joined to ch 3: 1 joins, 0 judged by corners, 0 single-point (strain 0 by construction); verdict now -> with own layout {"puckers->puckers":1}
+   Join Motif 1 – Motif 2: puckers: Motif 1's side is 40 % longer | now 3.842, own layout 0.146 (rests 15.6 / 20.4 mm) -> puckers
+control: corner loops ch 9 joined to ch 3: 1 joins, 0 judged by corners, 0 single-point (strain 0 by construction); verdict now -> with own layout {"puckers->puckers":1}
+   Join Motif 1 – Motif 2: puckers: Motif 1's side is 40 % longer | now 4.187, own layout 0.294 (rests 15.6 / 24.4 mm) -> puckers
+circle-trio-coasters.cro: 3 joins, 0 judged by corners, 3 single-point (strain 0 by construction); verdict now -> with own layout {}
+granny-blanket-3x3-jayg.cro: 12 joins, 12 judged by corners, 0 single-point (strain 0 by construction); verdict now -> with own layout {"flat->flat":12}
+hexagon-honeycomb-cushion.cro: 9 joins, 9 judged by corners, 0 single-point (strain 0 by construction); verdict now -> with own layout {"flat->flat":9}
+solid-squares-whipstitched.cro: 7 joins, 7 judged by corners, 0 single-point (strain 0 by construction); verdict now -> with own layout {"flat->flat":7}
+vintage-priscilla-square-medallion-strip.cro: 5 joins, 0 judged by corners, 0 single-point (strain 0 by construction); verdict now -> with own layout {"puckers->flat":5}
+   Join Medallion 1 – Medallion 2: puckers: Medallion 1's side is 80 % longer | now 4.124, own layout 0.048 (rests 40.1 / 42.4 mm) -> flat
+   Join Medallion 2 – Medallion 3: puckers: Medallion 2's side is 80 % longer | now 4.121, own layout 0.051 (rests 40.0 / 42.4 mm) -> flat
+   Join Medallion 3 – Medallion 4: puckers: Medallion 3's side is 80 % longer | now 4.121, own layout 0.051 (rests 40.0 / 42.4 mm) -> flat
+   Join Medallion 4 – Medallion 5: puckers: Medallion 4's side is 80 % longer | now 4.124, own layout 0.050 (rests 40.0 / 42.4 mm) -> flat
+   Join Medallion 5 – Medallion 6: puckers: Medallion 5's side is 80 % longer | now 4.127, own layout 0.050 (rests 40.0 / 42.4 mm) -> flat

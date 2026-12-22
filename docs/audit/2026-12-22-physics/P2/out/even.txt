@@ -1,0 +1,36 @@
+191 round pieces; 33 without a repeat in the flat layout (left as solved); compile differently now: 0
+all with a repeat: 158
+   flat layout   90 % distance: median 0.08, over 0.5: 5, over 1: 0, worst 0.66
+   solved        90 % distance: median 0.49, over 0.5: 73, over 1: 15, worst 15.38
+   drawn evenly  90 % distance: median 0.00, over 0.5: 1, over 1: 0, worst 0.75
+layout repeats within 0.25: 135
+   flat layout   90 % distance: median 0.06, over 0.5: 0, over 1: 0, worst 0.25
+   solved        90 % distance: median 0.44, over 0.5: 58, over 1: 11, worst 15.38
+   drawn evenly  90 % distance: median 0.00, over 0.5: 0, over 1: 0, worst 0.20
+worse than solved by > 0.05: [('doily~after-vintage-beeton-doyley-picot-rosette-6', 0.12, 0.26), ('doily~after-vintage-beeton-doyley-rosette-6', 0.24, 0.31)]
+moved (90 % of nodes, stitch widths): median 0.67, largest 12.72 ; time ms: median 120, 90 % 1081, largest 5918
+energy with the join's own springs: lower in 1 of 158 ; ratio median 3.9
+solved states with gradient > 1e-2 (network changed since the cache): []
+largest compression / stretch reading changes by > 0.03 (if it were read from the drawn state; it is not): [('doily~after-vintage-beeton-doyley-cone-star-7', 0.01, 0.03, 0.0, 0.05), ('doily~after-vintage-beeton-doyley-gap-wheel-28', 0.05, 0.84, 0, 0), ('doily~after-vintage-beeton-doyley-rosette-11', 0.07, 0.1, 0.06, 0.07), ('doily~after-vintage-beeton-doyley-trefoil-3', 0.13, 0.14, 0.04, 0.07), ('doily~after-vintage-caulfeild-wool-aster-12', 0.01, 0.15, 0.0, 0.0), ('doily~after-vintage-irish-rosette-6', 0.02, 0.2, 0, 0), ('doily~after-vintage-kirchmaier-filet-insertion', 0.06, 0.1, 0.0, 0), ('doily~after-vintage-mee-doily-loop-wheel-10', 0, 0.28, 0.77, 0.77), ('doily~after-vintage-white-fringe-wheel-20', 0.08, 0.12, 0, 0), ('doily~graded-rings-checked', 0.0, 0.04, 0.03, 0.02), ('doily~graded-rings', 0.0, 0.04, 0.03, 0.02), ('doily~held-count', 0.04, 0.07, 0.04, 0.04), ('doily~sixteen-lobed-checked', 0.03, 0.09, 0.08, 0.08), ('doily~sixteen-lobed', 0.03, 0.09, 0.08, 0.08), ('doily~ten-fifteen-checked', 0.05, 0.1, 0.04, 0.03), ('doily~tiered-star', 0, 0.04, 0.06, 0.06), ('doily~wedge-star', 0.02, 0.1, 0.01, 0), ('mandala~granny-mandala', 0.01, 0.02, 0.0, 0.04), ('mandala~simple-coaster', 0.0, 0.03, 0.09, 0.12), ('teaching-cup-basket', 0.06, 0.18, 0.61, 0.61), ('uk-terms-wheel-16', 0.0, 0.07, 0.02, 0), ('vintage-beeton-doyley-gap-wheel-28', 0.13, 0.42, 0, 0), ('vintage-beeton-doyley-picot-rosette-6', 0, 0.02, 0.01, 0.06), ('vintage-beeton-doyley-rosette-11', 0.07, 0.1, 0.07, 0.07), ('vintage-irish-rosette-6', 0.08, 0.21, 0, 0.03), ('vintage-mee-doily-fan-wheel-8', 0.01, 0.09, 0.01, 0.0), ('vintage-orr-1915-star-doily-10', 0.05, 0.72, 0.01, 0), ('vintage-priscilla-irish-doily-16', 0.06, 0.12, 0.04, 0), ('vintage-priscilla-plate-doily-15', 0.03, 0.11, 0.01, 0.06), ('vintage-rundall-point-medallion-8', 0.05, 0.01, 0.0, 0.3), ('vintage-white-wheel-12', 0.01, 0.05, 0, 0)]
+   vintage-priscilla-plate-doily-15                 n  3  solved 8.08/15.38  drawn 0.00/0.00  E 5.769 -> 220.068  5918 ms
+   vintage-priscilla-irish-doily-16                 n  4  solved 1.87/5.40  drawn 0.00/0.47  E 7.106 -> 264.103  3691 ms
+   vintage-mee-doily-wedge-wheel-6                  n  6  solved 1.12/3.94  drawn 0.00/0.00  E 4.536 -> 40.446  1829 ms
+   vintage-mee-doily-fan-wheel-8                    n  8  solved 0.29/1.96  drawn 0.00/0.00  E 7.098 -> 29.291  340 ms
+   doily~after-vintage-rundall-point-medallion-8    n  8  solved 0.49/1.57  drawn 0.00/0.00  E 0.520 -> 4.789  142 ms
+   doily~after-vintage-mee-doily-loop-wheel-10      n 20  solved 0.47/1.54  drawn 0.00/0.40  E 62.745 -> 105.173  1525 ms
+   doily~wedge-star                                 n  5  solved 0.85/1.54  drawn 0.00/0.00  E 1.311 -> 32.083  2126 ms
+   vintage-clark-coaster-doily-11                   n 11  solved 0.71/1.28  drawn 0.00/0.00  E 3.214 -> 13.393  110 ms
+   vintage-beeton-antimacassar-circle-8             n  8  solved 0.56/1.23  drawn 0.00/0.00  E 1.122 -> 23.281  325 ms
+   vintage-white-wheel-12                           n 12  solved 0.46/1.22  drawn 0.00/0.00  E 1.368 -> 65.766  260 ms
+   doily~after-vintage-beeton-doyley-star-petals-8  n  8  solved 0.40/1.19  drawn 0.00/0.00  E 115.886 -> 116.192  388 ms
+   vintage-irish-rosette-6                          n 12  solved 0.45/1.14  drawn 0.00/0.00  E 2.216 -> 15.773  7 ms
+   vintage-white-fringe-wheel-20                    n  4  solved 0.55/1.08  drawn 0.00/0.15  E 7.776 -> 28.067  321 ms
+   mandala~eight-sixteen-checked                    n  8  solved 0.46/1.08  drawn 0.00/0.16  E 38.145 -> 127.364  3143 ms
+
+== guarded, inside the solve ==
+191 round pieces solved with the patch; verdict, message, size and stretch as before: 191 ; largest change of a solved position 5.0e-05 mm
+not the same: []
+drawn evenly: 118 ; have a repeat but fail the guard: 40 ; no repeat: 33
+layout repeats exactly: 135 ; (over 0.5, over 1, median) before (58, 11, 0.44) after, with the guard (20, 7, 0.0)
+time outside the solves / solves, drawn pieces: median 15 %, 90 % 48 % ; drawing step alone ms: median 71, largest 3382
+still uneven over 0.5 (not drawn evenly): [('doily~after-vintage-beeton-doyley-gap-wheel-28', 'firm pinning', 0.58), ('doily~after-vintage-beeton-doyley-star-petals-8', 'will not block flat', 1.19), ('doily~after-vintage-caulfeild-wool-aster-12', 'blocks flat', 0.63), ('doily~after-vintage-irish-rosette-6', 'firm pinning', 0.97), ('doily~after-vintage-kirchmaier-filet-insertion', 'blocks flat', 0.76), ('doily~graded-rings-checked', 'blocks flat', 0.68), ('doily~graded-rings', 'blocks flat', 0.68), ('doily~ten-fifteen-checked', 'blocks flat', 0.61), ('doily~ten-fifteen', 'will not block flat', 0.53), ('doily~tiered-star', 'blocks flat', 0.69), ('doily~wedge-star', 'blocks flat', 1.54), ('mandala~simple-coaster', 'blocks flat', 0.54), ('vintage-beeton-antimacassar-circle-8', 'blocks flat', 1.23), ('vintage-beeton-doyley-gap-wheel-28', 'firm pinning', 0.73), ('vintage-beeton-doyley-rosette-11', 'blocks flat', 0.53), ('vintage-irish-rosette-6', 'firm pinning', 1.14), ('vintage-mee-doily-fan-wheel-8', 'blocks flat', 1.96), ('vintage-orr-1915-star-doily-10', 'will not block flat', 0.51), ('vintage-priscilla-plate-doily-15', 'blocks flat', 15.38), ('vintage-white-fringe-wheel-20', 'firm pinning', 1.08)]

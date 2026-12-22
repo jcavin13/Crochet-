@@ -1,0 +1,220 @@
+diff --git a/app/src/core/sim/blockflat.ts b/app/src/core/sim/blockflat.ts
+index 2462b38..3c43848 100644
+--- a/app/src/core/sim/blockflat.ts
++++ b/app/src/core/sim/blockflat.ts
+@@ -8,6 +8,7 @@
+  * verdict (`blocks flat` / `firm pinning` / `will not block flat`) and per-round strains come from
+  * the state at that size. Resumable (`run(deadline)`) so the viewer never blocks.
+  */
++import { fullestRound, ROOM_NO } from './room';
+ import { simConfig as defaultConfig, type SimConfig } from '../params';
+ import { Lbfgs, type LbfgsStatus, now as clock, springEnergy2, type SpringSet } from './lbfgs';
+ import { COURSE, FAN_ON_LOOP, WALE, countsAsStitch, type Network } from './network';
+@@ -25,7 +26,7 @@ export const NO_LAYOUT = 'blocking from the reference: the chart layout does not
+ export interface Disagreement { round: number; countClass: 'flat' | 'cup' | 'ruffle'; e: number }
+ 
+ export type FlatVerdict = 'blocks flat' | 'firm pinning' | 'will not block flat' | 'not judged';
+-export type FlatReason = '' | 'ruffle' | 'folds' | 'stretch' | 'cup' | 'full' | 'rings';
++export type FlatReason = '' | 'ruffle' | 'folds' | 'stretch' | 'cup' | 'full' | 'rings' | 'room';
+ 
+ export interface RoundStrain {
+   round: number;
+@@ -132,6 +133,8 @@ export interface FlatBlockResult {
+    * round flat. It changes no verdict; the message says so. e: the count rule's relative excess.
+    */
+   disagrees: Disagreement[];
++  /** (P2 prototype) the round that needs most room for its stitches against what it has (room.ts) */
++  room?: { round: number; need: number };
+   ms: number;
+   /** per round: [crossing pairs, segments] of its fabric course in the shown state */
+   crossings: Map<number, [number, number]>;
+@@ -1308,7 +1311,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
+     const positions = new Float64Array(3 * N).fill(NaN);
+     for (let p = 0; p < N; p++) if (inc[p]) { positions[3 * p] = shown.Y[2 * p]; positions[3 * p + 1] = shown.Y[2 * p + 1]; positions[3 * p + 2] = 0; }
+     const s = b ? b.s : shown.s;
+-    return {
++    const out: FlatBlockResult = {
+       verdict, reason, message, s: b ? b.s : null, shownS: shown.s, needed, neededRound: needRound,
+       natural: natural!.s, naturalBound: natural!.s <= sLo ? 'min' : !taut(natural!) ? 'ref' : null,
+       stretch: shown.stretch[0], stretchRound: shown.stretch[1], compression: shown.compression[0], compressionRound: shown.compression[1],
+@@ -1324,6 +1327,16 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
+         solves: solves.length, solvesConverged: solves.filter((r) => r.converged).length,
+       }, notJudged, disagrees, ms: clock() - t0, crossings: cross, embedding: emb,
+     };
++    // (P2 prototype) no verdict that a piece blocks when a round needs far more room than it has
++    const room = fullestRound(net, positions);
++    if (room && (verdict === 'blocks flat' || verdict === 'firm pinning')) {
++      out.room = room;
++      if (room.need > ROOM_NO) {
++        out.verdict = 'will not block flat'; out.reason = 'room';
++        out.message = `${lab(room.round)} needs about ${room.need.toFixed(1)} times the room it has when pinned flat: it would ruffle.`;
++      }
++    }
++    return out;
+   }
+ 
+   return {
+diff --git a/app/src/core/sim/index.ts b/app/src/core/sim/index.ts
+index fc60ae3..df1a37a 100644
+--- a/app/src/core/sim/index.ts
++++ b/app/src/core/sim/index.ts
+@@ -56,3 +56,4 @@ export { projectPins } from './projectPins';
+ export { surveyPattern } from './survey';
+ export type { SurveyRow, SurveyOptions } from './survey';
+ export type { SimHandle, StepResult, SimPhase, BlockSummary, CreateSimOptions } from './sim';
++export { ROOM_JUDGE, ROOM_NO, fullestRound } from './room';
+diff --git a/app/src/core/sim/room.ts b/app/src/core/sim/room.ts
+new file mode 100644
+index 0000000..c514898
+--- /dev/null
++++ b/app/src/core/sim/room.ts
+@@ -0,0 +1,69 @@
++/**
++ * (P2 prototype, not calibrated) How much room a round has in the blocked state against what its
++ * stitches need at their nominal size, read off the finished state; it changes no position.
++ *   length: sum of nominal stitch widths / perimeter of the convex hull of the stitches
++ *   area:   sum of nominal stitch areas (height x mean of width and foot) / area between this round's
++ *           outline and the one below
++ * need = the smaller of the two: scallops lengthen a round without crowding it, a thin round has
++ * little area without being crowded. Over 1 the stitches must squeeze or overlap. Not measured:
++ * rows, rounds of motifs in a project, rounds worked into a ring, back tiers, stitches on arms.
++ */
++import { ringRounds } from './blockflat';
++import { travelNodes } from './embedding';
++import { roundLayers } from './layers';
++import { countsAsStitch, type Network } from './network';
++
++/** Above ROOM_JUDGE a "blocks flat" is not shown, above ROOM_NO it is a no. Set after looking at the corpus. */
++export const ROOM_JUDGE = 1.7;
++export const ROOM_NO = 3;
++
++type P2 = [number, number];
++function hullPerimeter(pts: P2[]): number {
++  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
++  const cross = (o: P2, a: P2, b: P2) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
++  const half = (q: P2[]) => { const o: P2[] = []; for (const x of q) { while (o.length > 1 && cross(o[o.length - 2], o[o.length - 1], x) <= 0) o.pop(); o.push(x); } o.pop(); return o; };
++  const H = [...half(p), ...half([...p].reverse())];
++  return H.reduce((s, a, k) => { const b = H[(k + 1) % H.length]; return s + Math.hypot(b[0] - a[0], b[1] - a[1]); }, 0);
++}
++
++/** The round that needs most room (need = needed / available), or null when none can be measured. */
++export function fullestRound(net: Network, X: ArrayLike<number>): { round: number; need: number } | null {
++  const g = net.graph, made = (i: number) => !Number.isNaN(X[3 * i]);
++  const trav = travelNodes(g), rings = ringRounds(net), layer = g.pieces?.length ? [] : roundLayers(g).layer;
++  const arm = new Set<number>();
++  for (const sp of net.spines) for (const i of sp.pos.keys()) arm.add(i);
++  type Into = (typeof g.nodes)[number]['into'][number];
++  const key = (a: Into) => ('space' in a ? `s${a.space}` : `n${a.node}${'part' in a ? a.part : ''}`);
++  const load = new Map<string, number>();
++  for (const nd of g.nodes) if (countsAsStitch(nd)) for (const a of nd.into) load.set(key(a), (load.get(key(a)) ?? 0) + 1 / nd.into.length);
++  const outline = (r: number) => {
++    const R = g.rounds[r], v: P2[] = [];
++    for (let i = Math.max(0, R.first); R.first >= 0 && i <= R.last; i++) if (made(i) && !trav.has(i) && g.nodes[i].type !== 'slst') v.push([X[3 * i], X[3 * i + 1]]);
++    return Math.abs(v.reduce((s, p, k) => { const q = v[(k + 1) % v.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
++  };
++  let best: { round: number; need: number } | null = null;
++  g.rounds.forEach((R, r) => {
++    const piece = g.pieces?.find((x) => r >= x.firstRound && r <= x.lastRound);
++    const start = !!piece && r === piece.firstRound;
++    if (R.first < 0 || R.kind === 'row' || (g.pieces?.length && piece?.role !== 'border') || rings.has(r) || (layer[r] ?? 0) > 0) return;
++    const st: number[] = [];
++    for (let i = R.first; i <= R.last; i++) if (made(i) && !trav.has(i) && countsAsStitch(g.nodes[i])) st.push(i);
++    if (st.length < 3 || st.some((i) => arm.has(i))) return;
++    let len = 0, area = 0;
++    for (const i of st) {
++      let foot = 0;
++      for (const a of g.nodes[i].into) {
++        const w = 'space' in a ? g.spaces[a.space].chains.reduce((s, c) => s + net.width[c], 0) : net.width[a.node];
++        foot += w / Math.max(1, load.get(key(a)) ?? 1) / g.nodes[i].into.length;
++      }
++      len += net.width[i];
++      area += net.height[i] * 0.5 * (net.width[i] + Math.min(foot, net.width[i]));
++    }
++    const ring = len / hullPerimeter(st.map((i): P2 => [X[3 * i], X[3 * i + 1]]));
++    const has = r > 0 && !start ? outline(r) - outline(r - 1) : 0;
++    if (!start && has <= 0) return;
++    const need = start ? ring : Math.min(ring, area / has);
++    if (Number.isFinite(need) && (!best || need > best.need)) best = { round: r, need };
++  });
++  return best;
++}
+diff --git a/app/src/core/sim/sim.ts b/app/src/core/sim/sim.ts
+index e33bf42..a29cdf7 100644
+--- a/app/src/core/sim/sim.ts
++++ b/app/src/core/sim/sim.ts
+@@ -105,6 +105,8 @@ export interface FlatBlockSummary {
+   shownS: number;
+   /** rounds not judged, or only partly, and why (FlatBlockResult.notJudged) */
+   notJudged: NotJudged[];
++  /** the round that needs most room (FlatBlockResult.room) */
++  room?: { round: number; need: number };
+ }
+ 
+ /**
+@@ -451,7 +453,7 @@ function flatSummary(net: Network, f: FlatBlockResult): BlockSummary {
+     pinCount: f.pins.length, pinNodes: f.pins.map((p) => p.node),
+     flat: {
+       verdict: f.verdict, reason: f.reason, message: f.message, needed: f.needed, neededRound: f.neededRound, s: f.s, natural: f.natural, naturalBound: f.naturalBound, rounds: f.rounds,
+-      pins: f.pins, pinMode: f.pinMode, repeats: f.repeats, symmetric: f.symmetric, valleys: f.valleys, solves: f.solves.length, ms: f.ms, disagrees: f.disagrees, convergence: f.convergence, shownS: f.shownS, notJudged: f.notJudged,
++      pins: f.pins, pinMode: f.pinMode, repeats: f.repeats, symmetric: f.symmetric, valleys: f.valleys, solves: f.solves.length, ms: f.ms, disagrees: f.disagrees, convergence: f.convergence, shownS: f.shownS, notJudged: f.notJudged, room: f.room,
+     },
+   };
+ }
+diff --git a/app/src/features/sim/BlockVerdict.tsx b/app/src/features/sim/BlockVerdict.tsx
+index f1cbd77..801cbaf 100644
+--- a/app/src/features/sim/BlockVerdict.tsx
++++ b/app/src/features/sim/BlockVerdict.tsx
+@@ -8,13 +8,13 @@ import { blockedMessage, CANT_JUDGE, pinnedOut, pinsSentence, VERDICT_WORD, verd
+ export const UNSETTLED_NOTE = 'the solve did not settle; treat this verdict as uncertain';
+ const UNSETTLED_TITLE = 'The blocked solve stopped before the forces balanced, so the shape shown and the verdict drawn from it may change with a better solve.';
+ 
+-type VerdictInput = Pick<FlatBlockSummary, 'verdict' | 'disagrees' | 'convergence'> & Partial<Pick<FlatBlockSummary, 's' | 'shownS' | 'natural' | 'naturalBound' | 'notJudged' | 'rounds'>>;
++type VerdictInput = Pick<FlatBlockSummary, 'verdict' | 'disagrees' | 'convergence'> & Partial<Pick<FlatBlockSummary, 's' | 'shownS' | 'natural' | 'naturalBound' | 'notJudged' | 'rounds' | 'room'>>;
+ 
+ /** (A2, 2026-12-10) The reliability rule needs the pin-out sizes and the rounds judged; without them, none. */
+ export function reliabilityOf(flat: VerdictInput) {
+   const { s, shownS, natural, naturalBound, rounds } = flat;
+   if (s === undefined || shownS === undefined || natural === undefined || naturalBound === undefined || !rounds) return null;
+-  return verdictReliability({ verdict: flat.verdict, s, shownS, natural, naturalBound, rounds, notJudged: flat.notJudged ?? [] });
++  return verdictReliability({ verdict: flat.verdict, s, shownS, natural, naturalBound, rounds, notJudged: flat.notJudged ?? [], room: flat.room });
+ }
+ 
+ export function BlockVerdict({ flat }: { flat: VerdictInput }) {
+diff --git a/app/src/features/sim/explain.ts b/app/src/features/sim/explain.ts
+index 96df45c..c15fdff 100644
+--- a/app/src/features/sim/explain.ts
++++ b/app/src/features/sim/explain.ts
+@@ -2,7 +2,7 @@
+ import { plainFlatness, type RoundClass } from '@/core/flatness';
+ import type { Graph } from '@/core/graph';
+ import { simConfig } from '@/core/params';
+-import { blockingConfig, type FlatBlockSummary } from '@/core/sim';
++import { blockingConfig, ROOM_JUDGE, type FlatBlockSummary } from '@/core/sim';
+ 
+ /**
+  * Why the two models disagree. Review R1/R2: the sim is not the arbiter. The two models have
+@@ -161,12 +161,12 @@ export function largePieceText(stitches: number, blocked: boolean): string {
+ }
+ 
+ /** Why a blocked verdict cannot be relied on (verdictReliability). */
+-export type Unreliable = 'floor' | 'ceiling' | 'unjudged';
++export type Unreliable = 'floor' | 'ceiling' | 'unjudged' | 'room';
+ 
+ /** The words shown in place of the verdict when it cannot be relied on. */
+ export const CANT_JUDGE = 'can’t judge this piece';
+ 
+-type ReliabilityInput = Pick<FlatBlockSummary, 'verdict' | 's' | 'shownS' | 'natural' | 'naturalBound' | 'notJudged' | 'rounds'>;
++type ReliabilityInput = Pick<FlatBlockSummary, 'verdict' | 's' | 'shownS' | 'natural' | 'naturalBound' | 'notJudged' | 'rounds'> & Partial<Pick<FlatBlockSummary, 'room'>>;
+ 
+ /**
+  * (A2, 2026-12-10) Can the blocked verdict be relied on? Display only: the solver's verdict, its
+@@ -196,6 +196,9 @@ export function verdictReliability(f: ReliabilityInput, t2 = blockingConfig(simC
+   if (f.verdict === 'will not block flat' && f.s === null && f.shownS / f.natural - 1 <= t2 + 1e-12) {
+     return { why: 'ceiling', note: `A round is still too full at the largest size the solver tries (${p(f.shownS)} of the chart size, ${p(f.shownS / f.natural - 1)} beyond its natural size), so it cannot tell whether firm pinning would take the fullness out.` };
+   }
++  if (positive && f.room && f.room.need > ROOM_JUDGE) {
++    return { why: 'room', note: `Round ${f.room.round + 1} needs about ${f.room.need.toFixed(1)} times the room it has in this picture: its stitches are drawn on top of each other, and the simulation cannot tell whether they would squeeze in or ruffle.` };
++  }
+   if (positive) {
+     const partly = new Set((f.notJudged ?? []).map((x) => x.round));
+     if (!f.rounds.some((r) => r.judged && !partly.has(r.round))) {

@@ -13,7 +13,7 @@ import { pieceGraph, pieceOfNode, sidesOf } from '../project';
 import { buildNetwork, springsOf, BEND_COURSE, COURSE, WALE } from './network';
 import { Placer, simulate } from './solve';
 import { pieceTransform, placePiece } from './projectGrow';
-import { projectReport } from './projectReport';
+import { joinReport, projectReport } from './projectReport';
 import { restOnTable } from './rest';
 
 const spec = fileURLToPath(new URL('../../../../spec/', import.meta.url));
@@ -221,6 +221,46 @@ describe('join verdicts against the analytic join fit', () => {
       expect(rep.pieces.every((p) => p.metric.class === 'flat')).toBe(true);
     }, 60_000);
   }
+});
+
+describe('motifs joined at their corner loops (audit P2 2026-12-22, B2)', () => {
+  // the two join points are a side apart: their reference distance is the one in the piece's own flat
+  // layout, not half the two stitches' widths (which read every such join as 40 % too long)
+  const piece = (name: string, dc: number, ch: number) => `piece ${name}:\nshape: square\nRnd 1: mr, ch 3 (counts as dc), ${dc - 1} dc in ring, ch 3, *${dc} dc in ring, ch 3* x3, join.\nRnd 2: ch 1, sc in same st, picot, sc in next ${dc - 1} sts, (sc, ch ${ch}, sc) in next ch-3 sp, *sc in next st, picot, sc in next ${dc - 1} sts, (sc, ch ${ch}, sc) in next ch-3 sp* x3, join, fasten off.\n`;
+  const pair = (dc: number, ch: number) => {
+    const res = compilePattern(`params: thread-10_1.5mm\n${piece('One', 3, 3)}${piece('Two', dc, ch)}make Motif 1: One.\nmake Motif 2: Two, joining side 4 to side 2 of Motif 1 at loops.\n`);
+    if (!res.pattern) throw new Error('pair does not compile');
+    const pat = res.pattern, params = paramsFor(pat), net = buildNetwork(pat, params);
+    return projectReport(net, simulate(pat, params, { network: net, ...FAST }).positions)!.joins;
+  };
+  it.each([[3, 3, 'flat'], [4, 3, 'flat'], [5, 3, 'puckers'], [7, 3, 'puckers'], [9, 3, 'puckers'], [3, 6, 'puckers'], [3, 9, 'puckers']] as const)('3 dc and ch 3 a side to %i dc and ch %i: %s', (dc, ch, want) => {
+    const [j, ...rest] = pair(dc, ch);
+    expect(rest).toEqual([]);
+    expect(j.edgeA.length).toBe(2);
+    expect(j.verdict).toBe(want);
+    if (want === 'puckers') expect(j.message).toMatch(/^Join Motif 1 – Motif 2: puckers: Motif 2's side is \d+ % longer$/);
+  }, 60_000);
+  it('project_picot_squares: both joins and the whole lie flat, as in the lab', () => {
+    const { rep } = report(load('project_picot_squares'));
+    const lab = JSON.parse(readFileSync(projDir + 'project_picot_squares.lab.json', 'utf8'));
+    expect(rep.joins.map((j) => j.verdict)).toEqual(['flat', 'flat']);
+    expect(lab.joins.map((j: { verdict: string }) => j.verdict)).toEqual(['flat', 'flat']);
+    expect(Math.abs(rep.joins[1].mismatch - lab.joins[1].mismatch)).toBeLessThan(1e-3);
+    expect(Math.abs(rep.joins[1].strain - lab.joins[1].strain)).toBeLessThan(simConfig.agree_abs);
+    expect(rep.overall).toBe('flat');
+  }, 60_000);
+});
+
+describe('a waving seam whose sides agree in length', () => {
+  it('is not blamed on one side (vintage White tidy: four identical motifs, layout paths within 3 %)', () => {
+    const pat = compilePattern(readFileSync(corpusDir + 'vintage-white-tidy-four-squares.cro', 'utf8')).pattern!, params = paramsFor(pat), net = buildNetwork(pat, params);
+    // a coarse solve: which seams wave past the limit depends on the tolerance, the words do not
+    const X = simulate(pat, params, { network: net, gtolRound: 1e-2, gtolFinal: 1e-2 }).positions;
+    const joins = net.project!.joins.map((J) => joinReport(net, X, J));
+    expect(joins.length).toBe(4);
+    expect(joins.filter((j) => j.verdict === 'puckers').length).toBeGreaterThan(0);
+    for (const j of joins) { expect(Math.abs(j.mismatch)).toBeLessThan(0.05); expect(j.strain).toBeLessThan(0.08); expect(j.message).toMatch(/: (puckers along the join|lies flat)$/); }
+  }, 60_000);
 });
 
 describe('determinism', () => {

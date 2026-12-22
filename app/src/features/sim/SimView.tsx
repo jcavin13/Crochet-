@@ -9,14 +9,14 @@
  */
 import { Component, Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Graph, Pattern } from '@/core/graph';
-import { analyzeFlatness, plainFlatness, type RoundClass } from '@/core/flatness';
+import { analyzeFlatness, type RoundClass } from '@/core/flatness';
 import { paramsFor, type ParamSet } from '@/core/params';
 import { outlinePins, projectPins, type BlockPin, type BlockSummary, type Network, type PinMode, type ProjectReport, type RegionReport, type SimPhase } from '@/core/sim';
 import { useSettings } from '@/store';
 import { SegmentedControl, ShapeBadge, Slider, buttonClass } from '@/ui';
 import type { MetricSummary } from './protocol';
 import {
-  APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, CANT_JUDGE, flatIntended, largePieceText, modeText, pieceKind, regionsSentence, shapeMeasures, SIM_AUTO_MAX_NODES, VERDICT_WORD,
+  blockedMessage, APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, CANT_JUDGE, flatIntended, largePieceText, modeText, pieceKind, regionsSentence, shapeMeasures, SIM_AUTO_MAX_NODES, VERDICT_WORD,
   type SimMode as ViewMode,
 } from './explain';
 import { chartStepLabel } from '@/features/chart/stepLabel';
@@ -352,7 +352,7 @@ export function SimView(props: SimViewProps) {
                   ? <em>{CANT_JUDGE}</em>
                   : frame.block.flat.verdict === 'not judged'
                   ? <em>{VERDICT_WORD['not judged']}</em>
-                  : <ShapeBadge shape={frame.block.flat.verdict === 'blocks flat' ? 'flat' : frame.block.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'} qualifier="tendency">{VERDICT_WORD[frame.block.flat.verdict]}</ShapeBadge>}{frame.block.flat.disagrees?.length ? ' (the stitch-count check disagrees)' : ''}{frame.block.flat.convergence?.converged === false ? <em data-testid="sim-block-unsettled"> (the solve did not settle; treat this verdict as uncertain)</em> : ''} {plainFlatness(frame.block.flat.message)}
+                  : <ShapeBadge shape={frame.block.flat.verdict === 'blocks flat' ? 'flat' : frame.block.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'} qualifier="tendency">{VERDICT_WORD[frame.block.flat.verdict]}</ShapeBadge>}{!reliabilityOf(frame.block.flat) && frame.block.flat.disagrees?.length ? ' (the stitch-count check disagrees)' : ''}{frame.block.flat.convergence?.converged === false ? <em data-testid="sim-block-unsettled"> (the solve did not settle; treat this verdict as uncertain)</em> : ''} {[reliabilityOf(frame.block.flat)?.note, blockedMessage(frame.block.flat)].filter(Boolean).join(' ')}
               </span>
             )}
             {frame?.metric && ownMode === 'free' && frame.regions && (
