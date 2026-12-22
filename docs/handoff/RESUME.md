@@ -108,3 +108,10 @@ The owner is not named here on purpose.
 - The owner may do a human audit of ten pieces (list given in chat 2026-12-22): their remarks go into the cycles.
 - Limits in the cycles: no change to the flatness rule, thresholds or yarn stiffness before swatch data (decision 64); no change to frozen presets or to how a pattern compiles. Findings that need one of these go on a list for the owner.
 
+## Update, 2026-12-22 (cycle 2 running)
+
+- PR 54 (N34 + N35, decisions 119 and 120) is merged and live. The cycle 1 summary has gone to the owner.
+- Cycle 2: sample `docs/audit/lace-cycles/samples/2.json`, measured as `results/2-before.jsonl` (74 of 129 pieces without a flag). Round pieces and motifs: worktree `agent-aeccd24485d2af7d3` (notes N36 on). Frames, edgings, joined squares: worktree `agent-accf121672bbcfb38` (notes N40 on).
+- Owner's instruction: show the before and after pictures with every changed result, merge cycle 2 when green, then start cycle 3 the same way; one overall summary at the end.
+- Held out: N43 (a short row spread over the row it is worked into) turns three roll-stitch edgings to "will not block flat". It rests on an unmeasured roll stitch width. The owner decides after seeing the numbers; "merge when green" was given for the cycle 2 fixes before that decision, so ask about N43 by name.
+
