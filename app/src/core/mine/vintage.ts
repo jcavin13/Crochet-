@@ -78,34 +78,48 @@ function sampleOnce(rnd: () => number, priors: LayerPriors, minRounds: number, m
 
 export interface VintageOptions {
   params: ParamSet;
-  /** Rounds in the piece [min, max] (default 5–12, the span of the vintage pieces). */
+  /**
+   * Finished rounds in the piece [min, max], those the planner adds included. Absent: layers for 5–12
+   * rounds, the span of the vintage pieces, with whatever the planner adds.
+   */
   rounds?: [number, number];
   title?: string;
   terms?: 'US' | 'UK';
 }
 
-const missed = (spec: DoilySpec, params: ParamSet) => {
+const solved = (spec: DoilySpec, params: ParamSet) => {
   const plan = planDoily(spec, params);
-  return plan.planned.filter((p) => p.pred.cls !== 'flat').length + plan.warnings.filter((w) => /skipped|could not/.test(w)).length;
+  return { bad: plan.planned.filter((p) => p.pred.cls !== 'flat').length + plan.warnings.filter((w) => /skipped|could not/.test(w)).length, n: plan.planned.length };
 };
+const missed = (spec: DoilySpec, params: ParamSet) => solved(spec, params).bad;
 
-/** A vintage-style design for `seed`: the first of up to 12 draws that solves flat, else the best. */
+/**
+ * A vintage-style design for `seed`: the first of up to 12 draws that solves flat within the rounds
+ * asked for, else the best (flat first, then nearest the range, which its notes then own up to). A
+ * draw is made of layers and the planner adds rounds between them, so the next one asks for as many
+ * layers fewer as the last came out over.
+ */
 export function vintageSpec(seed: number, priors: LayerPriors, o: VintageOptions): DoilySpec {
   const rnd = prng(seed ^ 0x5eed1870);
   const [lo, hi] = o.rounds ?? [5, 12];
-  let best: { spec: DoilySpec; bad: number } | null = null;
+  const outside = (n: number) => (!o.rounds ? 0 : n < lo ? lo - n : n > hi ? n - hi : 0);
+  let best: { spec: DoilySpec; bad: number; off: number; n: number } | null = null;
+  let shift = 0;
   for (let attempt = 0; attempt < 12; attempt++) {
-    const { n, rounds } = sampleOnce(rnd, priors, lo, hi);
+    const { n, rounds } = sampleOnce(rnd, priors, Math.max(2, lo - shift), Math.max(2, hi - shift));
     const spec: DoilySpec = {
       symmetry: n, rounds, seed, terms: o.terms ?? 'US', target: { shape: 'flat' },
       title: o.title ?? `Vintage-style ${n}-point doily`,
       notes: 'Vintage style: layers, order and character sampled from the 1847–1915 corpus (core/mine).',
     };
-    const bad = missed(spec, o.params);
-    if (!best || bad < best.bad) best = { spec, bad };
-    if (bad === 0) break;
+    const { bad, n: made } = solved(spec, o.params);
+    const off = outside(made);
+    if (!best || bad < best.bad || (bad === best.bad && off < best.off)) best = { spec, bad, off, n: made };
+    if (bad === 0 && off === 0) break;
+    if (off) shift = Math.max(0, shift + (made > hi ? made - hi : made - lo));
   }
-  return best!.spec;
+  const { spec, off, n } = best!;
+  return off ? { ...spec, notes: `${lo === hi ? lo : `${lo} to ${hi}`} rounds were asked for; this one takes ${n}. ${spec.notes}` } : spec;
 }
 
 /**

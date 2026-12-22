@@ -27,7 +27,10 @@ describe('main identity: snowflake random v1', () => {
     it(`seed ${s}`, () => expect(h(generateSnowflake(randomSnowflake(Number(s)), THREAD).text)).toBe(hash));
   }
   // the designer's settings on main (bold 0.4, spiky 0.6, ornate 0.5, about 8 cm, the first preset's points)
-  const UI: Record<number, string> = { 3: '22a8f3c875c8b852', 6: '33f6fbf705fabf72', 43: '42b2eff81f263fcc' };
+  // (seed 3 moved on 2026-12-22, one ch of a valley bridge: main sized every arm length tried from the
+  // pull of the first one tried, because the kept pull did not record its arm length; each is now
+  // sized from its own, which is what makes a seed independent of the designs made before it)
+  const UI: Record<number, string> = { 3: '4daadb4788e97471', 6: '33f6fbf705fabf72', 43: '42b2eff81f263fcc' };
   for (const [s, hash] of Object.entries(UI)) {
     it(`seed ${s}, designer settings`, () => {
       const spec = randomSnowflake(Number(s), { bold: 0.4, spiky: 0.6, ornate: 0.5, sizeCm: [7, 9], points: SNOWFLAKE_PRESETS[1].spec.points, params: THREAD });

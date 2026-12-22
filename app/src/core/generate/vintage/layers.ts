@@ -353,16 +353,25 @@ const widen: Motif = {
 
 /* ================================================================== picot-studded loops (Priscilla Fig. 3) */
 
-/** A candidate whose ops are built when first read (then kept). */
 /**
- * A candidate whose ops are written out when first read (then kept), with its entries given. The
- * planner reads the ops of the few candidates it models or keeps; the entries of all. Not to be
- * spread into a new object (`ops` is a getter): no wrapper takes picot-loop candidates.
+ * A candidate whose ops and entries are written out when first read (then kept). The planner reads
+ * the ops of the few candidates it models or keeps, and the entries of the few hundred cheapest; an
+ * edge over a large piece offers a hundred times as many. The entries follow from the bridge and what
+ * the arrangement leaves (not where it skips), so candidates alike in both share one list (`sectors`).
+ * Not to be spread into a new object (`ops` is a getter): no wrapper takes picot-loop candidates.
  */
 class LazyCandidate {
   #ops: Op[] | undefined;
-  constructor(readonly params: RoundParams, readonly cost: number, private readonly anchors: Op[], private readonly bridge: Op[], readonly sector: Entry[]) {}
-  get ops(): Op[] { return (this.#ops ??= withBridge(this.anchors, this.bridge)); }
+  #sector: Entry[] | undefined;
+  constructor(readonly params: RoundParams, readonly cost: number, private readonly anchors: { ops: Op[]; sig: string }, private readonly bridge: { ops: Op[]; sig: string }, private readonly sectors: Map<string, Entry[]>) {}
+  get ops(): Op[] { return (this.#ops ??= withBridge(this.anchors.ops, this.bridge.ops)); }
+  get sector(): Entry[] {
+    if (this.#sector) return this.#sector;
+    const key = `${this.bridge.sig}|${this.anchors.sig}`;
+    let s = this.sectors.get(key);
+    if (!s) this.sectors.set(key, (s = sectorEntries(withBridge(this.anchors.ops, this.bridge.ops))));
+    return (this.#sector = s);
+  }
 }
 /** The anchor ops with the bridge after each anchor stitch. */
 function withBridge(anchors: Op[], bridge: Op[]): Op[] {
@@ -427,8 +436,6 @@ const picotloops: Motif = {
       if (!r) { r = anchorAll(ctx.prev, { m, group: () => [st(P('sc'))], chain: 0, maxSkip: 8 }).map((x) => ({ ...x, sig: entrySig(x.ops) })); arrangements.set(m, r); }
       return r;
     };
-    // the entries of a candidate follow from its bridge and what its arrangement leaves (not where it
-    // skips): worked out once per pair and shared, where every candidate's own took most of a plan
     const sectors = new Map<string, Entry[]>();
     for (const g of grid(this.params, fixed, ['picots', 'ch', 'mid', 'picot'])) {
       const k = num(g.picots), a = num(g.ch), mid = num(g.mid), p = num(g.picot);
@@ -436,18 +443,13 @@ const picotloops: Motif = {
       // engine 5: the picot is ch 5 unless asked (the others only cost more, and the edge of a large
       // piece made 2.5 million candidates, a minute of the page's time)
       if ((ctx.engine ?? 0) >= 5 && !('picot' in fixed) && p !== 5) continue;
-      const bridge = picotBridge(k, a, mid, p);
-      const bkey = entrySig(bridge);
+      const bops = picotBridge(k, a, mid, p);
+      const bridge = { ops: bops, sig: entrySig(bops) };
       for (const m of vals(fixed, 'per', counts).map(Number)) {
         const params = { ...g, per: m };
         for (const r of anchorsFor(m)) {
           const cost = r.cost + 0.03 * Math.abs(k - 1) + (p === 5 ? 0 : 0.02) + (mid ? 0.05 : 0);
-          const sk = `${bkey}|${r.sig}`;
-          let sector = sectors.get(sk);
-          if (!sector) { sector = sectorEntries(withBridge(r.ops, bridge)); sectors.set(sk, sector); }
-          // the ops are written out only for the candidates the planner models or keeps, and the
-          // params and entries are shared: the same candidates, a fraction of the memory and time
-          out.push(new LazyCandidate(params, cost, r.ops, bridge, sector) as unknown as Candidate);
+          out.push(new LazyCandidate(params, cost, r, bridge, sectors) as unknown as Candidate);
         }
       }
     }

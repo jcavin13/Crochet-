@@ -11,6 +11,7 @@
  * Everything uses the same predictor as the solver (predict.ts = spec/flatness.md), so the numbers
  * agree with the flatness check of the compiled pattern.
  */
+import { onlyHeights } from './heights';
 import { simConfig, stitchParam, type ParamSet } from '../params';
 import { histOf, planDoily, stepParams, type Plan } from './generate';
 import { sectorEntries } from './emit';
@@ -81,6 +82,7 @@ function contextOf(spec: DoilySpec, params: ParamSet, plan: Plan, i: number): { 
     ...(p.span ? { step: p.step ?? 0, span: p.span } : {}),
     history: plan.planned.slice(0, i).map(histOf),
     ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}),
+    ...((spec.engine ?? 0) >= 9 && onlyHeights(spec.style?.only) ? { only: onlyHeights(spec.style?.only) } : {}),
   };
   return { ctx, state: p.before };
 }

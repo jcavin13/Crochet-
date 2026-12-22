@@ -57,6 +57,8 @@ export interface MotifCtx {
   mirror?: boolean;
   /** DoilySpec.engine: generator fixes opted into (2: a spoked centre writes `per` spokes per repeat). */
   engine?: Engine;
+  /** Engine 9: the only heights the round may be made of (StyleSpec.only). */
+  only?: Height[];
 }
 
 export interface Candidate {
@@ -424,6 +426,11 @@ export const chDef = (lo: number, hi: number, label = 'Chain length'): ParamDef 
 export const perDef = (label = 'Groups per repeat', hi = 12): ParamDef => ({ key: 'per', label, values: range(1, hi) });
 
 export const allowedHeights = (ctx: MotifCtx, among: Height[]) => {
+  if (ctx.only) {
+    // engine 9: the layer worked in a height chosen, even one it does not usually take (rays in hdc)
+    const mine = among.filter((h) => ctx.only!.includes(h));
+    return mine.length ? mine : ctx.only;
+  }
   const ok = among.filter((h) => ctx.heights.includes(h));
   return ok.length ? ok : [among.includes('dc') ? 'dc' : among[0]];
 };

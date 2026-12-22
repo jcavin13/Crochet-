@@ -23,7 +23,7 @@ import { predictRound, startState, type FlatState } from '../predict';
 import type { Entry, Iface, Item, Op, ParamValue, RoundParams, Stitch } from '../types';
 import { blockedShape, judge } from './geometry';
 import { tautRoundRadii, type V2 } from './taut';
-import { pulledBody } from './bodypull';
+import { grownBody, pullOut, type GrownBody, type PullStages } from './bodypull';
 import type { Graph } from '../../graph';
 import type {
   ArmSpec, MinorSpec, SlotRole, SnowBodyMotif, SnowCentreStyle, SnowPlannedRound, SnowRound, SnowflakeResult, SnowflakeSpec,
@@ -403,11 +403,12 @@ export interface TautArmRound {
   rings: number[];
 }
 const tautCache = new Map<string, TautArmRound | null>();
+const grownCache = new Map<string, { g: Graph; groups: { first: number; last: number }[]; grown: GrownBody; ref?: PullStages } | 'unreadable'>();
+/** The arm length (chains) a body is first pulled at: every other length is solved from that one. */
+const REFERENCE_REACH = 10;
 
 function tautArmRound(spec: SnowflakeSpec, planned: SnowPlannedRound[], st: ArmStructure, params: ParamSet): TautArmRound | null {
   const n = spec.points;
-  const key = JSON.stringify([n, params.id, planned.map((p) => [p.ops, p.ringChains, p.prevLead]), st.kinds, spec.network ?? 1]);
-  if (tautCache.has(key)) return tautCache.get(key)!;
   // the arm round with a picot standing in for each arm: same stitches into the same places
   // bridges of about the right length (the arm round's wale rest lengths depend on its course, N1),
   // sized on the flatness circle; they carry no force in the pull
@@ -419,29 +420,46 @@ function tautArmRound(spec: SnowflakeSpec, planned: SnowPlannedRound[], st: ArmS
   const lead = planned[planned.length - 1].entries.some((e) => e.kind === 'sp') ? spaceSlots(planned[planned.length - 1].entries).leading : 0;
   const rounds = [...planned.map((p, i) => ({ ops: p.ops, prevLead: p.prevLead, ring: i === 0 ? { chains: p.ringChains ?? 0 } : undefined })), { ops: probe.ops, prevLead: lead, ring: undefined }];
   const text = [`params: ${params.id}`, ...rounds.map((r, i) => `Rnd ${i + 1}: ${writeRound({ sector: r.ops, repeats: n, terms: 'US', prevLead: r.prevLead, ring: r.ring, fastenOff: i === rounds.length - 1 })}.`)].join('\n') + '\n';
-  let out: TautArmRound | null = null;
-  const g = compilePattern(text).pattern?.graph;
-  if (g) {
-    const last = g.rounds.length - 1;
-    const groups = armGroups(g, last);
-    const A = probe.anchors.length;
-    const T = blockingTension(params);
-    const wch = stitchParam(params, 'ch').width;
-    const reach = (q: number) => { const k = probe.anchors[q % A]?.kind; return k === 'point' ? spec.arm.length * wch : k === 'minor' ? Math.max(3, spec.minor.length) * wch : 1e3; };
-    const pos = groups.length === n * A ? pulledBody(g, params, groups.flatMap((x, q) => (x.first === x.last
-      ? [{ node: x.first, force: T, group: q, reach: reach(q) }]
-      : [{ node: x.first, force: T / 2, group: q, reach: reach(q) }, { node: x.last, force: T / 2, group: q, reach: reach(q) }])), spec.network ?? 1) : [];
-    if (groups.length === n * A) {
-      const rep = n > 1 ? 1 : 0;
-      const anchors = probe.anchors.map((a, q) => {
-        const gr = groups[rep * A + q];
-        const f = pos[gr.first], l = pos[gr.last];
-        return f && l ? { kind: a.kind, first: f, last: l } : null;
-      });
-      if (anchors.every(Boolean)) out = { anchors: anchors as TautArmRound['anchors'], rings: tautRoundRadii(g, pos, last - 1) };
-    }
+  const A = probe.anchors.length;
+  const wch = stitchParam(params, 'ch').width;
+  const reaches = probe.anchors.map(({ kind: k }) => (k === 'point' ? spec.arm.length * wch : k === 'minor' ? Math.max(3, spec.minor.length) * wch : 1e3));
+  const reach = (q: number) => reaches[q % A] ?? 1e3;
+  // the key is the very input of what follows (the probe's text, the kinds and reaches of its anchors,
+  // the model): keyed on parts of the spec it once missed the arm lengths and the valley, and a seed's
+  // design depended on the snowflakes made before it
+  const key = JSON.stringify([n, params.id, text, probe.anchors.map((a) => a.kind), reaches, spec.network ?? 1]);
+  if (tautCache.has(key)) return tautCache.get(key)!;
+  // the probe's stitches and its body grown flat depend on its text only, so the arm lengths tried on
+  // one body share them (the slower half of the work)
+  const gkey = JSON.stringify([params.id, text, spec.network ?? 1]);
+  let body0 = grownCache.get(gkey);
+  if (!body0) {
+    const g = compilePattern(text).pattern?.graph;
+    const groups = g ? armGroups(g, g.rounds.length - 1) : [];
+    body0 = g && groups.length === n * A ? { g, groups, grown: grownBody(g, params, spec.network ?? 1) } : 'unreadable';
+    if (grownCache.size >= 60) grownCache.clear();
+    grownCache.set(gkey, body0);
   }
-  if (tautCache.size > 300) tautCache.clear();
+  let out: TautArmRound | null = null;
+  if (body0 !== 'unreadable') {
+    const { g, groups, grown } = body0;
+    const last = g.rounds.length - 1;
+    const T = blockingTension(params);
+    const pullAt = (at: (q: number) => number) => groups.flatMap((x, q) => (x.first === x.last
+      ? [{ node: x.first, force: T, group: q, reach: at(q) }]
+      : [{ node: x.first, force: T / 2, group: q, reach: at(q) }, { node: x.last, force: T / 2, group: q, reach: at(q) }]));
+    // every pull of this body starts from the same one, so it does not matter which length came first
+    body0.ref ??= pullOut(grown, params, pullAt((q) => (probe.anchors[q % A].kind === 'valley' ? 1e3 : REFERENCE_REACH * wch))).stages;
+    const { pos } = pullOut(grown, params, pullAt(reach), body0.ref);
+    const rep = n > 1 ? 1 : 0;
+    const anchors = probe.anchors.map((a, q) => {
+      const gr = groups[rep * A + q];
+      const f = pos[gr.first], l = pos[gr.last];
+      return f && l ? { kind: a.kind, first: f, last: l } : null;
+    });
+    if (anchors.every(Boolean)) out = { anchors: anchors as TautArmRound['anchors'], rings: tautRoundRadii(g, pos, last - 1) };
+  }
+  if (tautCache.size > 2000) tautCache.clear();
   tautCache.set(key, out);
   return out;
 }

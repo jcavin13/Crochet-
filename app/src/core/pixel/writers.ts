@@ -273,6 +273,34 @@ function writeSegs(segs: Seg[], allowRepeat = true): string {
   return runs.map((s) => s.phrase(s.n)).join(', ');
 }
 
+const listOf = (xs: number[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/**
+ * Which side the raised stitches show on. A bobble stands out on the side away from the maker, a
+ * popcorn on the side facing the maker, so in a piece whose right side is the picture some rows bring
+ * them out on the wrong side unless the maker pushes them through. `rowOf` gives the written row of a
+ * chart row; `round`: every round is worked with the right side facing.
+ */
+function raisedSideNote(grid: PixelGrid, rowOf: (r: number) => number, round: boolean): string {
+  if (grid.mode !== 'stitch') return '';
+  const rowsWith = (kind: PixelStitchKind) => grid.cells.flatMap((row, r) => (row.some((c) => c.kind === 'stitch' && c.stitch === kind) ? [rowOf(r)] : []));
+  const isRS = (row: number) => round || row % 2 === 1;
+  const say = (many: string, rows: number[], pushOn: 'right' | 'wrong', why: string): string => {
+    if (!rows.length) return '';
+    const push = rows.filter((n) => isRS(n) === (pushOn === 'right'));
+    const show = `The ${many} should stand out on the right side.`;
+    if (!push.length) return `${show} They do so by themselves here, as they are all worked with the ${pushOn === 'right' ? 'wrong' : 'right'} side facing you.`;
+    if (round) return `${show} ${why}, and every round is worked with the right side facing, so push each one through to the front as you make it.`;
+    const which = push.length === rows.length ? `all the rows with ${many} here are worked with the ${pushOn} side facing you: push each one through to the right side as you make it`
+      : `push each one through to the right side in ${push.length === 1 ? 'Row' : 'Rows'} ${listOf(push)}, worked with the ${pushOn} side facing you; in the other rows they stand out there by themselves`;
+    return `${show} ${why}, so ${which}.`;
+  };
+  return [
+    say('bobbles', rowsWith('bobble'), 'right', 'A bobble pops out on the side away from you'),
+    round ? '' : say('popcorns', rowsWith('popcorn'), 'wrong', 'A popcorn pops out on the side facing you'),
+  ].filter(Boolean).join(' ');
+}
+
 /** Build special-stitch notes (in US terms; auto-converted to UK by `maybeConvertToUK`) when relief stitches are used (W2). */
 function specialStitchNote(grid: PixelGrid): string {
   if (grid.mode !== 'stitch') return '';
@@ -865,7 +893,8 @@ export function writeRectRelief(grid: RectGrid, opts: WritePixelOptions): Writte
   }
 
   const dims = gridDimensionsMm(grid, opts.params);
-  const specNote = specialStitchNote(grid);
+  const { visualToPatternRow } = rectReliefRowMap(grid);
+  const specNote = [specialStitchNote(grid), raisedSideNote(grid, (r) => visualToPatternRow[r], false)].filter(Boolean).join(' ');
   const squaresNote =
     rowsPerCell === 2
       ? `Each chart square takes two rows: a bobble row, then a plain row back. Row 1 is a plain base row, so the ${H} squares up the chart are Rows 2-${2 * H + 1}.`
@@ -1677,7 +1706,7 @@ export function writeRoundRelief(grid: RoundGrid, opts: WritePixelOptions): Writ
     ring1FallbackCount > 0
       ? `Note: ${ring1FallbackCount} post/loop stitch${ring1FallbackCount === 1 ? '' : 'es'} on Round 1 worked as plain ${base} because Round 1 works into a magic ring.`
       : '';
-  const specNote = specialStitchNote(grid);
+  const specNote = [specialStitchNote(grid), raisedSideNote(grid, (r) => r + 1, true)].filter(Boolean).join(' ');
   const notes = [opts.notes, ROUND_DIRECTION_NOTE, specNote, fallbackNote].filter(Boolean).join(' ');
   const headers = makeHeaders(grid, { ...opts, notes }, new Set(), dims);
   const body = formatRowRanges(lines, 'Rnd');

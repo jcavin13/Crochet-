@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '@/core/notation';
-import { paramsFor } from '@/core/params';
+import { paramsFor, type ParamSet } from '@/core/params';
+import type { Graph } from '@/core/graph';
 import { analyzeFlatness } from '@/core/flatness';
 import { chartVerdict, layoutChart } from '@/core/chart';
 import { AFTER_PINS, afterPin, latestPin, likeBase, pinsOf } from './after';
@@ -25,6 +26,22 @@ const APPENDS: [number, string][] = [
 ];
 /** Pins from here on are new presets: each passes the checks after:pins applies (0 errors, flat, a faithful chart). */
 const FIRST_NEW = 72;
+/**
+ * Frozen presets whose chart is known not to be readable, with the faults the check names
+ * (chart/check.ts). Their text is frozen (decision 65) and correct, and their stitches are all drawn;
+ * the rounds worked along both sides of leaves that nearly touch lie across one another, so the
+ * chart page shows its notice for them (decision 101). Nothing else may be added without a reason.
+ */
+const CHART_EXCEPTIONS: Record<string, { faults: string[]; why: string }> = {
+  'after:vintage-white-mat-leaves-8': { faults: ['Rnd 8 crowded'], why: 'the round up and down the sides of neighbouring leaves: half its symbols lie across the next leaf' },
+  'after:vintage-kerzman-leaf-rosette-8': { faults: ['Rnd 10 crowded', 'Rnd 11 crowded'], why: 'the last two rounds along the sides of the leaves: more than half their symbols lie across the next leaf' },
+};
+/** What the chart check finds wrong with a preset's chart, by round. */
+function chartProblems(id: string, graph: Graph, pr: ParamSet): string[] {
+  const v = chartVerdict(layoutChart(graph, pr), graph);
+  if (v.failing.length) return [`${id}: tangled`];
+  return v.faults.map((f) => `Rnd ${f.round + 1} ${f.kind}`);
+}
 
 describe('pinned after-presets', () => {
   it('are append-only: every recorded prefix of the pins is unchanged', () => {
@@ -81,7 +98,22 @@ describe('pinned after-presets', () => {
       expect(c.diagnostics.filter((d) => d.severity === 'error'), p.id).toEqual([]);
       const pr = paramsFor(c.pattern!);
       expect(analyzeFlatness(c.pattern!.graph, pr, { rule: 'v0.4.4' }).rounds.filter((r) => r.class !== 'n/a' && r.class !== 'flat').map((r) => `${r.label} ${r.class}`), p.id).toEqual([]);
-      expect(chartVerdict(layoutChart(c.pattern!.graph, pr)).faithful, p.id).toBe(true);
+      expect(chartProblems(p.id, c.pattern!.graph, pr), p.id).toEqual([]);
     }
+  });
+
+  it('draw a chart that matches the stitch graph, but for the named exceptions', () => {
+    const DATA = fileURLToPath(new URL('../../../../data/presets/', import.meta.url));
+    const byId = new Map(frozenManifest.presets.map((e) => [e.id, e]));
+    const found: Record<string, string[]> = {};
+    for (const p of AFTER_PINS) {
+      const pat = compilePattern(readFileSync(DATA + byId.get(p.id)!.file, 'utf8')).pattern!;
+      const bad = chartProblems(p.id, pat.graph, paramsFor(pat));
+      if (bad.length) found[p.id] = bad;
+    }
+    // (exactly these: a new failure shows, and so does an exception that is no longer needed)
+    expect(found).toEqual(Object.fromEntries(Object.entries(CHART_EXCEPTIONS).map(([id, e]) => [id, e.faults])));
+    // none of them is a pin added under the checks of after:pins
+    for (const id of Object.keys(CHART_EXCEPTIONS)) expect(AFTER_PINS.findIndex((p) => p.id === id)).toBeLessThan(FIRST_NEW);
   });
 });

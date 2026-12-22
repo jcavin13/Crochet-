@@ -180,7 +180,8 @@ describe('"Regenerate with the latest designer" asks the latest designer (issues
     const want = latestMandalaCall(st);
     expect(runGenerator).toHaveBeenCalledWith(want);
     const spec = (want.input as { spec: MandalaSpec }).spec;
-    expect(spec.engine).toBe(LATEST_ENGINE);
+    // the mandala's latest sampler is version 6 on engine 8; engine 9 (2026-12-22) is the doily's alone
+    expect(spec.engine).toBe(8);
     expect(spec.palette).toEqual(st.palette);
   });
 
