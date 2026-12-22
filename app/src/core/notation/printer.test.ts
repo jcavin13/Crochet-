@@ -38,6 +38,12 @@ describe('printer', () => {
     }
   });
 
+  it('writes 11th, 12th and 13th, and 21st, 22nd and 23rd', () => {
+    const hook = (n: number) => print(parse(`Foundation: ch 30.\nRow 1: sc in ${n}th ch from hook.`).ast).match(/sc in (\S+) ch from hook/)?.[1];
+    expect([2, 3, 4, 10, 11, 12, 13, 14, 20, 21, 22, 23, 24].map(hook))
+      .toEqual(['2nd', '3rd', '4th', '10th', '11th', '12th', '13th', '14th', '20th', '21st', '22nd', '23rd', '24th']);
+  });
+
   it('canonical US text', () => {
     const ast = parse('Rnd 1: MR; sc 6 in ring.\nRnd 2: inc ×6 (12)\nRnd 3: *sc, inc; rep from * 5 more times. (18)').ast;
     expect(print(ast)).toBe('Rnd 1: mr, 6 sc in ring.\nRnd 2: 6 inc. (12)\nRnd 3: *sc, inc* x6. (18)\n');

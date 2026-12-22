@@ -255,6 +255,11 @@ describe('turned rounds (M5) and split legs (M6)', () => {
     expect(embeddingIssues(net, referenceEmbedding(net))).toEqual([]);
     const b = blockFlat(net);
     expect(b.verdict, b.message).not.toBe('will not block flat');
+    // it is an answer, not "not judged": every round after the ring is judged, and where the stitch
+    // count says the piece ruffles the message says so (which of the two is right needs a swatch)
+    expect(b.verdict, b.message).not.toBe('not judged');
+    expect(b.rounds.filter((r) => r.judged).map((r) => r.round)).toEqual([1, 2, 3]);
+    expect(b.disagrees.map((d) => [d.round, d.countClass]), b.message).toEqual([[2, 'ruffle'], [3, 'ruffle']]);
   }, 120_000);
   it('vintage-dillmont-hexagon-6: seven rounds of sc with 3-sc corners (+12 a round, a flat hexagon takes about +7) are too full to block flat', () => {
     const pat = compile(`${CORPUS}vintage-dillmont-hexagon-6.cro`);

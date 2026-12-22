@@ -27,3 +27,16 @@ def test_gauss_bonnet_and_signs(name, sim_cache):
         assert K < -4 * math.pi and ki < -4 * math.pi
     # intrinsic (rest lengths) and extrinsic (simulated surface) agree
     assert K == pytest.approx(ki, abs=0.1 * max(1.0, abs(ki)))
+
+
+def test_ring_areas_add_up_to_the_disc():
+    """Each round is a ring between the edge below it and its own edge: its area is its height times
+    the mean of the two lengths. Worked out here for a flat sc circle (6, 12, 18 ... stitches of
+    6.5 x 6.175 mm); the rings together must fill the disc they lie on."""
+    pat, _ = fixture_pattern("flat_sc_circle")
+    rows = intrinsic_curvature(pat)
+    w, h = 6.5, 6.175
+    assert rows[0]["area"] == pytest.approx(0.5 * (0 + 6 * w) * rows[0]["rho"], rel=1e-9)
+    assert rows[1]["area"] == pytest.approx(0.5 * (6 * w + 12 * w) * h, rel=1e-9)
+    total, last = sum(r["area"] for r in rows), rows[-1]
+    assert total == pytest.approx(0.5 * last["C"] * last["rho"], rel=0.02)

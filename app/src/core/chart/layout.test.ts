@@ -86,8 +86,8 @@ describe('layoutChart', () => {
   });
 
   it.each(FILES.map((f) => [name(f), f] as const))('%s lays out with finite, ordered, non-overlapping symbols', (label, file) => {
-    const p = load(file);
-    if (!p) return; // corpus files with errors are reported by the notation suite
+    const p = load(file)!;
+    expect(p, `${label} does not compile, so it would not be checked`).toBeDefined();
     const L = layoutChart(p.graph, paramsFor(p));
     expect(L.nodes.length).toBe(p.graph.nodes.length);
     expect(L.rounds.length).toBe(p.graph.rounds.length);
