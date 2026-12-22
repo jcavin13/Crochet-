@@ -638,6 +638,22 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   const ref = new Reference(g, anchors, cg, n);
   const G = cg.group;
   const seam = (a: number, b: number) => counting[a] && counting[b] && G[a] !== G[b] && ref.has(b, a);
+  // N31: the yarn's step up into the next round, where it does not leave from a stitch (seam): from the
+  // stitch a joining slip stitch is worked into (or from the round's last chain or picot) to the foot of
+  // node i, then up its height. Along: the distance between the two, but no more than to the next stitch
+  // or chain (stitches passed over are drawn together, as inside a round) and, into a chain loop, the way along
+  // that loop from its nearer end to the foot, which sits on it.
+  const stepUp = (p: number, i: number): number => {
+    const rp = g.rounds[g.nodes[p].round], ri = g.rounds[g.nodes[i].round], a = anchors[i][0];
+    if (v1 || rp === ri || rp.kind !== 'round' || ri.kind !== 'round' || rp.piece !== ri.piece) return 0;
+    if (a === undefined || a >= n || standing.has(i) || standing.has(p)) return 0;
+    const f = g.nodes[p].type === 'slst' && anchors[p][0] < n ? anchors[p][0] : p;
+    if (G[f] !== G[a] || !cg.closed.get(G[a])) return 0;   // worked behind, or into another course: not known here
+    const way = (x: number, y: number) => 2 * (cg.C.get(G[a])! / TAU) * Math.abs(dsin(Math.PI * (cg.u[x] - cg.u[y])));
+    const loop = chspChain[a] ? g.spaces.find((s) => s.kind === 'chsp' && s.chains.includes(a))!.chains : [];
+    const end = !loop.length ? a : way(loop[loop.length - 1], f) < way(loop[0], f) ? loop[loop.length - 1] : loop[0];
+    return hyp(hw[i], Math.min(way(a, f), (i - p === 2 ? Lc(p, p + 1) : 0) + Lc(f, end) + way(a, end)));
+  };
 
   const gi: number[] = [], gj: number[] = [], gL: number[] = [], gk: number[] = [], gt: number[] = [];
   const push = (a: number, b: number, L: number, k: number, t: number) => { gi.push(a); gj.push(b); gL.push(L); gk.push(k); gt.push(t); };
@@ -647,6 +663,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     let L = Lc(i - 1, i);
     if (G[i - 1] === G[i] && cg.closed.get(G[i]) && !ref.lace.has(G[i])) L = circleChord(L, cg.rhoG.get(G[i]));
     else if (seam(i - 1, i)) L = ref.cell(i, i - 1, h[i]);
+    else L = Math.max(L, stepUp(i - 1, i));
     push(i - 1, i, L, kc * Math.min(sCourse[i - 1], sCourse[i]), COURSE);
   }
   for (let i = 0; i < n; i++) {
@@ -696,7 +713,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     const k1 = G[i - 1];
     const cont = G[i - 2] === k1 && k1 === G[i] && !!cg.closed.get(k1) && !ref.lace.has(k1);
     let L = cont ? circleChord(arc, cg.rhoG.get(k1)) : arc;
-    if (!cont && seam(i - 2, i)) L = ref.cell(i, i - 2, h[i]);
+    if (!cont) L = seam(i - 2, i) ? ref.cell(i, i - 2, h[i]) : Math.max(L, stepUp(i - 2, i));
     push(i - 2, i, L, kb, BEND_COURSE);
   }
   for (let i = 0; i < n; i++) {
