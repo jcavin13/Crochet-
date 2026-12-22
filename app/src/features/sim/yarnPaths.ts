@@ -74,8 +74,9 @@ export class StitchPen {
     for (let k = 0; k < 3; k++) {
       const t = pos[o + k];
       this.M[k] = t;
-      this.A[k] = sa ? t + (pos[3 * a + k] - t) * sa : t - C[o + k] * w;
-      this.Z[k] = sb ? t + (pos[3 * b + k] - t) * sb : t + C[o + k] * w;
+      // at the end of a course the loop has nothing to run on to: it turns back close by
+      this.A[k] = sa ? t + (pos[3 * a + k] - t) * sa : t - C[o + k] * 0.75 * w;
+      this.Z[k] = sb ? t + (pos[3 * b + k] - t) * sb : t + C[o + k] * 0.45 * w;
       // a chain shows its V on the right side; a stitch's V lies on top, leaning a little to the front
       this.F[k] = chain ? N[o + k] : U[o + k] * CT + N[o + k] * ST;
       this.G[k] = chain ? -U[o + k] : N[o + k] * CT - U[o + k] * ST;
@@ -315,8 +316,8 @@ export class StitchPen {
    */
   private dome(i: number, full: boolean, front: boolean) {
     const m = this.f.model, r = this.r, H = this.H, h = m.height[i], side = front ? 1 : -1;
-    const ribs = (full ? 2 : 1) * m.count[i];
-    const wide = Math.max(0.72 * m.width[i], 0.42 * m.count[i] * r) + 0.3 * r, out = Math.min(0.55 * h, Math.max(this.spare(i), 0.36 * h)) + 0.8 * r;
+    const ribs = (full ? 2 : 1) * Math.min(12, m.count[i]);   // more than that only makes hairs
+    const wide = Math.max(0.72 * m.width[i], 0.42 * Math.min(12, m.count[i]) * r) + 0.3 * r, out = Math.min(0.55 * h, Math.max(this.spare(i), 0.36 * h)) + 0.8 * r;
     const thick = Math.min(1.15, Math.max(0.62, (0.62 * Math.PI * (wide + out)) / (2 * ribs * r)));
     const steps = full ? 6 : 4;
     for (let j = 0; j < ribs; j++) {
@@ -341,7 +342,7 @@ export class StitchPen {
 
   /** Long loops drawn up side by side and closed at the top: a plump bundle. */
   private puff(i: number, full: boolean) {
-    const m = this.f.model, r = this.r, H = this.H, s = 2 * m.count[i];
+    const m = this.f.model, r = this.r, H = this.H, s = 2 * Math.min(12, m.count[i]);
     const rho = Math.max(1.25 * r, 0.4 * s * r), amp = Math.min(0.5 * m.height[i], this.spare(i));
     for (let j = 0; j < s; j++) {
       const a = (2 * Math.PI * j) / s + 0.4, c = Math.cos(a) * rho * 1.15, n = Math.sin(a) * rho * 0.85;

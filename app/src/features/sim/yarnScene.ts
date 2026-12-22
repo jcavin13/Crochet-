@@ -200,6 +200,15 @@ export class YarnScene {
     for (const g of this.groups) { g.simple.paint(rgb); g.full?.paint(rgb); }
   }
 
+  /** The middle of stitch i as drawn; false when it is not placed. */
+  middle(i: number, to: THREE.Vector3): boolean {
+    const f = this.frames;
+    if (!f || !f.ok[i]) return false;
+    const h = 0.45 * this.model.height[i], o = 3 * i;
+    to.set(f.pos[o] - f.U[o] * h, f.pos[o + 1] - f.U[o + 1] * h, f.pos[o + 2] - f.U[o + 2] * h);
+    return true;
+  }
+
   /** Choose each group's detail for this camera. Returns true when more is still to be built. */
   update(camera: THREE.PerspectiveCamera, height: number): boolean {
     if (this.live || !this.frames) return false;

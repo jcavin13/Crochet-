@@ -199,7 +199,7 @@ export const ROUTES = [
       },
       {
         name: 'sim-hyperbolic_plane-strain', path: fx('hyperbolic_plane'), wait: 'main h1', only: 'desktop',
-        prepare: async (page) => { await settle(page); await page.getByRole('combobox', { name: 'Colour' }).selectOption('strain'); await page.waitForTimeout(500); },
+        prepare: async (page) => { await settle(page); await page.getByRole('radio', { name: 'Stitch map' }).click(); await page.getByRole('combobox', { name: 'Colour' }).selectOption('strain'); await page.waitForTimeout(500); },
       },
       { name: 'sim-doily-dark', path: fx('simple_doily'), wait: 'main h1', scheme: 'dark', only: 'desktop', prepare: settle },
       // rows, borders and polygons from the centre (lab/SPEC_NOTES.md N8–N10)

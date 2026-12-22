@@ -18,7 +18,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 | Design | `#/motifs`, `#/blanket`, `#/edging`, `#/amigurumi` | `motif/`, `blanket/`, `edging/`, `amigurumi/` | Other designers |
 | Pattern | `#/editor/:id?` (`#/pattern/:id?` redirects) | `editor/` | Workspace view "Editor" |
 | Pattern | `#/chart/:id?` | `chart/` | Workspace view "Chart" |
-| Pattern | `#/sim/:id?` | `sim/` | Workspace view "3D" |
+| Pattern | `#/sim/:id?` | `sim/` | Workspace view "3D"; draws as yarn (`yarnFrames` → `yarnPaths` → `yarnScene`) or as a stitch map (`look.ts`) |
 | Counter | `#/counter/:id?` | `counter/` | Row counter |
 | Settings | `#/settings` (`#/about` redirects) | `about/` | Settings, My yarns, privacy, about |
 
