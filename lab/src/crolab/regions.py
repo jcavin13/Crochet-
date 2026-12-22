@@ -259,7 +259,37 @@ def _side_span(X, ends):
     return float(np.linalg.norm(a - b))
 
 
+def _flat_layout(net):
+    """The piece's own flat reference layout (`reference_embedding`; NaN where a node is not drawn), solved once."""
+    if not hasattr(net, "_flat_layout"):
+        from .embedding import reference_embedding
+        net._flat_layout = reference_embedding(net).P
+    return net._flat_layout
+
+
+def _flat_point(net, i):
+    """Where the particle i stands in its piece's own flat reference layout. A stitch the piece alone
+    does not have (a slip stitch made into the neighbour) stands at the stitch made before it in its
+    round (TypeScript `flatPoint`)."""
+    pr, nodes = net.project, net.graph.nodes
+    pn = pr.nets[int(pr.piece_of[i])]
+    if pn is None:
+        return None
+    P = _flat_layout(pn.net)
+
+    def local(p):
+        l = pn.view["local"].get(p)
+        return l if l is not None and not math.isnan(P[l][0]) else None
+    l, p = local(i), i - 1
+    while l is None and i < net.n_nodes and p >= 0 and nodes[p]["round"] == nodes[i]["round"]:
+        l, p = local(p), p - 1
+    return None if l is None else (float(P[l][0]), float(P[l][1]))
+
+
 def _ref_path(net, edge):
+    """Reference path along an edge's particles: their distances in the piece's own flat layout.
+    Consecutive join points need not be neighbours (joined at loops they are a side apart), so stitch
+    widths stand in only where the layout does not draw them (TypeScript `refPath`)."""
     pr = net.project
     L = 0.0
     for k in range(1, len(edge)):
@@ -270,8 +300,9 @@ def _ref_path(net, edge):
         lb = pn.view["local"].get(b) if pn is not None else None
         if o is not None and la is not None and lb is not None and o.has[la] and o.has[lb]:
             L += math.hypot(o.qx[la] - o.qx[lb], o.qy[la] - o.qy[lb])
-        else:
-            L += 0.5 * (net.width[a] + net.width[b])
+            continue
+        p, q = _flat_point(net, a), _flat_point(net, b)
+        L += math.hypot(p[0] - q[0], p[1] - q[1]) if p is not None and q is not None else 0.5 * (net.width[a] + net.width[b])
     return L
 
 

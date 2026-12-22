@@ -116,12 +116,7 @@ def project_record(name: str, pattern: dict) -> dict:
 
 
 #: projects whose lab record is not expected to come out flat everywhere, with the reason
-PROJECTS_KNOWN: dict[str, str] = {
-    "project_picot_squares": "its second join touches only at two chain loops, 10 mm apart, and the strain measure "
-                             "(regions._ref_path) takes two half stitch widths, 1.2-1.7 mm, as their unstretched distance: "
-                             "it reads 'puckers' (strain 2.86) although the two spans are within 5 % of each other "
-                             "(10.4 and 10.8 mm) and every piece and the whole are flat",
-}
+PROJECTS_KNOWN: dict[str, str] = {}
 
 # The bordered 2x2's body curl sits near its line (reference 0.091, 0.086 on another machine,
 # against REGION_TAU["body"] = 0.10) and the relaxed state differs between CPUs: on 2026-12-05 the
