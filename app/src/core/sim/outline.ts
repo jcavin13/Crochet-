@@ -1932,6 +1932,61 @@ export function findWedges(g: Graph, r1: number, last: number, rowIds: (r: numbe
   return out.filter((w) => !out.some((v) => v !== w && v.a < w.p && w.a < v.p));
 }
 
+/** N32: a strip is a frame when its wedges turn it once round within this (radians: 15°) … */
+export const FRAME_TURN = Math.PI / 12;
+/** … and is laid closed when no wedge has to open or shut by more than this share of its angle. */
+export const FRAME_EASE = 0.3;
+
+/**
+ * N32 (2026-12-22): a strip whose wedges turn it once round is a frame, its two ends sewn together at the
+ * last corner (the edging designer's crosswise frame). The wedges' own angles bring the last row back only
+ * nearly to the foundation: the designer's first side is three rows longer than the third and its corners
+ * add up to 363°, so the strip's end was laid over its first rows. The frame is laid closed, as it is sewn:
+ * the wedges ease open or shut, each by the smallest share of its angle (least squares, Newton on the three
+ * conditions), so that the last row's tops meet the foundation chain, half a chain's width off it. A strip
+ * that turns less or more than once round (FRAME_TURN; generator 1's corners add up to 292°), or would
+ * need more than FRAME_EASE of a wedge, is no closed frame and stays open.
+ */
+function closeFrame(plan: { w: Wedge; Y0: number; dY: number; xp: number; sgn: number; theta: number }[], g: Graph, out: Outline,
+  er: Int32Array, h: ArrayLike<number>, rowIds: (r: number) => number[]): void {
+  const K = plan.length;
+  if (K < 3 || plan.some((q) => q.sgn !== plan[0].sgn)) return;
+  // the last row across the band, its middle on the straight layout; the foundation it is sewn to
+  let last = -1;
+  for (let i = 0; i < er.length; i++) if (out.has[i] && er[i] === g.nodes[i].round) last = Math.max(last, er[i]);
+  if (last < plan[K - 1].w.p) return;
+  const band = rowIds(last).filter((i) => counts(g, i) && out.has[i] && g.nodes[i].into.some((a) => 'node' in a && !a.part));
+  if (!band.length) return;
+  const xm = npMean(band.map((i) => out.qx[i])), ym = npMean(band.map((i) => out.qy[i])), total = plan[0].sgn * 2 * Math.PI;
+  if (Math.abs(plan.reduce((v, q) => v + q.theta, 0) - 2 * Math.PI) > FRAME_TURN) return;
+  const base = rowIds(0).filter((i) => out.has[i] && g.nodes[i].type === 'ch');
+  const seam = base.length ? 0.5 * npMean(base.map((i) => out.c[i])) : 0.5 * h[band[0]];
+  const e = new Array<number>(K).fill(0);
+  for (let it = 0; it < 12; it++) {
+    const th = plan.map((q, k) => q.sgn * q.theta * (1 + e[k]));
+    const map = (x: number, y: number, from: number): P2 => {
+      for (let k = from; k >= 0; k--) {
+        const q = plan[k], c = dcos(th[k]), sn = dsin(th[k]), vx = x - q.xp, vy = y - q.Y0 - q.dY;
+        x = q.xp + c * vx - sn * vy; y = q.Y0 + sn * vx + c * vy;
+      }
+      return [x, y];
+    };
+    const E = map(xm, ym, K - 1);
+    const r = [xm - E[0], -seam - E[1], total - th.reduce((a, b) => a + b, 0)];
+    if (it > 0 && Math.abs(r[0]) + Math.abs(r[1]) < 1e-10 && Math.abs(r[2]) < 1e-12) break;
+    // a wedge's share moves the end about its pivot, where the wedges before it have put that
+    const J = plan.map((q, k) => { const p = map(q.xp, q.Y0, k - 1), t = q.sgn * q.theta; return [-(E[1] - p[1]) * t, (E[0] - p[0]) * t, t]; });
+    const A = [0, 1, 2].map((a) => [0, 1, 2].map((b) => J.reduce((v, j) => v + j[a] * j[b], 0)));
+    const det = (m: number[][]) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+    const D = det(A);
+    if (!(Math.abs(D) > 1e-9)) return;
+    const l = [0, 1, 2].map((q) => det(A.map((row, a) => row.map((v, b) => (b === q ? r[a] : v)))) / D);
+    for (let k = 0; k < K; k++) e[k] += J[k][0] * l[0] + J[k][1] * l[1] + J[k][2] * l[2];
+  }
+  if (e.some((x) => !(Math.abs(x) <= FRAME_EASE))) return;
+  plan.forEach((q, k) => { q.theta *= 1 + e[k]; });
+}
+
 /**
  * Round 11: a strip with short-row wedges is turned at each, not stacked straight. Row by row the
  * layout above stacks the rows of a wedge as if they ran the whole band (each its height higher);
@@ -2001,6 +2056,7 @@ function turnWedges(g: Graph, out: Outline, wedges: Wedge[], yStart: Map<number,
     if (!(rho > 0) || !(Hb > 0)) return null;
     return { w, Y0, dY, xp, sgn, theta: Hb / rho };
   });
+  closeFrame(plan.filter((q) => q !== null), g, out, er, h, rowIds);
   for (let k = plan.length - 1; k >= 0; k--) {
     const P = plan[k];
     if (!P) continue;

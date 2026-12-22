@@ -337,7 +337,7 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - Fixed: the middle of round pieces off centre (decision 115).
 - Open: the same short step remains after travelling slip stitches and after a ring of chains is joined; the Priscilla Irish doily is still 9.0 mm off centre, the plate doily 8.7, `leaf-square` 5.9, the loop wheel 4.3 (its preset 8.1).
 - Fixed: bordered corner-to-corner blankets read "will not block flat" (decision 114).
-- Open, first audit cycle: gaps of over 60 mm between pins on two crosswise frames and one corner-to-corner blanket.
+- Closed: the gaps of over 60 mm between pins on crosswise frames were the open mouths of older frames that do not close.
 - Waits for swatches: rows, borders and layered pieces are never told they are too full; the room check with its limits; pin spacing by yarn.
 - Not solved again after the pin change: `blanket/motifs` (26,662 stitches) and `blanket/moss-throw`.
 
@@ -348,5 +348,7 @@ Cycle 1: 130 varied pieces and a control set of 35.
 - Open: covered rings still cross the row they lie on (13 to 36 crossings per 100 stitches).
 - Open: bordered corner-to-corner strips one tile wide, and a 2 x 2 tile coaster with a border, read "will not block flat".
 - Open: flat bordered corner-to-corner blankets take about 6.5 s to block (they now go through the size search).
-- Open, seen on the sheets, cause not yet known: petals of layered roses tangled under the next round; bunching at a round's join; corner tangle in `crosswise-frame-2`.
+- Fixed: corner tangle and folded scallops of crosswise frames (decision 116). Not a fault: petals of crowded layered roses overlap in life too; the flat view has no height to show it.
+- Open: the sewn seam of a crosswise frame opens in the blocked view (the seam is not in the pattern); some crossings on the long side of `crosswise-frame-2`; a 73 mm pin gap at a corner of the fixture `edging_crosswise_fan` (43 before); one pin inside `edging-833402`, not examined.
+- Open: bunching at a round's join and four doilies still off centre (being worked on).
 - Lab does not have the "not judged" wording nor the side-length correction for tiles (app only, noted in the spec).

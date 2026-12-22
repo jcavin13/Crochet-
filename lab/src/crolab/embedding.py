@@ -87,7 +87,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .network import COURSE, WALE, Network
+from .network import COURSE, FAN_ON_LOOP, WALE, Network
 from .spine import c2c_positions, spine_trees
 
 TAU = 2 * math.pi
@@ -1252,9 +1252,55 @@ def seen_from_outside(net: Network, P: np.ndarray, nodes: list[int]) -> list[int
     return out
 
 
+def side_scallops(net: Network) -> list[tuple[list[int], list[int], list[int]]]:
+    """(2026-12-22) The scallops along the side of a row piece worked crosswise: a row starts with at least
+    FAN_ON_LOOP counting stitches, and as many as its chains or more, over the chain loop that ended the row
+    below, and nothing is worked into them: (stitches, the loop's chains, the chains the row turns up beside
+    them). None in a corner-to-corner piece, whose tile loops are the tiles' own sides (TypeScript sideScallops)."""
+    g, n = net.graph, net.n_nodes
+    out: list[tuple[list[int], list[int], list[int]]] = []
+    if getattr(net, "c2c", None) is not None:
+        return out
+    used = {a["node"] for i in range(n) if g.counts_as_stitch(i) for a in g.nodes[i]["into"] if "node" in a and not a.get("part")}
+    for r in range(1, len(g.rounds)):
+        R, B = g.rounds[r], g.rounds[r - 1]
+        if R["kind"] != "row" or B["kind"] != "row" or R["first"] < 0:
+            continue
+        m, turn, loop = [], [], []
+        for i in range(R["first"], R["last"] + 1):
+            if not g.counts_as_stitch(i):
+                if not m:
+                    turn.append(i)
+                continue
+            into = g.nodes[i]["into"]
+            sp = g.spaces[into[0]["space"]] if into and "space" in into[0] else None
+            if sp is None or sp["kind"] != "chsp" or B["last"] not in sp["chains"]:
+                break
+            loop = list(sp["chains"])
+            m.append(i)
+        if len(m) >= FAN_ON_LOOP and len(m) >= len(loop) and not any(i in used for i in m):
+            out.append((m, loop, turn))
+    return out
+
+
+def scallop_tips(net: Network, P: np.ndarray) -> list[int]:
+    """Where a side scallop is pinned: its stitch furthest from the loop's foot (the node the loop's first
+    chain comes from), ties the first (TypeScript scallopTips)."""
+    out: list[int] = []
+    for m, loop, _ in side_scallops(net):
+        f, tip, far = loop[0] - 1, -1, -1.0
+        for i in m:
+            d = math.sqrt((P[i, 0] - P[f, 0]) ** 2 + (P[i, 1] - P[f, 1]) ** 2)
+            if d > far + 1e-9:
+                far, tip = d, i
+        if tip >= 0:
+            out.append(tip)
+    return out
+
+
 def boundary_nodes(net: Network, emb: Embedding, max_bins: int = 1440) -> list[int]:
     """The edge: the outermost node in each of K equal angular sectors about the centre (ties: the
-    lower id), ordered by angle, without those that have fabric all round them (`seen_from_outside`: on
+    lower id; the chains under a side scallop's stitches left out), ordered by angle, without those that have fabric all round them (`seen_from_outside`: on
     the far side of a long piece a sector can be narrower than a stitch, miss the edge and find an
     inner one). K = floor(2 pi r_max / (1.5 w_med)) clamped to [12, max_bins], r_max the
     largest distance of a node from the centre, w_med the median course width of the nodes: about
@@ -1268,8 +1314,9 @@ def boundary_nodes(net: Network, emb: Embedding, max_bins: int = 1440) -> list[i
     wmed = float(np.median(net.width[ids]))
     bins = int(min(max_bins, max(12, math.floor(TAU * rmax / (1.5 * wmed))))) if wmed > 0 else max_bins
     best: dict[int, tuple[float, int]] = {}
+    under = {c for _, loop, turn in side_scallops(net) for c in (*loop, *turn)}
     for i in range(n):
-        if np.isnan(P[i, 0]):
+        if np.isnan(P[i, 0]) or i in under:
             continue
         dx, dy = P[i, 0] - cx, P[i, 1] - cy
         r = math.hypot(dx, dy)
@@ -1636,6 +1683,11 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
                     k = e + 1
                 if len(tips) >= 2:
                     groups.append((tips, 0))
+    # (2026-12-22) ... and of every scallop of an edging worked crosswise (`scallop_tips`)
+    if emb.kind != "circle" and o is not None:
+        tips = scallop_tips(net, P)
+        if len(tips) >= 2:
+            groups.append((tips, 0))
     nodes: list[int] = []
     for ids, _ in groups:
         for i in ids:
