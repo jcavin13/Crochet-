@@ -197,6 +197,8 @@ export function mitreFrameOf(graph: Graph, out: ChartLayout): MitreFrame | null 
  */
 const KAPPA = 0.6;
 const Q = 0.6;
+/** Tops of an increase's stitches at a corner stand at least this far apart on the page: side by side for a sc's crosses, stems told apart. */
+const INC_GAP = { cross: 0.5, stem: 0.3 };
 
 /** The turned rectangle: its vertices (V[0] the strip's start, V[4] its end, the same corner), each
  *  side's direction and outward normal; `at(j, v, along, h)` a point beside side j. */
@@ -410,11 +412,27 @@ function fanCorners(out: ChartLayout, M: MitreFrame, graph: Graph): void {
        *  before / after; `bound` the end that is the diagonal (none cross it) */
       const place = (part: number[][], a: number, b: number, len: number, padA: number, padB: number, bound: -1 | 1) => {
         if (!part.length) return;
-        const wOf = (u: number[]) => (u.length === 1 || kind(u[0]) === 'tch' ? W(u[0]) : Math.max(...xs(u)) - Math.min(...xs(u)) + 1);
+        const wide = (u: number[]) => Math.max(...xs(u)) - Math.min(...xs(u));
+        const wOf = (u: number[]) => (u.length === 1 || kind(u[0]) === 'tch' ? W(u[0]) : wide(u) + 1);
         const ws = part.map(wOf);
         const U = ws.reduce((s0, w) => s0 + w, 0) + padA + padB;
-        const sc = Math.min(1, len / U), k0 = sc / sig;
-        const hw = ws.map((w) => (w * k0) / 2);
+        // (an increase, "2 sc in next st", came squeezed together from the strip, and a corner short of
+        // room squeezed it again, its stitches one on the other: each kept INC_GAP apart, the rest of
+        // the corner taking the room it leaves)
+        const least = part.map((u) => {
+          if (u.length < 2 || !u.every((id) => kind(id) === 'stitch')) return 0;
+          return (u.length - 1) * (u.every((id) => /^r?sc$/.test(nodes[id].type)) ? INC_GAP.cross : INC_GAP.stem);
+        });
+        const pageLen = (sc: number) => part.reduce((s0, u, i) => s0 + ws[i] * sc + (least[i] ? Math.max(0, least[i] - wide(u) * sc) : 0), (padA + padB) * sc);
+        let sc = Math.min(1, len / U);
+        if (pageLen(sc) > len + 1e-9) {
+          let lo0 = 0, hi0 = sc;
+          for (let q = 0; q < 40; q++) { const m = (lo0 + hi0) / 2; if (pageLen(m) > len) hi0 = m; else lo0 = m; }
+          sc = Math.max(lo0, 0.5 * sc);
+        }
+        const k0 = sc / sig;
+        const open = part.map((u, i) => { const w = wide(u) * sc; return least[i] && w > 1e-6 ? Math.max(1, least[i] / w) : 1; });
+        const hw = part.map((u, i) => ((ws[i] + wide(u) * (open[i] - 1)) * k0) / 2);
         // over its legs (which have followed their stitches); a chain, between the units either side
         const tgt: (number | undefined)[] = part.map((u) => {
           const ls = u.flatMap((id) => out.nodes[id].legs.map((p) => p.x));
@@ -437,7 +455,7 @@ function fanCorners(out: ChartLayout, M: MitreFrame, graph: Graph): void {
         for (let i = 0; i < p.length; i++) p[i] = Math.max(p[i], (i ? p[i - 1] + hw[i - 1] : lo) + hw[i]);
         part.forEach((u, i) => {
           const c0 = mean(xs(u));
-          for (const id of u) moved.set(id, p[i] + (out.nodes[id].x - c0) * k0 - out.nodes[id].x);
+          for (const id of u) moved.set(id, p[i] + (out.nodes[id].x - c0) * k0 * open[i] - out.nodes[id].x);
         });
       };
       if (zn.end === 1) place(run, zn.c, zn.c + zn.Z, Lp / 2, 0, 0, -1);

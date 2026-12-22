@@ -105,8 +105,15 @@ describe('chart notice for a piece the chart cannot draw', () => {
   });
 
   it('a few stitches drawn on their neighbours: the chart is shown, and a line says where', () => {
-    const p = load('data/presets/edging/frame-crab.cro'), L = getChartLayout(p, paramsFor(p));
-    expect(renderToStaticMarkup(<ChartView pattern={p} />)).toContain('<svg');
+    const p = load('data/presets/edging/frame-crab.cro'), L = structuredClone(getChartLayout(p, paramsFor(p)));
+    // (the frame's corner as it was drawn until mitre.ts kept its increases apart: the two crosses of
+    // "2 sc in next st" at the start of Rows 2 and 4 one on the other)
+    for (const k of [1, 3]) {
+      const [a, b] = L.nodes.slice(L.rounds[k].first).filter((n) => n.kind === 'stitch');
+      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, cx: (a.cx + b.cx) / 2, cy: (a.cy + b.cy) / 2 };
+      Object.assign(a, m); Object.assign(b, { ...m, x: m.x + 0.05, cx: m.cx + 0.05 });
+    }
+    expect(renderToStaticMarkup(<ChartView pattern={p} layout={L} />)).toContain('<svg');
     expect(chartFaultNote(L, p.graph)).toMatch(/^2 stitches are drawn on top of a neighbour \(.+\)\. Go by the written pattern there\.$/);
     expect(chartFaultNote(getChartLayout(CIRCLE, paramsFor(CIRCLE)), CIRCLE.graph)).toBe('');
   });
