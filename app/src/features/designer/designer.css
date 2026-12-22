@@ -302,3 +302,15 @@
 .dz-error p { margin: 0; }
 .dz-error__msg { overflow-wrap: anywhere; }
 .dz-error__actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
+/* a design being made in the background (useMade.tsx) */
+.dz-working { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3); border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); color: var(--ink); }
+.dz-working p { margin: 0; }
+.dz-working > p, .dz-working__text { flex: 1; min-width: 0; }
+.dz-working__text { display: grid; gap: var(--s-1); }
+.dz-working .ui-btn { min-height: var(--tap); flex: none; }
+.dz-working__bar { height: 4px; border-radius: 2px; overflow: hidden; background: var(--border); }
+.dz-working__bar span { display: block; width: 30%; height: 100%; border-radius: inherit; background: var(--accent); animation: dz-working 1.6s ease-in-out infinite alternate; }
+@keyframes dz-working { from { transform: translateX(0); } to { transform: translateX(233%); } }
+@media (prefers-reduced-motion: reduce) { .dz-working__bar span { animation: none; width: 100%; opacity: 0.5; } }
+.dz-first { max-width: 560px; }

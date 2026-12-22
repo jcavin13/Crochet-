@@ -16,7 +16,7 @@ import { yarnColorsOf } from '@/core/chart';
 import { formatLength, formatMass } from '@/core/yarn';
 import { MOTIFS, type GeneratedRound } from '@/core/generate';
 import {
-  MANDALA_ORDER, MANDALA_PRESETS, biggerMandala, engineSpec, planMandala, randomMandala, recolourPlan, roundColorsOf, smallerMandala,
+  MANDALA_ORDER, MANDALA_PRESETS, biggerMandala, engineSpec, recolourPlan, smallerMandala,
   type MandalaColor, type MandalaColorPlan, type MandalaSpec,
 } from '@/core/generate/mandala';
 import { paramsFile } from '@/core/params';
@@ -33,13 +33,15 @@ import { RedoIcon, UndoIcon } from '../icons';
 import { useDesignYarn } from '../yarn';
 import { resolveUnlocked } from '../state';
 import {
-  MANDALA_USUAL, SURPRISE_ORDERS, computeMandala, dressDrawn, initialMandala, mandalaPresetPick, mandalaSettings, surpriseConstraints, layersSpec, mandalaParams, surpriseSpec, toMandalaLayers, variationHolds, variationSeeds, type MandalaLayer, type MandalaState,
+  MANDALA_USUAL, SURPRISE_ORDERS, initialMandala, mandalaPresetPick, mandalaSettings, minMandalaCm, surpriseCm, surpriseConstraints, layersSpec, mandalaParams, toMandalaLayers, variationHolds, variationSeeds, type MandalaLayer, type MandalaState,
 } from './state';
 import { MANDALA_RECIPES } from '@/core/generate/mandala/recipes';
 import { OFFERED_MANDALA_RECIPES } from '@/core/generate/mandala/recipes4';
 import { GrowthPicker, MirrorToggle, OrderPicker } from '../ZoneControls';
-import { DesignError, guarded, type Guarded } from '../guard';
-import { ColorStrip, RingPreview, type RingRound } from './RingPreview';
+import { DesignError } from '../guard';
+import { isQuick, makeMandala, perform, sizeMiss, ringThumb, ringsOf, type Job, type RingThumb } from '../make';
+import { Working, canWork, useMade, usePool } from '../useMade';
+import { ColorStrip, RingPreview } from './RingPreview';
 import { PaletteEditor, PlanPicker, SwatchPicker } from './Colours';
 import './mandala.css';
 import { useCopy } from '@/store';
@@ -53,45 +55,50 @@ const INK = inkOn;
 export const MANDALA_INTRO = 'A mandala here is a doily worked dense: textured rounds (ridges, crunch, moss, popcorns, front-post ribs, one-round petals) with a colour per round, in DK or worsted cotton, 20–60 cm across. Every round is sized so that it should lie flat.';
 export const MANDALA_LIMITS = 'Not offered here yet: overlay and spike stitches and layered petals, which are worked down into earlier rounds. Patterns can be written with them (in the Editor); this designer does not make them yet.';
 
-/** Planned rounds → ring preview rounds in their colours. */
-function ringsOf(rounds: Pick<GeneratedRound, 'entries' | 'repeats' | 'rho' | 'r'>[], hexes: string[]): RingRound[] {
-  return rounds.map((r, i) => ({ entries: r.entries, reps: r.repeats, rho: r.rho, r: r.r, hex: hexes[i] ?? '#999999' }));
-}
-
-/** Ring previews of several specs, computed off the click path (planning only, no compile). */
-function useRingThumbs(key: string, specs: () => { id: string; spec: MandalaSpec }[], params: ReturnType<typeof mandalaParams>, on: boolean) {
-  const [st, setSt] = useState<{ key: string; items: { id: string; rings: RingRound[]; cm: number; rounds: number }[] } | null>(null);
+type Thumbs = { key: string; items: RingThumb[] };
+/** Ring previews of the presets, computed off the click path (planning only, no compile). */
+function usePresetThumbs(key: string, list: () => { id: string; spec: MandalaSpec }[], params: ReturnType<typeof mandalaParams>) {
+  const [st, setSt] = useState<Thumbs | null>(null);
   useEffect(() => {
-    if (!on || st?.key === key) return;
+    if (st?.key === key) return undefined;
     let cancelled = false;
-    const items: { id: string; rings: RingRound[]; cm: number; rounds: number }[] = [];
-    const list = specs();
-    let i = 0;
+    const items: RingThumb[] = [];
+    const todo = list();
     const step = () => {
       if (cancelled) return;
-      if (i >= list.length) { setSt({ key, items: items.slice() }); return; }
-      const { id, spec } = list[i++];
-      try {
-        const plan = planMandala(spec, params, { backtrack: false });
-        const colors = planColorsHex(spec, plan.planned.map((p) => p.source));
-        items.push({ id, rings: ringsOf(plan.planned.map((p) => ({ entries: p.entries, repeats: p.reps, rho: p.pred.rho, r: p.pred.r })), colors), cm: (2 * (plan.planned[plan.planned.length - 1]?.pred.r ?? 0)) / 10, rounds: plan.planned.length });
-      } catch { /* skip */ }
-      setSt({ key: `${key}:partial`, items: items.slice() });
-      setTimeout(step, 0);
+      const next = todo.shift();
+      if (next) try { items.push(ringThumb(next.id, next.spec, params)); } catch { /* skip */ }
+      setSt({ key: next ? `${key}:partial` : key, items: items.slice() });
+      if (next) setTimeout(step, 0);
     };
     const t = setTimeout(step, 40);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [key, on]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return st?.key.startsWith(key) ? st.items : null;
 }
 
-function planColorsHex(spec: MandalaSpec, sources: number[]): string[] {
-  const keys = roundColorsOf(spec.colorPlan, sources, spec.rounds, spec.palette);
-  return keys.map((k) => spec.palette.find((c) => c.key === k)?.hex ?? '#999999');
+/** Previews of the variations, one after another in a worker of their own: at a large size each is seconds of work. */
+function useVariationThumbs(key: string, jobs: () => Extract<Job, { kind: 'thumb' }>[]) {
+  const [st, setSt] = useState<Thumbs | null>(null);
+  const pool = usePool();
+  useEffect(() => {
+    let cancelled = false, stop: (() => void) | undefined;
+    const items: RingThumb[] = [];
+    const todo = jobs();
+    let onPage = !canWork();
+    const step = () => {
+      const job = cancelled ? undefined : todo.shift();
+      if (!job) return;
+      const got = (t?: RingThumb) => { if (cancelled) return; if (t) { items.push(t); setSt({ key, items: items.slice() }); } setTimeout(step, 0); };
+      const here = () => { try { got(perform(job)); } catch { got(); } };
+      if (onPage) here();
+      else stop = pool().start(job, { done: got, error: () => got(), broken: () => { onPage = true; here(); } }).stop;
+    };
+    const t = setTimeout(step, 200);
+    return () => { cancelled = true; clearTimeout(t); stop?.(); };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return st?.key === key ? st.items : null;
 }
-
-type MandalaMade = { spec: MandalaSpec } & ReturnType<typeof computeMandala>;
-const makeMandala = (spec: MandalaSpec, params: Parameters<typeof computeMandala>[1]): MandalaMade => ({ spec, ...computeMandala(spec, params) });
 
 export default function MandalaDesigner({ state, setState, kindSwitch }: { state: MandalaState; setState: (s: MandalaState) => void; kindSwitch: ReactNode }) {
   const [pane, setPane] = useState('design');
@@ -125,28 +132,17 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
 
   const deferred = useDeferredValue(state);
   const params = useMemo(() => mandalaParams(deferred), [deferred.paramsId]); // eslint-disable-line react-hooks/exhaustive-deps
-  // the surprise draw depends only on the seed, the size, the yarn and the symmetry
-  const surpriseKey = JSON.stringify([deferred.seed, deferred.anySymmetry ? 0 : deferred.symmetry, deferred.targetCm, deferred.paramsId, deferred.target, deferred.terms, deferred.mirror, deferred.growth ?? ""]);
-  // the generator runs during render: a design it cannot make shows a notice in the designer and the
-  // last design that worked, instead of crashing the page on every visit (the state is saved)
-  const drawnG = useMemo(() => (deferred.mode === 'random' ? guarded<MandalaSpec | null>(() => surpriseSpec(deferred), () => null) : { value: null }), [surpriseKey, deferred.mode]); // eslint-disable-line react-hooks/exhaustive-deps
-  const drawn = drawnG.value;
-  const asked: MandalaSpec = useMemo(() => (drawn ? dressDrawn(drawn, deferred) : layersSpec(deferred)), [drawn, deferred]);
-  const lastGood = useRef<MandalaMade | null>(null);
-  const made = useMemo((): Guarded<MandalaMade> => {
-    const fallback = () => lastGood.current ?? makeMandala(layersSpec(initialMandala), params);
-    if (drawnG.error) return { value: fallback(), error: drawnG.error };
-    return guarded(() => makeMandala(asked, params), fallback);
-  }, [drawnG, asked, params]);
-  useEffect(() => { if (!made.error) lastGood.current = made.value; }, [made]);
+  // small designs are made during render, the rest in a worker; one the generator cannot make shows a
+  // notice and the last design that worked, instead of crashing the page on every visit (the state is saved)
+  const made = useMade({ kind: 'mandala', state: deferred }, JSON.stringify(deferred), isQuick(deferred), () => makeMandala(initialMandala));
   const { spec, result, plan } = made.value;
   const eSpec = useMemo(() => engineSpec(spec), [spec]);
-  const stale = deferred !== state;
+  const stale = deferred !== state || made.pending;
   const call = useMemo<GeneratorCall>(() => ({ generator: 'mandala', input: { spec, params } }), [spec, params]);
   // a preset opens from its frozen text (data/presets), anything else from the generator
   const shown = useFrozenText(call, result.text, mandalaTexts);
   // a "surprise me" draw keeps the settings that drew it (only when the shown spec is that draw)
-  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry, settings: drawn && !drawnG.error && !made.error ? mandalaSettings(deferred) : undefined });
+  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry, settings: made.standIn ? undefined : mandalaSettings(made.value.state) });
   const yarn = useDesignYarn(result.pattern, params);
   const yarnColors = useMemo(() => (result.pattern ? yarnColorsOf(result.pattern) : undefined), [result.pattern]);
 
@@ -180,10 +176,14 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
 
   const summary = (
     <div className="dz-summary" aria-live="polite">
-      <OverallBadge result={result} />
-      <span>{result.stats.rounds} rnds</span>
-      <span title="Estimated from typical stitch sizes, not measured">≈ {cm(result.stats.diameterMm)}{state.targetCm ? ` of ${state.targetCm} cm` : ''}</span>
-      <span>{result.used.length} colour{result.used.length === 1 ? '' : 's'}</span>
+      {!made.standIn && (
+        <>
+          <OverallBadge result={result} />
+          <span>{result.stats.rounds} rnds</span>
+          <span title="Estimated from typical stitch sizes, not measured">≈ {cm(result.stats.diameterMm)}{state.targetCm && !stale ? ` of ${state.mode === 'random' ? surpriseCm(state) : state.targetCm} cm` : ''}</span>
+          <span>{result.used.length} colour{result.used.length === 1 ? '' : 's'}</span>
+        </>
+      )}
       {stale && <Badge>designing…</Badge>}
     </div>
   );
@@ -227,7 +227,8 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
           onStartOver={() => { setHist(historyOf(designOf(initialMandala))); setState(initialMandala); }}
         />
       )}
-      <FrozenNote chosen={shown} />
+      <Working made={made} what="mandala" />
+      {!made.standIn && <FrozenNote chosen={shown} />}
       {state.mode !== 'guided' && (
         <Button size="sm" variant="ghost" icon="chevron-left" className="dz-back" onClick={() => patch({ mode: 'guided' })}>
           {state.mode === 'random' ? 'Back to my rounds' : 'Back to building'}
@@ -289,7 +290,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
         </Card>
       )}
 
-      {state.mode === 'random' && <SurpriseCard state={state} patch={patch} result={result} params={params} toGuided={toGuided} stale={stale} />}
+      {state.mode === 'random' && <SurpriseCard state={state} patch={patch} result={result} params={params} toGuided={toGuided} stale={stale} standIn={made.standIn} stopped={made.stopped} />}
 
       {state.mode === 'presets' && (
         <PresetList state={state} params={params} onPick={(p) => {
@@ -303,9 +304,9 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
       <Card className="dz-card stack">
         <div className="dz-label">Size &amp; yarn</div>
         <Slider
-          label="Target size" min={10} max={60} step={1} value={state.targetCm || 30}
+          label="Target size" min={state.mode === 'random' ? minMandalaCm(mandalaParams(state)) : 10} max={60} step={1} value={state.mode === 'random' ? surpriseCm(state) : state.targetCm || 30}
           format={(v) => `about ${v} cm across`}
-          hint={state.mode === 'random' ? 'Surprise me adds rounds until it reaches this size.' : `Now ${cm(result.stats.diameterMm)}. Use “Make it bigger / smaller” to get there.`}
+          hint={state.mode === 'random' ? `${sizeMiss(stale || made.stopped ? undefined : result.stats.diameterMm / 10, surpriseCm(state))}Surprise me adds rounds until it reaches this size. In this yarn it starts at ${minMandalaCm(mandalaParams(state))} cm: a centre, petals and an edge need that much.` : `Now ${cm(result.stats.diameterMm)}. Use “Make it bigger / smaller” to get there.`}
           onChange={(v) => patch({ targetCm: v })}
         />
         <label className="ui-field">
@@ -336,12 +337,13 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
 
   const total = result.rounds.length;
   const shownUpto = upto ?? total - 1;
-  const results = (
+  const results = made.standIn ? <div className="dz-results"><Working made={made} what="mandala" /></div> : (
     <div className="dz-results" data-stale={stale}>
+      <Working made={made} what="mandala" />
       <div className="dz-stats" aria-label="Pattern statistics">
         <Stat k="Rounds" v={String(result.stats.rounds)} />
         <Stat k="Stitches" v={result.stats.stitches.toLocaleString()} />
-        <Stat k="Across (est.)" v={cm(result.stats.diameterMm)} hint={`estimated, not measured · target ${state.targetCm || 30} cm · ${params.label}`} />
+        <Stat k="Across (est.)" v={cm(result.stats.diameterMm)} hint={`estimated, not measured · target ${state.mode === 'random' ? surpriseCm(state) : state.targetCm || 30} cm · ${params.label}`} />
         <Stat k="Yarn" v={yarn.value} hint={yarn.hint} />
       </div>
 
@@ -452,9 +454,9 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
   );
 }
 
-function SurpriseCard({ state, patch, result, params, toGuided, stale }: {
-  state: MandalaState; patch: (p: Partial<MandalaState>) => void; result: ReturnType<typeof computeMandala>['result'];
-  params: ReturnType<typeof mandalaParams>; toGuided: () => void; stale: boolean;
+function SurpriseCard({ state, patch, result, params, toGuided, stale, standIn, stopped }: {
+  state: MandalaState; patch: (p: Partial<MandalaState>) => void; result: ReturnType<typeof makeMandala>['result'];
+  params: ReturnType<typeof mandalaParams>; toGuided: () => void; stale: boolean; standIn: boolean; stopped: boolean;
 }) {
   // The six variations hang off a base seed that stays put while one of them is picked, so tapping a
   // variation does not swap the whole row for six new ones. A seed from anywhere else starts a new row.
@@ -462,16 +464,15 @@ function SurpriseCard({ state, patch, result, params, toGuided, stale }: {
   if (!variationHolds(base, state.seed)) setBase(state.seed);
   const seeds = variationSeeds(variationHolds(base, state.seed) ? base : state.seed);
   const key = JSON.stringify([seeds, state.anySymmetry ? 0 : state.symmetry, state.targetCm, state.paramsId, state.palette, state.colorPlan, state.mirror, state.growth ?? '']);
-  const thumbs = useRingThumbs(key, () => seeds.map((seed) => {
-    const spec = randomMandala(seed, { ...surpriseConstraints(state), sizeCm: state.targetCm || 30, params, colorPlan: state.colorPlan }, { raw: true });
-    return { id: String(seed), spec: { ...spec, palette: state.palette, colorPlan: state.colorPlan } };
-  }), params, true);
+  const thumbs = useVariationThumbs(key, () => seeds.map((seed) => (
+    { kind: 'thumb', seed, constraints: { ...surpriseConstraints(state), sizeCm: surpriseCm(state), params }, dress: { palette: state.palette, colorPlan: state.colorPlan } }
+  )));
   return (
     <Card className="dz-card stack">
       <div className="dz-seed">
         <label className="dz-label" htmlFor="mz-seed">Variation</label>
         <Input id="mz-seed" inputMode="numeric" value={String(state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patch({ seed: Number.isFinite(v) ? v : 0 }); }} />
-        <Button variant="primary" icon="sparkle" disabled={stale} aria-busy={stale} onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000), surprise: 6 })}>{stale ? 'Designing…' : 'Another one'}</Button>
+        <Button variant="primary" icon="sparkle" aria-busy={stale} onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000), surprise: 6 })}>Another one</Button>
       </div>
       <SeedNote seed={state.seed} />
       <GrowthPicker value={state.growth} onChange={(growth) => patch({ growth })} />
@@ -494,15 +495,15 @@ function SurpriseCard({ state, patch, result, params, toGuided, stale }: {
       {state.seed !== base && variationHolds(base, state.seed) && (
         <Button variant="ghost" onClick={() => patch({ seed: base })}>Back to variation {base}</Button>
       )}
-      <div className="dz-picked">
-        <div className="dz-label">This design (variation {state.seed}, this version of the app)</div>
+      {!standIn && <div className="dz-picked" data-stale={stale}>
+        <div className="dz-label">{stale || stopped ? 'The design before' : `This design (variation ${state.seed}, this version of the app)`}</div>
         <ol className="dz-mini mz-mini">
           {result.rounds.map((r) => (
             <li key={r.number}><i className="dz-dot" style={{ background: result.used.find((c) => c.key === result.colors[r.number - 1])?.hex }} aria-hidden="true" /><span>{MOTIFS[r.motif].label}</span>{r.class !== 'flat' && <RoundShapeBadge r={r} />}</li>
           ))}
         </ol>
-        <Button variant="primary" icon="edit" onClick={toGuided}>Edit round by round</Button>
-      </div>
+        <Button variant="primary" icon="edit" disabled={stale || stopped} onClick={toGuided}>Edit round by round</Button>
+      </div>}
     </Card>
   );
 }
@@ -510,7 +511,7 @@ function SurpriseCard({ state, patch, result, params, toGuided, stale }: {
 function PresetList({ state, params, onPick, toBuild }: { state: MandalaState; params: ReturnType<typeof mandalaParams>; onPick: (p: (typeof MANDALA_PRESETS)[number]) => void; toBuild: () => void }) {
   const copy = useCopy();
   const all = [...MANDALA_PRESETS, ...MANDALA_RECIPES, ...OFFERED_MANDALA_RECIPES];
-  const thumbs = useRingThumbs(`presets:${params.id}`, () => all.map((p) => ({ id: p.id, spec: p.spec })), params, true);
+  const thumbs = usePresetThumbs(`presets:${params.id}`, () => all.map((p) => ({ id: p.id, spec: p.spec })), params);
   return (
     <div className="dz-presets mz-presets">
       {all.map((p, i) => {
