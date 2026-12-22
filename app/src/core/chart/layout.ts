@@ -141,6 +141,12 @@ const POLY_RC0 = 0.5;
 const POLY_RC_ABS = 2;
 /** rounds past the squaring round before the corner arc's radius sharpens (circle to square) */
 const POLY_RC_AFTER = 3;
+/** Rows: a column that has grown further off its row this many times… */
+const RUNAWAY_ROWS = 3;
+/** …and stands this far off it (half a dc) is running away from it (`evenable`)… */
+const RUNAWAY_DRIFT = 1;
+/** …and so are rows of one stitch count that have together become this much wider. */
+const RUNAWAY_WIDTH = 1.5;
 const radialFrame: Frame = {
   pos: (s, h) => [h * Math.cos(s), -h * Math.sin(s)],
   height: (x, y) => Math.hypot(x, y),
@@ -170,6 +176,15 @@ function isScCross(nd: Node): boolean {
 let inEdging = false;
 
 export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions = {}): ChartLayout {
+  return layOut(graph, params, opts, false);
+}
+
+/**
+ * `even`: a piece in rows whose rows, drawn each on the one below, run off their line or their width
+ * more and more up the piece is laid out again from the start with that evened out (found as the rows
+ * are laid out, below: `evenable`).
+ */
+function layOut(graph: Graph, params: ParamSet, opts: LayoutOptions, even: boolean): ChartLayout {
   // a multi-piece pattern: each piece laid out on its own and placed (assembly.ts)
   if (graph.pieces && graph.pieces.length) return layoutProject(graph, params, opts);
   // a narrow edging worked crosswise in short rows: the rows layout redrawn as the piece looks (edging.ts)
@@ -272,6 +287,14 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const fanRow = new Uint8Array(N);
   /** single crochets of a row that grows by increases: their crosses drawn straight under their tops (ChartNode `incRow`) */
   const incRow = new Uint8Array(N);
+  /** rows: the stitches (and counting turning chains) along row k */
+  const stsOf = (k: number) => {
+    const R = graph.rounds[k], out: number[] = [];
+    if (R?.kind === 'row' && R.first >= 0) for (let id = R.first; id <= R.last; id++) if (isStitchNode(id)) out.push(id);
+    return out;
+  };
+  /** a row worked over the whole of a row of as many stitches */
+  const rowAlike = (k: number) => evenable && k > 0 && stsOf(k).length > 1 && stsOf(k).length === stsOf(k - 1).length;
   /** the last round with nodes before the one being laid out (−1 before the first) */
   let lastWorked = -1;
   /** radial: the furthest round so far that is not a layer behind (a band starts there after one) */
@@ -301,6 +324,27 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const TRX = new Float64Array(N).fill(NaN), TRY = new Float64Array(N).fill(NaN);
   /** rows: how far a chain's drawn bow lifts it off the row's top (a chain space's stitches stand on the top) */
   const LX = new Float64Array(N), LY = new Float64Array(N);
+  // Rows that would run away up the piece, each drawn on the one below:
+  //  - off their line: a stitch taller or shorter than the rest of its row at the same place on every
+  //    row — a bobble among single crochets, always over the last bobble; the dc up the side of a
+  //    V-stitch piece, whose Vs stand on the raised chains of the Vs below — stood further off the
+  //    row each time, 63 units up a blanket of 130 rows;
+  //  - off their width: a row whose symbols need more room than the row below gives (bobbles) took a
+  //    little more on either side each time.
+  // In the fabric the rows even both out. A piece whose rows do so again and again (RUNAWAY_ROWS and
+  // RUNAWAY_DRIFT, or RUNAWAY_WIDTH) is laid out with them evened: what a column is already off its
+  // row is not passed on where it would grow, and a row keeps the width of the one below. A few
+  // uneven rows — a shell edging, a ripple — are drawn as they stand, each stitch its own height on
+  // what it is worked into.
+  // (not rows worked part of the way across, which raise one side of the piece on purpose)
+  const evenable = !radial && !inEdging && !c2cPlan && !hasRing && !graph.rounds.some((r) => r.short);
+  /** how far off its row's mean foot a stitch's foot is (what is evened taken off) */
+  const DRIFT = new Float64Array(N);
+  /** how many times a stitch's column has grown further off its row */
+  const GREW = new Uint16Array(N);
+  /** how much wider than the row below the rows of one stitch count have become, all told */
+  let crept = 0;
+  let runaway = false;
   /** a chain worked into from its other side (its unused bottom loop) */
   const baseKid = new Uint8Array(N);
   for (const nd of graph.nodes) for (const a of nd.into) if ('node' in a && a.part === 'base' && a.node >= 0 && a.node < N) baseKid[a.node] = 1;
@@ -786,7 +830,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         if (opts.startAngle === undefined) {
           const step = TAU / n;
           const d = mod(-Math.PI / 2 + Math.PI / n - polyPhase + step / 2, step) - step / 2;
-          if (Math.abs(d) > 1e-9) return layoutChart(asMade, params, { ...opts, startAngle: start + d });
+          if (Math.abs(d) > 1e-9) return layOut(asMade, params, { ...opts, startAngle: start + d }, even);
         }
       }
       const a0 = Math.max(0.05, prevTop * (1 - rcK));
@@ -1703,6 +1747,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         }
         i = j + 1;
       }
+      // (a little wider than the row below, as it needs — unless every row of the piece would be)
+      const straight = even && !grown && rowAlike(k) && solveItems[0].kind !== 'ch' && solveItems[n - 1].kind !== 'ch';
       let over = used - span - 0.5 - grown;
       if (inner.length && over > 0) {
         const tot = inner.reduce((a, q) => a + gap[q], 0);
@@ -1722,8 +1768,15 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // their lean, towards their stitches, an increase's crosses and those beside it nearly touched,
       // issue C-inc-touch)
       if (grown > 0) for (const it of solveItems) for (const id of it.ids) if (it.kind === 'st' && isScCross(graph.nodes[id])) incRow[id] = 1;
+      // (evened rows: exactly the width of the row below, from edge stitch to edge stitch)
+      let e0 = 0, e1 = n - 1;
+      if (straight) {
+        while (e0 < e1 && !isSt(e0)) e0++;
+        while (e1 > e0 && !isSt(e1)) e1--;
+        over = sumGap(e0, e1) - Math.abs(solveItems[e1].t - solveItems[e0].t);
+      }
       if (over > 0) {
-        const stG = (i: number) => solveItems[i].kind !== 'ch' && solveItems[i + 1].kind !== 'ch' && !incGap.has(i);
+        const stG = (i: number) => i >= e0 && i < e1 && solveItems[i].kind !== 'ch' && solveItems[i + 1].kind !== 'ch' && !incGap.has(i);
         let pool = 0;
         for (let i = 0; i + 1 < n; i++) if (stG(i)) pool += gap[i];
         const f = Math.max(grown > 0 ? 0.85 : 0.6, 1 - over / Math.max(1e-9, pool));
@@ -1890,6 +1943,42 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       }
       return sp.id;
     };
+    /** rows evened out: the drift taken out of a stitch (see `evenable`) */
+    const carried = new Map<number, number>();
+    // (not a row worked into the row ends: it runs along the rows' side, sideRows.ts)
+    if (evenable && !closed && stItems.length && !stItems.some((it) => graph.nodes[it.rep].into.some((a) => 'node' in a && a.part === 'side'))) {
+      const m = stItems.length;
+      const foot = stItems.map((it) => legH(graph.nodes[it.rep]).h), h = stItems.map((it) => hOf(graph.nodes[it.rep]) * kappa);
+      const footMean = foot.reduce((a, b) => a + b, 0) / m, hBar = h.reduce((a, b) => a + b, 0) / m;
+      stItems.forEach((it, i) => {
+        const under = graph.nodes[it.rep].into.flatMap((a) => ('node' in a ? [a.node] : graph.spaces[a.space]?.chains ?? [])).filter((t) => t >= 0 && placed[t]);
+        const was = under.length ? under.reduce((a, t) => a + DRIFT[t], 0) / under.length : 0;
+        let grew = under.reduce((a, t) => Math.max(a, GREW[t]), 0);
+        let d = foot[i] - footMean;
+        // (off the row the same way as the stitch below it, and further off after this row)
+        if (d * was > 0 && Math.min(Math.abs(d), Math.abs(was)) > 0.01 && Math.abs(d + h[i] - hBar) > Math.abs(was) + 0.01) {
+          if (++grew >= RUNAWAY_ROWS && Math.abs(d) > RUNAWAY_DRIFT) runaway = true;
+          if (even) { const c = Math.sign(d) * Math.min(Math.abs(d), Math.abs(was)); carried.set(it.rep, c); d -= c; }
+        }
+        for (const id of it.ids) { DRIFT[id] = d; GREW[id] = grew; }
+      });
+      if (rowAlike(k)) {
+        const width = (l: number[]) => { const c = l.filter((id) => course[id]).map((id) => S[id]); return Math.max(...c) - Math.min(...c); };
+        crept += Math.max(0, width(stsOf(k)) - width(stsOf(k - 1)));
+        if (crept > RUNAWAY_WIDTH) runaway = true;
+      }
+      // (the chains between two stitches: as those stitches)
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].kind !== 'ch') continue;
+        let a = i, b = i;
+        while (a >= 0 && items[a].kind === 'ch') a--;
+        while (b < items.length && items[b].kind === 'ch') b++;
+        const at = [a, b].filter((q) => q >= 0 && q < items.length).map((q) => items[q].rep);
+        if (!at.length) continue;
+        for (const id of items[i].ids) { DRIFT[id] = at.reduce((x, q) => x + DRIFT[q], 0) / at.length; GREW[id] = Math.max(...at.map((q) => GREW[q])); }
+      }
+    }
+    if (runaway && !even) return layOut(asMade, params, opts, true);
     let outlined = false;
     /** the round's last stitch when it is worked into the round's first stitch (or counting turning chain) */
     const seamCloser = ((): Item | undefined => {
@@ -1996,6 +2085,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         top = Math.min(top, base + Math.sqrt(Math.max(L0 * L0 - dx * dx, (shellOut.has(it.rep) ? 0.1 : 0.3) * L0 * L0)));
       }
       if (Number.isFinite(level) && it.kind === 'st' && !spike && pts.length) top -= 0.5 * (base - level);
+      top -= carried.get(it.rep) ?? 0;
       top = Math.max(top, (pts.length ? maxH : prevTop) + 0.45);
       // a closed round's last stitch worked into the round's own first one ("ch 1, dc in first st" —
       // a join that forms the last loop): it lies along the round's top from that stitch, closing the
