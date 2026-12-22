@@ -2155,8 +2155,10 @@ def polygon_runs(g: Graph, c=None, h=None):
         first += 1
     corners = {}
     last = first - 1
+    # N36: a round of stitches of unlike heights does not end a polygon, only a star's
+    star = star_polygon(g, {"n": n, "from": frm, "declared": declared})
     for k in range(first, nR):
-        if h is not None and not even_heights(g, k, h):
+        if star and h is not None and not even_heights(g, k, h):
             break
         ks = keys_of(k)
         if not ks:

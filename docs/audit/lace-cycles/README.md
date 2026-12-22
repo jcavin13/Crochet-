@@ -114,6 +114,18 @@ this audit's `wave` reads 0.43 to 0.49. `vintage-beeton-antimacassar-circle-8` r
 hardly changed: its natural size was 75.1 % of the chart, the smallest size tried is 73.9 %, and the shears in its last
 round now make the pins pull there already (0.0105, limit 0.007; 0.0056 before).
 
+Cycle 2, round pieces and motifs (`results/*cycle2-round.jsonl`, `2-round.jsonl`; SPEC_NOTES N36 and N37; `img/triangle-square-yarn.jpg`).
+A polygon's layout stopped at the first round of unlike stitch heights, so the later rounds of `motif-triangle-926483` were heaped
+on the fourth, and `motif-square-985977` and `motif-octagon-598218` were drawn as discs. Polygons and ovals are now pinned
+about their own centre, evenly, each corner at its middle. `samples/polygons.json` is every other polygon and oval of the library and 48 new
+motifs (75 pieces, half a minute): over the crossings limit 17 -> 12, overlaps 9 -> 4, waves 9 -> 4. Worse there: `motif/fan-border-square`
+(three pins inside, though crossings fell from 27.6 to 6.6) and `motif/wheel-square` (crossings 89 -> 105; it was tangled and is).
+
+Read as the pattern's own and left: `mandala-7-434849` (its Rnds 11 to 13 are 1.6 to 2.3 times their circle), `wedge-wheel-8` (last
+round 47 % too long; it reads flat because the wave reading takes only rounds of at most a tenth chain), the last rounds of `oval-17-sc`
+(15 % too long) and `kerzman-shell-stitch` (80 stitches in every round from the second on: a tube). `beeton-doyley-rosette-8` got its crossings
+with N31 in cycle 1; taking N31 back for rounds that end on a chain mends it (7.1 -> 2.7) and spoils `mesh-wheel-8` and `gap-wheel-28`.
+
 ## Cycle 2: frames, edgings and joined squares
 
 `results/{1,2,control}-after-edgings.jsonl` (SPEC_NOTES N40, N41, N42, N44; no verdict changed in the three sets),

@@ -383,6 +383,7 @@
 "spec/fixtures/extra/blocking/edging_ring_trim.cro": ["689a7ec504848949","a5e238b53e6945ae"],
 "spec/fixtures/extra/blocking/edging_roll_fans.cro": ["1af724ec26684168","b0cbd085928fb576"],
 "spec/fixtures/extra/blocking/motif_leaf_square.cro": ["89e8d5cd19504f64","4a18f75c29a6c423"],
+"spec/fixtures/extra/blocking/motif_octagon_clusters.cro": ["af4d9100a10370ff","2be0b78a07c7e469"],
 "spec/fixtures/extra/blocking/oval_mat.cro": ["57b34fe3b0ebee52","b5336054a0b8bda8"],
 "spec/fixtures/extra/blocking/snowflake_framed_6.cro": ["6b4c22f1385dfe5e","bb5da31a552fa46f"],
 "spec/fixtures/extra/blocking/vintage_cone_star_7.cro": ["ee9c7ad6558097c3","01630bc3dd0ef5dd"],

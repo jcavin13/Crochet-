@@ -627,6 +627,27 @@ layout, from the size above and from the 10-fold average all end in lobes, withi
 pins at two unlike places of the repeat (18 on the block wheel's 9) is no better than the even spacing, so a count is taken only
 when every pin is on the like stitch.
 
+**N36 — a polygon goes on through rounds of unlike heights.** (2026-12-22, `polygonRuns` / `polygon_runs`; physics.md
+section 7.1.) A round whose stitches differ in height by more than 1.5x ended N10's run, a rule meant for the squaring round the
+run starts after. A motif with a bobble, puff or shell round past its first rounds was laid out no further: a generated
+triangle had its last three rounds spread over the edge of the fourth (E5 has nothing outside to pull them out) and was
+blocked in that tangle, 180 crossings per 100 stitches, reading `blocks flat`; a square and an octagon, one even round
+before the uneven one, had no outline and were drawn as discs, the square then pinned beside its corners.
+Now only the corner groups decide. An undeclared star keeps the old rule: its rounds of long and short stitches are its points
+(`vintage-lady-star-5`, drawn as a pentagon, was pinned in its valleys).
+
+**N37 — a polygon and an oval are pinned about their own centre, evenly.** (2026-12-22, `roundOutline` / `_round_outline`;
+section 7.2.) The centre was the mean of all nodes, which the seam's chains and slip stitches pull aside (0.6 mm on a small octagon, 4.5 mm
+on the leaf square). Corners are the boundary's points within a third of its relief of the furthest one from there, and an
+octagon's relief is 7 %: those on the seam's side fell short, so 7 of the 30 polygons of the audit's samples had one to three corners uncounted,
+five of them with a corner without a pin. The wires were laid every 25 mm from one corner on, the rest left at the next: a side of 38 mm got its pin at
+25, so an oval was pulled askew. Now they stand evenly. Their number is
+what that walk set on average, from the path's length alone, so that sides alike get the same; rounding to the nearest spacing instead put
+12 pins for 6 on a small lacy triangle, which then came taut 4 % smaller and sagged between them.
+With the centre exact, the two stitches of an even corner tie exactly, and taking the first of every pair held every corner on the same
+side, so that hexagon-motif-6 and the octagon of seed 485736 twisted and bulged beside the pins; such a corner is now held in its middle,
+by the picot between the two or by both.
+
 **N40 — a frame's stitches stand straight out from their side.** (2026-12-22, lace audit cycle 2.) `_even_mitre` placed
 a node by its distance u along the side from the mitre *at its own height* d. The mitre runs at 45 degrees, so a node
 above or below its row's tops slid along the side by the difference: rings, fans and arches all leaned one way, by 45

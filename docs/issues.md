@@ -288,6 +288,8 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - Corner-to-corner text still long (longest line 611 characters).
 - Filet foundation: one chain is counted inside Row 1's "ch 3"; explained in a comment line, count unchanged.
 - Chart, flatness and 3D don't yet read notation 3.17's "worked over a ring" (hoop-mounted pieces).
+- Approved 2026-12-22, to build after lace cycle 3: select/move/copy/flip/paste, a stamp library, a live yarn view beside the grid, yarn needed per colour.
+- Requested 2026-12-22, after those four: mosaic crochet as a pixel technique (two colours, one per row).
 
 ### Catalogue rebuild 2026-12-11
 - Five better rebuilds held back because they fail the flatness check: Corticelli wedge wheel (Rnd 12 ruffles), H&M pinwheel (Rnds 3–6), Orr star doily (Rnds 2–12): the check reads their sources the same way (v0.4.4 on vintage stars and wheels; no recalibration before swatches, decision 64). Mee wedge wheel (Rnds 3, 10 cup). Kerzman ridged square: rebuild ruffles in Rnds 3–4 although the source is flat; the reconstruction needs a look.

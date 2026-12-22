@@ -32,7 +32,7 @@
  */
 import type { Anchor, Graph } from '../graph';
 import { borderLists, type Entry } from '../graph/targets';
-import { cornerGroups, detectPolygon } from '../flatness/corners';
+import { cornerGroups, detectPolygon, starPolygon } from '../flatness/corners';
 import { closedLoops, midRingCovers, midRingStalks } from '../flatness/midring';
 import { dcos, dsin, npMean } from './detmath';
 import { c2cPositions, c2cTilesSim, type C2CNet } from './c2c';
@@ -1481,7 +1481,8 @@ export const POLY_MIN_RUN = 2;
  * (core/flatness/corners.ts `detectPolygon`, the chart's and the corner rule's): from its first
  * cornered round (later, past any round whose stitches differ in height by more than 1.5× — a
  * squaring round makes corners from height, not increases), every following round that has the n
- * corner groups; at least POLY_MIN_RUN of them. Corner entries: the place each group is worked into.
+ * corner groups (N36: of stitches of any heights, but for a star, whose points are its long stitches); at
+ * least POLY_MIN_RUN of them. Corner entries: the place each group is worked into.
  */
 export function polygonRuns(g: Graph, c: ArrayLike<number>, h?: ArrayLike<number>): { first: number; last: number; n: number; corners: Map<number, string[]> } | null {
   void c;
@@ -1527,8 +1528,9 @@ export function polygonRuns(g: Graph, c: ArrayLike<number>, h?: ArrayLike<number
   while (first < nR && (first < 1 || (h && !evenHeights(g, first, h)) || !keysOf(first))) first++;
   const corners = new Map<number, string[]>();
   let last = first - 1;
+  const star = starPolygon(g, info);
   for (let k = first; k < nR; k++) {
-    if (h && !evenHeights(g, k, h)) break;
+    if (star && h && !evenHeights(g, k, h)) break;   // N36
     const ks = keysOf(k);
     if (!ks) break;
     corners.set(k, ks);
