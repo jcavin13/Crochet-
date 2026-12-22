@@ -86,11 +86,12 @@ for (const [id, text] of items()) {
     if (!p) { row = { id, error: 'no pattern' }; }
     else {
       const L = layoutChart(p.graph, paramsFor(p));
-      const v = chartVerdict(L);
+      const v = chartVerdict(L, p.graph);
       const lobes = !p.graph.pieces?.length && !!planLobes(p.graph);
       row = {
         id, hash: h16(JSON.stringify(L) + '\n' + chartToSvg(L)), faithful: v.faithful,
         failing: v.failing.map((f) => `${f.round + 1}:${f.tangled}/${f.stems}`),
+        ...(v.faults.length ? { faults: v.faults.map((f) => `${f.round + 1}:${f.kind} ${f.nodes.length}/${f.of}`), unusable: v.unusable.map((r) => r + 1) } : {}),
         worst: v.worst ? +(v.worst.tangled / v.worst.stems).toFixed(3) : 0, lobes,
       };
       if (!v.faithful) flagged++;
