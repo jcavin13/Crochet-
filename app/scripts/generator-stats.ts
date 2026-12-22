@@ -60,7 +60,7 @@ function judge(seed: number, text: string, mirror: boolean | undefined, params: 
   const flat = analyzeFlatness(g, params, { rule: 'v0.4.4' });
   const aims = flat.rounds.filter((r) => r.class !== 'n/a');
   const bad = aims.filter((r) => r.class !== 'flat');
-  const v = chartVerdict(layoutChart(g, params));
+  const v = chartVerdict(layoutChart(g, params), g);
   return {
     seed, mirrorAsked: mirror ?? null, group: sym.group, declared: text.match(/^symmetry: (\S+)/m)?.[1] ?? '', dn: /^D/.test(sym.group),
     cm, target, err: target ? (cm - target) / target : null, flat: bad.length === 0, flatRounds: aims.length - bad.length, rounds: aims.length,

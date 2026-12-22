@@ -9,7 +9,7 @@ import { usePersistentState, useSettings, useCopy } from '@/store';
 import {
   Badge, Button, Card, EmptyState, Icon, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, Toggle, buttonClass, toast,
 } from '@/ui';
-import { ChartTooBig, ChartView, MAX_CHART_NODES, chartCannotDraw, preferWedge, useChartLayout, useChartWedge, wedgeLabel, type ChartViewMode } from './ChartView';
+import { ChartTooBig, ChartView, MAX_CHART_NODES, chartCannotDraw, chartFaultNote, preferWedge, useChartLayout, useChartWedge, wedgeLabel, type ChartViewMode } from './ChartView';
 import { ChartLegend } from './Legend';
 import { downloadChartPng, downloadChartSvg } from './export';
 import { SymmetryPanel, useSymmetry } from '@/features/symmetry/SymmetryPanel';
@@ -160,7 +160,8 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
   // and no export or print of it until it is shown anyway
   const [drawAnyway, setDrawAnyway] = useState(false);
   useEffect(() => { setDrawAnyway(false); }, [layout]);
-  const cannot = chartCannotDraw(layout, upto) !== undefined;
+  const cannot = chartCannotDraw(layout, upto, pattern.graph) !== undefined;
+  const faultNote = cannot ? '' : chartFaultNote(layout, pattern.graph, upto);
   const hidden = cannot && !drawAnyway;
 
   const exportSvg = () => { downloadChartSvg(layout, svgOpts, title); toast('Chart downloaded as SVG'); };
@@ -249,6 +250,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
               {nodeCount} stitches and chains shown · drag to pan, pinch or scroll to zoom, double-tap to reset · tap a symbol for what it is
               {project ? ' · zoom in for the symbols; tap a piece or a join stitch for its own view' : ''}
             </p>}
+            {faultNote && <p className="ch-faultnote small" role="note">{faultNote}</p>}
             {project && project.problems.length > 0 && (
               <ul className="ch-problems small" aria-label="Placement notes">
                 {project.problems.map((m, i) => <li key={i}>{m}</li>)}

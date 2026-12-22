@@ -237,7 +237,8 @@ function buildView(graph: Graph, pieceId: number): PieceView {
     if ('node' in a) {
       const l = local.get(a.node);
       if (l === undefined) return undefined;
-      return a.part ? { node: l, part: a.part } : { node: l };
+      const u = a.between !== undefined ? local.get(a.between) : undefined;
+      return a.part ? { node: l, part: a.part } : u !== undefined ? { node: l, between: u } : { node: l };
     }
     const l = spaceLocal.get(a.space);
     return l === undefined ? undefined : { space: l };
@@ -323,7 +324,10 @@ function buildView(graph: Graph, pieceId: number): PieceView {
 
 /** Map an anchor of a piece view back to the project graph. */
 export function viewAnchorToGlobal(v: PieceView, a: Anchor): Anchor {
-  if ('node' in a) return a.part ? { node: v.nodes[a.node], part: a.part } : { node: v.nodes[a.node] };
+  if ('node' in a) {
+    return a.part ? { node: v.nodes[a.node], part: a.part }
+      : a.between !== undefined ? { node: v.nodes[a.node], between: v.nodes[a.between] } : { node: v.nodes[a.node] };
+  }
   return v.spaces[a.space];
 }
 

@@ -8,7 +8,7 @@
  * hit testing uses a grid index, so there are no per-node elements or listeners.
  */
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Pattern, Terms } from '@/core/graph';
+import type { Graph, Pattern, Terms } from '@/core/graph';
 import { describeNode } from '@/core/graph';
 import { paramsFor, type ParamSet } from '@/core/params';
 import {
@@ -185,11 +185,13 @@ export function useChartLayout(pattern: Pattern, params?: ParamSet): ChartLayout
 type Tip = { x: number; y: number; title: string; lines: string[]; pinned: boolean };
 type View = { k: number; x: number; y: number };
 
-const verdictCache = new WeakMap<ChartLayout, ChartVerdict>();
-/** Memoised `chartVerdict` of a layout: is it drawn as a faithful chart? */
-export function getChartVerdict(layout: ChartLayout): ChartVerdict {
-  let v = verdictCache.get(layout);
-  if (!v) { v = chartVerdict(layout); verdictCache.set(layout, v); }
+const verdictCache = new WeakMap<ChartLayout, { graph?: Graph; v: ChartVerdict }>();
+/** Memoised `chartVerdict` of a layout: is it drawn as a faithful chart (of `graph`, when given)? */
+export function getChartVerdict(layout: ChartLayout, graph?: Graph): ChartVerdict {
+  const c = verdictCache.get(layout);
+  if (c && c.graph === graph) return c.v;
+  const v = chartVerdict(layout, graph);
+  verdictCache.set(layout, { graph, v });
   return v;
 }
 
@@ -197,9 +199,26 @@ export function getChartVerdict(layout: ChartLayout): ChartVerdict {
  * The first round, up to `uptoRound` (all when undefined), that the chart cannot draw faithfully;
  * undefined when every round shown is drawn faithfully.
  */
-export function chartCannotDraw(layout: ChartLayout, uptoRound?: number): number | undefined {
-  const f = getChartVerdict(layout).failing.map((t) => t.round).filter((r) => uptoRound === undefined || r <= uptoRound);
-  return f.length ? Math.min(...f) : undefined;
+export function chartCannotDraw(layout: ChartLayout, uptoRound?: number, graph?: Graph): number | undefined {
+  return getChartVerdict(layout, graph).unusable.find((r) => uptoRound === undefined || r <= uptoRound);
+}
+
+/** Why a round is not shown as a chart: its stitches in the wrong places, too crowded to read, or stitches missing or wrong. */
+export type CannotDrawReason = 'tangled' | 'crowded' | 'wrong';
+export function cannotDrawReason(v: ChartVerdict, round: number): CannotDrawReason {
+  if (v.failing.some((t) => t.round === round)) return 'tangled';
+  return v.faults.filter((f) => f.round === round).every((f) => f.kind === 'crowded' || f.kind === 'overlap') ? 'crowded' : 'wrong';
+}
+
+/** One line on the few stitches a chart that is shown draws wrong or one on the other; '' when there are none. */
+export function chartFaultNote(layout: ChartLayout, graph: Graph, uptoRound?: number): string {
+  const fs = getChartVerdict(layout, graph).faults.filter((f) => uptoRound === undefined || f.round <= uptoRound);
+  if (!fs.length) return '';
+  const names = [...new Set(fs.map((f) => layout.rounds[f.round]?.label ?? `round ${f.round + 1}`))];
+  const where = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ');
+  const n = new Set(fs.flatMap((f) => f.nodes)).size;
+  const how = fs.every((f) => f.kind === 'overlap' || f.kind === 'crowded') ? 'on top of a neighbour' : 'on top of a neighbour or out of place';
+  return `${n === 1 ? 'One stitch is' : `${n} stitches are`} drawn ${how} (${where}). Go by the written pattern there.`;
 }
 
 /** The chart, or — for a pattern too big to chart here — a message instead (the page stays responsive). */
@@ -214,20 +233,22 @@ function FaithfulGate(props: ChartViewProps) {
   const params = props.params ?? paramsFor(props.pattern);
   const computed = useChartLayout(props.pattern, params);
   const layout = props.layout ?? computed;
-  const round = useMemo(() => chartCannotDraw(layout, props.uptoRound), [layout, props.uptoRound]);
+  const graph = props.pattern.graph;
+  const round = useMemo(() => chartCannotDraw(layout, props.uptoRound, graph), [layout, props.uptoRound, graph]);
   const [own, setOwn] = useState(false);
   const anyway = props.drawAnyway ?? own;
   const setAnyway = (v: boolean) => { if (props.drawAnyway === undefined) setOwn(v); props.onDrawAnywayChange?.(v); };
   const label = round === undefined ? '' : layout.rounds[round]?.label ?? `round ${round + 1}`;
+  const reason = round === undefined ? 'tangled' : cannotDrawReason(getChartVerdict(layout, graph), round);
   if (round !== undefined && !anyway) {
-    return <ChartCannotDrawNotice roundLabel={label} onShow={() => setAnyway(true)} className={props.className} style={props.style} />;
+    return <ChartCannotDrawNotice reason={reason} roundLabel={label} onShow={() => setAnyway(true)} className={props.className} style={props.style} />;
   }
   const chart = props.pattern.graph.pieces?.length ? <ProjectChartHost {...props} /> : <ChartViewInner {...props} />;
   if (round === undefined) return chart;
   return (
     <>
       <p className="ch-anyway small" role="note">
-        Drawing shown anyway: from {label} on, stitches are not in their real places.{' '}
+        Drawing shown anyway: {reason === 'crowded' ? `in ${label}, symbols lie on top of each other` : `from ${label} on, stitches are not in their real places`}.{' '}
         <button type="button" className="ch-linkbtn tap-text" onClick={() => setAnyway(false)}>Hide the drawing</button>
       </p>
       {chart}
@@ -236,16 +257,28 @@ function FaithfulGate(props: ChartViewProps) {
 }
 
 /** The notice shown in place of a drawing the chart cannot make faithfully (issue C-vine-leaf). */
-export function ChartCannotDrawNotice({ roundLabel, onShow, className, style }: {
-  roundLabel: string; onShow: () => void; className?: string; style?: React.CSSProperties;
+export function ChartCannotDrawNotice({ roundLabel, reason = 'tangled', onShow, className, style }: {
+  roundLabel: string; reason?: CannotDrawReason; onShow: () => void; className?: string; style?: React.CSSProperties;
 }) {
   return (
     <div className={`ch-view ch-toobig ch-cannot${className ? ` ${className}` : ''}`} style={style} role="note" aria-label="Chart not drawn">
-      <p>
-        <strong>This piece can&apos;t be charted yet.</strong> The chart lays pieces out on circles, in rows and in a few
-        set shapes. This one is built another way, and from {roundLabel} on its stitches would be drawn in the wrong
-        places, with their stems crossing each other.
-      </p>
+      {reason === 'crowded' ? (
+        <p>
+          <strong>This piece can&apos;t be charted legibly.</strong> Its parts lie so close together that in {roundLabel} many
+          symbols would be drawn on top of each other, and you could not tell which stitch goes where.
+        </p>
+      ) : reason === 'wrong' ? (
+        <p>
+          <strong>This piece can&apos;t be charted yet.</strong> In {roundLabel} some stitches would be missing from the
+          drawing or drawn in the wrong places.
+        </p>
+      ) : (
+        <p>
+          <strong>This piece can&apos;t be charted yet.</strong> The chart lays pieces out on circles, in rows and in a few
+          set shapes. This one is built another way, and from {roundLabel} on its stitches would be drawn in the wrong
+          places, with their stems crossing each other.
+        </p>
+      )}
       <p>
         The written pattern and its stitch counts are not affected: the pattern text, the Counter and the 3D view still work.
       </p>
@@ -370,6 +403,9 @@ function ChartViewInner(props: ChartViewProps) {
   const want = fitPx > 0 ? MIN_PX_PER_UNIT / (fitPx * zoomQ) : 1;
   // level of detail: a crowded chart shown small draws plain stems and chain strokes (lodGlyph)
   const lod = !W8 && fitPx > 0 && fitPx * zoomQ < LOD_PX && layout.nodes.length >= LOD_NODES;
+  // (too small to read when the whole chart is shown: a strip above the chart says so — kept while
+  // zoomed in, so the chart does not jump — and never lies over the stitches)
+  const hintStrip = showLabels && fitPx > 0 && !labelsLegible(fitPx);
   const labelsShown = showLabels && labelsLegible(fitPx * zoomQ);
   const markK = lod ? 1 : Math.round(Math.max(1, Math.min(room, want)) * 10) / 10;
   // lines thicken a little more than the marks grow (thicker strokes do not collide)
@@ -633,7 +669,7 @@ function ChartViewInner(props: ChartViewProps) {
   return (
     <div
       ref={rootRef}
-      className={`ch-view${zoomed ? ' is-zoomed' : ''}${W8 ? ' is-arm' : ''}${className ? ` ${className}` : ''}`}
+      className={`ch-view${zoomed ? ' is-zoomed' : ''}${W8 ? ' is-arm' : ''}${hintStrip ? ' has-hint' : ''}${className ? ` ${className}` : ''}`}
       style={{ ...style, ['--ch-ar' as string]: `${vbW} / ${vbH}`, ['--ch-sw' as string]: String(Math.round(0.065 * strokeK * 1000) / 1000) }}
       data-view={mode}
       tabIndex={0}
@@ -749,6 +785,7 @@ function ChartViewInner(props: ChartViewProps) {
           )}
         </g>
       </svg>
+      {hintStrip && <p className="ch-labelhint" data-labels-hidden={labelsShown ? undefined : true} aria-hidden={labelsShown || undefined}>Zoom in for round numbers · tap a stitch for its round</p>}
       {tip && (
         <div
           className="ch-tip"
@@ -781,7 +818,6 @@ function ChartViewInner(props: ChartViewProps) {
         </div>
       )}
       {W8 && !showBar && <p className="ch-viewnote">{wedgeNote(W8)}</p>}
-      {showLabels && !labelsShown && <p className="ch-labelhint" data-labels-hidden>Round numbers appear when you zoom in · tap a stitch for its round</p>}
       {zoomed && (
         <button type="button" className="ch-reset" onClick={() => { reset(); setTip(null); }} aria-label={W8 ? (W8.kind === 'corner' ? 'Fit the corner' : 'Fit the arm') : 'Fit the whole chart'}>
           {W8 ? (W8.kind === 'arm' ? 'Fit arm' : W8.kind === 'corner' ? 'Fit corner' : 'Fit repeat') : 'Fit all'}

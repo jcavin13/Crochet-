@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { compilePattern } from '@/core/notation';
-import { ChartView, chartCannotDraw, getChartLayout } from './ChartView';
+import { ChartView, chartCannotDraw, chartFaultNote, getChartLayout } from './ChartView';
 import { paramsFor } from '@/core/params';
 import { layoutChart } from '@/core/chart';
 
@@ -72,5 +72,51 @@ describe('chart notice for a piece the chart cannot draw', () => {
     expect(html).toContain('<svg');
     expect(html).not.toContain('Chart not drawn');
     expect(html).not.toContain('Drawing shown anyway');
+  });
+
+  it('a piece whose rounds lie across each other: the notice says it cannot be charted legibly, and where', () => {
+    for (const [f, round] of [['white-mat-leaves-8', 7], ['kerzman-leaf-rosette-8', 9]] as const) {
+      const p = load(`data/presets/doily/after-vintage-${f}.cro`);
+      const L = getChartLayout(p, paramsFor(p));
+      expect(chartCannotDraw(L, undefined, p.graph)).toBe(round);
+      const html = renderToStaticMarkup(<ChartView pattern={p} />);
+      expect(html).not.toContain('<svg');
+      expect(html).toContain('can&#x27;t be charted legibly');
+      expect(html).toContain(L.rounds[round].label);
+      expect(html).toContain('drawn on top of each other');
+      expect(html).toContain('stitch counts are not affected');
+      // the rounds before it are drawn, and so is all of it when asked for
+      expect(renderToStaticMarkup(<ChartView pattern={p} uptoRound={round - 1} />)).toContain('<svg');
+      const anyway = renderToStaticMarkup(<ChartView pattern={p} drawAnyway />);
+      expect(anyway).toContain('<svg');
+      expect(anyway).toContain('symbols lie on top of each other');
+      expect(chartFaultNote(L, p.graph, round - 1)).toBe('');
+    }
+  });
+
+  it('a layout that does not match the pattern is not shown as its chart', () => {
+    const L = structuredClone(getChartLayout(CIRCLE, paramsFor(CIRCLE)));
+    const R = L.rounds[1];
+    const legs = L.nodes.slice(R.first, R.last + 1).map((n) => n.legs);
+    for (let i = 0; i < legs.length; i++) L.nodes[R.first + i].legs = legs[(i + 3) % legs.length].length ? legs[(i + 3) % legs.length] : L.nodes[R.first + i].legs;
+    const html = renderToStaticMarkup(<ChartView pattern={CIRCLE} layout={L} />);
+    expect(html).not.toContain('<svg');
+    expect(html).toContain('drawn in the wrong places');
+  });
+
+  it('a few stitches drawn on their neighbours: the chart is shown, and a line says where', () => {
+    const p = load('data/presets/edging/frame-crab.cro'), L = getChartLayout(p, paramsFor(p));
+    expect(renderToStaticMarkup(<ChartView pattern={p} />)).toContain('<svg');
+    expect(chartFaultNote(L, p.graph)).toMatch(/^2 stitches are drawn on top of a neighbour \(.+\)\. Go by the written pattern there\.$/);
+    expect(chartFaultNote(getChartLayout(CIRCLE, paramsFor(CIRCLE)), CIRCLE.graph)).toBe('');
+  });
+});
+
+describe('the zoom hint', () => {
+  it('has a strip of its own above the drawing: it is never laid over the stitches (C10)', () => {
+    const css = readFileSync(ROOT + 'app/src/features/chart/chart.css', 'utf8');
+    const rules = [...css.matchAll(/([^{}]*\.ch-labelhint[^{}]*)\{([^}]*)\}/g)].map((m) => m[2]).join(';');
+    expect(rules).not.toMatch(/position:\s*(absolute|fixed|sticky)|margin[^;]*-\d/);
+    expect(css).toMatch(/\.ch-view\.has-hint \{[^}]*flex-direction: column/);
   });
 });
