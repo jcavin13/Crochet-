@@ -96,7 +96,7 @@ if (process.argv.includes('--live')) {
   const W = paramSetById('worsted-4_5.0mm') ?? P;
   const T = paramSetById('thread-10_1.5mm') ?? P;
   const line = (name: string, s: number, spec: unknown, text: string) => console.log(`${name.padEnd(22)} ${String(s).padStart(3)}  ${h(JSON.stringify(spec))} ${h(text)}`);
-  const ui = { symmetry: PRESETS[0].spec.symmetry, rounds: [7, 10] as [number, number], lacy: 0.6, heights: ['sc', 'hdc', 'dc', 'tr'] as never, target: { shape: 'flat' as const }, terms: 'US' as const, params: T, version: 8 as const };
+  const ui = { symmetry: PRESETS[0].spec.symmetry, rounds: [7, 10] as [number, number], lacy: 0.6, heights: ['sc', 'hdc', 'dc', 'tr'] as never, target: { shape: 'flat' as const }, terms: 'US' as const, params: T, version: 9 as const };
   const first = MANDALA_PRESETS.find((p) => p.id === 'ripple-rings') ?? MANDALA_PRESETS[0];
   const FP = paramSetById(first.paramsId) ?? W;
   const mui = { symmetry: first.spec.symmetry, sizeCm: first.sizeCm || 30, params: FP, target: { shape: 'flat' as const }, terms: 'US' as const, colorPlan: first.spec.colorPlan, version: 6 as const };

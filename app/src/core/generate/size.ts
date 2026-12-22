@@ -81,3 +81,45 @@ export function cutToSize(base: Omit<DoilySpec, 'rounds'>, blocks: RoundSpec[][]
   const [best, ...others] = exact;
   return { rounds: best.rounds, cut: best.cut, r: best.r, others };
 }
+
+/**
+ * A draft cut so that the finished design has the number of rounds asked for (doily version 9): the
+ * rounds the planner adds (a straightening or opening round) and every round of a multi-round layer
+ * are counted, as the maker counts them. The draft is planned once; every layer boundary is a possible
+ * cut, a block end preferred; `afters` are the endings to try, the first preferred (tail and edge,
+ * then the edge alone). The likeliest cuts are planned to the end and counted; the one nearest `want`
+ * inside `range` wins, else the nearest to the range.
+ */
+export function cutToRounds(base: Omit<DoilySpec, 'rounds'>, blocks: RoundSpec[][], afters: RoundSpec[][], want: number, range: [number, number], params: ParamSet): { rounds: RoundSpec[]; n: number } {
+  const draft: RoundSpec[] = [];
+  const blockEnds = new Set<number>();
+  let plan: Plan | undefined;
+  for (let b = 0; b < blocks.length;) {
+    const before = draft.length;
+    let added = 0;
+    for (; b < blocks.length && added < 3; b++, added++) { draft.push(...blocks[b]); blockEnds.add(draft.length); }
+    const spec: DoilySpec = { ...base, rounds: [...draft] };
+    plan = plan && before > 0 ? planDoily(spec, params, { backtrack: false, prefix: { plan, layers: before } }) : planDoily(spec, params, { backtrack: false });
+    if (plan.planned.length >= range[1]) break;
+  }
+  const p = plan!;
+  const [lo, hi] = range;
+  const outside = (n: number) => (n < lo ? lo - n : n > hi ? n - hi : 0);
+  const score = (n: number, cut: number, a: number) => 100 * outside(n) + Math.abs(n - want) + (blockEnds.has(cut) ? 0 : 0.6) + 0.6 * a;
+  const guesses: { cut: number; a: number; s: number }[] = [];
+  for (let cut = 1; cut <= draft.length; cut++) {
+    const body = lastOfLayers(p, cut) + 1;
+    afters.forEach((after, a) => guesses.push({ cut, a, s: score(body + after.length, cut, a) }));
+  }
+  guesses.sort((x, y) => x.s - y.s || x.cut - y.cut || x.a - y.a);
+  let best: { rounds: RoundSpec[]; n: number; s: number } | null = null;
+  for (const g of guesses.slice(0, 8)) {
+    // (a finished cut can only be as good as its score says at best)
+    if (best && best.s <= g.s) break;
+    const rounds = [...draft.slice(0, g.cut), ...afters[g.a]];
+    const n = planDoily({ ...base, rounds }, params, { backtrack: false, prefix: { plan: p, layers: g.cut } }).planned.length;
+    const s = score(n, g.cut, g.a);
+    if (!best || s < best.s) best = { rounds, n, s };
+  }
+  return { rounds: best!.rounds, n: best!.n };
+}

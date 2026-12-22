@@ -1,7 +1,7 @@
 /**
  * "Surprise me" for doilies: a seeded composition by the zone grammar (mandala/grammar.ts) — vintage
  * growth (the count held, one late re-cut onto a solid band before a fine net) about two times in
- * three, else the zone grammar's ×2 / ×1.5 doubling — on engine 8, cut to the size asked
+ * three, else the zone grammar's ×2 / ×1.5 doubling — on engine 9, cut to the size or the rounds asked
  * (size.ts) and judged by the displayed flatness rule (v0.4.4) on the compiled pattern.
  *
  * Deterministic: the same seed and constraints give the same spec within one version of the app
@@ -10,10 +10,11 @@
  * stays, as the "what comes next" weights the layer suggestions read (suggest.ts).
  */
 import { paramSetById, paramsFile, type ParamSet } from '../params';
-import { generateDoily, handOffResult, planDoily, plansMade, realMissesOf } from './generate';
+import { drawStarted, generateDoily, handOffResult, planDoily, plansMade, realMissesOf } from './generate';
 import type { DoilySpec, GenerateResult, Height, MotifId, RoundSpec, ShapeTarget } from './types';
 import { composeVintage, composeZones, type Growth } from './mandala/grammar';
-import { cutToSize } from './size';
+import { cutToRounds, cutToSize } from './size';
+import { onlyHeights } from './heights';
 
 /** mulberry32: small, fast, good enough for design sampling. */
 export function prng(seed: number): () => number {
@@ -30,20 +31,21 @@ export function prng(seed: number): () => number {
 export interface RandomConstraints {
   /** Fixed symmetry, or a [min, max] range to sample from (default [4, 16]). */
   symmetry?: number | [number, number];
-  /** Layers [min, max] when no size is asked (default [6, 10]). */
+  /** Finished rounds [min, max], counted as the pattern numbers them, when no size is asked (default [12, 18]). */
   rounds?: [number, number];
-  /** 0 solid … 1 lacy (default 0.6). */
+  /** 0 solid … 1 lacy (default 0.6): the share of dense and of open rounds drawn, and the chain lengths among equals. */
   lacy?: number;
+  /** The stitch heights the design may use; fewer than all four is a limit on every round (heights.ts). */
   heights?: Height[];
   target?: ShapeTarget;
   terms?: 'US' | 'UK';
   /** Parameter set used to check flatness and the size (default: the default set). */
   params?: ParamSet;
   /**
-   * Sampler version: 8 (issues G10: version 7's draws on engine 8) is the only one left. Kept in the
-   * constraints so a caller can say which draw it means; it changes nothing.
+   * Sampler version: 9 (2026-12-22) is the only one left. Kept in the constraints so a caller can say
+   * which draw it means; it changes nothing.
    */
-  version?: 8;
+  version?: 9;
   /**
    * The finished diameter wanted, cm. The design is cut where its planned radius, with the tail and
    * edge, lands closest to it (size.ts). Absent: the layer count decides.
@@ -107,14 +109,20 @@ export const V5_ORDERS = [4, 5, 6, 7, 8, 8, 10, 11, 12, 15] as const;
 const DEFAULT_PARAMS = paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
 
 /**
- * A plausible random design for `seed` under the constraints (version 8). `raw: true` returns the
+ * A plausible random design for `seed` under the constraints (version 9). `raw: true` returns the
  * first draw unjudged (used by the tests to measure the planner on its own).
  */
 export function randomSpec(seed: number, constraints: RandomConstraints = {}, opts: { raw?: boolean } = {}): DoilySpec {
-  return randomSpecV8(seed, constraints, opts);
+  return randomSpecV9(seed, constraints, opts);
 }
 
 /**
+ * Version 9 (2026-12-22): the settings mean what they say. The rounds asked for are the finished
+ * pattern's (size.ts `cutToRounds`; before, layers, to which the planner added rounds); the texture
+ * decides how many dense and open zones are drawn (grammar.ts `lacy`; before, only ties between chain
+ * lengths); the stitch heights bind every round (engine 9). What a draw cannot meet is said in the
+ * design's notes. The draws, the size cut and the judge are otherwise version 8's.
+ *
  * Version 8 (issues G10, 2026-12-11): version 7's draws and judge on engine 8, whose rays, loop
  * anchors, wedges and parallel petals can also sit on mirror axes that fall between two stitches (the
  * commonest place a v7 doily with a size lost its mirror). Version 7 (generators v7,
@@ -127,33 +135,50 @@ export function randomSpec(seed: number, constraints: RandomConstraints = {}, op
  *   size (within 10 %), then by whether it kept the mirror it asked for, then by how close it lands.
  *   A draw that keeps its mirror, lies flat and fits ends the search.
  */
-function randomSpecV8(seed: number, c: RandomConstraints, opts: { raw?: boolean }): DoilySpec {
+function randomSpecV9(seed: number, c: RandomConstraints, opts: { raw?: boolean }): DoilySpec {
   const rnd = prng((seed * 2654435761 + 71) >>> 0);
   const params = c.params ?? DEFAULT_PARAMS;
   const target = c.sizeCm && c.sizeCm > 0 ? c.sizeCm : undefined;
   const mirror = c.mirror ?? rnd() < 0.75;
   const start = plansMade();
   const draw = (): DoilySpec => {
-    const spec = { ...sampleV7(rnd, { ...c, mirror }, params, target), engine: 8 as const };
+    const spec = { ...sampleV9(rnd, { ...c, mirror }, params, target), engine: 9 as const };
     spec.seed = seed;
     return spec;
   };
   if (opts.raw) return draw();
+  // the rounds asked for, when no size decides them
+  const range: [number, number] = target ? [0, Infinity] : roundsRange(c.rounds);
+  const outside = (n: number) => (n < range[0] ? range[0] - n : n > range[1] ? n - range[1] : 0);
   const judged = new Map<DoilySpec, { r: GenerateResult; plans: number }>();
   const won = judgeDraws(draw, (spec) => {
     const p0 = plansMade();
     const r = generateDoily(spec, params);
     judged.set(spec, { r, plans: plansMade() - p0 });
-    return { bad: badOf(r), cm: r.stats.diameterMm / 10, text: r.text, spec };
+    return { bad: badOf(r), cm: r.stats.diameterMm / 10, text: r.text, spec, off: outside(r.rounds.length) };
   }, { target, mirror, start, fitPlans: FIT_PLANS, symmetry: (s) => s.symmetry, quick: (s) => realMissesOf(s, params, planDoily(s, params, { backtrack: false })).length });
   // the page generates the design it is handed next: it gets the judge's result (issues G8)
   const j = judged.get(won);
+  const n = j?.r.rounds.length ?? 0;
+  if (j && outside(n)) {
+    // no draw met the rounds asked for: the design says so (the notes change a header line only, and
+    // the plan is kept, so writing it again costs next to nothing)
+    return { ...won, notes: `${range[0] === range[1] ? range[0] : `${range[0]} to ${range[1]}`} rounds were asked for; this one takes ${n}.` };
+  }
   if (j) handOffResult(won, params, j.r, j.plans);
   return won;
 }
 
-/** A judged draw (version 8 doily, version 5 mandala). */
-export interface Judged<S> { spec: S; bad: number; cm: number; text: string }
+/** Rounds range (finished rounds), put in order and kept where the grammar can reach. */
+export const ROUNDS_MIN = 3, ROUNDS_MAX = 30;
+export function roundsRange(r: [number, number] | undefined): [number, number] {
+  const [a, b] = r ?? [12, 18];
+  const at = (x: number) => Math.min(ROUNDS_MAX, Math.max(ROUNDS_MIN, Math.round(x)));
+  return [at(Math.min(a, b)), at(Math.max(a, b))];
+}
+
+/** A judged draw. `off`: rounds more or fewer than asked for (when no size is asked). */
+export interface Judged<S> { spec: S; bad: number; cm: number; text: string; off?: number }
 /** Rounds off their aim (as the generator reports them), 10 for a pattern with diagnostics, 5 for a lower order than drawn. */
 export function badOf(r: { rounds: { class: string; aim: string }[]; diagnostics: unknown[] }): number {
   return r.rounds.filter((x) => x.class !== (x.aim === 'cup' ? 'cup' : x.aim) && x.class !== 'n/a').length + (r.diagnostics.length ? 10 : 0);
@@ -164,15 +189,15 @@ export function badOf(r: { rounds: { class: string; aim: string }[]; diagnostics
  * rounds as the real check reads it is set aside), each judged; the best by (unflat rounds, outside
  * ±10 % of the size, lost its mirror, distance to the size) is kept. Stops at a draw that is flat, fits
  * and keeps its mirror; at one that is flat and fits once the sample has cost SAMPLE_PLANS plans; or
- * when RESCUE_PLANS are spent (`fitPlans`, when given: while the best draw is flat but misses the size,
- * drawing goes on until that many). When no judged draw is flat, the set-aside ones are judged too.
+ * when RESCUE_PLANS are spent (`fitPlans`, when given: while the best draw is flat but misses the size or the
+ * rounds, drawing goes on until that many). When no judged draw is flat, the set-aside ones are judged too.
  */
 export function judgeDraws<S>(draw: () => S, judge: (s: S) => Judged<S>, o: { target?: number; mirror: boolean; start: number; symmetry: (s: S) => number; quick?: (s: S) => number; draws?: number; fitPlans?: number }): S {
   const key = (j: Judged<S>) => {
     const order = /^[CD](\d+)/.exec(j.text.match(/^symmetry: (.*)$/m)?.[1] ?? '')?.[1];
     const lower = order !== undefined && Number(order) % o.symmetry(j.spec) !== 0 ? 5 : 0;
     const lost = o.mirror && /^symmetry: C/m.test(j.text) ? 1 : 0;
-    const miss = o.target ? Math.abs(j.cm - o.target) / o.target : 0;
+    const miss = o.target ? Math.abs(j.cm - o.target) / o.target : j.off ?? 0;
     return [j.bad + lower, miss > 0.1 ? 1 : 0, lost, miss];
   };
   const less = (a: number[], b: number[]) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
@@ -188,6 +213,7 @@ export function judgeDraws<S>(draw: () => S, judge: (s: S) => Judged<S>, o: { ta
       // a flat draw outside ±10 % of the size: drawing goes on to FIT_PLANS (doily version 8), else to RESCUE_PLANS
       if (spent() >= (o.fitPlans && b.k[0] === 0 && b.k[1] === 1 ? o.fitPlans : RESCUE_PLANS)) break;
     }
+    drawStarted();
     const s = draw();
     // a draw whose quick plan misses more than HOPELESS rounds is set aside (the search mends one or two)
     const q = o.quick ? o.quick(s) : 0;
@@ -205,10 +231,11 @@ export function judgeDraws<S>(draw: () => S, judge: (s: S) => Judged<S>, o: { ta
 }
 
 /**
- * Version 7's draw (version 8 draws the same, on engine 8): vintage growth about two times in three, else the zone grammar's doubling; the
- * round-catalogue figures in the feature tier; cut to the size asked or, with none, at the layer count.
+ * Version 7's draw (version 9 cuts it to finished rounds and weighs the zones by the texture):
+ * vintage growth about two times in three, else the zone grammar's doubling; the round-catalogue
+ * figures in the feature tier; cut to the size asked or, with none, to the rounds.
  */
-function sampleV7(rnd: () => number, c: RandomConstraints, params: ParamSet, target?: number): DoilySpec {
+function sampleV9(rnd: () => number, c: RandomConstraints, params: ParamSet, target?: number): DoilySpec {
   const lacy = c.lacy ?? 0.6;
   let n: number;
   if (typeof c.symmetry === 'number') n = c.symmetry;
@@ -219,28 +246,30 @@ function sampleV7(rnd: () => number, c: RandomConstraints, params: ParamSet, tar
   }
   const mirror = c.mirror ?? true;
   const growth: Growth = c.growth ?? (rnd() < 0.65 ? 'vintage' : 'double');
-  const [rLo, rHi] = c.rounds ?? [6, 10];
-  const want = int(rnd, Math.max(4, rLo), Math.max(rLo, rHi)) + 2;
+  const range = roundsRange(c.rounds);
+  const want = int(rnd, range[0], range[1]);
   const vintage = growth === 'vintage';
   const heightsAll = c.heights?.length ? c.heights : (['sc', 'hdc', 'dc', 'tr'] as Height[]);
   const vh = heightsAll.filter((h) => h !== 'tr');
-  const heights = vintage ? (vh.length ? vh : (['sc', 'dc'] as Height[])) : heightsAll;
-  const cycles = target ? 10 : 6;
+  // fewer than all four heights is a limit on the whole design; vintage growth on its own only prefers
+  // no tr where a layer leaves it open
+  const only = onlyHeights(heightsAll);
+  const heights = only ?? (vintage ? (vh.length ? vh : (['sc', 'dc'] as Height[])) : heightsAll);
+  const cycles = 10;
+  const zone = { n, mirror, mode: 'doily' as const, accent: false, cycles, lacy, ...(only ? { only } : {}) };
   const z = vintage
-    ? composeVintage(rnd, { n, mirror, mode: 'doily', accent: false, catalogue3: true, cycles })
-    : { ...composeZones(rnd, { n, mirror, mode: 'doily', accent: false, cycles }), tail: [] as RoundSpec[] };
+    ? composeVintage(rnd, { ...zone, catalogue3: true })
+    : { ...composeZones(rnd, zone), tail: [] as RoundSpec[] };
   const base: Omit<DoilySpec, 'rounds'> = {
     symmetry: n, seed: undefined, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
-    style: { lacy, heights }, mirror, engine: 8,
+    style: { lacy, heights, ...(only ? { only } : {}) }, mirror, engine: 9,
   };
   if (target) {
     const sized = cutToSize(base, z.blocks, [...z.tail, ...z.edge], (target * 10) / 2, params);
     return { ...base, rounds: sized.rounds };
   }
-  const rounds: RoundSpec[] = [];
-  for (const b of z.blocks) { if (rounds.length + z.tail.length + z.edge.length >= want) break; rounds.push(...b); }
-  rounds.push(...z.tail, ...z.edge);
-  return { ...base, rounds };
+  const afters = z.tail.length ? [[...z.tail, ...z.edge], z.edge] : [z.edge];
+  return { ...base, rounds: cutToRounds(base, z.blocks, afters, want, range, params).rounds };
 }
 
 /** Rounds a draw's quick plan may miss (as the real check reads them) before it is set aside. */
