@@ -2,7 +2,7 @@
 import { mix, type ColorInputs, type Palette, type RGB } from './topology';
 
 /** The yarn of a pattern that names no colours. */
-export const plainYarn = (p: Pick<Palette, 'dark'>): RGB => (p.dark ? [0.87, 0.80, 0.70] : [0.44, 0.60, 0.62]);
+export const plainYarn = (p: Pick<Palette, 'dark'>): RGB => (p.dark ? [0.87, 0.80, 0.70] : [0.55, 0.69, 0.78]);
 
 const LINEAR = Uint8Array.from({ length: 256 }, (_, v) => { const c = v / 255; return Math.round(255 * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); });
 const byte = (v: number) => LINEAR[Math.max(0, Math.min(255, Math.round(v * 255)))];

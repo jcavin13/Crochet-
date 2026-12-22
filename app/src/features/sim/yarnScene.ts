@@ -4,23 +4,26 @@
 // size on the screen can show, and the full paths are only built for groups seen close enough.
 import * as THREE from 'three';
 import type { Network } from '@/core/sim';
+import { categoryKey } from '@/core/yarn';
 import { buildYarnModel, placeFrames, type YarnFrames, type YarnModel } from './yarnFrames';
 import { drawRings, finishStrands, groupNodes, Neighbours, StitchPen, Strands, STRIDE, type Tubes } from './yarnPaths';
-import { strandDepthMaterial, strandMaterial } from './yarnMaterial';
+import { fuzzMaterial, strandDepthMaterial, strandMaterial } from './yarnMaterial';
 
 /** Tube detail: sides round, rings along a segment. */
 const TUBES = [
   { sides: 4, rings: 1 },   // far: simple paths
   { sides: 5, rings: 1 },
   { sides: 7, rings: 2 },
-  { sides: 11, rings: 5 },  // close-up: the plies show in the outline
+  { sides: 14, rings: 4 },  // close-up: the plies show in the outline
 ] as const;
 /** Strand radius on the screen (device pixels) from which each detail is used. */
-export const DETAIL_PX = [0, 1.15, 2.6, 6.5];
-/** Most triangles drawn at once; above it the details step down. */
-export const TRIANGLE_BUDGET = 1_600_000;
+export const DETAIL_PX = [0, 1.15, 2.8, 7];
+/** Most triangles drawn at once; above it the details step down. Fewer on a phone or tablet. */
+export const TRIANGLE_BUDGET = 1_500_000, TOUCH_BUDGET = 900_000;
 
-const triangles = (level: number, segments: number) => segments * TUBES[level].sides * TUBES[level].rings * 2;
+const one = (level: number) => TUBES[level].sides * TUBES[level].rings * 2;
+/** Triangles for this many segments (close up, the loose fibres are a second, coarser tube). */
+const triangles = (level: number, segments: number) => segments * (one(level) + (level === 3 ? one(2) : 0));
 
 /**
  * Detail level per group, from its strand size on screen: the sizes ask, the budget limits.
@@ -112,7 +115,7 @@ class Points {
   dispose() { for (const g of this.geo.values()) g.dispose(); this.geo.clear(); }
 }
 
-interface Group { nodes: number[]; sphere: THREE.Sphere; mesh: THREE.Mesh; simple: Points; full?: Points; level: number }
+interface Group { nodes: number[]; box: THREE.Box3; sphere: THREE.Sphere; mesh: THREE.Mesh; fuzz: THREE.Mesh; simple: Points; full?: Points; level: number }
 
 /** Average points per stitch of the full drawing, before a group has been built (for the budget). */
 const GUESS = 27;
@@ -127,6 +130,7 @@ export class YarnScene {
   private mat = strandMaterial(false);
   private nearMat = strandMaterial(true);
   private depth = strandDepthMaterial();
+  private fuzzMat: THREE.Material;
   private groups: Group[] = [];
   private frames: YarnFrames | null = null;
   private near: Neighbours | null = null;
@@ -134,7 +138,8 @@ export class YarnScene {
   private live = false;
   stats: YarnStats = { stitches: 0, groups: 0, buildMs: 0, bytes: 0, triangles: 0 };
 
-  constructor(net: Network) {
+  constructor(net: Network, private budget = TRIANGLE_BUDGET) {
+    this.fuzzMat = fuzzMaterial(/^thread|^lace/.test(categoryKey(net.params.yarn_weight)) ? 0.35 : 1);
     this.model = buildYarnModel(net);
     this.rgb = new Uint8Array(3 * this.model.n).fill(160);
   }
@@ -168,18 +173,22 @@ export class YarnScene {
     built.forEach((t, k) => {
       let g = this.groups[k];
       const sphere = g?.sphere ?? new THREE.Sphere();
-      bounds(t, sphere, this.box, 3 * r);
+      const box = g?.box ?? new THREE.Box3();
+      bounds(t, box, sphere, 3 * r);
+      this.box.union(box);
       if (!g) {
         const mesh = new THREE.Mesh(undefined, this.mat);
         mesh.customDepthMaterial = this.depth;
         mesh.castShadow = mesh.receiveShadow = true;
-        g = { nodes: sets[k], sphere, mesh, simple: new Points(this.bases, sphere), level: 0 };
-        this.groups.push(g); this.group.add(mesh);
+        const fuzz = new THREE.Mesh(undefined, this.fuzzMat);
+        fuzz.visible = false;
+        g = { nodes: sets[k], box, sphere, mesh, fuzz, simple: new Points(this.bases, sphere), level: 0 };
+        this.groups.push(g); this.group.add(mesh, fuzz);
       }
       g.nodes = sets[k];
       g.simple.set(t, this.near ? this.near.shade(t, r) : null, live);
       g.simple.paint(this.rgb);
-      g.mesh.geometry = g.simple.geometry(0); g.mesh.material = this.mat; g.level = 0;
+      g.mesh.geometry = g.simple.geometry(0); g.mesh.material = this.mat; g.level = 0; g.fuzz.visible = false;
     });
     this.stats.buildMs = performance.now() - t0;
     this.count();
@@ -194,11 +203,11 @@ export class YarnScene {
   /** Choose each group's detail for this camera. Returns true when more is still to be built. */
   update(camera: THREE.PerspectiveCamera, height: number): boolean {
     if (this.live || !this.frames) return false;
-    const scale = height / (2 * Math.tan((camera.fov * Math.PI) / 360)), v = new THREE.Vector3();
+    const scale = height / (2 * Math.tan((camera.fov * Math.PI) / 360));
     const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const px = this.groups.map((g) => (view.intersectsSphere(g.sphere)
-      ? (this.model.r * scale) / Math.max(camera.near, v.copy(g.sphere.center).sub(camera.position).length() - g.sphere.radius) : 0));
-    const want = chooseDetail(px, this.groups.map((g) => g.simple.segments), (k) => this.groups[k].full?.segments ?? GUESS * this.groups[k].nodes.length);
+      ? (this.model.r * scale) / Math.max(camera.near, g.box.distanceToPoint(camera.position)) : 0));
+    const want = chooseDetail(px, this.groups.map((g) => g.simple.segments), (k) => this.groups[k].full?.segments ?? GUESS * this.groups[k].nodes.length, this.budget);
     let spent = 0, more = false;
     this.groups.forEach((g, k) => {
       let l = want[k];
@@ -210,6 +219,8 @@ export class YarnScene {
       g.level = l;
       g.mesh.geometry = (l === 0 ? g.simple : g.full!).geometry(l);
       g.mesh.material = l === 3 ? this.nearMat : this.mat;
+      g.fuzz.visible = l === 3;
+      if (l === 3) g.fuzz.geometry = g.full!.geometry(2);
     });
     if (spent > 0) this.stats.buildMs += spent;
     this.count();
@@ -233,18 +244,18 @@ export class YarnScene {
   }
 
   private clear() {
-    for (const g of this.groups) { g.simple.dispose(); g.full?.dispose(); this.group.remove(g.mesh); }
+    for (const g of this.groups) { g.simple.dispose(); g.full?.dispose(); this.group.remove(g.mesh, g.fuzz); }
     this.groups = [];
   }
 
-  dispose() { this.clear(); this.mat.dispose(); this.nearMat.dispose(); this.depth.dispose(); }
+  dispose() { this.clear(); this.mat.dispose(); this.nearMat.dispose(); this.depth.dispose(); this.fuzzMat.dispose(); }
 }
 
-function bounds(t: Tubes, sphere: THREE.Sphere, box: THREE.Box3, pad: number) {
-  const b = new THREE.Box3(), v = new THREE.Vector3();
-  for (let q = 0; q < t.points; q++) b.expandByPoint(v.set(t.data[STRIDE * q], t.data[STRIDE * q + 1], t.data[STRIDE * q + 2]));
-  if (b.isEmpty()) { sphere.set(v.set(0, 0, 0), 0); return; }
-  box.union(b);
-  b.getBoundingSphere(sphere);
+function bounds(t: Tubes, box: THREE.Box3, sphere: THREE.Sphere, pad: number) {
+  const v = new THREE.Vector3();
+  box.makeEmpty();
+  for (let q = 0; q < t.points; q++) box.expandByPoint(v.set(t.data[STRIDE * q], t.data[STRIDE * q + 1], t.data[STRIDE * q + 2]));
+  if (box.isEmpty()) { sphere.set(v.set(0, 0, 0), 0); return; }
+  box.getBoundingSphere(sphere);
   sphere.radius += pad;
 }

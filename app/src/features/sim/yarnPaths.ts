@@ -173,7 +173,7 @@ export class StitchPen {
     const f = (u: number) => Math.max(0, Math.min(1, u / Math.max(H, 1e-6)));
     const at = (c: number, u: number, n: number, rs = 1) => {
       const g = f(u), bow = Math.sin(Math.PI * g);
-      this.p(c + ct * g + cm * bow, u, n + nm * bow + post * 2.1 * r * Math.pow(1 - g, 0.8), rs);
+      this.p(c + ct * g + cm * bow, u, n + nm * bow + post * r * (0.5 + 1.8 * Math.pow(1 - g, 0.8)), rs);
     };
     // how far in front and behind the work it stands where it goes through
     const nf = (loop === 2 ? 0.15 : 2.0) * r, nb = (loop === 1 ? -0.1 : -1.65) * r;
@@ -200,11 +200,13 @@ export class StitchPen {
         at(0, u + 1.5 * r, -1.5 * r); at(-1.75 * r, u + 0.9 * r, 0); at(0, u, 1.75 * r); at(1.75 * r, u - 0.9 * r, 0); at(0, u - 1.5 * r, -1.5 * r);
         this.out.end(i);
       }
-      at(0, -r, 0.8 * nb); at(0.1 * r, 0.7 * H, -1.25 * r);
+      if (k === 0) { const a = 0.27 * this.f.model.width[i]; at(-a, 0.65 * H, -1.2 * r); at(0, -r, 0.8 * nb); at(a, 0.65 * H, -1.2 * r); } else { at(0, -r, 0.8 * nb); at(0.1 * r, 0.7 * H, -1.25 * r); }
       this.out.end(i);
       return;
     }
-    if (turns === 0) at(-0.3 * r, 0.62 * H, -1.3 * r);
+    // behind an sc the yarn comes in slanting from the stitch before and leaves slanting to the next
+    const aside = 0.27 * this.f.model.width[i];
+    if (turns === 0) at(-aside, 0.55 * H, -1.3 * r);
     for (let j = turns; j >= 1; j--) {
       const u = this.wrapAt(j, k, H);
       // slanting across the front from high on the side it came from to low on the other
@@ -227,7 +229,7 @@ export class StitchPen {
       at(1.0 * r, top, 0.4 * r); at(0.75 * r, 0.62 * H, front); at(0.8 * r + j1 * r, 0.3 * H, front);
     }
     through(-1);
-    at(0.15 * r, 0.5 * H, -1.2 * r);
+    at(k === 0 ? aside : 0.15 * r, 0.5 * H, -1.2 * r);
     at(-0.1 * r, top, -1.0 * r);
   }
 
@@ -277,26 +279,21 @@ export class StitchPen {
       case DRAW.clones: this.clones(i, full); return;
       default:
     }
-    if (full) this.lead(i);
+    if (full) { this.lead(i); if (k === DRAW.popcorn || (k === DRAW.cluster && m.count[i] >= 4)) out.end(i); }
     const wraps = m.wraps[i];
     if (k === DRAW.puff) { this.setBody(i, q0); this.puff(i, full); if (!full) out.end(i); finish(); return; }
     if (k === DRAW.roll) { this.setBody(i, q0); this.roll(i, full); if (!full) out.end(i); finish(); return; }
     if (k === DRAW.cluster || k === DRAW.popcorn) {
       const c = m.count[i], pop = k === DRAW.popcorn;
+      if (pop || c >= 4) { this.setBody(i, q0); this.dome(i, full, pop); if (pop && full) this.collar(i); finish(); return; }
       for (let j = 0; j < c; j++) {
         // legs of a cluster worked in several places keep their own; in one place they fan out
         this.setBody(i, q0 + (legs > 1 ? Math.min(legs - 1, Math.floor((j * legs) / c)) : 0));
-        const r = this.r, t = c > 1 ? (2 * j) / (c - 1) - 1 : 0, h = m.height[i];
-        const fat = c >= 4 || pop;
-        const amp = Math.min(0.75 * h, Math.max(this.spare(i), (pop ? 0.42 : fat ? 0.3 : 0.06) * h));
-        const rho = (pop ? 0.85 : fat ? 0.72 : 0.8) * c * r;
-        // a popcorn is folded to the front; a bobble or cluster fills out at the back of the work
-        const side = pop ? 1 : -1, a = t * 1.35;
-        const cm = fat ? Math.sin(a) * rho : t * 0.5 * rho, nm = side * (fat ? amp * (0.35 + 0.65 * Math.cos(a)) : amp);
-        this.leg(i, wraps || 1, full && (c <= 3 || j % 2 === 0 || !pop), t * Math.min(0.3 * m.width[i], 0.4 * c * r), cm, nm, 0, 1 + ((wraps || 1) > 1 ? 1 : 0));
+        const r = this.r, t = (2 * j) / (c - 1) - 1;
+        const amp = Math.min(0.5 * m.height[i], Math.max(this.spare(i), 0.06 * m.height[i]));
+        this.leg(i, Math.max(1, wraps), full, t * Math.min(0.25 * m.width[i], 0.4 * c * r), t * 0.4 * c * r, -amp);
         if (full) out.end(i);
       }
-      if (pop) this.collar(i);
       finish();
       return;
     }
@@ -309,6 +306,30 @@ export class StitchPen {
       this.leg(i, wraps, full, t * 0.75 * this.r * Math.min(3, own - 1), 0, bow, own > 1 && !wraps ? 0.8 * this.r : 0);
     }
     finish();
+  }
+
+  /**
+   * A bobble or popcorn: several tall stitches in one place with one top. Too long for the height
+   * they get, they swell out into a dome, their strands side by side over it like the ribs of a
+   * melon. A popcorn is folded to the front of the work, a bobble fills out at the back.
+   */
+  private dome(i: number, full: boolean, front: boolean) {
+    const m = this.f.model, r = this.r, H = this.H, h = m.height[i], side = front ? 1 : -1;
+    const ribs = (full ? 2 : 1) * m.count[i];
+    const wide = Math.max(0.72 * m.width[i], 0.42 * m.count[i] * r) + 0.3 * r, out = Math.min(0.55 * h, Math.max(this.spare(i), 0.36 * h)) + 0.8 * r;
+    const thick = Math.min(1.15, Math.max(0.62, (0.62 * Math.PI * (wide + out)) / (2 * ribs * r)));
+    const steps = full ? 6 : 4;
+    for (let j = 0; j < ribs; j++) {
+      const a = ((j + 0.5) / ribs - 0.5) * 2.9, sw = Math.sin(a), co = Math.cos(a), odd = full ? 0.06 * wobble(i, 7 + j) : 0;
+      for (let e = 0; e <= steps; e++) {
+        const t = (j % 2 ? steps - e : e) / steps, g = Math.pow(Math.sin(Math.PI * (0.06 + 0.88 * t)), 0.62) * (1 + odd);
+        // the ribs lean a little, as the wraps of the stitches do
+        this.p(sw * wide * g + (0.5 - t) * 0.9 * r * co, -0.6 * r + t * (H + 0.1 * r), side * (co * out * g + 0.25 * r), thick * (0.8 + 0.2 * g));
+      }
+      if (j % 2 || !full) this.out.end(i);
+    }
+    // the back of it, flat against the work
+    for (const s of [-1, 1]) { this.p(s * 0.5 * r, -1.6 * r, 0); this.p(s * r, 0.5 * H, -side * 0.5 * r); this.p(s * 0.5 * r, H - r, 0); this.out.end(i); }
   }
 
   /** The loop that closes a popcorn: once across its neck. */
@@ -459,12 +480,12 @@ export function drawRings(f: YarnFrames, out: Strands) {
     if (!(am > 1e-6)) continue;
     ax /= am; ay /= am; az /= am;
     const bx = y * az - z * ay, by = z * ax - x * az, bz = x * ay - y * ax;
-    const R = f.ringR[p], pad = m.ringPadded[p] === 1, turns = pad ? 1 : 1.12, S = pad ? 24 : 16;
+    const R = f.ringR[p], pad = m.ringPadded[p] > 0, turns = pad ? 1 : 1.12, S = pad ? 24 : 16;
     for (let j = 0; j <= S; j++) {
       const t = (2 * Math.PI * turns * j) / S, c = Math.cos(t) * R, s = Math.sin(t) * R, lift = pad ? 0 : (j / S - 0.5) * 0.8 * m.r;
-      out.put(pos[o] + ax * c + bx * s + x * lift, pos[o + 1] + ay * c + by * s + y * lift, pos[o + 2] + az * c + bz * s + z * lift, pad ? 1.5 * m.r : 0.9 * m.r);
+      out.put(pos[o] + ax * c + bx * s + x * lift, pos[o + 1] + ay * c + by * s + y * lift, pos[o + 2] + az * c + bz * s + z * lift, pad ? 1.45 * m.r : 0.9 * m.r);
     }
-    out.end(first, pad ? 1 : 0);
+    out.end(first, m.ringPadded[p]);
   }
   for (const v of m.over) {
     const P: number[] = [];

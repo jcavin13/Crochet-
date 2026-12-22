@@ -43,6 +43,7 @@ export interface YarnModel {
   tch: Uint8Array;
   /** per particle: 1 = a magic ring's centre */
   ring: Uint8Array;
+  /** … what is held in it: 0 only its own yarn, 1 a padding cord, 2 a hard ring */
   ringPadded: Uint8Array;
   nParticles: number;
   /** 1: worked between two stitches, one leg standing midway */
@@ -104,6 +105,7 @@ export function buildYarnModel(net: Network): YarnModel {
   for (const l of uses.values()) l.forEach((q, k) => { legSlot[q] = (k + 0.5) / l.length - 0.5; legShare[q] = Math.min(255, l.length); });
   const ring = new Uint8Array(P), ringPadded = new Uint8Array(P);
   for (const [p, s] of net.virtualSpace) { ring[p] = 1; if (g.spaces[s]?.padding) ringPadded[p] = 1; }
+  for (let i = 0; i < n; i++) { const k = g.nodes[i].over; if (k) for (const p of net.anchors[i]) if (ring[p]) ringPadded[p] = k === 'ring' ? 2 : 1; }
   // cords and rings held along the round
   const over: YarnModel['over'] = [];
   for (let i = 0; i < n; i++) {

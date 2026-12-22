@@ -68,25 +68,57 @@ export function strandMaterial(near: boolean): THREE.MeshLambertMaterial {
         // fade the detail out before it gets finer than the screen
         float fine = isYarn * (1.0 - smoothstep(0.45, 1.5, fwidth(ply)));
         float cs = cos(ply), h = abs(cs), sl = -sin(ply) * sign(cs) * smoothstep(0.0, 0.25, h);
-        float fib = yNoise(vec2(turn * 28.0 / 6.28318530718, vTw.y * 1.3), 28.0);
-        float fib2 = yNoise(vec2(turn * 56.0 / 6.28318530718 + 0.35 * vTw.y, vTw.y * 2.7), 56.0);
+        float fib = yNoise(vec2(turn * 34.0 / 6.28318530718, vTw.y * 0.8), 34.0);
+        float fib2 = yNoise(vec2(turn * 84.0 / 6.28318530718 + 0.6 * vTw.y, vTw.y * 1.7), 84.0);
         float hair = isYarn * (1.0 - smoothstep(0.5, 2.0, fwidth(turn) * 9.0));
-        normal = normalize(normal - fine * 0.62 * sl * (bt + ${TWIST} * tg) + hair * ((fib - 0.5) * 0.55 * bt + (fib2 - 0.5) * 0.3 * (bt + tg)));
-        diffuseColor.rgb *= mix(1.0, mix(0.6, 1.04, smoothstep(0.0, 0.55, h)), fine);
-        diffuseColor.rgb *= 1.0 + hair * ((fib - 0.5) * 0.2 + (fib2 - 0.5) * 0.16);
+        normal = normalize(normal - fine * 0.62 * sl * (bt + ${TWIST} * tg) + hair * ((fib - 0.5) * 0.7 * bt + (fib2 - 0.5) * 0.8 * bt));
+        diffuseColor.rgb *= mix(1.0, mix(0.52, 1.05, smoothstep(0.0, 0.55, h)), fine);
+        diffuseColor.rgb *= 1.0 + hair * ((fib - 0.5) * 0.24 + (fib2 - 0.5) * 0.3);
       `)
       .replace('#include <aomap_fragment>', /* glsl */`
         #include <aomap_fragment>
         float facing = dot(smoothN, vOcc), closed = length(vOcc);
-        float shade = (1.0 - 0.3 * closed) * (1.0 - 0.72 * smoothstep(0.0, 0.85, facing));
+        float shade = (1.0 - 0.38 * closed) * (1.0 - 0.75 * smoothstep(0.0, 0.85, facing));
         reflectedLight.indirectDiffuse *= shade;
-        reflectedLight.directDiffuse *= mix(1.0, shade, 0.55);
+        reflectedLight.directDiffuse *= mix(1.0, shade, 0.7);
         // light caught in the loose fibres round the edge of the strand
         float rim = pow(1.0 - clamp(dot(smoothN, normalize(vViewPosition)), 0.0, 1.0), 3.0);
         reflectedLight.indirectDiffuse += isYarn * rim * 0.3 * shade * (0.35 * vYarn.rgb + 0.65 * vYarn.rgb * vYarn.rgb + 0.05);
       `);
   };
   m.customProgramCacheKey = () => `strand${near ? '-near' : ''}`;
+  return m;
+}
+
+/**
+ * Loose fibres standing off the strand, drawn over it in close-up: a slightly thicker tube of which
+ * only stray hairs are kept, most of them round the outline. `amount` 0…1: little on smooth thread.
+ */
+export function fuzzMaterial(amount = 1): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false, opacity: amount });
+  m.toneMapped = false;
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uGrow = { value: 1.24 };
+    s.vertexShader = s.vertexShader
+      .replace('void main() {', `${STRAND_VERTEX}\nvoid main() {\n  strand();`)
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = sNrm;')
+      .replace('#include <begin_vertex>', 'vec3 transformed = sPos;\n  vTan = normalMatrix * sTan; vTw = sTw; vOcc = normalMatrix * sOcc; vYarn = aCol;');
+    s.fragmentShader = s.fragmentShader
+      .replace('void main() {', `${STRAND_FRAGMENT}\nvoid main() {`)
+      .replace('#include <normal_fragment_maps>', /* glsl */`
+        if (vYarn.a < 0.9) discard;
+        float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+        // stray hairs: thin level lines of a smooth noise, kept in patches
+        vec2 q = vec2((vTw.x + 0.5 * vTw.y) * 11.0 / 6.28318530718, vTw.y * 0.42);
+        float f1 = yNoise(q, 11.0) - 0.5, f2 = yNoise(q * vec2(2.0, 1.3) + vec2(3.0, 7.7), 22.0) - 0.5;
+        float hairs = max(1.0 - abs(f1) / max(0.012, 1.1 * fwidth(f1)), 0.8 * (1.0 - abs(f2) / max(0.012, 1.1 * fwidth(f2))));
+        float patches = yNoise(vec2(vTw.x * 5.0 / 6.28318530718, vTw.y * 0.6 + 11.0), 5.0);
+        float keep = clamp(hairs, 0.0, 1.0) * smoothstep(0.45, 0.75, patches + 0.45 * smoothstep(0.3, 0.9, edge) - 0.12);
+        if (keep < 0.05) discard;
+        diffuseColor = vec4(vYarn.rgb * 1.15 + 0.03, 0.6 * keep * opacity);
+      `);
+  };
+  m.customProgramCacheKey = () => 'strand-fuzz';
   return m;
 }
 
