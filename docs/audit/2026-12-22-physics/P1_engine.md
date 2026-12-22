@@ -135,3 +135,43 @@ Two cheap measurements help most: the stretch of a hanging sc strip under a know
 - Lab solver not rerun; statements about it are from reading.
 - The survey used the fast tolerances, not the finer ones the app uses up to 600 stitches. `shapes.ts` and `plane.ts` use the app's own.
 - No test suites were run, because no code changed.
+
+## Built: E1 and E2, in the Free 3D view only
+
+`createSim(…, { start: 'form' })` (`app/src/core/sim/formStart.ts`), passed by the 3D view for every piece and used only
+by its Free state. Same springs, rest lengths and tolerances; only where a round is put before it relaxes differs.
+Today's growth is solved too, and each round and the finished piece keep the other start's state only if its energy is
+at least 2 % lower, so nothing can end higher. E3, E5 and E6 are not touched.
+
+| Piece | Other start |
+|---|---|
+| Rounds only, no layers, borders, rows, polygons or projects, and the form its own rest lengths make rises at least 0.35 of its radius | each round on its own circle, risen as in "own form" above |
+| Ovals round a foundation chain | the flat reference layout. A y nudge alone ended as a dish (cup, A 0.61, energy 0.056 on the oval mat; the layout gives flat, 0.044) |
+| Other rounds on a foundation chain (one fixture) | today's placement with the y nudge |
+| Everything else, and any piece over 4000 stitches | none: today's growth alone |
+
+**Measured (ran: `P1/built.ts` → `built.jsonl`, `P1/parts.ts`, `P1/large.ts`, `P1/cost.ts`; pictures `P1/built_picture.png`).**
+233 pieces were looked at (corpus, fixtures, presets, generated amigurumi, count lists); 52 got another start and 42 changed.
+None ended higher, in any round; all 52 converged.
+
+- Class changes, all cup → flat: `oval_mat` (17.09 → 0.044), `oval-mat-sc` (6.64 → 0.016), `oval-beaded` (4.83 → 0.023).
+  The 1919 oval cover (2041 stitches, `cost.ts`) goes 36.4 → 0.19. `oval-runner` 10.45 → 0.23 keeps "flat".
+  All of these open Blocked, so it shows only when Free is chosen.
+- Solid pieces, energy: squat sphere 1.18 → 0.26, 42-stitch basket 0.97 → 0.15, teaching cup basket 0.44 → 0.17, egg 0.31 → 0.018,
+  head and body 1.04 → 0.074, cylinder 0.38 → 0.078, cone 0.31 → 0.18, bowl 0.093 → 0.010, bead 0.34 → 0.027,
+  mushroom 0.144 → 0.123, sphere 0.042 → 0.030, pear 0.046 → 0.031, hat with a brim 0.71 → 0.29.
+- Open pieces that changed picture but not class: `doily/bowl` 0.085 → 0.047, tatting butterfly body 0.67 → 0.62,
+  tatting ball 0.64 → 0.58, the ornament doily 0.44 → 0.40, `clark-button-5` 0.0222 → 0.0205.
+- No change by construction: rows, edgings, leaves, layers, snowflakes, squares, flat rounds, projects (18 checked, 4 with
+  skirts or brims; those 4 also solved both ways and identical).
+- Time: 1.5 to 5 times today's (the machine was shared, so these are rough). Ovals are the slow ones: about 0.4 s → 8 s for
+  450 stitches. A 3150-stitch tube took 13 → 24 s. Steps stay short, so the view keeps answering.
+
+Without the option the positions are bit-identical to commit 3d16082 (hashes in `formStart.test.ts`: free, oval, lace,
+project, blocked, table, legacy blocked). Blocked and On a table are also identical with the option on.
+
+**Still implausible after this.** Amigurumi with a skirt or brim worked as a separate part are projects and keep today's
+crumpled bodies (cylinder + skirt 0.99, head and body + skirt 1.50). `rectangle_in_the_round` trades a flat line for a
+crumple (39.5 → 32.4): its rest lengths are a disc's. `foundation_loops` is E3. Baskets stand up, but their open rim
+settles oval (last round 0.7 to 1.1 out of round, against 1.2 to 1.6 before; the base is round to 0.03), and the hat's
+brim still waves. Nothing here has been compared with yarn.
