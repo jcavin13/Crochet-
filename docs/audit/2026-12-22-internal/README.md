@@ -11,8 +11,8 @@ here was compared with real crochet. The scripts the reports name were not kept 
 | `C_notation.md` | patterns that compile to the wrong stitches |
 | `D_generators_pixel.md` | generators and pixel designer |
 | `E_charts_app.md` | charts and the running app |
-| `F_tests_history.md` | tests, earlier findings (to follow) |
+| `F_tests_history.md` | tests, earlier findings |
 
 The lead reproduced these before acting: A1 (shells), A-S1 and A-S2; B1, B3, B5; C1 to C5, C7 to C9; D1,
-D2. For report E the cause of C4 was read in the code; the others are the auditor's own runs. What was done about each finding
+D2. F3 (saved yarns) was rerun after decision 100 and no longer happens. For report E the cause of C4 was read in the code; the others are the auditor's own runs. What was done about each finding
 is in `../../issues.md`, section "Internal audit 2026-12-22".

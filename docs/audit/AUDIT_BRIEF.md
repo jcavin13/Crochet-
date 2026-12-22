@@ -10,7 +10,7 @@ critical: the owner wants to know what is wrong or weak, not what is nice.
 
 A static web app (React + TypeScript, runs entirely in the browser, hosted on
 GitHub Pages) with a small Python "lab" that mirrors the numerics. Live:
-https://jcavin13.github.io/Crochet-/
+(link given separately)
 
 Everything is built on one representation, the **stitch graph**: a crochet
 pattern written in a plain-text notation is compiled into a graph of stitches

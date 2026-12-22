@@ -82,7 +82,7 @@ The owner is not named here on purpose.
 
 ## Working notes
 
-- GitHub: `gh api` REST only. PR create `-X POST repos/jcavin13/Crochet-/pulls`; checks via
+- GitHub: `gh api` REST only. PR create `-X POST repos/{owner}/{repo}/pulls`; checks via
   `commits/<sha>/check-runs` (12 checks normally; the pixel PR had 18); merge `-X PUT …/merge`.
 - Load: keep to one heavy process at a time; the container restarts under load.
 - Model change: the owner is upgrading the lead model; commit trailers follow whatever attribution
