@@ -63,7 +63,7 @@ export interface CreateSimOptions {
   fromReference?: boolean;
   /**
    * (2026-12-22) Viewer option, free state only. 'form': a cup, tube or closed form is also grown from its own
-   * surface of revolution, an oval also with a nudge in y (formStart.ts); each round keeps the state of lower
+   * surface of revolution, an oval also from its flat layout (formStart.ts); each round keeps the state of lower
    * energy. Same springs and tolerances. Default 'grown': physics.md §4 alone. Blocked, table: unaffected.
    */
   start?: 'grown' | 'form';

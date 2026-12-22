@@ -135,8 +135,12 @@ function flatLayout(net: Network, cfg: SimConfig): Float64Array {
 
 export type StartKind = 'form' | 'layout' | 'nudge';
 
-/** Which other start suits the piece, or null: today's growth alone. */
+/** Which other start suits the piece, or null: today's growth alone (also when its layout cannot be drawn). */
 export function startFor(net: Network, cfg: SimConfig): { kind: StartKind; placer: Placer } | null {
+  try { return pick(net, cfg); } catch { return null; }
+}
+
+function pick(net: Network, cfg: SimConfig): { kind: StartKind; placer: Placer } | null {
   const rounds = net.graph.rounds;
   if (net.project || rounds.length < 2 || net.nNodes > FORM_MAX_NODES) return null;
   if (rounds[0].kind === 'foundation') {
