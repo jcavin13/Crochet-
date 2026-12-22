@@ -105,7 +105,7 @@ const [progress, setProgress, hydrated] = usePersistentState(`counter:${id}`, { 
 ```
 
 `usePersistentState(key, initial)` is `useState` stored in IndexedDB (values must be
-structured-cloneable). Namespace keys with your feature name. Writes are immediate; components using
+structured-cloneable). Namespace keys with your feature name. For the things that belong to the person (counters, yarns, motifs, tallies, layout projects) the change is made again on what is stored at that moment, so two tabs do not overwrite each other: pass a function to the setter and keep it free of side effects. Say "Saved" only through `app/savedToast.ts`, which waits for the write. Components using
 the same key share the value. `hydrated` is false until the stored value has been read — do not
 let the user write before that if overwriting matters.
 

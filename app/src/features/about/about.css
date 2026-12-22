@@ -1,5 +1,5 @@
 .about-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: var(--s-6); align-items: start; }
-@media (max-width: 899px) { .about-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s-5); } .about-settings { order: -1; } }
+@media (max-width: 899px) { .about-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s-5); } .about-settings.about-settings { order: -1; position: static; } }
 .about-prose { max-width: 66ch; }
 .about-prose ul { padding-left: 1.2em; margin: 0 0 var(--s-3); }
 .about-prose li { margin-bottom: var(--s-2); }
