@@ -14,7 +14,7 @@ import numpy as np
 
 from .borders import anchor_key, border_lists, entry_key
 from .graph import Graph, is_project
-from .spine import c2c_tiles
+from .spine import c2c_positions, c2c_tiles
 
 POLY_MIN_RUN = 2
 #: N8d: a fan of this many stitches or more in one stitch of a piece's last row is a rounded scallop
@@ -270,6 +270,8 @@ class Outline:
     span: list = field(default_factory=list)
     col_scale: np.ndarray = None
     lam: np.ndarray = None
+    #: corner-to-corner tiles under a border (N23): their nodes' places on the grid the border was laid round
+    tiles: dict = field(default_factory=dict)
     #: a row's mid rings covered with stitches only (N30): (the cover in working order, the radius of the
     #: circle its tops are drawn on, the part of their widths its stitches have there)
     rings: list = field(default_factory=list)
@@ -1199,6 +1201,12 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
         out.K = K
         return out
 
+    # ---------------- a border round corner-to-corner tiles (N23) ----------------
+    # (outline.ts) the tiles keep their own plan (c2c_positions); the rounds worked round them are laid out
+    # round the grid's rectangle, its corners the places nearest its vertices that take two or more stitches
+    if opts.get("c2c") is not None:
+        return out if _c2c_border(g, out, opts["c2c"], h, hbar, tol) else None
+
     # ---------------- half polygons in rows from a ring (N16) ----------------
     if _half_layout(g, out, h):
         return out
@@ -1273,6 +1281,73 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
         return None
     out.K = nc
     return out
+
+
+def _c2c_border(g: Graph, out: Outline, plan, h, hbar, tol: float) -> bool:
+    """The border rounds of a corner-to-corner piece round its grid of tiles (TypeScript `c2cBorder`);
+    False when there are none or the first does not fit."""
+    c, r0, nR = plan.c, max(t.row for t in plan.tiles) + 1, len(g.rounds)
+    if r0 >= nR:
+        return False
+    W, H = c * (max(q[0] for q in plan.cell) + 1), c * (max(q[1] for q in plan.cell) + 1)
+    body = make_poly([(0.0, 0.0), (W, 0.0), (W, H), (0.0, H)])
+    at: dict = {}
+
+    def put(i, x, y):
+        at[i] = (x, y)
+    c2c_positions(g, plan, put)
+    prev, shares, acc = body, {}, {}
+    for r in range(r0, nR):
+        # the places of the round before, in working order, and how many stitches of this one each takes
+        into: dict = {}
+        for i in _round_ids(g, r):
+            for a in g.nodes[i]["into"]:
+                key = anchor_key(a)
+                into[key] = (a, into[key][1] + 1 if key in into else 1)
+
+        def place(a):
+            if r > r0:
+                x = _entry_share(g, anchor_key(a), shares, prev.P)
+                return None if x is None else point_at(prev, _norm(prev, 0.5 * (x[0] + x[1])))
+            chains = g.spaces[a["space"]]["chains"] if "space" in a else [a["node"]]
+            t = plan.tile_of.get(chains[0], -1) if chains else -1
+            if t < 0:
+                return None
+            if "space" in a or a.get("part") == "side":
+                return ((plan.cell[t][0] + 0.5) * c, (plan.cell[t][1] + 0.5) * c)
+            return at.get(a["node"])
+        keys: list = []
+        for v in range(4):
+            best = None
+            for least, reach in ((2, 1.5 * c), (1, math.inf)):
+                bd = reach
+                for key, (a, k) in into.items():
+                    p = place(a) if k >= least and key not in keys else None
+                    d = math.sqrt((p[0] - prev.V[v][0]) ** 2 + (p[1] - prev.V[v][1]) ** 2) if p is not None else math.inf
+                    if d < bd:
+                        bd, best = d, (key, a)
+                if best is not None:
+                    break
+            if best is None:
+                return r > r0
+            keys.append(best[0])
+            if r == r0:
+                # a corner tile worked into its row end or its ch-3 sp is gone round on both its free
+                # sides; a corner stitch is a point
+                a = best[1]
+                tile = "space" in a or a.get("part") == "side"
+                for i in (g.spaces[a["space"]]["chains"] if "space" in a else [a["node"]]):
+                    half = c if tile else 0.5 * out.c[i]
+                    shares[i] = (prev.cum[v] - half, prev.cum[v] + half)
+        seq = list(into)
+        keys.sort(key=seq.index)
+        res = outline_round(g, out, r, "border", keys, prev, shares, 4, h, hbar(r), tol, acc)
+        if res is None:
+            return r > r0
+        prev, shares = res
+        if r == r0:
+            out.body, out.K, out.tiles = body, 4, at
+    return True
 
 
 def outline_round(g: Graph, out: Outline, r: int, kind: str, keys: list, prev: Poly, shares: dict, K: int,
@@ -2057,6 +2132,12 @@ def apply_outline(o: Outline, rounds, counting, chsp, Lc, gen: list, n: int) -> 
         return o.round_kind[rounds[i]] in ("border", "polygon", "polybase")
     for idx, (a, b, L, k, t) in enumerate(gen):
         if t in (WALE, SHEAR, BEND_WALE):
+            # a border stitch worked into a corner-to-corner tile: into the tile's free edge, up to a cell
+            # away from the node that stands for its row end (N23)
+            tile = o.tiles.get(b) if has(a) else None
+            if tile is not None and counting[a]:
+                gen[idx] = (a, b, math.sqrt((o.qx[a] - tile[0]) ** 2 + (o.qy[a] - tile[1]) ** 2), k, t)
+                continue
             if counting[a] and has(a) and has(b) and not o.col_scale[b] > 0:
                 L = dist(a, b)
             elif t == WALE and b >= n and counting[a] and has(a) and o.round_kind[rounds[a]] in ("polybase", "halfbase"):

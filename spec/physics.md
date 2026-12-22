@@ -292,7 +292,7 @@ square and the hexagon motif (a turning chain across the first segment, from E5)
 
 * **E5** rows with no outline (2026-12-05): a piece with no round of kind `round`, or whose first
   round is a row, that the outline (N8, N8a) cannot lay out — rows from a ring, rows whose first row
-  is worked into no chains of its own; corner-to-corner has E5c; since N8a a row piece begun on its
+  is worked into no chains of its own; corner-to-corner, bordered or not, has E5c; since N8a a row piece begun on its
   own chains (`Row 1: ch 21, dc in 9th ch from hook, …`) is laid out as rows on them — is not drawn on circles (it used to be classed as a
   circle and left wholly unplaced). It is drawn by classical multidimensional scaling of its geodesic
   distances: shortest paths along its course, wale and shear springs by rest length; B = −½ J D² J,
@@ -305,7 +305,8 @@ square and the hexagon motif (a turning chain across the first segment, from E5)
   posts across its cell from base to 0.9 of the cell, its counting turning chain on the side the
   next row works into, its turning chains up that post, a tile's own chains under the posts worked
   into them; slip stitches by the harmonic fill. Kind `outline`. (It replaces E5's MDS for these
-  pieces.)
+  pieces.) Rounds may follow the rows: a border (2026-12-22, N23 (d)), laid round the grid's rectangle
+  as N9's border rounds are, its corners the places nearest the four vertices.
 * **A row's rings** (lab/SPEC_NOTES N30, 2026-12-22): a ring made mid-row and covered (`ch 7, sl st in 6th
   ch from hook to form ring, 10 sc in ring`) stands on its stem over the row's line and takes of the row
   only the room the row below gives it, also beside a stitch worked into a chain space; a cover of
@@ -507,7 +508,11 @@ stand up out of the plane ("its rings are crowded", reason `rings`).
 worked into row ends (`part: "side"`) is compared, in the blocked state, with the side it covers
 (the summed distance between the row ends it is worked into, plus half the end rows' heights): a run
 too full by more than compression_tol and t1 is firm pinning, beyond t2 "will not block flat" ("Row k
-is N % too full along the side it is worked on").
+is N % too full along the side it is worked on"). Round corner-to-corner tiles (N23) the row-end nodes
+stand up to a tile away from the sides they mean: there the side is the run's stretch of the border's
+reference curve, corners included, scaled as the way between its row ends is (`tileSide`). A border of
+such a piece whose corners were not found has no layout: "will not block flat" is then not said but
+"not judged", with the round named (`c2cUnlaid`; app only, as side fullness is).
 
 *In-plane waves* (N29, round 10; `waveRounds`). A solid round (at most `WAVE_SOLID` = 10 % of its
 nodes plain chains, at least 24 drawn stitches, not a ring or loop round, and classed ruffle by the

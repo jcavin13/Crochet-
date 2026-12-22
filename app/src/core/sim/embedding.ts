@@ -93,6 +93,8 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     kind = 'outline';
     const o = net.outline;
     for (let i = 0; i < n; i++) if (inc[i] && o.has[i]) put(i, o.qx[i], o.qy[i]);
+    // a border laid out round corner-to-corner tiles: the tiles on their own grid
+    if (net.c2c) c2cPositions(net.graph, net.c2c, (i, x, y) => { if (inc[i] && !placed[i]) put(i, x, y); });
   } else if (net.c2c) {
     // E5c: corner-to-corner tiles on their grid (N23)
     kind = 'outline';

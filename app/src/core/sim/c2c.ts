@@ -47,12 +47,15 @@ const isTch = (g: Graph, id: number) => g.nodes[id]?.type === 'ch' && g.nodes[id
 /** The tiles of a C2C piece, or null when the graph is not one (the chart's rule). */
 export function c2cTilesSim(g: Graph): C2CTileSim[] | null {
   if (g.rounds.length < 2 || g.pieces?.length) return null;
-  if (!g.rounds.every((r) => r.kind === 'row')) return null;
+  // the body is the rows; rounds worked round it afterwards are its border, as the chart reads it (`bodyEnd`)
+  const end = g.rounds.findIndex((r) => r.kind !== 'row');
+  const body = end < 0 ? g.rounds : g.rounds.slice(0, end);
+  if (body.length < 2 || g.rounds.slice(body.length).some((r) => r.kind !== 'round')) return null;
   const spaceOfChain = new Map<number, number>();
   for (const sp of g.spaces) for (const c of sp.chains) spaceOfChain.set(c, sp.id);
   const tiles: C2CTileSim[] = [];
   let into = 0;
-  for (const R of g.rounds) {
+  for (const R of body) {
     if (R.first < 0) continue;
     let id = R.first;
     let base: number[] = [];
@@ -130,7 +133,10 @@ export function c2cPlan(g: Graph, dcWidth: number, dcHeight: number): C2CNet | n
         const [i, j] = cell[nb];
         const cand = ([[i - 1, j + 1], [i + 1, j - 1]] as [number, number][]).filter((c) => c[0] >= 0 && c[1] >= 0 && !taken.has(key(c)));
         if (!cand.length) return null;
-        cell[k] = cand[0];
+        // (2026-12-22) both free (a rectangle two tiles wide): the one beside the last tile of the row
+        // below, where the hook is when it makes the chains
+        const [u, v] = cell[rows[q - 1][rows[q - 1].length - 1]];
+        cell[k] = cand.find((c) => Math.abs(c[0] - u) + Math.abs(c[1] - v) === 1) ?? cand[0];
       }
     }
     for (const k of ks) {
@@ -143,6 +149,11 @@ export function c2cPlan(g: Graph, dcWidth: number, dcHeight: number): C2CNet | n
   const tileOf = new Int32Array(g.nodes.length).fill(-1);
   tiles.forEach((t, k) => { for (const v of [...t.tch, ...t.sts, ...t.base]) tileOf[v] = k; });
   return { tiles, cell, a: A, b: B, c: (3 * dcWidth + dcHeight) / 2, tileOf };
+}
+
+/** The first border round of a corner-to-corner piece that its layout could not place (its corners were not found), −1 if none. */
+export function c2cUnlaid(g: Graph, plan: C2CNet | null | undefined, roundKind?: readonly unknown[]): number {
+  return plan ? g.rounds.findIndex((r, k) => r.kind === 'round' && r.first >= 0 && !roundKind?.[k]) : -1;
 }
 
 /**

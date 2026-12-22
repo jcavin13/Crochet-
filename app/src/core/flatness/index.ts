@@ -12,9 +12,13 @@ import { borderListsCached, nodeCounts, anchorId, type Entry } from '../graph/ta
 import { projectFlatness, type BorderFit, type JoinFit, type PieceFlatness } from './joinfit';
 import { closedLoops, midRingCovers, midRingStalks, midRingStitches } from './midring';
 import { ovalParts } from './oval';
+import { c2cTilesSim } from '../sim/c2c';
 
 export type ShapeClass = 'flat' | 'cup' | 'ruffle';
 export type RoundClass = ShapeClass | 'n/a';
+/** What the flatness views say of corner-to-corner tiles with a border (`rule.name` 'tiles'). */
+export const TILES_NOTE = 'Corner-to-corner tiles — the stitch-count check does not apply to them, nor to a border worked round them. The blocked view of the 3D model shows whether the piece lies flat.';
+
 /**
  * Which rule judged a round: the circle rule; the n-gon rule (a polygon worked from the centre,
  * detected by `detectPolygon`); the border rules (edge fit per side + polygon rule per corner,
@@ -310,7 +314,10 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
   // (v0.4.2, F5: an undeclared star — points joined through valleys — is judged as a circle; not for rule 'v0.3')
   const det = inRound ? detectPolygon(graph, { corners: opts.corners, seam: v044 }) : null;
   const poly = inRound ? (det && !(v042 && starPolygon(graph, det, v044)) ? det : null) ?? detectStadiumRectangle(graph, { corners: opts.corners, seam: v044 }) : null;
-  const borders = inRound ? new Map<number, RoundFlatness>() : borderRounds(graph, params, nominal, v044);
+  // a border round corner-to-corner tiles is not judged ("Borders"): its rows are diagonals, so the round is
+  // worked over the tiles' free sides, not along a first row, a last row and two columns of row ends
+  const tiled = !inRound && graph.rounds.some((r) => r.kind === 'round') && !!c2cTilesSim(graph);
+  const borders = inRound || tiled ? new Map<number, RoundFlatness>() : borderRounds(graph, params, nominal, v044);
   /** (v0.4.3, F3) an oval worked round a foundation chain: side / end label per stitch */
   const oval = inRound && v043 && !poly ? ovalParts(graph) : null;
 
@@ -691,7 +698,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     for (const n of nodes) if (n.type === 'ch' && chspOf.has(n.id) && !stalk.has(n.id)) { nCh++; spaceIds.add(chspOf.get(n.id)!); }
     const base: RoundFlatness = {
       round: round.index, label: round.label, class: 'n/a', eMin: 0, eMax: 0, e: 0, stitchesOff: 0,
-      rho: rhoPrev, r: rPrev, g: NaN, cMin: 0, cMax: 0, c: 0, stitchesNominal: 0, slackOnly: false, closing: false, afterBlocking: false, message: `${round.label}: not worked in the round — flatness does not apply.`,
+      rho: rhoPrev, r: rPrev, g: NaN, cMin: 0, cMax: 0, c: 0, stitchesNominal: 0, slackOnly: false, closing: false, afterBlocking: false, message: tiled && round.kind === 'round' ? `${round.label}: a border round corner-to-corner tiles — the stitch-count check does not apply.` : `${round.label}: not worked in the round — flatness does not apply.`,
       shape: round.kind === 'round' ? 'circle' : 'rows',
     };
     if (!inRound || round.kind !== 'round' || (st.length === 0 && nCh === 0)) { out.push(base); continue; }
@@ -989,7 +996,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
   const rule: FlatnessReport['rule'] = poly
     ? { shape: 'polygon', name: poly.stadium ? 'rectangle' : shapeName(poly.n), source: poly.declared ? 'declared' : 'detected' }
     : borders.size ? { shape: 'border', name: 'border', source: 'detected' }
-      : !inRound ? { shape: 'rows', name: 'rows', source: 'default' }
+      : !inRound ? { shape: 'rows', name: tiled ? 'tiles' : 'rows', source: 'default' }
         : { shape: 'circle', name: 'circle', source: graph.shape?.n === 0 ? 'declared' : 'default' };
   return { rounds: out, final: real.length ? real[real.length - 1].class : 'n/a', worst: bad[0] ?? null, applicable: real.length > 0, polygon: poly, rule };
 }

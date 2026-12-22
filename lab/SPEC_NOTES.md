@@ -468,6 +468,18 @@ tension-only, its bends take k_course·min s_course. Embedding E5c (physics.md �
 at their cells (posts across the cell, turning chains up the first post, a tile's own chains under
 the posts worked into them), the rest by the harmonic fill. `c2c_square_5` went from a crossing
 tangle (17 % in a row) to a grid of tiles; the rectangles block flat. Only C2C pieces change.
+(d) *Borders* (2026-12-22, lace audit cycle 1). One round after the rows and there had been no tiles: the
+piece was laid out as straight rows (N8a) and read "will not block flat" (`c2c-square` 138 %). The tiles
+are now read in the leading rows, if only rounds follow. `c2cBorder` / `_c2c_border` lays those rounds
+round the grid's rectangle with N9's `outlineRound`; the compiler's corner entries are the ends of the
+last and the first tile, one tile apart, so the corners are the places nearest the four vertices: one
+taking two or more stitches within 1.5 cells, else the nearest of all. A corner tile worked into its row
+end or ch-3 sp is shared by both its sides (± c), a corner stitch is a point. A border stitch's wale,
+shear and wale bend into a tile take the layout's distance to the tile's node: the row end's node may
+be a cell away from the side it stands for. All three are needed (138 → 54 → 66 → 3 %).
+(e) *Two tiles wide* (2026-12-22). A tile on its own chains has two free diagonal neighbours when its row
+has one worked tile: it is the one beside the last tile of the row below, where the hook is. It had been
+the first tried, which put the third row of a rectangle two tiles wide on the wrong side.
 
 **N24 — a spike is drawn up to the working height.** (2026-12-05, round 6.) `spikeHeights` /
 `spike_heights`: a counting stitch with one leg on a node d ≥ 2 rounds down (no `part`, no

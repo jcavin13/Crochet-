@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
-import { analyzeFlatness, plainFlatness, verdictLabel } from '@/core/flatness';
+import { TILES_NOTE, analyzeFlatness, plainFlatness, verdictLabel } from '@/core/flatness';
 import type { ParamSet } from '@/core/params';
 import { assemblyPoses, joinSpots, seamKey, yarnColorsOf, type AssemblyView, type ScGlyph, type SeamFit, type SymbolSet } from '@/core/chart';
 import { analyzeSymmetry } from '@/core/symmetry';
@@ -369,7 +369,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
             <h2>Flatness by round</h2>
             {!flat.applicable ? (
               <p className="muted small" style={{ margin: 0 }}>
-                Worked in rows — the flatness check applies to pieces worked in the round and to borders worked round rows.
+                {flat.rule.name === 'tiles' ? TILES_NOTE : 'Worked in rows — the flatness check applies to pieces worked in the round and to borders worked round rows.'}
               </p>
             ) : (
               <>

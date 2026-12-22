@@ -12,6 +12,7 @@ import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { Lbfgs, type LbfgsStatus, now as clock, springEnergy2, type SpringSet } from './lbfgs';
 import { COURSE, FAN_ON_LOOP, WALE, countsAsStitch, type Network } from './network';
 import { onArm } from './spine';
+import { c2cUnlaid } from './c2c';
 import { analyzeFlatness, midRingCovers } from '../flatness';
 import { blockingConfig, pinRound, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
 
@@ -1174,8 +1175,12 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
         let W = 0;
         for (let k = 0; k < run.ids.length; k++) W += net.width[run.ids[k]];
         let E = 0;
-        for (let k = 0; k + 1 < A.length; k++) E += Math.hypot(shown.Y[2 * A[k + 1]] - shown.Y[2 * A[k]], shown.Y[2 * A[k + 1] + 1] - shown.Y[2 * A[k] + 1]);
-        E += (net.height[A[0]] + net.height[A[A.length - 1]]) / 2;
+        const along = (X: ArrayLike<number>) => { let L = 0; for (let k = 0; k + 1 < A.length; k++) L += Math.hypot(X[2 * A[k + 1]] - X[2 * A[k]], X[2 * A[k + 1] + 1] - X[2 * A[k] + 1]); return L; };
+        if (net.c2c) {
+          const L = tileSide(net, run.ids);
+          if (L === null) continue;
+          E = (L * along(shown.Y)) / along(emb.P);
+        } else E = along(shown.Y) + (net.height[A[0]] + net.height[A[A.length - 1]]) / 2;
         const f = W / E - 1;
         if (f > sideF) { sideF = f; sideR = run.round; }
       }
@@ -1270,6 +1275,13 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = `${list} No round of this piece can be judged blocked.`; }
       else message += ` ${list}`;
     } else if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = 'Not judged: no round of this piece can be judged blocked.'; }
+    // N23: a border round corner-to-corner tiles whose corners were not found starts from no layout of its
+    // own: what it does then says nothing about the piece
+    const unlaid = c2cUnlaid(g, net.c2c, net.outline?.roundKind);
+    if (unlaid >= 0 && verdict === 'will not block flat') {
+      verdict = 'not judged'; reason = ''; needed = 0; needRound = -1;
+      message = `Not judged: the corners of ${lab(unlaid)} were not found, so the border could not be laid out round the corner-to-corner tiles.`;
+    }
     // (2026-12-09) the sim and the stitch-count rule disagree: flagged, never silent, no verdict changed
     const disagrees: Disagreement[] = [];
     if (verdict !== 'not judged') {
@@ -1399,6 +1411,19 @@ export function sideRuns(net: Network): { round: number; ids: number[]; anchors:
     flush();
   }
   return out;
+}
+
+/**
+ * The side a run of border stitches covers round corner-to-corner tiles (N23), mm: its own stretch of the
+ * border's reference curve, the corners it turns included; null when the border has no layout. (The row
+ * end of a tile hangs on the tile's last stitch, which stands for a cell's side and may be a cell away.)
+ */
+export function tileSide(net: Network, ids: number[]): number | null {
+  const o = net.outline, r = net.graph.nodes[ids[0]].round, P = o?.courses.get(r)?.poly.P;
+  if (!o || !P || !ids.every((i) => Number.isFinite(o.S[i]))) return null;
+  let L = (net.width[ids[0]] + net.width[ids[ids.length - 1]]) / 2;
+  for (let k = 0; k + 1 < ids.length; k++) { const d = o.S[ids[k + 1]] - o.S[ids[k]]; L += Math.abs(d - P * Math.floor(d / P + 0.5)); }
+  return L;
 }
 
 /** Blocked solve from the reference embedding, synchronously. */
