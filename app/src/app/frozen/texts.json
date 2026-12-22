@@ -371,6 +371,7 @@
 "spec/fixtures/extra/blocking/edging_crosswise_fan2.cro": ["0a90ed656ed789df","4edd32aeb570660a"],
 "spec/fixtures/extra/blocking/edging_crosswise_fan2_gen2.cro": ["599b97b02e4fa873","523d74c1e7be5d91"],
 "spec/fixtures/extra/blocking/edging_crosswise_frame.cro": ["c718aa33af24b1d3","97edda024d92850b"],
+"spec/fixtures/extra/blocking/edging_crosswise_frame_closed.cro": ["b62a7c2bf0c2733c","43484c85d56833f7"],
 "spec/fixtures/extra/blocking/edging_crosswise_picot_mesh.cro": ["a466d9dad4aeb4df","107b78d02d995ce4"],
 "spec/fixtures/extra/blocking/edging_frame_filet_2.cro": ["1b2d39100cdf200f","f828bab52f45c0e8"],
 "spec/fixtures/extra/blocking/edging_frame_scallop.cro": ["8671c5d98bbb0999","005c59a1e55be7c6"],

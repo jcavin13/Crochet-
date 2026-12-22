@@ -2618,6 +2618,64 @@ def find_wedges(g: Graph, r1: int, last: int, row_ids) -> list[dict]:
     return [w for w in out_ if not any(v is not w and v["a"] < w["p"] and w["a"] < v["p"] for v in out_)]
 
 
+FRAME_TURN = math.pi / 12  # N31: a strip is a frame when its wedges turn it once round within this (15 degrees)
+FRAME_EASE = 0.3  # ... and is laid closed when no wedge has to open or shut by more than this share of its angle
+
+
+def _close_frame(plan: list, g: Graph, out, er: list, h, row_ids) -> None:
+    """N31 (2026-12-22, TypeScript closeFrame): a strip whose wedges turn it once round is a frame, its two
+    ends sewn together at the last corner. It is laid closed: each wedge's angle is eased by the smallest
+    share (least squares, Newton on the three conditions) that brings the last row's tops onto the foundation
+    chain, half a chain's width off it. A strip that turns less or more than once round (FRAME_TURN), or would
+    need more than FRAME_EASE of a wedge, stays open. Changes the angles in `plan`."""
+    idx = [k for k, q in enumerate(plan) if q is not None]
+    qs = [plan[k] for k in idx]
+    K = len(qs)
+    if K < 3 or any(q[4] != qs[0][4] for q in qs):
+        return
+    last = max([er[i] for i in range(len(er)) if out.has[i] and er[i] == g.nodes[i]["round"]], default=-1)
+    if last < qs[-1][0]["p"]:
+        return
+    band = [i for i in row_ids(last) if _counts(g, i) and out.has[i] and any("node" in a and not a.get("part") for a in g.nodes[i]["into"])]
+    if not band:
+        return
+    xm, ym = float(np.mean([out.qx[i] for i in band])), float(np.mean([out.qy[i] for i in band]))
+    total = qs[0][4] * 2 * math.pi
+    if abs(sum(q[5] for q in qs) - 2 * math.pi) > FRAME_TURN:
+        return
+    base = [i for i in row_ids(0) if out.has[i] and g.nodes[i]["type"] == "ch"]
+    seam = 0.5 * float(np.mean([out.c[i] for i in base])) if base else 0.5 * float(h[band[0]])
+    e = np.zeros(K)
+    t = np.array([q[4] * q[5] for q in qs])
+    for it in range(12):
+        th = t * (1 + e)
+
+        def put(x, y, k0):
+            for k in range(k0, -1, -1):
+                _, Y0, dY, xp, _, _ = qs[k]
+                c, sn = math.cos(th[k]), math.sin(th[k])
+                vx, vy = x - xp, y - Y0 - dY
+                x, y = xp + c * vx - sn * vy, Y0 + sn * vx + c * vy
+            return x, y
+        E = put(xm, ym, K - 1)
+        r = np.array([xm - E[0], -seam - E[1], total - float(np.sum(th))])
+        if it > 0 and abs(r[0]) + abs(r[1]) < 1e-10 and abs(r[2]) < 1e-12:
+            break
+        # a wedge's share moves the end about its pivot, where the wedges before it have put that
+        J = np.zeros((3, K))
+        for k, q in enumerate(qs):
+            px, py = put(q[3], q[1], k - 1)
+            J[:, k] = [-(E[1] - py) * t[k], (E[0] - px) * t[k], t[k]]
+        A = J @ J.T
+        if not abs(np.linalg.det(A)) > 1e-9:
+            return
+        e = e + J.T @ np.linalg.solve(A, r)
+    if not np.all(np.abs(e) <= FRAME_EASE):
+        return
+    for k, j in enumerate(idx):
+        plan[j] = (*plan[j][:5], plan[j][5] * (1 + float(e[k])))
+
+
 def _turn_wedges(g: Graph, out, wedges: list, y_start: dict, y_end: float, heading_rows: list, h, row_ids) -> None:
     """Round 11 (TypeScript turnWedges): a strip with short-row wedges is turned at each about its pivot
     (the boundary of the held and worked stitches of the row under the wedge) by theta = H/rho, each
@@ -2697,6 +2755,7 @@ def _turn_wedges(g: Graph, out, wedges: list, y_start: dict, y_end: float, headi
             plan.append(None)
             continue
         plan.append((w, Y0, dY, xp, sgn, Hb / rho))
+    _close_frame(plan, g, out, er, h, row_ids)
     for P in reversed(plan):
         if P is None:
             continue

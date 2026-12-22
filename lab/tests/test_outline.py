@@ -300,3 +300,22 @@ def test_a_c2c_rectangle_two_tiles_wide_goes_on_its_grid():
     from crolab.spine import c2c_plan
     cell = c2c_plan(G.Graph(G.load(FIXTURES_DIR / "extra" / "blocking" / "c2c_rect_2x4.graph.json")), 1.0, 1.0).cell
     assert sorted(max(c[k] for c in cell) for k in (0, 1)) == [1, 3]
+
+
+def test_a_crosswise_frame_is_laid_closed_and_pinned_at_its_scallops():
+    """N31: the wedges ease so that the last row meets the foundation; every scallop along the side is pinned
+    in a stitch, never in a chain under stitches (app: blocked12.test.ts)."""
+    from crolab.embedding import reference_embedding, scallop_tips, select_pins, side_scallops
+    net = build_network(G.load(FIXTURES_DIR / "extra" / "blocking" / "edging_crosswise_frame_closed.graph.json"))
+    g = net.graph
+    emb = reference_embedding(net)
+    P = emb.P
+    foot = [i for i, nd in enumerate(g.nodes) if nd["round"] == 0 and nd["type"] == "ch"]
+    tops = [i for i, nd in enumerate(g.nodes) if nd["round"] == len(g.rounds) - 2 and nd["type"] == "dc" and all("node" in a for a in nd["into"])]
+    w = net.width[foot[0]]
+    assert len(tops) == 7
+    for i in tops:
+        assert 0 < P[foot[0]][1] - P[i][1] < w
+    tips, pins = scallop_tips(net, P), select_pins(net, emb)
+    under = {c for _, loop, turn in side_scallops(net) for c in (*loop, *turn)}
+    assert len(tips) == 25 and set(tips) <= set(pins.nodes) and not under & set(pins.nodes)
