@@ -1,0 +1,87 @@
+# Lace audit cycles
+
+Repeated audits of blocking: draw a varied sample, block every piece as the app does, list and look at what goes wrong,
+fix, and measure the same pieces again. Nothing here changes the engine. The limits are this audit's own alarm limits,
+never the app's thresholds.
+
+## Running a cycle
+
+From `app/`:
+
+```
+npx tsx ../docs/audit/lace-cycles/sample.ts 2                    # draw cycle 2 (about 1.5 min); commit samples/2.json
+npx tsx ../docs/audit/lace-cycles/measure.ts control control-2a  # the control set, 1 to 1.5 min
+npx tsx ../docs/audit/lace-cycles/measure.ts 2 2-before          # the cycle, 8 min on two processes
+npx tsx ../docs/audit/lace-cycles/report.ts 2-before             # verdicts, flags by family, pieces to open first
+npx tsx ../docs/audit/lace-cycles/sheet.ts 2-before              # a sheet per measure, worst first; look at all of them
+npx tsx ../docs/audit/lace-cycles/sheet.ts 2-before everything   # every piece: numbers miss things
+#   … fix the engine …
+npx tsx ../docs/audit/lace-cycles/measure.ts 2 2-after
+npx tsx ../docs/audit/lace-cycles/compare.ts 2-before 2-after
+npx tsx ../docs/audit/lace-cycles/compare.ts control-before <control run after the fix>
+```
+
+- Samples are committed with their pattern text, so a later generator change cannot change them. Rerun earlier cycles'
+  samples too: 1-before and control-before (engine at 9e96327) are in `results/`; `report` and `compare` find them.
+- Runs go to `out/` (ignored by git). Copy a run worth keeping to `results/<name>.jsonl`; without its positions
+  (`out/runs/<run>/pos/`) no pictures can be drawn from it.
+- `measure.ts` resumes: the same command skips pieces already stored. `--limit` is seconds per piece (240), `--jobs` 1 or
+  2, `--only text` picks ids. A piece that fails or runs out of time is stored as an error and counts as flagged.
+- Use a new run name after every engine change; a run name never mixes engines.
+- `sheet.ts <run> list:id,id` draws chosen pieces (up to four: twice as large), `--mark crossings` puts red dots on the
+  stitches a measure counted, `--layout` draws the flat layout the solve started from. That last one tells a wrong layout
+  from a wrong solve.
+- Same engine, same numbers: 35 pieces measured twice gave identical lines apart from the time.
+
+## What is measured
+
+Everything is read off the drawn positions, against the flat layout and the stitch table, not against the solver's springs:
+those can be fitted to a wrong layout and then report no strain (`made/rows-doubled` does exactly this).
+
+| flag | measure | limit | highest on the ordinary good pieces |
+|---|---|---|---|
+| offset | centre of each closed round against the edge's, less what the layout has, share of the edge's radius | 0.1 | 0.08 (classic granny) |
+| uneven | distance of a stitch from the mean place of its copies in the other repeats, 90 % value, stitch widths | 0.9 | 0.78 (classic granny) |
+| crossings | yarn links that cross now and not in the layout, same layer, well inside both links, per 100 nodes | 2 | 0.8 (2 x 2 granny project) |
+| overlaps | stitch tops under 0.35 of a width apart that were not in the layout, per 100 nodes | 2.5 | 0; a good snowflake reaches 2.4 where its arms fold |
+| long | drawn length over the stitch table's height, worst stitch (named) | 2.6 | 1.68; shell and petal edges reach 2.55 |
+| squashed | the same, inverted | 2.5 | 1.05 |
+| chains | a chain run's drawn length over its chains' width | 1.35 | 1.29 (mesh) |
+| inside | pins with less than 30 degrees of open space beside them | 1 pin | 0 |
+| gap | widest pin gap over the usual one | 2.5 | 1.9 (sc rows) |
+| bare | corners or points of the edge (under 120 degrees) with no pin within 2.5 widths | 1 | 0 |
+| wave | the edge's extra length of path over the layout's | 0.15 | 0.01 |
+
+Also flagged: words that contradict the piece, an unsettled solve, no layout, a join that is not flat, a join gap over
+0.25. Stored without a flag: the app's exact words, stretch, size shown, time, the stitch-count rule's worst round.
+
+**Limits.** "Ordinary good pieces" are the control set's plain discs, sc and dc rows, mesh, filet, grannies, solid hexagon,
+octagon, ovals and the bordered 2 x 2 project, all looked at. Each limit is above the highest of them, by a quarter or more
+except `offset`, `uneven` and `chains`, where the granny square and the mesh come close. A limit was then kept only if the
+control pieces just above it looked wrong. `long` is set by fans instead: the outer stitches of a good shell are drawn 2 to
+2.5 times their height.
+
+**What a piece should do** (`expect`): `flat` lies flat by construction, `made` is published or designed to lie flat (a hint,
+not proof), `full` was given far too many stitches, `tight` far too few, `unknown`. `verdicts-contradict.png` lists `flat` and
+`made` pieces that read NO and `full` pieces that read FLAT or FIRM. For a mildly frilled edge FIRM can be fair.
+
+## Known weak spots
+
+- `bare` also marks the round loops between a snowflake's arms, and picots beside a pinned one. Judge by eye.
+- `long` marks graduated fans and corner shells, whose layout draws short stitches as long as tall ones. That is a drawing
+  fault more than a blocking one.
+- `uneven` needs repeats the engine finds, so many round pieces have none. `offset` skips rows, edgings and one-round pieces.
+- Joins are read in the free state, as the app shows them; pieces over the app's limit or over 90 s have no join words.
+- Cycle samples share a few library pieces: families with few presets repeat (9 of 130 between cycles 1 and 2).
+- Times depend on what else the machine runs. Compare them only when they differ several times over.
+
+## The control set at 9e96327
+
+35 pieces, 20 without a flag, among them every plain disc, row, mesh, filet, motif and oval that is not deliberately too
+full. Pictures: `img/control-1.jpg`,
+`img/control-2.jpg`. Both known faults are flagged: the column wheel (middle 9.7 mm, 18 % of the radius, off centre; also
+uneven, tangled, two points without a pin) and `c2c-square` (see `C2C.md`). Others looked at: `rows-doubled` reads flat with
+stitches drawn 10.6 times their height; `pineapple-ring` and `rundall-fan-medallion-4` are tangled where marked;
+`c2c_square_5` has its last tile folded over its pins.
+
+Cycle 1: 130 pieces, 65 flagged, 10 with contradictory words. It has not been worked through.

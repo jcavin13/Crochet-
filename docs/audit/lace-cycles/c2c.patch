@@ -1,0 +1,151 @@
+--- a/app/src/core/sim/c2c.ts
++++ b/app/src/core/sim/c2c.ts
+@@ -47,12 +47,15 @@
+ /** The tiles of a C2C piece, or null when the graph is not one (the chart's rule). */
+ export function c2cTilesSim(g: Graph): C2CTileSim[] | null {
+   if (g.rounds.length < 2 || g.pieces?.length) return null;
+-  if (!g.rounds.every((r) => r.kind === 'row')) return null;
++  // the body is the rows; rounds worked round it afterwards are its border, as the chart reads it (`bodyEnd`)
++  const end = g.rounds.findIndex((r) => r.kind !== 'row');
++  const body = end < 0 ? g.rounds : g.rounds.slice(0, end);
++  if (body.length < 2 || g.rounds.slice(body.length).some((r) => r.kind !== 'round')) return null;
+   const spaceOfChain = new Map<number, number>();
+   for (const sp of g.spaces) for (const c of sp.chains) spaceOfChain.set(c, sp.id);
+   const tiles: C2CTileSim[] = [];
+   let into = 0;
+-  for (const R of g.rounds) {
++  for (const R of body) {
+     if (R.first < 0) continue;
+     let id = R.first;
+     let base: number[] = [];
+--- a/app/src/core/sim/outline.ts
++++ b/app/src/core/sim/outline.ts
+@@ -35,7 +35,7 @@
+ import { cornerGroups, detectPolygon } from '../flatness/corners';
+ import { closedLoops, midRingCovers, midRingStalks } from '../flatness/midring';
+ import { dcos, dsin, npMean } from './detmath';
+-import { c2cTilesSim } from './c2c';
++import { c2cPositions, c2cTilesSim, type C2CNet } from './c2c';
+ 
+ export type OutlineKind = 'foundation' | 'row' | 'border' | 'polygon' | 'polybase' | 'halfbase' | 'half';
+ type P2 = [number, number];
+@@ -71,6 +71,8 @@
+ }
+ 
+ export interface Outline {
++  /** corner-to-corner tiles under a border (N23): their nodes' places on the grid the border was laid round */
++  tiles?: Map<number, P2>;
+   /** reference position per node (NaN where none) */
+   qx: Float64Array;
+   qy: Float64Array;
+@@ -279,7 +281,7 @@
+  * mitre to mitre (`evenSides`), crosswise short-row wedges turned (`wedges`) and a side fan with a
+  * row worked round it laid as two arcs (`roundFans`). Omitted: off.
+  */
+-export interface OutlineOptions { evenSides?: boolean; wedges?: boolean; roundFans?: boolean }
++export interface OutlineOptions { evenSides?: boolean; wedges?: boolean; roundFans?: boolean; c2c?: C2CNet | null }
+ 
+ export function buildOutline(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number, opts: OutlineOptions = {}): Outline | null {
+   const out = buildLayout(g, wEff, w, h, chainNominal, tol, opts);
+@@ -1105,6 +1107,13 @@
+     return out;
+   }
+ 
++  // ---------------- a border round corner-to-corner tiles (N23) ----------------
++  // the tiles themselves keep their own plan (c2cPositions); only the rounds worked round them are laid
++  // out here, round the grid's rectangle. The pattern's corner entries are the ends of the last tile and
++  // of the first one, a tile apart, so the four corners are found as a hook finds them: the place nearest
++  // each vertex that takes two or more stitches (`3 sc in corner`, `6 sc in next row end`)
++  if (opts.c2c) return c2cBorder(g, out, opts.c2c, h, hbar, tol) ? out : null;
++
+   // ---------------- half polygons in rows from a ring (N16) ----------------
+   if (halfLayout(g, out, h)) return out;
+ 
+@@ -1178,6 +1187,54 @@
+   return out;
+ }
+ 
++/** The border rounds of a corner-to-corner piece round its grid of tiles; false when there are none or they do not fit. */
++function c2cBorder(g: Graph, out: Outline, plan: C2CNet, h: ArrayLike<number>, hbar: (r: number) => number, tol: number): boolean {
++  const c = plan.c, r0 = Math.max(...plan.tiles.map((t) => t.row)) + 1, nR = g.rounds.length;
++  if (r0 >= nR) return false;
++  const W = c * (Math.max(...plan.cell.map((q) => q[0])) + 1), H = c * (Math.max(...plan.cell.map((q) => q[1])) + 1);
++  const body = makePoly([[0, 0], [W, 0], [W, H], [0, H]]);
++  const at = new Map<number, P2>();
++  c2cPositions(g, plan, (i, x, y) => at.set(i, [x, y]));
++  let prev = body, shares = new Map<number, Share>();
++  const acc = new Map<string, Acc>();
++  for (let r = r0; r < nR; r++) {
++    // the places of the round before that take two or more stitches of this one
++    const into = new Map<string, { a: Anchor; k: number }>();
++    for (const i of roundIds(g, r)) for (const a of g.nodes[i].into) if ('node' in a) { const e = into.get(keyOf(a)) ?? { a, k: 0 }; e.k++; into.set(keyOf(a), e); }
++    const place = (a: Anchor): P2 | null => {
++      if (!('node' in a)) return null;
++      if (r > r0) return shares.has(a.node) ? pointAt(prev, norm(prev, 0.5 * (shares.get(a.node)!.lo + shares.get(a.node)!.hi))) : null;
++      const t = plan.tileOf[a.node];
++      if (t < 0) return null;
++      return a.part === 'side' ? [(plan.cell[t][0] + 0.5) * c, (plan.cell[t][1] + 0.5) * c] : at.get(a.node) ?? null;
++    };
++    const keys: string[] = [];
++    for (let v = 0; v < 4; v++) {
++      let best: { key: string; d: number; a: Anchor } | null = null;
++      for (const [key, e] of into) {
++        const p = e.k >= 2 ? place(e.a) : null;
++        const d = p ? hyp2(p[0] - prev.V[v][0], p[1] - prev.V[v][1]) : Infinity;
++        if (d < (best?.d ?? 1.5 * c)) best = { key, d, a: e.a };
++      }
++      if (!best || keys.includes(best.key)) return r > r0;
++      keys.push(best.key);
++      if (r === r0) {
++        // a corner tile worked into its row end is gone round on both its free sides; a corner stitch is a point
++        const half = 'part' in best.a && best.a.part === 'side' ? c : 0.5 * out.c[(best.a as { node: number }).node];
++        shares.set((best.a as { node: number }).node, { lo: prev.cum[v] - half, hi: prev.cum[v] + half });
++      }
++    }
++    // outlineRound takes the corners in working order
++    const seq = [...into.keys()];
++    keys.sort((a, b) => seq.indexOf(a) - seq.indexOf(b));
++    const res = outlineRound(g, out, r, 'border', keys, prev, shares, 4, h, hbar(r), tol, acc);
++    if (!res) return r > r0;
++    prev = res.poly; shares = res.shares;
++    if (r === r0) { out.body = body; out.K = 4; out.tiles = at; }
++  }
++  return true;
++}
++
+ /**
+  * One outline round: offset the previous curve, find the corner groups, map the round's nodes.
+  * Returns null (and leaves the round alone) when the corners cannot be matched to the vertices.
+--- a/app/src/core/sim/network.ts
++++ b/app/src/core/sim/network.ts
+@@ -711,7 +711,7 @@
+   // layout (outline.ts): wale, shear and wale-bend rest lengths are layout distances; course
+   // springs keep the stitch widths, bent by the chord/arc ratio of the reference curve; the
+   // foundation span takes the first row's length
+-  const outline = buildOutline(g, wEff, w, h, cfg.flatness?.chain_nominal ?? 0.85, cfg.flatness?.tol ?? 0.1, v1 ? {} : { evenSides: true, wedges: true, roundFans: true });
++  const outline = buildOutline(g, wEff, w, h, cfg.flatness?.chain_nominal ?? 0.85, cfg.flatness?.tol ?? 0.1, v1 ? {} : { evenSides: true, wedges: true, roundFans: true, c2c });
+   if (outline) applyOutline(outline, g.nodes.map((nd) => nd.round), counting, chspChain, Lc, gi, gj, gL, gt);
+   // E2o (round 12, not for version 1): an oval round a foundation chain takes its wale, shear and
+   // wale-bend rest lengths from its stadium (stadium.ts), its foundation chain the straight sides'
+@@ -1090,6 +1090,10 @@
+   for (let idx = 0; idx < gi.length; idx++) {
+     const a = gi[idx], b = gj[idx], t = gt[idx];
+     if (t === WALE || t === SHEAR || t === BEND_WALE) {
++      // a border stitch worked into a corner-to-corner tile: into the tile's free edge, which is up to a
++      // cell away from the node that stands for its row end, so its springs take the layout's distance
++      const q = has(a) ? o.tiles?.get(b) : undefined;
++      if (q && counting[a]) { gL[idx] = hyp(o.qx[a] - q[0], o.qy[a] - q[1]); continue; }
+       if (counting[a] && has(a) && has(b) && !(o.colScale[b] > 0)) gL[idx] = dist(a, b);
+       // the base round of a polygon worked into a magic ring: spokes to the n-gon's centre
+       else if (t === WALE && b >= n && counting[a] && has(a) && (o.roundKind[round[a]] === 'polybase' || o.roundKind[round[a]] === 'halfbase')) gL[idx] = hyp(o.qx[a], o.qy[a]);
+--- a/app/src/core/sim/embedding.ts
++++ b/app/src/core/sim/embedding.ts
+@@ -93,6 +93,8 @@
+     kind = 'outline';
+     const o = net.outline;
+     for (let i = 0; i < n; i++) if (inc[i] && o.has[i]) put(i, o.qx[i], o.qy[i]);
++    // a border laid out round corner-to-corner tiles: the tiles on their own grid
++    if (net.c2c) c2cPositions(net.graph, net.c2c, (i, x, y) => { if (inc[i] && !placed[i]) put(i, x, y); });
+   } else if (net.c2c) {
+     // E5c: corner-to-corner tiles on their grid (N23)
+     kind = 'outline';
