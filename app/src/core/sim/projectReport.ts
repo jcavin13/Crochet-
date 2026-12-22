@@ -140,16 +140,25 @@ function flatPoint(net: Network, i: number): [number, number] | null {
   return l < 0 ? null : [P[2 * l], P[2 * l + 1]];
 }
 
+/** Two stitches of one round with nothing worked between them. */
+function nextTo(net: Network, a: number, b: number): boolean {
+  const nodes = net.graph.nodes;
+  return Math.abs(a - b) === 1 && a < net.nNodes && b < net.nNodes && nodes[a].round === nodes[b].round;
+}
+
 /**
  * Reference path along an edge's particles: the distances between them in their piece's own flat
- * layout. Consecutive join points need not be neighbours (joined at loops they are a side apart), so
- * stitch widths stand in only where the layout does not draw them.
+ * layout. Consecutive join points need not be neighbours (joined at loops they are a side apart). Two
+ * stitches made one after the other are a stitch width apart whatever shape the piece takes: a tube or
+ * a ball has no true flat layout, which would draw its rounds too long. Widths also stand in where the
+ * layout does not draw a stitch.
  */
 function refPath(net: Network, edge: number[]): number {
   const pr = net.project!;
   let L = 0;
   for (let k = 1; k < edge.length; k++) {
     const a = edge[k - 1], b = edge[k];
+    if (nextTo(net, a, b)) { L += 0.5 * (net.width[a] + net.width[b]); continue; }
     const pn = pr.nets[pr.pieceOf[a]];
     const o = pn?.net.outline;
     const la = pn?.view.local.get(a), lb = pn?.view.local.get(b);

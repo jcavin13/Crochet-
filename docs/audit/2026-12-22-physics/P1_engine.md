@@ -19,9 +19,9 @@ Started from the piece's own form, all 13 baskets, cones and amigurumi tried end
 |---|---|---|---|---|
 | E1 | high | **Closed and tube-shaped pieces crumple in the Free view**, the view such pieces open in. 7 of 13 forms are 83-162 % out of round, yet reported "converged". The head + body comes out bent, 51 % off its drawn radius. | ran; opening view read | `shapes.ts` |
 | E2 | high | **Ovals and rectangles in the round collapse to a plane in the Free view**: both halves lie in each other, exactly zero thickness, "converged". The nudge that should break the symmetry acts only along z, so y stays exactly 0. | ran | `plane.ts` |
-| E3 | high | **In turned rows, stitches sharing a chain loop have crossed legs**: 247 of 379 neighbour pairs. Without a row layout this can also flip the row's direction: one fixture gives 2.3 mm sc a rest length of up to 75 mm. It changes blocked results too. | ran + read | `crossed.ts`, `foundation.ts` |
+| E3 | high; **fixed, see the end** | **In turned rows, stitches sharing a chain loop have crossed legs**: 247 of 379 neighbour pairs. Without a row layout this can also flip the row's direction: one fixture gives 2.3 mm sc a rest length of up to 75 mm. It changes blocked results too. | ran + read | `crossed.ts`, `foundation.ts` |
 | E4 | high | **Layered roses have no front or back.** Petals that should be behind fall on either side about equally (124 / 146 in Beeton's layered rose) and pass through each other. On a table every tier is at the same height. | ran | `layers.ts` |
-| E5 | medium | **The shape measure's axis can lie in the fabric.** In 27 of 139 pieces it is over 45° from the fabric's normal; 14 of these change class when measured from the normal. The Free view stands the piece up along that axis, so these are drawn tipped over. | ran; view read | `refstart.ts` |
+| E5 | medium; **fixed, see the end** | **The shape measure's axis can lie in the fabric.** In 27 of 139 pieces it is over 45° from the fabric's normal; 14 of these change class when measured from the normal. The Free view stands the piece up along that axis, so these are drawn tipped over. | ran; view read | `refstart.ts` |
 | E6 | medium | **"On a table" flattens real cups and ruffles.** An sc cup 30 mm tall (5 per round, 10 rounds) shows as 11 mm, "flat"; a 48 mm cone as 18 mm. The same resting step sets each motif's class in a project report. | ran | `table.ts`, `cuptable.ts` |
 | E7 | medium | **The shape depends on the start.** From the flat layout instead of growth, 35 of 139 pieces change class; the energy is lower for 34, higher for 52. Thread instead of worsted, an exact rescaling, changes 5 of 58 classes. | ran | `refstart.ts`, `survey.ts` |
 | E8 | low | "Converged" means "the forces balance", not "this is the best shape", or even a minimum (E2 is a saddle). Nothing warns the user. | ran | `plane.ts` |
@@ -175,3 +175,92 @@ crumpled bodies (cylinder + skirt 0.99, head and body + skirt 1.50). `rectangle_
 crumple (39.5 → 32.4): its rest lengths are a disc's. `foundation_loops` is E3. Baskets stand up, but their open rim
 settles oval (last round 0.7 to 1.1 out of round, against 1.2 to 1.6 before; the base is round to 0.03), and the hat's
 brim still waves. Nothing here has been compared with yarn.
+
+## Fixed: E3 and E5, in the engine
+
+Ran, on every preset, corpus piece, fixture and project the solver takes (pieces, scripts and picture in `P1/`).
+"Implausible" and "more believable" are judgements; nothing here has been compared with yarn.
+
+![Before and after](P1/fix_picture.png)
+
+### E3: a round worked the other way meets a loop at its last chain
+
+Spec §3 (one sentence), `resolveAnchorParticles` and `globalLegs` in the app, the same two in the lab. The
+direction is counted from `turned` (lasting) and `reversed` (crab stitch, that round only), within one piece.
+
+- Neighbours with crossed legs: 247 of 379 before, 36 after. The 36 are seven dc in a ch-5, where the outer posts
+  bend round the loop; their order is right. No row's direction is flipped any more, and `foundation_loops` has no
+  75 mm rest length.
+- 35 of 443 networks change: 17 edgings, 2 bordered C2C blankets, 3 corpus pieces, `trtr-wheel`,
+  `ridged-cross-square`, 9 fixtures, and one project (`project_hex_halves`, whose half motifs are worked in turned rows).
+- **Blocked verdicts that change: one.** `foundation_loops`: firm pinning (16.6 %) -> blocks flat (2.1 %). More
+  believable: the 16.6 % came from the 75 mm springs.
+- Shape words that change:
+
+| Piece | View | Before | After | More believable? |
+|---|---|---|---|---|
+| Kerzman scallop edging | Free; regions | flat; flat | cup; not flat | Unclear. Energy 2.88 -> 1.32, fans uncrossed; the strip now curls |
+| Riego vine leaf | table | ruffle | flat | Yes. Energy 9.81 -> 2.32 |
+| c2c-stripes | Free; regions | ruffle; flat | cup; not flat | Neither: a bordered C2C has no tile layout, so both are crumpled. "Will not block flat" stays |
+| crosswise-frame-2 | Free | flat | cup | Unclear: A 0.22 -> 0.35, either side of 0.25 |
+| crosswise-frame | regions | not flat | flat | Yes |
+| fan-arches | Free | cup | flat | Yes |
+| frame-fan-arches | regions | flat | not flat | Unclear |
+| fixture `edging_crosswise_fan` | Free; regions | flat; flat | cup; not flat | Unclear |
+
+- References moved: `project_hex_halves` (network and lab record), four `edging_crosswise_*` blocking records (needed
+  stretch by 0.1 to 3.5 points; pins, layout and verdicts the same), two rows of the corpus report.
+
+### E5: measured, and stood up, along the fabric's own normal
+
+Spec §5 step 2, `shapeMetric` in the app and `shape_metric` in the lab. The axis is the direction most of the area
+enclosed by the rounds faces (principal axis of the rounds' area vectors). Rows, projects and rounds that enclose
+nothing keep the least-variance direction; a piece on a table uses the table's normal. For a closed form it is the
+form's own axis, since every round encloses it, so one rule covers both and nothing depends on working direction.
+Positions do not change, only what is measured along (and the legacy blocking plane).
+
+- Free view, 411 pieces: 44 axes turn by more than 45°, 22 shape words change. **No closed form changes word** (21 pieces).
+  No blocked verdict changes.
+- Projects (14, Free and table): one change, `project_picot_flowers` Free, first flower ruffle -> flat, so the whole
+  reads flat, as the lab's record already did.
+- On a table, 350 pieces up to 1200 stitches: 21 words change, 10 of them closed forms, all read "ruffle" before along
+  a sideways axis. Sphere, bead, cylinder, head and body, basket: ruffle -> cup. `group_treble` goes cup -> ruffle.
+- Free words that change (A, W before -> after):
+
+| Piece | Before | After | Axis turned |
+|---|---|---|---|
+| rep-from-star-rosette-8 | cup (0.727, 0.456) | ruffle (0.563, 0.626) | 42° |
+| vintage-beeton-doyley-fan-rosette-6 | ruffle (0.315, 0.773) | flat (0.19, 0.201) | 53° |
+| vintage-beeton-doyley-picot-rosette-6 | ruffle (0.264, 0.535) | flat (0.182, 0.244) | 46° |
+| vintage-beeton-doyley-point-star-6 | cup (0.322, 0.314) | ruffle (0.301, 0.322) | 20° |
+| vintage-beeton-doyley-rosette-4 | cup (0.869, 0.439) | ruffle (0.245, 0.81) | 74° |
+| vintage-beeton-doyley-trefoil-3 | cup (0.771, 0.461) | ruffle (0.527, 0.673) | 47° |
+| vintage-priscilla-1912-layered-rose-6 | ruffle (0.603, 0.731) | cup (0.55, 0.499) | 29° |
+| after-vintage-beeton-clover-border | ruffle (0.354, 0.359) | cup (0.337, 0.282) | 18° |
+| after-vintage-beeton-doyley-cone-star-7 | cup (0.66, 0.573) | ruffle (0.545, 0.579) | 34° |
+| after-vintage-beeton-doyley-point-star-6 | cup (0.608, 0.579) | ruffle (0.235, 0.499) | 74° |
+| after-vintage-corticelli-1919-wedge-wheel-8 | ruffle (0.263, 0.824) | flat (0.142, 0.105) | 57° |
+| after-vintage-kerzman-ridged-square-4 | cup (0.775, 0.426) | ruffle (0.313, 0.89) | 66° |
+| after-vintage-lady-star-5 | ruffle (0.295, 0.37) | cup (0.27, 0.188) | 23° |
+| after-vintage-mee-doily-wedge-wheel-6 | ruffle (0.348, 0.392) | cup (0.333, 0.326) | 17° |
+| leaf-rosette | ruffle (0.517, 0.543) | cup (0.52, 0.513) | 16° |
+| leaning-wings | ruffle (0.255, 0.503) | flat (0.249, 0.215) | 33° |
+| medallion-ring | ruffle (0.263, 0.404) | flat (0.241, 0.184) | 21° |
+| trtr-wheel | cup (0.513, 0.502) | ruffle (0.432, 0.501) | 33° |
+| rose-square | ruffle (0.638, 0.825) | cup (0.47, 0.399) | 52° |
+| gap_flower | cup (0.479, 0.474) | ruffle (0.463, 0.468) | 15° |
+| one_round_leaves | cup (0.851, 0.479) | ruffle (0.141, 1.006) | 80° |
+| points_crowded | cup (0.536, 0.427) | ruffle (0.117, 0.855) | 77° |
+
+  Most believable: the fan rosette, wedge wheel and picot rosette, which lie nearly flat and were called ruffles because
+  they were measured edge-on. The others are crumpled either way, so cup against ruffle means little for them.
+- In the plain growth used by the corpus report, one word gets less believable: `vintage-rundall-point-medallion-8`,
+  cup by the count rule, goes from cup to ruffle; `vintage-beeton-doyley-fan-rosette-6` goes the other way, to agreeing.
+  The bent tube of `vintage-priscilla-tatting-butterfly-body` still reads cup, but shallower (A 2.13 -> 0.80).
+- The table's own faults (E4 and the lack of bending stiffness) remain: a bowl still lies down flat there.
+- References moved: eight `*.lab.json` (`sc_sphere`, `sc_cone`, `hyperbolic_plane`, two flat circles, `simple_doily`,
+  `chain_space_motif`, `granny_octagon`): shape numbers only, every word the same except round 6 of the sphere's growth
+  (ruffle -> cup). The six other records the script rewrites are solver noise within tolerance and were put back.
+  The corpus report's shape columns.
+- Tests corrected because they asserted the old rule: `sim.test.ts` "PCA axis" (a flat disc now takes the rounds' rule;
+  the case still checks PCA too) and the legacy blocking hash in `formStart.test.ts` (it flattens along this axis).

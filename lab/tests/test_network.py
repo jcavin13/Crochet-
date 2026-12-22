@@ -116,3 +116,32 @@ def test_zero_length_closed_course_is_straight(variant):
     assert t == COURSE and L == pytest.approx(3.25)          # w_slst, not shortened to a chord
     L, _, t = p[(first, first + 2)]
     assert t == BEND_COURSE and L == pytest.approx(6.5)       # two slip-stitch widths, straight
+
+
+def test_turn_parity():
+    """physics.md §3: a loop is met from its last chain by a round worked the other way; `turned` lasts,
+    `reversed` (crab stitch) is for its own round, and pieces are not compared (P1 audit E3)."""
+    R = [{}, {"turned": True}, {}, {"reversed": True}, {}, {"turned": True}, {"piece": 1, "turned": True}]
+    f = G.turn_parity(R)
+    assert [f(0, r) for r in range(1, 6)] == [True, True, False, True, False]
+    assert f(3, 4) and not f(1, 2) and not f(2, 1) and not f(5, 6)
+
+
+def test_turned_rows_hang_uncrossed():
+    """The legs of a turned row in one chain loop go from its last chain back to its first."""
+    pat = G.load(SPEC_DIR / "fixtures" / "extra" / "n10" / "foundation_loops.graph.json")
+    net = build_network(pat)
+    g = pat["graph"]
+    seen = 0
+    for s in g["spaces"]:
+        if s["kind"] != "chsp":
+            continue
+        for r, R in enumerate(g["rounds"]):
+            v = [net.anchor_particles[n["id"]][0] for n in g["nodes"] if n["round"] == r and r > s["round"] and R["turned"]
+                 and n["type"] not in ("ch", "slst") and any(a.get("space") == s["id"] for a in n["into"])]
+            if len(set(v)) > 1:
+                seen += 1
+                assert v == sorted(v, reverse=True)
+    assert seen > 1
+    L = max(net.L[q] / max(net.height[net.i[q]], net.height[net.j[q]]) for q in range(net.m) if net.kind[q] == WALE)
+    assert L < 6

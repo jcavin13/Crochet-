@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Pattern } from '../graph';
+import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
 import {
   block, buildNetwork, createSim, Grower, Lbfgs, Placer, shapeMetric, simulate, springEnergy, type SimResult,
@@ -140,7 +141,7 @@ describe('solver', () => {
 });
 
 describe('shape metric', () => {
-  it('PCA axis: least-variance eigenvector with its largest component positive', () => {
+  it('a flat disc: its normal, with the largest component positive, by its rounds and by PCA', () => {
     // a tilted flat disc with normal ±(0, -0.6, 0.8): the largest-magnitude component (z) is made positive
     const X: number[] = [], rounds: number[] = [];
     const n = [0, -0.6, 0.8], u = [1, 0, 0], v = [0, 0.8, 0.6];
@@ -149,15 +150,56 @@ describe('shape metric', () => {
       for (let d = 0; d < 3; d++) X.push(5 * r * (Math.cos(t) * u[d] + Math.sin(t) * v[d]));
       rounds.push(r);
     }
+    for (const kind of ['rounds', 'pca'] as const) {
+      const m = shapeMetric(X, rounds, simConfig, { pca: kind === 'pca' });
+      expect(m.axisKind).toBe(kind);
+      expect(m.axis[0]).toBeCloseTo(n[0], 9);
+      expect(m.axis[1]).toBeCloseTo(n[1], 9);
+      expect(m.axis[2]).toBeCloseTo(n[2], 9);
+      expect(m.class).toBe('flat');
+      expect(m.A).toBeLessThan(1e-12);
+      expect(m.outer_radius).toBeCloseTo(15, 9);
+    }
+  });
+  // physics.md §5 step 2 (docs/audit/2026-12-22-physics/P1_engine.md E5)
+  const stack = (rows: { r: number; z: number; dx?: number; back?: boolean }[]) => {
+    const X: number[] = [], rounds: number[] = [];
+    rows.forEach(({ r, z, dx = 0, back }, q) => {
+      for (let k = 0; k < 12; k++) { const t = ((back ? -1 : 1) * 2 * Math.PI * k) / 12; X.push(r * Math.cos(t) + dx, r * Math.sin(t), z); rounds.push(q); }
+    });
+    return shapeMetric(X, rounds);
+  };
+  it('a flat piece whose centre is off the middle of its edge is measured along its normal, not across', () => {
+    const m = stack([{ r: 5, z: 0, dx: 6 }, { r: 10, z: 0, dx: 3 }, { r: 15, z: 0 }]);
+    expect(m.axis[2]).toBeCloseTo(1, 9);
+    expect(m.class).toBe('flat');
+  });
+  it('a ball, a tube and a cup keep their own axis, up from the first round, whichever way the rounds are worked', () => {
+    const ball = stack([1, 2, 3, 4, 5, 6, 7].map((k) => ({ r: 10 * Math.sin((k * Math.PI) / 8), z: 10 * Math.cos((k * Math.PI) / 8), back: k % 2 === 1 })));
+    expect(ball.axis[2]).toBeCloseTo(-1, 9);
+    expect(ball.class).toBe('cup');
+    const tube = stack([0, 1, 2, 3, 4, 5].map((k) => ({ r: 4, z: 6 * k, back: k % 2 === 0 })));
+    expect(tube.axis[2]).toBeCloseTo(1, 9);
+    const cup = stack([1, 2, 3].map((k) => ({ r: 4 * k, z: 4 * k })));
+    expect(cup.axis[2]).toBeCloseTo(1, 9);
+    expect(cup.class).toBe('cup');
+  });
+  it('rounds that enclose nothing (folded flat): the least-variance direction', () => {
+    const X: number[] = [], rounds: number[] = [];
+    for (let r = 1; r <= 3; r++) for (const x of [-r, 0, r, 0]) { X.push(8 * x, 0, 3 * r); rounds.push(r); }
     const m = shapeMetric(X, rounds);
     expect(m.axisKind).toBe('pca');
-    expect(m.axis[0]).toBeCloseTo(n[0], 9);
-    expect(m.axis[1]).toBeCloseTo(n[1], 9);
-    expect(m.axis[2]).toBeCloseTo(n[2], 9);
-    expect(m.class).toBe('flat');
-    expect(m.A).toBeLessThan(1e-12);
-    expect(m.outer_radius).toBeCloseTo(15, 9);
+    expect(m.axis[1]).toBeCloseTo(1, 9);
   });
+  it('on a table the measure uses the table\'s normal: a full sc disc lying there is not a ruffle', () => {
+    const inc = (n: number, k: number) => `Rnd ${k}: *${k > 2 ? `sc in next ${k - 2} sts, ` : ''}inc* x${n}. (${n * k})`;
+    const c = compilePattern(['Rnd 1: mr, 8 sc in ring. (8)', ...Array.from({ length: 9 }, (_, q) => inc(8, q + 2))].join('\n') + '\n').pattern!;
+    const h = createSim(c, paramsFor(c), { table: true });
+    while (!h.step(1000).done);
+    const m = h.metric()!;
+    expect(m.axis).toEqual([0, 0, 1]);
+    expect(m.class).toBe('flat');   // W 1.00 "ruffle" before, along an axis 80° off the vertical
+  }, 60000);
   it('eigSym3 decomposes', () => {
     const { values, vectors } = eigSym3([[4, 1, 0], [1, 3, 0.5], [0, 0.5, 1]]);
     for (let k = 0; k < 3; k++) {

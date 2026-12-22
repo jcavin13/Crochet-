@@ -67,6 +67,10 @@ infinity (a NaN energy); a rest length that comes out ≤ 0 is set to `MIN_REST`
 * `{node: a}` → particle a.
 * `{space: s}`, chain space with chains c_1..c_n: let the distinct nodes anchored in s, in working
   order, be j = 1..m. Node j attaches to chain `c_q`, q = clamp(floor(j·(n+1)/(m+1) + 0.5), 1, n).
+  When node j's round is worked in the opposite direction to the loop's own round (same piece; `turned`
+  turns the work from that round on, `reversed` runs back for that round alone), it meets the loop at
+  its last chain and node j attaches to c_{n+1−q}. (2026-12-22; before, the stitches of a turned row
+  crossed over each other, and the crossed pairs could turn the row's direction σ round.)
 * `{space: s}`, ring with n ≥ 1 chains: node j of m attaches to chain `c_q`, q = floor((j−1)·n/m) + 1.
 * `{space: s}`, magic ring: the virtual particle, with rest length
   L = max(h_j, m·w̄/(2π)), w̄ = mean width of the m nodes worked into the ring (so their tops sit
@@ -99,9 +103,15 @@ interactive view uses looser tolerances and says so.
 Computed on the relaxed, un-blocked piece, real particles only.
 
 1. c = centroid; R_g = RMS distance of particles from c.
-2. Axis n: let a = (centroid of last round) − (centroid of first round). If |a| > `axis_min` · R_g,
-   n = a/|a| (cups, cones, spheres: the round centroids march along the axis). Otherwise n = the
-   direction of least variance (PCA) of all particles.
+2. Axis n, the fabric's own normal: the direction most of the area enclosed by the rounds faces. Let
+   a_r = ½ Σ x_i × x_{i+1} be round r's area vector (its particles in working order, closed); n = the
+   principal axis of Σ_r a_r a_rᵀ / |a_r|. A flat piece gets its plane's normal; a ball, tube, cup or
+   cone gets its axis, since every round encloses it. Pieces with rows, projects, and rounds that enclose
+   next to nothing (Σ|a_r| ≤ 10⁻³ · R_g² per round): the direction of least variance (PCA) of all
+   particles. A piece resting on a table: the table's normal. Sign: with a = (centroid of last round) −
+   (centroid of first round), n·a > 0 when |n·a| > `axis_min` · R_g (a cup opens upwards), else the
+   largest component of n positive; the measure does not depend on it. (2026-12-22; before, n was a
+   itself, which lies in the fabric of a piece whose centre is not at the middle of its last round.)
 3. z_i = (x_i − c)·n. For each round r with at least 3 nodes: mean z̄_r and standard deviation σ_r.
 4. **Depth** A = (max_r z̄_r − min_r z̄_r) / R_g. **Waviness** W = max_r σ_r / R_g.
 5. Class: `flat` if A < `tau_flat` and W < `tau_flat`; otherwise `ruffle` if W > A; otherwise `cup`.

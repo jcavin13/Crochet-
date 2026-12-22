@@ -15,7 +15,7 @@ export interface ShapeMetric {
   outer_radius: number;
   axis: [number, number, number];
   centroid: [number, number, number];
-  axisKind: 'rounds' | 'pca';
+  axisKind: 'rounds' | 'pca' | 'given';
 }
 
 /** Eigen-decomposition of a symmetric 3×3 matrix (cyclic Jacobi). Columns of V are eigenvectors. */
@@ -48,11 +48,44 @@ export function eigSym3(Ain: number[][]): { values: number[]; vectors: number[][
   return { values: order.map((i) => A[i][i]), vectors: order.map((i) => [V[0][i], V[1][i], V[2][i]]) };
 }
 
+/** Rounds that enclose less than this share of R_g² each, on average, face nowhere (a piece folded flat on itself). */
+const MIN_LOOP_AREA = 1e-3;
+
+/**
+ * The fabric's normal of a piece worked in rounds (physics.md §5 step 2): the direction most of the area
+ * its rounds enclose faces — the principal axis of Σ a aᵀ / |a| over the rounds' area vectors a, so it does
+ * not depend on which way a round is worked. A flat piece: its plane's normal; a ball, tube or cone: its
+ * axis (every round encloses it). Null when the rounds enclose next to nothing.
+ */
+export function roundsNormal(D: number[][], rr: number[], rounds: number[], Rg: number): [number, number, number] | null {
+  const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  let total = 0;
+  for (const r of rounds) {
+    const P = D.filter((_, q) => rr[q] === r);
+    if (P.length < 3) continue;
+    const a = [0, 0, 0];
+    const o = P[0];
+    for (let k = 1; k + 1 < P.length; k++) {
+      const u = [P[k][0] - o[0], P[k][1] - o[1], P[k][2] - o[2]], v = [P[k + 1][0] - o[0], P[k + 1][1] - o[1], P[k + 1][2] - o[2]];
+      a[0] += (u[1] * v[2] - u[2] * v[1]) / 2;
+      a[1] += (u[2] * v[0] - u[0] * v[2]) / 2;
+      a[2] += (u[0] * v[1] - u[1] * v[0]) / 2;
+    }
+    const l = hyp(a[0], a[1], a[2]);
+    if (!(l > 0)) continue;
+    total += l;
+    for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) M[p][q] += (a[p] * a[q]) / l;
+  }
+  if (!(total > MIN_LOOP_AREA * Rg * Rg * rounds.length)) return null;
+  return eigSym3(M).vectors[2] as [number, number, number];
+}
+
 /**
  * X: flat [3·n] positions of the real (node) particles (extra entries ignored); nodeRounds: round
- * per node. Rows with NaN are particles not yet made and are skipped.
+ * per node. Rows with NaN are particles not yet made and are skipped. `pca`: a piece made in rows (the
+ * least-variance direction); `axis`: the direction to measure along (on a table: its normal).
  */
-export function shapeMetric(X: ArrayLike<number>, nodeRounds: ArrayLike<number>, config: SimConfig = defaultConfig, opts: { pca?: boolean } = {}): ShapeMetric {
+export function shapeMetric(X: ArrayLike<number>, nodeRounds: ArrayLike<number>, config: SimConfig = defaultConfig, opts: { pca?: boolean; axis?: [number, number, number] } = {}): ShapeMetric {
   const n = nodeRounds.length;
   const sel: number[] = [];
   for (let i = 0; i < n; i++) if (!Number.isNaN(X[3 * i])) sel.push(i);
@@ -71,22 +104,25 @@ export function shapeMetric(X: ArrayLike<number>, nodeRounds: ArrayLike<number>,
     return m.map((v) => v / k);
   };
   let axis: [number, number, number] = [0, 0, 1];
-  let axisKind: 'rounds' | 'pca' = 'pca';
+  let axisKind: ShapeMetric['axisKind'] = 'pca';
   if (rounds.length) {
     const f = centroidOf(rounds[0]), l = centroidOf(rounds[rounds.length - 1]);
     const a = [l[0] - f[0], l[1] - f[1], l[2] - f[2]];
-    const na = hyp(a[0], a[1], a[2]);
-    if (!opts.pca && Rg > 0 && na > config.axis_min * Rg) {
-      axis = [a[0] / na, a[1] / na, a[2] / na];
-      axisKind = 'rounds';
+    const nr = !opts.axis && !opts.pca && Rg > 0 ? roundsNormal(D, rr, rounds, Rg) : null;
+    if (opts.axis) {
+      axis = opts.axis;
+      axisKind = 'given';
     } else {
       const cov = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
       for (const v of D) for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) cov[p][q] += v[p] * v[q];
       for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) cov[p][q] /= D.length || 1;
-      const v = eigSym3(cov).vectors[0];
+      const v = nr ?? eigSym3(cov).vectors[0];
+      if (nr) axisKind = 'rounds';
       let k = 0;
       for (let d = 1; d < 3; d++) if (Math.abs(v[d]) > Math.abs(v[k])) k = d;
-      const sgn = v[k] < 0 ? -1 : 1;
+      // the way the rounds march (a cup opens upwards), else the largest component positive
+      const up = v[0] * a[0] + v[1] * a[1] + v[2] * a[2];
+      const sgn = (nr && Math.abs(up) > config.axis_min * Rg ? up : v[k]) < 0 ? -1 : 1;
       axis = [sgn * v[0], sgn * v[1], sgn * v[2]];
     }
   }
@@ -123,9 +159,8 @@ export function shapeMetric(X: ArrayLike<number>, nodeRounds: ArrayLike<number>,
 }
 
 /**
- * A piece made in rows has no axis its rounds march along: its first and last rows lie side by
- * side, so the round-centroid axis would lie in the fabric (SPEC_NOTES "Shape metric": row pieces
- * use the PCA axis, the normal of a flat piece). Every other piece: physics.md §5 unchanged.
+ * A row encloses nothing, so a piece made in rows has no rounds' normal: it uses the PCA axis, the
+ * normal of a flat piece (SPEC_NOTES "Shape metric").
  */
 export function usesPcaAxis(g: { rounds: { kind: string }[]; pieces?: unknown[] }): boolean {
   // a project: its pieces lie side by side (SPEC_NOTES N16)
@@ -133,8 +168,8 @@ export function usesPcaAxis(g: { rounds: { kind: string }[]; pieces?: unknown[] 
   return g.rounds.some((r) => r.kind === 'row');
 }
 
-/** shapeMetric of the real particles of a network's positions (axis rule as above). */
-export function networkMetric(net: { nNodes: number; particleRound: Int32Array; graph: { rounds: { kind: string }[]; pieces?: unknown[] } }, X: ArrayLike<number>, config: SimConfig = defaultConfig): ShapeMetric {
+/** shapeMetric of the real particles of a network's positions (axis rule as above, unless `axis` is given). */
+export function networkMetric(net: { nNodes: number; particleRound: Int32Array; graph: { rounds: { kind: string }[]; pieces?: unknown[] } }, X: ArrayLike<number>, config: SimConfig = defaultConfig, axis?: [number, number, number]): ShapeMetric {
   const Xs = 'subarray' in X ? (X as Float64Array).subarray(0, 3 * net.nNodes) : X;
-  return shapeMetric(Xs, net.particleRound.subarray(0, net.nNodes), config, { pca: usesPcaAxis(net.graph) });
+  return shapeMetric(Xs, net.particleRound.subarray(0, net.nNodes), config, { pca: usesPcaAxis(net.graph), axis });
 }

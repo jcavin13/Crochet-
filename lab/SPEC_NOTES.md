@@ -683,7 +683,8 @@ edge, in the plane of the two pieces, / w̄ (a long bow of the free hinge is not
 strain = |strain of side a − strain of side b|, each side's corner-to-corner length (else its
 edge path: consecutive join points, which joined at loops lie a side apart, by their distance in the
 piece's own flat reference layout, a slip stitch made into the neighbour standing at the stitch before
-it; half the two stitch widths, used before 2026-12-22, only where that layout does not draw them)
+it; half the two stitch widths for stitches made one after the other, since a tube or ball has no true
+flat layout, and where that layout does not draw them)
 against its own layout — a join forces its two sides to one length, so a mismatch shows
 as the longer side gathered and the shorter stretched. Verdict: gapes when gap > 0.25, else puckers
 when wave > 0.4 or strain > 0.08, else flat (calibrated: matched joins ≤ 0.051 strain, ≤ 0.32 wave;
@@ -755,10 +756,13 @@ the first node of a corner group *with a leg* (a group may start with a chain), 
   max(A, W) up to 0.18. The nearest non-flat fixture is at 0.60 (hyperbolic W), and the cone and
   sphere are at A ≥ 1.5. With 0.25 the sim's flat band corresponds to |e| of about 2–4 %, still
   tighter than the analytic `tol` of 10 %. Nothing else in `sim_config.json` changed.
-* The classifier itself (physics.md §5) is unchanged. It uses all real particles, chains included.
-  The axis choice also worked on the sphere: `|a| > axis_min*Rg` selects the round-centroid axis.
-* PCA axis sign (only matters for reproducibility): flip the eigenvector so that its
-  largest-magnitude component is positive.
+* The classifier itself (physics.md §5) uses all real particles, chains included. Its axis is the
+  fabric's own normal (2026-12-22, `rounds_normal` / `roundsNormal`): the principal axis of the area
+  vectors of the rounds; rows, projects and rounds that enclose nothing use the PCA axis. Before, it
+  was the line from the first round's centroid to the last's when longer than `axis_min*Rg`, which
+  could lie in the fabric of an off-centre or crumpled piece.
+* Axis sign: the way the rounds march when that is clear (`axis_min*Rg` along the axis), else flip the
+  vector so that its largest-magnitude component is positive. No reported number depends on it.
 
 ## Flatness (analytic)
 

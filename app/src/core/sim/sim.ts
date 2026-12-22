@@ -318,7 +318,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
       show(tableJob.job.positions());
       if (st === 'running') return res(false, 'relaxing');
       const X = tableJob.job.positions();
-      tableCache.set(target, { X, converged: tableJob.job.converged(), metric: networkMetric(net, X, cfg) });
+      tableCache.set(target, { X, converged: tableJob.job.converged(), metric: networkMetric(net, X, cfg, [0, 0, 1]) });
       tableJob = null;
       return res(true, 'ready');
     }
