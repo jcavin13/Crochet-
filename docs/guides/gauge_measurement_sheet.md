@@ -202,6 +202,42 @@ two need only a ruler; do those first.
 * **e. How much blocking holds.** Pin a wet sc swatch stretched 15 % wider than it rests. Let it
   dry, unpin, wait a day, and measure the width.
 
+## 14. Three deciding discs (about 1.5 hours) — do these first, after task 1
+
+The internal audit of 2026-12-22 ran every model on every swatch here and looked for the pieces that
+would prove one of them wrong. These three do. Use the same worsted yarn and hook as task 1. Stop
+before the last round of each disc, lay the piece down and write down how it lies; then work the last
+round. The predictions are listed at the end of this sheet so that you can judge first.
+
+**A. Doubled edge** (single crochet)
+
+    Rnd 1: 6 sc in magic ring. (6)
+    Rnds 2–6: 6 increases, evenly spread, every round. (12, 18, 24, 30, 36)
+    Rnd 7: 2 sc in each st around. (72)
+
+**B. Crowded shells** (double crochet)
+
+    Rnd 1: 12 dc in magic ring. (12)
+    Rnd 2: 2 dc in each st around. (24)
+    Rnd 3: *dc in next st, 2 dc in next st* 12 times. (36)
+    Rnd 4: *sc in next st, ch 5, skip 3 sts* 9 times.
+    Rnd 5: 18 dc in each ch-5 loop. (162)
+
+Also measure the width of 10 dc inside one shell, along their tops.
+
+**C. Tripled mesh** (double crochet)
+
+    Rnds 1–2: as disc B. (24)
+    Rnd 3: *dc in next st, ch 1* 24 times.
+    Rnd 4: *dc in next dc, ch 2* 24 times.
+    Rnd 5: (dc, ch 3) 3 times in each dc of Rnd 4. (72 dc)
+
+For each, report before and after the last round:
+
+- at rest: cups / flat / ruffles, how many waves, and the tallest in mm;
+- the diameter;
+- after the last round only: pinned out damp and dried, then unpinned — stays flat, or goes back.
+
 ## What each task fixes
 
 Tasks 8 to 12 were proposed by the second independent audit (2026-12-08, section 6.2). No
@@ -222,3 +258,12 @@ further flatness or blocking constant is tuned until some of these are in.
 | 11 | open-lace verdicts, where the count rule and the simulation disagree |
 | 12 | amigurumi outline and stuffed size |
 | 13 | yarn-length estimates (a); the inputs a yarn-level blocking model would need (b–e) |
+| 14 | which of the three models is wrong about too many stitches: A the wave limit of the blocked view, B how tightly stitches pack in a shell, C whether long chains hide extra stitches from every model |
+
+### Predictions for task 14 (look after you have judged the pieces)
+
+| disc | count rule | blocked view | if it ruffles even after pinning | if it lies flat |
+|---|---|---|---|---|
+| A | ruffles, 72 % over | firm pinning | the blocked view lets too much through | the count rule is too strict |
+| B | ruffles, 141 % over | blocks flat | the simulation squeezes shells too far | the count rule packs too little |
+| C | flat | blocks flat | every model is wrong in the same way | the chain allowance holds |
