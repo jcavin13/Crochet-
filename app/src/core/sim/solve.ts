@@ -503,9 +503,9 @@ export class Grower {
   /** Stop after the rounds (no final pass): a project's piece grown alone (P11). */
   private readonly roundsOnly: boolean;
 
-  constructor(readonly net: Network, cfg: SimConfig, opts: { uptoRound?: number; gtolRound?: number; gtolFinal?: number; maxIter?: number; maxIterFinal?: number; table?: boolean | TableOptions; roundsOnly?: boolean } = {}) {
+  constructor(readonly net: Network, cfg: SimConfig, opts: { uptoRound?: number; gtolRound?: number; gtolFinal?: number; maxIter?: number; maxIterFinal?: number; table?: boolean | TableOptions; roundsOnly?: boolean; placer?: Placer } = {}) {
     this.roundsOnly = !!opts.roundsOnly;
-    this.placer = new Placer(net, cfg);
+    this.placer = opts.placer ?? new Placer(net, cfg);
     this.cfg = cfg;
     if (opts.table) this.placer.radialFromRoundCentroid = true;
     const R = net.graph.rounds.length;

@@ -1,0 +1,31 @@
+139 pieces; energy from the flat layout: lower (>1 %) 34 , same 53 , higher 52
+class changes with the start 35 Counter({('flat', 'flat'): 41, ('ruffle', 'ruffle'): 33, ('cup', 'cup'): 30, ('ruffle', 'flat'): 13, ('cup', 'flat'): 11, ('cup', 'ruffle'): 8, ('flat', 'ruffle'): 2, ('ruffle', 'cup'): 1})
+largest energies per stitch [('fx/extra/flatness/rectangle_in_the_round', 106, 39.71, 32.37, 'cup', 'cup'), ('fx/extra/n10/foundation_loops', 141, 33.33, 33.33, 'flat', 'flat'), ('fx/extra/n8/drop_petals', 105, 17.26, 17.26, 'cup', 'cup'), ('fx/extra/blocking/oval_mat', 447, 23.6, 0.04, 'cup', 'flat'), ('vintage-riego-vine-leaf-3', 254, 9.81, 9.81, 'ruffle', 'ruffle'), ('fx/extra/earlier/gap_flower', 162, 5.93, 5.95, 'cup', 'cup'), ('fx/extra/flatness/ring_overcrowded', 49, 1.4, 1.72, 'ruffle', 'ruffle'), ('vintage-priscilla-gap-shell-rosette-6', 155, 3.83, 3.78, 'cup', 'cup'), ('vintage-kerzman-scallop-edging', 130, 2.88, 2.88, 'flat', 'flat'), ('fx/extra/n8/roll_wheel', 77, 1.2, 1.31, 'ruffle', 'ruffle'), ('fx/extra/n8/short_row_wedge', 74, 1.06, 1.05, 'cup', 'cup'), ('fx/extra/flatness/points_crowded', 101, 1.22, 1.29, 'cup', 'ruffle'), ('fx/extra/blocking/c2c_rect_6x3', 146, 1.46, 1.45, 'cup', 'cup'), ('fx/extra/earlier/turned_hexagon', 131, 1.31, 1.34, 'ruffle', 'ruffle')]
+shape axis more than 45 deg off the fabric normal: 27 (corpus 11 of 53 ) class differs with the normal: 14
+   fx/extra/blocking/oval_mat cup 1.49 0.38 -> flat 0 0
+   fx/extra/blocking/vintage_cone_star_7 ruffle 0.33 0.73 -> ruffle 0.08 0.48
+   fx/extra/earlier/gap_flower cup 0.89 0.52 -> cup 0.48 0.37
+   fx/extra/earlier/joined_petals ruffle 0.58 0.66 -> ruffle 0.34 0.46
+   fx/extra/earlier/one_round_leaves cup 1.98 0.58 -> ruffle 0.24 0.32
+   fx/extra/earlier/picot_gather cup 0.99 0.62 -> cup 0.71 0.3
+   fx/extra/earlier/pointed_leaves ruffle 0.51 0.54 -> ruffle 0.28 0.31
+   fx/extra/earlier/ring_round cup 1.78 0.46 -> ruffle 0.12 0.44
+   fx/extra/earlier/slip_loops cup 0.75 0.56 -> ruffle 0.19 0.46
+   fx/extra/flatness/fringe_wheel cup 1.19 0.53 -> ruffle 0.12 0.54
+   fx/extra/flatness/lady_star ruffle 0.47 0.53 -> ruffle 0.23 0.39
+   fx/extra/flatness/points_crowded cup 0.54 0.43 -> ruffle 0.29 0.37
+   fx/extra/flatness/rectangle_in_the_round cup 2.27 0.63 -> flat 0 0
+   fx/extra/n10/group_treble cup 1.68 0.58 -> ruffle 0.04 0.26
+   fx/extra/n8/roll_wheel ruffle 0.66 0.68 -> ruffle 0.22 0.46
+   fx/extra/n9/tatring_round_travel cup 0.54 0.49 -> ruffle 0.21 0.33
+   teaching-cup-basket cup 1.8 0.2 -> ruffle 0.24 0.37
+   vintage-beeton-doyley-cone-star-7 ruffle 0.33 0.73 -> ruffle 0.08 0.48
+   vintage-beeton-doyley-fan-rosette-6 ruffle 0.32 0.77 -> flat 0.18 0.2
+   vintage-hnm-1916-rose-medallion-8 ruffle 0.55 0.58 -> ruffle 0.08 0.43
+   vintage-lady-star-5 ruffle 0.47 0.53 -> ruffle 0.23 0.39
+   vintage-priscilla-gap-shell-rosette-6 cup 1.2 0.4 -> ruffle 0.29 0.38
+   vintage-priscilla-tatting-butterfly-body cup 2.13 0.5 -> cup 0.47 0.44
+   vintage-riego-medieval-rose-6 ruffle 0.58 0.69 -> ruffle 0.31 0.55
+   vintage-riego-vine-leaf-3 ruffle 0.27 0.69 -> ruffle 0.02 0.59
+   vintage-rundall-point-medallion-8 cup 0.97 0.38 -> ruffle 0.19 0.34
+   vintage-white-fringe-wheel-20 cup 1.19 0.53 -> ruffle 0.12 0.54

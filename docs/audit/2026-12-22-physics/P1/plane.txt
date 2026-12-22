@@ -1,0 +1,4 @@
+oval_mat.cro (447 sts): largest |y| 0.0e+0 mm, E 17.09 cup | nudged and relaxed: E 2.82 | grown with a nudge in y too: E 0.04 cup A 0.33 W 0.23
+rectangle_in_the_round.cro (106 sts): largest |y| 0.0e+0 mm, E 39.46 cup | nudged and relaxed: E 32.45 | grown with a nudge in y too: E 32.36 cup A 1.31 W 0.87
+foundation_loops.cro (141 sts): largest |y| 0.0e+0 mm, E 33.33 flat | nudged and relaxed: E 33.33 | grown with a nudge in y too: E 33.33 flat A 0.01 W 0.05
+vintage-corticelli-1919-oval-cover.cro (2041 sts): largest |y| 0.0e+0 mm, E 36.41 flat | nudged and relaxed: E 2.49 | grown with a nudge in y too: E 0.07 cup A 0.88 W 0.27

@@ -1,0 +1,177 @@
+# P1: the spring model and its solver (commit ea8513e, 2026-12-22)
+
+**Labels.** *ran*: a script in `P1/` produced it. *read*: from the code or spec. *inferred*: reasoning only.
+Run a script with `cd app && npx tsx ../docs/audit/2026-12-22-physics/P1/<script>.ts`; its output is in the `.txt` of the same name.
+No prediction has been compared with yarn. "Implausible" is my judgement; "bug" means the maths or the model's own energy shows it.
+Nothing in the engine, specs, presets or fixtures is changed. One trial edit (E3) was made, measured and restored.
+
+## Bottom line
+
+**The energy maths is right. Where the solver starts is not.** Gradients, force balance, scaling and shapes with a known answer check out.
+But the Free view often stops in a crumpled state that the *same springs* rate as much worse than the correct shape.
+Started from the piece's own form, all 13 baskets, cones and amigurumi tried end at lower energy and close to the drawn shape, usually faster. No stiffness, rest length or threshold changes. For realistic 3D models this is the first thing to fix.
+
+![Top: Free view as shipped. Bottom: the same springs started from the piece's own form](P1/picture.png)
+
+## Findings
+
+| id | severity | finding | how known | reproduction |
+|---|---|---|---|---|
+| E1 | high | **Closed and tube-shaped pieces crumple in the Free view**, the view such pieces open in. 7 of 13 forms are 83-162 % out of round, yet reported "converged". The head + body comes out bent, 51 % off its drawn radius. | ran; opening view read | `shapes.ts` |
+| E2 | high | **Ovals and rectangles in the round collapse to a plane in the Free view**: both halves lie in each other, exactly zero thickness, "converged". The nudge that should break the symmetry acts only along z, so y stays exactly 0. | ran | `plane.ts` |
+| E3 | high | **In turned rows, stitches sharing a chain loop have crossed legs**: 247 of 379 neighbour pairs. Without a row layout this can also flip the row's direction: one fixture gives 2.3 mm sc a rest length of up to 75 mm. It changes blocked results too. | ran + read | `crossed.ts`, `foundation.ts` |
+| E4 | high | **Layered roses have no front or back.** Petals that should be behind fall on either side about equally (124 / 146 in Beeton's layered rose) and pass through each other. On a table every tier is at the same height. | ran | `layers.ts` |
+| E5 | medium | **The shape measure's axis can lie in the fabric.** In 27 of 139 pieces it is over 45° from the fabric's normal; 14 of these change class when measured from the normal. The Free view stands the piece up along that axis, so these are drawn tipped over. | ran; view read | `refstart.ts` |
+| E6 | medium | **"On a table" flattens real cups and ruffles.** An sc cup 30 mm tall (5 per round, 10 rounds) shows as 11 mm, "flat"; a 48 mm cone as 18 mm. The same resting step sets each motif's class in a project report. | ran | `table.ts`, `cuptable.ts` |
+| E7 | medium | **The shape depends on the start.** From the flat layout instead of growth, 35 of 139 pieces change class; the energy is lower for 34, higher for 52. Thread instead of worsted, an exact rescaling, changes 5 of 58 classes. | ran | `refstart.ts`, `survey.ts` |
+| E8 | low | "Converged" means "the forces balance", not "this is the best shape", or even a minimum (E2 is a saddle). Nothing warns the user. | ran | `plane.ts` |
+| E9 | low | Stitches never lean: a tube's columns stay exactly vertical (sideways step 0.00). | ran | `layers.ts` |
+
+## 1. Is the maths right? Yes
+
+- **Gradients** (`grads.ts`, 7 real networks, 85-2064 stitches). The 3D, 2D and table energies match finite differences to 2e-8 of the largest force. Net force and torque are zero to rounding. Rotation, mirror and shift leave the energy unchanged; scaling every length scales it exactly.
+- **Cones** (`exact.ts`), half-angle from the missing stitches, sin a = N·w / 2πh:
+
+| sc per round | 2 | 3 | 4 | 5 | 5.5 | 6 |
+|---|---|---|---|---|---|---|
+| expected | 19.6° | 30.2° | 42.1° | 56.9° | 67.1° | 90° |
+| measured | 19.0° | 29.8° | 41.8° | 56.8° | 63.0° | 89.9° |
+
+- **Excess.** 6 and 6.5 per round read flat; 7, 8, 10 and 12 ruffle.
+- **Tubes.** Radius is right to 2 % at 18 and 30 stitches. At 12 and 6 it is 5 % and 14 % high, partly because a 6-stitch ring is a hexagon. At 42 the tube crumples (25.6 mm instead of 43.4 mm): that is E1.
+
+## 2. The high findings
+
+### E1. Crumpled 3D forms
+
+| form | energy grown | energy, own form | out of round | time |
+|---|---|---|---|---|
+| `sc_sphere` fixture | 1.18 | 0.26 | 145 % → 8 % | 1.1 s → 0.06 s |
+| basket, 42 sts | 0.97 | 0.15 | 159 % → 70 % (soft rim) | 2.0 → 0.7 s |
+| egg | 0.31 | 0.02 | 106 % → 3 % | 0.9 → 0.05 s |
+| cylinder | 0.38 | 0.08 | 99 % → 7 % | 3.1 → 0.25 s |
+| head + body | 1.04 | 0.07 | 162 % → 8 % | 2.0 → 0.25 s |
+
+"Own form" (`lift.ts`): each round on a circle of its own course length, raised by the stitch height less the change in radius. The preset sphere, pear and mushroom already come out round.
+
+Likely cause (*inferred*): a new round continues the last one's direction, so the first round of a wall is laid flat and outward, then buckles.
+physics.md §4 says growth avoids crumpled minima; here it finds them. The canonical `sc_sphere` lab reference holds one of these states, so app and lab agreeing on it proves nothing about the shape.
+Limits: my start only rises, so it would not suit a turned-down brim or ruffles. Projects (skirts, brims) and lace forms were not tried.
+
+### E2. Ovals
+The chain is laid along x and the nudge (P6) acts along z only. Oval mat: energy 17.1 as shipped, 0.04 when P6 also nudges in y. The vintage Corticelli oval: 36.4 → 0.07. With that nudge both read as shallow cups, not flat; from the flat layout the oval mat reads flat. Blocked and On a table use another start and do not have this fault.
+`rectangle_in_the_round` stays bad (32) either way: its rest lengths are a disc's (known, issue P2).
+
+### E3. Crossed legs in turned rows
+physics.md §3 hangs the j-th stitch in a loop on its chains in the order the chains were *made*. A turned row meets the loop from the other end. Corner-to-corner tiles and covered loops already have an exception for this; ordinary turned rows do not. The lab has the same rule (*read*).
+The row direction (N1's σ) is a vote over neighbouring stitches, and crossed pairs vote the wrong way. In `foundation_loops` the vote is 10 to 9 for the wrong direction.
+
+Trial: reverse the order when the number of turns since the loop was made is odd (`turned_trial.txt`, before/after):
+
+| piece | energy | blocked result |
+|---|---|---|
+| `foundation_loops` | 33.3 → 0.32 | firm pinning 16.6 % → blocks flat 2.1 % |
+| Kerzman scallop edging | 2.88 → 1.32 | flat 3.7 % → 0.2 %; free class flat → cup |
+| Riego vine leaf | 9.81 → 2.32 | blocks flat either way |
+
+Crossed pairs fell from 247 to 36; I did not chase the rest. Of ten pieces tried, one blocked verdict word changed. It moves network fixtures, app and lab together. Rows with a layout still have wales up to 5 times the stitch height after the fix (`restlen.txt` lists 50 of 194 pieces with odd lengths before it; spikes are meant to be long). Not explained.
+
+### E4. Layers
+Nothing in the energy knows which side is the back, and there is no contact. The engine already knows each round's tier (`layers.ts`), but only for drawing the flat layout.
+
+## 3. On a table, in real units
+
+- **Weight.** 0.002 per particle, the same for a chain and a treble, and for thread and worsted. Assuming 5 cm of 200 m/100 g yarn per sc, that weight is right only if a 10 cm wide sc strip stretches 10 % under about 20 g. That seems too soft to me, so the weight is probably too heavy; a hanging-strip test would settle it.
+- **It is not only the weight.** At a tenth of it the hyperbolic plane still drops from 50 to 26 mm (20 mm at full weight). The missing part is probably bending stiffness (*inferred*).
+- **`table.ts` says** real cups and ruffles "still rise" because flattening costs "far more than the weight can pay". They rise, but to a third or so of their height.
+- **Project reports.** A dc motif at 10 per round (5 rounds), which the count rule calls a cup and which stands 28 mm free, is judged "flat" on the table.
+- **False "ruffle".** sc at 8 per round (10 rounds) gives W 1.00 there because the axis is 80° off vertical (E5); along the table's normal it is flat, W 0.06.
+- **Contact** is fine: nothing sinks more than 0.03 mm. There is no friction, no thickness and no contact between layers, so a flattened sphere's two sides share one height.
+
+## 4. The solver
+
+- All 139 single pieces of up to 700 stitches (30 with rows, 18 with an outline, 1 oval, 90 round) stopped below tolerance in both views. No NaN.
+- Pieces of 1-8 stitches solve. A 6210-stitch disc takes 9.5 s and reads flat.
+- Six solid pieces nudged by 0.05 mm returned to the same state, so those are true minima. The ovals are not.
+- Sizes from x0.001 to x1000 give the same shape, except `sc_sphere` at x3, which falls into another crumple (energy 0.51 instead of 1.18).
+- The exact flat disc misses the final 1e-8 tolerance (stops at 3e-7) and takes 6-9 s. Harmless to the shape, slow for the user.
+
+## 5. What is missing, by visible effect for the effort
+
+| rank | change | what the user would see | effort | needs swatches? |
+|---|---|---|---|---|
+| 1 | Better starting shape (E1, E2) | Baskets, hats and amigurumi look like themselves | small | no |
+| 2 | Right axis (E5) | Pieces not tipped over | small | no |
+| 3 | Uncrossed legs in turned rows (E3) | Clean fans and meshes in edgings | small, but moves fixtures | no |
+| 4 | Order of layers (E4) | Roses with petals really behind | medium; a small offset per tier may do | no for order, yes for spacing |
+| 5 | Stuffing | Round, firm toys | medium | amount: yes |
+| 6 | Bending stiffness | Cups and rims hold up, smoother ruffles | medium | yes |
+| 7 | Yarn thickness and self-contact | No fabric through fabric | large, slow | thickness only |
+| 8 | Stitch lean in spirals | Slanted columns on toys | small | yes |
+
+- **Stuffing trial** (`stuffed.ts`): a term holding the enclosed volume. At 1.1 times the form's own volume, the crumpled and own-form starts end in the same shape, and the squat `sc_sphere` grows from 38 to 46 mm tall. The strength is invented, and it makes the preset sphere less round (3 → 22 %). It does not replace a good start.
+- **Bending:** an earlier experiment (`docs/bending_experiment_2026-12-08.md`) found it does not repair the flat/ruffle classes. I agree it is not first.
+- **Post thickness** is a drawing matter; springs do not need it.
+
+## 6. Proposed fixes
+
+**(a) Plain bugs: no yarn data needed**
+1. E2: nudge in y as well as z.
+2. E3: reverse the chain order in turned rows. The spec sentence, app and lab are all wrong together, so all three change, with their fixtures.
+3. E5 on a table: use the table's normal as the axis.
+4. E1: start 3D forms from their own shape. This is a solver fault, not a spec violation: §4 accepts any local minimum. Safest as a viewer option first, because `simulate()` is pinned to the lab references.
+5. The comment in `table.ts`.
+
+E5 in the Free view changes the spec's axis rule (§5). It needs no swatch, but it is the owner's decision. Fix E3 and `simulate()` only with decision 64 in mind: they move numbers that are frozen.
+
+**(b) Modelling changes: wait for swatches**
+The table's weight and its use in project verdicts, bending stiffness, stuffing amount, thickness and contact, stitch lean.
+Two cheap measurements help most: the stretch of a hanging sc strip under a known weight, and the height of an sc cup (5 per round, 10 rounds) standing on a table.
+
+## 7. Not looked at
+
+- Projects and joins in the free solve, amigurumi with parts, snowflakes, edging presets from the generator, pieces over 700 stitches in the survey.
+- Only one oval was in the survey; a second was checked separately. Leaves and mid-round rings were run in the survey but not studied one by one.
+- Lab solver not rerun; statements about it are from reading.
+- The survey used the fast tolerances, not the finer ones the app uses up to 600 stitches. `shapes.ts` and `plane.ts` use the app's own.
+- No test suites were run, because no code changed.
+
+## Built: E1 and E2, in the Free 3D view only
+
+`createSim(…, { start: 'form' })` (`app/src/core/sim/formStart.ts`), passed by the 3D view for every piece and used only
+by its Free state. Same springs, rest lengths and tolerances; only where a round is put before it relaxes differs.
+Today's growth is solved too, and each round and the finished piece keep the other start's state only if its energy is
+at least 2 % lower, so nothing can end higher. E3, E5 and E6 are not touched.
+
+| Piece | Other start |
+|---|---|
+| Rounds only, no layers, borders, rows, polygons or projects, and the form its own rest lengths make rises at least 0.35 of its radius | each round on its own circle, risen as in "own form" above |
+| Ovals round a foundation chain | the flat reference layout. A y nudge alone ended as a dish (cup, A 0.61, energy 0.056 on the oval mat; the layout gives flat, 0.044) |
+| Other rounds on a foundation chain (one fixture) | today's placement with the y nudge |
+| Everything else, and any piece over 4000 stitches | none: today's growth alone |
+
+**Measured (ran: `P1/built.ts` → `built.jsonl`, `P1/parts.ts`, `P1/large.ts`, `P1/cost.ts`; pictures `P1/built_picture.png`).**
+233 pieces were looked at (corpus, fixtures, presets, generated amigurumi, count lists); 52 got another start and 42 changed.
+None ended higher, in any round; all 52 converged.
+
+- Class changes, all cup → flat: `oval_mat` (17.09 → 0.044), `oval-mat-sc` (6.64 → 0.016), `oval-beaded` (4.83 → 0.023).
+  The 1919 oval cover (2041 stitches, `cost.ts`) goes 36.4 → 0.19. `oval-runner` 10.45 → 0.23 keeps "flat".
+  All of these open Blocked, so it shows only when Free is chosen.
+- Solid pieces, energy: squat sphere 1.18 → 0.26, 42-stitch basket 0.97 → 0.15, teaching cup basket 0.44 → 0.17, egg 0.31 → 0.018,
+  head and body 1.04 → 0.074, cylinder 0.38 → 0.078, cone 0.31 → 0.18, bowl 0.093 → 0.010, bead 0.34 → 0.027,
+  mushroom 0.144 → 0.123, sphere 0.042 → 0.030, pear 0.046 → 0.031, hat with a brim 0.71 → 0.29.
+- Open pieces that changed picture but not class: `doily/bowl` 0.085 → 0.047, tatting butterfly body 0.67 → 0.62,
+  tatting ball 0.64 → 0.58, the ornament doily 0.44 → 0.40, `clark-button-5` 0.0222 → 0.0205.
+- No change by construction: rows, edgings, leaves, layers, snowflakes, squares, flat rounds, projects (18 checked, 4 with
+  skirts or brims; those 4 also solved both ways and identical).
+- Time: 1.5 to 5 times today's (the machine was shared, so these are rough). Ovals are the slow ones: about 0.4 s → 8 s for
+  450 stitches. A 3150-stitch tube took 13 → 24 s. Steps stay short, so the view keeps answering.
+
+Without the option the positions are bit-identical to commit 3d16082 (hashes in `formStart.test.ts`: free, oval, lace,
+project, blocked, table, legacy blocked). Blocked and On a table are also identical with the option on.
+
+**Still implausible after this.** Amigurumi with a skirt or brim worked as a separate part are projects and keep today's
+crumpled bodies (cylinder + skirt 0.99, head and body + skirt 1.50). `rectangle_in_the_round` trades a flat line for a
+crumple (39.5 → 32.4): its rest lengths are a disc's. `foundation_loops` is E3. Baskets stand up, but their open rim
+settles oval (last round 0.7 to 1.1 out of round, against 1.2 to 1.6 before; the base is round to 0.03), and the hat's
+brim still waves. Nothing here has been compared with yarn.

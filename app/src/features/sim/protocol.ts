@@ -12,7 +12,7 @@ export interface MetricSummary {
 }
 
 export type ToWorker =
-  | { type: 'init'; job: number; graph: Graph; params: ParamSet; config?: SimConfig; uptoRound: number; blocked: boolean; table?: boolean; pins?: BlockPin[]; pinMode?: PinMode }
+  | { type: 'init'; job: number; graph: Graph; params: ParamSet; config?: SimConfig; uptoRound: number; blocked: boolean; table?: boolean; pins?: BlockPin[]; pinMode?: PinMode; start?: 'grown' | 'form' }
   | { type: 'upto'; job: number; round: number }
   | { type: 'blocked'; job: number; blocked: boolean }
   | { type: 'dispose'; job: number }

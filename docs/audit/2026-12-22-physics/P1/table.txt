@@ -1,0 +1,14 @@
+(a) springs + table energy: the view (starts flat) against the same energy started from the form itself, standing on the table
+  sc cup: 5 per round x 10: view height 11.3 mm, class flat, spring E 0.897, total 1.514, settled true, 306 ms | standing: height 12.8 mm (own form 30.4), spring E 0.727, total 1.447
+  sc cone: 3 per round x 10: view height 17.6 mm, class cup, spring E 2.579, total 3.795, settled true, 220 ms | standing: height 12.5 mm (own form 48.0), spring E 1.255, total 2.341
+  basket 30 sts x 10 up: view height 17.0 mm, class cup, spring E 9.304, total 13.203, settled true, 744 ms | standing: height 16.9 mm (own form 61.8), spring E 3.785, total 7.172
+  sc_sphere fixture: view height 18.1 mm, class ruffle, spring E 3.386, total 6.757, settled true, 234 ms | standing: height 17.7 mm (own form 30.9), spring E 2.628, total 5.793
+  hyperbolic plane: view height 20.5 mm, class flat, spring E 1.482, total 3.242, settled true, 274 ms | standing: height 21.9 mm (own form 0.0), spring E 1.847, total 3.816
+  flat disc 6 x 10: view height 0.0 mm, class flat, spring E 0.006, total 0.006, settled true, 36 ms | standing: height 0.0 mm (own form 0.0), spring E 0.006, total 0.006
+(b) weight per particle 0.002 k_course. With 0.25 mN per worsted sc (5 cm of 200 m / 100 g yarn, assumed) that is k_course = 125 mN: 10 % stretch would take 12.5 mN per stitch, 20 g across a 10 cm wide piece
+(f) free against table height
+  hyperbolic plane free height 49.2 mm, W 0.52
+    weight 0: height 50.7 mm
+    weight 0.0002: height 26.1 mm
+    weight 0.002: height 20.5 mm
+    weight 0.02: height 9.5 mm
