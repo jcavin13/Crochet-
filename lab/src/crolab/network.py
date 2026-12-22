@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .graph import Graph, is_project
+from .graph import Graph, is_project, turn_parity
 from .params import StitchParams, load_sim_config, select_set
 from .spine import arm_bases, c2c_plan, c2c_tiles, find_leaves, find_pointed_loops, find_spines, on_arm, spine_trees
 
@@ -142,6 +142,7 @@ def resolve_anchor_particles(g: Graph, space_particle: dict[int, int], seam: dic
     # a loop closed back on its own course and covered there (notation 3.13 N1) is covered from the
     # slip stitch that closes it, at its last chain: its members spread from there back to its first
     covered = {sid for sid, lp in closed_loops(g).items() if len(lp["cover"]) > 1}
+    flips = turn_parity(g.rounds)
     out: list[list[int]] = []
     for nd in g.nodes:
         ps: list[int] = []
@@ -166,7 +167,9 @@ def resolve_anchor_particles(g: Graph, space_particle: dict[int, int], seam: dic
                     q = min(max(q, 1), n)
                     # N23: a C2C tile's space is its turning chain, entered from its top (the counting
                     # chain, where the row arrives): its members spread from there down to its base
-                    p = chains[n - q] if (tiles and tch_space(g, chains)) or s in covered else chains[q - 1]
+                    # a turned round arrives at the loop's far end (physics.md §3)
+                    back = (tiles and tch_space(g, chains)) or s in covered or flips(sp["round"], nd["round"])
+                    p = chains[n - q] if back else chains[q - 1]
             if p not in ps:
                 ps.append(p)
             # N19: a leg into the gap between two stitches (notation.md 3.13 `between`) hangs on both

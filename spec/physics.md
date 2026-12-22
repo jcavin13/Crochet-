@@ -67,6 +67,10 @@ infinity (a NaN energy); a rest length that comes out ≤ 0 is set to `MIN_REST`
 * `{node: a}` → particle a.
 * `{space: s}`, chain space with chains c_1..c_n: let the distinct nodes anchored in s, in working
   order, be j = 1..m. Node j attaches to chain `c_q`, q = clamp(floor(j·(n+1)/(m+1) + 0.5), 1, n).
+  When node j's round is worked in the opposite direction to the loop's own round (same piece; `turned`
+  turns the work from that round on, `reversed` runs back for that round alone), it meets the loop at
+  its last chain and node j attaches to c_{n+1−q}. (2026-12-22; before, the stitches of a turned row
+  crossed over each other, and the crossed pairs could turn the row's direction σ round.)
 * `{space: s}`, ring with n ≥ 1 chains: node j of m attaches to chain `c_q`, q = floor((j−1)·n/m) + 1.
 * `{space: s}`, magic ring: the virtual particle, with rest length
   L = max(h_j, m·w̄/(2π)), w̄ = mean width of the m nodes worked into the ring (so their tops sit

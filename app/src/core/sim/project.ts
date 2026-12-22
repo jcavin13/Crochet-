@@ -38,7 +38,7 @@ import { pieceView, yarnNext, yarnPrev, type PieceView } from '../project/pieces
 import { simConfig as defaultConfig, type ParamSet, type SimConfig } from '../params';
 import { dcos, dsin, npMean } from './detmath';
 import { hyp } from './lbfgs';
-import { cornerTargets } from '../graph/targets';
+import { cornerTargets, turnParity } from '../graph/targets';
 import {
   emptyOutline, entryKey, keyOf, locate, makePoly, outlineRound, tchColumns, type Acc, type Outline, type Share,
 } from './outline';
@@ -153,6 +153,7 @@ export function globalLegs(g: Graph, spaceParticle: Map<number, number>): number
       if (!m.has(nd.id)) m.set(nd.id, m.size + 1);
     }
   }
+  const flips = turnParity(g);
   return g.nodes.map((nd) => nd.into.map((a) => {
     if ('node' in a) return a.node;
     const sp = g.spaces[a.space];
@@ -161,7 +162,8 @@ export function globalLegs(g: Graph, spaceParticle: Map<number, number>): number
     const n = sp.chains.length;
     if (sp.kind === 'ring' && n === 0) return spaceParticle.get(a.space)!;
     if (sp.kind === 'ring') return sp.chains[Math.floor(((jj - 1) * n) / m)];
-    return sp.chains[Math.min(Math.max(Math.floor((jj * (n + 1)) / (m + 1) + 0.5), 1), n) - 1];
+    const q = Math.min(Math.max(Math.floor((jj * (n + 1)) / (m + 1) + 0.5), 1), n);
+    return sp.chains[flips(sp.round, nd.round) ? n - q : q - 1];
   }));
 }
 

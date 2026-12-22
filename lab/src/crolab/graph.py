@@ -414,3 +414,16 @@ def _build_view(gd: dict, piece_id: int) -> dict:
 def piece_graph(g, piece_id: int) -> dict:
     """`pieceGraph`: the piece as a standalone graph dict."""
     return piece_view(g, piece_id)["graph"]
+
+
+def turn_parity(rounds: list[dict]):
+    """(s, r) -> does round r meet the chains of a loop made in round s from their far end? Yes when the
+    two rounds are worked in opposite directions (physics.md §3; TypeScript `turnParity`): `turned`
+    turns the work from that round on, `reversed` (crab stitch) runs back for that round alone.
+    Within one piece only."""
+    n, k = [], 0
+    for R in rounds:
+        if R.get("turned"):
+            k += 1
+        n.append(k + (1 if R.get("reversed") else 0))
+    return lambda s, r: r > s and rounds[r].get("piece") == rounds[s].get("piece") and (n[r] - n[s]) % 2 == 1
