@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { randomSpec } from '@/core/generate';
 import { DOILY_RECIPES } from '@/core/generate/mandala/recipes';
 import { initialMandala, mandalaParams, minMandalaCm, surpriseCm, surpriseSpec } from './mandala/state';
-import { isQuick, makeDoily, makeMandala, pack, perform, sizeMiss, unpack, type Job } from './make';
-import { initialState, migrateState, paramsOf, specOf, toLayers, type DesignerState } from './state';
+import { isQuick, makeDoily, makeMandala, pack, perform, sizeMiss, unpack, type Job, type SnowThumb } from './make';
+import { randomSnowflake } from '@/core/generate/snowflake';
+import { snowParams } from './snowflake/params';
+import { initialSnow, initialState, migrateState, paramsOf, specOf, toLayers, type DesignerState } from './state';
 import { workerPool } from './useMade';
 
 const doily = (over: Partial<DesignerState> = {}, random: Partial<DesignerState['random']> = {}): DesignerState =>
@@ -28,6 +30,17 @@ describe('the copy between the worker and the page', () => {
       if (job.kind === 'doily') expect((copy as ReturnType<typeof makeDoily>).params).toBe(paramsOf(job.state));
     }, 120_000);
   }
+
+  it('a surprise snowflake and its gallery', () => {
+    const wish = { bold: 0.4, spiky: 0.6, ornate: 0.5, sizeCm: [7, 9] as [number, number], version: 2 as const }, paramsId = initialSnow.paramsId;
+    const one: Job = { kind: 'snowflake', seed: 4, wish, paramsId };
+    const direct = randomSnowflake(4, { ...wish, params: snowParams(paramsId) });
+    expect(structuredClone(perform(one))).toEqual(direct);
+    const gallery: Job = { kind: 'gallery', seed: 4, count: 2, wish, paramsId };
+    const got = perform(gallery) as SnowThumb[];
+    expect(got.length).toBe(2);
+    expect(structuredClone(got)).toEqual(got);
+  }, 120_000);
 
   it('designs that can take seconds are not made on the page', () => {
     expect(isQuick(doily({ targetCm: 40 }))).toBe(false);

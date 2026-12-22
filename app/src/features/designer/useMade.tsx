@@ -49,6 +49,14 @@ export function usePool() {
   return () => (pool.current ??= workerPool(newWorker));
 }
 
+/** Runs a job in the pool, or on the page where workers do not run. */
+export function runJob<J extends Job>(pool: () => ReturnType<typeof workerPool>, job: J, on: { done: (d: Done<J>) => void; error: (message: string) => void }): Running {
+  const here = () => { try { on.done(perform(job)); } catch (e) { on.error(e instanceof Error ? e.message : String(e)); } };
+  if (canWork()) return pool().start(job, { ...on, broken: here });
+  const t = setTimeout(here, 0);
+  return { stop: () => clearTimeout(t) };
+}
+
 export interface Made<T> {
   /** The design to show: the one asked for, or the last that worked while that one is being made. */
   value: T;
@@ -139,8 +147,8 @@ export function Working({ made, what }: { made: Pick<Made<unknown>, 'pending' | 
   return (
     <div className="dz-working">
       <div className="dz-working__text">
-        <p role="status"><strong>Making your {what}…</strong> Large ones can take a minute or more. You can keep using the page.</p>
-        <p className="small muted">{[w && w.draw > 0 ? `design ${w.draw} tried` : '', w ? `${w.plans} ${w.plans === 1 ? 'layout' : 'layouts'} worked out` : '', `${secs} s`].filter(Boolean).join(' · ')}</p>
+        <p role="status"><strong>Making your {what}…</strong> {what === 'snowflake' ? '' : 'Large ones can take a minute or more. '}You can keep using the page.</p>
+        <p className="small muted">{[w && w.draw > 0 ? `design ${w.draw} tried` : '', w && w.plans > 0 ? `${w.plans} ${w.plans === 1 ? 'layout' : 'layouts'} worked out` : '', `${secs} s`].filter(Boolean).join(' · ')}</p>
         <div className="dz-working__bar" aria-hidden="true"><span /></div>
       </div>
       <Button onClick={made.stop}>Stop</Button>

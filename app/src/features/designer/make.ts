@@ -8,6 +8,8 @@ import type { GeneratorCall } from '@/app/frozen/key';
 import { compute, paramsOf, specOf, type DesignerState } from './state';
 import { computeMandala, dressDrawn, layersSpec, mandalaParams, surpriseSpec, type MandalaState } from './mandala/state';
 import type { RingRound } from './mandala/RingPreview';
+import { blockedShape, normaliseSpec, planSnowflake, randomSnowflake, snowflakeVariations, type BlockedShape, type SnowflakeSpec } from '@/core/generate/snowflake';
+import { snowParams } from './snowflake/params';
 
 /** A design of this many layers or fewer is worked out on the page (a few hundred ms at most). */
 export const QUICK_LAYERS = 14;
@@ -69,6 +71,19 @@ export function variationThumb(seed: number, c: MandalaConstraints & { params: P
   return ringThumb(String(seed), { ...randomMandala(seed, { ...c, colorPlan: dress.colorPlan }, { raw: true }), ...dress }, c.params);
 }
 
+/** What "surprise me" for a snowflake is asked for (its stitch sizes by id). */
+export type SnowWish = NonNullable<Parameters<typeof randomSnowflake>[1]>;
+export interface SnowThumb { spec: SnowflakeSpec; shape: BlockedShape; ok: boolean }
+/** The variations gallery. */
+export function snowGallery(seed: number, count: number, base: SnowflakeSpec | undefined, wish: SnowWish, paramsId: string): SnowThumb[] {
+  const params = snowParams(paramsId);
+  return snowflakeVariations(seed, count, { ...wish, params }, base).map((spec) => {
+    const s = normaliseSpec(spec);
+    const shape = blockedShape(s, planSnowflake(s, params), params);
+    return { spec, shape, ok: shape.tipR > 1.3 * shape.valleyR };
+  });
+}
+
 /** Beside the size: the design came out more than 10 % off the size asked for (nothing to say otherwise). */
 export const sizeMiss = (madeCm: number | undefined, askedCm: number): string =>
   (madeCm !== undefined && askedCm > 0 && Math.abs(madeCm - askedCm) / askedCm > 0.1 ? `No design tried came out flat at ${askedCm} cm: this one is ${madeCm.toFixed(1)} cm. ` : '');
@@ -80,15 +95,20 @@ export type Job =
   | { kind: 'doily'; state: DesignerState; catalogue: boolean }
   | { kind: 'mandala'; state: MandalaState }
   | { kind: 'thumb'; seed: number; constraints: MandalaConstraints & { params: ParamSet }; dress: Pick<MandalaSpec, 'palette' | 'colorPlan'> }
+  /** One snowflake drawn, or the gallery: each draw sizes its valleys with the net model (about half a second). */
+  | { kind: 'snowflake'; seed: number; wish: SnowWish; paramsId: string }
+  | { kind: 'gallery'; seed: number; count: number; base?: SnowflakeSpec; wish: SnowWish; paramsId: string }
   | { kind: 'suggest'; spec: DoilySpec; params: ParamSet; options: SuggestOptions };
-export type Done<J extends Job> = J extends { kind: 'doily' } ? DoilyMade : J extends { kind: 'mandala' } ? MandalaMade : J extends { kind: 'thumb' } ? RingThumb : Suggestions;
+export type Done<J extends Job> = J extends { kind: 'snowflake' } ? SnowflakeSpec : J extends { kind: 'gallery' } ? SnowThumb[] : J extends { kind: 'doily' } ? DoilyMade : J extends { kind: 'mandala' } ? MandalaMade : J extends { kind: 'thumb' } ? RingThumb : Suggestions;
 
 export function perform<J extends Job>(job: J): Done<J> {
-  const run = (j: Job): DoilyMade | MandalaMade | RingThumb | Suggestions => {
+  const run = (j: Job): DoilyMade | MandalaMade | RingThumb | SnowflakeSpec | SnowThumb[] | Suggestions => {
     switch (j.kind) {
       case 'doily': return makeDoily(j.state, j.catalogue ? ({} as Catalogue) : null);
       case 'mandala': return makeMandala(j.state);
       case 'thumb': return variationThumb(j.seed, j.constraints, j.dress);
+      case 'snowflake': return randomSnowflake(j.seed, { ...j.wish, params: snowParams(j.paramsId) });
+      case 'gallery': return snowGallery(j.seed, j.count, j.base, j.wish, j.paramsId);
       case 'suggest': return suggestNext(j.spec, j.params, j.options);
     }
   };

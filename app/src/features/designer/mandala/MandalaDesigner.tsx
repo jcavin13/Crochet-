@@ -180,7 +180,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
         <>
           <OverallBadge result={result} />
           <span>{result.stats.rounds} rnds</span>
-          <span title="Estimated from typical stitch sizes, not measured">≈ {cm(result.stats.diameterMm)}{state.targetCm && !stale ? ` of ${state.mode === 'random' ? surpriseCm(state) : state.targetCm} cm` : ''}</span>
+          <span title="Estimated from typical stitch sizes, not measured">≈ {cm(result.stats.diameterMm)}{state.targetCm && !stale && !made.stopped ? ` of ${state.mode === 'random' ? surpriseCm(state) : state.targetCm} cm` : ''}</span>
           <span>{result.used.length} colour{result.used.length === 1 ? '' : 's'}</span>
         </>
       )}
@@ -430,7 +430,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
     <Page wide className="dz-page mz-page">
       <DesignerHeader
         title="Mandala designer"
-        actions={actions}
+        actions={!made.standIn && actions}
         kind={kindSwitch}
         tools={<>
           <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>

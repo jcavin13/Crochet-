@@ -186,7 +186,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         <>
           <OverallBadge result={result} />
           <span>{result.stats.rounds} rnds</span>
-          <span title="Estimated from typical stitch sizes, not measured">≈ {cm(result.stats.diameterMm)}{state.targetCm && !stale ? ` of ${state.targetCm} cm` : ''}</span>
+          <span title="Estimated from typical stitch sizes, not measured">≈ {cm(result.stats.diameterMm)}{state.targetCm && !stale && !made.stopped ? ` of ${state.targetCm} cm` : ''}</span>
         </>
       )}
       {stale && <Badge>designing…</Badge>}
@@ -301,7 +301,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
               <>
                 <Slider label="Fewest rounds" min={ROUNDS_MIN} max={ROUNDS_MAX} value={state.random.roundsMin} onChange={(v) => patchRandom({ roundsMin: v, roundsMax: Math.max(v, state.random.roundsMax) })} />
                 <Slider label="Most rounds" min={ROUNDS_MIN} max={ROUNDS_MAX} value={state.random.roundsMax} onChange={(v) => patchRandom({ roundsMax: v, roundsMin: Math.min(v, state.random.roundsMin) })}
-                  hint={roundsHint(state, stale ? undefined : result.stats.rounds)} />
+                  hint={roundsHint(state, stale || made.stopped ? undefined : result.stats.rounds)} />
               </>
             )}
           <Toggle label="Let the variation choose the symmetry" checked={state.random.anySymmetry} onChange={(v) => patchRandom({ anySymmetry: v })} />
@@ -439,7 +439,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
               );
             })}
           </div>
-          {!stale && strays && <p className="dz-warn dz-strays" role="status">{strays}</p>}
+          {!stale && !made.stopped && strays && <p className="dz-warn dz-strays" role="status">{strays}</p>}
           {state.heights.length < HEIGHTS.length && (
             <span className="ui-field__hint">
               {state.mode === 'random' && !state.random.vintage && !state.random.like
@@ -533,7 +533,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
     <Page wide className="dz-page">
       <DesignerHeader
         title="Doily designer"
-        actions={actions}
+        actions={!made.standIn && actions}
         kind={kindSwitch}
         tools={<>
           <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>

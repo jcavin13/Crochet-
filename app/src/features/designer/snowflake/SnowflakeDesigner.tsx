@@ -15,9 +15,9 @@ import { paramsFile } from '@/core/params';
 import { snowParams } from './params';
 import { PIN_OVERSTRETCH } from '@/core/sim';
 import {
-  generateSnowflake, snowflakePins, randomSnowflake, snowflakeVariations, planSnowflake, blockedShape, normaliseSpec, armSentence, snowflakeTemplateSvg,
+  generateSnowflake, snowflakePins, armSentence, snowflakeTemplateSvg,
   SNOWFLAKE_PRESETS, SNOWFLAKE_BRANCH_PRESETS, CENTRE_LABEL, BODY_LABEL, TIP_LABEL, MINOR_LABEL, CENTRE_BLURB, BODY_BLURB,
-  type SnowflakeSpec, type SnowCentreStyle, type SnowBodyMotif, type TipStyle, type MinorStyle, type ValleyDepth, type BlockedShape,
+  type SnowflakeSpec, type SnowCentreStyle, type SnowBodyMotif, type TipStyle, type MinorStyle, type ValleyDepth,
 } from '@/core/generate/snowflake';
 import { RoundGlyph } from '../Thumbs';
 import { Stat, copyText, useSaveOpen } from '../DoilyDesigner';
@@ -31,6 +31,8 @@ import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { useDesignYarn } from '../yarn';
 import { initialSnow, type SnowState } from '../state';
 import { DesignError, guarded } from '../guard';
+import type { SnowThumb, SnowWish } from '../make';
+import { Working, runJob, usePool } from '../useMade';
 import { SnowPreview } from './SnowPreview';
 import './snowflake.css';
 import { useCopy } from '@/store';
@@ -56,26 +58,21 @@ function Chips<T extends string>({ value, options, onChange, label }: { value: T
   );
 }
 
-interface Thumb { spec: SnowflakeSpec; shape: BlockedShape; ok: boolean }
-
-/** Gallery thumbnails, computed off the click path. */
-function useGallery(seed: number, count: number, base: SnowflakeSpec | undefined, c: Parameters<typeof randomSnowflake>[1], paramsId: string, on: boolean): Thumb[] | null {
-  const key = on ? JSON.stringify([seed, count, base, c, paramsId]) : '';
-  const [st, setSt] = useState<{ key: string; items: Thumb[] } | null>(null);
+/** Gallery thumbnails, made in a worker of their own. */
+function useGallery(seed: number, count: number, base: SnowflakeSpec | undefined, wish: SnowWish, paramsId: string, on: boolean): SnowThumb[] | null {
+  const key = on ? JSON.stringify([seed, count, base, wish, paramsId]) : '';
+  const [st, setSt] = useState<{ key: string; items: SnowThumb[] } | null>(null);
+  const pool = usePool();
   useEffect(() => {
-    if (!on || st?.key === key) return;
+    if (!on || st?.key === key) return undefined;
+    let stop: (() => void) | undefined;
     const t = setTimeout(() => {
-      const params = paramsOf(paramsId);
-      const specs = snowflakeVariations(seed, count, { ...c, params }, base);
-      const items = specs.map((spec) => {
-        const s = normaliseSpec(spec);
-        const plan = planSnowflake(s, params);
-        const shape = blockedShape(s, plan, params);
-        return { spec, shape, ok: shape.tipR > 1.3 * shape.valleyR };
-      });
-      setSt({ key, items });
-    }, 30);
-    return () => clearTimeout(t);
+      stop = runJob(pool, { kind: 'gallery', seed, count, ...(base ? { base } : {}), wish, paramsId }, {
+        done: (items) => setSt({ key, items }),
+        error: (m) => console.error('[snowflake] the variations failed', m),
+      }).stop;
+    }, 150);
+    return () => { clearTimeout(t); stop?.(); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return st?.key === key ? st.items : null;
 }
@@ -114,14 +111,25 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
   const gallery = useGallery(state.gallerySeed, galleryCount, state.base, constraints, state.paramsId, view === 'gallery');
   const title = res.text.match(/^title: (.*)$/m)?.[1] ?? 'Snowflake';
 
+  // a variation is drawn in the worker; tapping again or changing a setting replaces it
+  const pool = usePool();
+  const drawing = useRef<{ stop: () => void } | null>(null);
+  // the seed being drawn (the box shows it at once, so a number can be typed)
+  const [wanted, setWanted] = useState<number | null>(null);
+  const isDrawing = wanted !== null;
+  const stopDrawing = () => { drawing.current?.stop(); drawing.current = null; setWanted(null); };
+  useEffect(() => stopDrawing, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   const surprise = (seed = Math.floor(Math.random() * 1_000_000)) => {
-    let s: SnowflakeSpec;
-    try { s = randomSnowflake(seed, { ...constraints, params }); } catch (e) {
-      console.error('[snowflake] surprise failed', e);
-      toast('That variation could not make a snowflake. Try again.', { tone: 'error' });
-      return;
-    }
-    patch({ seed, spec: s });
+    drawing.current?.stop();
+    setWanted(seed);
+    drawing.current = runJob(pool, { kind: 'snowflake', seed, wish: constraints, paramsId: state.paramsId }, {
+      done: (s) => { drawing.current = null; setWanted(null); patch({ seed, spec: s }); },
+      error: (m) => {
+        console.error('[snowflake] surprise failed', m);
+        drawing.current = null; setWanted(null);
+        toast('That variation could not make a snowflake. Try again.', { tone: 'error' });
+      },
+    });
   };
 
   const pins = useMemo(() => snowflakePins(res), [res]);
@@ -238,6 +246,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
           onStartOver={() => setState(initialSnow)}
         />
       )}
+      <Working made={{ pending: isDrawing, stopped: false, stop: stopDrawing, again: () => {} }} what="snowflake" />
       <FrozenNote chosen={shown} />
       <Card className="dz-card">
         <div className="dz-sym">
@@ -310,7 +319,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
         <Slider label="Size across the points" min={4} max={14} value={state.sizeCm} format={(v) => `about ${v} cm`} onChange={(v) => patch({ sizeCm: v })} />
         <div className="dz-seed">
           <label className="dz-label" htmlFor="sf-seed">Variation</label>
-          <Input id="sf-seed" inputMode="numeric" value={String(state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); if (Number.isFinite(v)) surprise(v); }} />
+          <Input id="sf-seed" inputMode="numeric" value={String(wanted ?? state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); if (Number.isFinite(v)) surprise(v); }} />
           <Button variant="primary" icon="sparkle" onClick={() => surprise()}>Surprise me</Button>
         </div>
         <SeedNote seed={state.seed} />
@@ -348,7 +357,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
         <span className="dz-label">Snowflake check</span>
         {checkOk ? <Badge tone="ok" dot>should block to a crisp star</Badge> : <Badge tone="warning" dot>needs a look</Badge>}
         {simItem && !simItem.ok && <Badge tone="warning" dot>3D view disagrees</Badge>}
-        {stale && <Badge>updating…</Badge>}
+        {(stale || isDrawing) && <Badge>updating…</Badge>}
       </div>
       <p className="sf-check__sum">{check.ok && simItem && !simItem.ok ? `Check: ${simItem.text}` : check.summary}</p>
       <ul className="sf-check__items">
@@ -365,7 +374,8 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
   );
 
   const results = (
-    <div className="dz-results" data-stale={stale}>
+    <div className="dz-results" data-stale={stale || isDrawing}>
+      <Working made={{ pending: isDrawing, stopped: false, stop: stopDrawing, again: () => {} }} what="snowflake" />
       <div className="dz-stats" aria-label="Snowflake statistics">
         <Stat k="Rounds" v={String(res.stats.rounds)} />
         <Stat k="Stitches" v={res.stats.stitches.toLocaleString()} />
