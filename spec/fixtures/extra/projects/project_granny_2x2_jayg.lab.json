@@ -2,40 +2,40 @@
  "name": "project_granny_2x2_jayg",
  "source": "compiled",
  "class": "flat",
- "A": 0.0304,
- "W": 0.0527,
- "Rg": 59.4668,
+ "A": 0.028,
+ "W": 0.0422,
+ "Rg": 62.8603,
  "n_nodes": 512,
- "energy": 0.4437,
+ "energy": 0.3344,
  "overall": "flat",
  "pieces": [
   {
    "name": "Motif 1",
    "role": "piece",
    "class": "flat",
-   "A": 0.008,
-   "W": 0.0232
+   "A": 0.0074,
+   "W": 0.0225
   },
   {
    "name": "Motif 2",
    "role": "piece",
    "class": "flat",
-   "A": 0.008,
-   "W": 0.0232
+   "A": 0.0073,
+   "W": 0.0225
   },
   {
    "name": "Motif 3",
    "role": "piece",
    "class": "flat",
-   "A": 0.008,
-   "W": 0.0232
+   "A": 0.0074,
+   "W": 0.0225
   },
   {
    "name": "Motif 4",
    "role": "piece",
    "class": "flat",
-   "A": 0.008,
-   "W": 0.0232
+   "A": 0.0074,
+   "W": 0.0225
   }
  ],
  "joins": [
@@ -45,8 +45,8 @@
    "seam": -1,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0098,
-   "strain": 0.0289,
+   "wave": 0.0158,
+   "strain": 0.002,
    "mismatch": 0.0
   },
   {
@@ -56,7 +56,7 @@
    "verdict": "flat",
    "gap": 0.0,
    "wave": 0.0071,
-   "strain": 0.0259,
+   "strain": 0.006,
    "mismatch": 0.0
   },
   {
@@ -65,8 +65,8 @@
    "seam": -1,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0112,
-   "strain": 0.0073,
+   "wave": 0.0147,
+   "strain": 0.0132,
    "mismatch": 0.0
   },
   {
@@ -75,8 +75,8 @@
    "seam": -1,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0185,
-   "strain": 0.015,
+   "wave": 0.0179,
+   "strain": 0.0093,
    "mismatch": 0.0
   }
  ]

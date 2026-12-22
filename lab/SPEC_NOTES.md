@@ -194,8 +194,8 @@ others' on 3 and 6) and blocked differently from the other arms. In real crochet
 into a space slide along it, so the arm sits where it sits in every repeat; the yarn from the slip
 stitch to the first sc (the `ch 1`) is then stretched in the model — the blocking report leaves a
 round's travel stitches (leading slip stitches, turning chains: not fabric, N3) out of its stretch
-figures. Restricted to arm spaces so that no fixture network changes (simple_doily and
-chain_space_motif start rounds the same way); the owner may extend it to all seams.
+figures. Restricted to arm spaces here; N34 (2026-12-22) extends it to every loop a round starts
+in.
 
 * **P8 (new, after P7, before P4′).** Every pointed loop of the round whose `base` and `close` are
   placed is laid out like a spine: x = x_base + s·u + σ·t·v with u, v as in P7 and σ = −1 when
@@ -575,12 +575,24 @@ step from stitch to stitch had its rule (the seam's `cell`); a joined round's di
 slip stitch does not count as a stitch, and nor did a round ending on a chain loop. Both were tied
 to the TOP of the next stitch at one mean width (1.8 mm to a dc 4.6 mm tall), always at the same
 place, and drew the middle of a doily off centre (Mee column-wheel-10: 10.7 mm). Now: to the foot,
-and up the height. The way along is no more than the step to a neighbour and the way along the
-loop worked into: past skipped stitches the yarn is not there (`one_round_leaves`, whose next loop
-is on the tip of a leaf, would get 44 mm). Exceptions: a stitch worked into another course than
-the join's (a round worked behind) keeps the old length, the two courses having no common angle in
-the network; starting chains climb chain by chain and are unchanged; rows unchanged. The app's `version: 1`
-network (decision 55, saved snowflakes) does not have it.
+and up the height; past skipped stitches the way along is one neighbour's step, the yarn not being there.
+Exceptions: a stitch worked into *a stitch* of another course keeps the old length; starting chains climb chain by
+chain and are unchanged; rows unchanged; a round of slip stitches only is not travelling. The app's `version: 1`
+network (decision 55, saved snowflakes) does not have it, nor N34.
+
+**N34 — loops hang free of the join.** (2026-12-22; follows N31, physics.md §3.) Four faults, each
+found by cutting the join line's springs one round at a time and seeing the middle come back
+(`docs/audit/2026-12-22-physics/P1_engine.md`):
+(1) *into a chain loop* the step was a square corner of fixed length (sc to the middle of a ch-12: 6 mm), but
+everywhere else in the round the loop hangs out from its stitches, so the join was the one short way out
+(Priscilla plate-doily-15, 8.7 mm off). It is now the way over the fabric (`wayOver` / `way_over`) and up,
+tension-only (`loose`); this also gives a length where the loop is in an older or a hidden round (a leaf's tip in
+mat-leaves-8, one 1.2 mm spring that alone held the mat 7 mm off).
+(2) *the bend* across the step still used the old mean widths, shorter than the two course steps it spans.
+(3) *travelling slip stitches* (`leadsRound` / `_leads_round`) had their own width, 1.2 mm, between stitches 2.3 mm apart.
+(4) *the slip stitch that starts a round in a loop* took a stitch's share of it, so the loop's two feet stood 5 chains
+apart and the ch 1 between them drew the loop shut: N7's rule, which said it could be extended to every loop, now
+is (`startSlipStitches` / `start_slip_stitches`).
 
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 

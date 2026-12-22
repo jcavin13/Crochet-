@@ -76,15 +76,24 @@ infinity (a NaN energy); a rest length that comes out ≤ 0 is set to `MIN_REST`
   L = max(h_j, m·w̄/(2π)), w̄ = mean width of the m nodes worked into the ring (so their tops sit
   on a circle they fit around).
 
-**The step up into a round.** (2026-12-22, SPEC_NOTES N31.) The course spring from the end of a closed round
-to the next round's first node i, when it leaves from a joining slip stitch, a chain or a picot and i is
-worked into that round: L = max((w_{i−1} + w_i)/2, √(h_i² + d²)), the way to i's foot and up its height,
-laid flat. d is the chord, on the circle of the round's course, from the slip stitch's own anchor (or the
-chain or picot itself) to i's anchor, and at most the step to a neighbouring stitch or chain, the mean of
-the two widths (stitches passed over are drawn together, as inside a round), plus, when i is worked into a
-chain loop, the way along that loop from its nearer end to i's anchor. The bend (course) spring across the
-step follows the same rule. (Before, L was the mean width to i's *top*, so each join was pulled shut on the
-same side.)
+**The step up into a round.** (2026-12-22, SPEC_NOTES N31, N34.) The course spring from the end of a closed round
+to the next round's first node i, when it leaves from a joining slip stitch, a chain or a picot, follows the
+yarn: from the slip stitch's own anchor (or the chain or picot itself) to i's foot, then up i's height.
+
+* *Into a stitch* of that round: L = max((w_{i−1} + w_i)/2, √(h_i² + d²)), the two legs laid flat and square.
+  d is the chord to i's anchor on the circle of the round's course, and at most the step to a neighbouring
+  stitch, the mean of the two widths (stitches passed over are drawn together, as inside a round).
+* *Into a chain loop*, which hangs free: L = the shortest way to i's anchor over the fabric already made (along
+  the yarn inside a round by course steps, its last node beside its first, up or down a stitch by its height) + h_i, and the spring only
+  pulls. The loop may be of any earlier round of the piece (a round worked behind, a leaf's tip).
+* A stitch of any other course keeps the mean width.
+
+The slip stitches that carry the yarn to the round's first stitch (`sl st in next 2 sts, sc in next st`) step by the
+same rule. The bend (course) spring across a step follows it too, and where its far node has no anchor it is
+the sum of the two course steps, as in the table. A slip stitch that starts a round in a chain loop, its first
+stitch worked right after it into the same loop (`sl st in next ch-5 sp, ch 1, sc in same sp`), takes no share of
+the loop: it attaches where that stitch does. (A starting chain that counts as a stitch stands on its slip
+stitch, which keeps its share.)
 
 No gravity, no self-collision, no friction in v0.1 (known limitation: strong ruffles interpenetrate).
 
@@ -133,8 +142,10 @@ R_g within `agree_rg_rel`, A and W within `agree_abs` (absolute) of the lab refe
 
 ## 6. Blocking (lace)
 
-> The viewer's Blocked mode now uses §7 (blocking from the reference embedding). §6 is kept as
-> `block()` / `crolab.blocking.block` and as `createSim({fromReference: false})`.
+> The viewer's Blocked mode uses §7 (blocking from the reference embedding), except in two places that still
+> run §6 (`block()` / `crolab.blocking.block`): the snowflake designer's Blocked view, which gives its
+> template's pins, and a piece the chart layout cannot draw. Tests also reach it by
+> `createSim({fromReference: false})`.
 
 "Blocked" is a different set of boundary conditions on the same network, not different physics:
 all particles are constrained to the plane through c normal to n, the nodes of the outermost

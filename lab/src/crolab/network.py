@@ -94,6 +94,34 @@ def seam_slip_stitches(g: Graph, bases: set[int]) -> dict[int, int]:
     return out
 
 
+def start_slip_stitches(g: Graph) -> dict[int, int]:
+    """N34 (TypeScript `startSlipStitches`): space id -> the slip stitch that carries the yarn into that
+    loop to start a round there (`sl st in next ch-5 sp, ch 1, sc in same sp`). As a seam slip stitch
+    (N7) it takes no share of the chains when the round's first stitch, right after it (but for chains that
+    do not count), is worked into the same loop. A starting chain that counts as a stitch stands on that
+    slip stitch, which keeps its share."""
+    out: dict[int, int] = {}
+    for s in g.spaces:
+        mem = g.nodes_in_space(s["id"]) if s["kind"] == "chsp" else []
+        if len(mem) < 2 or not _leads_round(g, mem[0]):
+            continue
+        f, i = mem[0], mem[1]
+        q = f + 1
+        while q < i and g.nodes[q].get("role") == "tch" and not g.nodes[q].get("countsAs"):
+            q += 1
+        if q == i and g.nodes[i]["round"] == g.nodes[f]["round"] and g.counts_as_stitch(i):
+            out[s["id"]] = f
+    return out
+
+
+def _leads_round(g: Graph, p: int) -> bool:
+    """Node p is a slip stitch with only slip stitches before it in its round, and not only slip stitches in it."""
+    rd = g.rounds[g.nodes[p]["round"]]
+    if rd["kind"] != "round" or any(g.nodes[q]["type"] != "slst" for q in range(rd["first"], p + 1)):
+        return False
+    return any(g.nodes[q]["type"] != "slst" for q in range(p + 1, rd["last"] + 1))
+
+
 def tch_space(g: Graph, chains: list) -> bool:
     """A chain space that is a turning chain (a C2C tile: `ch 3 (counts as dc, sp)`, notation.md 3.14)."""
     return bool(chains) and all(g.nodes[c].get("role") == "tch" for c in chains)
@@ -483,7 +511,7 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     n_particles = n + len(space_particle)
     metric0 = variant == "metric"
     pointed = find_pointed_loops(g, w) if metric0 else []
-    anchors = resolve_anchor_particles(g, space_particle, seam_slip_stitches(g, arm_bases(g, pointed)) if metric0 else None)
+    anchors = resolve_anchor_particles(g, space_particle, {**start_slip_stitches(g), **seam_slip_stitches(g, arm_bases(g, pointed))} if metric0 else None)
 
     metric = variant == "metric"
     # N24: a spike ("sc in next st 2 rnds below") draws its loop up past the rounds it skips: it is as
@@ -681,39 +709,80 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     ref = Reference(g, anchors, cg, n) if metric else None
     G = cg.group
 
+    # N31 (TypeScript the same): the yarn's step up into the next round, where it does not leave from a
+    # stitch (_seam): from the stitch a joining slip stitch is worked into (or from the round's last chain
+    # or picot) to the foot of node i, then up its height; the slip stitches that carry the yarn to the
+    # round's first stitch step the same way. Along: the distance between the two, but no more than to the
+    # next stitch (stitches passed over are drawn together, as inside a round). A foot on a chain loop
+    # hangs free, not square to the stitch: the yarn is only as long as the way there over the fabric and
+    # up (N34: tension-only, `loose`).
+    loose: set[tuple[int, int]] = set()
+    stand_on: list[list[int]] = []
+
+    def way_over(f: int, a: int, i: int) -> float | None:
+        # the shortest way from node f to node a over the fabric made before node i: along the yarn
+        # inside a round (its last node beside its first), and up or down the stitches
+        if not stand_on:
+            stand_on.extend([] for _ in range(n))
+            for q in range(n):
+                for c in anchors[q]:
+                    if c < n:
+                        stand_on[c].append(q)
+        D, done = {f: 0.0}, set()
+        while True:
+            q, d = -1, math.inf
+            for v, x in D.items():
+                if v not in done and x < d:
+                    q, d = v, x
+            if q < 0:
+                return None
+            if q == a:
+                return d
+            done.add(q)
+            near = [(v, Lc(q, v)) for v in (q - 1, q + 1) if 0 <= v < i and g.nodes[v]["round"] == g.nodes[q]["round"]]
+            rd = g.rounds[g.nodes[q]["round"]]
+            if rd["kind"] == "round" and q in (rd["first"], rd["last"]):
+                near.append((rd["first"] + rd["last"] - q, Lc(rd["first"], rd["last"])))
+            near += [(v, float(hw[q])) for v in anchors[q] if v < n] + [(v, float(hw[v])) for v in stand_on[q]]
+            for v, L in near:
+                if v < i and d + L < D.get(v, math.inf):
+                    D[v] = d + L
+
     def step_up(p: int, i: int) -> float:
-        # N31: the yarn's step up into the next round, where it does not leave from a stitch (_seam):
-        # from the stitch a joining slip stitch is worked into (or from the round's last chain or picot)
-        # to the foot of node i, then up its height. Along: the distance between the two, but no more than
-        # to the next stitch or chain (stitches passed over are drawn together, as inside a round) and, into a chain
-        # loop, the way along that loop from its nearer end to the foot, which sits on it.
         kp, ki = int(g.nodes[p]["round"]), int(g.nodes[i]["round"])
         rp, ri = g.rounds[kp], g.rounds[ki]
-        if kp == ki or rp["kind"] != "round" or ri["kind"] != "round" or rp.get("piece") != ri.get("piece"):
+        if not metric or rp["kind"] != "round" or ri["kind"] != "round" or rp.get("piece") != ri.get("piece"):
+            return 0.0
+        if kp == ki and not (kp > 0 and _leads_round(g, p)):
             return 0.0
         if not anchors[i] or anchors[i][0] >= n or i in standing or p in standing:
             return 0.0
         a, f = anchors[i][0], p
         if g.nodes[p]["type"] == "slst" and anchors[p] and anchors[p][0] < n:
             f = anchors[p][0]
+        first = step_len(p + 1) if i - p == 2 else 0.0
+        if chsp_chain[a]:
+            along = way_over(f, a, i)
+            if along is None:
+                return 0.0
+            loose.add((p, i))
+            return first + along + float(hw[i])
         if G[f] != G[a] or not cg.closed[G[a]]:
             return 0.0   # worked behind, or into another course: not known here
+        way = 2 * cg.C[G[a]] / (2 * math.pi) * abs(math.sin(math.pi * (cg.u[a] - cg.u[f])))
+        return math.hypot(hw[i], min(way, first + Lc(f, a)))
 
-        def way(x: int, y: int) -> float:
-            return 2 * cg.C[G[a]] / (2 * math.pi) * abs(math.sin(math.pi * (cg.u[x] - cg.u[y])))
-
-        end = a
-        if chsp_chain[a]:
-            loop = next(s["chains"] for s in g.spaces if s["kind"] == "chsp" and a in s["chains"])
-            end = loop[-1] if way(loop[-1], f) < way(loop[0], f) else loop[0]
-        return math.hypot(hw[i], min(way(a, f), (Lc(p, p + 1) if i - p == 2 else 0.0) + Lc(f, end) + way(a, end)))
+    def step_len(i: int) -> float:
+        # the course step from node i - 1 to i, its step up (N31) included
+        return Lc(i - 1, i) if metric and _seam(g, ref, i - 1, i) else max(Lc(i - 1, i), step_up(i - 1, i))
 
     gen: list[tuple[int, int, float, float, int]] = []
     kc, kw, ks, kb = cfg["k_course"], cfg["k_wale"], cfg["k_shear"], cfg["k_bend"]
     for i in range(1, n):
         L = Lc(i - 1, i)
         if metric and G[i - 1] == G[i] and cg.closed[G[i]] and G[i] not in ref.lace:
-            L = circle_chord(L, cg.rho_g.get(G[i], math.inf))   # C = 0 course (e.g. only sl sts): straight
+            # (C = 0 course, e.g. only sl sts: straight)
+            L = max(circle_chord(L, cg.rho_g.get(G[i], math.inf)), step_up(i - 1, i))
         elif metric and _seam(g, ref, i - 1, i):
             L = ref.cell(i, i - 1, h[i])
         elif metric:
@@ -771,12 +840,16 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     for i in range(2, n):
         if metric and (tch_chain[i - 2] or tch_chain[i - 1] or tch_chain[i]):
             continue
-        arc = Lc(i - 2, i - 1) + Lc(i - 1, i)
+        arc = step_len(i - 1) + step_len(i)
         k1 = G[i - 1]
         cont = metric and G[i - 2] == k1 == G[i] and cg.closed[k1] and k1 not in ref.lace
         L = circle_chord(arc, cg.rho_g.get(k1, math.inf)) if cont else arc
-        if metric and not cont:
-            L = ref.cell(i, i - 2, h[i]) if _seam(g, ref, i - 2, i) else max(L, step_up(i - 2, i))
+        if metric and not cont and _seam(g, ref, i - 2, i):
+            L = ref.cell(i, i - 2, h[i])
+        else:
+            up = step_up(i - 2, i)
+            if up:
+                L = max(up, Lc(i - 2, i - 1) + Lc(i - 1, i))
         gen.append((i - 2, i, L, kb, BEND_COURSE))
     for i in range(n):
         if not anchors[i]:
@@ -1150,6 +1223,8 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             return True   # N27
         if travel and travel_of(min(a, b), max(a, b)) >= 0:
             return True   # N26
+        if (min(a, b), max(a, b)) in loose:
+            return True   # N34
         la = loop_owner.get(a)
         if la is not None and la == loop_owner.get(b):
             return False

@@ -70,17 +70,13 @@ describe('reference embedding and pins: TypeScript = lab (spec/fixtures/extra/bl
 });
 
 describe('the reference embedding is a fold-free start', () => {
-  // known exceptions: the granny square's and the hexagon's Rnd 1 into a chain ring — its turning chain
-  // crosses the first course segment in the harmonic fill (E5); the polygon rounds above are exact
-  const KNOWN: Record<string, string[]> = {
-    'granny-square-motif.cro': ['Rnd 1: 1 crossing course segment pairs'],
-    'hexagon-motif-6.cro': ['Rnd 1: 1 crossing course segment pairs'],
-  };
+  // no exceptions: the granny square's and the hexagon's Rnd 1 had one crossing pair (a turning chain in the harmonic
+  // fill, E5) until 2026-12-22, when the slip stitch into the ring took its first stitch's place (SPEC_NOTES N34)
   for (const f of corpus) {
     it(f, () => {
       const pat = compile(f);
       const net = buildNetwork(pat, paramsFor(pat));
-      expect(embeddingIssues(net, referenceEmbedding(net))).toEqual(KNOWN[f] ?? []);
+      expect(embeddingIssues(net, referenceEmbedding(net))).toEqual([]);
     });
   }
   for (const name of ['flat_sc_circle', 'flat_dc_circle', 'simple_doily', 'chain_space_motif', 'hyperbolic_plane', 'sc_cone', 'sc_sphere']) {
