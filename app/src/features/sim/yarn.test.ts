@@ -139,9 +139,10 @@ describe('yarn paths', () => {
       for (let q = 0; q < out.count; q++) { let d = 0; for (let k = 0; k < 3; k++) d += (out.pts[4 * q + k] - f.pos[3 * i + k]) * f.N[3 * i + k]; most = Math.max(most, side * d); }
       return most;
     };
-    const front = reach(DRAW.post, 1, 1), back = reach(DRAW.post, 1, -1);
+    const front = reach(DRAW.post, 1, 1);
+    expect(model.face[i]).toBe(1);   // rounds that are not turned: bulges stand out towards the viewer
     expect(reach(DRAW.popcorn, 5, 1)).toBeGreaterThan(1.5 * front);
-    expect(reach(DRAW.cluster, 5, -1)).toBeGreaterThan(1.5 * back);
+    expect(reach(DRAW.cluster, 5, 1)).toBeGreaterThan(1.5 * front);
     for (const k of Object.values(DRAW)) reach(k, 40, 1);   // no kind passes the bound, however large its count
   });
 
@@ -182,5 +183,108 @@ describe('yarn colours', () => {
     expect(c[5]).toBeGreaterThan(c[3]);   // plain light-theme yarn is blue
     expect(c[7]).toBeGreaterThan(50);     // marked: no longer red
     expect(plainYarn({ dark: true })).not.toEqual(plainYarn({ dark: false }));
+  });
+});
+
+describe('yarn relief', () => {
+  /** Highest or lowest reach of stitch i along a direction, measured from the middle of its post before any lift. */
+  const middle = (pos: ArrayLike<number>, net: Network, i: number) => { const a = net.anchors[i][0]; return [0, 1, 2].map((k) => 0.5 * (pos[3 * i + k] + pos[3 * a + k])); };
+  const centre = (f: ReturnType<typeof placeFrames>, pos: ArrayLike<number>, net: Network, i: number, dir: number[], full = true) => {
+    const out = new Strands(); new StitchPen(f, out).draw(i, full);
+    const m = middle(pos, net, i), tall = f.model.height[i];
+    // the visible part of the post: the points near its middle height
+    let sum = 0, n = 0;
+    for (let q = 0; q < out.count; q++) {
+      const d = [0, 1, 2].map((k) => out.pts[4 * q + k] - m[k]);
+      const u = d[0] * f.U[3 * i] + d[1] * f.U[3 * i + 1] + d[2] * f.U[3 * i + 2];
+      if (Math.abs(u) > 0.3 * tall) continue;
+      sum += d[0] * dir[0] + d[1] * dir[1] + d[2] * dir[2]; n++;
+    }
+    return sum / Math.max(1, n);
+  };
+  /** Two rounds set out flat by hand, each stitch straight outwards from its place: the relief is then the drawing's alone. */
+  const laidFlat = (pat: Pattern) => {
+    const net = buildNetwork(pat.graph, paramsFor(pat)), pos = new Float32Array(3 * net.nParticles), at: number[] = [], out = [18, 26];
+    for (let i = 0; i < net.nNodes; i++) {
+      const a = net.anchors[i][0], first = pat.graph.nodes[i].round === 0;
+      at[i] = first ? (2 * Math.PI * i) / (pat.graph.rounds[0].last + 1) : pat.graph.nodes[i].type !== 'ch' && a < net.nNodes ? at[a] : -0.12;   // the turning chain stands just before the first stitch
+      const R = pat.graph.nodes[i].type === 'ch' && !first ? 20 + 2 * (i - pat.graph.rounds[1].first) : out[first ? 0 : 1];
+      pos[3 * i] = R * Math.cos(at[i]); pos[3 * i + 1] = R * Math.sin(at[i]);
+    }
+    return { net, pos };
+  };
+  const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
+
+  it('in rounds a front post stands above a back post on the right side, in both drawings', () => {
+    const { net, pos } = laidFlat(make('Rnd 1: mr, ch 3 (counts as dc), 23 dc in ring, join. (24)\nRnd 2: ch 2, fpdc in same st, bpdc in next st, *fpdc in next st, bpdc in next st* x11, join. (24)'));
+    const f = placeFrames(buildYarnModel(net), pos, ID);
+    for (const full of [true, false]) {
+      const by = (loop: number) => Array.from({ length: net.nNodes }, (_, i) => i).filter((i) => f.model.loop[i] === loop)
+        .map((i) => centre(f, pos, net, i, [f.N[3 * i], f.N[3 * i + 1], f.N[3 * i + 2]], full));
+      const fp = by(3), bp = by(4);
+      expect(fp.length).toBe(12);
+      expect(bp.length).toBe(12);
+      expect(Math.min(...fp)).toBeGreaterThan(Math.max(...bp) + 1.5 * f.model.r);   // a mean over the post, its back strands included
+    }
+  });
+
+  it('in turned rows a rib keeps its side: a front post of one row is a back post of the next', () => {
+    const { net, pos } = solved(make('Foundation: ch 12.\nRow 1: dc in 3rd ch from hook, dc in each ch across. (10)\nRow 2: ch 2, fpdc in next 5 sts, bpdc in next 5 sts. (10)\nRow 3: ch 2, fpdc in next 5 sts, bpdc in next 5 sts. (10)'));
+    const f = placeFrames(buildYarnModel(net), pos, ID), m = f.model;
+    const rows = (r: number, loop: number) => Array.from({ length: net.nNodes }, (_, i) => i).filter((i) => m.loop[i] === loop && m.round[i] === r);
+    // one fixed direction: the side facing the worker of row 2
+    const n0 = [0, 1, 2].map((k) => mean(rows(2, 3).map((i) => f.N[3 * i + k])));
+    const z = (r: number, loop: number) => mean(rows(r, loop).map((i) => centre(f, pos, net, i, n0)));
+    expect(rows(2, 3).length).toBe(5);
+    expect(z(2, 3)).toBeGreaterThan(z(2, 4) + 2 * m.r);
+    expect(z(3, 4)).toBeGreaterThan(z(3, 3) + 2 * m.r);
+  });
+
+  it('crossed posts: the later one passes over the earlier one', () => {
+    const pat = make('Foundation: ch 10.\nRow 1: dc in 3rd ch from hook, dc in each ch across. (8)\nRow 2: ch 2, bpdc in next 2 sts, fptr in next 4 sts, bpdc in next 2 sts. (8)');
+    const c = pat.graph.nodes.filter((n) => n.type === 'tr' && n.loop === 'fp');
+    expect(c.length).toBe(4);
+    const into = c.map((n) => n.into);
+    c.forEach((n, k) => { n.into = into[(k + 2) % 4]; });
+    const { net, pos } = solved(pat), f = placeFrames(buildYarnModel(net), pos, ID);
+    expect(c.map((n) => f.model.cross[n.id])).toEqual([-1, -1, 1, 1]);
+    const h = c.map((n) => centre(f, pos, net, n.id, [f.N[3 * n.id], f.N[3 * n.id + 1], f.N[3 * n.id + 2]]));
+    expect(Math.min(h[2], h[3])).toBeGreaterThan(Math.max(h[0], h[1]) + 2 * f.model.r);
+  });
+
+  const row = 'Foundation: ch 16.\nRow 1: sc in 2nd ch from hook, sc in each ch across. (15)\nRow 2: ch 1, sc in next 3 sts, bobble in next st, sc in next 3 sts, popcorn in next st, sc in next 3 sts, puff in next st, sc in next 3 sts. (15)';
+  it('a bobble is narrow at foot and neck, wide in the belly, and no wider than it is tall', () => {
+    const { net, pos } = solved(make(row));
+    const f = placeFrames(buildYarnModel(net), pos, ID), m = f.model, i = Array.from(m.kind).indexOf(DRAW.cluster);
+    const out = new Strands(); new StitchPen(f, out).draw(i, true);
+    // the first strand of every leg starts after the yarn coming in; take the ribs only: raised points
+    const pts: number[][] = [];
+    for (let q = 0; q < out.count; q++) {
+      const d = [0, 1, 2].map((k) => out.pts[4 * q + k] - middle(pos, net, i)[k]);
+      const on = (a: Float32Array) => d[0] * a[3 * i] + d[1] * a[3 * i + 1] + d[2] * a[3 * i + 2];
+      if (m.face[i] * on(f.N) > 0.9 * m.r) pts.push([on(f.C), on(f.U), m.face[i] * on(f.N)]);
+    }
+    const lo = Math.min(...pts.map((p) => p[1])), hi = Math.max(...pts.map((p) => p[1])), tall = hi - lo;
+    const width = (a: number, b: number) => { const x = pts.filter((p) => p[1] >= lo + a * tall && p[1] <= lo + b * tall).map((p) => p[0]); return Math.max(...x) - Math.min(...x); };
+    const belly = width(0.35, 0.65);
+    expect(width(0, 0.08)).toBeLessThan(0.8 * belly);
+    expect(width(0.92, 1)).toBeLessThan(0.8 * belly);
+    expect(belly).toBeLessThan(1.25 * tall);
+    expect(Math.max(...pts.map((p) => p[2]))).toBeGreaterThan(3 * m.r);
+  });
+
+  it('bulges all stand out on one side of a turned piece', () => {
+    const { net } = solved(make('Foundation: ch 8.\nRow 1: sc in 2nd ch from hook, sc in each ch across. (7)\nRow 2: ch 1, sc in next 3 sts, bobble in next st, sc in next 3 sts. (7)\nRow 3: ch 1, sc in each st across. (7)\nRow 4: ch 1, sc in next 3 sts, bobble in next st, sc in next 3 sts. (7)\nRow 5: ch 1, sc in next 3 sts, bobble in next st, sc in next 3 sts. (7)'));
+    const m = buildYarnModel(net), side = Array.from(m.kind).flatMap((k, i) => (k === DRAW.cluster ? [m.face[i] * (m.round[i] % 2 ? -1 : 1)] : []));
+    expect(side.length).toBe(3);
+    expect(new Set(side).size).toBe(1);
+  });
+
+  it('is the same every time it is drawn, and varies from stitch to stitch', () => {
+    const { net, pos } = solved(make(row));
+    const a = drawAll(net, pos), b = drawAll(net, pos);
+    expect(Array.from(a.out.pts.subarray(0, 4 * a.out.count))).toEqual(Array.from(b.out.pts.subarray(0, 4 * b.out.count)));
+    // the special stitches cost no more than their share of the points
+    a.per.forEach((n, i) => { if (a.f.model.kind[i] === DRAW.cluster || a.f.model.kind[i] === DRAW.popcorn || a.f.model.kind[i] === DRAW.puff) expect(n).toBeLessThan(180); });
   });
 });
