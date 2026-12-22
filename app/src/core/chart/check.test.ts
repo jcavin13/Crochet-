@@ -133,7 +133,17 @@ describe('chartFaults: correct charts are not flagged', () => {
   });
 
   it('a few crosses touching at the open corner of a frame: noted, the chart still shown', () => {
-    const p = load('data/presets/edging/frame-crab.cro'), v = chartVerdict(lay(p), p.graph);
+    // (as it was drawn until mitre.ts kept a corner's increases apart: the two crosses of "2 sc in
+    // next st" at the start of Rows 2 and 4 put back one on the other)
+    const p = load('data/presets/edging/frame-crab.cro'), L = lay(p);
+    expect(chartVerdict(L, p.graph).faults).toEqual([]);
+    for (const k of [1, 3]) {
+      const [a, b] = L.nodes.slice(L.rounds[k].first).filter((n) => n.kind === 'stitch');
+      expect(p.graph.nodes[a.id].into).toEqual(p.graph.nodes[b.id].into);
+      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, cx: (a.cx + b.cx) / 2, cy: (a.cy + b.cy) / 2 };
+      Object.assign(a, m); Object.assign(b, { ...m, x: m.x + 0.05, cx: m.cx + 0.05 });
+    }
+    const v = chartVerdict(L, p.graph);
     expect(v.faults.map((x) => x.kind)).toEqual(['overlap', 'overlap']);
     expect(v.faithful).toBe(false);
     expect(v.unusable).toEqual([]);
