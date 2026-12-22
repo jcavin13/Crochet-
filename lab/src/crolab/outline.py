@@ -275,6 +275,10 @@ class Outline:
     #: a row's mid rings covered with stitches only (N30): (the cover in working order, the radius of the
     #: circle its tops are drawn on, the part of their widths its stitches have there)
     rings: list = field(default_factory=list)
+    #: a mitred frame (`_even_mitre`): how far each node stands out from its side's inner line, NaN elsewhere (N41), and
+    #: its last row's nodes on a mitre, the frame's corners
+    rise: np.ndarray | None = None
+    mitre: list = field(default_factory=list)
 
 
 #: a ring's cover packs to this part of its stitch widths and no further (`flatness.pack_min`, R3)
@@ -652,6 +656,15 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
                                 out.c[c] = max(0.0, room) / len(ch)
                             standing.update(between)
                             res.append((p, i, between))
+                        elif opts.get("spread") and not first and not any(_counts(g, x) for x in between):
+                            # (N42) chains lie over the stitches they skip: they take that room and no more, where the
+                            # row's stitches are wider than those (`ch 2, sk next 2 sts` between puffs over dc)
+                            have = 0.0
+                            for c in ch:
+                                have += out.c[c]
+                            if have > room * (1 + 1e-9):
+                                for c in ch:
+                                    out.c[c] *= room / have
                 p = i
             # a mid ring after the row's last stitch (or before its first) as far out as the others
             if halves and p >= 0:
@@ -842,6 +855,8 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
 
             def free(rn):
                 a0, rids = rn
+                if rids[0] in shell:
+                    return True
                 in_run = set(rids)
                 # (round 11, `round_fans`) or worked round only by the next row, a stitch in each (a
                 # crosswise two-row fan), when the fan is in a chain loop: that row goes round it too
@@ -1005,6 +1020,35 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
                     setq(i, mx, my)
                 out.region[i] = 1
 
+        def end_shell(ids):
+            """(N44) the shell a crosswise edging's row starts or ends with, in the band's end stitch (`ch 3, 7 dc in
+            next st, dc in next 2 sts`), of which the next row works no more than the stitch nearest the band: it
+            stands out beside the band, which goes on straight up. Its stitches, or none"""
+            st = [i for i in ids if _counts(g, i) and out.c[i] > 0]
+            if not st:
+                return set()
+
+            def sole(i):
+                a = g.nodes[i]["into"]
+                return a[0]["node"] if len(a) == 1 and "node" in a[0] and not a[0].get("part") else -1
+            for seq in (st, st[::-1]):
+                base, run = sole(seq[0]), []
+                if base < 0:
+                    continue
+                for i in seq:
+                    if sole(i) != base:
+                        break
+                    run.append(i)
+                if len(run) < EDGE_FAN or len(run) == len(st):
+                    continue
+                near, far = run[-1], set(run[:-1])
+                legs = [a for nd in g.nodes for a in nd["into"] if "node" in a]
+                if (not any(a.get("part") != "side" and a["node"] in far for a in legs)
+                        and any(not a.get("part") and a["node"] == near for a in legs)):
+                    return set(run)
+            return set()
+
+        shell: set[int] = set()
         held: list[int] = []
         stepped = False
         # (round 11, `wedges`) short-row wedges turn the strip (TypeScript findWedges / turnWedges)
@@ -1052,8 +1096,9 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
             # (stitch, anchor key, anchor x): its legs into the row below; a row worked only into
             # chain spaces of the row below (a hook-end loop, M4) stands each space on its chains' mean
             pairs = []
+            shell = end_shell(ids) if opts.get("spread") and r < last else set()
             for i in ids:
-                if not _counts(g, i):
+                if not _counts(g, i) or i in shell:
                     continue
                 seen = set()
                 for a in g.nodes[i]["into"]:
@@ -2545,12 +2590,16 @@ def _even_mitre(g: Graph, out, r1: int, last: int, row_ids, h, K: int, t, nrm, a
                 and sp["chains"][0] in corners):
             cw[sp["round"]] = float(sum(float(out.c[c]) for c in sp["chains"]))
     ends = K == 3
+    out.rise = np.full(n, np.nan)
+    out.mitre = []
     for i in range(n):
         if not out.has[i] or g.nodes[i]["round"] > last:
             continue
         r = g.nodes[i]["round"]
         xs = xs_of(max(r1, r))
         x, d = float(out.qx[i]), float(out.qy[i]) - ya
+        out.rise[i] = d
+        da = d
         k = 0
         while k < K and xs[k] < x:
             k += 1
@@ -2578,8 +2627,16 @@ def _even_mitre(g: Graph, out, r1: int, last: int, row_ids, h, K: int, t, nrm, a
             elif ends and k == K and hi.get(r, x) - xs[K - 1] > 1e-9:
                 wc = 0.5 * cw.get(r, 0.0)
                 u = 0.0 if abs(u) < 1e-9 else 0.5 * (hm + wc) + u * (hi0 - ap[K - 1] + 2 * dc - wc) / (hi[r] - xs[K - 1])
-        out.qx[i] = C[j][0] + d * (n0[0] + n1[0]) + u * tj[0]
-        out.qy[i] = C[j][1] + d * (n0[1] + n1[1]) + u * tj[1]
+            if abs(u) >= 1e-9:
+                da = dc + 0.5 * hm
+            if r == last and (abs(u) < 1e-9 or (k < K and abs(x - xs[k]) < 1e-9)):
+                out.mitre.append(i)
+        # (N40) ... and every node straight out from its place along the side: measured from its corner's mitre at the
+        # height of the row's tops, not at its own height, which leaned rings, fans and arches over by 45 degrees (a
+        # node on the mitre itself, the corner's chain, stays on it)
+        a0, a1 = (d, da) if k == 0 else (da, d)
+        out.qx[i] = C[j][0] + a0 * n0[0] + a1 * n1[0] + u * tj[0]
+        out.qy[i] = C[j][1] + a0 * n0[1] + a1 * n1[1] + u * tj[1]
 
 
 def find_wedges(g: Graph, r1: int, last: int, row_ids) -> list[dict]:

@@ -125,3 +125,24 @@ Read as the pattern's own and left: `mandala-7-434849` (its Rnds 11 to 13 are 1.
 round 47 % too long; it reads flat because the wave reading takes only rounds of at most a tenth chain), the last rounds of `oval-17-sc`
 (15 % too long) and `kerzman-shell-stitch` (80 stitches in every round from the second on: a tube). `beeton-doyley-rosette-8` got its crossings
 with N31 in cycle 1; taking N31 back for rounds that end on a chain mends it (7.1 -> 2.7) and spoils `mesh-wheel-8` and `gap-wheel-28`.
+
+## Cycle 2: frames, edgings and joined squares
+
+`results/{1,2,control}-after-edgings.jsonl` (SPEC_NOTES N40, N41, N42, N44; no verdict changed in the three sets),
+`img/edgings-before-after.jpg`. On mitred frames every ring, fan and arch leaned over by 45 degrees in the layout, and the pins sat
+on the scallops' flanks. Rows of puffs and chains were a fifth longer than the row below. A shell in a crosswise band's
+end stitch pushed the band sideways, a step a repeat. Worse than before: `edging/frame-fan-arches` has 12 pins with fabric round
+them (3 before) and `wave` 0.23 (0.07); its last row holds 6 stitches over every 4, so its arches do crumple.
+
+Looked at and left, because the picture shows what the text says:
+
+- `new/project-square-brick-3x2-…`: the text seams each row of squares and never one row to the other. The layout planner says so
+  to the user ("a side meets two neighbours, half a side each …: these seams stay in words"); this audit's sample drops that
+  message. The pieces are drawn apart because they are apart.
+- "4 of 4 joins" there, and "2 of 7" on the 3x2 grid, are the words "puckers along the join", not open joins: the gaps are 0. The joint's
+  ripple in the free state is 0.41 to 0.44 stitch widths, just over the limit of 0.4.
+- `new/edging-687318-repeats`, `new/edging-731649-repeats`: rings of 10 sc every few stitches, with the next row worked past them.
+  A ring is wider than its room and lies over the row, in yarn too. The crossings are counted because a ring is not yet a layer.
+
+Open: the crosswise end shells are not all pinned at their tips (the rule for side scallops asks for a chain loop).
+Rows with fewer stitches than the row below, as under roll-stitch fans, are laid at their own width and their end stitches are drawn many times too long.

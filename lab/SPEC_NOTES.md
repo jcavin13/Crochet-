@@ -648,6 +648,29 @@ With the centre exact, the two stitches of an even corner tie exactly, and takin
 side, so that hexagon-motif-6 and the octagon of seed 485736 twisted and bulged beside the pins; such a corner is now held in its middle,
 by the picot between the two or by both.
 
+**N40 — a frame's stitches stand straight out from their side.** (2026-12-22, lace audit cycle 2.) `_even_mitre` placed
+a node by its distance u along the side from the mitre *at its own height* d. The mitre runs at 45 degrees, so a node
+above or below its row's tops slid along the side by the difference: rings, fans and arches all leaned one way, by 45
+degrees, and the springs took the leaning lengths. The distance is now from the mitre at the row's tops. Nodes on a
+mitre (u = 0) and the foundation are unchanged, and so is any row all of whose nodes are as high as its tops.
+
+**N41 — a frame is pinned at its scallops and corners.** (2026-12-22.) "Edging tips" read a row's relief from y, which
+on a frame is the height of one side only; the pins fell to the smooth-edge rule, the node furthest from the middle,
+which on a rectangle is each scallop's flank nearer the corner. The relief is now each node's distance out from its
+side (`Outline.rise`). A ring's own centre is not seen from outside and takes no pin. The corners (`Outline.mitre`)
+and the two sewn ends are always pinned.
+
+**N42 — chains lie over the stitches they skip.** (2026-12-22.) N8 gives each chain of a row's chain space the row's
+mean stitch width. Where the row's stitches are wider than those below (`puff, ch 2, sk next 2 sts` over dc) the
+chains took more than they skip, the row came out a fifth longer than the one under it and the end stitches were
+drawn up to 7.6 times their height. The chains now take at most the room between the stitches either side of them.
+
+**N44 — a crosswise edging's end shell stands beside the band.** (2026-12-22; N43 is kept apart, see there.) `ch 3, 7 dc
+in next st, dc in next 2 sts`, then `ch 3, dc in next 2 sts, leave rem sts unworked`: the shell was laid as seven more
+stitches of the row, flat along it, and since one of its stitches is worked into, the next rows were centred on the
+widened row: each repeat stepped sideways. It is laid as a free fan on its foot (`end_shell`), and the band goes straight up.
+New references: `edging_frame_rings` (N40, N41), `edging_puff_mesh` (N42), `edging_crosswise_end_shell` (N44).
+
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
 Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,

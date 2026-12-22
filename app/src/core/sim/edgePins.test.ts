@@ -50,3 +50,45 @@ describe('pins stand on the edge', () => {
     expect(seenFromOutside(net, emb.P, [mid, ...B])).toEqual(B);
   });
 });
+
+describe('edgings laid along and across (SPEC_NOTES N40-N42, N44)', () => {
+  const REF = 'spec/fixtures/extra/blocking/';
+  it('N40: the rings of a frame stand straight on their side', () => {
+    const { net } = pinned(REF + 'edging_frame_rings.cro'), o = net.outline!;
+    expect(o.rings!.length).toBe(20);
+    for (const { cover } of o.rings!) {
+      // the sides run along x and y: a ring standing straight is alike to both sides of its middle, so its tops' x and y
+      // do not go together; one leaned over by 45 degrees has them rise together
+      const m = (q: Float64Array) => cover.reduce((t, i) => t + q[i], 0) / cover.length, mx = m(o.qx), my = m(o.qy);
+      let xy = 0, xx = 0, yy = 0;
+      for (const i of cover) { const x = o.qx[i] - mx, y = o.qy[i] - my; xy += x * y; xx += x * x; yy += y * y; }
+      expect(Math.abs(xy) / Math.sqrt(xx * yy)).toBeLessThan(0.02);
+    }
+  });
+  it('N41: a frame is pinned at its three corners and two ends, and nowhere inside the edge', () => {
+    const { net, emb, pins } = pinned(REF + 'edging_frame_rings.cro'), o = net.outline!, R = net.graph.rounds.at(-1)!;
+    const chains = o.mitre!.filter((i) => net.graph.nodes[i].type === 'ch');
+    expect(chains.length).toBe(3);
+    for (const i of o.mitre!) expect(pins.nodes).toContain(i);
+    expect(pins.nodes).toContain(R.last);
+    const edge = new Set(boundaryNodes(net, emb));
+    expect(pins.nodes.filter((i) => !edge.has(i) && !o.mitre!.includes(i) && i !== R.last && net.graph.nodes[i].round !== R.last && net.graph.nodes[i].round !== net.graph.nodes[R.last].round)).toEqual([]);
+  });
+  it('N42: a row of puffs and chains is as long as the row it is worked into', () => {
+    const { net } = pinned(REF + 'edging_puff_mesh.cro'), o = net.outline!;
+    const span = (r: number) => { const x = net.graph.nodes.map((nd, i) => (nd.round === r && o.has[i] ? o.qx[i] : NaN)).filter((v) => !Number.isNaN(v)); return Math.max(...x) - Math.min(...x); };
+    const label = (l: string) => net.graph.rounds.findIndex((q) => q.label === l);
+    const rows = ['Row 1', 'Row 2', 'Row 3'].map(label), body = rows[0] >= 0 ? rows : [0, 1, 2];
+    expect(span(body[1]) / span(body[0])).toBeLessThan(1.05); // 1.2 before
+    expect(span(body[2]) / span(body[1])).toBeCloseTo(1, 1);
+  });
+  it('N44: the band of a crosswise edging goes straight up beside its end shells', () => {
+    const { net } = pinned(REF + 'edging_crosswise_end_shell.cro'), o = net.outline!, nodes = net.graph.nodes;
+    const last = net.graph.rounds.length - 1;
+    // the rows without a shell, one above the other: they stepped sideways, a repeat at a time
+    const w = net.params.stitches.dc.width, mid: number[] = [];
+    for (let r = 1; r < last; r += 2) { const x = nodes.map((nd, i) => (nd.round === r && nd.type !== 'ch' && o.has[i] ? o.qx[i] : NaN)).filter((v) => !Number.isNaN(v)); mid.push((Math.min(...x) + Math.max(...x)) / 2); }
+    expect(mid.length).toBeGreaterThan(3);
+    expect(Math.max(...mid.slice(1)) - Math.min(...mid.slice(1))).toBeLessThan(0.1 * w);
+  });
+});

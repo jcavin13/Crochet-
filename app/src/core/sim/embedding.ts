@@ -1684,10 +1684,11 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
   if (emb.kind !== 'circle' && o && nR && o.roundKind[nR - 1] === 'row') {
     const R = net.graph.rounds[nR - 1];
     const ids: number[] = [];
-    for (let i = R.first; i >= 0 && i <= R.last && i < net.nNodes; i++) if (o.has[i] && !Number.isNaN(P[2 * i]) && net.graph.nodes[i].type !== 'slst') ids.push(i);
+    for (let i = R.first; i >= 0 && i <= R.last && i < net.nNodes; i++) if (o.has[i] && !Number.isNaN(P[2 * i]) && !(o.rise && Number.isNaN(o.rise[i])) && net.graph.nodes[i].type !== 'slst') ids.push(i);
     const st = ids.filter((i) => countsAsStitch(net.graph.nodes[i]));
     if (ids.length >= 3 && st.length) {
-      const y = ids.map((i) => P[2 * i + 1]);
+      // (N41) in a mitred frame the row runs round all four sides: its height is how far out from its side it stands
+      const y = ids.map((i) => (o.rise ? o.rise[i] : P[2 * i + 1]));
       const ymax = Math.max(...y), ymin = Math.min(...y);
       const hm = mean(st.map((i) => net.height[i]));
       if (ymax - ymin >= 0.5 * hm) {
@@ -1700,10 +1701,16 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
           let e = k; while (e + 1 < ids.length && y[e + 1] >= mid) e++;
           let top = -Infinity; for (let q = k; q <= e; q++) top = Math.max(top, y[q]);
           const at: number[] = []; for (let q = k; q <= e; q++) if (y[q] >= top - tol) at.push(q);
-          tips.push(ids[at[(at.length - 1) >> 1]]);
+          if (!o.mitre?.some((i) => i >= ids[k] && i <= ids[e])) tips.push(ids[at[(at.length - 1) >> 1]]);
           k = e + 1;
         }
-        if (tips.length >= 2) groups.push([tips, 0]);
+        // (N41) a frame is pinned at its scallops, its corners and the strip's two ends, which are sewn, and not where
+        // its edge is furthest from the middle, which on a rectangle is each scallop's flank nearer the corner
+        if (o.rise && tips.length >= 2) {
+          const pts = [st[0], ...(o.mitre ?? []), ...seenFromOutside(net, P, tips), st[st.length - 1]];
+          groups.splice(0, groups.length, [[...new Set(pts)].sort((a, b) => a - b), 0]);
+          repeats = groups[0][0].length; sym = false; useValleys = false;
+        } else if (tips.length >= 2) groups.push([tips, 0]);
       }
     }
   }
