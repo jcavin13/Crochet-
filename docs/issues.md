@@ -302,3 +302,6 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - Fixed: charts draw Clones knots and the cord or ring under stitches worked over it (decision 98).
 - Open: a cord dropped and picked up again with only chains between is drawn as one line, because the graph does not record the gap.
 - Open (older): in the SVG export of a narrow chart, flatness key labels overlap when "flat (loose loops)" is listed.
+
+### Internal audit 2026-12-22
+- Fixed: the check behind decision 65 covered only the 243 presets. `app/src/app/frozen/texts.test.ts` now also holds every `.cro` file (463) and 1,406 short texts to the stitches recorded in `texts.json`; it catches three deliberate compiler breaks the old check missed. After adding or editing a `.cro` file run `npm run texts:freeze`.
