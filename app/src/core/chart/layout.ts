@@ -85,7 +85,7 @@ import type { Bounds, ChartArm, ChartLayout, ChartNode, ChartNodeKind, ChartRoun
 const TAU = Math.PI * 2;
 
 /** A stitch drawn exactly on an earlier round's in the same place leans aside by this (radians). */
-const TWIN_LEAN = 0.7;
+const TWIN_LEAN = 0.55;
 
 /** The flatness rule the app shows (spec/flatness.md): the chart's bands are judged by it, as the list beside the chart is. */
 export const SHOWN_RULE = 'v0.4.4' as const;
@@ -2044,7 +2044,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         // loops of the same stitch, "dc in next st of Rnd 1" again: the later one leans aside, not
         // drawn exactly on the earlier)
         if (pts.length === 1 && twinBelow(it.rep, tx, ty)) {
-          const b = -dir * TWIN_LEAN, dx = tx - pts[0].x, dy = ty - pts[0].y;
+          const b = dir * TWIN_LEAN, dx = tx - pts[0].x, dy = ty - pts[0].y;
           tx = pts[0].x + dx * Math.cos(b) - dy * Math.sin(b); ty = pts[0].y + dx * Math.sin(b) + dy * Math.cos(b);
           place(it.rep, tx, ty, rot + b);
         } else place(it.rep, tx, ty, rot);

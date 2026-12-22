@@ -87,7 +87,7 @@ describe('a Clones knot on the chart (3.17)', () => {
   });
 
   it('leaves the flatness verdicts as they are', () => {
-    const fl = analyzeFlatness(g, paramsFor(p));
+    const fl = analyzeFlatness(g, paramsFor(p), { rule: 'v0.4.4' });
     expect(L.rounds.map((r) => r.flat)).toEqual(fl.rounds);
   });
 
