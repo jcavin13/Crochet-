@@ -22,6 +22,7 @@
  * (round 7: up to 38 overlapping symbols a frame) or left the sides' last stitches standing apart.
  */
 import type { Graph } from '../graph';
+import { anchorKey, anchorNodes } from './anchors';
 import type { Bounds, ChartLayout, Pt } from './types';
 
 export interface MitreFrame {
@@ -42,8 +43,6 @@ export interface MitreFrame {
    */
   segs: { k: number; at: number; h: number; ids: number[] }[];
 }
-
-const anchorKey = (a: { node: number } | { space: number }) => ('node' in a ? `n${a.node}` : `s${a.space}`);
 
 /** The ch-1 corners of round k: chain-space id → the anchor key both its neighbours are worked into. */
 function cornersOf(graph: Graph, k: number): Map<number, string> {
@@ -340,7 +339,7 @@ function fanCorners(out: ChartLayout, M: MitreFrame, graph: Graph): void {
       if (!n || n.legs.length !== nd.into.length) continue;
       n.legs = n.legs.map((p, l) => {
         const a = nd.into[l];
-        const ds = 'node' in a ? [disp.get(a.node)] : (graph.spaces[a.space]?.chains ?? []).map((ch) => disp.get(ch));
+        const ds = 'node' in a ? anchorNodes(a).map((t) => disp.get(t)) : (graph.spaces[a.space]?.chains ?? []).map((ch) => disp.get(ch));
         const v = ds.filter((d): d is number => d !== undefined);
         return v.length ? { x: p.x + v.reduce((x, y) => x + y, 0) / v.length, y: p.y } : p;
       });
@@ -491,7 +490,7 @@ function undrift(out: ChartLayout, M: MitreFrame, graph: Graph): void {
       if (!n || n.legs.length !== nd.into.length) continue;
       n.legs = n.legs.map((p, l) => {
         const a = nd.into[l];
-        const ds = 'node' in a ? [disp.get(a.node)] : (graph.spaces[a.space]?.chains ?? []).map((c) => disp.get(c));
+        const ds = 'node' in a ? anchorNodes(a).map((t) => disp.get(t)) : (graph.spaces[a.space]?.chains ?? []).map((c) => disp.get(c));
         const v = ds.filter((d): d is number => d !== undefined);
         return v.length ? { x: p.x + v.reduce((x, y) => x + y, 0) / v.length, y: p.y } : p;
       });
@@ -503,7 +502,7 @@ function undrift(out: ChartLayout, M: MitreFrame, graph: Graph): void {
       const n = out.nodes[id], nd = nodes[id];
       if (!n || nd.type === 'ch' || nd.type === 'picot' || !n.legs.length || !nd.into.length) continue;
       const a = nd.into[0];
-      const key = nd.into.length > 1 ? `m${id}` : 'node' in a ? `n${a.node}` : `s${a.space}`;
+      const key = nd.into.length > 1 ? `m${id}` : anchorKey(a);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key)!.push(id);
       stIds.push(id);

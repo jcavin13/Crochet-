@@ -60,6 +60,7 @@
  *    rounded corners (straight sides, corner groups fanned), height = distance from the centre to
  *    the side; the piece is turned so it sits on a side. Everything else stays a circle.
  */
+import { anchorKey } from './anchors';
 import { plainClones, seatClones } from './clones';
 import { analyzeFlatness, type RoundFlatness } from '../flatness';
 import { applyC2C, c2cSidePoint, c2cTiles, placeC2C, planC2C, type C2CPlaced } from './c2c';
@@ -157,11 +158,6 @@ function isScCross(nd: Node): boolean {
   const sp = symbolOf(nd);
   return (sp.base === 'sc' || sp.base === 'rsc') && sp.legs === 1 && !sp.spike && !sp.tag && !sp.seam;
 }
-
-/** Anchor part as written (the notation may add parts this layout does not know yet: read as the top). */
-const partOf = (a: Anchor): string | undefined => ('node' in a ? (a.part as string | undefined) : undefined);
-/** Where an anchor works (stitches with the same key are worked into one place: a fan). */
-const anchorKey = (a: Anchor): string => ('node' in a ? (partOf(a) === 'gap' ? `g${a.node}` : `n${a.node}`) : `s${a.space}`);
 
 /** Set while the rows layout under an edging is made (layoutChart calls itself once). */
 let inEdging = false;
@@ -415,7 +411,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const A = graph.nodes[c1 - 1], J = graph.nodes[cn + 1];
     if (!A || !J || J.type !== 'slst' || A.round !== sp.round || J.round !== sp.round || A.type === 'ch' || A.type === 'slst' || A.type === 'picot' || A.into.length !== 1 || J.into.length !== 1) continue;
     const ja = J.into[0];
-    if (!(('node' in ja && ja.node === A.id && !ja.part) || anchorKey(ja) === anchorKey(A.into[0]))) continue;
+    if (!(('node' in ja && ja.node === A.id && !ja.part && ja.between === undefined) || anchorKey(ja) === anchorKey(A.into[0]))) continue;
     const R = graph.rounds[sp.round];
     let covered = false;
     for (let id = cn + 2; id <= R.last && !covered; id++) covered = graph.nodes[id].into.some((b) => 'space' in b && b.space === sp.id);
@@ -471,16 +467,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const placedScan = { upto: 0, any: false };
   const hub = new Uint8Array(N);
 
-  /** The stitch after node t in its round (wrapping round to the round's first), −1 if none: the far side of a gap. */
   const isStitchNode = (id: number) => { const n = graph.nodes[id]; return n.type === 'ch' ? !!n.countsAs : n.type !== 'picot' && n.type !== 'slst'; };
-  const gapNext = (t: number): number => {
-    const R = graph.rounds[graph.nodes[t].round];
-    if (!R || R.first < 0) return -1;
-    for (let id = t + 1; id <= R.last; id++) if (isStitchNode(id)) return id;
-    if (R.kind === 'row') return -1;
-    for (let id = R.first; id < t; id++) if (isStitchNode(id)) return id;
-    return -1;
-  };
   // Anchor point of leg `leg` of node n; `atS` = course coordinate for ring / hub legs.
   type LegPt = { x: number; y: number; resolved: boolean } | null;
   const legPoint = (n: Node, leg: number, atS: number | undefined): LegPt => {
@@ -495,11 +482,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         return { x, y, resolved: false };
       }
       if (!placed[t]) return null;
-      if (partOf(a) === 'gap') {
-        // worked between two stitches (notation K6): half-way between the stitch named and the next
-        // one of its round (the round wraps), at their mean height
-        const u = gapNext(t);
-        if (u >= 0 && placed[u] && u !== t) {
+      if (a.between !== undefined) {
+        // worked between two stitches (notation.md 3.13): half-way between the two (the last and the
+        // first of the round for the gap at its join), at their mean height
+        const u = a.between;
+        if (u >= 0 && u < N && placed[u] && u !== t) {
+          // (stitches on a leaf's outline: the middle of the edge between them)
+          if (leafOf[t] >= 0) return { x: (TX[t] + TX[u]) / 2, y: (TY[t] + TY[u]) / 2, resolved: true };
           const hm = (F.height(TX[t], TY[t]) + F.height(TX[u], TY[u])) / 2;
           const mx = (TX[t] + TX[u]) / 2, my = (TY[t] + TY[u]) / 2;
           const [x, y] = radial && Math.hypot(mx, my) > 1e-6 ? F.pos(F.course(mx, my), hm) : [mx, my];
@@ -1317,7 +1306,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       for (const it of stItems) {
         const n = graph.nodes[it.rep];
         if (n.into.length !== 1 || deep.has(it.rep)) { ok = false; break; }
-        const a = n.into[0], key = 'node' in a ? 'n' + a.node : 's' + (a as { space: number }).space;
+        const a = n.into[0], key = anchorKey(a);
         per.set(key, (per.get(key) ?? 0) + 1);
         const b = legH(n);
         bs.push(b.h);
@@ -1418,7 +1407,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         if (Rp && Rp.kind === 'row' && Rp.first >= 0) for (let id = Rp.first; id <= Rp.last; id++) if (placed[id] && course[id] && isStitchNode(id)) { eLo = Math.min(eLo, X[id]); eHi = Math.max(eHi, X[id]); }
         const onEdge = (i: number) => {
           const nd = graph.nodes[items[i].rep], a = nd.into[0];
-          if (nd.into.length !== 1 || !a || !('node' in a) || a.part || graph.nodes[a.node]?.round !== k - 1 || !placed[a.node] || !isStitchNode(a.node)) return false;
+          if (nd.into.length !== 1 || !a || !('node' in a) || a.part || a.between !== undefined || graph.nodes[a.node]?.round !== k - 1 || !placed[a.node] || !isStitchNode(a.node)) return false;
           return Math.abs(X[a.node] - eLo) < 1e-6 || Math.abs(X[a.node] - eHi) < 1e-6;
         };
         if (stIdx.length >= 3) for (const i of [stIdx[0], stIdx[stIdx.length - 1]]) if (!fanEnd(i) && !shellOut.has(items[i].rep)) items[i].w = onEdge(i) ? 1000 : 25;
@@ -1649,7 +1638,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         // (a fan into a chain space — "5 dc in next ch-3 sp", "7 dc in next ch-5 sp" — is a group too:
         // more stitches than the space has chains, so they stand closer and fan over it)
         if (nd.into.length !== 1 || !a) return '';
-        if ('node' in a) return 'n' + a.node;
+        if ('node' in a) return anchorKey(a);
         return fanSpace[a.space] ? 's' + a.space : '';
       };
       // (a loop of chains between two stitches worked into the same stitch — the fringe's "(sc, ch 8,
@@ -1694,7 +1683,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           // (nor stitches worked into a row end, a chain's other side or a gap: "2 sc in each row end
           // across" runs along the piece's side, drawn by sideRows.ts)
           const a0 = graph.nodes[solveItems[i].rep].into[0];
-          let inc = !mitred && kk.startsWith('n') && !!a0 && 'node' in a0 && !partOf(a0);
+          let inc = !mitred && kk.startsWith('n') && !!a0 && 'node' in a0 && !a0.part;
           for (let q = i; q <= j && inc; q++) if (solveItems[q].kind === 'ch') inc = false;
           if (inc) {
             const ts: number[] = [];
@@ -1903,7 +1892,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       const nd = graph.nodes[lastIt.rep];
       if (nd.into.length !== 1) return undefined;
       const a = nd.into[0];
-      return 'node' in a && !a.part && a.node === firstIt.rep ? lastIt : undefined;
+      return 'node' in a && !a.part && a.between === undefined && a.node === firstIt.rep ? lastIt : undefined;
     })();
     /** stitches of this round laid out off its course (on an outline) */
     const offC = new Uint8Array(last - first + 1);
@@ -3788,7 +3777,7 @@ function armEnd(g: Graph, kids: number[][], k: number, c0: number, c1: number, l
 function deepAnchor(g: Graph, a: Graph['nodes'][number]['into'][number], prev: number): boolean {
   if ('node' in a) {
     const t = g.nodes[a.node];
-    return !!t && (!a.part || partOf(a) === 'gap') && t.round >= 0 && t.round < prev;
+    return !!t && !a.part && t.round >= 0 && t.round < prev;
   }
   const sp = g.spaces[a.space];
   return !!sp && sp.kind !== 'ring' && sp.round < prev;

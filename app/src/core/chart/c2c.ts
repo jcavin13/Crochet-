@@ -10,6 +10,7 @@
  * below — not by name.
  */
 import type { Graph } from '../graph';
+import { anchorNodes } from './anchors';
 import type { Bounds, ChartLayout, ChartNode, Pt } from './types';
 
 export interface C2CTile {
@@ -269,7 +270,10 @@ export function placeC2C(g: Graph, plan: C2CPlan): C2CPlaced {
       if (P.done[id]) continue;
       const a = g.nodes[id].into[0];
       let p: Pt | null = null;
-      if (a && 'node' in a && P.done[a.node]) p = { x: P.x[a.node], y: P.y[a.node] };
+      if (a && 'node' in a && anchorNodes(a).every((t) => P.done[t])) {
+        const at = anchorNodes(a);
+        p = { x: at.reduce((s, t) => s + P.x[t], 0) / at.length, y: at.reduce((s, t) => s + P.y[t], 0) / at.length };
+      }
       else if (a && 'space' in a) {
         const ch = g.spaces[a.space]?.chains ?? [];
         if (ch.length && ch.every((c) => P.done[c])) p = { x: ch.reduce((s, c) => s + P.x[c], 0) / ch.length, y: ch.reduce((s, c) => s + P.y[c], 0) / ch.length };
