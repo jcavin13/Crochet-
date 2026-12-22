@@ -319,3 +319,19 @@ def test_a_crosswise_frame_is_laid_closed_and_pinned_at_its_scallops():
     tips, pins = scallop_tips(net, P), select_pins(net, emb)
     under = {c for _, loop, turn in side_scallops(net) for c in (*loop, *turn)}
     assert len(tips) == 25 and set(tips) <= set(pins.nodes) and not under & set(pins.nodes)
+
+
+def test_a_polygon_goes_through_rounds_of_unlike_heights_and_is_pinned_at_its_corners():
+    """N36, N37 (app: polygonRounds.test.ts): an octagon with a shell round is laid out to its last round about its
+    own centre, with a pin at every corner; an undeclared star of long and short stitches is not a polygon."""
+    from crolab.embedding import reference_embedding, select_pins
+    from crolab.outline import even_heights
+    net = build_network(G.load(FIXTURES_DIR / "extra" / "blocking" / "motif_octagon_clusters.graph.json"))
+    last = len(net.graph.rounds) - 1
+    assert not even_heights(net.graph, last - 1, net.height)
+    assert net.outline is not None and net.outline.round_kind[2:] == ["polygon"] * 3
+    emb = reference_embedding(net)
+    pins = select_pins(net, emb)
+    assert emb.centre == (0.0, 0.0) and pins.repeats == 8 and len(pins.nodes) == 8
+    r = [math.hypot(*emb.P[i]) for i in pins.nodes]
+    assert max(r) - min(r) < 1e-6
