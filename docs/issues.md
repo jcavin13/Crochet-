@@ -320,7 +320,8 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - Open, low: the page can pause for about a second when a very large design arrives, and an opened large design still works out its suggestions on the page.
 
 ### 3D yarn look 2026-12-22 (decision 105)
-- Open, low: front and back post relief reads weakly from above; bobbles look too smooth and regular; sc rows look slightly ladder-like; strands pass through each other where stitches crowd.
+- Post relief and bobbles: done (decision 107). Open, low: single post stitches hardly show from above; popcorn mouths look like coiled rope; bobbles side by side in sc look narrow; sc rows slightly ladder-like; strands pass through each other where stitches crowd.
+- Possible feature: crossed stitches (cables) cannot be written in the notation; the drawing already handles them.
 - Open: frame times were measured with software rendering only (about 300-500 ms); no real phone tried.
 - Open, low: `app/scripts/snowflake-3d-check.mjs` looks for `.sf-tabs`, which is no longer in the page.
 
