@@ -2,26 +2,26 @@
  "name": "project_picot_flowers",
  "source": "compiled",
  "class": "flat",
- "A": 0.1349,
- "W": 0.2276,
- "Rg": 16.1352,
+ "A": 0.1202,
+ "W": 0.2235,
+ "Rg": 13.447,
  "n_nodes": 251,
- "energy": 0.1451,
+ "energy": 0.1453,
  "overall": "flat",
  "pieces": [
   {
    "name": "Flower 1",
    "role": "piece",
    "class": "flat",
-   "A": 0.0173,
-   "W": 0.0542
+   "A": 0.0,
+   "W": 0.0
   },
   {
    "name": "Flower 2",
    "role": "piece",
    "class": "flat",
-   "A": 0.0168,
-   "W": 0.0539
+   "A": 0.0,
+   "W": 0.0
   },
   {
    "name": "Flower 3",

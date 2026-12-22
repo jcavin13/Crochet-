@@ -158,6 +158,32 @@ export function seamSlipStitches(g: Graph, bases: Set<number>, members: number[]
   return out;
 }
 
+/**
+ * N34: the slip stitch that carries the yarn into a loop to start a round there (`sl st in next ch-5 sp,
+ * ch 1, sc in same sp`) — per chain space, as `seamSlipStitches`: it takes no share of the chains when the
+ * round's first stitch, right after it (but for chains that do not count), is worked into the same loop. A
+ * starting chain that counts as a stitch stands on that slip stitch, which keeps its share.
+ */
+export function startSlipStitches(g: Graph, members: number[][] = spaceMembers(g)): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const s of g.spaces) {
+    const [f, i] = members[s.id];
+    if (s.kind !== 'chsp' || i === undefined || !leadsRound(g, f)) continue;
+    let q = f + 1;
+    while (q < i && g.nodes[q].role === 'tch' && !g.nodes[q].countsAs) q++;
+    if (q === i && g.nodes[i].round === g.nodes[f].round && countsAsStitch(g.nodes[i])) out.set(s.id, f);
+  }
+  return out;
+}
+/** Node p is a slip stitch with only slip stitches before it in its round, and not only slip stitches in it. */
+function leadsRound(g: Graph, p: number): boolean {
+  const rd = g.rounds[g.nodes[p].round];
+  if (rd.kind !== 'round') return false;
+  for (let q = rd.first; q <= p; q++) if (g.nodes[q].type !== 'slst') return false;
+  for (let q = p + 1; q <= rd.last; q++) if (g.nodes[q].type !== 'slst') return true;
+  return false;
+}
+
 /** A chain space that is a turning chain (a C2C tile: `ch 3 (counts as dc, sp)`, notation.md 3.14). */
 export function tchSpace(g: Graph, chains: number[]): boolean {
   return chains.length > 0 && chains.every((c) => g.nodes[c].role === 'tch');
@@ -484,7 +510,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   const nParticles = n + spaceParticle.size;
   const pointedLoops = findPointedLoops(g, w);
   const members = spaceMembers(g);
-  const anchors = resolveAnchorParticles(g, spaceParticle, seamSlipStitches(g, armBases(g, pointedLoops), members), members);
+  const anchors = resolveAnchorParticles(g, spaceParticle, new Map([...(v1 ? [] : startSlipStitches(g, members)), ...seamSlipStitches(g, armBases(g, pointedLoops), members)]), members);
 
   // N24: a spike ("sc in next st 2 rnds below") draws its loop up past the rounds it skips: it is as
   // tall as its own height plus the stitches it passes down through (the path from the round
@@ -642,19 +668,52 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   const seam = (a: number, b: number) => counting[a] && counting[b] && G[a] !== G[b] && ref.has(b, a);
   // N31: the yarn's step up into the next round, where it does not leave from a stitch (seam): from the
   // stitch a joining slip stitch is worked into (or from the round's last chain or picot) to the foot of
-  // node i, then up its height. Along: the distance between the two, but no more than to the next stitch
-  // or chain (stitches passed over are drawn together, as inside a round) and, into a chain loop, the way along
-  // that loop from its nearer end to the foot, which sits on it.
+  // node i, then up its height; the slip stitches that carry the yarn to the round's first stitch step the
+  // same way. Along: the distance between the two, but no more than to the next stitch (stitches passed
+  // over are drawn together, as inside a round). A foot on a chain loop hangs free, not square to the
+  // stitch: the yarn is only as long as the way there over the fabric and up (N34: tension-only, `loose`).
+  const loose = new Set<number>();
   const stepUp = (p: number, i: number): number => {
     const rp = g.rounds[g.nodes[p].round], ri = g.rounds[g.nodes[i].round], a = anchors[i][0];
-    if (v1 || rp === ri || rp.kind !== 'round' || ri.kind !== 'round' || rp.piece !== ri.piece) return 0;
+    if (v1 || rp.kind !== 'round' || ri.kind !== 'round' || rp.piece !== ri.piece) return 0;
+    if (rp === ri && !(g.nodes[p].round > 0 && leadsRound(g, p))) return 0;
     if (a === undefined || a >= n || standing.has(i) || standing.has(p)) return 0;
     const f = g.nodes[p].type === 'slst' && anchors[p][0] < n ? anchors[p][0] : p;
+    const first = i - p === 2 ? stepLen(p + 1) : 0;
+    if (chspChain[a]) {
+      const along = wayOver(f, a, i);
+      if (along === undefined) return 0;
+      loose.add(p * n + i);
+      return first + along + hw[i];
+    }
     if (G[f] !== G[a] || !cg.closed.get(G[a])) return 0;   // worked behind, or into another course: not known here
-    const way = (x: number, y: number) => 2 * (cg.C.get(G[a])! / TAU) * Math.abs(dsin(Math.PI * (cg.u[x] - cg.u[y])));
-    const loop = chspChain[a] ? g.spaces.find((s) => s.kind === 'chsp' && s.chains.includes(a))!.chains : [];
-    const end = !loop.length ? a : way(loop[loop.length - 1], f) < way(loop[0], f) ? loop[loop.length - 1] : loop[0];
-    return hyp(hw[i], Math.min(way(a, f), (i - p === 2 ? Lc(p, p + 1) : 0) + Lc(f, end) + way(a, end)));
+    const way = 2 * (cg.C.get(G[a])! / TAU) * Math.abs(dsin(Math.PI * (cg.u[a] - cg.u[f])));
+    return hyp(hw[i], Math.min(way, first + Lc(f, a)));
+  };
+  /** the course step from node i − 1 to i, its step up (N31) included */
+  const stepLen = (i: number) => (seam(i - 1, i) ? Lc(i - 1, i) : Math.max(Lc(i - 1, i), stepUp(i - 1, i)));
+  // the shortest way from node f to node a over the fabric made before node i: along the yarn inside a
+  // round (its last node beside its first), and up or down the stitches
+  let standOn: number[][] | null = null;
+  const wayOver = (f: number, a: number, i: number): number | undefined => {
+    if (!standOn) {
+      standOn = Array.from({ length: n }, () => []);
+      for (let q = 0; q < n; q++) for (const c of anchors[q]) if (c < n) standOn[c].push(q);
+    }
+    const D = new Map<number, number>([[f, 0]]), done = new Set<number>();
+    for (;;) {
+      let q = -1, d = Infinity;
+      for (const [v, x] of D) if (!done.has(v) && x < d) { d = x; q = v; }
+      if (q < 0) return undefined;
+      if (q === a) return d;
+      done.add(q);
+      const go = (v: number, L: number) => { if (v < i && d + L < (D.get(v) ?? Infinity)) D.set(v, d + L); };
+      for (const v of [q - 1, q + 1]) if (v >= 0 && v < i && g.nodes[v].round === g.nodes[q].round) go(v, Lc(q, v));
+      const R = g.rounds[g.nodes[q].round];
+      if (R.kind === 'round' && (q === R.first || q === R.last)) go(R.first + R.last - q, Lc(R.first, R.last));
+      for (const v of anchors[q]) if (v < n) go(v, hw[q]);
+      for (const v of standOn[q]) go(v, hw[v]);
+    }
   };
 
   const gi: number[] = [], gj: number[] = [], gL: number[] = [], gk: number[] = [], gt: number[] = [];
@@ -663,7 +722,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
 
   for (let i = 1; i < n; i++) {
     let L = Lc(i - 1, i);
-    if (G[i - 1] === G[i] && cg.closed.get(G[i]) && !ref.lace.has(G[i])) L = circleChord(L, cg.rhoG.get(G[i]));
+    if (G[i - 1] === G[i] && cg.closed.get(G[i]) && !ref.lace.has(G[i])) L = Math.max(circleChord(L, cg.rhoG.get(G[i])), stepUp(i - 1, i));
     else if (seam(i - 1, i)) L = ref.cell(i, i - 1, h[i]);
     else L = Math.max(L, stepUp(i - 1, i));
     push(i - 1, i, L, kc * Math.min(sCourse[i - 1], sCourse[i]), COURSE);
@@ -715,11 +774,12 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   }
   for (let i = 2; i < n; i++) {
     if (tchChain[i - 2] || tchChain[i - 1] || tchChain[i]) continue;
-    const arc = Lc(i - 2, i - 1) + Lc(i - 1, i);
+    const arc = stepLen(i - 1) + stepLen(i);
     const k1 = G[i - 1];
     const cont = G[i - 2] === k1 && k1 === G[i] && !!cg.closed.get(k1) && !ref.lace.has(k1);
     let L = cont ? circleChord(arc, cg.rhoG.get(k1)) : arc;
-    if (!cont) L = seam(i - 2, i) ? ref.cell(i, i - 2, h[i]) : Math.max(L, stepUp(i - 2, i));
+    if (!cont && seam(i - 2, i)) L = ref.cell(i, i - 2, h[i]);
+    else { const up = stepUp(i - 2, i); if (up) L = Math.max(up, Lc(i - 2, i - 1) + Lc(i - 1, i)); }
     push(i - 2, i, L, kb, BEND_COURSE);
   }
   for (let i = 0; i < n; i++) {
@@ -1085,6 +1145,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     if (gt[idx] === BEND_COURSE && b - a === 2 && stemOf.has(a + 1)) slack[s] = 0;
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && rejoin.size && rejoinIn(a, b)) { slack[s] = 1; L[s] += rejoinExtra(a, b); }
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && travel.size && travelOf(a, b) >= 0) slack[s] = 1;
+    else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && loose.has(a * n + b)) slack[s] = 1;   // N34
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && !(lo !== undefined && lo === loopOwner.get(b)) && !col) {
       for (let q = a; q <= b && q < n; q++) if (chspChain[q] || (!v1 && g.nodes[q].tag === 'knot')) { slack[s] = 1; break; }
     }

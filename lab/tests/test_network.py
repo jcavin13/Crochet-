@@ -162,6 +162,30 @@ def test_step_up_into_a_round():
     assert seen == 2
 
 
+def test_step_into_a_loop_hangs_free():
+    """N34: into a chain loop the yarn only pulls, at the length of the way there over the fabric and up; the
+    slip stitch that starts the round there takes no share of the loop."""
+    pat = G.load(SPEC_DIR / "fixtures" / "chain_space_motif.graph.json")
+    net = build_network(pat)
+    nodes, spaces = pat["graph"]["nodes"], pat["graph"]["spaces"]
+    loop = {c for s in spaces if s["kind"] == "chsp" for c in s["chains"]}
+    seen = shared = 0
+    for i in range(1, len(nodes)):
+        if nodes[i]["round"] == nodes[i - 1]["round"] or nodes[i]["type"] != "slst" or net.anchor_particles[i][0] not in loop:
+            continue
+        q = next(q for q in range(net.m) if net.kind[q] == 0 and {int(net.i[q]), int(net.j[q])} == {i - 1, i})
+        assert net.slack[q]
+        assert net.L[q] >= net.height[i] + 0.5 * (net.width[net.anchor_particles[i - 1][0]] + net.width[net.anchor_particles[i][0]]) - 1e-9
+        seen += 1
+        j = i + 1
+        while nodes[j].get("role") == "tch" and not nodes[j].get("countsAs"):
+            j += 1
+        if nodes[j]["into"] == nodes[i]["into"]:
+            assert net.anchor_particles[i] == net.anchor_particles[j]
+            shared += 1
+    assert seen == 2 and shared >= 1
+
+
 def test_stitches_worked_into_the_chains_of_a_loop_shear():
     """N33: a loop's chain that a stitch is worked into itself is a base like a stitch's top."""
     pat = G.load(SPEC_DIR / "fixtures" / "extra" / "flatness" / "ridged_square.graph.json")

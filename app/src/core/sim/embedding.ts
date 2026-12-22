@@ -1496,6 +1496,35 @@ export function scallopTips(net: Network, P: ArrayLike<number>): number[] {
 /** Twin points are pinned only on an edge of at most this many repeats (round 8b): with more, every repeat's point is already a pin. */
 export const TWIN_MAX_REPEATS = 24;
 
+/**
+ * Pins of a smooth edge of solid fabric worked over chain loops (N33: some of its stitches stand on a loop's chains,
+ * some on the stitches between), about `want` of them: every one on the like stitch of the edge's repeat, a stitch with a
+ * stitch under it and the same edge to either side, every whole number of repeats. Spaced evenly without
+ * regard to the repeat they meet it at a new place each time, and an edge too full for its size bends in lobes as
+ * unlike as the places. Empty when no such pins come within a third of `want` (then: evenly spaced).
+ * Port: crolab.embedding.loop_edge_pins.
+ */
+export function loopEdgePins(net: Network, seq: number[], want: number): number[] {
+  const g = net.graph, L = seq.length, borne = net.borne;
+  if (!borne || !seq.every((i) => countsAsStitch(g.nodes[i]) && net.anchors[i].length)) return [];
+  const on = seq.map((i) => net.anchors[i].some((a) => borne[a] === 1));
+  if (!on.some((x) => x) || on.every((x) => x)) return [];
+  const sig = seq.map((i, k) => `${g.nodes[i].countsAs ?? g.nodes[i].type}${on[k] ? 'c' : ''}${net.anchors[i].length}`);
+  let n = L;
+  while (n > 1 && (L % n || sig.some((x, k) => x !== sig[(k + L / n) % L]))) n--;
+  let m = 0;
+  for (let d = 8; d <= Math.min(n, 64); d++) if (n % d === 0 && 3 * Math.max(d, want) <= 4 * Math.min(d, want) && (!m || Math.abs(d - want) <= Math.abs(m - want))) m = d;
+  if (!m) return [];
+  const p = L / n;
+  for (let j = 0; j < p; j++) {
+    if (on[j]) continue;
+    let even = true;
+    for (let k = 1; even && 2 * k <= p; k++) even = sig[(j + k) % L] === sig[(j - k + L) % L];
+    if (even) return Array.from({ length: m }, (_, q) => seq[j + (q * L) / m]);
+  }
+  return [];
+}
+
 /** The pins a blocker would put in (crolab.embedding.select_pins; physics.md §7.2). */
 export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto', config: SimConfig = defaultConfig): Pins {
   const cfg = blockingConfig(config);
@@ -1622,18 +1651,24 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
   if (!done) {
     const rbar = mean(rr);
     const npins = Math.trunc(Math.min(64, Math.max(8, Math.floor((TAU * rbar) / spacing + 0.5))));
-    let k0 = 0;
-    while (rr[k0] < rmax - eps) k0++;   // first outermost (ties within eps)
-    const step = TAU / npins;
-    const ks: number[] = [];
-    for (let q = 0; q < npins; q++) {
-      const want = th[k0] + q * step;
-      let best = 0, bd = Infinity;
-      for (let k = 0; k < B.length; k++) { const dd = Math.abs(wrapAngle(th[k] - want)); if (dd < bd) { bd = dd; best = k; } }
-      if (!ks.includes(best)) ks.push(best);
+    const inOrder = emb.kind === 'circle' ? loopEdgePins(net, B.filter((i) => net.graph.nodes[i].type !== 'slst').sort((a, b) => a - b), npins) : [];
+    if (inOrder.length) {
+      sym = true;
+      groups.push([inOrder, wrapAngle(ang(inOrder[1]) - ang(inOrder[0])) < 0 ? -1 : 1]);
+    } else {
+      let k0 = 0;
+      while (rr[k0] < rmax - eps) k0++;   // first outermost (ties within eps)
+      const step = TAU / npins;
+      const ks: number[] = [];
+      for (let q = 0; q < npins; q++) {
+        const want = th[k0] + q * step;
+        let best = 0, bd = Infinity;
+        for (let k = 0; k < B.length; k++) { const dd = Math.abs(wrapAngle(th[k] - want)); if (dd < bd) { bd = dd; best = k; } }
+        if (!ks.includes(best)) ks.push(best);
+      }
+      sym = ks.length === npins;
+      groups.push([ks.map((k) => B[k]), sym ? 1 : 0]);
     }
-    sym = ks.length === npins;
-    groups.push([ks.map((k) => B[k]), sym ? 1 : 0]);
   }
   // (2026-12-09) the last row of a row piece with nothing after it (an edging): a blocker pins the
   // tip of every scallop or point, when the row's relief is at least half a stitch high

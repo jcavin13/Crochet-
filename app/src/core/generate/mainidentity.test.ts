@@ -54,12 +54,13 @@ describe('main identity: recipe presets', () => {
 // anything (`scripts/designer-hashes.ts --live` lists seeds 0–49 at the defaults and the pages' settings).
 // Seed 0 taken again on 2026-12-22: the body pull reads the current spring network, whose step from a join
 // into the next round changed (physics.md §3); its printed blocking size moved by 1 mm, its rounds did not.
+// Seeds 0 and 1 taken once more the same day, when that step into a loop was let hang free (SPEC_NOTES N34).
 describe('live identity: snowflake v2', () => {
-  const SNOW: Record<number, string> = { 0: '92c765ef4d23ae81', 1: '4747bb362035d08e' };
+  const SNOW: Record<number, string> = { 0: '8aba111d280798df', 1: 'd60aa445bb3b099d' };
   for (const [s, hash] of Object.entries(SNOW)) {
     it(`snowflake v2 seed ${s}`, () => expect(h(generateSnowflake(randomSnowflake(Number(s), { version: 2 }), P).text)).toBe(hash));
   }
-  const SNOW_UI: Record<number, string> = { 0: 'edf87d6e8943d338', 1: '38caf9ae57210e5a' };
+  const SNOW_UI: Record<number, string> = { 0: 'edf87d6e8943d338', 1: 'b036b1ce10d09c5a' };
   for (const [s, hash] of Object.entries(SNOW_UI)) {
     it(`snowflake v2 seed ${s}, designer settings`, () => {
       const spec = randomSnowflake(Number(s), { bold: 0.4, spiky: 0.6, ornate: 0.5, sizeCm: [7, 9], points: SNOWFLAKE_PRESETS[1].spec.points, params: THREAD, version: 2 });

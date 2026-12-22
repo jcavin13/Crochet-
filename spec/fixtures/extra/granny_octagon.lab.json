@@ -2,12 +2,12 @@
  "name": "granny_octagon",
  "source": "compiled",
  "class": "flat",
- "A": 0.0002,
+ "A": 0.0003,
  "W": 0.0033,
- "Rg": 57.786,
- "outer_radius": 71.6971,
+ "Rg": 57.8678,
+ "outer_radius": 71.694,
  "n_nodes": 274,
- "energy": 0.0993,
+ "energy": 0.0727,
  "per_round": [
   {
    "round": 0,
@@ -19,23 +19,23 @@
   {
    "round": 1,
    "class": "flat",
-   "A": 0.0001,
-   "W": 0.0041,
-   "Rg": 40.915
+   "A": 0.0003,
+   "W": 0.0046,
+   "Rg": 41.1285
   },
   {
    "round": 2,
    "class": "flat",
-   "A": 0.0001,
-   "W": 0.0033,
-   "Rg": 49.2223
+   "A": 0.0003,
+   "W": 0.0038,
+   "Rg": 49.3777
   },
   {
    "round": 3,
    "class": "flat",
-   "A": 0.0002,
+   "A": 0.0003,
    "W": 0.0033,
-   "Rg": 57.786
+   "Rg": 57.8678
   }
  ],
  "regions": {
@@ -43,7 +43,7 @@
   "overall": "flat",
   "body": {
    "class": "flat",
-   "curl": 0.0029
+   "curl": 0.0031
   },
   "sides": [
    {
@@ -95,7 +95,7 @@
     "index": 5,
     "label": "Side 6",
     "class": "flat",
-    "wave": 0.0326,
+    "wave": 0.0327,
     "pull": 0.0,
     "excess": 0.0,
     "nodes": 7
@@ -113,8 +113,8 @@
     "index": 7,
     "label": "Side 8",
     "class": "flat",
-    "wave": 0.0295,
-    "pull": -0.0281,
+    "wave": 0.026,
+    "pull": -0.0349,
     "excess": 0.0,
     "nodes": 7
    }
@@ -124,8 +124,8 @@
     "index": 0,
     "label": "Corner 1",
     "class": "flat",
-    "lift": 0.0037,
-    "wave": 0.022,
+    "lift": 0.0043,
+    "wave": 0.0217,
     "perCorner": 0.0036,
     "nodes": 2
    },
@@ -134,7 +134,7 @@
     "label": "Corner 2",
     "class": "flat",
     "lift": 0.0068,
-    "wave": 0.0098,
+    "wave": 0.0099,
     "perCorner": 0.0036,
     "nodes": 2
    },
@@ -187,7 +187,7 @@
     "index": 7,
     "label": "Corner 8",
     "class": "flat",
-    "lift": 0.0012,
+    "lift": 0.0011,
     "wave": 0.0227,
     "perCorner": 0.0036,
     "nodes": 2

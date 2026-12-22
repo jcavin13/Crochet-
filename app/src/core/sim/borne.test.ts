@@ -8,7 +8,7 @@ import type { Pattern } from '../graph';
 import { compilePattern } from '../notation';
 import { paramsFor } from '../params';
 import { blockFlat, orderPairs } from './blockflat';
-import { referenceEmbedding } from './embedding';
+import { loopEdgePins, referenceEmbedding, selectPins } from './embedding';
 import { buildNetwork, COURSE, countsAsStitch, SHEAR, type Network } from './network';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -53,5 +53,32 @@ describe('stitches worked into the chains of a loop one by one', () => {
     // and the blocks' middles (were 53.2 to 55.0 mm out: those without a pin sank)
     const mid = Array.from({ length: 9 }, (_, b) => (r[17 * b + 2] + r[17 * b + 3]) / 2);
     expect(Math.max(...mid) - Math.min(...mid)).toBeLessThan(1);
+  });
+});
+
+describe('the pins of a smooth edge over chain loops (N35)', () => {
+  const file = (p: string) => { const q = text(readFileSync(root + p, 'utf8')), n = buildNetwork(q, paramsFor(q)); return { n, e: referenceEmbedding(n) }; };
+  it('the loop wheel: 40 loops under the edge, 20 pins, each on the stitch between two loops', () => {
+    const { n, e } = file('data/corpus/vintage-mee-doily-loop-wheel-10.cro');
+    const s = selectPins(n, e);
+    expect(s.nodes.length).toBe(20);
+    expect(s.symmetric).toBe(true);
+    const first = Math.min(...s.nodes);
+    for (const i of s.nodes) {
+      expect((i - first) % 10).toBe(0);
+      expect(n.borne![n.anchors[i][0]]).toBe(0);
+      expect(n.borne![n.anchors[i + 1][0]]).toBe(1);
+    }
+  });
+  it('are left evenly spaced where the repeat has no like places about pin_spacing apart (block wheel: 9 for 17)', () => {
+    const { n, e } = file('data/corpus/vintage-mee-doily-block-wheel-9.cro');
+    expect(selectPins(n, e).nodes.length).toBe(17);
+  });
+  it('only on such an edge: neither over solid fabric nor over loops worked into as spaces', () => {
+    const seq = (n: Network) => { const R = n.graph.rounds[2]; const v: number[] = []; for (let i = R.first; i <= R.last; i++) if (countsAsStitch(n.graph.nodes[i])) v.push(i); return v; };
+    const a = buildNetwork(into, paramsFor(into));
+    expect(loopEdgePins(a, seq(a), 12)).toEqual([]);
+    const b = buildNetwork(each, paramsFor(each), undefined, { version: 1 });
+    expect(loopEdgePins(b, seq(b), 12)).toEqual([]);
   });
 });
