@@ -14,10 +14,39 @@ the snowflake designer lives in `snowflake/`, the edging designer in `core/edgin
   "surprise me" sampler, which turns a seed into a spec; its `version` is recorded but no longer
   selects anything.
 
+## Doily version 9, engine 9 (audit 4, 2026-12-22)
+
+What new doilies use now: "surprise me" **version 9** on **engine 9** (`LATEST_ENGINE`). The mandala
+stays at version 6 on engine 8. Doily version 8 was removed with its seeds; designs made by layers or
+kept with an engine below 9 are made exactly as before.
+
+- **Stitch heights bind (`heights.ts`).** Heights switched off reach the planner as `style.only`: a
+  candidate that uses another is not offered, and the zone grammar draws only layers with a form in the
+  heights allowed (`layerFits`, table `NEEDS`). Before, `style.heights` was a preference two layers
+  read. What counts as what: chain loops are held by sc in any design; popcorns, bobbles and clusters
+  are dc, puffs hdc, dtr and taller tr. Where layers are already chosen (by hand, a preset, "more like
+  this") a round with no form in the heights keeps its own, and `straysOf` names it for the page.
+- **No crowded magic ring.** A first round with more stitches than a ring can hold is worked into a
+  ring of chains, whichever heights are allowed.
+- **Rounds are finished rounds.** `rounds: [lo, hi]` counts rounds as the pattern numbers them, 3 to 30
+  (`ROUNDS_MIN`, `ROUNDS_MAX`), 12 to 18 by default; it counted layers, a layer being one to five
+  rounds. `size.ts` `cutToRounds` cuts the draft; the judge prefers a draw in the range, and a miss is
+  written in the notes. With a size, the size decides.
+- **Texture is drawn, not a tie-break.** `lacy` weighs dense zones against open ones and, near the lacy
+  end, opens closed rounds between them (`airier`).
+- **Independent of what was made before.** Cache keys hold everything the value depends on;
+  `order.test.ts` makes every designer's designs forwards and backwards in fresh modules and compares.
+  Snowflakes keep one grown body per set of rounds and start every arm length's pull from the same
+  reference pull. A new module-level cache belongs in that test.
+- **Cost.** Candidates write their stitches and symmetry model when read (`LazyCandidate`), and the
+  plan the judge settles on is compiled once. The designs are the same.
+- **`watchWork`** tells a listener how many draws and layouts have been made (the designers' progress
+  line). It only listens: no design depends on it, or on the clock.
+
 ## Doily version 8, engine 8 (issues G10, G12; 2026-12-11)
 
-What new designs use now: doily "surprise me" **version 8** and mandala "surprise me" **version 6**,
-both on **engine 8** (`LATEST_ENGINE`; each the previous version's draws and judge on the new engine),
+What new designs used: doily "surprise me" **version 8** and mandala "surprise me" **version 6**,
+both on **engine 8** (each the previous version's draws and judge on the new engine),
 edging generator 3, the oval generator.
 
 - **Why doilies at a size lost the mirror (G10).** Measured with `generator-stats.ts` (doily, 15 cm,

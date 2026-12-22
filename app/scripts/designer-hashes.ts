@@ -9,7 +9,7 @@
  *
  * `--new` also hashes the zone-grammar recipe presets and their engine-4 versions (with `--each`, one
  * line per recipe); `--v5` the vintage-round recipes; `--v6` the offered engine-4 recipes and the oval
- * presets. `--random` hashes the surprise draws (doily version 7, mandala version 5: slow, a few
+ * presets. `--random` hashes the surprise draws (doily version 9, mandala version 6: slow, a few
  * seconds a seed). `--live` lists one line per seed at the generators' defaults and the pages' settings.
  */
 import { createHash } from 'node:crypto';
@@ -88,7 +88,7 @@ if (process.argv.includes('--random')) {
   });
 }
 /**
- * `--live` (alone): one line per seed for the live versions (doily v8, mandala v6, snowflake v2), at the
+ * `--live` (alone): one line per seed for the live versions (doily v9, mandala v6, snowflake v2), at the
  * generators' defaults and at the designer pages' own settings; `--seeds` sets how many (default 50).
  */
 if (process.argv.includes('--live')) {
@@ -96,7 +96,7 @@ if (process.argv.includes('--live')) {
   const W = paramSetById('worsted-4_5.0mm') ?? P;
   const T = paramSetById('thread-10_1.5mm') ?? P;
   const line = (name: string, s: number, spec: unknown, text: string) => console.log(`${name.padEnd(22)} ${String(s).padStart(3)}  ${h(JSON.stringify(spec))} ${h(text)}`);
-  const ui = { symmetry: PRESETS[0].spec.symmetry, rounds: [7, 10] as [number, number], lacy: 0.6, heights: ['sc', 'hdc', 'dc', 'tr'] as never, target: { shape: 'flat' as const }, terms: 'US' as const, params: T, version: 9 as const };
+  const ui = { symmetry: PRESETS[0].spec.symmetry, rounds: [12, 18] as [number, number], lacy: 0.6, heights: ['sc', 'hdc', 'dc', 'tr'] as never, target: { shape: 'flat' as const }, terms: 'US' as const, params: T, version: 9 as const };
   const first = MANDALA_PRESETS.find((p) => p.id === 'ripple-rings') ?? MANDALA_PRESETS[0];
   const FP = paramSetById(first.paramsId) ?? W;
   const mui = { symmetry: first.spec.symmetry, sizeCm: first.sizeCm || 30, params: FP, target: { shape: 'flat' as const }, terms: 'US' as const, colorPlan: first.spec.colorPlan, version: 6 as const };
@@ -104,9 +104,9 @@ if (process.argv.includes('--live')) {
   const which = (k: string) => !only || only === k;
   for (let s = 0; s < N; s++) {
     if (which('doily')) {
-      let spec = randomSpec(s, { params: P }); line('doily v8', s, spec, generateDoily(spec, P).text);
-      spec = randomSpec(s, ui); line('doily v8 ui', s, spec, generateDoily(spec, T).text);
-      spec = randomSpec(s, { ...ui, mirror: false }); line('doily v8 ui rot', s, spec, generateDoily(spec, T).text);
+      let spec = randomSpec(s, { params: P }); line('doily v9', s, spec, generateDoily(spec, P).text);
+      spec = randomSpec(s, ui); line('doily v9 ui', s, spec, generateDoily(spec, T).text);
+      spec = randomSpec(s, { ...ui, mirror: false }); line('doily v9 ui rot', s, spec, generateDoily(spec, T).text);
     }
     if (which('mandala')) {
       let m = randomMandala(s, { params: W }); line('mandala v6', s, m, generateMandala(m, W).text);
