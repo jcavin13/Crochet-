@@ -382,6 +382,8 @@ export type DiagnosticCode =
   | 'W_SUFFIX_COUNT'
   /** `(6 sc)` for a round of 6 sc and 6 dc: typed count parts that do not add up to the round (notation.md 3.8). */
   | 'W_COUNT_INCOMPLETE'
+  /** `dc in last st` where that is the stitch just made, not one of the round below (notation.md 3.13). */
+  | 'W_JUST_MADE'
   /** A colour key the `colors:` header does not list (notation.md 3.10). */
   | 'E_UNKNOWN_COLOR'
   /** `shape:` / `shape-from:` that do not fit the piece (notation.md 3.11). */

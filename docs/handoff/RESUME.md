@@ -1,4 +1,4 @@
-# Resume here (lead agent, written 2026-12-21)
+# Resume here (lead agent, updated 2026-12-22)
 
 Read this first. It replaces the "State right now" part of
 `docs/handoff/session_context_2026-12-11.md`; that file still holds the standing instructions,
@@ -7,12 +7,12 @@ The owner is not named here on purpose.
 
 ## State
 
-- `main` holds everything up to pull request #36, and #37 (chart marks) once its checks pass; see
-  `git log origin/main`. No agents running, nothing else unmerged.
+- `main` holds everything up to pull request #43; see `git log origin/main`. In flight 2026-12-22: physics and blocking audits
+  (reports go to `docs/audit/2026-12-22-physics/`) and a realistic yarn look for the 3D views.
 - 243 presets (the original 241 unchanged; 2 new `after:…@2` reconstructions). Freeze check must
   report 243.
-- Decisions run to row 99 in `docs/decisions.md`; open items are in `docs/issues.md`
-  (the sections dated 2026-12-21 at the end are the newest).
+- Decisions run to row 104 in `docs/decisions.md`; open items are in `docs/issues.md`
+  ("Internal audit 2026-12-22" is the newest section).
 - Local worktrees under `.claude/worktrees/` (pixel-r3, pixel-fix, agent-*) are leftovers from
   merged work; safe to ignore. Scratchpad contents may be gone after a container restart.
 
@@ -35,7 +35,21 @@ The owner is not named here on purpose.
 | #36 | App leftovers: no lost typing, shorter corner-to-corner lines, larger tap areas; lab reports join split kernel output (was a random CI failure); audit 3 brief | 97 |
 | #37 | Charts draw Clones knots and the cord or ring under stitches worked over it | 98 |
 
+## What landed on 2026-12-22 (fixes from the internal audit)
+
+| PR | Content | Decision |
+|---|---|---|
+| #38 | Compiler: groups repeated over places; first exception to decision 65 | 99 |
+| #39 | Frozen pattern texts (`npm run texts:freeze`), swatch task 14, audit reports | |
+| #40 | No lost work with two tabs, on reload or on restore; damaged items set aside | 100 |
+| #41 | Every chart checked against its stitch graph, with a notice when it does not match | 101 |
+| #42 | Tests for breaks nothing noticed; the site deploys only if the lab tests pass too | |
+| #44 | Five misread phrases fixed: second exception to decision 65 | 104 |
+| #43 | Seeds repeat, doily v9 / engine 9 obeys its settings, large designs in a worker; blanket chart rows stay straight | 102, 103 |
+
 ## Audits
+
+- Internal audit of 2026-12-22 (six reports): `docs/audit/2026-12-22-internal/`.
 
 - Audit 1 and audit 2 are filed at `docs/audit/2026-12-08-independent-audit.md` and
   `docs/audit/2026-12-08-independent-audit-2.md`. On 2026-12-21 the owner re-uploaded both; they
@@ -52,8 +66,6 @@ The owner is not named here on purpose.
 - Swatches (`docs/guides/gauge_measurement_sheet.md`, tasks 1 and 14 first, then 9, 4, 8, 13a–b). They gate: any
   flatness retuning (v0.4.4 stays), physics changes, the 5 held-back catalogue rebuilds, and
   removing the New label from round pixel pieces.
-- In flight 2026-12-22: internal audit (six auditors on commit 1ba87e9; rules and reports in the
-  scratchpad folder `audit4/`, to be filed under `docs/audit/`). The compiler fix is decision 99.
 - D1 code licence (`docs/licence_options.md`); D9 GitHub link on the About page (keep removed
   without say-so).
 - Audit 3: the owner lost track of the earlier audit, so a new self-contained package went to them on
@@ -65,10 +77,9 @@ The owner is not named here on purpose.
 ## Biggest open items (details in `docs/issues.md`)
 
 - Pixel: verify round pieces in yarn; round colourwork drift (~0.9 cell by round 7 if increases
-  spread evenly); round relief trade-off; long C2C lines; chart/flatness/3D don't read notation
+  spread evenly); round relief trade-off; long C2C lines; flatness and 3D don't read notation
   3.17's `over: ring` yet (hoop-mounted pieces need it).
-- Notation 3.17 follow-ups: draw Clones knots, cords and `around` in charts; ring keeps its size
-  in flatness/sim.
+- Notation 3.17 follow-up: ring keeps its size in flatness/sim.
 - Charts: mandala 6 round 13 and rosette-8 round 12 stems a little longer; C-inc-lean (option c);
   long stems on flower-4, star-petals-8, point-star-6, cosy-rosette-8 r4, Irish doily r8.
 - Generators: G10 remaining losses (one-stitch petal rings ~17/200, star lattice 6); oval with
@@ -76,8 +87,7 @@ The owner is not named here on purpose.
 - Catalogue: 5 better rebuilds held back by the flatness check (Corticelli, H&M, Orr match their
   sources' own ruffles; Mee wedge wheel cups; Kerzman square rebuild ruffles while source is flat).
 - Blocked view: node vs Chromium differ in last bits (pre-existing, verdicts agree); P26–P27, A7.
-- App: CYC weight labels, "Symmetry group" tooltips, inline links under 44 px, fast typing lost
-  while a built-in is copied.
+- App: CYC weight labels, "Symmetry group" tooltips, inline links under 44 px.
 - Test infra: heavy property tests time out at 60 s under parallel load (pass alone).
 
 ## Working notes
