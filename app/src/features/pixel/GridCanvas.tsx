@@ -107,6 +107,8 @@ export interface GridCanvasProps {
   onPoint?: (phase: PointPhase, at: GridPoint | null) => void;
   /** Drawn over the squares, in the canvas's own units (`baseCanvasSize`). */
   overlay?: ReactNode;
+  /** Buttons at the end of the zoom row. */
+  actions?: ReactNode;
 }
 
 export type PointPhase = 'down' | 'move' | 'up' | 'cancel' | 'hover' | 'leave';
@@ -124,6 +126,7 @@ export function GridCanvas({
   onStrokeCancel,
   onPoint,
   overlay,
+  actions,
 }: GridCanvasProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragging = useRef(false);
@@ -461,13 +464,15 @@ export function GridCanvas({
         disabled={zoom >= MAX_ZOOM}
         onClick={() => applyZoom(zoom * 1.5)}
       />
-      {zoom > 1 && <span className="small muted">Pinch or use Pan to move around</span>}
     </div>
   );
 
   return (
     <div className="px-canvas-stage">
-      {zoomControls}
+      <div className="px-canvas-bar">
+        {zoomControls}
+        <span className="px-canvas-bar__actions">{actions}</span>
+      </div>
       <div className="px-canvas-wrap" onPointerLeave={onPoint ? () => onPoint('leave', null) : undefined}>
         {grid.shape === 'rect' ? (
           <RectCanvasSvg
@@ -500,6 +505,7 @@ export function GridCanvas({
           />
         )}
       </div>
+      {zoom > 1 && <span className="small muted">Pinch or use Pan to move around</span>}
     </div>
   );
 }

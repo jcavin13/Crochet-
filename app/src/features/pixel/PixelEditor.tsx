@@ -225,6 +225,17 @@ export function PixelEditor({
     [setState],
   );
 
+  // Select and Stamps have buttons under the drawing: on a phone, bring the tools to the top of the
+  // screen so that the drawing and those buttons are on it together
+  const toolsRef = useRef<HTMLDivElement | null>(null);
+  const chooseTool = (tool: PaintTool) => {
+    patchState({ tool });
+    if ((tool === 'select' || tool === 'stamp') && window.matchMedia('(max-width: 600px)').matches) {
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      requestAnimationFrame(() => toolsRef.current?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }));
+    }
+  };
+
   const doUndo = useCallback(() => {
     setHist((h) => {
       const next = undoHistory(h);
@@ -548,12 +559,12 @@ export function PixelEditor({
             <IconButton icon="redo" label="Redo" disabled={!hist.future.length} onClick={doRedo} />
           </div>
         </ShapeSwitch>
-        <div className="px-toolbar">
+        <div className="px-toolbar" ref={toolsRef}>
           <SegmentedControl<PaintTool>
             label="Canvas tool"
             className="px-tools"
             value={state.tool}
-            onChange={(tool) => patchState({ tool })}
+            onChange={chooseTool}
             options={[
               { value: 'paint', label: 'Paint' },
               { value: 'erase', label: 'Erase' },
@@ -563,20 +574,6 @@ export function PixelEditor({
               { value: 'pan', label: 'Pan' },
             ]}
           />
-          <span className="px-toolbar__spacer" />
-          <span className="px-history">
-          <Button size="sm" icon="sparkle" title={seedWords(state.seed + 1)} onClick={handleSurprise}>
-            Surprise me
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            title="Start a new blank design"
-            onClick={() => commitGrid(startNewDesign(state.grid), { sourceKind: 'custom' })}
-          >
-            Clear
-          </Button>
-          </span>
         </div>
 
         {/* Palette / Brush selector (E6: editable colours & names) */}
@@ -607,9 +604,10 @@ export function PixelEditor({
                 size="sm"
                 variant="ghost"
                 icon="edit"
+                aria-label={editingPalette ? 'Done editing colours' : 'Edit colours'}
                 onClick={() => setEditingPalette((v) => !v)}
               >
-                {editingPalette ? 'Done editing' : 'Edit colours'}
+                <span>{editingPalette ? 'Done' : 'Edit'}<span className="px-wide-only">{editingPalette ? ' editing' : ' colours'}</span></span>
               </Button>
             </div>
 
@@ -720,6 +718,21 @@ export function PixelEditor({
           onStrokeCancel={handleStrokeCancel}
           onPoint={pointTool?.onPoint}
           overlay={pointTool?.overlay}
+          actions={
+            <>
+              <Button size="sm" icon="sparkle" title={seedWords(state.seed + 1)} onClick={handleSurprise}>
+                Surprise me
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                title="Start a new blank design"
+                onClick={() => commitGrid(startNewDesign(state.grid), { sourceKind: 'custom' })}
+              >
+                Clear
+              </Button>
+            </>
+          }
         />
         {pointTool?.panel}
 
