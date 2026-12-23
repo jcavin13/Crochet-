@@ -29,6 +29,9 @@ test values), pictures of the styles.
 **Use the view that exists.** The 3D tab's "Stuffed" view, with "Show it sewn onto something flat", already shows a
 hat as one expects it: crown up, standing on its edge, filled out. All seven designs work in it. The page should open
 this view under a plain name such as "Filled out", with the text "Not measured: how much your fabric stretches."
+It refuses a sun hat in
+hdc or dc (a wide flat ring, a limit made for mushroom shapes); in sc it works in every size. The page needs a plain
+sentence for that case, or the limit looked at again for brims.
 "Free" and "On a table" are poor for hats: the fabric is limp, so it dents, and it lies crown down.
 
 **Would "On a head" work?** Yes for close hats, with limits.
