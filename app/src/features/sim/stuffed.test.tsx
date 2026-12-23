@@ -8,7 +8,7 @@ import { paramsFor, simConfig } from '@/core/params';
 import { buildNetwork, closedSurface, STUFFED_STRETCH, type StuffReport } from '@/core/sim';
 import { createDriver } from './driver';
 import type { SimFrame, ToWorker } from './protocol';
-import { fillingMesh } from './Filling';
+import { fillingColor, fillingMesh } from './Filling';
 import { NotStuffable, openReasonText, STUFFED_LABEL, StuffedCard, STUFF0, stuffedNotes, stuffedSize, stuffOptions } from './stuffed';
 
 const pattern = (n: string) => compilePattern(readFileSync(fileURLToPath(new URL(`../../../../data/presets/amigurumi/${n}.cro`, import.meta.url)), 'utf8')).pattern!;
@@ -53,6 +53,10 @@ describe('the Stuffed view', () => {
     expect(stuffedNotes({ ...r, hung: ['Skirt'] })).toEqual([expect.stringMatching(/^The skirt hangs .* weight of the fabric is not counted/)]);
     expect(stuffedNotes({ ...r, hung: ['Under', 'Cape'], bunched: ['Cape'] })).toEqual([expect.stringMatching(/^The under hangs/), expect.stringMatching(/^The cape is too narrow/)]);
     expect(stuffedSize({ ...r, bodies: 2 })).toMatch(/the 2 pieces side by side/);
+  });
+  it('the gaps show cream stuffing unless a view asks for a dark inside', () => {
+    expect(fillingColor('stuffing', false)).toBe(0xe9e5dc); expect(fillingColor('stuffing', true)).toBe(0xd8d4cc);
+    expect(fillingColor('dark', false)).toBe(fillingColor('dark', true)); expect(fillingColor('dark', true)).toBeLessThan(0x303030);
   });
   it('the filling lies inside the fabric, closed, and stops at the round shown', () => {
     const p = pattern('cylinder'), net = buildNetwork(p, paramsFor(p)), s = closedSurface(net, { sewn: true });
