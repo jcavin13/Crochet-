@@ -10,6 +10,7 @@
 import {
   cellEqual,
   cloneGrid,
+  createRectGrid,
   defaultCell,
   rectCellAspect,
   type CellValue,
@@ -17,10 +18,12 @@ import {
   type RoundGrid,
 } from '@/core/pixel';
 import type { ParamSet } from '@/core/params';
+import { asMosaic, settle } from './mosaicEdit';
 import { partSquare, type GridPoint, type Part, type PartRegion } from './parts';
 import {
   brushValue,
   clampRoundSymOrder,
+  initialPixelState,
   rectSymmetryCoords,
   roundSymmetrySectors,
   type PixelEditorState,
@@ -329,7 +332,9 @@ export function stampRegions(grid: PixelGrid, part: Part, at: GridPoint | null, 
     const col = clamp(Math.round(p.col - w / 2), 0, grid.width - w);
     if (layout.kind !== 'across') return [{ pos: { shape: 'rect', row, col }, w, h }];
     const out: PartRegion[] = [];
-    for (let r = row % (h + layout.gap); r + h <= grid.height; r += h + layout.gap) {
+    // mosaic: an even step, so that every copy starts on a row of the same yarn and comes out alike
+    const up = h + layout.gap + (grid.mosaic ? (h + layout.gap) % 2 : 0);
+    for (let r = row % up; r + h <= grid.height; r += up) {
       for (let c = col % (w + layout.gap); c + w <= grid.width; c += w + layout.gap) out.push({ pos: { shape: 'rect', row: r, col: c }, w, h });
     }
     return out;
@@ -343,6 +348,22 @@ export function stampRegions(grid: PixelGrid, part: Part, at: GridPoint | null, 
   const S = grid.cells[ring + h - 1].length;
   const turn = (Math.round(p.turn * S - w / 2) + w / 2) / S;
   return Array.from({ length: n }, (_, k) => ({ pos: { shape: 'round' as const, ring, turn: (((turn + k / n) % 1) + 1) % 1 }, w, h }));
+}
+
+/**
+ * The picture with the stamps on it, and where they landed. In mosaic a stamp may sit one row higher
+ * or lower than the pointer when it keeps its shape better there; `changed` counts the squares that
+ * still had to differ.
+ */
+export function stampAt(state: PixelEditorState, part: Part, at: GridPoint | null, layout: StampLayout): { grid: PixelGrid; regions: PartRegion[]; changed: number } {
+  const regions = stampRegions(state.grid, part, at, layout);
+  if (!asMosaic(state.grid) || !regions.length) return { grid: placeStamp(state, part, regions), regions, changed: 0 };
+  const tries = [0, 1, -1].flatMap((up) => {
+    const moved = regions.map((r) => ({ ...r, pos: r.pos.shape === 'rect' ? { ...r.pos, row: r.pos.row + up } : r.pos }));
+    if (moved.some((r) => r.pos.shape === 'rect' && (r.pos.row < 0 || r.pos.row + r.h > state.grid.cells.length))) return [];
+    return [{ ...settle(placeStamp(state, part, moved)), regions: moved }];
+  });
+  return tries.reduce((best, t) => (t.changed < best.changed ? t : best));
 }
 
 /* ------------------------------------------------------------------ borders */
@@ -376,8 +397,23 @@ function borderOnRound(grid: RoundGrid, border: BorderStamp): boolean {
   return patterned <= 1;
 }
 
-export const bordersFor = (grid: PixelGrid): readonly BorderStamp[] =>
-  grid.shape === 'rect' ? BORDER_STAMPS : BORDER_STAMPS.filter((b) => borderOnRound(grid, b));
+/** Drawn in lines one square thick, which the long stitches of mosaic cannot follow: more than half of it would change. */
+const TOO_FINE_FOR_MOSAIC = new Set(['heart-edged', 'star-edged', 'flower-5']);
+
+export const picturesFor = (grid: PixelGrid): readonly PictureStamp[] =>
+  asMosaic(grid) ? PICTURE_STAMPS.filter((s) => !TOO_FINE_FOR_MOSAIC.has(s.id)) : PICTURE_STAMPS;
+
+export function bordersFor(grid: PixelGrid): readonly BorderStamp[] {
+  if (grid.shape === 'round') return BORDER_STAMPS.filter((b) => borderOnRound(grid, b));
+  return grid.mosaic ? mosaicBorders() : BORDER_STAMPS;
+}
+
+/** Mosaic: only the borders its long stitches can show exactly as they are drawn, on any size. */
+let forMosaic: BorderStamp[] | undefined;
+const mosaicBorders = () => (forMosaic ??= BORDER_STAMPS.filter((b) => [0, 1, 2, 3].every((d) => {
+  const free = createRectGrid({ width: 12 + b.depth * 2 + d, height: 13 + b.depth * 2 + 2 * d, mode: 'color', mosaic: true });
+  return settle(placeBorder({ ...initialPixelState(), grid: free }, b).grid).changed === 0;
+})));
 
 /**
  * The picture with a border round its edge. Every side is counted from its two corners towards its
@@ -386,7 +422,9 @@ export const bordersFor = (grid: PixelGrid): readonly BorderStamp[] =>
  */
 export function placeBorder(state: PixelEditorState, border: BorderStamp): { grid: PixelGrid; note?: string } {
   const { grid } = state;
-  const cell = stampCells(state);
+  // mosaic: the outermost squares belong to the edge stitches, so the border runs inside them, in the second yarn
+  const rim = asMosaic(grid) ? 1 : 0;
+  const cell = stampCells(rim ? { ...state, activeColorKey: grid.palette[1].key } : state);
   const squares: { at: [number, number]; cell: CellValue }[] = [];
   const put = (r: number, c: number, mark: string) => {
     const v = cell(mark);
@@ -399,22 +437,22 @@ export function placeBorder(state: PixelEditorState, border: BorderStamp): { gri
       grid.cells[r].forEach((_, s) => put(r, s, border.at(s + border.every * border.depth, d)));
     }
   } else {
-    const { width: W, height: H } = grid;
+    const [W, H] = [grid.width - 2 * rim, grid.height - 2 * rim];
     if (Math.min(W, H) <= 2 * border.depth) return { grid, note: 'This grid is too small for this border.' };
     for (let r = 0; r < H; r++) {
       for (let c = 0; c < W; c++) {
         const x = Math.min(c, W - 1 - c);
         const y = Math.min(r, H - 1 - r);
         const d = Math.min(x, y);
-        if (d < border.depth) put(r, c, border.at(Math.max(x, y), d));
+        if (d < border.depth) put(r + rim, c + rim, border.at(Math.max(x, y), d));
       }
     }
   }
   // the border is the same on every side already, so symmetry adds nothing to it
   const next = putSquares({ ...state, rectSymmetry: 'none', roundSymmetry: 'none' }, squares);
   if (grid.shape === 'round') return { grid: next };
-  const uneven = ([['wide', grid.width], ['tall', grid.height]] as const).filter(([, l]) => !borderRunsEvenly(border, l));
+  const uneven = ([['wide', grid.width - 2 * rim], ['tall', grid.height - 2 * rim]] as const).filter(([, l]) => !borderRunsEvenly(border, l));
   if (!uneven.length) return { grid: next };
-  const better = uneven.map(([word, l]) => `${evenLengths(border, l).join(' or ')} squares ${word}`).join(' and ');
+  const better = uneven.map(([word, l]) => `${evenLengths(border, l).map((n) => n + 2 * rim).join(' or ')} squares ${word}`).join(' and ');
   return { grid: next, note: `The corners match, but the repeat does not come out even here, so the middle of a side looks different. It does at ${better}.` };
 }

@@ -5,6 +5,8 @@
  * y up. Flat pieces start at the bottom-left corner, round pieces have their centre at (0, 0), and
  * everything is seen from the right side, as on the grid.
  *
+ *  · Overlay mosaic: every row shows its front; a drop-down dc stands two rows tall in front of the
+ *    row between, its foot in the front loop two rows below.
  *  · Flat rows: odd rows show the front of the stitches, even rows (worked back) their back.
  *  · Solid rounds: the stitches of a round stand evenly round the circle, over the stitches they are
  *    worked into on average. The increases make that place drift from round to round, so the picture
@@ -13,6 +15,8 @@
  */
 import { colorOf, stitchCounting, type Graph, type Node, type Pattern, type StitchType } from '@/core/graph';
 import {
+  isDropStitch,
+  mosaicRowKey,
   normalizeSeamSpoke,
   rectCellSizeMm,
   rectReliefRowMap,
@@ -234,6 +238,23 @@ function flatLayout(grid: RectGrid, params: ParamSet, plain: string): YarnLayout
   const st = stitchParam(params, base);
   const w = st.width;
   const h = st.height;
+  if (grid.mosaic) {
+    const own = (r: number) => hex(mosaicRowKey(grid.palette, r));
+    foundation(W, w, 0.5 * w, own(0));
+    for (let r = 0; r < H; r++) {
+      for (let i = 0; i < W; i++) {
+        const c = W - 1 - i;
+        const drop = isDropStitch(grid, r, c);
+        const edge = i === 0 || i === W - 1;
+        // a back-loop row stands behind the top of the row below; the edges (both loops) go over it,
+        // and the long stitches lie in front of everything they pass
+        const layer = drop ? 2 * H + r : edge ? H + r : -r;
+        const art: StitchArt = { kind: 'post', wraps: drop ? WRAPS.dc : 0, loop: drop ? 1 : edge || r === 0 ? 0 : 2, front: true, pitch: w, height: drop ? 2 * h : h, own: drop ? dc.height : h, edge: edgeOf(i, W - 1) };
+        b.put({ x: (c + 0.5) * w, y: (r + 1) * h, art: b.art(art), color: own(r), order: layer + i * 1e-4 });
+      }
+    }
+    return b.done(0.6 * w, [0, 0, W * w, H * h]);
+  }
   if (grid.mode === 'color') {
     foundation(W, w, 0.5 * w, hex(keyAt(0, W - 1)));
     for (let r = 0; r < H; r++) {

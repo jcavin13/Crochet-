@@ -3,7 +3,7 @@
  *
  * Every example loads directly from its frozen JSON snapshot under `data/pixel/<id>.grid.json`
  * (never generated from a seed at runtime) so generator changes can never alter curated examples.
- * All 19 examples are original geometry/silhouettes with 0 compiler errors/warnings, 0 wrong cells,
+ * All 25 examples are original geometry/silhouettes with 0 compiler errors/warnings, 0 wrong cells,
  * 0 checker warnings, and 0 taut-chain or non-flat rounds under v0.4.4.
  */
 import rectTapestryDiamond from '../../../../data/pixel/rect-tapestry-diamond-coaster.grid.json';
@@ -25,6 +25,12 @@ import roundFiletCompass from '../../../../data/pixel/round-filet-compass-medall
 import roundFiletWreath from '../../../../data/pixel/round-filet-ring-gradient-wreath.grid.json';
 import roundReliefWheel from '../../../../data/pixel/round-relief-ribbed-wheel.grid.json';
 import roundReliefBobble from '../../../../data/pixel/round-relief-bobble-rosette.grid.json';
+import rectMosaicTide from '../../../../data/pixel/rect-mosaic-tide-lines.grid.json';
+import rectMosaicDiamonds from '../../../../data/pixel/rect-mosaic-linked-diamonds.grid.json';
+import rectMosaicBoxes from '../../../../data/pixel/rect-mosaic-nested-boxes.grid.json';
+import rectMosaicLantern from '../../../../data/pixel/rect-mosaic-lantern-labyrinth.grid.json';
+import rectMosaicChevrons from '../../../../data/pixel/rect-mosaic-stepped-chevrons.grid.json';
+import rectMosaicPyramids from '../../../../data/pixel/rect-mosaic-little-pyramids.grid.json';
 import { cloneGrid, type PixelGrid, type PixelTechnique } from './types';
 
 export interface PixelExampleSpec {
@@ -211,6 +217,60 @@ export const PIXEL_EXAMPLES: readonly PixelExampleSpec[] = [
     paramsId: 'dk-3_4.0mm',
     summary: 'Five-ring flat dc medallion accented with six-fold bobble cluster arcs on Rounds 3 and 5.',
     build: FROZEN(roundReliefBobble),
+  },
+  {
+    id: 'rect-mosaic-tide-lines',
+    title: 'Tide Lines',
+    technique: 'rect-mosaic',
+    matrixCell: 'Mosaic (two colours, row by row)',
+    paramsId: 'worsted-4_5.0mm',
+    summary: 'Broad waves with a thin line running along each of them.',
+    build: FROZEN(rectMosaicTide),
+  },
+  {
+    id: 'rect-mosaic-linked-diamonds',
+    title: 'Linked Diamonds',
+    technique: 'rect-mosaic',
+    matrixCell: 'Mosaic (two colours, row by row)',
+    paramsId: 'worsted-4_5.0mm',
+    summary: 'Four stepped diamonds, each with a solid one inside, joined corner to corner.',
+    build: FROZEN(rectMosaicDiamonds),
+  },
+  {
+    id: 'rect-mosaic-nested-boxes',
+    title: 'Nested Boxes',
+    technique: 'rect-mosaic',
+    matrixCell: 'Mosaic (two colours, row by row)',
+    paramsId: 'worsted-4_5.0mm',
+    summary: 'Three columns of boxes in boxes between two borders of teeth.',
+    build: FROZEN(rectMosaicBoxes),
+  },
+  {
+    id: 'rect-mosaic-lantern-labyrinth',
+    title: 'Lantern Labyrinth',
+    technique: 'rect-mosaic',
+    matrixCell: 'Mosaic (two colours, row by row)',
+    paramsId: 'worsted-4_5.0mm',
+    summary: 'Rows of lanterns joined by one running line, between two borders of teeth.',
+    build: FROZEN(rectMosaicLantern),
+  },
+  {
+    id: 'rect-mosaic-stepped-chevrons',
+    title: 'Stepped Chevrons',
+    technique: 'rect-mosaic',
+    matrixCell: 'Mosaic (two colours, row by row)',
+    paramsId: 'worsted-4_5.0mm',
+    summary: 'Upright blocks that step up to a point in the middle.',
+    build: FROZEN(rectMosaicChevrons),
+  },
+  {
+    id: 'rect-mosaic-little-pyramids',
+    title: 'Little Pyramids Cloth',
+    technique: 'rect-mosaic',
+    matrixCell: 'Mosaic (two colours, row by row)',
+    paramsId: 'worsted-4_5.0mm',
+    summary: 'A small first piece: two rows of stepped pyramids, the upper ones standing between the lower ones.',
+    build: FROZEN(rectMosaicPyramids),
   },
 ];
 

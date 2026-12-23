@@ -16,6 +16,7 @@ import {
   countsAround,
   placeBorder,
   placeStamp,
+  stampAt,
   stampPart,
   stampRegions,
   stampStretch,
@@ -72,8 +73,15 @@ describe('stamping', () => {
       const part = stampPart(stamp('heart-7'), s, W, NO_FLIP);
       const regions = stampRegions(s.grid, part, null, { kind: 'one' });
       expect(regions.length, t).toBe(1);
-      const next = placeStamp(s, part, regions);
-      expect(next.cells.flat().filter((c) => !cellEqual(c, defaultCell(next.mode, next.palette))).length, t).toBe(27 * stampStretch(s.grid, W));
+      const lit = (g: PixelGrid) => g.cells.flat().filter((c) => !cellEqual(c, defaultCell(g.mode, g.palette))).length;
+      // an empty mosaic shows its second yarn at both edges of every second row: 12 of its 25 rows
+      const before = t === 'rect-mosaic' ? 2 * 12 : 0;
+      expect(lit(s.grid), t).toBe(before);
+      expect(lit(placeStamp(s, part, regions)), t).toBe(before + 27 * stampStretch(s.grid, W));
+      // as the page puts it down: mosaic then changes the squares it cannot show, here 6 that it fills in
+      const { grid: next, changed } = stampAt(s, part, null, { kind: 'one' });
+      expect(changed, t).toBe(t === 'rect-mosaic' ? 6 : 0);
+      expect(lit(next), t).toBe(before + 27 * stampStretch(s.grid, W) + changed);
       const { diagnostics } = compilePattern(writePixelPattern(next, { params: W }).text);
       expect(diagnostics.filter((d) => d.severity === 'error'), t).toEqual([]);
     }

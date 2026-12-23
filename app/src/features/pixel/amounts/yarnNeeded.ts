@@ -3,7 +3,7 @@
  * (`metrics.yarnByColor`, from core/yarn); this only turns them into weight, whole balls and cost
  * for the ball sizes and prices the person typed.
  */
-import { effectiveYarnHandling, type ColorYarnUsage, type PixelGrid } from '@/core/pixel';
+import { MOSAIC_TAIL_MM, effectiveYarnHandling, mosaicEnds, type ColorYarnUsage, type PixelGrid } from '@/core/pixel';
 import { ballsNeeded, type ResolvedYarn } from '@/core/yarn';
 
 /** One ball as typed: anything left out is not known. */
@@ -90,6 +90,11 @@ export function countedNotes(grid: PixelGrid, usage: readonly ColorYarnUsage[], 
   out.push(includesSpare
     ? `Lengths and weights include ${spare} spare for tails, a test swatch and tension.`
     : `Lengths and weights hold no spare. Balls include ${spare} spare for tails, a test swatch and tension.`);
+  if (grid.shape === 'rect' && grid.mosaic) {
+    const ends = mosaicEnds(grid.height);
+    out.push(`The tails are counted: ${MOSAIC_TAIL_MM / 10} cm at each end of every row, ${ends} ends and ${((ends * MOSAIC_TAIL_MM) / 1000).toFixed(1)} m in all.`);
+    return out;
+  }
   if (grid.mode === 'color' && usage.length > 1) {
     const how = effectiveYarnHandling(grid);
     if (how === 'carried') out.push('The yarn carried inside the stitches is counted.');

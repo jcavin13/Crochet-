@@ -35,10 +35,10 @@ round) to a valid `.cro` stitch graph. There are two grid topologies and three k
 2. **Tile / stitch footprint cross-section (supported via stitch choice & aspect compensation).**
    Choosing `sc` vs `hdc` vs `dc` vs a C2C tile vs a 2-col or 3-col filet mesh changes the
    physical footprint (width × height) of a pixel.
-3. **Layered / overlay cross-section (deferred).** Techniques such as overlay mosaic crochet (`sc
-   blo` + front-loop drop-down `dc` two rows below) or interlocking filet weave two yarns at
-   different depths. Overlay mosaic is expressible with `of Row N` / `2 rows below` (`notation.md`
-   §3.13) and can be added as a new `CellValue` variant without changing existing grid types.
+3. **Layered / overlay cross-section (overlay mosaic built 2026-12-23, flat only; §4.1C).** Two yarns
+   lie at different depths. Overlay mosaic is a colour grid with `mosaic: true`: each square's colour
+   and its row decide the stitch, so it needs no `CellValue` of its own. Inset mosaic, mosaic in the
+   round and interlocking filet are not built.
 
 Because `CellValue` is a discriminated union (`color` | `filet` | `stitch`), adding another reading
 (e.g., `mosaic` or a combined `color + stitch` cell) requires only a new union arm and writer.
@@ -198,6 +198,28 @@ From `spec/sim_config.json → flatness` and `spec/flatness.md`:
   needs at least one bobbin (2 ends); the checker reports bobbin count and warns on isolated tiles.
 
 ---
+
+#### C. Overlay mosaic
+
+Two colours, one per row (Row 1 in the first colour, an odd number of rows). Every row starts at the
+right edge with the right side facing, so every row after Row 1 says `do not turn` and the yarn is cut
+at both sides. Code: `app/src/core/pixel/mosaic.ts`.
+
+- **Plain square**: `sc in blo of next st`. **Square in the other row's colour**: the row above works
+  `dc in flo of next st 2 rows below` in front of it.
+- **What can be drawn**: Row 1, the last row and both edge columns show their own row's colour, and two
+  squares in the other colour never stand one above the other. The editor leaves a refused square as it
+  is and says why; everything else (fill, parts, stamps, images, sizes, another technique) ends in the
+  nearest picture that can be crocheted (`nearestMosaic`, fewest squares changed, column by column) and
+  says how many squares changed.
+- **Edge stitches** go through both loops, so no loose loop is left at the sides.
+- **Numbers**: rows and stitches are counted from the right edge, in the chart and in the row guide.
+- **Ends**: two for every row, 15 cm each, counted in the yarn needed. They can be left as a fringe. A
+  border that encloses them is not offered: it needs two layers worked into the same row ends and closed
+  together, and a border round (`notation.md` §3.9) works each row end in one layer.
+- **Generated designs** (`mosaicDesigns.ts`, own `MOSAIC_GENERATOR_VERSION`): waves, zigzag, diamonds,
+  pyramids, labyrinth, boxes, chevrons, weave, bands. Repeats end evenly at both sides; `mosaicFault`
+  turns down drafts with unbalanced colours, single stray squares, large plain areas or many equal rows.
 
 ### 4.2 Rectangular × Stitch vs Space: Filet Crochet
 
@@ -612,7 +634,7 @@ that informs the maker without marking a valid pattern broken). Severity depends
 | `SEAM_CUTS_MOTIF` | `warning` if a cleaner aligned spoke exists; `info` otherwise | `warning` if a cleaner aligned spoke exists; `info` otherwise | `warning` if a cleaner aligned spoke exists; `info` otherwise | Surfaces every motif-crossing seam while distinguishing movable seams from all-ring/concentric motifs where no aligned spoke avoids it. |
 | `CARRIED_COLORS` | `warning` (`> 2` colours in one row/round under carried/floated) | — | — | Too many carried/stranded yarns add bulk or tangle. |
 | `LONG_FLOAT` | `warning` (`> 7` stitches under floated) | — | — | Long back strands snag easily. |
-| `MANY_ENDS` | `warning` (`> 30` estimated ends) | — | — | Excessive yarn tails to weave in. |
+| `MANY_ENDS` | `warning` (`> 30` estimated ends); **`info`** for mosaic | — | — | Excessive yarn tails to weave in. In mosaic two ends per row belong to the technique. |
 | `ROUND_BOBBINS_IMPRACTICAL` | `warning` (round colourwork with `bobbins`) | — | — | Separate bobbins are impractical around joined rounds. |
 | `WIDE_RELIEF` | — | — | `warning` (excess width `> 10%` or adjacent `popcorn`/`puff`) | Wide textured stitches distort flat row/round width. |
 | `RING1_RELIEF_FALLBACK` | — | — | `warning` | Magic ring has no posts or top loops; Ring 1 `fp`/`bp`/`blo`/`flo` fall back to plain stitches. |

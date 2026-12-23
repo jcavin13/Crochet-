@@ -6,20 +6,22 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ParamSet } from '@/core/params';
 import { SegmentedControl, Select, Slider, Button } from '@/ui';
 import type { PointPhase } from './GridCanvas';
+import { asMosaic, settle } from './mosaicEdit';
 import { PartIcon } from './PartIcon';
 import { PartOutline } from './PartOutline';
 import type { GridPoint } from './parts';
 import type { CanvasTool, CommitGrid } from './SelectTool';
 import { samePicture } from './shapeSwitch';
 import {
-  PICTURE_STAMPS,
   STAMPS,
   bordersFor,
   countsAround,
+  picturesFor,
   placeBorder,
-  placeStamp,
+  stampAt,
   stampPart,
   stampRegions,
+  type BorderStamp,
   type Stamp,
   type StampGroup,
   type StampLayout,
@@ -41,6 +43,11 @@ function nearGrid(state: PixelEditorState, at: GridPoint): boolean {
   return grid.shape === 'rect' && at.row > -1 && at.col > -1 && at.row < grid.height + 1 && at.col < grid.width + 1;
 }
 
+function borderOf(state: PixelEditorState, stamp: BorderStamp) {
+  const { grid, note } = placeBorder(state, stamp);
+  return { ...settle(grid), note };
+}
+
 export function useStampTool({ active, state, params, symmetryOn, commit }: {
   active: boolean;
   state: PixelEditorState;
@@ -59,7 +66,7 @@ export function useStampTool({ active, state, params, symmetryOn, commit }: {
   const [count, setCount] = useState(6);
   const [point, setPoint] = useState<GridPoint | null>(null);
 
-  const choices: readonly Stamp[] = group === 'borders' ? bordersFor(grid) : PICTURE_STAMPS.filter((s) => s.group === group);
+  const choices: readonly Stamp[] = group === 'borders' ? bordersFor(grid) : picturesFor(grid).filter((s) => s.group === group);
   const stamp = choices.find((s) => s.id === picked[group]) ?? choices[0];
   const isBorder = stamp?.group === 'borders';
   const round = grid.shape === 'round';
@@ -73,17 +80,21 @@ export function useStampTool({ active, state, params, symmetryOn, commit }: {
   const repeating = repeat && (!round || counts.length > 0);
   const layout: StampLayout = !repeating ? { kind: 'one' } : round ? { kind: 'around', count: around } : { kind: 'across', gap };
 
-  const border = active && stamp?.group === 'borders' ? placeBorder(state, stamp) : null;
+  const border = active && stamp?.group === 'borders' ? borderOf(state, stamp) : null;
   const fits = !part || stampRegions(grid, part, null, layout).length > 0;
-  const regions = part && point && nearGrid(state, point) ? stampRegions(grid, part, point, layout) : [];
-  const preview = border ? border.grid : part && regions.length ? placeStamp(state, part, regions) : undefined;
+  const shown = part && point && nearGrid(state, point) ? stampAt(state, part, point, layout) : null;
+  const regions = shown?.regions ?? [];
+  const preview = border ? border.grid : regions.length ? shown?.grid : undefined;
   const bordered = !!border && samePicture(border.grid, grid);
 
   const put = (at: GridPoint | null) => {
-    if (border) commitNew(border.grid);
-    else if (part) commitNew(placeStamp(state, part, stampRegions(grid, part, at, layout)));
+    if (border) commitNew(border.grid, border.changed);
+    else if (part) {
+      const { grid: next, changed } = stampAt(state, part, at, layout);
+      commitNew(next, changed);
+    }
   };
-  const commitNew = (next: typeof grid) => { if (next !== grid && !samePicture(next, grid)) commit(next); };
+  const commitNew = (next: typeof grid, changed: number) => { if (next !== grid && !samePicture(next, grid)) commit(next, undefined, { changed }); };
 
   useEffect(() => {
     if (!active) setPoint(null);
@@ -131,6 +142,7 @@ export function useStampTool({ active, state, params, symmetryOn, commit }: {
           <div className="px-actions-row">
             <Button icon="plus" disabled={bordered} onClick={() => put(null)}>Add this border</Button>
             {round && <span className="small muted">Other borders need the same stitch count in every round, so they are for flat grids.</span>}
+            {asMosaic(grid) && <span className="small muted">These are the borders that mosaic can show. They use the second yarn.</span>}
           </div>
         ) : (
           <>

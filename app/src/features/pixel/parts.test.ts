@@ -180,8 +180,11 @@ describe('moving, copying, flipping, deleting', () => {
     for (const t of PIXEL_TECHNIQUES) {
       const g = switchTechnique(createRectGrid({ width: 14, height: 14, mode: 'color' }), t, W);
       const region = pasteRegion(g, 3, 3, undefined, { shape: 'rect', row: 5, col: 5 });
+      // an empty mosaic shows its second yarn at both edges of every second row: 7 of its 15 rows
+      const before = t === 'rect-mosaic' ? 2 * 7 : 0;
+      expect(filled(g), t).toBe(before);
       const next = pasteOnto(g, part, region).grid;
-      expect(filled(next), t).toBe(5);
+      expect(filled(next), t).toBe(before + 5);
       const written = writePixelPattern(next, { params: W });
       const compiled = compilePattern(written.text);
       expect(compiled.diagnostics.filter((d) => d.severity === 'error'), t).toEqual([]);

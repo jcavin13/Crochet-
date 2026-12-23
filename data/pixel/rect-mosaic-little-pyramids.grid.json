@@ -1,0 +1,2886 @@
+{
+  "version": 1,
+  "shape": "rect",
+  "mode": "color",
+  "width": 26,
+  "height": 27,
+  "cells": [
+    [
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      },
+      {
+        "kind": "color",
+        "key": "B"
+      }
+    ],
+    [
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      },
+      {
+        "kind": "color",
+        "key": "A"
+      }
+    ]
+  ],
+  "palette": [
+    {
+      "key": "A",
+      "name": "Cream",
+      "hex": "#F3E7D3"
+    },
+    {
+      "key": "B",
+      "name": "Teal",
+      "hex": "#1E6B6B"
+    }
+  ],
+  "baseStitch": "sc",
+  "mosaic": true,
+  "title": "Little Pyramids Cloth"
+}

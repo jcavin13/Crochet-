@@ -16,10 +16,14 @@ import {
   generatePixelDesign,
   gridTechnique,
   minSolidStartSectors,
+  mosaicGround,
+  mosaicHeight,
+  nearestMosaic,
   normalizeSeamSpoke,
   resizeRectGrid,
   resizeRoundGrid,
   sameAngleSector,
+  twoColours,
   validSymmetryFolds,
   type BaseStitch,
   type CellValue,
@@ -216,6 +220,8 @@ export function migratePixelState(raw: unknown): PixelEditorState {
     sourceKind,
     version: 2,
   };
+  // a mosaic picture that cannot be crocheted (a damaged record) opens as the nearest one that can
+  if (merged.grid.shape === 'rect' && merged.grid.mosaic) merged.grid = nearestMosaic(merged.grid).grid;
   const memory = cleanShapeMemory(merged);
   delete merged.shapePair;
   delete merged.earlierPictures;
@@ -796,6 +802,13 @@ export function switchTechniqueWithNotice(
       });
       break;
     }
+    case 'rect-mosaic': {
+      const w = current.shape === 'rect' ? Math.max(4, current.width) : roundToRectDim;
+      const h = mosaicHeight(current.shape === 'rect' ? current.height : roundToRectDim);
+      if (current.shape === 'rect' && h !== current.height) notes.push(`Made ${h} rows tall: mosaic starts and ends with the first yarn.`);
+      dst = createRectGrid({ width: w, height: h, mode: 'color', palette, baseStitch: 'sc', mosaic: true, title: current.title });
+      break;
+    }
     case 'rect-filet': {
       const targetW = current.shape === 'rect' ? Math.min(28, current.width) : Math.min(24, roundToRectDim);
       const targetH = current.shape === 'rect' ? Math.min(42, current.height) : Math.min(24, roundToRectDim);
@@ -968,6 +981,17 @@ export function switchTechniqueWithNotice(
     }
   }
 
+  if (dst.shape === 'rect' && dst.mosaic) {
+    const used = new Set(dst.cells.flat().map((c) => (c.kind === 'color' ? c.key : '')));
+    if (used.size > 2) notes.push('Mosaic uses two colours: every colour but the first became the second.');
+    const fit = nearestMosaic({ ...dst, ...twoColours(dst.cells, dst.palette) });
+    dst = fit.grid;
+    if (fit.changed) {
+      const edge = fit.edge ? `, ${fit.edge === fit.changed ? 'all' : fit.edge} of them at the edge` : '';
+      notes.push(`Changed ${fit.changed} of ${dst.width * dst.height} squares so that it can be crocheted${edge}.`);
+    }
+  }
+
   return { grid: dst, ...(notes.length ? { note: notes.join(' ') } : {}) };
 }
 
@@ -1009,6 +1033,7 @@ export function applySurprise(state: PixelEditorState, params: ParamSet): PixelE
   if (generated.shape === 'rect' && state.grid.shape === 'rect') {
     generated.baseStitch = state.grid.baseStitch;
     generated.yarnHandling = state.grid.yarnHandling;
+    if (state.grid.fringe) generated.fringe = true;
     if (state.grid.filetMeshWidth) generated.filetMeshWidth = state.grid.filetMeshWidth;
     if (state.grid.reliefRowsPerCell) generated.reliefRowsPerCell = state.grid.reliefRowsPerCell;
   } else if (generated.shape === 'round' && state.grid.shape === 'round') {
@@ -1045,12 +1070,15 @@ export function updateGridOptions(
     hoopNote?: boolean;
     startSectors?: number;
     ringStripes?: boolean;
+    fringe?: boolean;
   },
 ): PixelGrid {
   if (grid.shape === 'rect') {
     let next = grid;
     if (patch.width !== undefined || patch.height !== undefined) {
-      next = resizeRectGrid(next, patch.width ?? next.width, patch.height ?? next.height);
+      const height = patch.height ?? next.height;
+      next = resizeRectGrid(next, patch.width ?? next.width, next.mosaic ? mosaicHeight(height) : height);
+      if (next.mosaic) next = nearestMosaic(next).grid;
     } else {
       next = cloneGrid(next);
     }
@@ -1058,6 +1086,7 @@ export function updateGridOptions(
     if (patch.filetMeshWidth !== undefined) next.filetMeshWidth = patch.filetMeshWidth;
     if (patch.reliefRowsPerCell !== undefined) next.reliefRowsPerCell = patch.reliefRowsPerCell;
     if (patch.yarnHandling !== undefined) next.yarnHandling = patch.yarnHandling;
+    if (patch.fringe !== undefined) next.fringe = patch.fringe || undefined;
     return next;
   }
 
@@ -1122,6 +1151,7 @@ export function updateGridOptions(
 /** Clear every cell back to the default background value. */
 export function clearGrid(grid: PixelGrid): PixelGrid {
   const next = cloneGrid(grid);
+  if (next.shape === 'rect' && next.mosaic) return { ...next, cells: mosaicGround(next.palette, next.width, next.height) };
   const def = defaultCell(next.mode, next.palette);
   for (let r = 0; r < next.cells.length; r++) {
     for (let c = 0; c < next.cells[r].length; c++) next.cells[r][c] = { ...def };
