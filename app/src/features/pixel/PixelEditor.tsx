@@ -68,6 +68,8 @@ import {
 } from '@/ui';
 import { GridCanvas } from './GridCanvas';
 import { YarnPreview } from './preview/YarnPreview';
+import { YarnAmounts } from './amounts/YarnAmounts';
+import { useYarnFor } from '@/features/yarn/useYarn';
 import {
   addPaletteColor,
   applySurprise,
@@ -339,6 +341,7 @@ export function PixelEditor({
     return analyzeFlatness(compiled.pattern.graph, params, { rule: 'v0.4.4' });
   }, [compiled.pattern, state.grid.shape, params]);
 
+  const yarnInUse = useYarnFor(params);
   const checks = useMemo(
     () =>
       checkPixelGrid(state.grid, params, {
@@ -346,8 +349,9 @@ export function PixelEditor({
         pattern: compiled.pattern,
         effectivePlan: written.effectivePlan,
         flatnessConverged: written.flatnessConverged,
+        yarn: yarnInUse.spec,
       }),
-    [state.grid, params, flatness, compiled.pattern, written.effectivePlan, written.flatnessConverged],
+    [state.grid, params, flatness, compiled.pattern, written.effectivePlan, written.flatnessConverged, yarnInUse.spec],
   );
 
   // The guide and the chart legend name the stitches of THIS pattern, so they use the pattern's own
@@ -1255,18 +1259,8 @@ export function PixelEditor({
             <div className="px-col" style={{ gap: 'var(--s-1)' }}>
               <span className="small muted">
                 Yarn estimate (est., not measured — total ≈ {checks.metrics.totalYarnMeters.toFixed(0)} m /{' '}
-                {checks.metrics.totalYarnYards.toFixed(0)} yd):
+                {checks.metrics.totalYarnYards.toFixed(0)} yd). Per colour, with balls and cost: under Yarn needed.
               </span>
-              <ul className="px-yarn-list">
-                {checks.metrics.yarnByColor.map((y) => (
-                  <li key={y.key} className="px-yarn-item">
-                    <span className="px-swatch__dot" style={{ background: y.hex }} />
-                    <span>
-                      <b>{y.key}</b> ({y.name}): ≈ {y.meters.toFixed(1)} m ({y.yards.toFixed(0)} yd)
-                    </span>
-                  </li>
-                ))}
-              </ul>
             </div>
           )}
 
@@ -1333,6 +1327,8 @@ export function PixelEditor({
           )}
         </div>
       </details>
+
+      <YarnAmounts grid={state.grid} params={params} metrics={checks.metrics} yarn={yarnInUse} />
 
       {/* 4. Written pattern with US/UK switch (E1, E8) */}
       <details className="ui-card px-details" open>

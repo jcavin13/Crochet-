@@ -8,6 +8,6 @@
 }
 .px-yarnview__stage canvas { display: block; }
 .px-yarnview__note { margin: 0; line-height: 1.45; }
-.px-yarnview__more summary { cursor: pointer; color: var(--ink-2); min-height: 32px; display: inline-flex; align-items: center; }
+.px-yarnview__more summary { cursor: pointer; color: var(--ink-2); padding: var(--s-1) 0; }
 .px-yarnview__more ul { margin: 0; padding-left: var(--s-5); }
-@media (pointer: coarse) { .px-yarnview__more summary { min-height: var(--tap); } }
+@media (pointer: coarse) { .px-yarnview__more summary { padding: var(--s-3) 0; } }

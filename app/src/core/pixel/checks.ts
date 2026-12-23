@@ -7,7 +7,7 @@
 import type { FlatnessReport } from '../flatness';
 import type { Pattern } from '../graph';
 import { stitchParam, type ParamSet } from '../params';
-import { estimateYarn, estimateYarnFromCounts, metersToYards } from '../yarn';
+import { estimateYarn, estimateYarnFromCounts, metersToYards, type YarnSpec } from '../yarn';
 import {
   cellKey,
   effectiveYarnHandling,
@@ -94,6 +94,8 @@ export interface PixelCheckMetrics {
   totalYarnMeters: number;
   /** Estimated total yarn yards (including allowance). */
   totalYarnYards: number;
+  /** Whether the amounts already hold the yarn allowance (designs without colour changes), or are net. */
+  yarnIncludesAllowance: boolean;
 }
 
 export interface PixelCheckReport {
@@ -568,14 +570,16 @@ function computeYarnUsage(
   params: ParamSet,
   pattern?: Pattern,
   effectivePlan?: readonly RoundRingPlan[],
-): { yarnByColor: ColorYarnUsage[]; totalYarnMeters: number; totalYarnYards: number } {
+  yarn?: YarnSpec,
+): Pick<PixelCheckMetrics, 'yarnByColor' | 'totalYarnMeters' | 'totalYarnYards' | 'yarnIncludesAllowance'> {
   const palByKey = new Map(grid.palette.map((p) => [p.key, p]));
   const extraTravel = extraTravelMetersByColor(grid, params);
 
   if (pattern) {
-    const est = estimateYarn(pattern, params);
+    const est = estimateYarn(pattern, params, { yarn });
     const yarnByColor: ColorYarnUsage[] = [];
     let totalMeters = 0;
+    let yarnIncludesAllowance = false;
     if (est.byColor && Object.keys(est.byColor).length > 0) {
       for (const [key, amt] of Object.entries(est.byColor)) {
         const pal = palByKey.get(key);
@@ -594,6 +598,7 @@ function computeYarnUsage(
     } else {
       const p0 = grid.palette[0];
       totalMeters = est.total.meters;
+      yarnIncludesAllowance = true;
       yarnByColor.push({
         key: p0?.key ?? 'A',
         name: p0?.name ?? 'Main yarn',
@@ -607,6 +612,7 @@ function computeYarnUsage(
       yarnByColor,
       totalYarnMeters: totalMeters,
       totalYarnYards: metersToYards(totalMeters),
+      yarnIncludesAllowance,
     };
   }
 
@@ -668,7 +674,7 @@ function computeYarnUsage(
   const yarnByColor: ColorYarnUsage[] = [];
   let totalMeters = 0;
   for (const [key, counts] of countsByKey) {
-    const est = estimateYarnFromCounts(counts, params);
+    const est = estimateYarnFromCounts(counts, params, { yarn });
     const pal = palByKey.get(key);
     const addM = extraTravel.get(key) ?? 0;
     const meters = est.total.meters + addM;
@@ -686,6 +692,7 @@ function computeYarnUsage(
     yarnByColor,
     totalYarnMeters: totalMeters,
     totalYarnYards: metersToYards(totalMeters),
+    yarnIncludesAllowance: true,
   };
 }
 
@@ -701,6 +708,8 @@ export function checkPixelGrid(
     effectivePlan?: readonly RoundRingPlan[];
     /** Whether the radial filet flatness solver converged (from `writeRoundFilet` — R3). */
     flatnessConverged?: boolean;
+    /** The yarn in use (default: typical for the param set's weight). */
+    yarn?: YarnSpec;
   } = {},
 ): PixelCheckReport {
   const th: Required<CheckThresholds> = { ...DEFAULT_CHECK_THRESHOLDS, ...(opts.thresholds ?? {}) };
@@ -1001,11 +1010,12 @@ export function checkPixelGrid(
     }
   }
 
-  const { yarnByColor, totalYarnMeters, totalYarnYards } = computeYarnUsage(
+  const { yarnByColor, totalYarnMeters, totalYarnYards, yarnIncludesAllowance } = computeYarnUsage(
     grid,
     params,
     opts.pattern,
     opts.effectivePlan,
+    opts.yarn,
   );
   const ok = warnings.every((w) => w.severity !== 'warning');
 
@@ -1031,6 +1041,7 @@ export function checkPixelGrid(
       yarnByColor,
       totalYarnMeters,
       totalYarnYards,
+      yarnIncludesAllowance,
     },
     warnings,
   };

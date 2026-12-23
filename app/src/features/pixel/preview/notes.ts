@@ -15,7 +15,7 @@ export function previewPoints(grid: PixelGrid, params: ParamSet, driftCells: num
     if (k > 1.08) out.push(`Each ${unit} is ${k.toFixed(1)} times as tall as it is wide, so the picture comes out taller than on a grid of even squares.`);
   } else {
     if (Math.abs(driftCells) >= 0.1) {
-      out.push(`The picture turns a little against the grid, by up to ${Math.abs(driftCells).toFixed(1)} of a stitch, because the stitches of each round spread out evenly.`);
+      out.push(`The picture turns a little against the grid, by up to about ${Math.abs(driftCells).toFixed(1)} stitches, because the stitches of each round spread out evenly.`);
     }
     if (grid.mode === 'color' && grid.leanRemedy === 'preshift') {
       out.push('This pattern shifts the picture to make up for leaning stitches. The lean itself is not drawn, so the picture looks twisted here.');
