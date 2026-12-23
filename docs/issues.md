@@ -375,4 +375,4 @@ Cycle 1: 130 varied pieces and a control set of 35.
 - **C3-rounds-climb**: N43 / N45 are left out for pieces worked in rounds, bordered pieces and projects, because the round layout makes no room for the longer step yet (28 pieces got wavier).
 - **C3-3dc-over-6**: a strip of `sc, 3 dc` over 6 stitches reads "can't judge", 16 %; needs a swatch.
 - In work: shells crossing taller rings (edging-121901), raised sc seams, open sewn frame corners (N52-N54).
-
+- **PX-round-hidden** (owner, 2026-12-23): round pixel pieces are hard to find, only under "Technique (converts your current picture)". Approved: a Flat / Round switch at the top of the page.
