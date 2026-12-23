@@ -2,13 +2,16 @@
  * The crown: a flat circle worked out from the middle, then a short taper into the sides. Its rate of
  * increase is the stitch's own, 2π · height / width (as `hat()` in amigurumi/gauge.ts). Pure; no DOM.
  */
-import { spreadEvenly, type Unit } from '../amigurumi';
+import { specialAngles, spreadEvenly, type Unit } from '../amigurumi';
 import type { CrownKind } from './types';
 
 /** Up to this far off the flat rate the crown keeps one number of increases a round (a circle lies flat within 10 %, spec/flatness.md). */
 const EVEN_RATE = 0.05;
 /** Lines of increases need one number throughout: up to this much under the rate, or EVEN_RATE over it. */
 const LINE_RATE = 0.095;
+
+/** Stitches left over after equal groups may stand together, up to this share of a group. */
+const LUMP = 0.35;
 
 export interface CrownRound { count: number; units: Unit[]; flat: boolean }
 
@@ -56,6 +59,26 @@ export function crownCounts(rate: number, N: number, kind: CrownKind, taper: num
   return { counts, flat };
 }
 
+/**
+ * A round that grows, its increases as far as can be from those of the rounds before (`history`, the latest
+ * first). Where the groups do not come out even, the few stitches left over stand together, so that the round reads
+ * as one repeat ("9 sc, inc, *23 sc, inc* x5, 15 sc") and not as groups of two lengths mixed.
+ */
+export function growUnits(prev: number, next: number, history: number[][]): { units: Unit[]; angles: number[] } {
+  const d = next - prev, k = Math.floor(prev / d), rest = prev - k * d;
+  if (d < 2 || !rest || rest > LUMP * k) return spreadEvenly(prev, next, { stagger: true, history });
+  const apart = (a: number, b: number) => { const x = Math.abs(a - b) % 1; return Math.min(x, 1 - x); };
+  const nearest = (as: number[], h?: number[]) => (h?.length ? Math.min(...as.flatMap((a) => h.map((b) => apart(a, b)))) : 0);
+  let best: { units: Unit[]; angles: number[]; score: number } | undefined;
+  for (let first = 1; first < k + rest; first++) {
+    const units = Array<Unit>(prev).fill('st');
+    for (let i = 0; i < d; i++) units[first + i * k] = 'inc';
+    const angles = specialAngles(units, next), score = nearest(angles, history[0]) + 0.5 * nearest(angles, history[1]);
+    if (!best || score > best.score + 1e-9) best = { units, angles, score };
+  }
+  return best!;
+}
+
 /** Lines of increases: every round adds a stitch at the same `lines` places, straight out or `lean` stitches further on. */
 function lineUnits(prev: number, next: number, lines: number, angle: number): Unit[] {
   const units = Array<Unit>(prev).fill('st'), d = next - prev;
@@ -80,7 +103,7 @@ export function crownRounds(rate: number, N: number, kind: CrownKind, taper: num
     const prev = counts[k - 1];
     if (count === prev) return { count, units: Array<Unit>(count).fill('st'), flat: flat[k] };
     if (kind === 'round' || count - prev > lines) {
-      const sp = spreadEvenly(prev, count, { stagger: true, history });
+      const sp = growUnits(prev, count, history);
       if (sp.angles.length) history.unshift(sp.angles);
       return { count, units: sp.units, flat: flat[k] };
     }

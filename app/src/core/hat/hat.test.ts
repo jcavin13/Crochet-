@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Gauge } from '../amigurumi';
 import { paramSetById, paramsFile, stitchParam } from '../params';
 import { estimateYarn } from '../yarn';
+import { growUnits } from './crown';
 import { measure } from './measure';
 import {
   crownCounts, easeFor, HAT_STYLES, hatStyle, HatError, HEAD_SIZES, headSize, lengthForHead, onHeads, planHat, REFUSE_PCT, steadyRate, WARN_PCT,
@@ -100,6 +101,31 @@ describe('crown', () => {
     expect(new Set(star.slice(2)).size).toBe(star.length - 2);
     expect(star.join()).not.toBe(round.join());
     expect(at('spiral').join()).not.toBe(star.join());
+  });
+});
+
+describe('brims that stand out', () => {
+  it('grow by whole, nearly even rounds, below the flat rate, each round one repeat', () => {
+    for (const brim of ['bucket', 'sun'] as const) for (const size of HEAD_SIZES) {
+      const p = planHat({ ...base, stitch: 'sc', brim, size: size.id }), rs = p.rounds.filter((r) => r.part === 'brim');
+      const mean = rs.reduce((s, r) => s + r.added!, 0) / rs.length;
+      expect(mean).toBeLessThan(p.flatRate);
+      for (const r of rs) {
+        near(r.added!, mean, 1, `${brim} ${size.id} round ${r.n}`);
+        expect(r.text.match(/\*[^*]+\* x\d+/g)?.length ?? 0, r.text).toBeLessThanOrEqual(1);
+      }
+      expect(rs[0].text).toMatch(/flo/);
+    }
+  });
+  it('increases do not stand over those of the round before', () => {
+    const history: number[][] = [];
+    for (const [a, b] of [[86, 90], [90, 94], [94, 98], [98, 102], [146, 152], [152, 157]]) {
+      const g = growUnits(a, b, history);
+      expect(g.units.filter((u) => u === 'inc')).toHaveLength(b - a);
+      expect(g.units).toHaveLength(a);
+      if (history[0]) for (const x of g.angles) for (const y of history[0]) expect(Math.min(Math.abs(x - y), 1 - Math.abs(x - y)) * b).toBeGreaterThan(2);
+      history.unshift(g.angles);
+    }
   });
 });
 

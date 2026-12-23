@@ -8,7 +8,7 @@
  */
 import { gaugeFromParams, hookLabel, nearestCount, paramsFromGauge, spreadEvenly, type AmiStitch } from '../amigurumi';
 import { paramSetById, stitchParam } from '../params';
-import { crownRounds, steadyRate } from './crown';
+import { crownRounds, growUnits, steadyRate } from './crown';
 import { easeFor, headSize, isSetOn, lengthForHead } from './sizes';
 import { motifText, ringText, unitsText, LIFT, type RoundStyle, type Run } from './text';
 import { HatError, type BrimKind, type HatDesign, type HatPart, type HatPlan, type HatRound, type TextureBand, type TextureKind } from './types';
@@ -198,7 +198,7 @@ function attempt(d: HatDesign, textures: readonly TextureBand[]): { plan: HatPla
     } else {
       const n = nOf(wish, d.stitch), rate = brimRate(flatRate, d.brim), history: number[][] = [];
       for (let k = 1, prev = band; k <= n; k++) {
-        const count = Math.round(band + k * rate), sp = spreadEvenly(prev, count, { stagger: true, history });
+        const count = Math.round(band + k * rate), sp = growUnits(prev, count, history);
         history.unshift(sp.angles);
         brim.push({ count, stitch: d.stitch, text: unitsText(sp.units, style(d.stitch), k === 1 ? 'flo' : undefined), added: count - prev });
         prev = count;

@@ -99,6 +99,9 @@ sits higher: 78 % of the length down to its brim.
 | Bucket | grows at 0.68 of the flat rate: slopes down | not counted |
 | Sun | grows at 0.92 of the flat rate: nearly flat | not counted |
 
+Where a brim round's increases do not come out in even groups, the few stitches left over stand together, so that each
+round reads as one repeat.
+
 On an sc hat one round of dc comes before the rib, because sc posts are too short to work round.
 
 ## 6. Babies
