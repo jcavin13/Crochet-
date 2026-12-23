@@ -18,7 +18,7 @@ import { PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE } from '@/app/newFeatures';
 import { TermsNote } from '@/app/TermsNote';
 import { PALETTES, paletteFrom } from '@/core/blanket/colors';
 import { analyzeFlatness, plainFlatness } from '@/core/flatness';
-import { compilePattern } from '@/core/notation';
+import { compilePattern, copyIn } from '@/core/notation';
 import { paramsFile } from '@/core/params';
 import {
   PIXEL_EXAMPLES,
@@ -70,7 +70,7 @@ import {
 import { GridCanvas } from './GridCanvas';
 import { useSelectTool } from './SelectTool';
 import { useStampTool } from './StampPicker';
-import { asMosaic, changedNote, settle } from './mosaicEdit';
+import { MOSAIC_GUIDE, asMosaic, changedNote, changedOnly, settle } from './mosaicEdit';
 import { useMosaic, type MosaicBrush } from './useMosaic';
 import { ShapeSwitch, TECHNIQUES_BY_SHAPE } from './ShapeSwitch';
 import { samePicture } from './shapeSwitch';
@@ -544,7 +544,7 @@ export function PixelEditor({
       }
       commitGrid(nextGrid, undefined, { note });
       setDoneRows(new Set());
-      toast(note ? `Image mapped onto grid. ${note}` : 'Image mapped onto grid');
+      toast(note ? `Image mapped onto grid. ${changedOnly(note)}` : 'Image mapped onto grid');
     } catch (err) {
       toast((err as Error).message || 'Could not import image', { tone: 'error' });
     }
@@ -628,7 +628,7 @@ export function PixelEditor({
         {/* Palette / Brush selector (E6: editable colours & names) */}
         {state.grid.mode === 'color' && (
           <>
-            <div className="px-palette-row px-palette-row--slide" role="group" aria-label="Yarn colours">
+            <div className={`px-palette-row px-palette-row--${mosaicGrid ? 'pair' : 'slide'}`} role="group" aria-label="Yarn colours">
               {state.grid.palette.map((c) => {
                 const active = (state.tool === 'paint' || state.tool === 'fill' || state.tool === 'stamp') && brushKey === c.key;
                 return (
@@ -870,7 +870,7 @@ export function PixelEditor({
               const { grid: converted, note } = switchTechniqueWithNotice(state.grid, nextTech, params);
               commitGrid(converted, undefined, { note });
               setDoneRows(new Set());
-              if (note) toast(note);
+              if (note) toast(nextTech === 'rect-mosaic' ? changedOnly(note) : note); // the whole note stands over the drawing
             }}
           >
             {TECHNIQUES_BY_SHAPE[state.grid.shape].map((t) => (
@@ -1253,7 +1253,7 @@ export function PixelEditor({
                 : state.grid.mode === 'color' && state.grid.c2c
                   ? 'Row 1 starts in the bottom-left corner.'
                   : mosaicGrid
-                    ? 'every row starts at stitch 1, at the right edge, and is worked with the right side facing.'
+                    ? `every row starts at stitch 1, at the right edge, and is worked with the right side facing. ${copyIn(MOSAIC_GUIDE, patternTerms)}`
                   : 'RS rows run ← from the right edge, WS rows →.'}{' '}
               Tap a row to cross it off as you crochet.
             </span>

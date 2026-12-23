@@ -74,8 +74,15 @@ export function otherColour(grid: RectGrid, key: string): string {
   return grid.palette.find((p) => p.key !== key)?.key ?? key;
 }
 
+/** The note of a change for the message at the foot of the page: how many squares; the whole note stands over the drawing. */
+export const changedOnly = (note: string): string => /Changed \d.*$/.exec(note)?.[0] ?? note;
+
+/** For the row guide, which counts stitches only (US terms). */
+export const MOSAIC_GUIDE =
+  'Work each sc in the back loop, but the first and last of a row in both loops, and each drop-down dc in the front loop of the stitch 2 rows below.';
+
 /** What the page says over the drawing while nothing needs saying. */
 export function mosaicHelp(grid: RectGrid): string {
   const [a, b] = grid.palette.map((p) => p.name || p.key);
-  return `Rows of ${a} and ${b} take turns. The other colour fits between two squares of that colour.`;
+  return `Rows take turns in ${a} and ${b}. A square can take the other colour when the squares above and below it have that colour.`;
 }

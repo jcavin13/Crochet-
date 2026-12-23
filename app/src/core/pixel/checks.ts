@@ -308,8 +308,9 @@ function countIsolatedCells(grid: PixelGrid, bg: string): number {
       [0, 1],
       [0, -1],
     ];
+    const edge = grid.mosaic ? 1 : 0; // every second edge square of a mosaic stands alone, by its rules
     for (let r = 0; r < H; r++) {
-      for (let c = 0; c < W; c++) {
+      for (let c = edge; c < W - edge; c++) {
         const k = cellKey(grid.cells[r][c]);
         if (k === bg) continue;
         let same = 0;

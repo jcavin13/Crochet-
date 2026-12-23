@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { compilePattern } from '@/core/notation';
-import { createRectGrid, isValidMosaic, serializeGrid, strongestPair, writePixelPattern, type PixelGrid, type RectGrid } from '@/core/pixel';
-import { asMosaic, changedNote, otherColour, paintMosaic, settle } from './mosaicEdit';
+import { compilePattern, copyIn } from '@/core/notation';
+import { buildPixelExample, checkPixelGrid, createRectGrid, isValidMosaic, serializeGrid, strongestPair, writePixelPattern, type PixelGrid, type RectGrid } from '@/core/pixel';
+import { MOSAIC_GUIDE, asMosaic, changedNote, changedOnly, otherColour, paintMosaic, settle } from './mosaicEdit';
 import { flipSelection, moveRegion, moveSelection, deleteSelection, nudgeRegion, pasteRegion, type PartRegion } from './parts';
 import { bordersFor, PICTURE_STAMPS, picturesFor, placeBorder, stampAt, stampPart } from './stamps';
 import {
@@ -164,6 +164,18 @@ describe('everything else that changes a mosaic picture', () => {
     const opened = migratePixelState(JSON.parse(JSON.stringify(state(bad)))).grid;
     expect(valid(opened)).toBe(true);
     expect(() => writePixelPattern(opened, { params: W })).not.toThrow();
+  });
+
+  it('keeps its messages short, and counts no edge square as a lone stitch', () => {
+    const { note } = switchTechniqueWithNotice(buildPixelExample('rect-tapestry-mountain-sunset-42')!, 'rect-mosaic', W);
+    expect(note).toMatch(/^Made 27 rows tall/);
+    expect(changedOnly(note!)).toMatch(/^Changed \d+ of 1134 squares so that it can be crocheted, \d+ of them at the edge\.$/);
+    expect(changedOnly('Nothing to count.')).toBe('Nothing to count.');
+    expect(copyIn(MOSAIC_GUIDE, 'UK')).toContain('Work each dc in the back loop');
+    expect(copyIn(MOSAIC_GUIDE, 'UK')).toContain('each drop-down tr in the front loop');
+    expect(checkPixelGrid(blank(), W).metrics.isolatedCells).toBe(0);
+    expect(checkPixelGrid(buildPixelExample('rect-mosaic-linked-diamonds')!, W).metrics.isolatedCells).toBe(0);
+    expect(checkPixelGrid(paintMosaic(blank(), [[3, 4]], 'B', 'none').grid, W).metrics.isolatedCells).toBe(1);
   });
 
   it('picks the two shades of a palette that stand apart most', () => {
