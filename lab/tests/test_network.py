@@ -162,6 +162,28 @@ def test_step_up_into_a_round():
     assert seen == 2
 
 
+def test_the_yarn_climbs_between_stitches_of_unlike_height():
+    """N45 (app: climb.test.ts): between a sc and the roll beside it at most the way from top
+    to top (two rolls in one stitch lean a little), and stitches of equal height keep their mean width."""
+    from crolab import FIXTURES_DIR
+    net = build_network(G.load(FIXTURES_DIR / "extra" / "blocking" / "edging_roll_fans.graph.json"))
+    g = net.graph
+    last = len(g.rounds) - 1
+    climbs = level = 0
+    for q in range(net.m):
+        a, b = sorted((int(net.i[q]), int(net.j[q])))
+        if net.kind[q] != 0 or b >= net.n_nodes or g.nodes[a]["round"] != last or g.nodes[b]["round"] != last or not (g.counts_as_stitch(a) and g.counts_as_stitch(b)):
+            continue
+        w, dh = 0.5 * (net.width[a] + net.width[b]), abs(net.height[a] - net.height[b])
+        if dh > 0:
+            assert w < net.L[q] <= math.hypot(w, dh) + 1e-9
+            climbs += 1
+        else:
+            assert abs(net.L[q] - w) < 1e-9
+            level += 1
+    assert climbs == 24 and level == 12
+
+
 def test_step_into_a_loop_hangs_free():
     """N34: into a chain loop the yarn only pulls, at the length of the way there over the fabric and up; the
     slip stitch that starts the round there takes no share of the loop."""

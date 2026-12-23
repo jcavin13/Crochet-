@@ -2,11 +2,11 @@
  "name": "project_picot_flowers",
  "source": "compiled",
  "class": "flat",
- "A": 0.1202,
- "W": 0.2235,
- "Rg": 13.447,
+ "A": 0.1286,
+ "W": 0.2295,
+ "Rg": 13.1639,
  "n_nodes": 251,
- "energy": 0.1453,
+ "energy": 0.1564,
  "overall": "flat",
  "pieces": [
   {

@@ -149,7 +149,7 @@ Rows with fewer stitches than the row below, as under roll-stitch fans, are laid
 
 ### N43, for the owner to decide (its own commit)
 
-`img/roll-fans-n43.jpg`. A row narrower than the row below is spread over it. Needed stretch (firm from 10 %, not flat from 20 %):
+A row narrower than the row below is spread over it. Needed stretch (firm from 10 %, not flat from 20 %):
 
 | edging | without N43 | with N43 | roll 1.25x | 1.5x | 1.75x | 2x | step at its true length, roll 1x |
 |---|---|---|---|---|---|---|---|
@@ -164,3 +164,35 @@ cluster-scallop, shell-v-insertion, graduated-fans, knot-shell-v, frame-scallop,
 "Step at its true length" is an experiment: a course spring between two stitches of different height rests at the distance between their tops.
 Two existing tests fail with this commit and are left as they are, because what they assert is the decision: `blocked12.test.ts` "rolls blocks
 flat" (32 %) and `blocked10.test.ts` "crosswise insertion … block flat" (needs 5.1 %, the test allows 5.0).
+
+### N43 with N45, for the owner to decide
+
+N45 makes the experiment a rule: at an edge, a course spring between two stitches of different height rests at the distance between their tops
+(`img/roll-fans-n43-n45-yarn.jpg`: now, and with both). Needed stretch:
+
+| edging | neither | N45 only | N43 only | both |
+|---|---|---|---|---|
+| `new/edging-419798-repeats` | firm 14 | flat 7 | no 42 | flat 7 |
+| `new/edging-840745-repeats` | flat 8 | flat 1 | no 32 | flat 3 |
+| `new/edging-854513-repeats` | flat 6 | flat 3 | no 36 | flat 5 |
+| preset `roll-fans` | firm 12 | flat 1 | no 41 | flat 8 |
+| preset `fan-arches` | no (folds) | flat 1 | flat | flat 7 |
+| 2 dc over 4 stitches (two samples) | flat 6, 4 | flat 7, 2 | no 25, can't judge 17 | flat 9, 8 |
+| 3 dc over 6 | flat 4 | flat 2 | no 28 | can't judge 16 |
+| 4 dc over 6 | flat 4 | flat 3 | firm 10 | firm 10 |
+
+The first form of N45 covered every round and turned the presets `mandala/fives` and `fives-checked` into "will not block flat" and about
+a dozen flat round pieces into firm: petal rounds inside a doily grew while the round laid level on them did not. It now covers only
+stitches nothing later is worked into. Verdicts it still changes in the samples: `mandala/petal-wheel` firm 12 to flat 7;
+`new/mandala-7-743070` flat to no (its last round has 336 stitches in 112 one-chain spaces and had 65 crossings, now 290);
+`new/mandala-6-928018` flat to no (the petals of round 4 already crossed in the layout, 39 crossings, now 55: close to the line either way).
+In the library (the 99 presets and corpus pieces either rule moves), both rules or N45 alone: `petal-wheel` and `triple-whorl` firm to flat,
+`roll-fans` firm to flat, `fan-arches` no to flat; `vintage-riego-vine-leaf-3` from "can't judge" to no, a small leaf tangled before and after (156 and 104
+crossings). With N43 the narrow rows of `v-shell`, `arch-insertion`, `clover-rings`, `picot-arch-lace`, `shell-v-insertion` and
+the generated `744953-repeats-fan`, `640154-` and `6931-repeats-graduated` need 4 to 8 points more stretch and stay flat.
+Runs kept: `results/{1,2,3,control}-n45.jsonl` and `-n43-n45.jsonl`.
+`blocked12.test.ts` passes again with both; `blocked10.test.ts` "crosswise insertion … block flat" still needs 5.1 % where it allows 5.0, from N43.
+Two tests about `vintage-riego-vine-leaf-3` ("can't judge": `simview.test.tsx` A2, `blockwords.test.tsx` B4) fail with N45. All three are left as they are.
+The other views, same 99 pieces: "On a table" keeps its class on every piece. The free view changes class on 14, both ways, most of them near a
+limit; the four insertions and arches with a narrow middle row (`arch-insertion`, `picot-arch-lace`, `shell-v-insertion`,
+`fan-arches`) go from flat to a gentle cup, since the tight row now draws the strip in.

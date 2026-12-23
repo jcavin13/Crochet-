@@ -676,6 +676,21 @@ their widths although the yarn climbs between them (compare N31, N34); at rest a
 they read 4, 0 and 3 % at today's width. Neither is changed here. Shell edgings with as many stitches as they skip, and the
 library's, still read flat; `sc, 3 dc` over 6 stitches goes from flat to 28 %, and the preset `roll-fans` from 12 to 41 %.
 
+**N45 — the yarn climbs from a short stitch to a tall one.** (2026-12-22, `climb`; physics.md section 3.) The course spring
+between two neighbours was the mean of their widths whatever their heights: 6.5 mm between a sc 6.5 mm tall and the roll stitch
+beside it, whose top stands well above. Sideways they were then held closer than their tops can be. The length is now the way from
+top to top. It is geometry: two lengths the parameter set already has, no number of its own and no stiffness; between
+stitches of equal height nothing changes. A shell's outer stitches lean, so its edge meets a short neighbour almost level
+and hardly gains; leaving that out lengthened `corded-shell` and `frame-scallop` by yarn that is not there. The rule and N31 / N34 never meet: those are for a step between
+rounds or out of a slip stitch, chain or picot, this for two stitches in one round. The way over the fabric to a loop (N34)
+still counts widths and heights along the stitches, as it follows the yarn's shortest way, not the tops. The free 3D view and "on a table"
+use the same springs.
+Only at an edge: applied to every round (tried first), the petal rounds inside a doily became up to 16 % longer while the round
+worked on them, laid level over their mean height, did not, and the petals folded: the presets `mandala/fives` and `fives-checked` read "will not
+block flat". `version: 1` networks are unchanged.
+With N43 the roll-fan edgings read flat (7, 3, 5 % and the preset `roll-fans` 8 %); without N43 7, 1, 3 and 1 %. The numbers in
+N43's note marked (b) are from the first experiment. `sc, 3 dc` over 6 stitches: 16 %, "can't judge". Both wait for the owner's decision; no swatch stands behind either.
+
 **N44 — a crosswise edging's end shell stands beside the band.** (2026-12-22; N43 is kept apart, see there.) `ch 3, 7 dc
 in next st, dc in next 2 sts`, then `ch 3, dc in next 2 sts, leave rem sts unworked`: the shell was laid as seven more
 stitches of the row, flat along it, and since one of its stitches is worked into, the next rows were centred on the

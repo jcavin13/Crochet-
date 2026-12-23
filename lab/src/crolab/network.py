@@ -777,6 +777,51 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         # the course step from node i - 1 to i, its step up (N31) included
         return Lc(i - 1, i) if metric and _seam(g, ref, i - 1, i) else max(Lc(i - 1, i), step_up(i - 1, i))
 
+    # N45 (TypeScript the same): two stitches of unlike height side by side: the yarn goes along the tops by their
+    # mean width and climbs from the one to the other, so the course spring between them is as long as the way from top
+    # to top. How high a top stands over its foot: the stitch's height, but a shell worked into one stitch leans,
+    # its tops on a circle round the foot (radius the height, or as wide as the shell needs over a half turn)
+    reach = [float(x) for x in h]
+    is_st = [g.counts_as_stitch(i) for i in range(n)]
+
+    # ... and only at an edge: what is worked into a stitch lies level over it and its neighbours (the layouts stand a row
+    # on the mean height of the one below), so there the yarn goes along level; a joining slip stitch holds nothing
+    under = np.zeros(n, bool)
+    for i in range(n):
+        if g.nodes[i]["type"] != "slst":
+            for a in anchors[i]:
+                if a < n and prounds[a] != prounds[i]:
+                    under[a] = True
+
+    def foot_of(i: int) -> int:
+        return anchors[i][0] if is_st[i] and len(anchors[i]) == 1 and anchors[i][0] < n else -1
+    for i in range(n):
+        a = foot_of(i)
+        if a < 0 or chsp_chain[a] or (i > 0 and foot_of(i - 1) == a and prounds[i - 1] == prounds[i]):
+            continue
+        end, wide = i, float(w[i])
+        while end + 1 < n and foot_of(end + 1) == a and prounds[end + 1] == prounds[i]:
+            end += 1
+            wide += float(w[end])
+        if end == i:
+            continue
+        s = 0.0
+        for q in range(i, end + 1):
+            R = max(float(h[q]), wide / math.pi)
+            if R > 0:
+                reach[q] = R * math.cos((s + 0.5 * float(w[q]) - 0.5 * wide) / R)
+            s += float(w[q])
+
+    def climb(p: int, q: int) -> float:
+        # the climb from the top of stitch p to the top of stitch q, two stitches of one round or row
+        # (0: alike, or not two stitches)
+        if not metric or not is_st[p] or not is_st[q] or prounds[p] != prounds[q] or under[p] or under[q] or p in standing or q in standing:
+            return 0.0
+        a, b = foot_of(p), foot_of(q)
+        # the feet stand at unlike heights where the two stitches below them do (a short stitch over a tall one levels the edge)
+        foot = float(h[a]) - float(h[b]) if a >= 0 and b >= 0 and is_st[a] and is_st[b] and prounds[a] == prounds[b] else 0.0
+        return min(abs(float(h[p]) - float(h[q])), abs(reach[p] - reach[q] + foot))
+
     gen: list[tuple[int, int, float, float, int]] = []
     kc, kw, ks, kb = cfg["k_course"], cfg["k_wale"], cfg["k_shear"], cfg["k_bend"]
     for i in range(1, n):
@@ -788,6 +833,9 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             L = ref.cell(i, i - 1, h[i])
         elif metric:
             L = max(L, step_up(i - 1, i))
+        up = climb(i - 1, i)
+        if up > 0:
+            L = math.hypot(L, up)
         gen.append((i - 1, i, L, kc * min(s_course[i - 1], s_course[i]), COURSE))
     for i in range(n):
         for p in anchors[i]:
@@ -860,6 +908,9 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             up = step_up(i - 2, i)
             if up:
                 L = max(up, Lc(i - 2, i - 1) + Lc(i - 1, i))
+        rise = climb(i - 2, i) if is_st[i - 1] and prounds[i - 1] == prounds[i] else 0.0   # N45
+        if rise > 0:
+            L = math.hypot(L, rise)
         gen.append((i - 2, i, L, kb, BEND_COURSE))
     for i in range(n):
         if not anchors[i]:

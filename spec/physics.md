@@ -95,6 +95,20 @@ stitch worked right after it into the same loop (`sl st in next ch-5 sp, ch 1, s
 the loop: it attaches where that stitch does. (A starting chain that counts as a stitch stands on its slip
 stitch, which keeps its share.)
 
+**Two stitches of unlike height side by side.** (2026-12-22, SPEC_NOTES N45.) The table's course length, the mean of the two
+widths, is the way along the tops when both are equally high. Between stitches of unlike height the yarn also climbs, and
+the spring is as long as the straight way from top to top: L = √(L₀² + c²), L₀ the length it had, c the climb.
+
+* It covers the course spring between two stitch-counting nodes next to each other in one round or row, and the course bend over three
+  such in a row, by the climb between its two ends, where nothing but a joining slip stitch is worked into either end from another
+  round: an edge. Under a further round the tops are level as far as the model goes: that round is laid on their mean height. Not chains, picots or slip stitches (loops hang free), not a step
+  between rounds (N31, N34 above; no yarn is lengthened twice), not a stitch on a spine. Where a reference
+  layout gives the course springs their length afterwards (border and polygon rounds, a ring's cover), that stands: it holds the height steps already.
+* c = min(|h_i − h_j|, |t_i − t_j|), t how high the top stands: the stitch's height; for a stitch of a shell (two or more
+  worked one after the other into one stitch) R·cos(s/R), s its place along the shell from the middle and R = max(h, W/π), W the
+  shell's width, because a shell's outer stitches lean down to their neighbours; and, where both are worked into stitches of
+  one round, plus the height of the stitch below (a short stitch over a tall one stands level with a tall one over a short one).
+
 **Stitches worked into a loop's chains one by one.** (2026-12-22, SPEC_NOTES N33.) A stitch worked *into a
 chain space* gets no shear spring on that leg, and a chain-space chain is no shear neighbour: the loop is
 slack yarn its stitches slide on (N4). A chain that a counting stitch is worked into itself (`{node: c}`, as in
