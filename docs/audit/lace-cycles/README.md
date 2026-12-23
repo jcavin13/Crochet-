@@ -167,3 +167,75 @@ Read as the pattern's own and left:
 
 Open: `beeton-doyley-rosette-8` (crossings 7.1 -> 7.0; its loops are 30 % too long and fall to one side), and one small crossing at the picot tip of each arm of
 `snowflake/tiny` and `new/snowflake-6-488934`, not looked into.
+
+## N43 and N45: narrow rows and the climb between stitches, in rows only
+
+Adopted 2026-12-23 for patterns worked in rows: see "Rows only" below. The next two parts are the experiments that led there.
+
+### N43 alone
+
+A row narrower than the row below is spread over it. Needed stretch (firm from 10 %, not flat from 20 %):
+
+| edging | without N43 | with N43 | roll 1.25x | 1.5x | 1.75x | 2x | step at its true length, roll 1x |
+|---|---|---|---|---|---|---|---|
+| `new/edging-419798-repeats` | firm 14 | no 42 | no 28 | firm 19 | firm 17 | firm 12 | flat 4 |
+| `new/edging-840745-repeats` | flat 8 | no 32 | no 20 | can't judge 13 | flat 9 | flat 7 | flat 0 |
+| `new/edging-854513-repeats` | flat 6 | no 36 | can't judge 17 | flat 6 | flat 7 | flat 6 | flat 3 |
+| preset `roll-fans` | firm 12 | no 41 | no 23 | flat 9 | firm 11 | flat 8 | flat 7 |
+
+The same rows with dc in place of the rolls, without and with N43: 2 dc over 4 stitches 6 to 25 (no) and 4 to 17 (can't judge); 3 and 4 dc over 4 unchanged,
+flat; over 6, 3 dc 3 to 28 (no), 4 dc 4 to 10 (firm), 5 dc 7 and 7 (flat). Library shell edgings (scallop, corded-shell, v-shell,
+cluster-scallop, shell-v-insertion, graduated-fans, knot-shell-v, frame-scallop, crosswise-fan): all flat with and without; `fan-arches` goes from no to flat.
+"Step at its true length" is an experiment: a course spring between two stitches of different height rests at the distance between their tops.
+Two existing tests fail with this commit and are left as they are, because what they assert is the decision: `blocked12.test.ts` "rolls blocks
+flat" (32 %) and `blocked10.test.ts` "crosswise insertion … block flat" (needs 5.1 %, the test allows 5.0).
+
+### N43 with N45, everywhere
+
+N45 makes the experiment a rule: at an edge, a course spring between two stitches of different height rests at the distance between their tops
+(`img/roll-fans-n43-n45-yarn.jpg`: now, and with both). Needed stretch:
+
+| edging | neither | N45 only | N43 only | both |
+|---|---|---|---|---|
+| `new/edging-419798-repeats` | firm 14 | flat 7 | no 42 | flat 7 |
+| `new/edging-840745-repeats` | flat 8 | flat 1 | no 32 | flat 3 |
+| `new/edging-854513-repeats` | flat 6 | flat 3 | no 36 | flat 5 |
+| preset `roll-fans` | firm 12 | flat 1 | no 41 | flat 8 |
+| preset `fan-arches` | no (folds) | flat 1 | flat | flat 7 |
+| 2 dc over 4 stitches (two samples) | flat 6, 4 | flat 7, 2 | no 25, can't judge 17 | flat 9, 8 |
+| 3 dc over 6 | flat 4 | flat 2 | no 28 | can't judge 16 |
+| 4 dc over 6 | flat 4 | flat 3 | firm 10 | firm 10 |
+
+The first form of N45 covered every round and turned the presets `mandala/fives` and `fives-checked` into "will not block flat" and about
+a dozen flat round pieces into firm: petal rounds inside a doily grew while the round laid level on them did not. It now covers only
+stitches nothing later is worked into. Verdicts it still changes in the samples: `mandala/petal-wheel` firm 12 to flat 7;
+`new/mandala-7-743070` flat to no (its last round has 336 stitches in 112 one-chain spaces and had 65 crossings, now 290);
+`new/mandala-6-928018` flat to no (the petals of round 4 already crossed in the layout, 39 crossings, now 55: close to the line either way).
+In the library (the 99 presets and corpus pieces either rule moves), both rules or N45 alone: `petal-wheel` and `triple-whorl` firm to flat,
+`roll-fans` firm to flat, `fan-arches` no to flat; `vintage-riego-vine-leaf-3` from "can't judge" to no, a small leaf tangled before and after (156 and 104
+crossings). With N43 the narrow rows of `v-shell`, `arch-insertion`, `clover-rings`, `picot-arch-lace`, `shell-v-insertion` and
+the generated `744953-repeats-fan`, `640154-` and `6931-repeats-graduated` need 4 to 8 points more stretch and stay flat.
+Runs kept: `results/{1,2,3,control}-n45.jsonl` and `-n43-n45.jsonl`.
+`blocked12.test.ts` passes again with both; `blocked10.test.ts` "crosswise insertion … block flat" still needs 5.1 % where it allows 5.0, from N43.
+Two tests about `vintage-riego-vine-leaf-3` ("can't judge": `simview.test.tsx` A2, `blockwords.test.tsx` B4) fail with N45. All three are left as they are.
+The other views, same 99 pieces: "On a table" keeps its class on every piece. The free view changes class on 14, both ways, most of them near a
+limit; the four insertions and arches with a narrow middle row (`arch-insertion`, `picot-arch-lace`, `shell-v-insertion`,
+`fan-arches`) go from flat to a gentle cup, since the tight row now draws the strip in.
+
+### Rows only (the version adopted)
+
+Both rules act where the graph has no round and the pattern is no project (`inRows`; `spec/physics.md` section 3). Runs `results/{1,2,3,control}-rolls-rows.jsonl`
+against `1-cycle3-round`, `2-cycle3-round`, `3-round`, `control-cycle3-round`. Networks and layouts of all 582 round pieces, 33 projects and 30 pieces with rows and
+rounds (the samples, `polygons`, `data/`, `spec/fixtures`) are bit for bit as before; 50 of 147 pieces in rows move, and are as in the runs
+with both rules everywhere, so the picture still holds. The two mandalas and the vine leaf keep their old verdicts.
+
+Changed verdicts: `new/edging-419798-repeats` firm 14 to flat 7 %, presets `roll-fans` firm 12 to flat 8 and `fan-arches` no (folds) to flat 7. None got a worse word.
+Worse: `new/edging-472934-repeats` crossings per 100 13 -> 43, `new/edging-121901-repeats` 27 -> 37 (rings along the edge), `new/edging-510098-frame` 152 -> 189 (a wreck
+before and after). Seven narrow-row presets need more stretch and stay flat: `arch-insertion` 1 -> 6 %, `clover-rings` 2 -> 7, `picot-arch-lace` 1 -> 5,
+`shell-v-insertion` 1 -> 5, `v-shell` 5 -> 9, `crosswise-insertion` 1 -> 4, `frame-fan-arches` 6 -> 9.
+Free view, of the 23 pieces in `data/` that move: `arch-insertion`, `picot-arch-lace`, `shell-v-insertion` and `fan-arches` flat to cup, `vintage-beeton-clover-border`
+flat to ruffle, `crosswise-frame-2` cup to flat. On a table: no class changes.
+
+OPEN: `blocked10.test.ts` "crosswise insertion, side fans and clover rings block flat" still fails. Its allowance was raised to 5.5 % as approved, for `crosswise-insertion`
+(5.1 %), but the same test holds `clover-rings` to it, which needs 7.5 % there: its V-stitch row is 80 mm wide by its own stitches over a row of
+96 mm. The earlier run stopped at the first of the two and did not show it. The tests about the vine leaf pass unchanged.

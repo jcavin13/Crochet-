@@ -95,6 +95,25 @@ stitch worked right after it into the same loop (`sl st in next ch-5 sp, ch 1, s
 the loop: it attaches where that stitch does. (A starting chain that counts as a stitch stands on its slip
 stitch, which keeps its share.)
 
+**Two stitches of unlike height side by side.** (2026-12-22, SPEC_NOTES N45.) The table's course length, the mean of the two
+widths, is the way along the tops when both are equally high. Between stitches of unlike height the yarn also climbs, and
+the spring is as long as the straight way from top to top: L = √(L₀² + c²), L₀ the length it had, c the climb.
+
+* It acts in a pattern worked in rows only: no round (`kind: round`) in the graph, and the pattern not a project of several pieces.
+  So strips and edgings have it, frames worked in rows too (mitred or crosswise). A pattern with any round keeps the table's length in all of it: round
+  pieces, a flat piece with a border worked round it, corner-to-corner with a border, a part worked in rows inside a round piece. So do the pieces of a
+  project, in rows or not: a piece is built without its joins or the project's border, so it cannot tell an edge from a seam.
+  (The geometry is as true in rounds; the round layout does not yet make room for it, see N45.)
+* It covers the course spring between two stitch-counting nodes next to each other in one round or row, and the course bend over three
+  such in a row, by the climb between its two ends, where nothing but a joining slip stitch is worked into either end from another
+  round: an edge. Under a further round the tops are level as far as the model goes: that round is laid on their mean height. Not chains, picots or slip stitches (loops hang free), not a step
+  between rounds (N31, N34 above; no yarn is lengthened twice), not a stitch on a spine. Where a reference
+  layout gives the course springs their length afterwards (border and polygon rounds, a ring's cover), that stands: it holds the height steps already.
+* c = min(|h_i − h_j|, |t_i − t_j|), t how high the top stands: the stitch's height; for a stitch of a shell (two or more
+  worked one after the other into one stitch) R·cos(s/R), s its place along the shell from the middle and R = max(h, W/π), W the
+  shell's width, because a shell's outer stitches lean down to their neighbours; and, where both are worked into stitches of
+  one round, plus the height of the stitch below (a short stitch over a tall one stands level with a tall one over a short one).
+
 **Stitches worked into a loop's chains one by one.** (2026-12-22, SPEC_NOTES N33.) A stitch worked *into a
 chain space* gets no shear spring on that leg, and a chain-space chain is no shear neighbour: the loop is
 slack yarn its stitches slide on (N4). A chain that a counting stitch is worked into itself (`{node: c}`, as in
@@ -366,6 +385,9 @@ square and the hexagon motif (a turning chain across the first segment, from E5)
   that circle (packed to `pack_min` at most).
 * **Chains over skipped stitches** (SPEC_NOTES N42, 2026-12-22): in a row after the first, chains between two
   stitches that are worked into stitches take at most the room of the stitches they skip, however wide the row's own stitches are.
+* **A row narrower than the row it is worked into** (SPEC_NOTES N43, 2026-12-22; only in a pattern worked in rows, as N45 in section 3): when its stitches' own widths cover
+  the stitches it is worked into, first to last, by less than 1 / (1 + tol), it is spread over them evenly; its course
+  rest lengths stay its stitch widths, so the tightness is in the course and not in leaning stitches.
 * **A crosswise edging's end shell** (SPEC_NOTES N44, 2026-12-22): a shell of at least `EDGE_FAN` stitches in the
   band's end stitch, of which nothing later works more than the stitch nearest the band, is laid as a free fan
   beside the band, and the row is aligned on its other stitches.

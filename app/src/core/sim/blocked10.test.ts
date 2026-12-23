@@ -49,7 +49,9 @@ describe('edging presets in the blocked view (round 10)', () => {
       const n = edging(id);
       const b = blockFlat(n);
       expect(b.verdict, id).toBe('blocks flat');
-      expect(b.needed, id).toBeLessThan(0.05);
+      // 5.5 % (5.0 until 2026-12-23; approved by the owner): N43 spreads a narrow row over the row below, so its own tightness
+      // now shows; the crosswise insertion needs 5.1 %, where its end stitches leaned out unseen before
+      expect(b.needed, id).toBeLessThan(0.055);
     }
   }, 120000);
 });

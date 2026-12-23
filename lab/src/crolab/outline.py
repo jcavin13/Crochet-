@@ -1129,6 +1129,18 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
             by_key: dict = {}
             for i, key, x in pairs:
                 by_key.setdefault(key, (x, []))[1].append(s[i])
+            if opts.get("narrow") and not via_space and len(by_key) > 1:
+                # (N43) a row narrower than what it is worked into is spread over it: its stitches stay as tall as
+                # they are and its course is drawn tight. Laid at its own width its outer stitches leaned out to
+                # several times their height, with nothing to say they were stretched
+                below = list(by_key.values())
+                own_w = abs(float(np.mean(below[-1][1])) - float(np.mean(below[0][1])))
+                under_w = abs(below[-1][0] - below[0][0])
+                if own_w > 0 and under_w > own_w * (1 + tol):
+                    grow = under_w / own_w
+                    for i in ids:
+                        s[i] *= grow
+                    by_key = {q: (x, [v * grow for v in ss]) for q, (x, ss) in by_key.items()}
             x0 = float(np.mean([x - f * float(np.mean(ss)) for x, ss in by_key.values()]))
             hb = hbar(r)
             if via_space:

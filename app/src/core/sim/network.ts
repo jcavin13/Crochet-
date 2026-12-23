@@ -15,7 +15,7 @@ import { roundLayers } from './layers';
 import { borderLists, turnParity } from '../graph/targets';
 import { simConfig as defaultConfig, type ParamSet, type SimConfig } from '../params';
 import { hyp, sq } from './lbfgs';
-import { dsin, npMean } from './detmath';
+import { dcos, dsin, npMean } from './detmath';
 import { armBases, findLeaves, findPointedLoops, findSpines, onArm, spineTrees, type PointedLoop, type Spine } from './spine';
 import { buildOutline, type Outline } from './outline';
 import { c2cPlan, c2cTilesSim, type C2CNet } from './c2c';
@@ -471,14 +471,16 @@ export const FAN_SECTOR_MIN = 5;
  * snowflake body pull, random v1 and the presets) passes it so old designs stay byte-identical.
  * Omitted, the current rules.
  */
-export interface NetworkOptions { version?: 1 }
+export interface NetworkOptions { version?: 1; /** a piece of a project */ piece?: boolean }
 
 export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: SimConfig = defaultConfig, opts: NetworkOptions = {}): Network {
   const g: Graph = 'graph' in input ? input.graph : input;
   const cfg = config;
   const v1 = opts.version === 1;
   // a project (several pieces, real joins): the pieces' own networks + join, seam and border springs
-  if (g.pieces && g.pieces.length) return buildProjectNetwork(g, params, cfg, buildNetwork);
+  if (g.pieces && g.pieces.length) return buildProjectNetwork(g, params, cfg, (pg, pp, pc) => buildNetwork(pg, pp, pc, { piece: true }));
+  // N43 and N45 act in a pattern worked in rows only: no round in it, and not a piece of a project, whose joins and border are not seen here
+  const inRows = !v1 && !opts.piece && !g.rounds.some((r) => r.kind === 'round');
   const n = g.nodes.length;
   const types = g.nodes.map((nd) => nd.type as string);
   const eff = g.nodes.map(effectiveType);
@@ -716,6 +718,33 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     }
   };
 
+  // N45: two stitches of unlike height side by side: the yarn goes along the tops by their mean width and climbs from
+  // the one to the other, so the course spring between them is as long as the way from top to top. How high a top
+  // stands over its foot: the stitch's height, but a shell worked into one stitch leans, its tops on a circle round
+  // the foot (radius the height, or as wide as the shell needs over a half turn)
+  const reach = Float64Array.from(h);
+  // ... and only at an edge: what is worked into a stitch lies level over it and its neighbours (the layouts stand a row on
+  // the mean height of the one below), so there the yarn goes along level; a joining slip stitch holds nothing
+  const under = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (g.nodes[i].type !== 'slst') for (const a of anchors[i]) if (a < n && prounds[a] !== prounds[i]) under[a] = 1;
+  const footOf = (i: number) => (counting[i] && anchors[i].length === 1 && anchors[i][0] < n ? anchors[i][0] : -1);
+  for (let i = 0; i < n; i++) {
+    const a = footOf(i);
+    if (a < 0 || chspChain[a] || (i > 0 && footOf(i - 1) === a && prounds[i - 1] === prounds[i])) continue;
+    let e = i, W = w[i];
+    while (e + 1 < n && footOf(e + 1) === a && prounds[e + 1] === prounds[i]) W += w[++e];
+    if (e === i) continue;
+    for (let q = i, s = 0; q <= e; s += w[q++]) { const R = Math.max(h[q], W / Math.PI); if (R > 0) reach[q] = R * dcos((s + 0.5 * w[q] - 0.5 * W) / R); }
+  }
+  /** the climb from the top of stitch p to the top of stitch q, two stitches of one round or row (0: alike, or not two stitches) */
+  const climb = (p: number, q: number): number => {
+    if (!inRows || !counting[p] || !counting[q] || prounds[p] !== prounds[q] || under[p] || under[q] || standing.has(p) || standing.has(q)) return 0;
+    const a = footOf(p), b = footOf(q), dh = Math.abs(h[p] - h[q]);
+    // the feet stand at unlike heights where the two stitches below them do (a short stitch over a tall one levels the edge)
+    const foot = a >= 0 && b >= 0 && counting[a] && counting[b] && prounds[a] === prounds[b] ? h[a] - h[b] : 0;
+    return Math.min(dh, Math.abs(reach[p] - reach[q] + foot));
+  };
+
   const gi: number[] = [], gj: number[] = [], gL: number[] = [], gk: number[] = [], gt: number[] = [];
   const push = (a: number, b: number, L: number, k: number, t: number) => { gi.push(a); gj.push(b); gL.push(L); gk.push(k); gt.push(t); };
   const kc = cfg.k_course, kw = cfg.k_wale, ks = cfg.k_shear, kb = cfg.k_bend;
@@ -725,6 +754,8 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     if (G[i - 1] === G[i] && cg.closed.get(G[i]) && !ref.lace.has(G[i])) L = Math.max(circleChord(L, cg.rhoG.get(G[i])), stepUp(i - 1, i));
     else if (seam(i - 1, i)) L = ref.cell(i, i - 1, h[i]);
     else L = Math.max(L, stepUp(i - 1, i));
+    const up = climb(i - 1, i);
+    if (up > 0) L = hyp(L, up);
     push(i - 1, i, L, kc * Math.min(sCourse[i - 1], sCourse[i]), COURSE);
   }
   for (let i = 0; i < n; i++) {
@@ -780,6 +811,8 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     let L = cont ? circleChord(arc, cg.rhoG.get(k1)) : arc;
     if (!cont && seam(i - 2, i)) L = ref.cell(i, i - 2, h[i]);
     else { const up = stepUp(i - 2, i); if (up) L = Math.max(up, Lc(i - 2, i - 1) + Lc(i - 1, i)); }
+    const rise = counting[i - 1] && prounds[i - 1] === prounds[i] ? climb(i - 2, i) : 0;   // N45
+    if (rise > 0) L = hyp(L, rise);
     push(i - 2, i, L, kb, BEND_COURSE);
   }
   for (let i = 0; i < n; i++) {
@@ -797,7 +830,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   // layout (outline.ts): wale, shear and wale-bend rest lengths are layout distances; course
   // springs keep the stitch widths, bent by the chord/arc ratio of the reference curve; the
   // foundation span takes the first row's length
-  const outline = buildOutline(g, wEff, w, h, cfg.flatness?.chain_nominal ?? 0.85, cfg.flatness?.tol ?? 0.1, v1 ? {} : { evenSides: true, wedges: true, roundFans: true, spread: true, c2c });
+  const outline = buildOutline(g, wEff, w, h, cfg.flatness?.chain_nominal ?? 0.85, cfg.flatness?.tol ?? 0.1, v1 ? {} : { evenSides: true, wedges: true, roundFans: true, spread: true, narrow: inRows, c2c });
   if (outline) applyOutline(outline, g.nodes.map((nd) => nd.round), counting, chspChain, Lc, gi, gj, gL, gt);
   // E2o (round 12, not for version 1): an oval round a foundation chain takes its wale, shear and
   // wale-bend rest lengths from its stadium (stadium.ts), its foundation chain the straight sides'

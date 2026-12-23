@@ -364,6 +364,15 @@ def test_a_row_of_puffs_and_chains_is_as_long_as_the_row_below():
     assert max(b / a for a, b in zip(span, span[1:])) < 1.05
 
 
+def test_a_row_narrower_than_the_row_below_is_spread_over_it():
+    """N43 (app: edgePins.test.ts)."""
+    net = _ref_net("edging_roll_fans")
+    o, nodes = net.outline, net.graph.nodes
+    row = [i for i, nd in enumerate(nodes) if nd["round"] == len(net.graph.rounds) - 1 and nd["type"] != "ch" and o.has[i]]
+    assert len(row) == 37
+    assert max(abs(o.qx[i] - o.qx[nodes[i]["into"][0]["node"]]) for i in row) < float(net.width[row[1]])
+
+
 def test_a_crosswise_band_goes_straight_up_beside_its_end_shells():
     """N44 (app: edgePins.test.ts)."""
     net = _ref_net("edging_crosswise_end_shell")
