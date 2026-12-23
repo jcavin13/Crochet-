@@ -1,0 +1,90 @@
+/**
+ * The crown: a flat circle worked out from the middle, then a short taper into the sides. Its rate of
+ * increase is the stitch's own, 2π · height / width (as `hat()` in amigurumi/gauge.ts). Pure; no DOM.
+ */
+import { spreadEvenly, type Unit } from '../amigurumi';
+import type { CrownKind } from './types';
+
+/** Up to this far off the flat rate the crown keeps one number of increases a round (a circle lies flat within 10 %, spec/flatness.md). */
+const EVEN_RATE = 0.05;
+/** Lines of increases need one number throughout: up to this much under the rate, or EVEN_RATE over it. */
+const LINE_RATE = 0.095;
+
+export interface CrownRound { count: number; units: Unit[]; flat: boolean }
+
+/** The number of increases a crown keeps in every round, or null: it follows the rate and changes. */
+export function steadyRate(rate: number, kind: CrownKind): number | null {
+  const n = Math.max(3, Math.round(rate));
+  if (Math.abs(n / rate - 1) <= EVEN_RATE) return n;
+  if (kind === 'round') return null;
+  const under = Math.max(3, Math.floor(rate));
+  return 1 - under / rate <= LINE_RATE ? under : n;
+}
+
+/**
+ * Stitch counts of the crown up to `N`. Flat until the last `taper` share of the stitches, which goes in
+ * with a round without increases after every round of them.
+ */
+export function crownCounts(rate: number, N: number, kind: CrownKind, taper: number): { counts: number[]; flat: boolean[] } {
+  const steady = steadyRate(rate, kind);
+  const first = Math.max(3, Math.round(rate));
+  // (a round can at most double the one before: 5 then 10, though the rate says 11)
+  const at = (k: number) => (steady ? steady * k : k === 2 ? Math.min(2 * first, Math.round(2 * rate)) : Math.max(first, Math.round(rate * k)));
+  const counts: number[] = [], flat: boolean[] = [];
+  const add = (n: number, f: boolean) => { counts.push(n); flat.push(f); };
+  let k = 1;
+  // a round that may go straight to N and still lie flat does: two stitches left over are no round of their own
+  const flatTo = (n: number) => taper === 0 && n / (rate * k) <= 1 + EVEN_RATE;
+  for (; at(k) <= N * (1 - taper) || k === 1; k++) {
+    if (k > 1 && flatTo(N)) { add(N, true); break; }
+    add(Math.min(N, at(k)), true);
+  }
+  const step = steady ?? Math.round(rate);
+  let left = N - counts[counts.length - 1];
+  if (!left) return { counts, flat };
+  // without a taper one more round goes straight to N; with one, rounds of increases take turns with plain ones
+  const rounds = Math.max(1, Math.round(left / step + (kind === 'round' ? 0.2 : 0)));
+  for (let r = 0; r < rounds; r++) {
+    const prev = counts[counts.length - 1];
+    const more = kind === 'round' ? Math.round(left / (rounds - r)) : r === rounds - 1 ? left : step;
+    if (r || (taper > 0 && k > 3)) add(prev, false);
+    const n = Math.min(2 * prev, prev + more);
+    // a few stitches left over for the last round of a flat top: it turns the edge down a little sooner
+    add(n, taper === 0 && Math.abs(n / (rate * (counts.length + 1)) - 1) <= 0.09);
+    left -= more;
+  }
+  return { counts, flat };
+}
+
+/** Lines of increases: every round adds a stitch at the same `lines` places, straight out or `lean` stitches further on. */
+function lineUnits(prev: number, next: number, lines: number, angle: number): Unit[] {
+  const units = Array<Unit>(prev).fill('st'), d = next - prev;
+  for (let s = 0; s < d; s++) {
+    // fewer increases than lines (the last round): on lines spread round
+    const line = d === lines ? s : Math.floor(((s + 0.5) * lines) / d);
+    const a = (((angle + line / lines) % 1) + 1) % 1;
+    let j = Math.min(prev - 1, Math.floor(a * prev + 1e-9));
+    while (units[j] === 'inc') j = (j + 1) % prev;
+    units[j] = 'inc';
+  }
+  return units;
+}
+
+/** Stitch by stitch: what each round of the crown does to the round before (the first round is the ring). */
+export function crownRounds(rate: number, N: number, kind: CrownKind, taper: number): CrownRound[] {
+  const { counts, flat } = crownCounts(rate, N, kind, taper);
+  const lines = counts[0], history: number[][] = [];
+  let angle = 0.5 / lines;
+  return counts.map((count, k) => {
+    if (!k) return { count, units: [], flat: flat[0] };
+    const prev = counts[k - 1];
+    if (count === prev) return { count, units: Array<Unit>(count).fill('st'), flat: flat[k] };
+    if (kind === 'round' || count - prev > lines) {
+      const sp = spreadEvenly(prev, count, { stagger: true, history });
+      if (sp.angles.length) history.unshift(sp.angles);
+      return { count, units: sp.units, flat: flat[k] };
+    }
+    if (kind === 'spiral' && k > 1) angle += 1 / count;
+    return { count, units: lineUnits(prev, count, lines, angle), flat: flat[k] };
+  });
+}
