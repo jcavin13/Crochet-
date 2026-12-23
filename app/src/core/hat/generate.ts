@@ -56,7 +56,7 @@ function shape(r: Rand, style: Style): Pick<HatDesign, 'stitch' | 'crown' | 'bri
   const stitch = weighted<HatStitch>(r, style === 'bucket' || style === 'sun' ? [['sc', 5], ['hdc', 1]] : style === 'slouchy' ? [['dc', 3], ['hdc', 3]] : style === 'winter' ? [['hdc', 4], ['sc', 1]] : [['hdc', 4], ['sc', 2], ['dc', 2]]);
   const crown = weighted<CrownKind>(r, style === 'bucket' || style === 'sun' ? [['round', 1]] : [['round', 3], ['star', 2], ['spiral', 2]]);
   const brim: BrimKind = style === 'cap' ? 'folded' : style === 'slouchy' || style === 'winter' ? 'rib' : style === 'bucket' || style === 'sun' ? style
-    : style === 'baby' ? weighted<BrimKind>(r, [['rolled', 3], ['folded', 2], ['rib', 1]]) : weighted<BrimKind>(r, [['plain', 3], ['rib', 3], ...(stitch === 'dc' ? [] : [['rolled', 1.5] as const])]);
+    : style === 'baby' ? weighted<BrimKind>(r, [['rolled', 3], ['folded', 2], ['rib', 1]]) : weighted<BrimKind>(r, [['plain', 3], ['rib', 3], ...(stitch === 'dc' ? [] : [['rolled', 2.5] as const])]);
   const rib = weighted<1 | 2>(r, [[1, 3], [2, 2]]);
   return {
     stitch, crown, brim, fit: style === 'slouchy' ? 'slouchy' : weighted(r, [['regular', 4], ['snug', 1]]),
@@ -71,15 +71,15 @@ function idea(r: Rand, style: Style, stitch: HatStitch, rows: number, [main, sec
   const stripe = (color: string, n: number, up: number): Stripe => ({ color, rounds: n, at: Math.max(0, Math.min(1, (rows - up - n / 2) / rows)) });
   const other = () => (r() < 0.65 ? second : third);
   const kind = weighted(r, set
-    ? [['band', 4], ['pair', 2], ['trim', 2], ['repeat', style === 'bucket' ? 2 : 0], ['dots', style === 'bucket' ? 1.5 : 0]]
-    : style === 'winter' ? [['two', 5], ['dots', 3], ['weave', 2]]
+    ? [['band', 4], ['pair', 2], ['trim', 2], ['repeat', style === 'bucket' ? 1.5 : 0], ['dots', style === 'bucket' ? 2 : 0]]
+    : style === 'winter' ? [['two', 5], ['dots', 2.5], ['weave', 2.5]]
       : style === 'cap' ? [['trim', 2], ['band', 2], ['thirds', 1.5], ['dots', 2], ['weave', 1.5], ['ribs', 1]]
         : style === 'baby' ? [['trim', 3], ['repeat', 2], ['dots', 2], ['pair', 1.5]]
           : [['pair', 2.5], ['steps', 2], ['block', 1.5], ['thirds', 2], ['repeat', 3], ['band', 1.5], ['dots', 2.5], ['weave', 1.5], ['ribs', 1.5]]);
   const edge = () => 1 + Math.floor(r() * 2) * thin;
   const dots = (at: number, color?: string): TextureBand => {
     const close = r() < 0.4, few = close ? 1 : 2;
-    return { kind: r() < 0.6 ? 'bobbles' : 'puffs', at, rows: few + Math.floor(r() * 2), ...(close ? { close: true } : {}), ...(color ? { color } : {}) };
+    return { kind: r() < 0.5 ? 'bobbles' : 'puffs', at, rows: few + Math.floor(r() * 2), ...(close ? { close: true } : {}), ...(color ? { color } : {}) };
   };
   switch (kind) {
     case 'band': {
@@ -172,7 +172,7 @@ export function randomHat(seed: number, keep: HatKeep = {}): HatDesign {
   let least: { design: HatDesign; faults: number } | undefined, style: Style = 'beanie';
   for (let tries = 0; tries < 90; tries++) {
     // a style gets a fair number of drafts before another takes its place, so that the easy ones do not crowd out the rest
-    if (tries % 30 === 0) style = weighted<Style>(r, baby ? [['baby', 5], ['beanie', 2], ['cap', 2], ['bucket', 1], ['sun', 1]] : [['beanie', 4], ['cap', 3], ['slouchy', 3], ['bucket', 2.5], ['sun', 2], ['winter', 3]]);
+    if (tries % 30 === 0) style = weighted<Style>(r, baby ? [['baby', 5], ['beanie', 2], ['cap', 2], ['bucket', 1], ['sun', 1]] : [['beanie', 4.5], ['cap', 3], ['slouchy', 3], ['bucket', 2], ['sun', 1.6], ['winter', 3.5]]);
     const palette = pick(r, HAT_PALETTES), turned = r() < 0.3 ? [1, 0, 2] : [0, 1, 2];
     const colors: HatColor[] = turned.map((i, k) => ({ key: 'ABC'[k], name: palette.colors[i][0], hex: palette.colors[i][1] }));
     const yarnId = keep.yarnId ?? weighted(r, [['worsted-4_5.0mm', 5], ['dk-3_4.0mm', 3], ['bulky-5_6.5mm', 1]]);
