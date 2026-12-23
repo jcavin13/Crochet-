@@ -4,8 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { HAT_STYLES, planHat } from '@/core/hat';
+import { brimRound, HAT_STYLES, planHat } from '@/core/hat';
 import { compilePattern } from '@/core/notation';
+import { simConfig } from '@/core/params';
 import { buildNetwork, closedParts } from '@/core/sim';
 import { useSettings } from '@/store';
 import { HatDesigner } from './HatDesigner';
@@ -84,12 +85,15 @@ describe('the hat page', () => {
   it('every style can be shown filled out, in every stitch', () => {
     for (const s of HAT_STYLES) for (const stitch of ['sc', 'hdc', 'dc'] as const) {
       const p = planHat({ ...s.design, stitch });
-      expect(closedParts(buildNetwork(compilePattern(p.text).pattern!, p.params), true).ok, `${s.id} ${stitch}`).toBe(true);
+      expect(closedParts(buildNetwork(compilePattern(p.text).pattern!, p.params), true, simConfig, brimRound(p)).ok, `${s.id} ${stitch}`).toBe(true);
     }
   });
-  it('a brim: the 3D view says that it is drawn too steep', () => {
+  it('a brim: the 3D view is told where it begins, and says what it takes for granted', () => {
     const src = readFileSync(fileURLToPath(new URL('Results.tsx', import.meta.url)), 'utf8');
-    expect(src).toMatch(/bucket: BRIM_3D, sun: BRIM_3D/); expect(src).toContain('By its stitch counts it is wider and flatter');
+    expect(src).toMatch(/bucket: BRIM_3D, sun: BRIM_3D/); expect(src).toContain('The brim is drawn even all round'); expect(src).toContain('which are not measured'); expect(src).toContain('brim={brimRound(plan)}');
+    // the number goes all the way to the solver
+    expect(readFileSync(fileURLToPath(new URL('FilledOut.tsx', import.meta.url)), 'utf8')).toContain('brim={brim}');
+    expect(readFileSync(fileURLToPath(new URL('../sim/SimView.tsx', import.meta.url)), 'utf8')).toMatch(/stuffOptions\(stuff\), \.\.\.\(props\.brim \? \{ brim: props\.brim \}/);
   });
   it('starts as the first style', () => {
     expect(designOf(S0).title).toBe('Two-stripe beanie');

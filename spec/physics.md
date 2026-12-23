@@ -766,7 +766,7 @@ way. "On a table" sets the same shape down. Flat pieces, lace, `simulate()`, the
 
 ### 7.5 Stuffed (viewer only, TypeScript only)
 
-An estimate of a closed piece filled with stuffing (`stuff.ts`, `closedSurface.ts`, `skirt.ts`, `ovalStart.ts`). Not used by
+An estimate of a closed piece filled with stuffing (`stuff.ts`, `closedSurface.ts`, `skirt.ts`, `ovalStart.ts`, `brim.ts`). Not used by
 `simulate()`, the free, blocked or table states, or any verdict. No spring constant changes.
 
 **Which pieces.** Decided from the graph. The rounds must start at a magic ring, a ring of at most
@@ -840,6 +840,27 @@ join). Several parts are placed from round 1's end up, each outside those before
 within 0.4 of its own length of the join is reported as bunched up. **Assumed:** the gap, and that
 the part hangs towards round 1: the stitch graph does not say which way a skirt points. The graph works a part round in the
 body's own direction, so one that hangs down shows its wrong side, as it would in life if worked with the body the right way up.
+
+**A hat's brim** (`brim.ts`; only where the caller says at which round a brim begins, option `brim`: the Hats page). A brim is worked
+straight on from the band, so the graph does not show where it starts, and it is never guessed. The filling ends at the
+band, which is held in one plane. The hat is settled without the brim and then held still. The brim
+goes on from the band, away from round 1, under its own springs, unchanged. **Every round of it is
+kept round (assumed)**: solved for are the radius and height of each round, and where the chain and slip stitch of a joined
+round go. It starts as wide as its counts, down an even slope.
+
+Left free, the springs lay such a brim in waves (4 to 8 round the edge; its heights 7 to 40 mm apart, the edge 6 to 22 % narrower).
+That is neither the solver nor the join: three things together do it (`loose.txt` there). The filling stretches the band by about 5 %, the brim's
+own rounds not. The springs resist the fold at the round worked into the front loops as if the fabric ran straight on.
+And the designer's counts go up in steps (six more, six more, none), so that the pattern repeats, and each step is a small fold.
+With even counts (11 more in every round, 0.92 of the flat rate), that fold free and a band of its own size, the same springs keep the
+brim calm, its edge within 0.5 % of its counts, with bending 0.2 to 20 times as stiff or in proportion to the angle. With one of the three back, it
+waves again. But waves save only 0.0002 to 0.001 (k_course·mm) a stitch, what the table's assumed weight (0.002) does over
+half a millimetre. So weight and stiffness decide whether a brim ripples, neither is measured, and the page says so. The counts lie within 9 % of
+an even slope, inside the 10 % that the flatness rule takes as flat.
+
+The edge comes out within 1.1 % of the counts (34 hats), its drop within 9 mm of an even cone's. From other starts the width stays within 6 mm.
+The height has more than one resting place: a nearly flat brim can as well be turned up, at the same energy. The start used gave
+the lowest energy found for every hat.
 
 **Start and order.** The surface of revolution of the piece's own stitch sizes (`formOf`; an oval's `ovalForm`), right
 side outside. Every piece is filled to 10 % first and then let down (or adjusted) to the asked

@@ -11,7 +11,7 @@
 export * from './types';
 export * from './sizes';
 export { crownCounts, crownRounds, steadyRate } from './crown';
-export { planHat, hatText, WARN_PCT, REFUSE_PCT, TIDY_PCT, SLOUCH, TEXTURE_ROWS, usualLength } from './plan';
+export { planHat, hatText, brimRound, WARN_PCT, REFUSE_PCT, TIDY_PCT, SLOUCH, TEXTURE_ROWS, usualLength } from './plan';
 export { HAT_STYLES, hatStyle, type HatStyle, type StyleId } from './styles';
 export { hatYarn, hatYarns } from './yarns';
 export { colorGap, hatFaults, HAT_GENERATOR_VERSION, HAT_PALETTES, onlyUsed, randomHat, type HatKeep } from './generate';

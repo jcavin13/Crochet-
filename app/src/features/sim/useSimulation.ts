@@ -131,13 +131,13 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
   latest.current = { upto, blocked };
   const table = !!opts.table && !asFree;
   const pinsKey = (opts.pins?.length ? JSON.stringify(opts.pins) : '') + (opts.pinMode && opts.pinMode !== 'auto' ? `|${opts.pinMode}` : '')
-    + (opts.stuff ? `|stuffed ${opts.stuff.stretch} ${!!opts.stuff.sewn}` : '');
+    + (opts.stuff ? `|stuffed ${opts.stuff.stretch} ${!!opts.stuff.sewn} ${opts.stuff.brim ?? ''}` : '');
   const extra = useRef(opts);
   extra.current = opts;
 
   useEffect(() => {
     if (!network) return;
-    if (extra.current.stuff && !closedParts(network, extra.current.stuff.sewn).ok) { jobRef.current = -1; setFrame(null); return; }
+    if (extra.current.stuff && !closedParts(network, extra.current.stuff.sewn, simConfig, extra.current.stuff.brim).ok) { jobRef.current = -1; setFrame(null); return; }
     const job = ++jobSeq;
     jobRef.current = job;
     const cache = solvedFrames.get(graph) ?? new Map<string, SimFrame>();
