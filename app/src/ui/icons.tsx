@@ -6,7 +6,7 @@ export type IconName =
   | 'sun' | 'moon' | 'auto' | 'plus' | 'search' | 'upload' | 'download' | 'trash' | 'copy'
   | 'more' | 'close' | 'check' | 'alert' | 'error' | 'chevron-right' | 'chevron-left' | 'grid' | 'hook'
   | 'pattern' | 'gear' | 'vintage' | 'help' | 'doily' | 'blanket' | 'edging' | 'pixel' | 'chevron-down'
-  | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move';
+  | 'hat' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move';
 
 const paths: Record<IconName, string> = {
   home: 'M4 11l8-7 8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5z',
@@ -50,6 +50,8 @@ const paths: Record<IconName, string> = {
   edging: 'M3 7h18M3 7v3a3 3 0 0 0 6 0V7M9 10a3 3 0 0 0 6 0M15 10a3 3 0 0 0 6 0V7M6 16.5h.01M12 16.5h.01M18 16.5h.01',
   // a 3x3 pixel grid with staggered squares
   pixel: 'M4 4h4v4H4zM10 10h4v4h-4zM16 4h4v4h-4zM4 16h4v4H4zM16 16h4v4h-4z',
+  // a cap with a folded rib
+  hat: 'M5 14.5C5 8.5 8 5 12 5s7 3.5 7 9.5M12 5V3M3.5 14.5h17V20h-17zM8 14.5V20M12 14.5V20M16 14.5V20',
   'chevron-down': 'M5 9l7 7 7-7',
   undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',

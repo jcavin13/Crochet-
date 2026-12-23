@@ -36,7 +36,12 @@ export function fillingMesh(s: ClosedSurface, X: ArrayLike<number>, R: number[],
   return { position, normal, index };
 }
 
-export function Filling({ surfaces, positions, rotation, inset, dark }: { surfaces: ClosedSurface[]; positions: Float32Array; rotation: number[]; inset: number; dark: boolean }) {
+/** What the gaps between the stitches show: the stuffing, or the dark inside of a piece that is worn hollow. */
+export type Inside = 'stuffing' | 'dark';
+/** The colour of the filling, in the light and in the dark theme. */
+export const fillingColor = (inside: Inside, dark: boolean) => (inside === 'dark' ? 0x2b2622 : dark ? 0xd8d4cc : 0xe9e5dc);
+
+export function Filling({ surfaces, positions, rotation, inset, dark, inside = 'stuffing' }: { surfaces: ClosedSurface[]; positions: Float32Array; rotation: number[]; inset: number; dark: boolean; inside?: Inside }) {
   const invalidate = useThree((s) => s.invalidate);
   const geo = useMemo(() => surfaces.map((s) => {
     const m = fillingMesh(s, positions, rotation, inset), g = new THREE.BufferGeometry();
@@ -46,7 +51,7 @@ export function Filling({ surfaces, positions, rotation, inset, dark }: { surfac
   useLayoutEffect(() => { invalidate(); return () => geo.forEach((g) => g.dispose()); }, [geo, invalidate]);
   return <>{geo.map((g, k) => (
     <mesh key={k} geometry={g} receiveShadow>
-      <meshStandardMaterial color={dark ? 0xd8d4cc : 0xe9e5dc} roughness={1} metalness={0} />
+      <meshStandardMaterial color={fillingColor(inside, dark)} roughness={1} metalness={0} />
     </mesh>
   ))}</>;
 }

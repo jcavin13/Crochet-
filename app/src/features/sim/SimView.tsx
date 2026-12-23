@@ -21,6 +21,7 @@ import {
 } from './explain';
 import { chartStepLabel } from '@/features/chart/stepLabel';
 import { reliabilityOf, SEWN_NOTE } from './BlockVerdict';
+import type { Inside } from './Filling';
 import { SvgView } from './SvgView';
 import { buildTopology, coveredRounds, tierOffset, hexRgb, readPalette, rotationToY, strainScale, uprightRows, type ColorBy, type ColorInputs, type Palette } from './topology';
 import { colorOf, hasColors } from '@/core/graph';
@@ -110,6 +111,8 @@ export interface SimViewProps {
   table?: boolean;
   /** Stuffed (a viewer option, core/sim/stuff.ts): how firm. Default: not stuffed. */
   stuff?: StuffChoice;
+  /** With `stuff`: what the gaps between the stitches show. Default the stuffing; 'dark' for a piece that is worn hollow. */
+  inside?: Inside;
   /** The person asks for an open piece to be shown sewn onto something flat (needed with `stuff`). */
   onStuff?: (c: StuffChoice) => void;
   /** Explicit pins `{node, x, y}` (mm, any rigid frame) for the blocked state. Default: physics.md §6. */
@@ -341,7 +344,7 @@ export function SimView(props: SimViewProps) {
             <GlBoundary fallback={svg} onError={() => setGlFailed(true)}>
               <Suspense fallback={svg}>
                 <Scene3D topology={topology} look={look} network={network ?? undefined} settled={done} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode}
-                  fitKey={fitKey} autoFit elevation={elev} distance={standing === true ? 1.2 : stuff ? 1.12 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} />
+                  fitKey={fitKey} autoFit elevation={elev} distance={standing === true ? 1.2 : stuff ? 1.12 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} inside={props.inside} />
               </Suspense>
             </GlBoundary>
           ) : svg

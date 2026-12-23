@@ -1,11 +1,12 @@
 // "New" labels (round-3 fix 8): the pixel grid designer carries a small "New" badge wherever it is
 // listed, and round pixel pieces carry a plain note that their flatness is a prediction. Both hang
-// on one flag, PIXEL_IS_NEW, so they can be removed by setting it to false.
+// on one flag, PIXEL_IS_NEW, so they can be removed by setting it to false. The hat designer has the
+// same badge on a flag of its own, HATS_IS_NEW.
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { NAV, navByKey } from './nav';
-import { PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE } from './newFeatures';
+import { HATS_IS_NEW, PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE } from './newFeatures';
 import { LabelWithNew } from './NewBadge';
 
 const visible = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, ' ').trim();
@@ -18,9 +19,11 @@ describe('"New" labels for the pixel grid designer', () => {
     );
   });
 
-  it('marks only the pixel grid entry as new in the navigation model', () => {
+  it('marks only the pixel grid and hat entries as new in the navigation model', () => {
     expect(navByKey.pixel.isNew).toBe(PIXEL_IS_NEW);
-    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['pixel']);
+    expect(HATS_IS_NEW).toBe(true);
+    expect(navByKey.hats.isNew).toBe(HATS_IS_NEW);
+    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['hats', 'pixel']);
   });
 
   it('puts the badge after a label only when asked', () => {
@@ -32,7 +35,8 @@ describe('"New" labels for the pixel grid designer', () => {
     const { default: DesignHub } = await import('@/features/gallery/DesignHub');
     const hub = visible(renderToStaticMarkup(<MemoryRouter><DesignHub /></MemoryRouter>));
     expect(hub).toContain('Pixel grid New');
-    expect(hub.match(/\bNew\b/g)?.length).toBe(1);
+    expect(hub).toContain('Hats New');
+    expect(hub.match(/\bNew\b/g)?.length).toBe(2);
   });
 
   it('shows the round-piece note on round pixel grids only', async () => {
@@ -50,10 +54,10 @@ describe('"New" labels for the pixel grid designer', () => {
   });
 });
 
-describe('with the flag off', () => {
+describe('with the flags off', () => {
   it('drops every badge and the note', async () => {
     vi.resetModules();
-    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false }));
+    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false, HATS_IS_NEW: false }));
     try {
       const nav = await import('./nav');
       expect(nav.NAV.some((n) => n.isNew)).toBe(false);

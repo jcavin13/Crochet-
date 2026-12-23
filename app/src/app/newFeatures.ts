@@ -4,6 +4,9 @@
 /** The pixel grid designer is new: a "New" badge wherever it is listed, and the round-piece note. */
 export const PIXEL_IS_NEW = true;
 
+/** The hat designer is new: a "New" badge wherever it is listed and on the page itself. */
+export const HATS_IS_NEW = true;
+
 /** Shown in the pixel designer for round pieces while `PIXEL_IS_NEW` is on. */
 export const ROUND_PIXEL_UNTRIED_NOTE =
   "New: round pixel pieces haven't been tried in yarn yet, so how flat they lie is a prediction.";
