@@ -34,7 +34,8 @@ import {
 import type { PatternRecord, SavedDesign } from '@/store/types';
 import { cleanShapeMemory, type EarlierPictures, type ShapePair } from './shapeSwitch';
 
-export type PaintTool = 'paint' | 'erase' | 'fill' | 'pan';
+export type PaintTool = 'paint' | 'erase' | 'fill' | 'select' | 'pan';
+const TOOLS: readonly unknown[] = ['paint', 'erase', 'fill', 'select', 'pan'] satisfies PaintTool[];
 export type RectSymmetry = 'none' | 'mirror-x' | 'mirror-y' | 'mirror-xy';
 export type RoundSymmetry = 'none' | 'mirror' | 'rot' | 'rot-mirror';
 export type GridSourceKind = 'example' | 'seed' | 'custom';
@@ -210,7 +211,7 @@ export function migratePixelState(raw: unknown): PixelEditorState {
     ...fallback,
     ...s,
     terms: s.terms === 'UK' ? 'UK' : 'US',
-    tool: s.tool === 'paint' || s.tool === 'erase' || s.tool === 'fill' || s.tool === 'pan' ? s.tool : 'paint',
+    tool: TOOLS.includes(s.tool) ? s.tool! : 'paint',
     sourceKind,
     version: 2,
   };
@@ -632,7 +633,7 @@ export function removePaletteColor<T extends PixelGrid>(grid: T, key: string): T
 
 /* ------------------------------------------------------------------ E4: Technique conversion */
 
-function translateCellValue(
+export function translateCellValue(
   srcCell: CellValue,
   srcPalette: readonly PaletteColor[],
   dstGrid: PixelGrid,

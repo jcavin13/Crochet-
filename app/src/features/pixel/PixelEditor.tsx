@@ -67,6 +67,7 @@ import {
   toast,
 } from '@/ui';
 import { GridCanvas } from './GridCanvas';
+import { useSelectTool } from './SelectTool';
 import { ShapeSwitch, TECHNIQUES_BY_SHAPE } from './ShapeSwitch';
 import {
   addPaletteColor,
@@ -264,7 +265,7 @@ export function PixelEditor({
     (cells: [number, number][], isStart: boolean) => {
       if (!cells.length) return;
       const s = stateRef.current;
-      if (s.tool === 'pan') return;
+      if (s.tool === 'pan' || s.tool === 'select') return;
       const val = brushValue(s);
       if (s.tool === 'fill') {
         if (!isStart) return;
@@ -309,6 +310,16 @@ export function PixelEditor({
       setState({ ...stateRef.current, grid: before });
     }
   }, [setState]);
+
+  const selectTool = useSelectTool({
+    active: state.tool === 'select',
+    grid: state.grid,
+    params,
+    trueAspect: state.trueAspect,
+    symmetryOn: activeSymmetryLabel(state) !== null,
+    commit: commitGrid,
+  });
+  const pointTool = state.tool === 'select' ? selectTool : undefined;
 
   // Live pattern generation (E1: respects state.terms), compilation, v0.4.4 flatness, checks, guide, SVG chart
   const written = useMemo(
@@ -532,16 +543,19 @@ export function PixelEditor({
         <div className="px-toolbar">
           <SegmentedControl<PaintTool>
             label="Canvas tool"
+            className="px-tools"
             value={state.tool}
             onChange={(tool) => patchState({ tool })}
             options={[
               { value: 'paint', label: 'Paint' },
               { value: 'erase', label: 'Erase' },
               { value: 'fill', label: 'Fill' },
+              { value: 'select', label: 'Select' },
               { value: 'pan', label: 'Pan' },
             ]}
           />
           <span className="px-toolbar__spacer" />
+          <span className="px-history">
           <Button size="sm" icon="sparkle" title={seedWords(state.seed + 1)} onClick={handleSurprise}>
             Surprise me
           </Button>
@@ -553,6 +567,7 @@ export function PixelEditor({
           >
             Clear
           </Button>
+          </span>
         </div>
 
         {/* Palette / Brush selector (E6: editable colours & names) */}
@@ -560,7 +575,7 @@ export function PixelEditor({
           <>
             <div className="px-palette-row" role="group" aria-label="Yarn colours">
               {state.grid.palette.map((c) => {
-                const active = state.tool !== 'erase' && state.tool !== 'pan' && state.activeColorKey === c.key;
+                const active = (state.tool === 'paint' || state.tool === 'fill') && state.activeColorKey === c.key;
                 return (
                   <button
                     key={c.key}
@@ -570,7 +585,7 @@ export function PixelEditor({
                     onClick={() =>
                       patchState({
                         activeColorKey: c.key,
-                        tool: state.tool === 'erase' || state.tool === 'pan' ? 'paint' : state.tool,
+                        tool: state.tool === 'fill' ? 'fill' : 'paint',
                       })
                     }
                   >
@@ -655,7 +670,7 @@ export function PixelEditor({
         {state.grid.mode === 'stitch' && (
           <div className="px-palette-row" role="group" aria-label="Relief stitch kind">
             {PIXEL_STITCH_KINDS.map((k) => {
-              const active = state.tool !== 'erase' && state.tool !== 'pan' && state.activeStitch === k;
+              const active = (state.tool === 'paint' || state.tool === 'fill') && state.activeStitch === k;
               return (
                 <button
                   key={k}
@@ -665,7 +680,7 @@ export function PixelEditor({
                   onClick={() =>
                     patchState({
                       activeStitch: k,
-                      tool: state.tool === 'erase' || state.tool === 'pan' ? 'paint' : state.tool,
+                      tool: state.tool === 'fill' ? 'fill' : 'paint',
                     })
                   }
                 >
@@ -684,7 +699,7 @@ export function PixelEditor({
 
         {/* Interactive Zoomable / Pannable Canvas (E3 / W3) */}
         <GridCanvas
-          grid={state.grid}
+          grid={pointTool?.preview ?? state.grid}
           params={params}
           trueAspect={state.trueAspect}
           tool={state.tool}
@@ -694,7 +709,10 @@ export function PixelEditor({
           onCellsAction={handleCellsAction}
           onStrokeEnd={handleStrokeEnd}
           onStrokeCancel={handleStrokeCancel}
+          onPoint={pointTool?.onPoint}
+          overlay={pointTool?.overlay}
         />
+        {pointTool?.panel}
 
         {/* Symmetry controls while painting (E2: only exact ring divisors on round grids) */}
         {state.grid.shape === 'rect' ? (

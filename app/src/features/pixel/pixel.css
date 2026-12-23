@@ -123,6 +123,72 @@
   cursor: grabbing;
 }
 
+/* Select tool: outline over the squares, buttons under the drawing */
+.px-outline path {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.px-outline__halo {
+  stroke: var(--surface);
+  stroke-width: 4;
+}
+
+.px-outline__line {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 6 3;
+}
+
+.px-part-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.px-part-hint {
+  margin: 0;
+}
+
+.px-part-btns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+
+.px-part-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  min-width: 0;
+  padding: var(--s-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.px-part-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.px-part-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.px-part-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .px-palette-row {
   display: flex;
   flex-wrap: wrap;
@@ -418,6 +484,18 @@
 }
 
 @media (max-width: 600px) {
+  /* all tools in one row, sharing its width */
+  .px-tools {
+    display: flex;
+    flex: 1 1 100%;
+  }
+  .px-tools + .px-toolbar__spacer {
+    display: none;
+  }
+  .px-tools .ui-seg__opt {
+    flex: 1 1 auto;
+    padding: 0 var(--s-1);
+  }
   /* no room beside the switch: the Technique menu names it */
   .px-shape__tech {
     visibility: hidden;
