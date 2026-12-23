@@ -164,8 +164,33 @@ info notes say that a flat base or flat part will dome (with the diameter for a 
 cone sides bulge and the point rounds, and that stuffing pulls corners round (the back-loop round
 keeps a fold line, not a sharp edge). The existing back-loop round after sharp corners stays.
 
-**A pressure term in the spring-network simulation** (`app/src/core/sim`, not touched here) would
-need:
+**Built 2026-12-23: the Stuffed view** (`app/src/core/sim/stuff.ts`, `spec/physics.md` §7.5; pictures
+and numbers in `docs/audit/2026-12-23-stuffing/`). It follows the design below with two changes:
+
+- **The firmness is a stretch.** The target volume is not chosen. It is adjusted until the fabric is
+  3 % (light) or 8 % (firm) longer on average, so the unmeasured stiffness of the yarn drops out.
+  Both figures are assumed until swatch tasks 2 and 12 of the gauge sheet are measured.
+- **Fill firmly first, then let down.** Filled lightly from the start, a piece can keep a fold.
+
+What it shows, on 16 shapes: balls stay round, flat bases dome, cone sides bow a little, corners round
+off, and necks stay but widen (the head-and-body neck: 3.0 cm drawn, 3.5 light, 3.9 firm). No piece
+passes through itself. Apart from the two mushrooms, the
+stuffed outline lies 1 to 5 mm from the drawn one at light and 2 to 8 mm at firm, mostly because it
+is larger. Two things to know when designing:
+
+- **A flat or hollow underside does not survive an even filling.** The mushroom cap puffs up to
+  72–82 mm tall against 40 drawn, and the toadstool to 106–116 against 81. In life a stiff insert or
+  shaping stitches hold such a part flat.
+- **The textbook ball (+6 to 30, five even rounds, −6) is squat** when the stitch sizes are the
+  app's: 6.6 × 4.9 cm light, 6.9 × 5.5 cm firm. It has 14 rounds from end to end, and a ball that
+  wide needs about 16.
+
+Not covered: parts worked into the body (left out; without contact a skirt sinks into the body),
+oval starts, sewn-on limbs, and firmer packing in one place.
+
+The design it was built from, as written before:
+
+**A pressure term in the spring-network simulation** (`app/src/core/sim`) would need:
 
 1. A closed surface to measure volume on. Triangulate the stitch graph of a closed piece: quads
    between consecutive rounds split into triangles, triangles at increases and decreases, and fans
@@ -210,8 +235,8 @@ now.
 - **Increase placement that follows curvature.** Increases are spread evenly and staggered around
   each round, which is right for a surface of revolution. AmiGo places them non-uniformly by
   curvature on general meshes. That is roadmap Phase 4.
-- **A stuffed preview.** The 3D view shows the unstuffed spring simulation. The lathe preview shows
-  the shape the counts ask for with rigid stitches.
+- **A measured stuffed shape.** The Stuffed view is an estimate (§5): how much the fabric stretches is
+  assumed. The lathe preview shows the shape the counts ask for with rigid stitches.
 - **A measured default gauge for amigurumi fabric.** There is no such number in the app. Measure
   your own.
 

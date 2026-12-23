@@ -21,6 +21,7 @@ import { chartStepLabel } from '@/features/chart/stepLabel';
 import type { PinMode } from '@/core/sim';
 import { pieceColor, roundColor, toCss, type Palette } from './topology';
 import { LOOK_OPTIONS, useLook, type Look } from './look';
+import { STUFF0, StuffedCard, type StuffChoice } from './stuffed';
 import './sim.css';
 
 type Prefs = { colorBy: ColorBy; paramsId: string; pinMode: PinMode; showPins: boolean };
@@ -87,6 +88,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const [mode, setMode] = useState<SimMode>(intended ? 'blocked' : 'free');
   const blocked = mode === 'blocked';
   const table = mode === 'table';
+  const [stuff, setStuff] = useState<StuffChoice>(STUFF0);
   const [playing, setPlaying] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   const [status, setStatus] = useState<SimStatus | null>(null);
@@ -142,13 +144,13 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
           <div className="sim-toolbar">
             <SegmentedControl<SimMode> label="Show" value={mode}
               onChange={(v) => { setPlaying(false); setMode(v); }}
-              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind) }, { value: 'free', label: 'Free', title: modeText('free', kind) }]} />
+              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: 'Stuffed', title: modeText('stuffed', kind) }])]} />
             {status?.renderer !== 'svg' && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
             <span className="spacer" />
             <IconButton icon="cube" label="Reset view" onClick={() => setResetKey((k) => k + 1)} />
           </div>
           <SimView pattern={pattern} params={params} uptoRound={round} blocked={blocked} colorBy={prefs.colorBy === 'piece' && !isProject ? 'round' : prefs.colorBy}
-            onStatus={onStatus} resetViewKey={resetKey} table={table} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />
+            onStatus={onStatus} resetViewKey={resetKey} table={table} stuff={mode === 'stuffed' ? stuff : undefined} onStuff={setStuff} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />
           <p className="sim-mode-note small muted" data-testid="sim-mode-note">{modeText(mode, kind)}</p>
           <div className="sim-roundbar">
             <Button className="sim-play" variant={playing ? 'default' : 'primary'} onClick={play} aria-pressed={playing}
@@ -231,7 +233,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             <label className="sim-check small"><input type="checkbox" checked={prefs.showPins} onChange={(e) => setPrefs({ ...prefs, showPins: e.target.checked })} /> Show the pins</label>
           </Card>
 
-          <Card>
+          {mode === 'stuffed' ? <StuffedCard choice={stuff} onChange={setStuff} report={status?.stuffed} /> : <Card>
             <h2 className="ui-card__title">Shape</h2>
             <dl className="sim-shape">
               <dt>{shapeRowLabel(mode)}</dt>
@@ -283,7 +285,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             {analyticRound && analyticRound.class !== 'n/a' && (analyticRound.class !== 'flat' || analyticRound.slackOnly || analyticRound.afterBlocking || analyticRound.shape !== 'circle') && (
               <p className="sim-explain muted">{plainFlatness(analyticRound.message)}</p>
             )}
-          </Card>
+          </Card>}
 
           <Card>
             <h2 className="ui-card__title">Display</h2>
@@ -308,14 +310,17 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             <ul className="sim-limits">
               <li>{asYarn ? 'Only the places of the stitches are calculated; the yarn is drawn on them. Its thickness is typical for the yarn, and it does not push back where stitches crowd.' : 'Stitch-level springs, not yarn: it shows the shape, not the drape or the texture.'}</li>
               <li>Typical stitch sizes for the chosen yarn and hook (estimated, not measured); your tension will differ.</li>
-              <li>No gravity, no stuffing, and no self-collision: strong ruffles may pass through themselves, and closed shapes relax like an empty bag.</li>
-              <li>It reacts to mismatches of a few percent; the stitch-count check allows ±{Math.round(simConfig.flatness.tol * 100)} %. When they differ, neither is the final word: the 3D shape is a tendency, not a verdict.</li>
-              <li>Ruffled and closed shapes have several stable forms; the one shown is one of them.</li>
+              <li>{mode === 'stuffed'
+                ? 'No gravity and no self-collision. The filling pushes evenly, like air: it does not clump, and it cannot be packed tighter in one place.'
+                : 'No gravity, no stuffing, and no self-collision: strong ruffles may pass through themselves, and closed shapes relax like an empty bag.'}</li>
+              {intended && <li>There is no Stuffed view: this piece is meant to lie flat, so it has no inside to stuff.</li>}
+              {mode !== 'stuffed' && <><li>It reacts to mismatches of a few percent; the stitch-count check allows ±{Math.round(simConfig.flatness.tol * 100)} %. When they differ, neither is the final word: the 3D shape is a tendency, not a verdict.</li>
+              <li>Ruffled and closed shapes have several stable forms; the one shown is one of them.</li></>}
             </ul>
             {status && (
               <p className="small muted">
                 {status.nNodes} stitches · {status.renderer === 'webgl' ? '3D' : 'flat projection'}
-                {status.accuracy === 'fast' && ' · large piece: solved to a looser tolerance, so the shape measures are approximate'}
+                {status.accuracy === 'fast' && mode !== 'stuffed' && ' · large piece: solved to a looser tolerance, so the shape measures are approximate'}
                 {status.converged === false && ' · did not fully settle'}
               </p>
             )}

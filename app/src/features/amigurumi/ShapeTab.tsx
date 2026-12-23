@@ -252,14 +252,14 @@ export function ShapeTab() {
 
       <Card>
         <div className="row">
-          <h2 className="ui-card__title" style={{ margin: 0 }}>Physics preview (unstuffed)</h2>
+          <h2 className="ui-card__title" style={{ margin: 0 }}>Physics preview</h2>
           <span className="spacer" />
           <Toggle label="Simulate" checked={simOn} onChange={setSimOn} />
         </div>
         <p className="small muted">
-          The spring simulation of the compiled pattern, <strong>without stuffing</strong>: a closed piece relaxes like an empty bag
-          (often a flattened dome or bell), not into the drawn profile. Read it as which way the shape tends, not as a preview of the
-          stuffed toy. It has no gravity or self-collision, and can be slow on large pieces.
+          The spring simulation of the compiled pattern. <strong>Free is without stuffing</strong>: a closed piece relaxes like an empty bag
+          (often a flattened dome or bell), not into the drawn profile. <strong>Stuffed</strong> fills it and estimates the shape of the
+          toy: how much your fabric stretches has not been measured. It has no gravity or self-collision, and can be slow on large pieces.
           {!!result.parts.length && <> <strong>The {result.parts.map((p) => p.name.toLowerCase()).join(' and ')} is shown as a separate piece, not attached to the body</strong>: the pattern says it is worked into the body's free loops, but this 3D view does not join it there yet. Back- and front-loop rounds are not modelled as folds there either.</>}
         </p>
         {simOn && (compiled.pattern

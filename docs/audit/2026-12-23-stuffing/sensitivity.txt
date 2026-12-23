@@ -1,0 +1,24 @@
+
+light (3 %): worst change of width, height, outline (rms, % of the width, best height), over 16 pieces
+  stretch, all three (3 x)           width  -0.3 % (double cone)  height  -4.9 % (double cone)  outline  1.8 % (double cone)
+  bending (3 x)                      width   0.6 % (double cone)  height  -0.7 % (bead)  outline  0.3 % (snowman)
+  shear (3 x)                        width  -0.4 % (hourglass)  height   1.3 % (textbook ball)  outline  0.3 % (bead)
+  along the rounds only (3 x)        width  -2.7 % (drum)  height   3.4 % (sphere)  outline  1.3 % (arm)
+  up the rounds only (3 x)           width   3.7 % (drum)  height  -4.1 % (sphere)  outline  1.5 % (hourglass)
+  stretch, all three (1/3 x)         width   0.6 % (double cone)  height  -0.8 % (bead)  outline  0.2 % (snowman)
+  bending (1/3 x)                    width  -0.3 % (double cone)  height  -0.3 % (snowman)  outline  0.2 % (textbook ball)
+  shear (1/3 x)                      width  -0.5 % (bead)  height   0.3 % (cone)  outline  0.2 % (bead)
+  along the rounds only (1/3 x)      width   3.2 % (drum)  height  -3.2 % (double cone)  outline  1.2 % (hourglass)
+  up the rounds only (1/3 x)         width  -2.6 % (drum)  height   3.6 % (sphere)  outline  1.3 % (double cone)
+
+firm (8 %): worst change of width, height, outline (rms, % of the width, best height), over 16 pieces
+  stretch, all three (3 x)           width  -0.1 % (double cone)  height  -4.4 % (double cone)  outline  1.5 % (double cone)
+  bending (3 x)                      width  -0.3 % (drum)  height   0.3 % (pear)  outline  0.2 % (snowman)
+  shear (3 x)                        width  -0.6 % (toadstool)  height   1.9 % (bead)  outline  0.4 % (bead)
+  along the rounds only (3 x)        width  -5.5 % (drum)  height   7.8 % (sphere)  outline  3.0 % (arm)
+  up the rounds only (3 x)           width   6.1 % (drum)  height  -7.9 % (double cone)  outline  3.2 % (hourglass)
+  stretch, all three (1/3 x)         width  -0.3 % (drum)  height  -0.4 % (bead)  outline  0.2 % (snowman)
+  bending (1/3 x)                    width   0.1 % (cylinder)  height  -0.1 % (snowman)  outline  0.1 % (snowman)
+  shear (1/3 x)                      width   0.3 % (hourglass)  height  -0.7 % (bead)  outline  0.1 % (cone)
+  along the rounds only (1/3 x)      width   5.1 % (drum)  height  -6.5 % (sphere)  outline  2.7 % (hourglass)
+  up the rounds only (1/3 x)         width  -4.8 % (drum)  height   7.2 % (sphere)  outline  2.6 % (hourglass)

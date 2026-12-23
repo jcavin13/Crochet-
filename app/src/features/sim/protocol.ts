@@ -2,7 +2,7 @@
 // on the main thread when Workers are unavailable (client.ts).
 import type { Graph } from '@/core/graph';
 import type { ParamSet, SimConfig } from '@/core/params';
-import type { BlockPin, BlockSummary, PinMode, ProjectReport, RegionReport, StepResult } from '@/core/sim';
+import type { BlockPin, BlockSummary, PinMode, ProjectReport, RegionReport, StepResult, StuffOptions, StuffReport } from '@/core/sim';
 
 export interface MetricSummary {
   class: 'flat' | 'cup' | 'ruffle';
@@ -12,7 +12,7 @@ export interface MetricSummary {
 }
 
 export type ToWorker =
-  | { type: 'init'; job: number; graph: Graph; params: ParamSet; config?: SimConfig; uptoRound: number; blocked: boolean; table?: boolean; pins?: BlockPin[]; pinMode?: PinMode; start?: 'grown' | 'form' }
+  | { type: 'init'; job: number; graph: Graph; params: ParamSet; config?: SimConfig; uptoRound: number; blocked: boolean; table?: boolean; pins?: BlockPin[]; pinMode?: PinMode; start?: 'grown' | 'form'; stuff?: StuffOptions }
   | { type: 'upto'; job: number; round: number }
   | { type: 'blocked'; job: number; blocked: boolean }
   | { type: 'dispose'; job: number }
@@ -32,6 +32,8 @@ export interface SimFrame {
   regions?: RegionReport;
   /** A project: each piece's shape, each join's verdict, the border's regions (pieces shown so far). */
   project?: ProjectReport;
+  /** The stuffed state's numbers (Stuffed view, sent when solved). */
+  stuffed?: StuffReport;
   /** ms spent in step() for this frame. */
   ms: number;
   /** Did the shown state settle to the solver tolerance (sent when solved)? */

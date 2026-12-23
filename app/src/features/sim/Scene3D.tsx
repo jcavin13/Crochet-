@@ -6,7 +6,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OrbitControls as OrbitControlsImpl } from 'three/examples/jsm/controls/OrbitControls.js';
 import { boundsOf, nodeColor, picotLoops, PICOT_SEGS, roundColor, mix, segmentColor, type ColorInputs, type Segments, type Topology } from './topology';
-import type { Network } from '@/core/sim';
+import type { ClosedSurface, Network } from '@/core/sim';
+import { Filling } from './Filling';
 import { YarnPiece } from './YarnPiece';
 import type { Look } from './look';
 
@@ -33,6 +34,8 @@ export interface Scene3DProps {
   overlay?: Float32Array | null;
   /** Pin marks (line segments in world coordinates), drawn on top. */
   marks?: Float32Array | null;
+  /** Stuffed: the closed surfaces the filling is drawn inside. */
+  filling?: ClosedSurface[] | null;
 }
 
 function Overlay({ segs, rotation, color, opacity = 0.45, lift = -0.05, order = -1 }: { segs: Float32Array; rotation: number[]; color: [number, number, number]; opacity?: number; lift?: number; order?: number }) {
@@ -56,6 +59,8 @@ function Overlay({ segs, rotation, color, opacity = 0.45, lift = -0.05, order = 
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+/** The filling starts this far inside the stitches' tops, in stitch widths (about the inner side of the yarn). */
+const FILLING_INSET = 0.25;
 
 function writeSegments(mesh: THREE.InstancedMesh, s: Segments, pos: Float32Array, R: number[]) {
   const arr = mesh.instanceMatrix.array as Float32Array;
@@ -231,7 +236,7 @@ export function needsFit(prev: { key: string; r: number; controls: boolean } | n
   return autoFit && grew && !touched ? 'grew' : 'none';
 }
 
-function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation = 35 }: Pick<Scene3DProps, 'topology' | 'positions' | 'rotation' | 'fitKey' | 'autoFit' | 'elevation'>) {
+function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation = 35, room = 1 }: Pick<Scene3DProps, 'topology' | 'positions' | 'rotation' | 'fitKey' | 'autoFit' | 'elevation'> & { room?: number }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null;
   const invalidate = useThree((s) => s.invalidate);
@@ -255,7 +260,7 @@ function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation =
     lastFit.current = { key: fitKey, r: b.r, controls: !!controls };
     const fov = (camera.fov * Math.PI) / 180;
     const aspect = Math.max(0.3, Math.min(1, camera.aspect || 1));
-    const dist = (b.r / Math.sin(fov / 2)) / aspect * 0.95 + b.r * 0.2;
+    const dist = room * ((b.r / Math.sin(fov / 2)) / aspect * 0.95 + b.r * 0.2);
     const elev = (elevation * Math.PI) / 180;
     const target = new THREE.Vector3(...b.c);
     camera.position.set(b.c[0], b.c[1] + dist * Math.sin(elev), b.c[2] + dist * Math.cos(elev));
@@ -265,7 +270,7 @@ function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation =
     camera.updateProjectionMatrix();
     if (controls) { controls.target.copy(target); controls.update(); } else camera.lookAt(target);
     invalidate();
-  }, [positions, rotation, fitKey, autoFit, elevation, topology, camera, controls, invalidate]);
+  }, [positions, rotation, fitKey, autoFit, elevation, room, topology, camera, controls, invalidate]);
   return null;
 }
 
@@ -306,7 +311,8 @@ export default function Scene3D(props: Scene3DProps) {
         // accessible name for the canvas (review N8)
         gl.domElement.setAttribute('role', 'img');
         gl.domElement.setAttribute('aria-label', '3D view of the simulated piece. Drag to turn, pinch or scroll to zoom, two fingers to pan.');
-        gl.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); props.onContextLost?.(); });
+        // (three drops the context itself when the canvas is taken off the page: that is no failure)
+        gl.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (gl.domElement.isConnected) props.onContextLost?.(); });
       }}
       style={{ touchAction: 'none' }}
     >
@@ -318,9 +324,10 @@ export default function Scene3D(props: Scene3DProps) {
       <directionalLight position={[-60, -20, -40]} intensity={0.35} />
       <Piece topology={props.topology} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} />
       </>)}
+      {props.filling && props.positions && <Filling surfaces={props.filling} positions={props.positions} rotation={props.rotation} inset={FILLING_INSET * props.topology.wbar} dark={palette.dark} />}
       {props.overlay && <Overlay segs={props.overlay} rotation={props.rotation} color={props.colors.palette.flat} />}
       {props.marks && <Overlay segs={props.marks} rotation={props.rotation} color={props.colors.palette.highlight} opacity={1} lift={0.3} order={2} />}
-      <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} elevation={props.elevation} />
+      <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} elevation={props.elevation} room={props.filling ? 1.12 : 1} />
       <Controls damping={!reduced} />
     </Canvas>
   );
