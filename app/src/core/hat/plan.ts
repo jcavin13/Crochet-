@@ -17,9 +17,9 @@ import { HatError, type BrimKind, type HatDesign, type HatPart, type HatPlan, ty
 export const WARN_PCT = 4;
 export const REFUSE_PCT = 10;
 /** Extra stitches of a slouchy hat's sides over its band. */
-export const SLOUCH = 0.18;
+export const SLOUCH = 0.2;
 /** … and how much longer it is. */
-const SLOUCH_LENGTH = 1.18;
+const SLOUCH_LENGTH = 1.22;
 /** A brimmed hat sits higher: crown to brim, as a share of the length of a hat that covers the ears. */
 const SET_ON_LENGTH = 0.78;
 
@@ -90,7 +90,7 @@ function fitCounts(d: HatDesign, target: number, rib: number, step: number | nul
       };
       if (!slouch) { take(band, 0); return; }
       const want = band * (1 + SLOUCH);
-      for (let sides = Math.ceil((band * 1.1) / all) * all; sides <= band * 1.27; sides += all) {
+      for (let sides = Math.ceil((band * 1.14) / all) * all; sides <= band * 1.3; sides += all) {
         take(sides, (band % (sides - band) ? 1.5 : 0) + 0.15 * Math.abs(100 * (sides / want - 1)));
       }
     }

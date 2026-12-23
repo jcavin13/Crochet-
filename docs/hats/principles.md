@@ -63,7 +63,7 @@ Wormhead). Crochet is generally held to give less than knitting, so we start at 
 one of the first things to check with a real hat. So are the words of the size check (`onHeads`: too tight, snug,
 comfortable, loose, too loose).
 
-A slouchy hat has about 18 % more stitches in the sides than in the band, and is 18 % longer. A bucket or sun hat
+A slouchy hat has about 20 % more stitches in the sides than in the band, and is 22 % longer. A bucket or sun hat
 sits higher: 78 % of the length down to its brim.
 
 ## 3. Crown
