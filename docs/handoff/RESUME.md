@@ -124,3 +124,4 @@ The owner is not named here on purpose.
 - PR 55 merged (73f5474) and live. Owner: merge the cycle 3 frame and round fixes at green (approved). N43 + N45 (roll stitches, sc-to-tall
   step) is NOT part of that: show results, then ask.
 - Cycle 3 agents: `aeccd24485d2af7d3` round pieces (N50+); `accf121672bbcfb38` N43+N45 test, then frames (N46-N49, branched without N43/N45).
+- 2026-12-23: cycle 3 round pieces (N50, N51, decision 124) merged into `engine-merge` and up as a pull request; merge when green (owner approved). Next: agent accf...'s roll-stitch test (show, do not merge), then its cycle 3 frames.
