@@ -80,4 +80,4 @@ export function apart(a: P2[], b: P2[]): { asIs: number; sized: number; scale: n
   let v = Infinity, sc = 1; for (let s = 0.7; s <= 1.2001; s += 0.02) { const d = best(s); if (d < v) { v = d; sc = s; } }
   return { asIs: best(1), sized: v, scale: sc };
 }
-export const stuffed = (net: Network, stretch: number, sewn = true) => { const t0 = performance.now(), j = setupStuffing(net, simConfig, { stretch, sewn, ring: true }); j.run(Infinity); return { j, X: j.positions(), ms: performance.now() - t0 }; };
+export const stuffed = (net: Network, stretch: number, sewn = true) => { const t0 = performance.now(), j = setupStuffing(net, simConfig, { stretch, sewn, mu: 0 }); j.run(Infinity); return { j, X: j.positions(), ms: performance.now() - t0 }; };

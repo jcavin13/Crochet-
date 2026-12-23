@@ -12,7 +12,9 @@ import { springEnergy, type SpringSet } from './lbfgs';
 import { formOf } from './formStart';
 import { createSim } from './sim';
 import { simulate } from './solve';
-import { addFillEnergy, closedParts, fillPressure, flatRing, Filling, setupStuffing, STUFFED_STRETCH } from './stuff';
+import { addFillEnergy, addShapeEnergy, chordsOf, closedParts, fillPressure, flatRing, Filling, meanStretch, PACKED_SHEAR, packedStiffness, RING_FROM, RING_FULL, setupStuffing, shapeStiffness, STUFFED_STRETCH, type StuffOptions } from './stuff';
+import { ovalForm, ovalLength } from './ovalStart';
+import { hungPart, outlineDistance } from './skirt';
 
 const HEAD = 'title: t\nterms: US\nyarn: medium-4\nhook: 5.0mm\nnotation: 2\n\n';
 function pattern(text: string) {
@@ -22,6 +24,7 @@ function pattern(text: string) {
 }
 const preset = (n: string) => pattern(readFileSync(fileURLToPath(new URL(`../../../../data/presets/amigurumi/${n}.cro`, import.meta.url)), 'utf8'));
 const netOf = (p: ReturnType<typeof pattern>) => buildNetwork(p, paramsFor(p));
+const TOADSTOOL = revolve({ profile: { points: [{ r: 0, z: 0 }, { r: 14, z: 0 }, { r: 12, z: 40 }, { r: 45, z: 38 }, { r: 46, z: 46 }, { r: 30, z: 72 }, { r: 0, z: 80 }] }, params: paramsFor(preset('sphere')) }).text;
 const BALL = `Rnd 1: mr, 6 sc in ring. (6)
 Rnd 2: inc x6. (12)
 Rnd 3: *sc, inc* x6. (18)
@@ -53,6 +56,8 @@ function net(edges: [number, number, number][], n: number): SpringSet {
   return { n, m, I: Int32Array.from(edges, (e) => e[0]), J: Int32Array.from(edges, (e) => e[1]), L: Float64Array.from(edges, (e) => e[2]), kL: Float64Array.from(edges, (e) => 1 / e[2]), slack: new Uint8Array(m) };
 }
 const dist = (x: ArrayLike<number>, a: number, b: number) => Math.hypot(x[3 * a] - x[3 * b], x[3 * a + 1] - x[3 * b + 1], x[3 * a + 2] - x[3 * b + 2]);
+
+const run = (w: Network, stretch: number, sewn = false) => { const j = setupStuffing(w, simConfig, { stretch, sewn }); j.run(Infinity); return { X: j.positions(), r: j.report(), j }; };
 
 describe('the closed surface of the stitch graph', () => {
   it('closes every piece that ends in a round to draw shut, and turns outward where the right side is outside', () => {
@@ -113,12 +118,18 @@ describe('a wide flat ring partway up', () => {
     // left open at 6, the same end is a ring round a hole
     expect(flatRing(R(drum), Z(drum), false)).toBeCloseTo(24 / 30);
     const stalk = [[6, 0], [12, 0], ...tube(6, 12, 6), [18, 36], [24, 36], [30, 36], ...tube(3, 36, 40)];
-    expect(flatRing(R(stalk), Z(stalk), true)).toBeCloseTo(18 / 36);
+    expect(flatRing(R(stalk), Z(stalk), true)).toBeCloseTo((18 + 0.5 * 6) / 36); // the last step, 6 out and 4 up, counts half
   });
-  it('keeps mushrooms out of the view, sewn on or not, and no other preset', () => {
-    const toadstool = revolve({ profile: { points: [{ r: 0, z: 0 }, { r: 14, z: 0 }, { r: 12, z: 40 }, { r: 45, z: 38 }, { r: 46, z: 46 }, { r: 30, z: 72 }, { r: 0, z: 80 }] }, params: paramsFor(preset('sphere')) }).text;
-    for (const w of [netOf(preset('mushroom')), netOf(pattern(toadstool))]) for (const sewn of [false, true]) expect(closedParts(w, sewn)).toMatchObject({ ok: false, reason: 'ring' });
-    for (const n of ['bead', 'sphere', 'egg', 'pear', 'headbody', 'cone', 'cylinder', 'bowl']) expect(closedParts(netOf(preset(n)), true).ok, n).toBe(true);
+  it('counts a slope in part, so that nothing jumps as an underside gets steeper', () => {
+    const at = (up: number) => { const p = [[6, 0], [12, 0], [12, 6], [12, 12], [18, 12 + up], [24, 12 + 2 * up], [30, 12 + 3 * up], [30, 40]]; return flatRing(p.map((q) => q[0]), p.map((q) => q[1]), true); };
+    expect(at(0)).toBeCloseTo(0.6); expect(at(2.4)).toBeCloseTo(0.6); expect(at(12)).toBe(0);
+    for (let up = 0; up < 12; up += 0.2) { expect(at(up + 0.2)).toBeLessThanOrEqual(at(up) + 1e-12); expect(at(up) - at(up + 0.2)).toBeLessThan(0.07); }
+    expect(packedStiffness(RING_FROM)).toBe(0); expect(packedStiffness(RING_FULL)).toBe(PACKED_SHEAR); expect(packedStiffness((RING_FROM + RING_FULL) / 2)).toBeCloseTo(PACKED_SHEAR / 2);
+  });
+  it('is found on mushrooms, and on no other preset', () => {
+    const mu = (w: Network) => { const j = setupStuffing(w, simConfig, { stretch: 0.03, sewn: true }); return j.filling.parts[0].mu; };
+    for (const w of [netOf(preset('mushroom')), netOf(pattern(TOADSTOOL))]) expect(mu(w)).toBe(PACKED_SHEAR);
+    for (const n of ['bead', 'sphere', 'egg', 'pear', 'headbody', 'cone', 'cylinder', 'bowl']) expect(mu(netOf(preset(n))), n).toBe(0);
   });
 });
 
@@ -206,7 +217,6 @@ describe('known answers', () => {
 });
 
 describe('stuffed pieces', () => {
-  const run = (w: Network, stretch: number, sewn = false) => { const j = setupStuffing(w, simConfig, { stretch, sewn }); j.run(Infinity); return { X: j.positions(), r: j.report(), j }; };
   /** mean radius and height of every round, from the piece's own axis */
   const outline = (s: ClosedSurface, X: Float64Array) => {
     const ax = axisOf(s, X), c = [0, 1, 2].map((d) => s.rounds.flat().reduce((t, i) => t + X[3 * i + d], 0) / s.rounds.flat().length);
@@ -264,20 +274,6 @@ describe('stuffed pieces', () => {
       expect(Math.abs(r.height / size.height - 1)).toBeLessThan(0.02);
     }
   });
-  it('a body with a skirt worked into it is stuffed, and the skirt left out', () => {
-    const P = paramsFor(preset('sphere'));
-    const p = pattern(revolve({ profile: presetProfile('pear'), params: P, loops: [{ at: { t: 0.6 }, loop: 'blo', use: 'ridge', for: 'skirt', part: { kind: 'skirt', lengthMm: 30, flareDeg: 30, down: true, edge: 'plain' } }] }).text);
-    const w = netOf(p), c = closedParts(w);
-    expect(c.ok && c.surfaces.map((s) => p.graph.pieces![s.piece].name)).toEqual(['Body']);
-    const { X, j, r } = run(w, 0.08);
-    expect(j.converged()).toBe(true);
-    expect(r.leftOut).toEqual(p.graph.pieces!.slice(1).map((q) => q.name));
-    for (let i = 0; i < w.nNodes; i++) expect(Number.isNaN(X[3 * i]), String(i)).toBe(i >= p.graph.pieces![1].firstNode);
-    // the skirt pulls on nothing: the body is the one without it
-    const alone = run(netOf(pattern(revolve({ profile: presetProfile('pear'), params: P }).text)), 0.08).r;
-    expect(r.width / alone.width).toBeCloseTo(1, 2);
-    expect(r.height / alone.height).toBeCloseTo(1, 2);
-  });
   it('createSim shows it round by round and leaves the network and the other states alone', () => {
     const p = pattern(BALL), P = paramsFor(p), w = buildNetwork(p, P), L = Float64Array.from(w.L), k = Float64Array.from(w.k);
     const sim = createSim(p, P, { network: w, stuff: { stretch: 0.08 }, start: 'form' });
@@ -293,4 +289,188 @@ describe('stuffed pieces', () => {
     const open = createSim(preset('bowl'), P, { stuff: { stretch: 0.08 } });
     expect(() => open.step(10)).toThrow(/does not close/);
   }, 60000);
+});
+
+describe('packed filling keeps its shape (a wide flat underside)', () => {
+  it('costs what the stated shear stiffness says, nothing for growing evenly, and has the right gradient', () => {
+    // a ball of 642 points, the chords from the generator's own rule
+    const { x, tri } = icosphere(30, 3), n = x.length / 3, order = Array.from({ length: n }, (_, i) => i).sort((a, b) => x[3 * a + 2] - x[3 * b + 2]);
+    const Z = Array.from({ length: 41 }, (_, k) => -30 + 1.5 * k), R = Z.map((z) => Math.sqrt(Math.max(0, 900 - z * z)));
+    const c = chordsOf(order, x, 0, R, Z, 6.5), V = volume(mesh(tri), x);
+    expect(c.L.length).toBeGreaterThan(5 * n);
+    const E = (y: Float64Array) => addShapeEnergy(c, 1, y, new Float64Array(y.length), 0);
+    expect(E(x.map((v) => 1.3 * v))).toBeLessThan(1e-18);
+    // κ = 15 G V / ΣL: a small squash ε at constant volume stores G V ε:ε
+    const len = c.L.reduce((a, b) => a + b, 0), e = 1e-3;
+    const bent = [[e, e, -2 * e], [-2 * e, e, e], [e, -e, 0]];
+    for (const [a, b, d] of bent) { const k = (E(x.map((v, i) => v * (1 + [a, b, d][i % 3]))) * 15) / len; expect(k / (a * a + b * b + d * d)).toBeGreaterThan(0.85); expect(k / (a * a + b * b + d * d)).toBeLessThan(1.15); }
+    expect(V).toBeGreaterThan(0);
+    const y = x.map((v, i) => v * (1 + 0.1 * [1, -0.5, 0.3][i % 3]) + 0.3 * Math.sin(7 * i)), g = new Float64Array(y.length);
+    addShapeEnergy(c, 0.7, y, g, 0);
+    for (const i of [0, 100, 501, 1200]) { const h = 1e-4, p = y.slice(), m = y.slice(); p[i] += h; m[i] -= h; const no = new Float64Array(y.length); expect(g[i]).toBeCloseTo((addShapeEnergy(c, 0.7, p, no, 0) - addShapeEnergy(c, 0.7, m, no, 0)) / (2 * h), 6); }
+  });
+  const flat = (w: Network, o: StuffOptions) => { const j = setupStuffing(w, simConfig, { sewn: true, ...o }); j.run(Infinity); return { j, r: j.report() }; };
+  it('a mushroom stays a mushroom: lower and wider than under an even filling, near its drawn size', () => {
+    for (const [w, drawn] of [[netOf(preset('mushroom')), 40], [netOf(pattern(TOADSTOOL)), 80]] as const) for (const stretch of [0.03, 0.08]) {
+      const air = flat(w, { stretch, mu: 0 }).r, own = flat(w, { stretch });
+      expect(own.j.converged()).toBe(true); expect(own.r.packed).toBe(true); expect(own.r.crossings).toBe(0);
+      expect(own.r.stretch).toBeCloseTo(stretch, 3);
+      expect(own.r.height).toBeLessThan(air.height - 7); expect(own.r.height).toBeGreaterThan(drawn);
+      expect(own.r.width).toBeGreaterThan(air.width);
+      // G = µP, P the pressure the fabric really is under
+      const [p] = own.j.filling.parts, s = own.j.filling.springs, x = own.j.filling.x; let f = 0;
+      for (const q of p.fabric) { const d = dist(x, s.I[q], s.J[q]); f += s.kL[q] * (d - s.L[q]) * d; }
+      const V = volume(p.surface, x), G = (shapeStiffness(s, p, stretch) * p.chords!.L.reduce((a, b) => a + b, 0)) / 15 / V;
+      expect(G / (f / 3 / V)).toBeGreaterThan(0.85 * PACKED_SHEAR); expect(G / (f / 3 / V)).toBeLessThan(1.15 * PACKED_SHEAR);
+      expect(meanStretch(s, x, p.fabric)).toBeCloseTo(stretch, 3);
+    }
+  });
+  it('is the same shape from different starts', () => {
+    const j = setupStuffing(netOf(pattern(TOADSTOOL)), simConfig, { stretch: 0.03, sewn: true }), x0 = j.filling.x.slice();
+    j.run(Infinity);
+    const own = j.surfaces[0].rounds.flat().filter((_, k) => k % 7 === 0), apart = (x: ArrayLike<number>) => own.flatMap((a, k) => own.slice(k + 1).map((b) => dist(x, a, b)));
+    const want = apart(j.filling.x);
+    for (const start of [x0.map((v, i) => v * [0.7, 0.7, 1.4][i % 3]), x0.map((v, i) => v + 2 * Math.sin(3 * i))]) {
+      const f = new Filling(j.filling.springs, j.filling.parts.map((q) => ({ ...q })), start, 0.03);
+      f.run();
+      expect(f.converged).toBe(true);
+      const d = apart(f.x).map((v, k) => v - want[k]);
+      expect(Math.sqrt(d.reduce((a, b) => a + b * b, 0) / d.length)).toBeLessThan(0.3);
+    }
+  });
+});
+
+describe('parts worked into a stuffed body', () => {
+  const P = paramsFor(preset('sphere'));
+  const skirt = (t: number, flareDeg: number, lengthMm = 30, name = 'skirt') => ({ at: { t }, loop: 'blo' as const, use: 'ridge' as const, for: name, part: { kind: 'skirt' as const, lengthMm, flareDeg, down: true, edge: 'plain' as const } });
+  const dressed = (profile: string | { r: number; z: number }[], ...loops: ReturnType<typeof skirt>[]) => pattern(revolve({ profile: typeof profile === 'string' ? presetProfile(profile) : { points: profile }, params: P, loops }).text);
+  const go = (p: ReturnType<typeof pattern>, stretch = 0.08) => { const w = netOf(p), j = setupStuffing(w, simConfig, { stretch }); expect(j.positions().some(Number.isNaN)).toBe(true); j.run(Infinity); return { w, j, X: j.positions(), r: j.report() }; };
+  /** signed solid angle of the closed surface seen from stitch i, in turns: 1 inside, 0 outside */
+  const turns = (s: ClosedSurface, X: ArrayLike<number>, i: number) => {
+    const mid = s.lids.map(({ rim }) => [0, 1, 2].map((d) => rim.reduce((t, q) => t + X[3 * q + d], 0) / rim.length)), T = [...s.tri];
+    s.lids.forEach(({ rim, turn }, l) => rim.forEach((a, k) => { const b = rim[(k + 1) % rim.length]; T.push(...(turn > 0 ? [a, b] : [b, a]), -1 - l); }));
+    let w = 0;
+    for (let t = 0; t < T.length; t += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => [0, 1, 2].map((d) => (T[t + k] < 0 ? mid[-1 - T[t + k]][d] : X[3 * T[t + k] + d]) - X[3 * i + d]));
+      const dot = (u: number[], v: number[]) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], [la, lb, lc] = [a, b, c].map((v) => Math.hypot(...v));
+      w += 2 * Math.atan2(a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]), la * lb * lc + dot(a, b) * lc + dot(b, c) * la + dot(c, a) * lb);
+    }
+    return Math.abs(w) / (4 * Math.PI);
+  };
+  it('knows how far a point is from an outline, and which way is out', () => {
+    const drum = [{ r: 0, z: 0 }, { r: 10, z: 0 }, { r: 10, z: 20 }, { r: 0, z: 20 }];
+    expect(outlineDistance(drum, 13, 10)).toMatchObject({ d: 3, nr: 1, nz: 0 });
+    expect(outlineDistance(drum, 8, 10)).toMatchObject({ d: -2, nr: 1 });
+    expect(outlineDistance(drum, 13, 24)).toMatchObject({ d: 5, nr: 0.6, nz: 0.8 });
+    expect(outlineDistance(drum, 10, 10)).toMatchObject({ d: 0, nr: 1 });
+  });
+  it('a skirt hangs outside its body, below its join, at light and firm; the body is the one without it', () => {
+    const p = dressed('pear', skirt(0.6, 30)), first = p.graph.pieces![1].firstNode;
+    const bare = netOf(pattern(revolve({ profile: presetProfile('pear'), params: P }).text));
+    expect(bare.nNodes).toBe(first);
+    for (const stretch of [0.03, 0.08]) {
+      const { w, j, X, r } = go(p, stretch);
+      expect(j.converged()).toBe(true);
+      expect(r).toMatchObject({ leftOut: [], hung: ['Skirt'], bunched: [], crossings: 0, bodies: 1 });
+      expect(X.some(Number.isNaN)).toBe(false);
+      const z = (i: number) => [0, 1, 2].reduce((t, d) => t + X[3 * i + d] * r.axis[d], 0), mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+      const h = hungPart(w, 1)!, join = mean(h.rounds[0].flatMap((i) => w.anchors[i]).map(z)), hem = mean(h.rounds[h.rounds.length - 1].map(z));
+      expect(join - hem).toBeGreaterThan(18); expect(join - hem).toBeLessThan(31);
+      for (let i = first; i < w.nNodes; i++) expect(turns(j.surfaces[0], X, i)).toBeLessThan(0.5);
+      // the body has the shape it has without the skirt: the same distances between its stitches
+      const own = setupStuffing(bare, simConfig, { stretch }); own.run(Infinity);
+      const Y = own.positions(), ids = Array.from({ length: first }, (_, i) => i).filter((i) => i % 7 === 0);
+      let worst = 0;
+      for (const a of ids) for (const b of ids) worst = Math.max(worst, Math.abs(dist(X, a, b) - dist(Y, a, b)));
+      expect(worst).toBeLessThan(0.5);
+    }
+  });
+  it('two skirts: the upper one lies outside the lower one', () => {
+    const p = dressed('headbody', skirt(0.2, 45, 24, 'under'), skirt(0.32, 30, 40, 'over')), { w, j, X, r } = go(p);
+    expect(r).toMatchObject({ hung: ['Under', 'Over'], bunched: [] });
+    const h = [1, 2].map((k) => hungPart(w, k)!), ax = r.axis, all = j.surfaces[0].rounds.flat(), c = [0, 1, 2].map((d) => all.reduce((t, i) => t + X[3 * i + d], 0) / all.length);
+    const rz = (i: number) => { const v = [0, 1, 2].map((d) => X[3 * i + d] - c[d]), z = v[0] * ax[0] + v[1] * ax[1] + v[2] * ax[2]; return { r: Math.sqrt(Math.max(0, v[0] ** 2 + v[1] ** 2 + v[2] ** 2 - z * z)), z }; };
+    const ring = (ids: number[]) => { const v = ids.map(rz); return { r: v.reduce((t, q) => t + q.r, 0) / v.length, z: v.reduce((t, q) => t + q.z, 0) / v.length }; };
+    const u = [...h[0].rounds].reverse().map(ring), under = [{ r: 0, z: u[0].z }, ...u, { r: 0, z: u[u.length - 1].z }];
+    expect(Math.min(...h[1].rounds.flat().map(rz).map((q) => outlineDistance(under, q.r, q.z).d))).toBeGreaterThan(1.5);
+  });
+  it('says so when a part is too narrow to pass over the body, and leaves out what is not worked all round', () => {
+    // a tube from the neck of a body 7.6 cm wide
+    const body = [[0, 0], [38, 30], [30, 60], [16, 72], [34, 105], [0, 140]].map(([r, z]) => ({ r, z }));
+    expect(go(dressed(body, skirt(0.5, 10, 40, 'cape'))).r).toMatchObject({ hung: ['Cape'], bunched: ['Cape'] });
+    const ear = BALL.replace('Rnds 6-10: sc in each st around. (30)', 'Rnds 6-8: sc in each st around. (30)\nRnd 9: sc in blo of each st around. (30)\nRnd 10: sc in each st around. (30)');
+    const ears = [1, 2].map((k) => `piece Ear${k}:\n${k === 1 ? 'Row 1' : 'Rnd 1'}: sc in flo of next 5 st of Rnd 8 of Body${k === 1 ? ', turn' : ''}. (5)\n${k === 1 ? 'Row 2: ch 1, sc in each st across' : 'Rnd 2: sc in each st around'}. (5)\n`);
+    for (const [k, e] of ears.entries()) {
+      const w = netOf(pattern(`${HEAD}piece Body:\n${ear}\n${e}\nmake Body: Body.\nmake Ear: Ear${k + 1}.\n`));
+      expect(hungPart(w, 1), String(k)).toBeNull();
+      const j = setupStuffing(w, simConfig, { stretch: 0.03 }); j.run(Infinity);
+      expect(j.report()).toMatchObject({ leftOut: ['Ear'], hung: [] });
+      expect(j.positions().slice(3 * w.graph.pieces![1].firstNode, 3 * w.nNodes).every(Number.isNaN)).toBe(true);
+    }
+  });
+});
+
+describe('a piece worked round both sides of a chain', () => {
+  const SOLE = `Foundation: ch 9.
+Rnd 1: sc in 2nd ch from hook, sc in next 6 chs, 3 sc in next ch, working along the other side of the chain, sc in next 6 chs, 2 sc in next ch. (18)
+Rnd 2: 2 sc in next st, sc in next 6 sts, 2 sc in each of next 3 sts, sc in next 6 sts, 2 sc in each of next 2 sts. (24)
+Rnds 3-5: sc in each st around. (24)
+`;
+  const FOOT = `${SOLE}Rnd 6: sc in next 6 sts, dec x6, sc in next 6 sts. (18)
+Rnds 7-10: sc in each st around. (18)
+Rnd 11: *sc, dec* x6. (12)
+Rnd 12: dec x6. (6)
+`;
+  it('closes: the chain is an opening sewn up by round 1 on both its sides', () => {
+    const w = netOf(pattern(FOOT)), r = closedSurface(w);
+    if (!r.ok) throw new Error(r.reason);
+    expect(isClosed(r.surface)).toBe(true);
+    expect(r.surface).toMatchObject({ end: 'gathered', lids: [{ turn: -1 }] });
+    expect(r.surface.rounds).toHaveLength(12);
+    // eight chains, one skipped to turn: all of them are corners of the surface
+    expect(new Set(r.surface.tri).size).toBe(w.nNodes - 1);
+    // the sole alone is open; a chain worked along one side only is no such start
+    expect(closedParts(netOf(pattern(SOLE)))).toEqual({ ok: false, reason: 'open', stitches: 24 });
+    expect(closedParts(netOf(pattern(SOLE)), true).ok).toBe(true);
+  });
+  it('its stitches keep their size where the rounds stop growing, and the network is left as it is', () => {
+    const w = netOf(pattern(FOOT)), f = ovalForm(w, simConfig)!, L = Float64Array.from(w.L);
+    expect(Math.max(...Array.from(L).filter((_, q) => w.kind[q] === 2))).toBeGreaterThan(40); // the flat reference's
+    for (let q = 0; q < w.m; q++) { const l = ovalLength(w, f.X, q); if (l !== null) { expect(l).toBeLessThan(13); expect(l).toBeGreaterThan(3); } }
+    // where every round lies outside the one before, both say the same
+    for (let q = 0; q < w.m; q++) if (Math.max(w.particleRound[w.I[q]], w.particleRound[w.J[q]]) <= 2 && w.kind[q] === 1) expect(Math.abs(ovalLength(w, f.X, q)! - L[q])).toBeLessThan(0.6);
+    setupStuffing(w, simConfig, { stretch: 0.03 }).run(Infinity);
+    expect(w.L).toEqual(L);
+  });
+  it('a foot fills out without folds: longer than wide, the leg behind the toe; the same as one of two pieces', () => {
+    const w = netOf(pattern(FOOT)), { X, j, r } = run(w, 0.08);
+    expect(j.converged()).toBe(true);
+    expect(r).toMatchObject({ crossings: 0, sewn: false, packed: false });
+    const mid = (ids: number[]) => [0, 1, 2].map((d) => ids.reduce((t, i) => t + X[3 * i + d], 0) / ids.length), s = j.surfaces[0];
+    // the middle of the sole lies well in front of the line up the leg
+    const a = mid(s.rounds[7]), up = mid(s.rounds[9]).map((v, d) => v - a[d]), v = mid(s.rounds[2]).map((q, d) => q - a[d]);
+    const along = v.reduce((t, q, d) => t + q * up[d], 0) / Math.hypot(...up);
+    expect(Math.sqrt(v.reduce((t, q) => t + q * q, 0) - along * along)).toBeGreaterThan(5);
+    const two = netOf(pattern(`${HEAD}piece Foot:\n${FOOT}\npiece Ball:\n${BALL}\nmake Foot: Foot.\nmake Ball: Ball.\n`)), both = run(two, 0.08);
+    expect(both.r).toMatchObject({ bodies: 2, leftOut: [], crossings: 0 });
+    const ids = s.rounds.flat().filter((_, k) => k % 5 === 0);
+    for (const a of ids) for (const b of ids) expect(Math.abs(dist(both.X, a, b) - dist(X, a, b))).toBeLessThan(1);
+  });
+  it('has its right side outside, like a ball: the rounds run the same way seen from the last one', () => {
+    const way = (text: string) => {
+      const { X, j } = run(netOf(pattern(text)), 0.03), s = j.surfaces[0], p = (i: number) => [0, 1, 2].map((d) => X[3 * i + d]), mid = (ids: number[]) => ids.map(p).reduce((a, b) => a.map((v, d) => v + b[d] / ids.length), [0, 0, 0]);
+      const ids = s.rounds[4].slice().sort((a, b) => a - b), c = mid(ids), up = mid(s.rounds[5]).map((v, d) => v - c[d]);
+      return Math.sign(ids.reduce((t, i, k) => { const u = p(i).map((v, d) => v - c[d]), w = p(ids[(k + 1) % ids.length]).map((v, d) => v - c[d]); return t + (u[1] * w[2] - u[2] * w[1]) * up[0] + (u[2] * w[0] - u[0] * w[2]) * up[1] + (u[0] * w[1] - u[1] * w[0]) * up[2]; }, 0));
+    };
+    expect(way(BALL)).toBe(-1);
+    expect(way(FOOT)).toBe(-1);
+  });
+  it('sewn onto something flat, its open end is flat', () => {
+    const { X, j, r } = run(netOf(pattern(SOLE)), 0.08, true), rim = j.surfaces[0].rounds.at(-1)!;
+    // every stitch of the edge in the plane through three of them
+    const p = (i: number) => [0, 1, 2].map((d) => X[3 * i + d]), [a, b, c] = [0, 8, 16].map((k) => p(rim[k])), u = b.map((v, d) => v - a[d]), v = c.map((q, d) => q - a[d]);
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n);
+    for (const i of rim) expect(Math.abs(p(i).reduce((t, q, d) => t + ((q - a[d]) * n[d]) / l, 0))).toBeLessThan(0.5);
+    expect(r.sewn).toBe(true);
+  });
 });
