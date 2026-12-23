@@ -12,6 +12,10 @@
  *
  * Both this and today's growth are solved, round by round, and the state of lower energy is kept, so no
  * round ends at a higher energy than without the option (up to FORM_MAX_NODES stitches; above, only today's). Deterministic (only +, −, ×, ÷, √ and detmath).
+ *
+ * The springs do not know the right side of the fabric from the wrong one: a shape and its mirror image have the
+ * same energy, lengths and measures. Hollow pieces are shown with the right side of round 1 outside, as they are
+ * made up (decision 133): the form climbs away from it, and a state that came out the other way is mirrored.
  */
 import type { SimConfig } from '../params';
 import { hyp, now } from './lbfgs';
@@ -133,6 +137,45 @@ function flatLayout(net: Network, cfg: SimConfig): Float64Array {
   return X;
 }
 
+/** The mirror image in the plane the piece was begun in: same energy, the other side of the fabric outside. */
+const mirrored = (X: Float64Array): Float64Array => X.map((v, k) => (k % 3 === 2 ? -v : v));
+
+/**
+ * Tells whether the rounds 0…r of a state climb towards the right side of round 1, which is then inside: the sum over
+ * neighbouring rounds of (mean area vector) · (step from middle to middle), each round read in the direction in
+ * which it runs in the flat layout, right side up. Null when that layout cannot be drawn.
+ */
+export function wrongSideOut(net: Network, cfg: SimConfig): ((X: ArrayLike<number>, r: number) => boolean) | null {
+  const g = net.graph;
+  let P: ArrayLike<number>;
+  try { P = referenceEmbedding(net, g.rounds.length - 1, cfg).P; } catch { return null; }
+  const rounds = g.rounds.map((_, r) => roundNodeIds(g, r).filter((i) => countsAsStitch(g.nodes[i])));
+  const way = rounds.map((ids) => {
+    let a = 0;
+    ids.forEach((i, k) => { const j = ids[(k + 1) % ids.length]; a += P[2 * i] * P[2 * j + 1] - P[2 * j] * P[2 * i + 1]; });
+    return a < 0 ? -1 : 1;
+  });
+  if (way.length === 0 || rounds.some((ids) => ids.some((i) => !Number.isFinite(P[2 * i])))) return null;
+  return (X, r) => {
+    let climb = 0;
+    let before: { a: number[]; c: number[] } | null = null;
+    for (let q = 0; q <= r && q < rounds.length; q++) {
+      const ids = rounds[q], n = ids.length;
+      if (n < 3) continue;
+      const c = [0, 0, 0], a = [0, 0, 0];
+      for (const i of ids) for (let d = 0; d < 3; d++) c[d] += X[3 * i + d] / n;
+      for (let k = 0; k < n; k++) {
+        const u = 3 * ids[k], v = 3 * ids[(k + 1) % n];
+        const ux = X[u] - c[0], uy = X[u + 1] - c[1], uz = X[u + 2] - c[2], vx = X[v] - c[0], vy = X[v + 1] - c[1], vz = X[v + 2] - c[2];
+        a[0] += way[q] * (uy * vz - uz * vy); a[1] += way[q] * (uz * vx - ux * vz); a[2] += way[q] * (ux * vy - uy * vx);
+      }
+      if (before) for (let d = 0; d < 3; d++) climb += (before.a[d] + a[d]) * (c[d] - before.c[d]);
+      before = { a, c };
+    }
+    return climb > 0;
+  };
+}
+
 export type StartKind = 'form' | 'layout' | 'nudge';
 
 /** Which other start suits the piece, or null: today's growth alone (also when its layout cannot be drawn). */
@@ -152,7 +195,7 @@ function pick(net: Network, cfg: SimConfig): { kind: StartKind; placer: Placer }
   const f = formOf(net, cfg);
   if (!f) return null;
   if (!(Math.max(...f.Z) - Math.min(...f.Z) >= FORM_MIN_RISE * Math.max(...f.R))) return null;
-  return { kind: 'form', placer: new FormPlacer(net, cfg, f.X) };
+  return { kind: 'form', placer: new FormPlacer(net, cfg, mirrored(f.X)) };
 }
 
 /**
@@ -183,10 +226,12 @@ export class BestStart implements FreeStates {
   usedOther = false;
   private final: Float64Array | null = null;
 
-  constructor(readonly today: Grower, readonly other: Grower) {}
+  /** `inside`: tells a state with the wrong side out (`wrongSideOut`); such a state is mirrored. Null: left as solved. */
+  constructor(readonly today: Grower, readonly other: Grower, private readonly inside: ((X: ArrayLike<number>, r: number) => boolean) | null = null) {}
 
   private get best(): Grower { return this.usedOther ? this.other : this.today; }
-  get X(): Float64Array { return this.final ?? this.other.X; }
+  private faced(X: Float64Array, r: number): Float64Array { return this.inside?.(X, r) ? mirrored(X) : X; }
+  get X(): Float64Array { return this.final ?? this.faced(this.other.X, this.other.round); }
   get energy(): number { return this.phase === 'done' ? this.best.energy : this.other.energy; }
   get converged(): boolean { return this.phase === 'done' && this.best.converged; }
 
@@ -204,11 +249,11 @@ export class BestStart implements FreeStates {
       }
       if (last) {
         this.usedOther = better(this.other.energy, this.today.energy);
-        this.final = this.best.X;
+        this.final = this.faced(this.best.X, this.today.lastRound);
         this.phase = 'done';
       } else {
         const b = better(this.other.roundEnergies[r], this.today.roundEnergies[r]) ? this.other : this.today;
-        this.snapshots.push(b.snapshots[r]);
+        this.snapshots.push(this.faced(b.snapshots[r], r));
         this.roundEnergies.push(b.roundEnergies[r]);
         this.roundConverged.push(b.roundConverged[r]);
         if (r === this.today.lastRound) this.phase = 'final';

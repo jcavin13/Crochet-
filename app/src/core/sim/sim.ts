@@ -16,7 +16,7 @@ import { restOnTable } from './rest';
 import { projectReport, type ProjectReport } from './projectReport';
 import { projectPins } from './projectPins';
 import { GOLDEN, Grower, makeGrower } from './solve';
-import { BestStart, startFor, type FreeStates } from './formStart';
+import { BestStart, startFor, wrongSideOut, type FreeStates } from './formStart';
 import { NO_LAYOUT, setupFlatBlock, type FlatSolvePool, type FlatBlockJob, type FlatBlockResult, type RoundStrain, type FlatVerdict, type FlatReason, type Disagreement, type FlatConvergence, type NotJudged } from './blockflat';
 import { referenceEmbedding, travelNodes, type PinMode } from './embedding';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
@@ -240,7 +240,8 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
   function free(): FreeStates {
     if (!freeGrower) {
       const other = opts.start === 'form' && !opts.table && grower instanceof Grower ? startFor(net, cfg) : null;
-      freeGrower = other ? new BestStart(grower as Grower, new Grower(net, cfg, { gtolRound: opts.gtolRound ?? tol.gtolRound, gtolFinal: opts.gtolFinal ?? tol.gtolFinal, placer: other.placer })) : grower;
+      freeGrower = other ? new BestStart(grower as Grower, new Grower(net, cfg, { gtolRound: opts.gtolRound ?? tol.gtolRound, gtolFinal: opts.gtolFinal ?? tol.gtolFinal, placer: other.placer }),
+        other.kind === 'layout' ? null : wrongSideOut(net, cfg)) : grower;
     }
     return freeGrower;
   }

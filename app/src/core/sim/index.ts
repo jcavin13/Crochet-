@@ -36,7 +36,7 @@ export type { Spine } from './spine';
 export { addTableEnergy, TABLE_GRAVITY, TABLE_STIFFNESS } from './table';
 export { restOnTable } from './rest';
 export { mayStand, setDown, standsFree, wayUp } from './standing';
-export { BestStart, formOf, startFor, FORM_MIN_RISE } from './formStart';
+export { BestStart, formOf, startFor, wrongSideOut, FORM_MIN_RISE } from './formStart';
 export type { TableOptions } from './table';
 export { closedParts, setupStuffing, STUFFED_STRETCH } from './stuff';
 export type { Firmness, StuffOptions, StuffReport } from './stuff';
