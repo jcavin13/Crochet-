@@ -9,6 +9,7 @@
 import { gaugeFromParams, hookLabel, nearestCount, paramsFromGauge, specialAngles, spreadEvenly, type AmiStitch } from '../amigurumi';
 import { paramSetById, stitchParam } from '../params';
 import { crownCounts, crownRounds, fiddly, growUnits, steadyRate } from './crown';
+import { FLAP_SHORTER, flapLines, flapsOf, planFlaps, tiesAllowed } from './flaps';
 import { easeFor, headSize, isSetOn, lengthForHead } from './sizes';
 import { motifText, ringText, unitsText, LIFT, type RoundStyle, type Run } from './text';
 import { hatYarn } from './yarns';
@@ -116,9 +117,10 @@ const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 const lcm = (a: number, b: number) => (a / gcd(a, b)) * b;
 
 /** The usual length of a hat of this kind for this head (cm), as `lengthCm` of the design. */
-export function usualLength(d: Pick<HatDesign, 'size' | 'headCm' | 'fit' | 'brim'>): number {
+export function usualLength(d: Pick<HatDesign, 'size' | 'headCm' | 'fit' | 'brim' | 'flaps'>): number {
   const covers = d.headCm === undefined ? headSize(d.size).lengthCm : lengthForHead(d.headCm);
-  return covers * (isSetOn(d.brim) ? SET_ON_LENGTH : d.fit === 'slouchy' ? SLOUCH_LENGTH : 1);
+  // the flaps cover the ears, so the hat need not
+  return covers * ((isSetOn(d.brim) ? SET_ON_LENGTH : d.fit === 'slouchy' ? SLOUCH_LENGTH : 1) - (flapsOf(d) ? FLAP_SHORTER : 0));
 }
 
 /** A band of texture made one row smaller; null: nothing left of it. */
@@ -261,10 +263,12 @@ function attempt(d: HatDesign, textures: readonly TextureBand[]): { plan: HatPla
   }
   for (const b of brim) push('brim', b.count, b.stitch, b.text, { ...(b.added !== undefined ? { added: b.added } : {}), ...(brimColor ? { color: brimColor } : {}) });
 
+  const flaps = flapsOf(d);
   const plan: HatPlan = {
     design: d, params, gauge, measured: !!d.gauge, headCm, easePct, flatRate, stitches: band, sideStitches: sides, joined, rounds,
     target: { circumferenceCm: targetCm, lengthCm },
     finished: { circumferenceCm: circ, sidesCm: (sides * w) / 10, lengthCm: lengthMm / 10, crownDiameterCm, brimCm: seen / 10 },
+    ...(flaps ? { flaps: planFlaps({ ...flaps, ...(colored ? {} : { color: undefined }) }, { band, last: rounds.length, headCm, body: d.stitch, params, circumferenceCm: circ }) } : {}),
     off: { circumferencePct: pct, lengthPct: 100 * (lengthMm / 10 / lengthCm - 1) }, warnings, text: '',
   };
   plan.text = hatText(plan);
@@ -320,13 +324,15 @@ function heading(p: HatPlan, r: HatRound): string[] {
 
 function finishing(p: HatPlan): string[] {
   const d = p.design, out: string[] = [];
-  out.push(p.joined
+  if (p.flaps) out.push('Finish: weave in the ends, and close the hole in the middle with the starting end.');
+  else out.push(p.joined
     ? 'Finish: weave in the ends, and close the hole in the middle with the starting end. For a smoother edge, leave out the last slip stitch and close the round with a needle.'
     : 'Finish: sl st in the next st to smooth the step. Weave in the ends, and close the hole in the middle with the starting end.');
   if (d.brim === 'folded') out.push(`Fold the rib up by half, about ${r1(p.finished.brimCm)} cm. The rib looks the same from both sides.`);
   if (d.brim === 'rolled') out.push('Roll the last rounds up to the outside. A few hidden stitches keep the roll in place.');
   if (d.brim === 'bucket' || d.brim === 'sun') out.push('A firm yarn (cotton) holds a brim better than a soft one. Press it with steam if the yarn allows it.');
   if (headSize(d.size).baby && d.headCm === undefined || p.headCm < 46.5) out.push('For a baby: no ties, cords, buttons or pompoms that can come off, and take the hat off for sleep.');
+  else if (p.flaps && !tiesAllowed(d)) out.push('For a child: no ties or cords on the flaps. A cord at the neck can strangle.');
   return out;
 }
 
@@ -336,6 +342,8 @@ export function brimRound(p: HatPlan): number | undefined {
   return k > 0 ? k : undefined;
 }
 
+const flapNote = ({ flaps: f }: HatPlan) => (f ? `Two earflaps, ${r1(f.widthCm)} cm wide and ${r1(f.depthCm)} cm deep. ` : '');
+
 export function hatText(p: HatPlan): string {
   const d = p.design, lines: string[] = [], keys = d.colors.length > 0;
   const g = `${r1(p.gauge.stitches)} sts x ${r1(p.gauge.rows)} rounds = 10 cm in ${d.stitch}`;
@@ -343,18 +351,19 @@ export function hatText(p: HatPlan): string {
   const ease = dif === 0 ? 'the same as the head' : `${Math.abs(dif)} % ${dif > 0 ? 'smaller' : 'larger'} than the head`;
   const head: [string, string][] = [['title', d.title], ['terms', 'US'], ['notation', '2'], ['yarn', p.params.yarn_weight], ['hook', hookLabel(d.hookMm ?? p.params.hook_mm)]];
   if (paramSetById(p.params.id)) head.push(['params', p.params.id]);
-  head.push(['shape', 'circle']);
+  if (!p.flaps) head.push(['shape', 'circle']);
   if (keys) head.push(['colors', d.colors.map((c) => `${c.key} ${c.name} ${c.hex}`).join('; ')]);
   head.push(['source', 'generated (hat designer)'], ['license', 'CC0-1.0'],
-    ['notes', `For a ${r1(p.headCm)} cm head. The band is ${r1(f.circumferenceCm)} cm around before it stretches, ${ease}. ${isSetOn(d.brim) ? 'Crown to brim' : 'Crown to edge'} ${r1(f.lengthCm)} cm along the fabric. Gauge ${g} (${p.measured ? 'your own' : 'estimated, make a swatch'}). ${p.joined ? 'Joined rounds, right side facing you; the chain at the start of a round is not a stitch.' : 'Worked in a spiral, right side facing you; mark the first stitch of each round.'}`]);
+    ['notes', `For a ${r1(p.headCm)} cm head. The band is ${r1(f.circumferenceCm)} cm around before it stretches, ${ease}. ${isSetOn(d.brim) ? 'Crown to brim' : 'Crown to edge'} ${r1(f.lengthCm)} cm along the fabric. ${flapNote(p)}Gauge ${g} (${p.measured ? 'your own' : 'estimated, make a swatch'}). ${p.joined ? 'Joined rounds, right side facing you; the chain at the start of a round is not a stitch.' : 'Worked in a spiral, right side facing you; mark the first stitch of each round.'}`]);
   for (const [k, v] of head) lines.push(`${k}: ${v}`);
+  if (p.flaps) lines.push('', 'piece Hat:', 'shape: circle');
   const rs = p.rounds;
   for (let i = 0; i < rs.length;) {
     const r = rs[i], before = [...heading(p, r), ...(r.before ?? [])];
     const flat = (k: number) => rs[k].before?.length || heading(p, rs[k]).length;
     let j = i;
     while (j + 2 < rs.length && rs[j + 1].text === r.text && rs[j + 1].count === r.count && rs[j + 1].color === r.color && !flat(j + 1)) j++;
-    if (before.length && r.n === 1) lines.push('');
+    if (before.length && r.n === 1 && !p.flaps) lines.push('');
     for (const b of before) lines.push(`# ${b}`);
     const changed = r.color !== undefined && (i === 0 || rs[i - 1].color !== r.color);
     const label = `${j > i ? `Rnds ${r.n}-${rs[j].n}` : `Rnd ${r.n}`}${changed ? ` (${r.color})` : ''}`;
@@ -362,6 +371,7 @@ export function hatText(p: HatPlan): string {
     i = j + 1;
   }
   if (rs.some((r, k) => k > 0 && r.color !== rs[k - 1].color)) lines.push('# To change colour, draw the new yarn through in the slip stitch that joins the round before.');
-  for (const c of finishing(p)) lines.push(`# ${c}`);
+  const makes = p.flaps ? flapLines(p.flaps, { band: p.stitches, joined: p.joined, ...(keys ? { color: d.colors[0].key } : {}) }) : [], cut = makes.lastIndexOf('');
+  lines.push(...makes.slice(0, Math.max(0, cut)), ...(p.flaps ? [''] : []), ...finishing(p).map((c) => `# ${c}`), ...makes.slice(Math.max(0, cut)));
   return lines.join('\n') + '\n';
 }
