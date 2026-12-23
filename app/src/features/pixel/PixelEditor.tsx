@@ -1271,7 +1271,7 @@ export function PixelEditor({
                 <li key={entry.rowNumber}>
                   <button
                     type="button"
-                    className={`px-guide-row${done ? ' px-guide-row--done' : ''}`}
+                    className={`px-guide-row${mosaicGrid ? ' px-guide-row--long' : ''}${done ? ' px-guide-row--done' : ''}`}
                     aria-pressed={done}
                     onClick={() => toggleRowDone(entry.rowNumber)}
                   >
