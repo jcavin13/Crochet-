@@ -28,6 +28,8 @@ export interface Scene3DProps {
   autoFit: boolean;
   /** Camera elevation above the piece's plane, degrees. */
   elevation?: number;
+  /** Camera distance, times the usual one (a piece as tall as it is wide needs more room). Default 1. */
+  distance?: number;
   onContextLost?: () => void;
   /** Faint line segments (piece coordinates, 6 numbers each), e.g. the blocking template. */
   overlay?: Float32Array | null;
@@ -231,7 +233,7 @@ export function needsFit(prev: { key: string; r: number; controls: boolean } | n
   return autoFit && grew && !touched ? 'grew' : 'none';
 }
 
-function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation = 35 }: Pick<Scene3DProps, 'topology' | 'positions' | 'rotation' | 'fitKey' | 'autoFit' | 'elevation'>) {
+function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation = 35, distance = 1 }: Pick<Scene3DProps, 'topology' | 'positions' | 'rotation' | 'fitKey' | 'autoFit' | 'elevation' | 'distance'>) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null;
   const invalidate = useThree((s) => s.invalidate);
@@ -255,7 +257,7 @@ function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation =
     lastFit.current = { key: fitKey, r: b.r, controls: !!controls };
     const fov = (camera.fov * Math.PI) / 180;
     const aspect = Math.max(0.3, Math.min(1, camera.aspect || 1));
-    const dist = (b.r / Math.sin(fov / 2)) / aspect * 0.95 + b.r * 0.2;
+    const dist = distance * ((b.r / Math.sin(fov / 2)) / aspect * 0.95 + b.r * 0.2);
     const elev = (elevation * Math.PI) / 180;
     const target = new THREE.Vector3(...b.c);
     camera.position.set(b.c[0], b.c[1] + dist * Math.sin(elev), b.c[2] + dist * Math.cos(elev));
@@ -265,7 +267,7 @@ function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation =
     camera.updateProjectionMatrix();
     if (controls) { controls.target.copy(target); controls.update(); } else camera.lookAt(target);
     invalidate();
-  }, [positions, rotation, fitKey, autoFit, elevation, topology, camera, controls, invalidate]);
+  }, [positions, rotation, fitKey, autoFit, elevation, distance, topology, camera, controls, invalidate]);
   return null;
 }
 
@@ -320,7 +322,7 @@ export default function Scene3D(props: Scene3DProps) {
       </>)}
       {props.overlay && <Overlay segs={props.overlay} rotation={props.rotation} color={props.colors.palette.flat} />}
       {props.marks && <Overlay segs={props.marks} rotation={props.rotation} color={props.colors.palette.highlight} opacity={1} lift={0.3} order={2} />}
-      <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} elevation={props.elevation} />
+      <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} elevation={props.elevation} distance={props.distance} />
       <Controls damping={!reduced} />
     </Canvas>
   );
