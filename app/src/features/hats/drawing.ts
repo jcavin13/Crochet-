@@ -9,14 +9,11 @@ import { stitchParam } from '@/core/params';
 
 export interface Shape { d: string; color?: string }
 export interface Dot { x: number; y: number; rx: number; ry: number; color?: string }
-/** Ridges and hollows are cut off at the outline of their part, dots may stand out over it. */
-export interface HatDrawing {
-  /** x, y, width, height of everything drawn */
-  box: [number, number, number, number];
+export interface Layer {
   /** Filled areas from the back to the front. */
   areas: Shape[];
-  /** Outlines of the parts, for shade and edge: from the back to the front. */
-  parts: string[];
+  /** Outline, for shade and edge. Lines are cut off at it; dots may stand out over it. */
+  part: string;
   /** One thin line where a round ends. */
   rounds: string;
   /** Raised stitches and the hollows between them. */
@@ -25,8 +22,12 @@ export interface HatDrawing {
   /** Lines of increases on the crown. */
   lines: string;
   dots: Dot[];
-  /** Order: brim behind, body, then what is folded or rolled over it. `parts[k]` belongs to `layers[k]`. */
-  layers: { areas: Shape[]; part: string; rounds: string; ridges: string; hollows: string; lines: string; dots: Dot[] }[];
+}
+export interface HatDrawing {
+  /** x, y, width, height of everything drawn */
+  box: [number, number, number, number];
+  /** From the back to the front: a brim behind, the body, then what is folded or rolled over it. */
+  layers: Layer[];
 }
 
 /** How far above the edge the eye is (radians). */
@@ -75,7 +76,7 @@ function topCurve(R: number, flat: boolean, rise: number) {
 interface Row { round: HatRound; from: Ring; to: Ring }
 
 /** Marks of one round between its two rings: columns of posts, puffs and bobbles, at the stitches where they are. */
-function marks(row: Row, tallMm: number, wide: number, layer: HatDrawing['layers'][number]) {
+function marks(row: Row, tallMm: number, wide: number, layer: Layer) {
   const { text, count, color } = row.round, codes = stitchesOf(text, count);
   const seen = (a: number) => Math.cos(a) > 0.04;
   for (const t of row.round.lines ?? []) {
@@ -132,9 +133,9 @@ export function drawHat(p: HatPlan): HatDrawing {
   const brimFrom = rings[rings.length - 1], out: Ring[] = [{ ...brimFrom }];
   const own = d.brim === 'folded' ? brim.filter((r) => /[fb]p/.test(r.text)) : brim, extra = d.brim === 'folded' ? brim.length - own.length : 0;
 
-  const layers: HatDrawing['layers'] = [];
+  const layers: Layer[] = [];
   const layer = (rs: HatRound[], gs: Ring[], whole: boolean, tall: (r: HatRound) => number) => {
-    const L: HatDrawing['layers'][number] = { areas: [], part: '', rounds: '', ridges: '', hollows: '', lines: '', dots: [] };
+    const L: Layer = { areas: [], part: '', rounds: '', ridges: '', hollows: '', lines: '', dots: [] };
     // the furthest edge first, each nearer part over it
     const upTo: Pt[][] = [hull(circle(gs[0]))];
     for (let k = 1; k < gs.length; k++) upTo.push(hull([...upTo[k - 1], ...circle(gs[k])]));
@@ -157,7 +158,7 @@ export function drawHat(p: HatPlan): HatDrawing {
     const deep = p.finished.brimCm * 10, bodyDown = [...rings, { ...brimFrom, z: brimFrom.z - deep * 0.6 }];
     layers.push(layer([...body, body[body.length - 1]], bodyDown, false, tall));
     const roll: Ring[] = Array.from({ length: 9 }, (_, k) => { const a = (Math.PI * k) / 8; return { r: R + 0.32 * deep * Math.sin(a), z: brimFrom.z - (deep * (1 - Math.cos(a))) / 2, x: 0 }; });
-    const color = brim[brim.length - 1].color, L: HatDrawing['layers'][number] = { areas: [], part: '', rounds: front(roll[2]) + front(roll[5]), ridges: '', hollows: '', lines: '', dots: [] };
+    const color = brim[brim.length - 1].color, L: Layer = { areas: [], part: '', rounds: front(roll[2]) + front(roll[5]), ridges: '', hollows: '', lines: '', dots: [] };
     L.part = strip(roll); L.areas.push({ d: L.part, color }); layers.push(L);
   } else if (d.brim === 'folded') {
     const deep = p.finished.brimCm * 10, bottom = brimFrom.z - extra * (brim[0]?.height ?? 0) - deep;
@@ -165,7 +166,7 @@ export function drawHat(p: HatPlan): HatDrawing {
     // the outer half: its last round is the upper edge
     const seen = Math.ceil(own.length / 2), each = deep / seen, R2 = R + 3;
     const cuff: Ring[] = Array.from({ length: seen + 1 }, (_, k) => ({ r: k ? R2 : R + 0.5, z: bottom + deep - k * each, x: 0 }));
-    const L: HatDrawing['layers'][number] = { areas: [], part: strip(cuff), rounds: '', ridges: '', hollows: '', lines: '', dots: [] };
+    const L: Layer = { areas: [], part: strip(cuff), rounds: '', ridges: '', hollows: '', lines: '', dots: [] };
     L.areas.push({ d: L.part, color: own[own.length - 1].color });
     for (let k = 0; k < seen; k++) marks({ round: own[own.length - 1], from: cuff[k], to: cuff[k + 1] }, each, wideOf, L);
     L.rounds = front(cuff[0]);
@@ -181,15 +182,12 @@ export function drawHat(p: HatPlan): HatDrawing {
   if (lean) {
     const lower = -brimFrom.z * COS, upper = -rings[0].z * COS;
     const move = (x: number, y: number): Pt => { const t = Math.max(0, Math.min(1.2, (lower - y) / (lower - upper))); return [x + lean * t ** 1.7, y + wideR * 0.16 * t ** 2.4]; };
-    for (const L of layers) lean2(L, move);
+    for (const L of layers) moved(L, move);
   }
   const xs: number[] = [], ys: number[] = [];
   for (const L of layers) for (const [, x, y] of L.part.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)) { xs.push(+x); ys.push(+y); }
-  const x0 = Math.min(...xs) - 4, y0 = Math.min(...ys) - 4, all = <K extends 'rounds' | 'ridges' | 'hollows' | 'lines'>(k: K) => layers.map((l) => l[k]).join('');
-  return {
-    box: [x0, y0, Math.max(...xs) + 4 - x0, Math.max(...ys) + 4 - y0], layers,
-    areas: layers.flatMap((l) => l.areas), parts: layers.map((l) => l.part), rounds: all('rounds'), ridges: all('ridges'), hollows: all('hollows'), lines: all('lines'), dots: layers.flatMap((l) => l.dots),
-  };
+  const x0 = Math.min(...xs) - 4, y0 = Math.min(...ys) - 4;
+  return { box: [x0, y0, Math.max(...xs) + 4 - x0, Math.max(...ys) + 4 - y0], layers };
 }
 
 /** The near side between the first and the last ring, with the ends as the rings between them bulge. */
@@ -203,7 +201,7 @@ function strip(gs: Ring[]): string {
 }
 
 /** Moves every point of a layer; the arcs of its rounds become short lines first. */
-function lean2(L: HatDrawing['layers'][number], move: (x: number, y: number) => Pt) {
+function moved(L: Layer, move: (x: number, y: number) => Pt) {
   const arcs = (d: string) => d.replace(/M(-?[\d.]+) (-?[\d.]+)A([\d.]+) ([\d.]+) 0 0 0 (-?[\d.]+) (-?[\d.]+)/g, (_, x, y, rx, ry, x2) => {
     const c = (+x + +x2) / 2;
     return `M${Array.from({ length: 25 }, (_v, k) => { const a = -Math.PI / 2 + (Math.PI * k) / 24; return `${f(c + rx * Math.sin(a))} ${f(+y + ry * Math.cos(a))}`; }).join('L')}`;

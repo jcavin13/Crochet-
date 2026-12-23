@@ -1,5 +1,6 @@
 // Gauge calculator tab: gauge + measurements → stitch counts (and patterns where it makes sense).
 import { useCallback, useEffect, useId, useMemo, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Badge, Button, Card, SegmentedControl, Toggle, toast } from '@/ui';
 import { useStitchParams } from '@/app';
 import { usePersistentState, useCopy } from '@/store';
@@ -248,6 +249,7 @@ export function GaugeTab() {
 
           <Card>
             <h2 className="ui-card__title">Top-down hat</h2>
+            <p className="small muted">For ribs, brims, stripes and textures, <Link to="/hats">design a hat</Link>.</p>
             <div className="ami-form">
               <Num label="Head" unit="cm" value={st.hat.head} onChange={(v) => patch('hat', { head: v })} />
               <Num label="Negative ease" unit="%" value={st.hat.ease} onChange={(v) => patch('hat', { ease: v })} />

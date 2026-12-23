@@ -115,6 +115,12 @@ function fitCounts(d: HatDesign, target: number, rib: number, flatRate: number, 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 const lcm = (a: number, b: number) => (a / gcd(a, b)) * b;
 
+/** The usual length of a hat of this kind for this head (cm), as `lengthCm` of the design. */
+export function usualLength(d: Pick<HatDesign, 'size' | 'headCm' | 'fit' | 'brim'>): number {
+  const covers = d.headCm === undefined ? headSize(d.size).lengthCm : lengthForHead(d.headCm);
+  return covers * (isSetOn(d.brim) ? SET_ON_LENGTH : d.fit === 'slouchy' ? SLOUCH_LENGTH : 1);
+}
+
 /** A band of texture made one row smaller; null: nothing left of it. */
 function smaller(b: TextureBand): TextureBand | null {
   const rows = clampRows(b);
@@ -155,8 +161,7 @@ function attempt(d: HatDesign, textures: readonly TextureBand[]): { plan: HatPla
   const setOn = isSetOn(d.brim), slouch = d.fit === 'slouchy' && !setOn;
   const easePct = d.easePct ?? easeFor(d.fit, d.brim);
   if (!(easePct >= -20 && easePct <= 25)) throw new HatError('Choose an ease between 25 % smaller and 20 % larger than the head.');
-  const usual = d.headCm === undefined ? size.lengthCm : lengthForHead(headCm);
-  const lengthCm = d.lengthCm ?? usual * (setOn ? SET_ON_LENGTH : slouch ? SLOUCH_LENGTH : 1);
+  const lengthCm = d.lengthCm ?? usualLength(d);
   if (!(lengthCm >= 5 && lengthCm <= 60)) throw new HatError('Enter a length between 5 and 60 cm.');
   const targetCm = headCm * (1 - easePct / 100);
   const flatRate = (TAU * h(d.stitch)) / w;

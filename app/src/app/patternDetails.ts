@@ -42,7 +42,8 @@ export function headerDetails(header: string): Detail[] {
       if (!FILE_NOTE.test(line)) add('Note', line.replace(/^#+\s*/, ''));
       continue;
     }
-    const m = /^([A-Za-z][\w-]*)\s*:\s*(.*)$/.exec(line.replace(/\s+#.*$/, ''));
+    // a comment ends the line, a colour ("B Oat #eadfc8") does not
+    const m = /^([A-Za-z][\w-]*)\s*:\s*(.*)$/.exec(line.replace(/\s+#(?![0-9a-f]{3,8}\b).*$/i, ''));
     if (!m) { add('Line', line); continue; }
     const key = m[1].toLowerCase(), v = m[2].trim();
     if (seen.has(key)) continue;

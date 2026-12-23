@@ -16,6 +16,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 | Design | `#/design` | `gallery/DesignHub.tsx` | Design hub: one card per designer |
 | Design | `#/designer?kind=doily\|snowflake\|mandala` | `designer/` | Round lace designers (one route, told apart by `kind`) |
 | Design | `#/motifs`, `#/blanket`, `#/edging`, `#/amigurumi` | `motif/`, `blanket/`, `edging/`, `amigurumi/` | Other designers |
+| Design | `#/hats` | `hats/` | Hats from the crown down (`core/hat`); its own side drawing (`drawing.ts`) shows folded ribs, rolled edges, stripes and textures |
 | Pattern | `#/editor/:id?` (`#/pattern/:id?` redirects) | `editor/` | Workspace view "Editor" |
 | Pattern | `#/chart/:id?` | `chart/` | Workspace view "Chart" |
 | Pattern | `#/sim/:id?` | `sim/` | Workspace view "3D"; draws as yarn (`yarnFrames` → `yarnPaths` → `yarnScene`) or as a stitch map (`look.ts`) |
