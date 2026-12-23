@@ -38,6 +38,10 @@ export { restOnTable } from './rest';
 export { mayStand, setDown, standsFree, wayUp } from './standing';
 export { BestStart, formOf, startFor, FORM_MIN_RISE } from './formStart';
 export type { TableOptions } from './table';
+export { closedParts, setupStuffing, STUFFED_STRETCH } from './stuff';
+export type { Firmness, StuffOptions, StuffReport } from './stuff';
+export { closedSurface, GATHER_MAX } from './closedSurface';
+export type { ClosedSurface, OpenReason } from './closedSurface';
 export { createSim, FAST_TOLERANCES, AUTO_REFERENCE_MAX_NODES, PROJECT_MAX_NODES, referenceUsable } from './sim';
 export type { FlatBlockSummary } from './sim';
 export {

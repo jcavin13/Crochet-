@@ -150,6 +150,7 @@ and re-read when the theme changes (`useSettings((s) => s.theme)` plus `prefers-
   tendency ("tends to cup"), never tell the user to trust it over the count rule, and mark a state
   as approximate when `converged === false` or `accuracy === 'fast'` (see `sim/explain.ts`).
   Without stuffing a closed piece relaxes like an empty bag; say so wherever a closed shape is shown.
+  The Stuffed view (`sim/stuffed.tsx`) is an estimate on an assumed stretch; keep its label wherever it is shown.
 
 ## Conventions
 

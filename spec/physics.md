@@ -757,3 +757,56 @@ no round waving. Every other piece keeps the solve above. Way up, read off the f
 at least half as wide as the widest one (a mouth), that round up, unless the foot, what lies within one stitch height of the lowest point, reaches less
 than tan 10° times the height of the centre (a pointed cone: mouth down); otherwise the end with the wider foot down. The free axis is vertical and the
 lowest particle at z = 0. `createSim({ table: true })`, `restOnTable` and every report are as above.
+
+### 7.5 Stuffed (viewer only, TypeScript only)
+
+An estimate of a closed piece filled with stuffing (`stuff.ts`, `closedSurface.ts`). Not used by
+`simulate()`, the free, blocked or table states, or any verdict. No spring constant changes.
+
+**Which pieces.** Decided from the graph. The rounds must start at a magic ring or a ring of at most
+8 chains, have no chain spaces, and each go once round the round below in order. The last round is
+closed when it has at most 8 stitches (drawn shut with the yarn end, the generator's `endMax`).
+A piece with a wider last round is open: it gets no stuffed state unless the person asks to see it
+"as if sewn onto something flat". A flat fan then closes the opening, and the piece is shown standing
+on it. Every other piece is shown the way it was worked, round 1 down. A piece with a wide flat ring
+partway up (the underside of a mushroom cap) is left out: rounds of its own form that spread or draw
+in more than twice as far as they rise, together over more than 0.25 of the widest radius, other
+than a disc at a closed end (`flatRing`). An even filling puffs such a ring into a ball. In a project each piece that
+closes by itself is filled, and the others (a skirt or brim worked into the body) are left out.
+
+**Surface.** A fan at the magic ring. Between rounds, stitch k is joined to its anchors, and each
+gap between neighbours is filled with triangles, so an increase shares an anchor and a decrease
+spans two. A flat fan to the mean of the edge closes the last round (and a chain ring). Turned rounds
+are read backwards. The surface is accepted only if every edge is met once in each direction and
+V − E + F = 2.
+
+**Energy.** One term per closed piece is added to the spring energy of §3:
+
+E_fill = ½ · k · V0 · (V/V0 − 1)²,  V = (1/6) Σ a · (b × c),
+
+never below zero, so nothing runs away (a constant pressure −P·V does: the springs grow as R², −P·V
+as −R³). The filling's pressure is p = k(1 − V/V0). **V0 is not an input.** It is adjusted (secant on
+ln V0) until the fabric's mean stretch, Σ|d|/ΣL − 1 over the piece's course and wale springs, is the
+asked value to 5e-4. So the absolute stiffness of the yarn drops out, and k = 0.02 only sets the
+solver's path. Light is 3 % and firm 8 %. **Both are assumed** until swatch tasks 2 and 12 of the
+gauge sheet are measured.
+
+The last round, when drawn shut, has course springs one yarn thickness long (a third of an sc's
+width) and one more from its last stitch to its first. It is left out of the mean stretch.
+
+**Start and order.** The surface of revolution of the piece's own stitch sizes (`formOf`), right
+side outside. Every piece is filled to 10 % first and then let down (or adjusted) to the asked
+stretch: filled lightly from the start, a piece can keep a fold.
+
+**Checks** (`stuff.test.ts`; `docs/audit/2026-12-23-stuffing/`): volume of a sphere and a prism;
+gradient against finite differences; an even net stays a sphere with wall tension p·R/2; a tube is
+pulled twice as hard round as along; one shape from different starts; bending 3× stiffer or softer.
+
+**What the shape rests on.** With the stretch held, three times more or less bending or shear
+stiffness, or all stretch stiffness together, moves width by at most 0.6 % and height by at most
+1.9 %, except where the centre of a pointed start flips in or out (3 mm, 5 % of one height). The
+ratio between stretching along the rounds and up them matters more: 3× either way moves width by up
+to 6 % and height by up to 8 % at firm. That ratio is not measured (swatch task 2).
+
+**Limits.** The filling pushes evenly, like air. It cannot be packed harder in one place. There is no contact between surfaces and no gravity.
+A piece started along a chain (an oval) is not covered.

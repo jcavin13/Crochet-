@@ -61,6 +61,7 @@ export function createDriver(o: DriverOptions) {
         strain: st.done ? sim.strain() : undefined,
         metric: st.done ? metricOf(sim) : undefined,
         block: st.done ? sim.block() : undefined,
+        stuffed: st.done ? sim.stuffed() : undefined,
         regions: st.done ? sim.regions() : undefined,
         project: st.done && !sim.block() ? sim.project() : undefined,
         converged: st.done ? sim.converged() : undefined,
@@ -80,7 +81,7 @@ export function createDriver(o: DriverOptions) {
         try {
           const pool = o.flatPool;
           sim = createSim(msg.graph, msg.params, {
-            config: msg.config, uptoRound: msg.uptoRound, blocked: msg.blocked, table: msg.table, pins: msg.pins, pinMode: msg.pinMode, start: msg.start,
+            config: msg.config, uptoRound: msg.uptoRound, blocked: msg.blocked, table: msg.table, pins: msg.pins, pinMode: msg.pinMode, start: msg.start, stuff: msg.stuff,
             flatPool: pool && ((round) => pool({ graph: msg.graph, params: msg.params, config: msg.config, uptoRound: round, pinMode: msg.pinMode ?? 'auto' })),
           });
         } catch (e) {

@@ -21,6 +21,7 @@ import { NO_LAYOUT, setupFlatBlock, type FlatSolvePool, type FlatBlockJob, type 
 import { referenceEmbedding, travelNodes, type PinMode } from './embedding';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { addTableEnergy } from './table';
+import { setupStuffing, type StuffJob, type StuffOptions, type StuffReport } from './stuff';
 import { dsin, npMean } from './detmath';
 
 export interface CreateSimOptions {
@@ -73,6 +74,12 @@ export interface CreateSimOptions {
    * Speed only: the result is the same with or without.
    */
   flatPool?: (round: number) => (FlatSolvePool & { dispose(): void }) | null;
+  /**
+   * Fill the closed piece until its fabric is stretched this much (stuff.ts, physics.md §7.5); the free
+   * and table states of this handle are then not solved. Earlier rounds are shown as they sit in the
+   * stuffed piece. Throws in step() for a piece that does not close (`closedParts` tells beforehand).
+   */
+  stuff?: StuffOptions;
 }
 
 /** The blocking verdict of physics.md §7 for the viewer (BlockSummary.flat). */
@@ -201,6 +208,8 @@ export interface SimHandle {
   project(): ProjectReport | undefined;
   /** Blocking summary of the shown round (undefined unless blocked and solved). */
   block(): BlockSummary | undefined;
+  /** The stuffed state's numbers (undefined unless `stuff` was asked for and is solved). */
+  stuffed(): StuffReport | undefined;
   /** Per-spring strain |d|/L − 1 of the shown state (NaN where not made). */
   strain(): Float32Array;
   dispose(): void;
@@ -248,6 +257,8 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
   const flatCache = new Map<number, FlatBlockResult>();
   let tableJob: { round: number; job: TableJob } | null = null;
   const tableCache = new Map<number, { X: Float64Array; converged: boolean; metric: ShapeMetric }>();
+  let stuffJob: StuffJob | null = null;
+  let stuffReport: StuffReport | undefined;
   let shown: Float64Array | null = null;
   let lastEnergy = 0;
   let disposed = false;
@@ -284,7 +295,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
   function step(budgetMs: number): StepResult {
     const deadline = now() + Math.max(1, budgetMs);
     const res = (done: boolean, phase: SimPhase): StepResult =>
-      ({ done, energy: lastEnergy, phase, roundsGrown: solver().snapshots.length, shownRound: target });
+      ({ done, energy: lastEnergy, phase, roundsGrown: opts.stuff && !blocked ? nRounds : solver().snapshots.length, shownRound: target });
     if (disposed || nRounds === 0) return res(true, 'ready');
     // blocked from the reference embedding (physics.md §7): no growth needed
     if (blocked && useRef && !(opts.pins?.length && target === nRounds - 1)) {
@@ -309,6 +320,17 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
       if (st === 'running') return { ...res(false, 'blocking'), progress: flatJob.job.progress() };
       flatCache.set(target, flatJob.job.result()!);
       dropFlatJob();
+      return res(true, 'ready');
+    }
+    // stuffed (viewer only): the whole piece, of which the rounds up to the target are shown
+    if (!blocked && opts.stuff) {
+      stuffJob ??= setupStuffing(net, cfg, opts.stuff);
+      const st = stuffReport ? 'done' : stuffJob.run(deadline);
+      const X = stuffJob.positions();
+      for (let p = 0; p < net.nParticles; p++) if (net.particleRound[p] > target) X.fill(NaN, 3 * p, 3 * p + 3);
+      show(X);
+      if (st === 'running') return res(false, 'relaxing');
+      stuffReport ??= stuffJob.report();
       return res(true, 'ready');
     }
     // resting on a table from the reference embedding (viewer only)
@@ -375,12 +397,14 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
     converged() {
       if (blocked && flatCache.has(target)) return flatCache.get(target)!.converged;
       if (blocked) return blockCache.get(target)?.converged;
+      if (opts.stuff) return stuffReport && stuffJob!.converged();
       if (tableRef) return tableCache.get(target)?.converged;
       if (!relaxedState(target)) return undefined;
       if (target === nRounds - 1) return free().converged;
       return free().roundConverged[target];
     },
     metric() {
+      if (opts.stuff) return undefined;
       if (tableRef) return tableCache.get(target)?.metric;
       const X = relaxedState(target);
       if (!X) return undefined;
@@ -392,14 +416,14 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
       return m;
     },
     regions() {
-      if (!net.outline || net.project || target !== nRounds - 1) return undefined;
+      if (opts.stuff || !net.outline || net.project || target !== nRounds - 1) return undefined;
       const X = relaxedState(target);
       if (!X) return undefined;
       if (regionCache === undefined) regionCache = regionShape(net, X);
       return regionCache ?? undefined;
     },
     project() {
-      if (!net.project) return undefined;
+      if (opts.stuff || !net.project) return undefined;
       const X = relaxedState(target);
       if (!X) return undefined;
       // P12: the pieces of an assembly are judged resting on a table (its free hinges lie down); in
@@ -418,6 +442,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
         pinStretch: b.pinStretch, pinCount: b.pins?.length, pinNodes: b.pins?.map((p) => p.node),
       };
     },
+    stuffed: () => (blocked ? undefined : stuffReport),
     strain() {
       const out = new Float32Array(net.m).fill(NaN);
       const X = shown;
@@ -427,9 +452,11 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
         const d = hyp(X[a] - X[b], X[a + 1] - X[b + 1], X[a + 2] - X[b + 2]);
         out[s] = d / net.L[s] - 1;
       }
+      // a round drawn shut with the yarn end is gathered, not squeezed
+      if (stuffJob && !blocked) for (const s of stuffJob.gathered) out[s] = NaN;
       return out;
     },
-    dispose() { disposed = true; blockCache.clear(); blockJob = null; flatCache.clear(); dropFlatJob(); tableCache.clear(); tableJob = null; },
+    dispose() { disposed = true; blockCache.clear(); blockJob = null; flatCache.clear(); dropFlatJob(); tableCache.clear(); tableJob = null; stuffJob = null; },
   };
 }
 
