@@ -249,8 +249,9 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   then per round **E3a** the chains of a chain loop of its own round hang between the loop's two end
   nodes as a *taut* bump R_a + (R_b − R_a)t + B·sin πt (t = (k − ½)/m), B fitted (bisection) so the
   polyline end–chains–end is as long as its course rest lengths, not the flatness rule's rise (a
-  loop whose end is in another course, a spiral's last one, keeps rise·(π/2·sin πt − 1), rise =
-  r_r − ρ_r); **E3b** a fan — ≥ 3 consecutive stitches whose first legs go into one chain space —
+  loop whose end is in another course keeps rise·(π/2·sin πt − 1), rise = r_r − ρ_r; a round's last loop, left
+  open where a spiral goes on into the next round, ends at the round's own first stitch, a turn on, its last step as
+  long as its first, and is fitted as the others are: 2026-12-22, SPEC_NOTES N51); **E3b** a fan — ≥ 3 consecutive stitches whose first legs go into one chain space —
   stands as a scallop dev += H·sin(π(k + ½)/m), H fitted the same way (0 when the run's arc is
   already as long as its rest length); a picot adds its reach (chains·w_ch/2) to the last non-picot
   node's dev; a turning-chain run stands as a column from ρ_{r−1} to the node after it. (Before E3a/b
@@ -593,6 +594,15 @@ stand up to a tile away from the sides they mean: there the side is the run's st
 reference curve, corners included, scaled as the way between its row ends is (`tileSide`). A border of
 such a piece whose corners were not found has no layout: "will not block flat" is then not said but
 "not judged", with the round named (`c2cUnlaid`; app only, as side fullness is).
+
+*Row fullness* (N50, 2026-12-22; `rowFullness`). A row of three or more counting stitches, each worked into
+stitches of one other round (none into a chain space, a ring or a row end), is compared, in the blocked
+state, with that round: too full by (Σ widths − 2π·h̄)/E − 1, h̄ its mean stitch height, E the length of the
+round it is worked into (its nodes in order, slip stitches aside). 2π·h̄ is what the outer edge of a strip of that
+height gains in a whole turn, more than a flat row can turn. Judged and worded as side fullness is, by the same limits
+("Row k is N % too full for the row it is worked into"); of the two the fuller is named. (A row's wale rest lengths
+are its layout's distances, N8, so a last row of twice the stitches, its end stitches drawn 60 mm long for 6 mm of
+height, held no strain and read "blocks flat, 1 %".)
 
 *In-plane waves* (N29, round 10; `waveRounds`). A solid round (at most `WAVE_SOLID` = 10 % of its
 nodes plain chains, at least 24 drawn stitches, not a ring or loop round, and classed ruffle by the

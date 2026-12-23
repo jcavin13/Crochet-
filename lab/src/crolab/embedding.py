@@ -411,8 +411,12 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
                 da = dev[a] if a in nodeset else 0.0
                 db = dev[b] if b in nodeset else da
                 m = len(sp["chains"])
-                if a not in nodeset or b not in nodeset:
-                    # a foot in another course (a spiral's last loop): the flatness rule's rise arc
+                # N51: a round's last loop, left open (a spiral goes on from it into the next round), comes
+                # back to the round's first stitch: it hangs from there as the round's other loops do
+                back = nodes[0] if (a in nodeset and b not in nodeset and b < n and g.nodes[b]["round"] == r + 1
+                                    and cg.closed.get(key) and nodes[0] < a and g.nodes[nodes[0]]["type"] != "ch") else -1
+                if a not in nodeset or (b not in nodeset and back < 0):
+                    # a foot in another course: the flatness rule's rise arc
                     for k, c in enumerate(sp["chains"]):
                         if c not in nodeset:
                             continue
@@ -420,14 +424,21 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
                         dev[c] = da + (db - da) * t + rise * ((math.pi / 2) * math.sin(math.pi * t) - 1)
                         rc[c] = rise
                     continue
-                chain = [a] + list(sp["chains"]) + [b]
-                Ra, Rb = R0 + rc.get(a, 0.0) + da, R0 + rc.get(b, 0.0) + db
+                chain = [a] + list(sp["chains"]) + [b if back < 0 else back]
+                Ra = R0 + rc.get(a, 0.0) + da
+                Rb = R0 + rc.get(b, 0.0) + db if back < 0 else R0 + rc.get(back, 0.0) + dev[back]
                 ts = [0.0 if k == 0 else 1.0 if k == m + 1 else (k - 0.5) / m for k in range(m + 2)]
                 ths = [th(x) for x in chain]
+                rest = _rest_of(net, chain, w_ch)
+                if back >= 0:
+                    ths[m + 1] += sigma * TAU
+                    # (its last step as long as its first)
+                    first = _course_rest(net, a, sp["chains"][0])
+                    rest = _rest_of(net, chain[:-1], w_ch) + (first if first is not None else w_ch)
 
                 def rad(B: float, k: int, Ra=Ra, Rb=Rb, ts=ts) -> float:
                     return Ra + (Rb - Ra) * ts[k] + B * math.sin(math.pi * ts[k])
-                B = _fit_bump(_rest_of(net, chain, w_ch),
+                B = _fit_bump(rest,
                               lambda B, ths=ths, rad=rad, L=len(chain): _poly_len(L, lambda k: rad(B, k), lambda k: ths[k]))
                 for k, c in enumerate(sp["chains"]):
                     if c not in nodeset:

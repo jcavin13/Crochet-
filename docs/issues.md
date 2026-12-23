@@ -361,3 +361,11 @@ Cycle 1: 130 varied pieces and a control set of 35.
 - Section 6 `block()` is still used by the snowflake designer's Blocked view (template pins) and as the fallback for pieces without a layout.
 - Open, seen in the yarn view: a thin dark straight strand at the edge of the Irish doily and a small knot at its inner join; kinked mesh chains round the plate doily's solid centre.
 - Open: `vintage-beeton-antimacassar-circle-8` reads "can't judge": its natural size lies at the smallest size tried.
+
+### Left open by lace audit cycle 3, round pieces (2026-12-23)
+
+- **C3-rosette-8**: `corpus/vintage-beeton-doyley-rosette-8` keeps about 7 crossings per 100 and is uneven; two further rules were tried and dropped (one doubled gap-wheel-28's crossings).
+- **C3-lace-too-full** (needs a threshold, so waits for swatches): pineapple-9, pineapple-10 and chain-centre-trellis-9 have inner rounds far too full and still read `blocks flat`, because the wave check skips chain-heavy rounds.
+- **C3-snowflake-picots**: one small crossing per arm in snowflakes, not investigated.
+- **C3-scallop-margin**: the preset edging/scallop measures 9 % too full against its row (N50); firm pinning starts at 10 %.
+

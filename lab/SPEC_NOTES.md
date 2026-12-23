@@ -671,6 +671,23 @@ stitches of the row, flat along it, and since one of its stitches is worked into
 widened row: each repeat stepped sideways. It is laid as a free fan on its foot (`end_shell`), and the band goes straight up.
 New references: `edging_frame_rings` (N40, N41), `edging_puff_mesh` (N42), `edging_crosswise_end_shell` (N44).
 
+**N50 — a row is judged against the row it is worked into.** (2026-12-22, `rowFullness` / `row_fullness`; section 7.) Rows take their
+wale rest lengths from their straight layout (N8), so stitches crowded into a row lean as far as it takes at no cost, and the count rule
+does not look at rows: 2 sc in each sc of the row below read "blocks flat, 1 %". A row can be longer than the one it stands on by at most what a
+strip of its height gains in a whole turn, 2π·h; what it has beyond that, over the length below, is judged as side fullness is, by the
+same limits. Of the 1,160 rows of this kind in the library, the references and the audit's samples those made too full read 0.75 to 1.77, and
+the fullest of the others 0.09 (a scallop edging, which turns at every scallop).
+
+**N51 — a spiral's last loop hangs as its sisters do.** (2026-12-22; section 7.1 E3a.) A loop's height was fitted to its chains' length only when both
+its feet are in the round; a spiral's last loop ends at the next round, and was drawn at the count rule's rise instead. In
+`beeton-doyley-rosette-6` it stood 13.5 mm out in Rnd 1 for the others' 10.2, and each round worked into it carried that on: 28 for 19.5 in Rnd 3,
+39 for 30 in Rnd 5, a spike with two pins that solved into a clump. It now comes back to the round's first stitch.
+Not mended by this: `beeton-doyley-rosette-8`, whose outer loops are 30 % too long for their room and fall to one side; which side they take, and how
+far they lie over the round inside, changed with N31. Letting out the yarn that its Rnds 8 and 11 draw past 8 and 14 stitches was tried: crossings 7.0 to 6.1
+per 100, and another rose worse; not adopted.
+Nor was drawing the slip stitch that closes a round on its first stitch (it is drawn on the round's circle, up to 14 mm away): the roses gained, but
+`gap-wheel-28` went from 110 crossings to 223.
+
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
 Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,

@@ -115,3 +115,13 @@ The owner is not named here on purpose.
 - Owner's instruction: show the before and after pictures with every changed result, merge cycle 2 when green, then start cycle 3 the same way; one overall summary at the end.
 - Held out: N43 (a short row spread over the row it is worked into) turns three roll-stitch edgings to "will not block flat". It rests on an unmeasured roll stitch width. The owner decides after seeing the numbers; "merge when green" was given for the cycle 2 fixes before that decision, so ask about N43 by name.
 - After cycle 3 (owner, approved with "merge when green"): four pixel designer improvements: (1) select, move, copy, flip, paste; (2) a stamp library with repeats (hearts, stars, flowers, cats, borders; original drawings); (3) a live yarn view beside the grid in true stitch proportions; (4) yarn needed per colour, with balls and rough cost. Existing patterns and saved designs must not change; "New" label stays. Then mosaic crochet (owner, 2026-12-22: "add mosaic crochet after those four") as its own project: one colour per row, tall stitches dropped over earlier rows; check first whether the notation can express it, and bring any notation change to the owner before building; public-domain or original designs only. Merge approval was given for the four, not stated for mosaic: show it first. Suggested later, not approved: shapes and text, mixed techniques, shaped pieces, hoop-mounted pieces, better photo import, float warnings, shorter text, the round drift fix.
+
+## Update, 2026-12-22 (cycle 2 up as PR 55, cycle 3 started)
+- PR 55 = cycle 2 (N36, N37, N40-N42, N44; decisions 121-123). Merge at green (approved), confirm live, tell the owner.
+- Cycle 3 sample drawn (`samples/3.json`), run `3-before`. Compare earlier samples with `2-final`, `control-final2`, `1-final2`.
+- Owner approved TESTING N43 (db2c79e on `worktree-agent-accf121672bbcfb38`) together with the course spring from a short to a taller stitch
+  resting at its true length. Show every changed verdict and pictures BEFORE merging; merging it is not approved yet.
+- PR 55 merged (73f5474) and live. Owner: merge the cycle 3 frame and round fixes at green (approved). N43 + N45 (roll stitches, sc-to-tall
+  step) is NOT part of that: show results, then ask.
+- Cycle 3 agents: `aeccd24485d2af7d3` round pieces (N50+); `accf121672bbcfb38` N43+N45 test, then frames (N46-N49, branched without N43/N45).
+- 2026-12-23: cycle 3 round pieces (N50, N51, decision 124) merged into `engine-merge` and up as a pull request; merge when green (owner approved). Next: agent accf...'s roll-stitch test (show, do not merge), then its cycle 3 frames.

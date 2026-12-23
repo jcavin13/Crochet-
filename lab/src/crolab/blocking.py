@@ -871,6 +871,41 @@ def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None)
     return out
 
 
+def row_fullness(net, Y: np.ndarray, inc: np.ndarray) -> list[tuple[int, float]]:
+    """N50 (= blockflat.ts rowFullness): how much too full each row is for the row it is worked into, in the
+    plane (> 0 only). A strip of height h that turns a whole turn has its outer edge 2 pi h longer than its
+    inner; what a row has beyond that it cannot lay down, though its stitches lean. Judged: rows of 3 or more
+    counting stitches, each worked into stitches of one other round (none into a chain space, ring or row end)."""
+    g, out = net.graph, []
+    for index, R in enumerate(g.rounds):
+        if R.get("kind") != "row" or R["first"] < 0:
+            continue
+        W = h = 0.0
+        k, below, ok = 0, -1, True
+        for i in range(R["first"], min(R["last"], net.n_nodes - 1) + 1):
+            if not g.counts_as_stitch(i):
+                continue
+            if not inc[i]:
+                ok = False
+                break
+            W, h, k = W + float(net.width[i]), h + float(net.height[i]), k + 1
+            for a in g.nodes[i].get("into") or []:
+                r = g.nodes[a["node"]]["round"] if "node" in a and a.get("part") != "side" else -1
+                if r < 0 or r == index or (below >= 0 and r != below):
+                    ok = False
+                else:
+                    below = r
+        if not ok or below < 0 or k < 3:
+            continue
+        ids = [i for i in range(max(0, g.rounds[below]["first"]), g.rounds[below]["last"] + 1)
+               if inc[i] and not np.isnan(Y[i, 0]) and g.nodes[i]["type"] != "slst"]
+        E = float(sum(math.hypot(Y[b, 0] - Y[a, 0], Y[b, 1] - Y[a, 1]) for a, b in zip(ids[:-1], ids[1:])))
+        f = (W - 2 * math.pi * (h / k)) / E - 1 if E > 0 else 0.0
+        if f > 0:
+            out.append((index, f))
+    return out
+
+
 def ring_rounds(g) -> set:
     """Rounds whose stitch-counting nodes are all worked into a ring (a magic ring or a chain ring):
     their stitches are worked over the ring and slide along it, a compliance the spring network does
@@ -1145,6 +1180,10 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
             if 2 * nt >= m and (press_r < 0 or ring_max.get(r, 0.0) > ring_max.get(press_r, 0.0)):
                 press_r = r
         overlap = ring_o > bc["fold_tol"]
+        row_f, row_r = 0.0, -1
+        for r, f in row_fullness(net, shown["Y"], inc):
+            if f > row_f:
+                row_f, row_r = f, r
         crowded = needed > bc["t1"] and press_r >= 0
         if overlap or crowded:
             r = ring_r if overlap else press_r
@@ -1159,6 +1198,14 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
             else:
                 message = (f"Blocks flat with firm pinning: {lab(r)}'s rings are crowded — side by side they push "
                            f"the piece out {round(needed * 100)} %.")
+        elif row_f > tol and row_f > bc["t1"]:
+            # N50: a row with more stitches than it has room for on the row it is worked into
+            verdict = "will not block flat" if row_f > bc["t2"] else "firm pinning"
+            reason = "ruffle" if row_f > bc["t2"] else "full"
+            needed, need_round = max(needed, row_f), row_r
+            message = (f"{lab(row_r)} is {_js_round(row_f * 100)} % too full for the row it is worked into: it would ruffle."
+                       if verdict == "will not block flat" else
+                       f"Blocks flat with firm pinning: {lab(row_r)} is {_js_round(row_f * 100)} % too full for the row it is worked into.")
         elif folds:
             fr = max(folds, key=lambda r: (folds[r][0] / folds[r][1], -r))
             verdict, reason = "will not block flat", "folds"
