@@ -146,3 +146,24 @@ Looked at and left, because the picture shows what the text says:
 
 Open: the crosswise end shells are not all pinned at their tips (the rule for side scallops asks for a chain loop).
 Rows with fewer stitches than the row below, as under roll-stitch fans, are laid at their own width and their end stitches are drawn many times too long.
+
+## Cycle 3, round pieces
+
+`results/3-round.jsonl` and `results/{1,2,control}-cycle3-round.jsonl` against `3-before`, `1-final2`, `2-final`, `control-final2` (SPEC_NOTES N50
+and N51; `img/rosette-6-yarn.jpg`). Four verdicts changed, all from "blocks flat" to "will not block flat" on rows with two or three stitches in each:
+`new/full-rows-x2-last-row-only`, `new/full-rows-x3-from-Row-7`, `new/full-short-rows-1-wedge-x3-last-row`, `made/rows-doubled`.
+A row's rest lengths are read off the layout, so a row laid twice as wide was at rest there; its fullness is now measured (N50).
+A spiral's last chain loop was drawn up to 45 % further out than its sisters (N51): `beeton-doyley-rosette-6` lost the clump at its seam, crossings 29.1 -> 21.6.
+The new `uneven` flag on `beeton-doyley-rosette-8` is a first reading, not a loss: its repeats could not be told apart before.
+
+Read as the pattern's own and left:
+
+- `after-vintage-clark-popcorn-belt`: 91 dc in every round from the second to the tenth, a tube; the source is a belt in rows.
+- `new/pineapple-pineapple-10` and `-9`: Rnds 5 and 6 are 1.7 to 2.8 and 1.3 to 1.9 times their circle by the count rule. They read flat because the wave reading
+  (N29) leaves out rounds with many chains. `new/chain-centre-trellis-9`: 18 tr with ch 3 between on a tight ring.
+- `new/mandala-9-66554`: Rnds 8 to 10 are 37 to 66 % too full.
+- `after-vintage-white-mat-leaves-8`: Rnd 7 is a solid band worked up one side of each leaf, which pulls the leaves over; the book hangs loops from their points.
+- `after-vintage-beeton-doyley-star-16`: Rnds 6 to 9 are 1.2 to 1.3 times their circle at the size it is drawn.
+
+Open: `beeton-doyley-rosette-8` (crossings 7.1 -> 7.0; its loops are 30 % too long and fall to one side), and one small crossing at the picot tip of each arm of
+`snowflake/tiny` and `new/snowflake-6-488934`, not looked into.

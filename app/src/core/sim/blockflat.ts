@@ -1187,6 +1187,9 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
         const f = W / E - 1;
         if (f > sideF) { sideF = f; sideR = run.round; }
       }
+      // … and each row against the row it is worked into (N50): side by side or full, the fuller is named
+      let onRow = false;
+      for (const [r, f] of rowFullness(net, shown.Y, inc)) if (f > sideF) { sideF = f; sideR = r; onRow = true; }
       const crowdedStretch = needed > bc.t1 && pressR >= 0;
       if (overlap || crowdedStretch) {
         const r = overlap ? ringR : pressR;
@@ -1200,10 +1203,11 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
         // (2026-12-10) a row or border worked along row ends with more stitches than the side is long:
         // pinned flat it can only wave in the plane — too full along that side, as a round too full
         verdict = sideF > bc.t2 ? 'will not block flat' : 'firm pinning'; reason = sideF > bc.t2 ? 'ruffle' : 'full';
+        const where = onRow ? 'for the row it is worked into' : 'along the side it is worked on';
         needed = Math.max(needed, sideF); needRound = sideR;
         message = verdict === 'will not block flat'
-          ? `${lab(sideR)} is ${pct(sideF)} % too full along the side it is worked on: it would ruffle.`
-          : `Blocks flat with firm pinning: ${lab(sideR)} is ${pct(sideF)} % too full along the side it is worked on.`;
+          ? `${lab(sideR)} is ${pct(sideF)} % too full ${where}: it would ruffle.`
+          : `Blocks flat with firm pinning: ${lab(sideR)} is ${pct(sideF)} % too full ${where}.`;
       } else if (folds.length) {
         let fr = folds[0];
         for (const r of folds) { const [k, m] = cross.get(r)!, [k0, m0] = cross.get(fr)!; if (k / m > k0 / m0) fr = r; }
@@ -1412,6 +1416,42 @@ export function sideRuns(net: Network): { round: number; ids: number[]; anchors:
       if (nd.into.length && nd.into.every((a) => 'node' in a && a.part === 'side')) cur.push(i); else flush();
     }
     flush();
+  }
+  return out;
+}
+
+/**
+ * N50: how much too full each row is for the row it is worked into, in the plane (rounds with their share,
+ * > 0 only). A row of height h lies along the row below or bends round it, and a strip that turns a whole
+ * turn has its outer edge 2πh longer than its inner; what a row has beyond that it cannot lay down, though
+ * its stitches lean. Judged: rows of 3 or more counting stitches, each worked into stitches of one other
+ * round (none into a chain space, a ring or a row end: a loop leaves room of its own).
+ */
+export function rowFullness(net: Network, Y: ArrayLike<number>, inc: Uint8Array): [number, number][] {
+  const g = net.graph, out: [number, number][] = [];
+  for (const R of g.rounds) {
+    if (R.kind !== 'row' || R.first < 0) continue;
+    let W = 0, h = 0, k = 0, below = -1, ok = true;
+    for (let i = R.first; i <= R.last && i < net.nNodes; i++) {
+      const nd = g.nodes[i];
+      if (!countsAsStitch(nd)) continue;
+      if (!inc[i]) { ok = false; break; }
+      W += net.width[i]; h += net.height[i]; k++;
+      for (const a of nd.into) {
+        const r = 'node' in a && a.part !== 'side' ? g.nodes[a.node].round : -1;
+        if (r < 0 || r === R.index || (below >= 0 && r !== below)) ok = false;
+        else below = r;
+      }
+    }
+    if (!ok || below < 0 || k < 3) continue;
+    let E = 0, last = -1;
+    for (let i = g.rounds[below].first; i <= g.rounds[below].last; i++) {
+      if (i < 0 || !inc[i] || Number.isNaN(Y[2 * i]) || g.nodes[i].type === 'slst') continue;
+      if (last >= 0) E += Math.hypot(Y[2 * i] - Y[2 * last], Y[2 * i + 1] - Y[2 * last + 1]);
+      last = i;
+    }
+    const f = E > 0 ? (W - 2 * Math.PI * (h / k)) / E - 1 : 0;
+    if (f > 0) out.push([R.index, f]);
   }
   return out;
 }
