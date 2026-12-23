@@ -685,7 +685,7 @@ describe('C1: strong cell-by-cell reconstruction, real aspect compensation, real
   });
 });
 
-describe('C2, R5 & Q1: deterministic seeded generators, variety gate & 35 golden hashes', () => {
+describe('C2, R5 & Q1: deterministic seeded generators, variety gate & 40 golden hashes', () => {
   it('enforces Q1 variety gate across 24 seeds per technique (0 bullseyes, <= 20% family & Jaccard-0.85 cluster cap) and compiles cleanly', () => {
     expect(PIXEL_GENERATOR_VERSION).toBe(3);
     for (const tech of PIXEL_TECHNIQUES) {
@@ -765,7 +765,7 @@ describe('C2, R5 & Q1: deterministic seeded generators, variety gate & 35 golden
     }
   }, 120_000);
 
-  it('matches 35 golden generator hashes (5 seeds x 7 techniques) within PIXEL_GENERATOR_VERSION = 3 (R5 tripwire)', () => {
+  it('matches 40 golden generator hashes (5 seeds x 8 techniques) within PIXEL_GENERATOR_VERSION = 3 (R5 tripwire)', () => {
     const actual: Record<string, string[]> = {};
     for (const tech of PIXEL_TECHNIQUES) {
       actual[tech] = [];
@@ -785,6 +785,8 @@ describe('C2, R5 & Q1: deterministic seeded generators, variety gate & 35 golden
       'round-tapestry': ['9d079f9e', '45fa416b', '0957a2c4', '6704c0af', '3ac792ab'],
       'round-filet': ['c90baf60', '21327a92', 'c1a8cc3c', '2e547b3f', '9bddbd78'],
       'round-relief': ['c53474ce', 'a36858f7', '68ac4b46', 'f949618c', '4831668a'],
+      // new 2026-12-23, with its own version number (MOSAIC_GENERATOR_VERSION = 1)
+      'rect-mosaic': ['1fee991b', 'c8fe3612', '1d5566c5', 'f1f5bfd4', '561a0f8a'],
     });
   });
 });
@@ -836,8 +838,8 @@ describe('W2: readable written pattern compression, combined split stitches, uni
 describe('C5, Q2 & Q3: frozen example patterns on disk (data/pixel/)', () => {
   const DATA_DIR = fileURLToPath(new URL('../../../../data/pixel/', import.meta.url));
 
-  it('loads all 19 frozen examples identically to disk with 0 errors, 0 wrong cells, 0 blocking warnings, 0 taut rounds, and clean Q3 seams', () => {
-    expect(PIXEL_EXAMPLES.length).toBeGreaterThanOrEqual(18);
+  it('loads all 25 frozen examples identically to disk with 0 errors, 0 wrong cells, 0 blocking warnings, 0 taut rounds, and clean Q3 seams', () => {
+    expect(PIXEL_EXAMPLES.length).toBe(25);
     // Verify required additions & Q2 retitled examples are present
     const ids = new Set(PIXEL_EXAMPLES.map((e) => e.id));
     expect(ids.has('round-color-by-ring-bullseye')).toBe(true);

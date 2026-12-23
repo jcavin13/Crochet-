@@ -40,7 +40,10 @@ function convertedTechnique(current: PixelGrid, before: PixelGrid | undefined): 
   if (current.shape === 'rect') {
     return current.mode === 'color' ? 'round-tapestry' : current.mode === 'filet' ? 'round-filet' : 'round-relief';
   }
-  if (current.mode === 'color') return before && gridTechnique(before) === 'rect-c2c' ? 'rect-c2c' : 'rect-tapestry';
+  if (current.mode === 'color') {
+    const was = before && gridTechnique(before);
+    return was === 'rect-c2c' || was === 'rect-mosaic' ? was : 'rect-tapestry';
+  }
   return current.mode === 'filet' ? 'rect-filet' : 'rect-relief';
 }
 

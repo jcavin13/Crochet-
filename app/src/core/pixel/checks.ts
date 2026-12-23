@@ -19,6 +19,7 @@ import {
   type RoundRingPlan,
   type YarnHandling,
 } from './types';
+import { MOSAIC_TAIL_MM, isDropStitch, mosaicEnds, mosaicProblems, mosaicRowKey } from './mosaic';
 
 export type CheckSeverity = 'warning' | 'info';
 
@@ -28,6 +29,7 @@ export interface PixelCheckWarning {
     | 'LONG_FLOAT'
     | 'MANY_ENDS'
     | 'ISOLATED_CELLS'
+    | 'MOSAIC_RULE'
     | 'FILET_CORNER_ONLY'
     | 'NARROW_FEATURE'
     | 'SEAM_CUTS_MOTIF'
@@ -306,8 +308,9 @@ function countIsolatedCells(grid: PixelGrid, bg: string): number {
       [0, 1],
       [0, -1],
     ];
+    const edge = grid.mosaic ? 1 : 0; // every second edge square of a mosaic stands alone, by its rules
     for (let r = 0; r < H; r++) {
-      for (let c = 0; c < W; c++) {
+      for (let c = edge; c < W - edge; c++) {
         const k = cellKey(grid.cells[r][c]);
         if (k === bg) continue;
         let same = 0;
@@ -516,6 +519,14 @@ function extraTravelMetersByColor(grid: PixelGrid, params: ParamSet): Map<string
   const extra = new Map<string, number>();
   if (grid.mode !== 'color') return extra;
   const handling = effectiveYarnHandling(grid);
+  if (grid.shape === 'rect' && grid.mosaic) {
+    // nothing is carried; every row has its own yarn, with a tail at each end
+    for (let r = 0; r < grid.height; r++) {
+      const k = mosaicRowKey(grid.palette, r);
+      extra.set(k, (extra.get(k) ?? 0) + (2 * MOSAIC_TAIL_MM) / 1000);
+    }
+    return extra;
+  }
   if (handling === 'bobbins') return extra;
 
   const stitchW = stitchParam(params, grid.baseStitch).width; // mm per stitch
@@ -630,7 +641,9 @@ function computeYarnUsage(
     for (let r = 0; r < grid.height; r++) {
       for (let c = 0; c < grid.width; c++) {
         const cell = grid.cells[r][c];
-        if (grid.mode === 'color') {
+        if (grid.mosaic) {
+          addCount(mosaicRowKey(grid.palette, r), isDropStitch(grid, r, c) ? 'dc' : 'sc', 1);
+        } else if (grid.mode === 'color') {
           const k = cell.kind === 'color' ? cell.key : fallbackKey;
           if (grid.c2c) {
             addCount(k, 'ch', 3);
@@ -724,7 +737,23 @@ export function checkPixelGrid(
   let maxReliefWidthExcess = 0;
   let ring1FallbackCount = 0;
 
-  if (grid.mode === 'color') {
+  if (grid.shape === 'rect' && grid.mosaic) {
+    estimatedEnds = mosaicEnds(grid.height);
+    warnings.push({
+      code: 'MANY_ENDS',
+      severity: 'info',
+      message: `${estimatedEnds} yarn ends, two for every row: ${grid.fringe ? 'they stay on as a fringe at both sides' : 'weave them in, or leave them as a fringe at both sides'}.`,
+    });
+    const bad = mosaicProblems(grid);
+    if (bad.length) {
+      warnings.push({
+        code: 'MOSAIC_RULE',
+        severity: 'warning',
+        rows: [...new Set(bad.map((b) => b.row + 1))],
+        message: `${bad.length} ${bad.length === 1 ? 'square' : 'squares'} cannot be crocheted in mosaic.`,
+      });
+    }
+  } else if (grid.mode === 'color') {
     const isRound = grid.shape === 'round';
     const badColorRows: number[] = [];
     const badFloatRows: number[] = [];
@@ -879,7 +908,8 @@ export function checkPixelGrid(
       message: `${filetCornerOnlyCells} filled filet block${filetCornerOnlyCells === 1 ? '' : 's'} touch only at corners — add side-by-side bridges so the lace holds its shape.`,
     });
   }
-  if (isolatedCells > 0) {
+  // mosaic: a single covered square is an ordinary stitch and costs no extra yarn end
+  if (isolatedCells > 0 && !(grid.shape === 'rect' && grid.mosaic)) {
     if (grid.mode === 'stitch') {
       warnings.push({
         code: 'ISOLATED_CELLS',
@@ -897,7 +927,7 @@ export function checkPixelGrid(
       });
     }
   }
-  if (narrowFeatures > 0 && grid.mode !== 'stitch') {
+  if (narrowFeatures > 0 && grid.mode !== 'stitch' && !(grid.shape === 'rect' && grid.mosaic)) {
     warnings.push({
       code: 'NARROW_FEATURE',
       severity: 'info',

@@ -19,10 +19,13 @@
  * - Deterministic per seed within one generator version (`PIXEL_GENERATOR_VERSION`);
  * - Saved designs store pattern text, never seeds.
  */
+import { MOSAIC_GENERATOR_VERSION, MOSAIC_KINDS, mosaicCandidate } from './mosaicDesigns';
 import { PALETTES, paletteFrom, type PaletteColor } from '../blanket/colors';
 import { prng } from '../generate/random';
 import { paramSetById, type ParamSet } from '../params';
 import { checkPixelGrid } from './checks';
+import { hexToRgb, luminance } from './image';
+import { strongestPair } from './mosaic';
 import { createRoundGrid } from './planner';
 import {
   cellKey,
@@ -112,6 +115,7 @@ export const PATTERN_LABELS: Readonly<Record<RectPatternKind | RoundPatternKind,
 const TECHNIQUE_NOUNS: Readonly<Record<PixelTechnique, string>> = {
   'rect-tapestry': 'tapestry panel',
   'rect-c2c': 'corner-to-corner square',
+  'rect-mosaic': 'mosaic',
   'rect-filet': 'filet panel',
   'rect-relief': 'textured panel',
   'round-tapestry': 'tapestry mat',
@@ -210,6 +214,14 @@ function pick<T>(rnd: () => number, items: readonly T[]): T {
 function pickPalette(rnd: () => number, count: number): PaletteColor[] {
   const entry = pick(rnd, PALETTES);
   return paletteFrom(entry.colors).slice(0, Math.max(2, count));
+}
+
+/** Two shades of one palette that stand well apart, either of them first. */
+function mosaicPalette(rnd: () => number): PaletteColor[] {
+  const light = (hex: string) => luminance(hexToRgb(hex));
+  const pairs = PALETTES.map((p) => strongestPair(p.colors)).filter(([a, b]) => Math.abs(light(a.hex) - light(b.hex)) > 90);
+  const pair = pick(rnd, pairs);
+  return paletteFrom(rnd() < 0.5 ? pair : [...pair].reverse());
 }
 
 function mapLevelToCell(
@@ -1259,7 +1271,7 @@ export function generateRoundPixel(opts: GenerateRoundOptions): RoundGrid {
   return best ?? buildRoundCandidate(prng(opts.seed + 211), opts, assigned);
 }
 
-/** Unified seeded generator across all 7 pixel crochet techniques (preserves optional size overrides for E4). */
+/** Unified seeded generator across all 8 pixel crochet techniques (preserves optional size overrides for E4). */
 export function generatePixelDesign(opts: {
   seed: number;
   technique: PixelTechnique;
@@ -1273,6 +1285,15 @@ export function generatePixelDesign(opts: {
   leanRemedy?: LeanRemedy;
   finishingRound?: boolean;
 }): PixelGrid {
+  if (opts.technique === 'rect-mosaic') {
+    const rnd = prng(pixelSeedHash(opts.seed, 0x305a1c + MOSAIC_GENERATOR_VERSION));
+    return mosaicCandidate(familyForSeed(opts.seed, 0x305a1c, MOSAIC_KINDS), rnd, {
+      // 40 squares between the edges hold whole repeats of 8, 10, 13 and 20
+      width: opts.width ?? 42,
+      height: opts.height ?? 41,
+      palette: opts.palette && opts.palette.length > 1 ? opts.palette.slice(0, 2) : mosaicPalette(rnd),
+    });
+  }
   if (opts.technique.startsWith('rect-')) {
     return generateRectPixel({
       seed: opts.seed,

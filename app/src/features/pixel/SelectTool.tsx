@@ -26,6 +26,8 @@ import {
   placePart,
   regionBetween,
   regionSquares,
+  rowStep,
+  settled,
   turnDelta,
   wholeGrid,
   type GridPoint,
@@ -44,7 +46,7 @@ export interface CanvasTool {
   panel: ReactNode;
 }
 
-export type CommitGrid = (grid: PixelGrid, patch?: { tool?: PaintTool }, opts?: { groupKey?: string }) => void;
+export type CommitGrid = (grid: PixelGrid, patch?: { tool?: PaintTool }, opts?: { groupKey?: string; changed?: number }) => void;
 
 type Drag =
   | { kind: 'pick'; from: [number, number]; at: [number, number]; turn: number; sweep: number; moved: boolean; had: boolean }
@@ -97,7 +99,7 @@ export function useSelectTool({ active, grid, params, trueAspect, symmetryOn, co
     const same = samePicture(result.grid, grid);
     chosen.current.set(same ? grid : result.grid, result.selection);
     // pasting with the keyboard works from any tool, and brings this one up
-    if (!same || !active) commit(same ? grid : result.grid, active ? undefined : { tool: 'select' }, groupKey ? { groupKey } : undefined);
+    if (!same || !active) commit(same ? grid : result.grid, active ? undefined : { tool: 'select' }, { groupKey, changed: result.changed });
     refresh();
   }, [grid, commit, active]);
 
@@ -178,7 +180,7 @@ export function useSelectTool({ active, grid, params, trueAspect, symmetryOn, co
     } else if (phase === 'move' && at && d) {
       if (d.kind === 'move' && selection) {
         const f = d.from;
-        const up = at.shape === 'rect' && f.shape === 'rect' ? Math.round(at.row - f.row) : at.shape === 'round' && f.shape === 'round' ? Math.floor(at.ring) - Math.floor(f.ring) : 0;
+        const up = at.shape === 'rect' && f.shape === 'rect' ? Math.round((at.row - f.row) / rowStep(grid)) * rowStep(grid) : at.shape === 'round' && f.shape === 'round' ? Math.floor(at.ring) - Math.floor(f.ring) : 0;
         const across = at.shape === 'rect' && f.shape === 'rect' ? Math.round(at.col - f.col) : at.shape === 'round' && f.shape === 'round' ? turnDelta(f.turn, at.turn) : 0;
         d.result = moveSelection(grid, selection, moveRegion(grid, selection.region, up, across), seeThrough);
       } else if (d.kind === 'pick') {
@@ -213,7 +215,7 @@ export function useSelectTool({ active, grid, params, trueAspect, symmetryOn, co
       : 'Drag over the part you want, or tap one square.'
     : round
       ? `${region.w} ${unit} × ${region.h} ${region.h === 1 ? 'round' : 'rounds'}. Drag it to move it. Rounds have different counts, so its edges can shift by half a stitch.`
-      : `${region.w} × ${region.h} ${unit}. Drag it to move it.`;
+      : `${region.w} × ${region.h} ${unit}. Drag it to move it${rowStep(grid) > 1 ? ' (up and down by two rows, so that it keeps its colours)' : ''}.`;
 
   const button = (icon: PartIconName, label: string, onClick: () => void, enabled: boolean, name = label) => (
     <button key={name} type="button" className="px-part-btn" aria-label={name} title={name} disabled={!enabled} onClick={onClick}>
@@ -246,7 +248,7 @@ export function useSelectTool({ active, grid, params, trueAspect, symmetryOn, co
           setSeeThrough(on);
           if (selection?.loose) {
             const { base, part } = selection.loose;
-            apply({ grid: placePart(base, part, selection.region.pos, { seeThrough: on }), selection });
+            apply(settled(placePart(base, part, selection.region.pos, { seeThrough: on }), selection));
           }
         }} />
       </div>

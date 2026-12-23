@@ -64,6 +64,19 @@
   font-size: 0.9rem;
 }
 
+/* mosaic: what may be painted, or why a square stayed; the height stays the same so that nothing jumps */
+.px-mosaic-line {
+  margin: 0;
+  min-height: 2.9em;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.px-mosaic-line--note {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .px-history {
   display: inline-flex;
   gap: var(--s-1);
@@ -629,6 +642,37 @@
     right: -3px; /* over the row's own padding */
     background: var(--surface);
     border-radius: 0;
+  }
+  /* mosaic rows are long: the stitches on lines of their own */
+  .px-guide-row--long {
+    flex-wrap: wrap;
+  }
+  .px-guide-row--long > .px-guide-row__total {
+    margin-left: auto;
+  }
+  .px-guide-row--long > .px-guide-row__runs {
+    flex-basis: 100%;
+    order: 1;
+  }
+  /* the two yarns of a mosaic: both in sight, a long name cut short */
+  .px-palette-row--pair {
+    flex-wrap: nowrap;
+  }
+  .px-palette-row--pair > .px-swatch {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-inline: var(--s-2);
+  }
+  .px-palette-row--pair > .px-swatch > :last-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .px-palette-row--pair > .ui-btn {
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding-inline: var(--s-2);
   }
   /* Select and Stamps: a tall drawing leaves room for the buttons under it */
   .px-canvas-wrap--fit {

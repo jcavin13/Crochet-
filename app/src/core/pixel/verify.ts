@@ -18,6 +18,7 @@ import {
   type RectGrid,
   type RoundGrid,
 } from './types';
+import { mosaicRowKey } from './mosaic';
 import { rectReliefRowMap } from './writers';
 
 export interface CellMismatch {
@@ -83,6 +84,41 @@ function verifyRectTapestry(graph: Graph, grid: RectGrid): ReconstructionResult 
     }
   }
   return { totalCells, wrongCells: mismatches.length, mismatches };
+}
+
+/**
+ * Overlay mosaic: rebuild what shows from the stitches. Each row must be one yarn, unturned, with one
+ * stitch per column; a sc stands in the stitch below it, a dc in the front loop two rows below it, and
+ * the dc paints the square between in its own colour. A stitch in the wrong place paints '?'.
+ */
+function verifyRectMosaic(graph: Graph, grid: RectGrid): ReconstructionResult {
+  const { width: W, height: H } = grid;
+  const shows: string[][] = Array.from({ length: H }, () => Array<string>(W).fill('MISSING'));
+  const rows = Array.from({ length: H }, (_, r) => roundStitchNodes(graph, r + 1));
+  rows.forEach((nodes, r) => {
+    const rnd = graph.rounds[r + 1];
+    nodes.forEach((n, i) => {
+      const c = W - 1 - i;
+      if (c < 0) return;
+      const foot = n.into[0];
+      const into = foot && 'node' in foot ? foot.node : -1;
+      const colour = colorOf(graph, n.id) ?? 'MISSING';
+      const edge = i === 0 || i === W - 1;
+      const plain = n.type === 'sc' && (r === 0 || (into === rows[r - 1][i]?.id && n.loop === (edge ? undefined : 'blo')));
+      const drop = n.type === 'dc' && r >= 2 && !edge && n.loop === 'flo' && into === rows[r - 2][i]?.id;
+      const good = (plain || drop) && !rnd.turned && nodes.length === W && colour === mosaicRowKey(grid.palette, r);
+      shows[r][c] = good ? colour : '?';
+      // the front loop it goes into must be free: not hidden by a dc of the row between
+      if (drop) shows[r - 1][c] = rows[r - 1][i]?.type === 'sc' ? colour : '?';
+    });
+  });
+  const mismatches: CellMismatch[] = [];
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const cell = grid.cells[r][c];
+    const expected = cell.kind === 'color' ? cell.key : 'A';
+    if (shows[r][c] !== expected) mismatches.push({ row: r + 1, col: c + 1, expected, actual: shows[r][c] });
+  }
+  return { totalCells: W * H, wrongCells: mismatches.length, mismatches };
 }
 
 function verifyRectC2C(graph: Graph, grid: RectGrid): ReconstructionResult {
@@ -396,7 +432,7 @@ export function verifyPixelGraph(
   params: ParamSet,
 ): ReconstructionResult {
   if (grid.shape === 'rect') {
-    if (grid.mode === 'color') return grid.c2c ? verifyRectC2C(graph, grid) : verifyRectTapestry(graph, grid);
+    if (grid.mode === 'color') return grid.mosaic ? verifyRectMosaic(graph, grid) : grid.c2c ? verifyRectC2C(graph, grid) : verifyRectTapestry(graph, grid);
     if (grid.mode === 'filet') return verifyRectFilet(graph, grid);
     return verifyRectRelief(graph, grid);
   }

@@ -8,7 +8,7 @@
  * - Pointer capture + `touch-action: none` so dragging paints cleanly on 412 px phones without page scroll;
  * - CSS-token colours throughout for crisp light & dark mode support.
  */
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type CSSProperties, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type PointerEvent, type CSSProperties, type ReactNode } from 'react';
 import type { ParamSet } from '@/core/params';
 import {
   PIXEL_CHART_THEME,
@@ -566,38 +566,9 @@ function RectCanvasSvg({
       onPointerCancel={onPointerCancel}
     >
       <rect width={vbW} height={vbH} fill="var(--surface)" />
-      {grid.cells.map((row, r) => {
-        const y = pad + (grid.height - 1 - r) * cellH;
-        return row.map((cell, c) => {
-          const x = pad + c * cellW;
-          const v = cellVisual(grid, cell);
-          return (
-            <g key={`${r}-${c}`}>
-              <rect
-                x={x}
-                y={y}
-                width={cellW}
-                height={cellH}
-                fill={v.fill}
-                stroke="var(--border)"
-                strokeWidth="0.7"
-              />
-              {v.glyph && (
-                <text
-                  x={x + cellW / 2}
-                  y={y + cellH / 2 + fontSize * 0.34}
-                  textAnchor="middle"
-                  fontSize={fontSize}
-                  fill="var(--ink)"
-                  pointerEvents="none"
-                >
-                  {v.glyph}
-                </text>
-              )}
-            </g>
-          );
-        });
-      })}
+      {grid.cells.map((row, r) => (
+        <RectRow key={r} grid={grid} row={row} x0={pad} y={pad + (grid.height - 1 - r) * cellH} cellW={cellW} cellH={cellH} fontSize={fontSize} />
+      ))}
 
       {/* Outer border */}
       <rect
@@ -640,6 +611,34 @@ function RectCanvasSvg({
     </svg>
   );
 }
+
+/** One row of squares. A row that a brush stroke did not touch is not drawn again, which keeps large grids smooth. */
+const RectRow = memo(function RectRow({ grid, row, x0, y, cellW, cellH, fontSize }: {
+  grid: RectGrid;
+  row: RectGrid['cells'][number];
+  x0: number;
+  y: number;
+  cellW: number;
+  cellH: number;
+  fontSize: number;
+}) {
+  return row.map((cell, c) => {
+    const x = x0 + c * cellW;
+    const v = cellVisual(grid, cell);
+    return (
+      <g key={c}>
+        <rect x={x} y={y} width={cellW} height={cellH} fill={v.fill} stroke="var(--border)" strokeWidth="0.7" />
+        {v.glyph && (
+          <text x={x + cellW / 2} y={y + cellH / 2 + fontSize * 0.34} textAnchor="middle" fontSize={fontSize} fill="var(--ink)" pointerEvents="none">
+            {v.glyph}
+          </text>
+        )}
+      </g>
+    );
+  });
+}, (a, b) =>
+  a.row === b.row && a.y === b.y && a.x0 === b.x0 && a.cellW === b.cellW && a.cellH === b.cellH && a.fontSize === b.fontSize &&
+  a.grid.mode === b.grid.mode && a.grid.palette === b.grid.palette);
 
 function RoundCanvasSvg({
   svgRef,
