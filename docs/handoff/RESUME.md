@@ -154,3 +154,4 @@ The owner is not named here on purpose.
 - 2026-12-23: PR 59 (pixel designer improvements) merged. Confirm the site update, tell the owner, then mosaic (branch `mosaic`).
 - 2026-12-23: standing view reviewed, picture sent to the owner, merged into engine-merge (decision 130), going up as its own pull request, merge when green (approved). Agent a241ead7d5bbaadaa builds mosaic on branch `mosaic`; show the first designs before merging.
 - 2026-12-23: PR 60 (standing view) open, merge when green. Mosaic milestone 1 (five designs, one full pattern, the rules) reviewed and sent to the owner; the agent builds the editor, generator, examples and guide on branch `mosaic`. The owner has not yet approved merging mosaic.
+- 2026-12-23: PR 59 is live (owner told). PR 60 (standing view) merged; confirm the site update and tell the owner. Open question to the owner: merge mosaic when finished and green?
