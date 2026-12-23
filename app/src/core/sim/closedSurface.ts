@@ -66,18 +66,22 @@ export function strip(p: number[], o: number[], legs: number[][]): number[] | nu
 
 /**
  * The opening a foundation chain worked round both sides leaves: its chains out along one side and back along the
- * other, so the end chains come once and those between twice. Null when round 1 is not worked into such a chain.
+ * other, so the end chains come once and those between twice; read the way round 1 runs, so that its right side is
+ * outside like a disc's. Null when round 1 is not worked into such a chain.
  */
 function foundationSlit(g: Graph, from: number, to: number): number[] | null {
   const ch = roundNodeIds(g, from);
   if (to <= from || ch.length < 3 || ch.some((i) => g.nodes[i].type !== 'ch') || g.rounds[from + 1].kind !== 'round') return null;
   let lo = Infinity, hi = -1, other = false;
+  const side: number[] = [];
   for (const i of cycleOf(g, from + 1)) for (const a of g.nodes[i].into) {
     if (!('node' in a) || a.node < ch[0] || a.node > ch[ch.length - 1]) return null;
-    lo = Math.min(lo, a.node); hi = Math.max(hi, a.node); other ||= a.part === 'base';
+    lo = Math.min(lo, a.node); hi = Math.max(hi, a.node);
+    if (a.part === 'base') other = true; else side.push(a.node);
   }
-  if (!other || hi - lo < 1) return null;
+  if (!other || hi - lo < 1 || !side.length) return null;
   const out = Array.from({ length: hi - lo + 1 }, (_, k) => lo + k);
+  if (side[0] > side[side.length - 1]) out.reverse();
   return [...out, ...out.slice(1, -1).reverse()];
 }
 

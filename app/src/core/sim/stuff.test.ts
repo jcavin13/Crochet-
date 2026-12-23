@@ -442,13 +442,23 @@ Rnd 12: dec x6. (6)
     expect(j.converged()).toBe(true);
     expect(r).toMatchObject({ crossings: 0, sewn: false, packed: false });
     const mid = (ids: number[]) => [0, 1, 2].map((d) => ids.reduce((t, i) => t + X[3 * i + d], 0) / ids.length), s = j.surfaces[0];
-    // the middle of the sole lies well in front of the leg's
-    const v = mid(s.rounds[2]).map((a, d) => a - mid(s.rounds[9])[d]), up = v.reduce((t, a, d) => t + a * r.axis[d], 0);
-    expect(Math.hypot(...v.map((a, d) => a - up * r.axis[d]))).toBeGreaterThan(5);
+    // the middle of the sole lies well in front of the line up the leg
+    const a = mid(s.rounds[7]), up = mid(s.rounds[9]).map((v, d) => v - a[d]), v = mid(s.rounds[2]).map((q, d) => q - a[d]);
+    const along = v.reduce((t, q, d) => t + q * up[d], 0) / Math.hypot(...up);
+    expect(Math.sqrt(v.reduce((t, q) => t + q * q, 0) - along * along)).toBeGreaterThan(5);
     const two = netOf(pattern(`${HEAD}piece Foot:\n${FOOT}\npiece Ball:\n${BALL}\nmake Foot: Foot.\nmake Ball: Ball.\n`)), both = run(two, 0.08);
     expect(both.r).toMatchObject({ bodies: 2, leftOut: [], crossings: 0 });
     const ids = s.rounds.flat().filter((_, k) => k % 5 === 0);
     for (const a of ids) for (const b of ids) expect(Math.abs(dist(both.X, a, b) - dist(X, a, b))).toBeLessThan(1);
+  });
+  it('has its right side outside, like a ball: the rounds run the same way seen from the last one', () => {
+    const way = (text: string) => {
+      const { X, j } = run(netOf(pattern(text)), 0.03), s = j.surfaces[0], p = (i: number) => [0, 1, 2].map((d) => X[3 * i + d]), mid = (ids: number[]) => ids.map(p).reduce((a, b) => a.map((v, d) => v + b[d] / ids.length), [0, 0, 0]);
+      const ids = s.rounds[4].slice().sort((a, b) => a - b), c = mid(ids), up = mid(s.rounds[5]).map((v, d) => v - c[d]);
+      return Math.sign(ids.reduce((t, i, k) => { const u = p(i).map((v, d) => v - c[d]), w = p(ids[(k + 1) % ids.length]).map((v, d) => v - c[d]); return t + (u[1] * w[2] - u[2] * w[1]) * up[0] + (u[2] * w[0] - u[0] * w[2]) * up[1] + (u[0] * w[1] - u[1] * w[0]) * up[2]; }, 0));
+    };
+    expect(way(BALL)).toBe(-1);
+    expect(way(FOOT)).toBe(-1);
   });
   it('sewn onto something flat, its open end is flat', () => {
     const { X, j, r } = run(netOf(pattern(SOLE)), 0.08, true), rim = j.surfaces[0].rounds.at(-1)!;

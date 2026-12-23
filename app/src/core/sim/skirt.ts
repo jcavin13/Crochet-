@@ -83,7 +83,7 @@ export class Hanging {
   private now: HungPart | null = null;
 
   /** X: positions of all particles, the body's settled; the parts' are filled in. `gap`: how far a stitch keeps from the body. */
-  constructor(private readonly net: Network, private readonly cfg: SimConfig, readonly X: Float64Array, body: ClosedSurface, parts: HungPart[], readonly gap: number) {
+  constructor(private readonly net: Network, private readonly cfg: SimConfig, readonly X: Float64Array, body: ClosedSurface, parts: HungPart[], readonly gap: number, private readonly pull = FIRST_PULL) {
     // the body's own frame: its axis up, from round 1
     const a = axisOf(body, X), all = body.rounds.flat();
     const u0 = Math.abs(a[0]) < 0.9 ? [1 - a[0] * a[0], -a[0] * a[1], -a[0] * a[2]] : [-a[0] * a[1], 1 - a[1] * a[1], -a[1] * a[2]];
@@ -164,7 +164,7 @@ export class Hanging {
       if (!this.now) {
         const p = this.todo.shift();
         if (!p) return 'done';
-        this.now = p; this.start(p); this.opt = this.problem(p, FIRST_PULL); this.pulled = true;
+        this.now = p; this.start(p); this.opt = this.problem(p, this.pull); this.pulled = true;
       }
       const opt = this.opt!, st = opt.run(deadline);
       this.ids.forEach((i, k) => { for (let d = 0; d < 3; d++) this.X[3 * i + d] = opt.x[3 * k + d]; });

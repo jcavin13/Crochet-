@@ -766,23 +766,22 @@ way. "On a table" sets the same shape down. Flat pieces, lace, `simulate()`, the
 
 ### 7.5 Stuffed (viewer only, TypeScript only)
 
-An estimate of a closed piece filled with stuffing (`stuff.ts`, `closedSurface.ts`). Not used by
+An estimate of a closed piece filled with stuffing (`stuff.ts`, `closedSurface.ts`, `skirt.ts`, `ovalStart.ts`). Not used by
 `simulate()`, the free, blocked or table states, or any verdict. No spring constant changes.
 
-**Which pieces.** Decided from the graph. The rounds must start at a magic ring or a ring of at most
-8 chains, have no chain spaces, and each go once round the round below in order. The last round is
+**Which pieces.** Decided from the graph. The rounds must start at a magic ring, a ring of at most
+8 chains, or a foundation chain worked round both its sides, have no chain spaces, and each go once round the round below in order. The last round is
 closed when it has at most 8 stitches (drawn shut with the yarn end, the generator's `endMax`).
 A piece with a wider last round is open: it gets no stuffed state unless the person asks to see it
 "as if sewn onto something flat". A flat fan then closes the opening, and the piece is shown standing
-on it. Every other piece is shown the way it was worked, round 1 down. A piece with a wide flat ring
-partway up (the underside of a mushroom cap) is left out: rounds of its own form that spread or draw
-in more than twice as far as they rise, together over more than 0.25 of the widest radius, other
-than a disc at a closed end (`flatRing`). An even filling puffs such a ring into a ball. In a project each piece that
-closes by itself is filled, and the others (a skirt or brim worked into the body) are left out.
+on it. Every other piece is shown the way it was worked, round 1 down. In a project each piece that
+closes by itself is filled. A part worked in plain rounds all round one round of such a piece (a skirt, a brim,
+a frill; at least three stitches in four of that round used) is hung on it, see below. The others are left out.
 
 **Surface.** A fan at the magic ring. Between rounds, stitch k is joined to its anchors, and each
 gap between neighbours is filled with triangles, so an increase shares an anchor and a decrease
-spans two. A flat fan to the mean of the edge closes the last round (and a chain ring). Turned rounds
+spans two. A flat fan to the mean of the edge closes the last round (and a chain ring). A foundation chain is an
+opening that round 1 closes from both sides. Turned rounds
 are read backwards. The surface is accepted only if every edge is met once in each direction and
 V − E + F = 2.
 
@@ -797,16 +796,59 @@ asked value to 5e-4. So the absolute stiffness of the yarn drops out, and k = 0.
 solver's path. Light is 3 % and firm 8 %. **Both are assumed** until swatch tasks 2 and 12 of the
 gauge sheet are measured.
 
+**A wide flat ring** partway up (the underside of a mushroom cap) is puffed into a ball by an even
+filling. In life packed fibre also resists a change of shape: it carries shear, which air does not.
+Straight chords through the inside of the piece's own form, from stitch to stitch, stand for that:
+
+E_shape = ½ κ Σ (d − βL)² / L,  β = Σd / ΣL,
+
+d a chord's length now and L in the form. Growing evenly costs nothing, so the pressure and the wall
+tension stay those of E_fill. κ is fixed before each solve so that the shear stiffness is G = µ·P:
+κ = 5µ·s·Σ(k_q L_q)_fabric / Σ L_chords, from the pressure an even stretch s needs (3PV = s Σ k_q L_q). In the
+solved shapes G/P is µ to within about 6 %. **µ = 3 is assumed** (`PACKED_SHEAR`). The pressure in a loose mass of fibre grows as
+its density cubed (van Wyk 1946), so its bulk stiffness is at least 3P, and a Poisson's ratio between 0
+and 0.3 makes G 1.4P to 4.5P. The ratio itself is not known for toy filling.
+
+The term is used only for a piece with a flat ring. `flatRing` is the width of its flat rings as a share
+of the widest radius: a step counts nothing where it goes out half as far as up, and in full from two
+and a half times; a disc at a closed end does not count. µ rises smoothly from 0 at a share of 0.25 to 3
+at 0.55 (assumed; chosen so that no shape jumps, `docs/audit/2026-12-23-stuffing-2/models.txt`). With µ = 3 on every piece
+most would come nearer to their drawing, but the textbook ball would turn from 66 × 49 mm into 66 × 43 (light).
+So ordinary pieces keep the even filling.
+
 The last round, when drawn shut, has course springs one yarn thickness long (a third of an sc's
 width) and one more from its last stitch to its first. It is left out of the mean stretch.
+In a spiral, round 1 has one more course spring from its last stitch to its first (one stitch long): the two are
+neighbours in the fabric, and without it the first stitch sank up to 3 mm below the ring.
 
-**Start and order.** The surface of revolution of the piece's own stitch sizes (`formOf`), right
+**Ovals.** The network's lengths up and across the rounds of a piece begun on a chain come from the flat
+stadium layout (§4), where every round lies outside the one before. Where the rounds go straight up or draw in
+they are far too long. In this view only, they are taken from the piece's own form (`ovalForm`: every
+round a stadium round the chain, as wide as its count), and no longer than one stitch height with half a stitch's lean
+(one and a half for a diagonal); a bend is straight. An open end shown sewn on is held in one plane, since that of
+an oval otherwise arches. The flat-ring term is not used. The right side of round 1 is outside, read from the order of its
+stitches (the flat layout draws an oval's rounds the other way round from a disc's).
+
+**Parts worked into a body** (`skirt.ts`). The body is filled and settled first and then held still. A
+part starts outside it at the angle its counts give, hanging towards round 1, and settles under its own
+springs. A stitch nearer to the body's outline (each round's mean radius and height, turned round the
+axis) than one yarn thickness is pushed out: E = ½ k_c Σ (gap − d)², k_c = 2 per mm². The part's first round may not rise
+above the round it is worked into. A nearly flat part can rest in two ways, up or down, so it first hangs by a small
+weight (0.01 per stitch), which is then removed. From 0.005 to 0.04 that weight changes one of the eight
+tested parts, a wide cape at a neck, whose waves then fall differently (hem 11 to 24 mm below the
+join). Several parts are placed from round 1's end up, each outside those before. A part whose hem stays
+within 0.4 of its own length of the join is reported as bunched up. **Assumed:** the gap, and that
+the part hangs towards round 1: the stitch graph does not say which way a skirt points. The graph works a part round in the
+body's own direction, so one that hangs down shows its wrong side, as it would in life if worked with the body the right way up.
+
+**Start and order.** The surface of revolution of the piece's own stitch sizes (`formOf`; an oval's `ovalForm`), right
 side outside. Every piece is filled to 10 % first and then let down (or adjusted) to the asked
 stretch: filled lightly from the start, a piece can keep a fold.
 
-**Checks** (`stuff.test.ts`; `docs/audit/2026-12-23-stuffing/`): volume of a sphere and a prism;
+**Checks** (`stuff.test.ts`; `docs/audit/2026-12-23-stuffing/` and `…-stuffing-2/`): volume of a sphere and a prism;
 gradient against finite differences; an even net stays a sphere with wall tension p·R/2; a tube is
-pulled twice as hard round as along; one shape from different starts; bending 3× stiffer or softer.
+pulled twice as hard round as along; one shape from different starts; bending 3× stiffer or softer;
+the chords' gradient, G/P, and no pull on an even growth; no stitch of a hung part inside the body.
 
 **What the shape rests on.** With the stretch held, three times more or less bending or shear
 stiffness, or all stretch stiffness together, moves width by at most 0.6 % and height by at most
@@ -814,5 +856,9 @@ stiffness, or all stretch stiffness together, moves width by at most 0.6 % and h
 ratio between stretching along the rounds and up them matters more: 3× either way moves width by up
 to 6 % and height by up to 8 % at firm. That ratio is not measured (swatch task 2).
 
-**Limits.** The filling pushes evenly, like air. It cannot be packed harder in one place. There is no contact between surfaces and no gravity.
-A piece started along a chain (an oval) is not covered.
+With a flat ring the assumed µ matters more: at µ = 1 and µ = 9 the five test pieces are 4 to 12 mm taller and 3 to 9 mm
+lower (light) than at 3. Another model, a soft solid of the piece's own form pressed in 1.15 to 2.5 times too large, gives
+heights in much the same range (`models.txt`).
+
+**Limits.** The filling cannot be packed harder in one place. A flat closed end (a base) still domes. A closed
+piece does not touch itself, and there is no gravity: a hanging part's edge sits lower in life, most of all a wide flat one.
