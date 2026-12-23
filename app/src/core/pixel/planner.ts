@@ -355,6 +355,15 @@ export function createRoundGrid(opts: {
   };
 }
 
+/**
+ * The sector of a ring of `from` that lies under the middle of sector `s` of a ring of `to` sectors.
+ * Whole numbers until the one division: `(s / to) * from` lands just under a whole number for some
+ * counts (78, 84, 108), which moved a few stitches of a ring whose count had not changed.
+ */
+export function sameAngleSector(s: number, to: number, from: number): number {
+  return Math.min(from - 1, Math.floor(((2 * s + 1) * from) / (2 * to)));
+}
+
 /** Resize a round grid to a new number of rings, preserving existing cell values by angular overlap. */
 export function resizeRoundGrid(grid: RoundGrid, newRings: number, params: ParamSet): RoundGrid {
   const next = createRoundGrid({
@@ -377,10 +386,7 @@ export function resizeRoundGrid(grid: RoundGrid, newRings: number, params: Param
   for (let r = 0; r < Math.min(grid.rings, next.rings); r++) {
     const oldRow = grid.cells[r];
     const newRow = next.cells[r];
-    for (let s = 0; s < newRow.length; s++) {
-      const oldIdx = Math.min(oldRow.length - 1, Math.floor((s / newRow.length) * oldRow.length));
-      newRow[s] = { ...oldRow[oldIdx] };
-    }
+    for (let s = 0; s < newRow.length; s++) newRow[s] = { ...oldRow[sameAngleSector(s, newRow.length, oldRow.length)] };
   }
   if (grid.ringColors) {
     const fallback = grid.ringColors[grid.ringColors.length - 1] ?? grid.palette[0]?.key ?? 'A';

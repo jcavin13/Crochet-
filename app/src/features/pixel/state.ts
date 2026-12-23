@@ -19,6 +19,7 @@ import {
   normalizeSeamSpoke,
   resizeRectGrid,
   resizeRoundGrid,
+  sameAngleSector,
   validSymmetryFolds,
   type BaseStitch,
   type CellValue,
@@ -32,8 +33,10 @@ import {
   type YarnHandling,
 } from '@/core/pixel';
 import type { PatternRecord, SavedDesign } from '@/store/types';
+import { cleanShapeMemory, type EarlierPictures, type ShapePair } from './shapeSwitch';
 
-export type PaintTool = 'paint' | 'erase' | 'fill' | 'pan';
+export type PaintTool = 'paint' | 'erase' | 'fill' | 'select' | 'stamp' | 'pan';
+const TOOLS: readonly unknown[] = ['paint', 'erase', 'fill', 'select', 'stamp', 'pan'] satisfies PaintTool[];
 export type RectSymmetry = 'none' | 'mirror-x' | 'mirror-y' | 'mirror-xy';
 export type RoundSymmetry = 'none' | 'mirror' | 'rot' | 'rot-mirror';
 export type GridSourceKind = 'example' | 'seed' | 'custom';
@@ -53,6 +56,10 @@ export interface PixelEditorState {
   seed: number;
   /** Tracks whether the current picture is an unmodified example, a seeded variation, or custom/edited (W1/W5). */
   sourceKind: GridSourceKind;
+  /** The flat picture and its round partner, so the Flat / Round switch can bring either back (shapeSwitch.ts). */
+  shapePair?: ShapePair;
+  /** Pictures of the user's own that a switch replaced, offered back in the editor. */
+  earlierPictures?: EarlierPictures;
 }
 
 export interface HistoryStack<T> {
@@ -205,10 +212,14 @@ export function migratePixelState(raw: unknown): PixelEditorState {
     ...fallback,
     ...s,
     terms: s.terms === 'UK' ? 'UK' : 'US',
-    tool: s.tool === 'paint' || s.tool === 'erase' || s.tool === 'fill' || s.tool === 'pan' ? s.tool : 'paint',
+    tool: TOOLS.includes(s.tool) ? s.tool! : 'paint',
     sourceKind,
     version: 2,
   };
+  const memory = cleanShapeMemory(merged);
+  delete merged.shapePair;
+  delete merged.earlierPictures;
+  Object.assign(merged, memory);
   if (merged.grid.shape === 'round') {
     const folds = availableRoundFolds(merged.grid);
     if (!folds.length && (merged.roundSymmetry === 'rot' || merged.roundSymmetry === 'rot-mirror')) {
@@ -223,6 +234,8 @@ export function migratePixelState(raw: unknown): PixelEditorState {
 /** Build the `SavedDesign` metadata attached to a saved pattern record (E5). */
 export function pixelSavedDesign(state: PixelEditorState): SavedDesign {
   const tech = gridTechnique(state.grid);
+  // the saved design is the picture on screen; its partner in the other shape stays in the editor
+  const { shapePair: _pair, earlierPictures: _earlier, ...design } = state;
   return {
     generator: 'pixel',
     input: {
@@ -234,7 +247,7 @@ export function pixelSavedDesign(state: PixelEditorState): SavedDesign {
     madeAt: Date.now(),
     settings: {
       designer: 'pixel',
-      state: structuredClone(state),
+      state: structuredClone(design),
     },
   };
 }
@@ -621,7 +634,7 @@ export function removePaletteColor<T extends PixelGrid>(grid: T, key: string): T
 
 /* ------------------------------------------------------------------ E4: Technique conversion */
 
-function translateCellValue(
+export function translateCellValue(
   srcCell: CellValue,
   srcPalette: readonly PaletteColor[],
   dstGrid: PixelGrid,
@@ -1083,8 +1096,7 @@ export function updateGridOptions(
       const oldRow = grid.cells[r];
       const newRow = base.cells[r];
       for (let s = 0; s < newRow.length; s++) {
-        const oi = Math.min(oldRow.length - 1, Math.floor((s / newRow.length) * oldRow.length));
-        newRow[s] = { ...oldRow[oi] };
+        newRow[s] = { ...oldRow[sameAngleSector(s, newRow.length, oldRow.length)] };
       }
     }
     next = base;

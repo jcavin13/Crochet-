@@ -8,7 +8,7 @@
  * - Pointer capture + `touch-action: none` so dragging paints cleanly on 412 px phones without page scroll;
  * - CSS-token colours throughout for crisp light & dark mode support.
  */
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type CSSProperties, type ReactNode } from 'react';
 import type { ParamSet } from '@/core/params';
 import {
   PIXEL_CHART_THEME,
@@ -29,6 +29,7 @@ import {
   type RectSymmetry,
   type RoundSymmetry,
 } from './state';
+import type { GridPoint } from './parts';
 
 const RELIEF_FILL: Record<PixelStitchKind, string> = {
   plain: 'var(--surface)',
@@ -76,7 +77,7 @@ function cellVisual(grid: PixelGrid, cell: CellValue, ringIdx?: number): { fill:
   return { fill: RELIEF_FILL[cell.stitch], glyph: RELIEF_CHAR[cell.stitch] };
 }
 
-function baseCanvasSize(grid: PixelGrid, params: ParamSet, trueAspect: boolean): { vbW: number; vbH: number } {
+export function baseCanvasSize(grid: PixelGrid, params: ParamSet, trueAspect: boolean): { vbW: number; vbH: number } {
   if (grid.shape === 'round') return { vbW: 400, vbH: 400 };
   const aspect = trueAspect ? rectCellAspect(grid, params) : 1;
   const pad = 16;
@@ -102,7 +103,15 @@ export interface GridCanvasProps {
   onStrokeEnd: () => void;
   /** Called if a single-finger stroke is upgraded to a two-finger pinch gesture so any stray tap rolls back (W3). */
   onStrokeCancel?: () => void;
+  /** Select and Stamp work with points instead of painted squares; when set, nothing is painted here. */
+  onPoint?: (phase: PointPhase, at: GridPoint | null) => void;
+  /** Drawn over the squares, in the canvas's own units (`baseCanvasSize`). */
+  overlay?: ReactNode;
+  /** Buttons at the end of the zoom row. */
+  actions?: ReactNode;
 }
+
+export type PointPhase = 'down' | 'move' | 'up' | 'cancel' | 'hover' | 'leave';
 
 export function GridCanvas({
   grid,
@@ -115,6 +124,9 @@ export function GridCanvas({
   onCellsAction,
   onStrokeEnd,
   onStrokeCancel,
+  onPoint,
+  overlay,
+  actions,
 }: GridCanvasProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragging = useRef(false);
@@ -236,6 +248,30 @@ export function GridCanvas({
     [grid, vbW, vbH],
   );
 
+  /** Where the pointer is in squares, also outside the grid (Select, Stamp). */
+  const pointAt = (clientX: number, clientY: number): GridPoint | null => {
+    const svg = svgRef.current;
+    const rect = svg?.getBoundingClientRect();
+    if (!svg || !rect || rect.width <= 0 || rect.height <= 0) return null;
+    const vb = svg.viewBox.baseVal;
+    const x = vb.x + ((clientX - rect.left) / rect.width) * vb.width;
+    const y = vb.y + ((clientY - rect.top) / rect.height) * vb.height;
+    if (grid.shape === 'rect') {
+      return {
+        shape: 'rect',
+        row: grid.height - ((y - 16) / (vbH - 32)) * grid.height,
+        col: ((x - 16) / (vbW - 32)) * grid.width,
+      };
+    }
+    const dx = x - vbW / 2;
+    const dy = vbH / 2 - y;
+    const rMm = (Math.hypot(dx, dy) / (vbW / 2 - 20)) * (grid.plan[grid.rings - 1]?.radiusMm || 1);
+    const r = grid.plan.findIndex((p) => rMm < p.radiusMm);
+    const p = grid.plan[r];
+    const ring = p ? r + Math.max(0, (rMm - p.innerRadiusMm) / (p.radiusMm - p.innerRadiusMm)) : grid.rings;
+    return { shape: 'round', ring, turn: (Math.atan2(dy, dx) / (2 * Math.PI) + 1) % 1 };
+  };
+
   // Non-passive native wheel listener so wheel zooming never scrolls the page at the same time (W3)
   useEffect(() => {
     const svg = svgRef.current;
@@ -279,7 +315,8 @@ export function GridCanvas({
       if (dragging.current) {
         dragging.current = false;
         lastCell.current = null;
-        onStrokeCancel?.();
+        if (onPoint) onPoint('cancel', null);
+        else onStrokeCancel?.();
       }
       panning.current = false;
       panOrigin.current = null;
@@ -303,6 +340,10 @@ export function GridCanvas({
 
     dragging.current = true;
     lastCell.current = null;
+    if (onPoint) {
+      onPoint('down', pointAt(e.clientX, e.clientY));
+      return;
+    }
     const hit = hitTest(e.clientX, e.clientY);
     if (hit) {
       lastCell.current = hit;
@@ -360,6 +401,10 @@ export function GridCanvas({
       return;
     }
 
+    if (onPoint) {
+      if (dragging.current || e.pointerType === 'mouse') onPoint(dragging.current ? 'move' : 'hover', pointAt(e.clientX, e.clientY));
+      return;
+    }
     if (!dragging.current) return;
     e.preventDefault();
     const hit = hitTest(e.clientX, e.clientY);
@@ -392,7 +437,8 @@ export function GridCanvas({
     if (!dragging.current) return;
     dragging.current = false;
     lastCell.current = null;
-    onStrokeEnd();
+    if (onPoint) onPoint(e.type === 'pointercancel' ? 'cancel' : 'up', pointAt(e.clientX, e.clientY));
+    else onStrokeEnd();
   };
 
   const zoomControls = (
@@ -418,14 +464,20 @@ export function GridCanvas({
         disabled={zoom >= MAX_ZOOM}
         onClick={() => applyZoom(zoom * 1.5)}
       />
-      {zoom > 1 && <span className="small muted">Pinch or use Pan to move around</span>}
     </div>
   );
 
   return (
     <div className="px-canvas-stage">
-      {zoomControls}
-      <div className="px-canvas-wrap">
+      <div className="px-canvas-bar">
+        {zoomControls}
+        <span className="px-canvas-bar__actions">{actions}</span>
+      </div>
+      <div
+        className={`px-canvas-wrap${onPoint ? ' px-canvas-wrap--fit' : ''}`}
+        style={{ '--px-shape': vbW / vbH } as CSSProperties}
+        onPointerLeave={onPoint ? () => onPoint('leave', null) : undefined}
+      >
         {grid.shape === 'rect' ? (
           <RectCanvasSvg
             svgRef={svgRef}
@@ -435,6 +487,7 @@ export function GridCanvas({
             sym={rectSymmetry}
             viewBoxStr={viewBoxStr}
             panCursor={tool === 'pan'}
+            overlay={overlay}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={finishPointer}
@@ -448,6 +501,7 @@ export function GridCanvas({
             order={roundSymOrder}
             viewBoxStr={viewBoxStr}
             panCursor={tool === 'pan'}
+            overlay={overlay}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={finishPointer}
@@ -455,6 +509,7 @@ export function GridCanvas({
           />
         )}
       </div>
+      {zoom > 1 && <span className="small muted">Pinch or use Pan to move around</span>}
     </div>
   );
 }
@@ -467,6 +522,7 @@ function RectCanvasSvg({
   sym,
   viewBoxStr,
   panCursor,
+  overlay,
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -479,6 +535,7 @@ function RectCanvasSvg({
   sym: RectSymmetry;
   viewBoxStr: string;
   panCursor: boolean;
+  overlay?: ReactNode;
   onPointerDown: (e: PointerEvent<SVGSVGElement>) => void;
   onPointerMove: (e: PointerEvent<SVGSVGElement>) => void;
   onPointerUp: (e: PointerEvent<SVGSVGElement>) => void;
@@ -579,6 +636,7 @@ function RectCanvasSvg({
           pointerEvents="none"
         />
       )}
+      {overlay}
     </svg>
   );
 }
@@ -590,6 +648,7 @@ function RoundCanvasSvg({
   order,
   viewBoxStr,
   panCursor,
+  overlay,
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -601,6 +660,7 @@ function RoundCanvasSvg({
   order: number;
   viewBoxStr: string;
   panCursor: boolean;
+  overlay?: ReactNode;
   onPointerDown: (e: PointerEvent<SVGSVGElement>) => void;
   onPointerMove: (e: PointerEvent<SVGSVGElement>) => void;
   onPointerUp: (e: PointerEvent<SVGSVGElement>) => void;
@@ -714,6 +774,7 @@ function RoundCanvasSvg({
         strokeDasharray="4 3"
         pointerEvents="none"
       />
+      {overlay}
     </svg>
   );
 }

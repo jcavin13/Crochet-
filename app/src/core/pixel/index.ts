@@ -61,6 +61,7 @@ export {
   planRoundFilet,
   planRoundSolid,
   resizeRoundGrid,
+  sameAngleSector,
   validateRoundPlanOptions,
 } from './planner';
 

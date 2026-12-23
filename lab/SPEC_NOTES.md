@@ -909,6 +909,15 @@ result against it.
   flat with its arms radial. Cups and ruffles still lift off the table but less than in the free
   solve (hyperbolic fixture: z range 13 mm vs 53 mm), so this is a view for pieces meant to lie flat
   and is never used by `simulate()` defaults, the shape metric or the lab agreement.
+  (2026-12-23, `docs/audit/2026-12-23-table/`, nothing changed.) Cups fall over because of these numbers, not because of the flat
+  start. Put on the table in its own form or its free shape, opening up or down, no cup stays up: amigurumi bowl 52 mm free, 10 to 19
+  at rest; doily bowl 11, 5 to 6; basket 52, 13 to 22; ball 64, 19 to 27; cone 98, 14 to 19. A start from the piece's own form
+  has the lower energy on the amigurumi bowl and is flatter still (10 mm for 19). Loaded slowly, most keep three quarters of their height only at
+  1/20 to 1/3 of the weight, the 5-per-round cup at 1/30. The bend springs hold nothing: they tie every other stitch by its distance, which a
+  small fold hardly changes. In a trial with a true bending term at the present weight, basket and ball stand from a bending length of 2 to
+  4 cm, the amigurumi bowl reaches 33 to 38 mm. Two measurements decide: the load that stretches a 10 cm wide sc strip by 10 %
+  (the present numbers mean about 19 g, 1/10 of the weight 190 g, assuming 0.025 g of yarn per sc), and how far a strip
+  overhangs a table edge before its tip has dropped 41.5 degrees (twice the bending length). Waits for swatches (decision 64).
 * **Blocking an outline piece**: without explicit pins, `createSim` blocks a piece with an outline
   layout by pinning its outermost outline round (a border's outer round; a rows-only piece's
   perimeter) to its reference positions (`outlinePins`), through the explicit-pins path below.
