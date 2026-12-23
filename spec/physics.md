@@ -758,6 +758,12 @@ at least half as wide as the widest one (a mouth), that round up, unless the foo
 than tan 10° times the height of the centre (a pointed cone: mouth down); otherwise the end with the wider foot down. The free axis is vertical and the
 lowest particle at z = 0. `createSim({ table: true })`, `restOnTable` and every report are as above.
 
+**Which side is outside** (2026-12-23, `formStart.ts`, the 3D view only; decision 133). A shape and its mirror image have the same energy, lengths, shape word and
+measures, so the solve does not know the right side of the fabric. Pieces the Free view also starts from their own form, and those worked in rounds from a foundation
+chain, are shown with the right side of round 1 outside: with every round r read in the direction it runs in the flat layout (right side up), area vector a_r
+and middle c_r, a state with Σ (a_r + a_(r+1)) · (c_(r+1) − c_r) > 0 climbs towards its right side and is mirrored in z. The own form is started climbing the other
+way. "On a table" sets the same shape down. Flat pieces, lace, `simulate()`, the blocked and table states and every report are as before.
+
 ### 7.5 Stuffed (viewer only, TypeScript only)
 
 An estimate of a closed piece filled with stuffing (`stuff.ts`, `closedSurface.ts`). Not used by

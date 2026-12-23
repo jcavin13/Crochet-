@@ -11,7 +11,8 @@ import { createDriver } from '../../features/sim/driver';
 import type { SimFrame } from '../../features/sim/protocol';
 import { buildNetwork, countsAsStitch, type Network } from './network';
 import { networkEnergy } from './solve';
-import { startFor } from './formStart';
+import { startFor, wrongSideOut } from './formStart';
+import { closedSurface, volume } from './closedSurface';
 import { createSim, type CreateSimOptions } from './sim';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -72,6 +73,35 @@ describe("createSim start: 'form'", () => {
     expect(b.s.converged()).toBe(true);
     expect(b.s.metric()!.class).toBe('cup');
   }, 120000);
+
+  // V > 0: the surface of the finished piece, turned the way its stitches face, encloses its inside (closedSurface.ts)
+  it.each<[string, () => Pattern]>([
+    ['squat sphere', () => file(SPHERE)], ['basket', basket], ['egg', ami('egg')], ['cone', ami('cone')], ['doily bowl', () => file('data/presets/doily/bowl.cro')],
+  ])('%s: the right side of round 1 is outside, in every round shown', (_n, make) => {
+    const pat = make(), { s, net, X } = run(pat, { start: 'form' }), c = closedSurface(net, { sewn: true });
+    if (!c.ok) throw new Error(c.reason);
+    expect(volume(c.surface, X)).toBeGreaterThan(0);
+    const inside = wrongSideOut(net, simConfig)!;
+    expect(inside(X, pat.graph.rounds.length - 1)).toBe(false);
+    for (let r = 2; r < pat.graph.rounds.length - 1; r += 3) {
+      s.setUptoRound(r);
+      while (!s.step(1000).done);
+      expect(inside(s.positions, r), `round ${r + 1}`).toBe(false);
+    }
+    // the mirror image is the same shape to the springs, and is told apart
+    const M = X.map((v, k) => (k % 3 === 2 ? -v : v));
+    expect(energy(net, M)).toBe(energy(net, X));
+    expect(inside(M, pat.graph.rounds.length - 1)).toBe(true);
+    expect(volume(c.surface, M)).toBeLessThan(0);
+  }, 60000);
+
+  it('rounds worked with a turn are read the way they run', () => {
+    const wall = Array.from({ length: 6 }, (_, k) => `Rnd ${4 + k}: ch 1, turn, sc in each st around, join. (18)`).join('\n');
+    const pat = text(`Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: ch 1, 2 sc in each st around, join. (12)\nRnd 3: ch 1, *sc in next st, 2 sc in next st* x6, join. (18)\n${wall}\n`);
+    const { net, X } = run(pat, { start: 'form' }), c = closedSurface(net, { sewn: true });
+    if (!c.ok) throw new Error(c.reason);
+    expect(volume(c.surface, X)).toBeGreaterThan(0);
+  }, 60000);
 
   it('oval mat: opens out flat instead of its halves lying in each other', () => {
     const pat = file(OVAL);
