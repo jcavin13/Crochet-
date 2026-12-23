@@ -26,6 +26,44 @@
   flex: 1 1 auto;
 }
 
+/* Flat / Round: first thing over the drawing */
+.px-shape {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.px-shape .ui-seg__opt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 0 var(--s-4);
+}
+
+.px-shape__seg {
+  flex: 0 0 auto;
+}
+
+.px-shape__tech {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.px-shape__glyph {
+  flex: 0 0 auto;
+}
+
+.px-earlier {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 0.9rem;
+}
+
 .px-history {
   display: inline-flex;
   gap: var(--s-1);
@@ -380,6 +418,13 @@
 }
 
 @media (max-width: 600px) {
+  /* no room beside the switch: the Technique menu names it */
+  .px-shape__tech {
+    visibility: hidden;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
   .px-canvas-card {
     padding: var(--s-2);
   }

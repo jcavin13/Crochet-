@@ -378,4 +378,4 @@ Cycle 1: 130 varied pieces and a control set of 35.
 - **C3-rings-own-row**: rings still ride up over the row they stand on (edging-121901 14, edging-472934 17 crossings per 100).
 - **C3-table-frame-ends**: "On a table" shows a frame strip unsewn, and the two ends of edging-510098-frame pass through each other there.
 - **C3-lab-notebooks**: `crolab.reports --check` reports notebooks 01 and 03 as out of date, on main as well.
-- **PX-round-hidden** (owner, 2026-12-23): round pixel pieces are hard to find, only under "Technique (converts your current picture)". Approved: a Flat / Round switch at the top of the page.
+- **PX-round-hidden** (owner, 2026-12-23): round pixel pieces were hard to find, only under the Technique menu. Fixed 2026-12-23: a Flat / Round switch over the drawing. The flat picture and the round one made from it are kept as a pair (`features/pixel/shapeSwitch.ts`): switching back brings the other one back exactly, unless this one was changed; then a new one is made from it and the earlier one is offered back.

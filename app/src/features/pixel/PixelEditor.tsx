@@ -67,6 +67,7 @@ import {
   toast,
 } from '@/ui';
 import { GridCanvas } from './GridCanvas';
+import { ShapeSwitch, TECHNIQUES_BY_SHAPE } from './ShapeSwitch';
 import {
   addPaletteColor,
   applySurprise,
@@ -99,16 +100,6 @@ import {
   type RectSymmetry,
   type RoundSymmetry,
 } from './state';
-
-const TECHNIQUE_LABELS: { id: PixelTechnique; label: string }[] = [
-  { id: 'rect-tapestry', label: 'Flat tapestry (colourwork)' },
-  { id: 'rect-c2c', label: 'Corner-to-corner tiles' },
-  { id: 'rect-filet', label: 'Flat filet lace (blocks & spaces)' },
-  { id: 'rect-relief', label: 'Flat relief (stitch texture)' },
-  { id: 'round-tapestry', label: 'In-the-round tapestry (colourwork)' },
-  { id: 'round-filet', label: 'In-the-round filet lace' },
-  { id: 'round-relief', label: 'In-the-round relief (stitch texture)' },
-];
 
 const RELIEF_LABELS: Record<PixelStitchKind, string> = {
   plain: 'Plain stitch',
@@ -532,6 +523,12 @@ export function PixelEditor({
   const canvasPane = (
     <div className="px-col">
       <Card className="px-canvas-card">
+        <ShapeSwitch state={state} params={params} commitGrid={(g, patch) => { commitGrid(g, patch); setDoneRows(new Set()); }} patchState={patchState}>
+          <div className="px-history" role="group" aria-label="Undo and redo">
+            <IconButton icon="undo" label="Undo" disabled={!hist.past.length} onClick={doUndo} />
+            <IconButton icon="redo" label="Redo" disabled={!hist.future.length} onClick={doRedo} />
+          </div>
+        </ShapeSwitch>
         <div className="px-toolbar">
           <SegmentedControl<PaintTool>
             label="Canvas tool"
@@ -545,10 +542,6 @@ export function PixelEditor({
             ]}
           />
           <span className="px-toolbar__spacer" />
-          <div className="px-history" role="group" aria-label="Undo and redo">
-            <IconButton icon="undo" label="Undo" disabled={!hist.past.length} onClick={doUndo} />
-            <IconButton icon="redo" label="Redo" disabled={!hist.future.length} onClick={doRedo} />
-          </div>
           <Button size="sm" icon="sparkle" title={seedWords(state.seed + 1)} onClick={handleSurprise}>
             Surprise me
           </Button>
@@ -789,7 +782,7 @@ export function PixelEditor({
               if (note) toast(note);
             }}
           >
-            {TECHNIQUE_LABELS.map((t) => (
+            {TECHNIQUES_BY_SHAPE[state.grid.shape].map((t) => (
               <option key={t.id} value={t.id}>{copy(t.label)}</option>
             ))}
           </Select>
@@ -1046,6 +1039,8 @@ export function PixelEditor({
               setState({
                 ...state,
                 grid: nextGrid,
+                shapePair: undefined,
+                earlierPictures: undefined,
                 paramsId: ex.paramsId,
                 sourceKind: 'example',
                 activeColorKey: nextGrid.palette[1]?.key ?? nextGrid.palette[0]?.key ?? 'A',

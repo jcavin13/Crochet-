@@ -32,6 +32,7 @@ import {
   type YarnHandling,
 } from '@/core/pixel';
 import type { PatternRecord, SavedDesign } from '@/store/types';
+import { cleanShapeMemory, type EarlierPictures, type ShapePair } from './shapeSwitch';
 
 export type PaintTool = 'paint' | 'erase' | 'fill' | 'pan';
 export type RectSymmetry = 'none' | 'mirror-x' | 'mirror-y' | 'mirror-xy';
@@ -53,6 +54,10 @@ export interface PixelEditorState {
   seed: number;
   /** Tracks whether the current picture is an unmodified example, a seeded variation, or custom/edited (W1/W5). */
   sourceKind: GridSourceKind;
+  /** The flat picture and its round partner, so the Flat / Round switch can bring either back (shapeSwitch.ts). */
+  shapePair?: ShapePair;
+  /** Pictures of the user's own that a switch replaced, offered back in the editor. */
+  earlierPictures?: EarlierPictures;
 }
 
 export interface HistoryStack<T> {
@@ -209,6 +214,10 @@ export function migratePixelState(raw: unknown): PixelEditorState {
     sourceKind,
     version: 2,
   };
+  const memory = cleanShapeMemory(merged);
+  delete merged.shapePair;
+  delete merged.earlierPictures;
+  Object.assign(merged, memory);
   if (merged.grid.shape === 'round') {
     const folds = availableRoundFolds(merged.grid);
     if (!folds.length && (merged.roundSymmetry === 'rot' || merged.roundSymmetry === 'rot-mirror')) {
@@ -223,6 +232,8 @@ export function migratePixelState(raw: unknown): PixelEditorState {
 /** Build the `SavedDesign` metadata attached to a saved pattern record (E5). */
 export function pixelSavedDesign(state: PixelEditorState): SavedDesign {
   const tech = gridTechnique(state.grid);
+  // the saved design is the picture on screen; its partner in the other shape stays in the editor
+  const { shapePair: _pair, earlierPictures: _earlier, ...design } = state;
   return {
     generator: 'pixel',
     input: {
@@ -234,7 +245,7 @@ export function pixelSavedDesign(state: PixelEditorState): SavedDesign {
     madeAt: Date.now(),
     settings: {
       designer: 'pixel',
-      state: structuredClone(state),
+      state: structuredClone(design),
     },
   };
 }
