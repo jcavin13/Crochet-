@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
-import { colorGap, hatFaults, HAT_GENERATOR_VERSION, HAT_PALETTES, headSize, planHat, randomHat, type HatKeep } from './index';
+import { colorGap, hatFaults, HAT_GENERATOR_VERSION, HAT_PALETTES, headSize, planHat, randomHat, type HatDesign, type HatKeep } from './index';
 
 /** FNV-1a (32 bit), as in the pixel generator's tests. */
 function fnv1a(s: string): string {
@@ -74,6 +74,15 @@ describe('"Surprise me"', () => {
     for (const st of ['sc', 'hdc', 'dc'] as const) expect(share((d) => d.stitch === st), st).toBeGreaterThan(0.12);
     expect(share((d) => !!d.textures?.length)).toBeGreaterThan(0.2);
     expect(new Set(ds.map((d) => d.colors[0].hex)).size).toBeGreaterThan(18);
+  });
+  it('turns down texture lost in dark yarn, and a single round hidden by the posts after it', () => {
+    const base: HatDesign = { title: 'T', size: 'adult-m', fit: 'regular', yarnId: 'worsted-4_5.0mm', stitch: 'hdc', crown: 'round', brim: 'rib', colors: [{ key: 'A', name: 'Navy', hex: '#2f4460' }, { key: 'B', name: 'Oat', hex: '#e8dcc3' }] };
+    const faults = (d: Partial<HatDesign>) => hatFaults(planHat({ ...base, ...d })).join();
+    const basket = { kind: 'basket' as const, at: 0.6, rows: 2 };
+    expect(faults({ textures: [basket], brimColor: 'B' })).toContain('too dark');
+    expect(faults({ textures: [{ ...basket, color: 'B' }] })).not.toContain('too dark');
+    expect(faults({ stripes: [{ color: 'B', at: 1, rounds: 1 }] })).toContain('hidden by posts');
+    expect(faults({ stripes: [{ color: 'B', at: 1, rounds: 2 }] })).not.toContain('hidden by posts');
   });
   it('keeps what the person has settled', () => {
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {

@@ -138,6 +138,9 @@ export function colorGap(a: string, b: string): number {
   return Math.sqrt((2 + m / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - m) / 256) * (b1 - b2) ** 2);
 }
 
+/** How light a colour is, 0 to 255. */
+const light = (hex: string) => { const [r, g, b] = rgb(hex); return 0.3 * r + 0.59 * g + 0.11 * b; };
+
 /** What is wrong with a generated hat, in words for tests; empty: it may be shown. */
 export function hatFaults(p: HatPlan): string[] {
   const out: string[] = [], d = p.design, rs = p.rounds, hex = new Map(d.colors.map((c) => [c.key, c.hex]));
@@ -155,6 +158,11 @@ export function hatFaults(p: HatPlan): string[] {
   if (changes > 16) out.push('too many ends');
   // a texture keeps one colour, and leaves some of the hat plain
   for (let k = 1; k < rs.length; k++) if (textured.includes(rs[k]) && textured.includes(rs[k - 1]) && rs[k].color !== rs[k - 1].color) out.push('a texture in two colours');
+  // shadows make basket weave and raised lines, so they are lost in dark yarn (looked at in the yarn view)
+  if (d.textures?.some((t) => (t.kind === 'basket' || t.kind === 'lines') && light(hex.get(t.color ?? d.colors[0].key)!) < 90)) out.push('a texture too dark to see');
+  // posts are worked round the stitches below them and hide a single round of another colour
+  const post = /\b[fb]p/;
+  if (rs.some((r, k) => k > 1 && post.test(r.text) && rs[k - 1].color !== r.color && rs[k - 1].color !== rs[k - 2].color)) out.push('a line hidden by posts');
   const sides = rs.filter((r) => r.part === 'sides');
   if (textured.length > 0.72 * sides.length) out.push('too much texture');
   // one lonely round of another colour right under the crown or a stripe cut by the brim reads as a mistake

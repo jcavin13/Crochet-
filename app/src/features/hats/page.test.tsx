@@ -8,6 +8,7 @@ import { HAT_STYLES } from '@/core/hat';
 import { useSettings } from '@/store';
 import { HatDesigner } from './HatDesigner';
 import { cannotFill } from './FilledOut';
+import { whyNot } from './parts';
 import { designOf, edit, gaugeKey, initialHatsState, surprise, withStyle, type HatsState } from './state';
 
 const render = (s: HatsState) => renderToStaticMarkup(<MemoryRouter><HatDesigner state={s} setState={() => {}} /></MemoryRouter>);
@@ -47,6 +48,10 @@ describe('the hat page', () => {
     // a pattern has no header for a gauge, so the rest of the app cannot know it
     expect(t).toContain('not with your gauge'); expect(text(render(S0))).not.toContain('Opened elsewhere in the app');
     expect(text(render(edit(S0, { yarnId: 'bulky-5_6.5mm' })))).toContain('not with those of this yarn');
+  });
+  it('a barred choice is named with its reason, and one reason is said once', () => {
+    expect(whyNot([{ name: 'Rib', why: 'There is no room.' }, { name: 'Bucket', why: 'It is too wide.' }, { name: 'Folded rib', why: 'There is no room.' }]))
+      .toBe('Rib, Folded rib: there is no room. Bucket: it is too wide.');
   });
   it('a hat that cannot be made: the reason, a way out, and a hat still on the page', () => {
     const s = edit(S0, { size: 'preemie', stitch: 'dc', brim: 'rib', rib: 2 });

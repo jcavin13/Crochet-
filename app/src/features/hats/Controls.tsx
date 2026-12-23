@@ -9,7 +9,7 @@ import { NumField } from '@/features/yarn/fields';
 import { useCopy } from '@/store';
 import { Button, IconButton, SegmentedControl, Select, Slider } from '@/ui';
 import { HatPicture } from './HatPicture';
-import { Picks, Stepper, Swatches } from './parts';
+import { Picks, Stepper, Swatches, whyNot } from './parts';
 import {
   LONG, MAX_BANDS, MAX_COLORS, MAX_STRIPES, addColor, addStripe, cleanName, edit, fromUnits, gaugeDraft, gaugeKey, length, refusal, removeColor, toUnits, type GaugeDraft, type HatsState,
 } from './state';
@@ -215,7 +215,7 @@ function Textures({ state, plan, commit }: ControlsProps) {
         return (
           <div key={k} className="ht-row">
             <Select label={k ? 'Second band' : bands.length ? 'First band' : 'Band of texture'} value={b?.kind ?? ''}
-              hint={barred.length === free[k].length ? barred[0].why : barred.length ? `${barred.map((x) => TEXTURE_WORDS[x.kind]).join(', ')}: ${barred[0].why![0].toLowerCase()}${barred[0].why!.slice(1)}` : undefined}
+              hint={barred.length === free[k].length ? barred[0].why : barred.length ? whyNot(barred.map((x) => ({ name: TEXTURE_WORDS[x.kind], why: x.why! }))) : undefined}
               onChange={(e) => {
                 const kind = e.target.value as TextureKind | '';
                 if (!kind) put(bands.filter((_, i) => i !== k));

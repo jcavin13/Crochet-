@@ -124,7 +124,8 @@ nothing else. Crochet cotton no. 10 is not offered.
 
 `core/hat/generate.ts`, version 1. A seed gives a style, a palette of three colours and one idea for the sides;
 drafts with a fault are drawn again: more than 3 % off in size, any warning, one colour with little texture,
-neighbouring colours that are hard to tell apart, a texture cut by a stripe, too many colour changes. It draws adult
+neighbouring colours that are hard to tell apart, a texture cut by a stripe, basket weave or raised lines in dark yarn,
+a single round of colour hidden by the posts after it, too many colour changes. It draws adult
 sizes unless the person has chosen another, and keeps the head, yarn and gauge that the person has entered. Same
 seed and same choices give the same text (golden hashes in `generate.test.ts`); a change to that needs version 2.
 

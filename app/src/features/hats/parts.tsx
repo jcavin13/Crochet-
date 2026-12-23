@@ -3,6 +3,11 @@ import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { HatColor } from '@/core/hat';
 import { inkOn } from '@/features/designer/mandala/ink';
 
+/** Why some choices are barred: "Rib, Folded rib: there is no room for it…", one sentence for each reason. */
+export function whyNot(barred: readonly { name: string; why: string }[]): string {
+  return [...new Set(barred.map((b) => b.why))].map((why) => `${barred.filter((b) => b.why === why).map((b) => b.name).join(', ')}: ${why[0].toLowerCase()}${why.slice(1)}`).join(' ');
+}
+
 export interface Pick<T extends string> { value: T; label: ReactNode; /** read out in place of the label */ name?: string; /** why it cannot be chosen now */ why?: string | null; className?: string; style?: React.CSSProperties }
 
 /** One choice out of a few, as buttons: one tab stop, the arrow keys move and choose (WAI-ARIA radio group). */
@@ -30,7 +35,7 @@ export function Picks<T extends string>({ label, value, options, onChange, class
             className={o.className} style={o.style} onClick={() => onChange(o.value)} onKeyDown={(e) => onKey(e, i)}>{o.label}</button>
         ))}
       </div>
-      {barred.length > 0 && <p id={`${id}why`} className="ht-why">{barred[0].why}</p>}
+      {barred.length > 0 && <p id={`${id}why`} className="ht-why">{barred.every((o) => o.name) ? whyNot(barred.map((o) => ({ name: o.name!, why: o.why! }))) : barred[0].why}</p>}
     </div>
   );
 }
