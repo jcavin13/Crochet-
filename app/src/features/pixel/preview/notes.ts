@@ -27,7 +27,9 @@ export function previewPoints(grid: PixelGrid, params: ParamSet, driftCells: num
 /** Everything else the drawing does or does not show. */
 export function previewLimits(grid: PixelGrid): string[] {
   const out: string[] = [];
-  const turned = grid.shape === 'rect' || (grid.mode === 'color' && (grid.leanRemedy ?? 'turn') === 'turn');
+  const mosaic = grid.shape === 'rect' && grid.mosaic;
+  if (mosaic) out.push('The yarn ends at both sides are not drawn.');
+  const turned = grid.shape === 'rect' ? !mosaic : (grid.mode === 'color' && (grid.leanRemedy ?? 'turn') === 'turn');
   if (turned) out.push(`Every second ${grid.shape === 'rect' ? 'row' : 'round'} shows the back of its stitches, because you turn the work.`);
   if (grid.mode === 'stitch') {
     const kinds = new Set(grid.cells.flat().map((c) => (c.kind === 'stitch' ? c.stitch : 'plain')));

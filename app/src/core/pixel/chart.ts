@@ -9,6 +9,7 @@ import { copyIn } from '../notation/copyTerms';
 import type { ParamSet } from '../params';
 import {
   normalizeSeamSpoke,
+  cellKey,
   rectCellAspect,
   type CellValue,
   type PixelGrid,
@@ -16,6 +17,7 @@ import {
   type RectGrid,
   type RoundGrid,
 } from './types';
+import { isDropStitch } from './mosaic';
 import { rectReliefRowMap } from './writers';
 
 export interface GridChartOptions {
@@ -220,6 +222,24 @@ function reliefMarkSvg(kind: PixelStitchKind, cx: number, cy: number, size: numb
   }
 }
 
+/** Black or white, whichever shows better on a yarn colour. */
+function inkOn(hex: string): string {
+  const v = parseInt(hex.replace('#', ''), 16) || 0;
+  const [r, g, b] = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((c) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#1d1813' : '#ffffff';
+}
+
+/**
+ * The mark of a mosaic drop-down dc: the chart sign of a dc, as long as the stitch. It stands in the
+ * square where the dc is worked and runs down over the square below, which it covers.
+ */
+function dropMarkSvg(cx: number, top: number, bottom: number, size: number, hex: string): string {
+  const w = Math.max(1.2, size * 0.1);
+  const [y0, y1] = [top + 0.2 * size, bottom - 0.16 * size];
+  const yb = top + 0.62 * size;
+  return `<path class="px-drop" d="M${fmt(cx)} ${fmt(y0)}V${fmt(y1)}M${fmt(cx - 0.24 * size)} ${fmt(y0)}h${fmt(0.48 * size)}M${fmt(cx - 0.17 * size)} ${fmt(yb + 0.08 * size)}l${fmt(0.34 * size)} ${fmt(-0.16 * size)}" fill="none" stroke="${inkOn(hex)}" stroke-width="${fmt(w)}" stroke-linecap="round" opacity="0.85"/>`;
+}
+
 /** SVG annular-sector wedge path for round cell `(ringIdx, sectorIdx)` in standard chart coords. */
 export function roundCellPath(
   cx: number,
@@ -253,6 +273,14 @@ export function roundCellPath(
 /** Auto-detect a clean repeating horizontal period (2..W/2) on a rect grid for repeat markers. */
 function detectRectRepeat(grid: RectGrid): [number, number] | undefined {
   const W = grid.width;
+  if (grid.mosaic) {
+    // the plain edge stitches stand outside the repeat, and the last repeat may stop early (for a mirrored edge)
+    const n = W - 2;
+    for (let p = 2; p <= Math.floor(n / 2); p++) {
+      if (grid.cells.every((row) => row.every((c, i) => i < p + 1 || i > n || cellKey(c) === cellKey(row[i - p])))) return [n - p + 1, n];
+    }
+    return undefined;
+  }
   if (W < 6) return undefined;
   for (let p = 2; p <= Math.floor(W / 2); p++) {
     if (W % p !== 0) continue;
@@ -272,7 +300,7 @@ function detectRectRepeat(grid: RectGrid): [number, number] | undefined {
   return undefined;
 }
 
-function buildLegendEntries(grid: PixelGrid, terms: 'US' | 'UK', C: PixelChartColors): { fill: string; label: string; relief?: PixelStitchKind }[] {
+function buildLegendEntries(grid: PixelGrid, terms: 'US' | 'UK', C: PixelChartColors): { fill: string; label: string; relief?: PixelStitchKind; drop?: boolean }[] {
   if (grid.mode === 'color') {
     const used = new Set<string>();
     for (const row of grid.cells) {
@@ -280,7 +308,10 @@ function buildLegendEntries(grid: PixelGrid, terms: 'US' | 'UK', C: PixelChartCo
     }
     const entries = grid.palette
       .filter((p) => used.has(p.key))
-      .map((p) => ({ fill: p.hex, label: `${p.key}: ${p.name}` }));
+      .map((p): { fill: string; label: string; drop?: boolean } => ({ fill: p.hex, label: `${p.key}: ${p.name}` }));
+    if (grid.shape === 'rect' && grid.mosaic && grid.cells.some((row, r) => row.some((_, c) => isDropStitch(grid, r, c)))) {
+      entries.push({ fill: C.filetOpen, label: copyIn('Drop-down dc: covers the square below', terms), drop: true });
+    }
     return entries;
   }
   if (grid.mode === 'filet') {
@@ -308,7 +339,7 @@ function buildLegendEntries(grid: PixelGrid, terms: 'US' | 'UK', C: PixelChartCo
 }
 
 function renderLegendSvg(
-  entries: { fill: string; label: string; relief?: PixelStitchKind }[],
+  entries: { fill: string; label: string; relief?: PixelStitchKind; drop?: boolean }[],
   x0: number,
   y0: number,
   maxWidth: number,
@@ -332,6 +363,7 @@ function renderLegendSvg(
     const y = y0 + headH + row * rowH;
     parts.push(`<rect x="${fmt(x)}" y="${fmt(y)}" width="14" height="14" rx="2" fill="${esc(e.fill)}" stroke="${C.swatchLine}" stroke-width="0.8"/>`);
     if (e.relief) parts.push(reliefMarkSvg(e.relief, x + 7, y + 7, 14, C));
+    if (e.drop) parts.push(`<path d="M${fmt(x + 7)} ${fmt(y + 2.5)}v9M${fmt(x + 4)} ${fmt(y + 2.5)}h6M${fmt(x + 5)} ${fmt(y + 7)}l4 -2" fill="none" stroke="${C.mark}" stroke-width="1.4" stroke-linecap="round"/>`);
     parts.push(`<text x="${fmt(x + 20)}" y="${fmt(y + 11)}">${esc(e.label)}</text>`);
   });
   parts.push('</g>');
@@ -342,6 +374,7 @@ function renderLegendSvg(
 /** Working-direction caption lines (seen from the right side, right-handed). */
 function directionCaption(grid: PixelGrid): string[] {
   if (grid.shape === 'rect') {
+    if (grid.mosaic) return ['Every row is a right-side row, worked the same way:', 'start at the right edge ←, cut the yarn at the left edge.'];
     if (grid.c2c) return ['Seen from the right side: Row 1 starts bottom-left.', 'Odd rows are worked ↖, even rows ↘.'];
     return ['Row 1 (RS) starts at the right edge.', 'Odd (RS) rows ← right to left, even (WS) →.'];
   }
@@ -410,6 +443,16 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
     }
   }
   parts.push('</g>');
+  if (grid.mosaic) {
+    parts.push('<g class="px-drops">');
+    for (let r = 2; r < grid.height; r++) {
+      const y = padT + (grid.height - 1 - r) * cellH;
+      for (let c = 0; c < grid.width; c++) {
+        if (isDropStitch(grid, r, c)) parts.push(dropMarkSvg(padL + (c + 0.5) * cellW, y, y + 2 * cellH, Math.min(cellW, cellH), colorForCell(grid, grid.cells[r - 1][c], C).fill));
+      }
+    }
+    parts.push('</g>');
+  }
 
   // Crisp 5-cell major gridlines
   parts.push(`<g class="px-major" stroke="${C.gridLine}" stroke-width="1.1" fill="none">`);
@@ -462,7 +505,7 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
       // Row 1 starts in the bottom-left corner (seen from the right side, as c2c.ts lays tiles out)
       parts.push(`<text x="${fmt(padL - 6)}" y="${fmt(padT + (grid.height - 1) * cellH + cellH * 0.68)}" text-anchor="end">start</text>`);
     } else {
-      const rowStep = grid.height > 28 ? 2 : 1;
+      const rowStep = grid.height > 28 ? 2 : 1; // from Row 1, so mosaic's odd rows
       const reliefRows = grid.mode === 'stitch' ? rectReliefRowMap(grid).visualToPatternRow : null;
       const twoRowsPerSquare =
         grid.mode === 'stitch' && (grid.reliefRowsPerCell ?? (grid.baseStitch === 'sc' ? 2 : 1)) === 2;
@@ -472,7 +515,7 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
         // label names both and the last square ends on the pattern's last row.
         const label = twoRowsPerSquare ? `${rowNum}-${rowNum + 1}` : `${rowNum}`;
         const y = padT + (grid.height - 1 - r) * cellH + cellH * 0.68;
-        if (rowNum % 2 === 1) {
+        if (rowNum % 2 === 1 || grid.mosaic) {
           // Odd (RS) rows are worked right to left: the number marks the start, on the right edge
           parts.push(`<text x="${fmt(padL + gridW + 6)}" y="${fmt(y)}" text-anchor="start">${label}</text>`);
         } else {
@@ -483,6 +526,7 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
       const colStep = grid.width > 25 ? 5 : grid.width > 12 ? 2 : 1;
       for (let c = 0; c < grid.width; c++) {
         const colNum = c + 1;
+        if (grid.mosaic && colNum !== grid.width && grid.width - colNum < colStep / 2) continue;
         if (colNum === 1 || colNum === grid.width || colNum % colStep === 0) {
           const x = padL + (c + 0.5) * cellW;
           parts.push(`<text x="${fmt(x)}" y="${fmt(padT + gridH + 15)}" text-anchor="middle">${colNum}</text>`);

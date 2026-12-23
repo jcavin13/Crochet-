@@ -19,6 +19,7 @@
  * - Deterministic per seed within one generator version (`PIXEL_GENERATOR_VERSION`);
  * - Saved designs store pattern text, never seeds.
  */
+import { MOSAIC_GENERATOR_VERSION, MOSAIC_KINDS, mosaicCandidate } from './mosaicDesigns';
 import { PALETTES, paletteFrom, type PaletteColor } from '../blanket/colors';
 import { prng } from '../generate/random';
 import { paramSetById, type ParamSet } from '../params';
@@ -112,6 +113,7 @@ export const PATTERN_LABELS: Readonly<Record<RectPatternKind | RoundPatternKind,
 const TECHNIQUE_NOUNS: Readonly<Record<PixelTechnique, string>> = {
   'rect-tapestry': 'tapestry panel',
   'rect-c2c': 'corner-to-corner square',
+  'rect-mosaic': 'mosaic',
   'rect-filet': 'filet panel',
   'rect-relief': 'textured panel',
   'round-tapestry': 'tapestry mat',
@@ -1259,7 +1261,7 @@ export function generateRoundPixel(opts: GenerateRoundOptions): RoundGrid {
   return best ?? buildRoundCandidate(prng(opts.seed + 211), opts, assigned);
 }
 
-/** Unified seeded generator across all 7 pixel crochet techniques (preserves optional size overrides for E4). */
+/** Unified seeded generator across all 8 pixel crochet techniques (preserves optional size overrides for E4). */
 export function generatePixelDesign(opts: {
   seed: number;
   technique: PixelTechnique;
@@ -1273,6 +1275,14 @@ export function generatePixelDesign(opts: {
   leanRemedy?: LeanRemedy;
   finishingRound?: boolean;
 }): PixelGrid {
+  if (opts.technique === 'rect-mosaic') {
+    const rnd = prng(pixelSeedHash(opts.seed, 0x305a1c + MOSAIC_GENERATOR_VERSION));
+    return mosaicCandidate(familyForSeed(opts.seed, 0x305a1c, MOSAIC_KINDS), rnd, {
+      width: opts.width ?? 34,
+      height: opts.height ?? 35,
+      palette: opts.palette && opts.palette.length > 1 ? opts.palette.slice(0, 2) : pickPalette(rnd, 2),
+    });
+  }
   if (opts.technique.startsWith('rect-')) {
     return generateRectPixel({
       seed: opts.seed,

@@ -2,7 +2,7 @@
  * Public API for `app/src/core/pixel` — pure TypeScript pixel crochet engine (no React, no DOM).
  *
  * Supports rectangular and round grids across three cell modes:
- * - Colour (tapestry in rows/rounds, C2C tiles, colour-by-ring);
+ * - Colour (tapestry in rows/rounds, C2C tiles, overlay mosaic, colour-by-ring);
  * - Stitch vs space (rectangular filet, radial filet with held-spoke + power-of-two doubling);
  * - Stitch kind ("cross-section" / surface relief).
  */
@@ -47,6 +47,23 @@ export {
   validSymmetryFolds,
 } from './types';
 
+export type { MosaicReason } from './mosaic';
+export {
+  MOSAIC_REASON_TEXT,
+  MOSAIC_TAIL_MM,
+  isCovered,
+  isDropStitch,
+  isValidMosaic,
+  mosaicEnds,
+  mosaicHeight,
+  mosaicProblems,
+  mosaicReason,
+  mosaicRowKey,
+  nearestMosaic,
+  plainMosaicCells,
+  twoColours,
+} from './mosaic';
+
 export type { FiletRoundPlanOptions, RoundPlanValidation, SolidRoundPlanOptions } from './planner';
 export {
   FILET_HDC_MAX_START_SECTORS,
@@ -79,6 +96,7 @@ export {
   writePixelPattern,
   writeRectC2C,
   writeRectFilet,
+  writeRectMosaic,
   writeRectRelief,
   writeRectTapestry,
   writeRoundFilet,

@@ -16,10 +16,13 @@ import {
   generatePixelDesign,
   gridTechnique,
   minSolidStartSectors,
+  mosaicHeight,
+  nearestMosaic,
   normalizeSeamSpoke,
   resizeRectGrid,
   resizeRoundGrid,
   sameAngleSector,
+  twoColours,
   validSymmetryFolds,
   type BaseStitch,
   type CellValue,
@@ -796,6 +799,12 @@ export function switchTechniqueWithNotice(
       });
       break;
     }
+    case 'rect-mosaic': {
+      const w = current.shape === 'rect' ? Math.max(4, current.width) : roundToRectDim;
+      const h = mosaicHeight(current.shape === 'rect' ? current.height : roundToRectDim);
+      dst = createRectGrid({ width: w, height: h, mode: 'color', palette, baseStitch: 'sc', mosaic: true, title: current.title });
+      break;
+    }
     case 'rect-filet': {
       const targetW = current.shape === 'rect' ? Math.min(28, current.width) : Math.min(24, roundToRectDim);
       const targetH = current.shape === 'rect' ? Math.min(42, current.height) : Math.min(24, roundToRectDim);
@@ -966,6 +975,14 @@ export function switchTechniqueWithNotice(
     if (used.size > 2) {
       notes.push(`Collapsed ${used.size} yarn colours into foreground and background.`);
     }
+  }
+
+  if (dst.shape === 'rect' && dst.mosaic) {
+    const used = new Set(dst.cells.flat().map((c) => (c.kind === 'color' ? c.key : '')));
+    if (used.size > 2) notes.push('Mosaic uses two colours: every colour but the first became the second.');
+    const fit = nearestMosaic({ ...dst, ...twoColours(dst.cells, dst.palette) });
+    dst = fit.grid;
+    if (fit.changed) notes.push(`Changed ${fit.changed} ${fit.changed === 1 ? 'square' : 'squares'} so that the picture can be crocheted in mosaic.`);
   }
 
   return { grid: dst, ...(notes.length ? { note: notes.join(' ') } : {}) };

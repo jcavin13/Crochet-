@@ -4,8 +4,8 @@
  * Pure TypeScript, no React, no DOM. All grid structures are plain JSON-serialisable objects.
  *
  * Cell values use a discriminated union (`color` | `filet` | `stitch`) so additional readings
- * (such as overlay mosaic or combined colour + relief) can be added as new union variants without
- * breaking existing grids.
+ * (such as combined colour + relief) can be added as new union variants without breaking existing
+ * grids. Overlay mosaic is a colour grid with `mosaic: true` (see mosaic.ts).
  */
 import { PALETTES, paletteFrom, type PaletteColor } from '../blanket/colors';
 import { c2cCell } from '../blanket/c2c';
@@ -63,6 +63,7 @@ export const FILET_2COL_PITCH_RATIO = 0.85;
 export type PixelTechnique =
   | 'rect-tapestry'
   | 'rect-c2c'
+  | 'rect-mosaic'
   | 'rect-filet'
   | 'rect-relief'
   | 'round-tapestry'
@@ -72,6 +73,7 @@ export type PixelTechnique =
 export const PIXEL_TECHNIQUES: readonly PixelTechnique[] = [
   'rect-tapestry', 'rect-c2c', 'rect-filet', 'rect-relief',
   'round-tapestry', 'round-filet', 'round-relief',
+  'rect-mosaic',
 ] as const;
 
 /** Planned geometry for a single concentric ring of a round pixel grid. */
@@ -112,6 +114,8 @@ export interface RectGrid {
   baseStitch: BaseStitch;
   /** True for Corner-to-Corner diagonal tile construction (mode === 'color'). */
   c2c?: boolean;
+  /** True for overlay mosaic (mode === 'color', sc): the first two palette colours row by row; cells hold the colours that show (mosaic.ts). */
+  mosaic?: boolean;
   /** Filet mesh step in columns: 3 = classic (dc, ch 2 / 3 dc), 2 = compact (dc, ch 1 / 2 dc). */
   filetMeshWidth?: 2 | 3;
   /** Relief rows per visual cell: 1 (dc relief) or 2 (sc bobble + plain sc return row). */
@@ -184,7 +188,7 @@ export function cellKey(c: CellValue): string {
 /** Determine the high-level technique identifier of a grid. */
 export function gridTechnique(grid: PixelGrid): PixelTechnique {
   if (grid.shape === 'rect') {
-    if (grid.mode === 'color') return grid.c2c ? 'rect-c2c' : 'rect-tapestry';
+    if (grid.mode === 'color') return grid.mosaic ? 'rect-mosaic' : grid.c2c ? 'rect-c2c' : 'rect-tapestry';
     if (grid.mode === 'filet') return 'rect-filet';
     return 'rect-relief';
   }
@@ -200,6 +204,7 @@ export function createRectGrid(opts: {
   palette?: PaletteColor[];
   baseStitch?: BaseStitch;
   c2c?: boolean;
+  mosaic?: boolean;
   filetMeshWidth?: 2 | 3;
   reliefRowsPerCell?: 1 | 2;
   rightSideAware?: boolean;
@@ -211,8 +216,9 @@ export function createRectGrid(opts: {
   const height = Math.max(1, Math.floor(opts.height));
   const palette = (opts.palette?.length ? opts.palette : defaultPalette()).map((c) => ({ ...c }));
   const fill = opts.fill ?? defaultCell(opts.mode, palette);
-  const cells: CellValue[][] = Array.from({ length: height }, () =>
-    Array.from({ length: width }, () => ({ ...fill })),
+  // plain mosaic fabric: each row in its own yarn
+  const cells: CellValue[][] = Array.from({ length: height }, (_, r) =>
+    Array.from({ length: width }, () => ({ ...(opts.mosaic && !opts.fill ? { kind: 'color' as const, key: palette[r % 2]?.key ?? palette[0].key } : fill) })),
   );
   const baseStitch: BaseStitch =
     opts.baseStitch ?? (opts.mode === 'filet' || opts.c2c ? 'dc' : opts.mode === 'stitch' ? 'dc' : 'sc');
@@ -226,6 +232,7 @@ export function createRectGrid(opts: {
     palette,
     baseStitch,
     ...(opts.c2c ? { c2c: true } : {}),
+    ...(opts.mosaic ? { mosaic: true } : {}),
     ...(opts.mode === 'filet' ? { filetMeshWidth: opts.filetMeshWidth ?? 3 } : {}),
     ...(opts.mode === 'stitch'
       ? { reliefRowsPerCell: opts.reliefRowsPerCell ?? (baseStitch === 'sc' ? 2 : 1), rightSideAware: opts.rightSideAware ?? true }
@@ -237,6 +244,8 @@ export function createRectGrid(opts: {
 
 /** Resolve the effective yarn-handling strategy for a grid. */
 export function effectiveYarnHandling(grid: PixelGrid): YarnHandling {
+  // mosaic: one yarn per row, cut at its end, nothing carried
+  if (grid.shape === 'rect' && grid.mosaic) return 'bobbins';
   if (grid.yarnHandling) return grid.yarnHandling;
   if (grid.shape === 'rect' && grid.mode === 'color' && grid.c2c) return 'bobbins';
   return 'carried';
@@ -309,8 +318,9 @@ export function resizeRectGrid(grid: RectGrid, newWidth: number, newHeight: numb
   const w = Math.max(1, Math.floor(newWidth));
   const h = Math.max(1, Math.floor(newHeight));
   const def = defaultCell(grid.mode, grid.palette);
+  const empty = (r: number): CellValue => (grid.mosaic ? { kind: 'color', key: grid.palette[r % 2]?.key ?? 'A' } : { ...def });
   const cells: CellValue[][] = Array.from({ length: h }, (_, r) =>
-    Array.from({ length: w }, (_, c) => (r < grid.height && c < grid.width ? { ...grid.cells[r][c] } : { ...def })),
+    Array.from({ length: w }, (_, c) => (r < grid.height && c < grid.width ? { ...grid.cells[r][c] } : empty(r))),
   );
   return { ...grid, width: w, height: h, cells, palette: grid.palette.map((p) => ({ ...p })) };
 }

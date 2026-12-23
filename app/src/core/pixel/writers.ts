@@ -29,6 +29,7 @@ import {
   type RoundGrid,
   type RoundRingPlan,
 } from './types';
+import { isDropStitch, mosaicProblems, mosaicRowKey } from './mosaic';
 
 const TAU = 2 * Math.PI;
 
@@ -706,6 +707,94 @@ export function writeRectC2C(grid: RectGrid, opts: WritePixelOptions): WrittenPi
     heightMm: dims.heightMm,
     rowCount: W + H - 1,
     estimatedStitches: W * H * 4,
+  };
+}
+
+/* ------------------------------------------------------------------ 2b. Rect overlay mosaic */
+
+const MOSAIC_NOTE =
+  'Overlay mosaic: one colour per row, and every row is worked with the right side facing, from right to left. Cut the yarn at the end of each row and start the next row at the right edge with the other colour (a slip knot on the hook, then the first sc). Special stitch, drop-down dc: dc in the front loop of the stitch 2 rows below, in front of the row between; leave the stitch behind it unworked. The first and last sc of a row go through both loops.';
+
+/**
+ * The shortest text for the inner stitches of a mosaic row. Besides whole runs that repeat, it finds
+ * a repeat that starts or ends in the middle of a run, as a picture of mirrored tiles has.
+ */
+function writeMosaicStitches(stitches: Seg[], compress: boolean): string {
+  let best = writeSegs(stitches, compress);
+  const n = stitches.length;
+  for (let p = 2; compress && 2 * p <= n; p++) {
+    // [from, to): the longest stretch in which every stitch equals the one p before it
+    for (let from = 0; from + 2 * p <= n; from++) {
+      let to = from + p;
+      while (to < n && stitches[to].key === stitches[to - p].key) to++;
+      const reps = Math.floor((to - from) / p);
+      if (reps >= 2) {
+        const part = (a: number, b: number) => (b > a ? [writeSegs(stitches.slice(a, b), false)] : []);
+        for (let s = from; s <= Math.min(from + p - 1, to - 2 * p); s++) {
+          const k = Math.floor((to - s) / p);
+          const text = [...part(0, s), `*${part(s, s + p)[0]}* x${k}`, ...part(s + k * p, n)].join(', ');
+          if (text.length < best.length) best = text;
+        }
+      }
+      from = Math.max(from, to - p);
+    }
+  }
+  return best;
+}
+
+/**
+ * Rows of alternating yarn: `Rows 2-8 (even) (B): …` and `Rows 3-9 (odd) (A): …` where each row is
+ * the same as two rows before. The last line always holds the last row (`Fasten off.` follows it).
+ */
+function mosaicRowLines(rows: { n: number; text: string; color: string; count: string }[]): string[] {
+  const out: string[] = [];
+  const line = (label: string, r: (typeof rows)[number]) => `${label} (${r.color}): ${r.text}. ${r.count}`;
+  for (let k = 0; k < rows.length; ) {
+    let f = k + 2;
+    while (f < rows.length && rows[f].text === rows[f - 2].text) f++;
+    const len = 2 * Math.floor((Math.min(f, rows.length) - k) / 2);
+    if (len >= 4) {
+      for (const j of [k, k + 1]) out.push(line(`Rows ${rows[j].n}-${rows[j + len - 2].n} (${rows[j].n % 2 ? 'odd' : 'even'})`, rows[j]));
+      k += len;
+    } else {
+      out.push(line(`Row ${rows[k].n}`, rows[k]));
+      k++;
+    }
+  }
+  return out;
+}
+
+export function writeRectMosaic(grid: RectGrid, opts: WritePixelOptions): WrittenPixelPattern {
+  const { width: W, height: H, palette } = grid;
+  const terms = opts.terms ?? 'US';
+  const problems = mosaicProblems(grid);
+  if (problems.length) throw new Error(`This mosaic picture cannot be crocheted: ${problems.length} squares break its rules (first at row ${problems[0].row + 1}, column ${problems[0].col + 1}).`);
+  const rows = [];
+  for (let r = 1; r < H; r++) {
+    const segs: Seg[] = [];
+    for (let i = 1; i < W - 1; i++) {
+      const c = W - 1 - i; // every row runs right to left
+      if (isDropStitch(grid, r, c)) segs.push({ key: 'drop', n: 1, phrase: (n) => `dc in flo of next ${n === 1 ? 'st' : `${n} sts`} 2 rows below` });
+      else segs.push({ key: 'blo', n: 1, phrase: (n) => `sc in blo of next ${n === 1 ? 'st' : `${n} sts`}` });
+    }
+    const inner = segs.length ? [writeMosaicStitches(segs, opts.compressRepeats ?? true)] : [];
+    const text = ['do not turn', 'sc in next st', ...inner, ...(W > 1 ? ['sc in next st'] : [])].join(', ');
+    rows.push({ n: r + 1, text, color: mosaicRowKey(palette, r), count: `(${W})` });
+  }
+  const first = mosaicRowKey(palette, 0);
+  const used = new Set([first, ...(H > 1 ? [mosaicRowKey(palette, 1)] : [])]);
+  const dims = gridDimensionsMm(grid, opts.params);
+  const headers = makeHeaders(grid, { ...opts, notes: [opts.notes, MOSAIC_NOTE].filter(Boolean).join(' ') }, used, dims);
+  const row1 = W > 1 ? `Row 1: sc in 2nd ch from hook, sc in next ${W === 2 ? 'ch' : `${W - 1} ch`}. (${W})` : 'Row 1: sc in 2nd ch from hook. (1)';
+  const usText = [...headers, '', `Foundation (${first}): ch ${W + 1}.`, row1, ...mosaicRowLines(rows), 'Fasten off.'].join('\n');
+  return {
+    text: maybeConvertToUK(usText, terms),
+    title: opts.title ?? grid.title ?? 'Mosaic crochet pattern',
+    terms,
+    widthMm: dims.widthMm,
+    heightMm: dims.heightMm,
+    rowCount: H,
+    estimatedStitches: W * H,
   };
 }
 
@@ -1730,7 +1819,7 @@ export function writeRoundRelief(grid: RoundGrid, opts: WritePixelOptions): Writ
 
 export function writePixelPattern(grid: PixelGrid, opts: WritePixelOptions): WrittenPixelPattern {
   if (grid.shape === 'rect') {
-    if (grid.mode === 'color') return grid.c2c ? writeRectC2C(grid, opts) : writeRectTapestry(grid, opts);
+    if (grid.mode === 'color') return grid.mosaic ? writeRectMosaic(grid, opts) : grid.c2c ? writeRectC2C(grid, opts) : writeRectTapestry(grid, opts);
     if (grid.mode === 'filet') return writeRectFilet(grid, opts);
     return writeRectRelief(grid, opts);
   }
@@ -1785,6 +1874,19 @@ export function buildRowByRowGuide(grid: PixelGrid, terms: 'US' | 'UK' = 'US'): 
                 : '↘ (WS)',
           runs: summarizeRuns(labels),
           totalLabel: `${dr.cells.length} ${dr.cells.length === 1 ? 'tile' : 'tiles'}`,
+        };
+      });
+    }
+
+    if (grid.mode === 'color' && grid.mosaic) {
+      return grid.cells.map((_, r) => {
+        const labels = Array.from({ length: grid.width }, (_, i) => copyIn(isDropStitch(grid, r, grid.width - 1 - i) ? 'drop-down dc' : 'sc', terms));
+        return {
+          rowNumber: r + 1,
+          label: `Row ${r + 1}`,
+          direction: RS_ARROW,
+          runs: `${colorName(mosaicRowKey(grid.palette, r))}: ${summarizeRuns(labels)}`,
+          totalLabel: `${grid.width} ${grid.width === 1 ? 'stitch' : 'stitches'}`,
         };
       });
     }
