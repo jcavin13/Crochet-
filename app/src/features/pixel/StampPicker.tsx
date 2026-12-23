@@ -51,7 +51,7 @@ export function useStampTool({ active, state, params, symmetryOn, commit }: {
   const { grid } = state;
   const [group, setGroup] = useState<StampGroup>('hearts');
   const [picked, setPicked] = useState<Record<StampGroup, string>>({
-    hearts: 'heart-7', stars: 'star-9', flowers: 'flower-7', cats: 'cat-face', borders: 'border-line',
+    hearts: 'heart-7', stars: 'star-9', flowers: 'flower-9', cats: 'cat-face', borders: 'border-line',
   });
   const [flip, setFlip] = useState({ x: false, y: false });
   const [repeat, setRepeat] = useState(false);

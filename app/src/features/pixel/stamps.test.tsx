@@ -56,13 +56,13 @@ describe('stamping', () => {
     const part = stampPart(stamp('flower-stem'), s, W, NO_FLIP);
     const next = placeStamp(s, part, stampRegions(g, part, null, { kind: 'one' }));
     const keys = (r: number) => next.cells[r].map((c) => (c.kind === 'color' ? c.key : '?')).join('');
-    expect(keys(8)).toBe('AACBBBCAA'); // petals C, centre B
+    expect(keys(8)).toBe('ACCCBCCCA'); // petals C, centre B
     expect(keys(0)).toBe('AAAADAAAA'); // stem D
     // two colours only: the centre is a hole in the background colour, the stem in the chosen one
     const two = with_(createRectGrid({ width: 9, height: 12, mode: 'color', palette: palette.slice(0, 2) }), { activeColorKey: 'B' });
     const p2 = stampPart(stamp('flower-stem'), two, W, NO_FLIP);
     const n2 = placeStamp(two, p2, stampRegions(two.grid, p2, null, { kind: 'one' }));
-    expect(n2.cells[8].map((c) => (c.kind === 'color' ? c.key : '?')).join('')).toBe('AABAAABAA');
+    expect(n2.cells[8].map((c) => (c.kind === 'color' ? c.key : '?')).join('')).toBe('ABBBABBBA');
     expect(n2.cells[0][4]).toEqual({ kind: 'color', key: 'B' });
   });
 
