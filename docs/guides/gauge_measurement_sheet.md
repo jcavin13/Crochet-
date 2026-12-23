@@ -245,6 +245,18 @@ For each, report before and after the last round:
 - the diameter;
 - after the last round only: pinned out damp and dried, then unpinned — stays flat, or goes back.
 
+## 15. Stuffed mushroom and a skirt (about 2 hours) — how packed filling and loose fabric behave
+
+The Stuffed view assumes both. Use the yarn and hook of task 12.
+
+* **a. Mushroom.** Make the mushroom preset of the amigurumi designer as printed. Stuff it firmly and sew the opening flat
+  onto card. Report the widest width, the height, and how far the rim of the cap stands off the card. The view
+  says about 12.0 cm, 6.9 cm and 0.8 cm.
+* **b. Drum.** Make the cylinder preset of the same designer, without an insert. Stuffed firmly, how
+  far does the middle of the base stand out beyond its edge?
+* **c. Droop.** Crochet a strip 5 sc wide and 25 rows long. Clamp one end flat on the edge of a table and let 10 cm hang
+  over. Report how far the free end drops below the table top. This gives the weight a skirt or brim needs.
+
 ## What each task fixes
 
 Tasks 8 to 12 were proposed by the second independent audit (2026-12-08, section 6.2). No
@@ -266,6 +278,7 @@ further flatness or blocking constant is tuned until some of these are in.
 | 12 | amigurumi outline and stuffed size |
 | 13 | yarn-length estimates (a); the inputs a yarn-level blocking model would need (b–e) |
 | 14 | which of the three models is wrong about too many stitches: A the wave limit of the blocked view, B how tightly stitches pack in a shell, C whether long chains hide extra stitches from every model |
+| 15 | mushroom caps, flat bases and skirts in the Stuffed view: how strongly packed filling keeps its shape (a, b), the droop of loose parts (c) |
 
 ### Predictions for task 14 (look after you have judged the pieces)
 

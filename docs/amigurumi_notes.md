@@ -178,15 +178,26 @@ passes through itself. Apart from two mushrooms, the
 stuffed outline lies 1 to 5 mm from the drawn one at light and 2 to 8 mm at firm, mostly because it
 is larger. Two things to know when designing:
 
-- **A flat or hollow underside does not survive an even filling.** The mushroom cap puffs up to
-  72–82 mm tall against 40 drawn, and a cap on a stalk to 106–116 against 81. In life a stiff insert
-  or shaping stitches hold such a part flat. The view leaves these pieces out and says why.
+- **A flat or hollow underside does not survive an even filling.** The mushroom cap puffed up to
+  72–82 mm tall against 40 drawn, and a cap on a stalk to 106–116 against 81. *(Since later that day the filling of such
+  a piece also resists a change of shape, as packed fibre does. The cap is then 62–67 mm tall, the
+  cap on a stalk 97–103, a flying saucer drawn 50 tall 48–50, and undersides are slightly domed. How strongly
+  fibre resists is assumed. A hollow underside is still filled out, and a flat base still domes. A stiff
+  insert or shaping stitches hold them in life.)*
 - **The textbook ball (+6 to 30, five even rounds, −6) is squat** when the stitch sizes are the
   app's: 6.6 × 4.9 cm light, 6.9 × 5.5 cm firm. It has 14 rounds from end to end, and a ball that
   wide needs about 16.
 
-Not covered: parts worked into the body (left out; without contact a skirt sinks into the body),
-oval starts, sewn-on limbs, and firmer packing in one place.
+**Skirts, brims, frills and ovals** (2026-12-23, `docs/audit/2026-12-23-stuffing-2/`). A part worked into the body now hangs
+outside it, at the angle its counts give, without weight. Skirts up to about 60° of flare look right. A
+wide flat brim or tutu waves and droops a little; in life its weight decides how much. A skirt
+that is narrower than the body below its join bunches up, and the view says so. Feet and muzzles begun on
+a chain are filled as well.
+
+Not covered: sewn-on limbs, firmer packing in one place, the weight of a skirt, and a skirt that points
+up: the pattern does not say so to the 3D view, which lets every part hang towards round 1. A skirt that hangs down
+shows its wrong side, because the pattern works it in the body's own direction (issue AM-skirt-side); the written
+pattern says to hold the body upside down, which puts the right side outside.
 
 The design it was built from, as written before:
 
@@ -330,7 +341,7 @@ The owner's answers: folds on increase or decrease rounds are fine where they he
   the reader not to chain, and the compiler reported `W_PIECE_UNJOINED`. Patterns without a part
   are unchanged byte for byte.)* The 2D drawing and the lathe preview show the skirt attached. The
   3D view still shows it as a separate, unattached piece (it does not use the join yet), and the
-  UI says so.
+  UI says so. *(Since 2026-12-23 the Stuffed view hangs it on the body, §5.)*
 
 ## 9. Independent audit fixes (2026-12-08)
 

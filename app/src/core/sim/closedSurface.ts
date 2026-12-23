@@ -27,12 +27,11 @@ export interface ClosedSurface {
 }
 
 /**
- * Why a piece has no closed surface: worked in rows; begun round a foundation chain or a wide ring;
+ * Why a piece has no closed surface: worked in rows; begun on a wide ring or along one side of a chain;
  * chain spaces or loops in the fabric; the last round left open (`stitches` round); or its stitches do
- * not go once round the round below in order (short rows, stitches worked further down). `ring`: it would
- * close, but has a wide flat ring partway up, which an even filling puffs out (stuff.ts `flatRing`).
+ * not go once round the round below in order (short rows, stitches worked further down).
  */
-export type OpenReason = 'rows' | 'start' | 'lace' | 'open' | 'order' | 'ring';
+export type OpenReason = 'rows' | 'start' | 'lace' | 'open' | 'order';
 export type SurfaceResult = { ok: true; surface: ClosedSurface } | { ok: false; reason: OpenReason; stitches?: number };
 
 /** The stitches of round r that carry the fabric, in working order (turning chains and joins left out). */
@@ -65,6 +64,27 @@ export function strip(p: number[], o: number[], legs: number[][]): number[] | nu
   return T;
 }
 
+/**
+ * The opening a foundation chain worked round both sides leaves: its chains out along one side and back along the
+ * other, so the end chains come once and those between twice; read the way round 1 runs, so that its right side is
+ * outside like a disc's. Null when round 1 is not worked into such a chain.
+ */
+function foundationSlit(g: Graph, from: number, to: number): number[] | null {
+  const ch = roundNodeIds(g, from);
+  if (to <= from || ch.length < 3 || ch.some((i) => g.nodes[i].type !== 'ch') || g.rounds[from + 1].kind !== 'round') return null;
+  let lo = Infinity, hi = -1, other = false;
+  const side: number[] = [];
+  for (const i of cycleOf(g, from + 1)) for (const a of g.nodes[i].into) {
+    if (!('node' in a) || a.node < ch[0] || a.node > ch[ch.length - 1]) return null;
+    lo = Math.min(lo, a.node); hi = Math.max(hi, a.node);
+    if (a.part === 'base') other = true; else side.push(a.node);
+  }
+  if (!other || hi - lo < 1 || !side.length) return null;
+  const out = Array.from({ length: hi - lo + 1 }, (_, k) => lo + k);
+  if (side[0] > side[side.length - 1]) out.reverse();
+  return [...out, ...out.slice(1, -1).reverse()];
+}
+
 export interface SurfaceOptions {
   /** close an open last round with a lid, as if it were sewn onto something flat */
   sewn?: boolean;
@@ -80,18 +100,19 @@ export function closedSurface(net: Network, o: SurfaceOptions = {}): SurfaceResu
   const mine = (r: number) => r >= from && r <= to;
   if (to < from || g.rounds.some((r, k) => mine(k) && r.kind === 'row')) return no('rows');
   const ring = g.spaces.find((s) => s.kind === 'ring' && mine(s.round));
-  if (!ring || g.rounds[from].kind !== 'round') return no('start');
+  const slit = ring ? null : foundationSlit(g, from, to);
+  if (!slit && (!ring || g.rounds[from].kind !== 'round')) return no('start');
   if (g.spaces.some((s) => s.kind === 'chsp' && mine(s.round))) return no('lace');
   const T: number[] = [], lids: ClosedSurface['lids'] = [], rounds: number[][] = [], spiral: boolean[] = [];
   // the centre: the particle of a magic ring, or a small ring of chains
-  const pole = isMagicRing(g, ring.id) ? net.spaceParticle.get(ring.id) : undefined;
-  let inner: number[] | null = null, before = -1;
-  if (pole === undefined) {
+  const pole = ring && isMagicRing(g, ring.id) ? net.spaceParticle.get(ring.id) : undefined;
+  let inner: number[] | null = slit, before = -1;
+  if (ring && pole === undefined) {
     inner = ring.chains.slice();
     if (inner.length < 3 || inner.length > GATHER_MAX) return no('start', inner.length);
     lids.push({ rim: inner, turn: 1 });
   }
-  for (let r = from; r <= to; r++) {
+  for (let r = slit ? from + 1 : from; r <= to; r++) {
     let o1 = cycleOf(g, r);
     if (!o1.length) { if (roundNodeIds(g, r).length) return no('lace'); continue; }
     if (o1.length < 3) return no('order');
@@ -101,11 +122,15 @@ export function closedSurface(net: Network, o: SurfaceOptions = {}): SurfaceResu
       if (o1.some((i) => !net.anchors[i].length || net.anchors[i].some((a) => a !== pole))) return no('order');
       o1.forEach((i, k) => T.push(i, o1[(k + 1) % o1.length], pole!));
     } else {
-      const place = new Map(inner.map((i, k) => [i, k] as const)), m = inner.length;
+      const chain = inner === slit ? slit : null, m = inner.length;
+      // on a foundation chain, a stitch's place depends on the side of the chain it is worked into
+      const place = new Map((chain ? chain.slice(0, m / 2 + 1) : inner).map((i, k) => [i, k] as const));
       let legs: number[][] = [];
       for (const i of o1) {
         const l = net.anchors[i].map((a) => place.get(a)).filter((a) => a !== undefined);
         if (!l.length || l.length < net.anchors[i].length) return no('order');
+        const into = g.nodes[i].into[0];
+        if (chain && into && 'node' in into && into.part === 'base') l.forEach((k, q) => { l[q] = (m - k) % m; });
         legs.push(l);
       }
       // a turned round runs the other way: read it backwards
