@@ -419,26 +419,6 @@
   color: var(--ink);
 }
 
-.px-yarn-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.px-yarn-item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-1) var(--s-3);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  font-size: 0.86rem;
-}
-
 .px-warn-list {
   display: flex;
   flex-direction: column;
@@ -618,5 +598,39 @@
   .px-shape .ui-seg__opt {
     padding: 0 var(--s-2);
     gap: var(--s-1);
+  }
+}
+
+/* hints in a badge wrap instead of widening the page */
+.px-canvas-card .ui-badge {
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.px-yarnview__open {
+  display: flex;
+}
+
+@media (max-width: 600px) {
+  /* yarns and stitches on one row that slides sideways; the button to edit colours stays in sight */
+  .px-palette-row--slide {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 3px;
+    margin: -3px;
+    scrollbar-width: none;
+  }
+  .px-palette-row--slide > * {
+    flex: 0 0 auto;
+  }
+  .px-palette-row--slide > .ui-btn {
+    position: sticky;
+    right: 0;
+    background: var(--surface);
+  }
+  /* Select and Stamps: a tall drawing leaves room for the buttons under it */
+  .px-canvas-wrap--fit {
+    max-width: max(200px, calc(42svh * var(--px-shape)));
   }
 }

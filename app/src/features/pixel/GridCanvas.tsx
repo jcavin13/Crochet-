@@ -8,7 +8,7 @@
  * - Pointer capture + `touch-action: none` so dragging paints cleanly on 412 px phones without page scroll;
  * - CSS-token colours throughout for crisp light & dark mode support.
  */
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type CSSProperties, type ReactNode } from 'react';
 import type { ParamSet } from '@/core/params';
 import {
   PIXEL_CHART_THEME,
@@ -473,7 +473,11 @@ export function GridCanvas({
         {zoomControls}
         <span className="px-canvas-bar__actions">{actions}</span>
       </div>
-      <div className="px-canvas-wrap" onPointerLeave={onPoint ? () => onPoint('leave', null) : undefined}>
+      <div
+        className={`px-canvas-wrap${onPoint ? ' px-canvas-wrap--fit' : ''}`}
+        style={{ '--px-shape': vbW / vbH } as CSSProperties}
+        onPointerLeave={onPoint ? () => onPoint('leave', null) : undefined}
+      >
         {grid.shape === 'rect' ? (
           <RectCanvasSvg
             svgRef={svgRef}

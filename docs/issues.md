@@ -288,7 +288,13 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - Corner-to-corner text still long (longest line 611 characters).
 - Filet foundation: one chain is counted inside Row 1's "ch 3"; explained in a comment line, count unchanged.
 - Chart, flatness and 3D don't yet read notation 3.17's "worked over a ring" (hoop-mounted pieces).
-- Approved 2026-12-22, to build after lace cycle 3: select/move/copy/flip/paste, a stamp library, a live yarn view beside the grid, yarn needed per colour.
+- Approved 2026-12-22, built 2026-12-23: select / move / copy / flip / paste, a stamp library, a live yarn view beside the grid (under it on a phone), yarn needed per colour with balls and cost. Left out:
+  - Select: no free-form shapes, no turning, no copying between two designs. On a round grid a part has the same number of stitches in every round, so its edges can shift by half a stitch; symmetry does not apply to moved or pasted parts.
+  - Stamps: people cannot save their own. Copies evenly around, and borders on a round grid, only where the counts of the rounds allow them.
+  - Yarn view: a drawing, not a blocking result; it changes when a part is put down, not while it is dragged. Each design lists what else it leaves out.
+  - Yarn needed: estimates, not measured; tails, the starting ring and yarn taken up between rows are only covered by the 10 % spare; carried yarn is counted low for corner-to-corner.
+  - Not tried on a real phone: pinching to zoom while Select or Stamps is open.
+- Fixed 2026-12-23: changing the rounds or yarn of a round grid moved a few stitches by one in rounds of 78, 84 or 108 stitches (`sameAngleSector` in `core/pixel/planner.ts`).
 - Requested 2026-12-22, after those four: mosaic crochet as a pixel technique (two colours, one per row).
 
 ### Catalogue rebuild 2026-12-11
