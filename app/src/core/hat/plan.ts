@@ -100,7 +100,6 @@ function fitCounts(d: HatDesign, target: number, rib: number, step: number | nul
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 const lcm = (a: number, b: number) => (a / gcd(a, b)) * b;
 
-
 /** A band of texture made one row smaller; null: nothing left of it. */
 function smaller(b: TextureBand): TextureBand | null {
   const least = b.kind === 'basket' || b.kind === 'lines' ? 2 : 1;
@@ -261,6 +260,8 @@ const BAND_WORDS: Readonly<Record<TextureKind, string>> = {
   basket: 'Basket weave: blocks in front and blocks behind, changing places.',
 };
 
+const TRY_ON = 'A rib draws in and stretches. How much depends on yarn and hand and is not measured here: try the hat on as you go, and work more or fewer rounds.';
+
 /** What is written before the first round of each part. */
 function heading(p: HatPlan, r: HatRound): string[] {
   const d = p.design, prev = p.rounds[r.n - 2];
@@ -274,8 +275,8 @@ function heading(p: HatPlan, r: HatRound): string[] {
   if (r.part === 'gather') return ['Draw the hat in to the band.'];
   switch (d.brim) {
     case 'plain': return ['Edge.'];
-    case 'rib': return [`Rib: ${d.rib ?? 1} in front, ${d.rib ?? 1} behind. Keep the right side facing you; do not turn.`];
-    case 'folded': return [`Rib, twice as deep as you see it: it is folded up. ${d.rib ?? 1} in front, ${d.rib ?? 1} behind. Keep the right side facing you; do not turn.`];
+    case 'rib': return [`Rib: ${d.rib ?? 1} in front, ${d.rib ?? 1} behind. Keep the right side facing you; do not turn.`, TRY_ON];
+    case 'folded': return [`Rib, twice as deep as you see it: it is folded up. ${d.rib ?? 1} in front, ${d.rib ?? 1} behind. Keep the right side facing you; do not turn.`, TRY_ON];
     case 'rolled': return ['These rounds roll up into the brim.'];
     default: return ['Brim. The first round goes into the front loops only, so that the brim turns out.'];
   }
@@ -288,7 +289,6 @@ function finishing(p: HatPlan): string[] {
     : 'Finish: sl st in the next st to smooth the step. Weave in the ends, and close the hole in the middle with the starting end.');
   if (d.brim === 'folded') out.push(`Fold the rib up by half, about ${r1(p.finished.brimCm)} cm. The rib looks the same from both sides.`);
   if (d.brim === 'rolled') out.push('Roll the last rounds up to the outside. A few hidden stitches keep the roll in place.');
-  if (d.brim === 'rib' || d.brim === 'folded') out.push('A rib draws in and stretches. How much depends on yarn and hand and is not measured here: try the hat on before you fasten off, and add or leave out a round.');
   if (d.brim === 'bucket' || d.brim === 'sun') out.push('A firm yarn (cotton) holds a brim better than a soft one. Press it with steam if the yarn allows it.');
   if (headSize(d.size).baby && d.headCm === undefined || p.headCm < 46.5) out.push('For a baby: no ties, cords, buttons or pompoms that can come off, and take the hat off for sleep.');
   return out;

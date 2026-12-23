@@ -28,7 +28,7 @@ export const HAT_STYLES: readonly HatStyle[] = [
     design: {
       title: 'Low tide slouchy', size: 'adult-m', fit: 'slouchy', yarnId: DK, stitch: 'dc', crown: 'spiral', brim: 'rib', rib: 1,
       colors: [c('A', 'Sea', '#4e8a8b'), c('B', 'Sand', '#e3d3b0'), c('C', 'Deep water', '#2c5563')],
-      repeat: { colors: ['A', 'B', 'A', 'C'], rounds: [3, 1, 3, 1], from: 'sides' },
+      stripes: [{ color: 'B', at: 0.3, rounds: 1 }, { color: 'C', at: 0.62, rounds: 1 }],
     },
   },
   {
@@ -46,11 +46,11 @@ export const HAT_STYLES: readonly HatStyle[] = [
     },
   },
   {
-    id: 'winter', label: 'Textured winter hat', blurb: 'Bobbles and a basket weave over a folded rib.',
+    id: 'winter', label: 'Textured winter hat', blurb: 'Two bands of texture over a rib: bobbles and a basket weave.',
     design: {
-      title: 'First frost hat', size: 'adult-m', fit: 'regular', yarnId: WORSTED, stitch: 'hdc', crown: 'round', brim: 'folded', rib: 1,
-      colors: [c('A', 'Berry', '#93384c'), c('B', 'Snow', '#f3efe6')], brimColor: 'A',
-      textures: [{ kind: 'bobbles', at: 0.3, rows: 2 }, { kind: 'basket', at: 0.9, rows: 2 }],
+      title: 'First frost hat', size: 'adult-m', fit: 'regular', yarnId: WORSTED, stitch: 'hdc', crown: 'round', brim: 'rib', rib: 1, brimDepth: 0.75,
+      colors: [c('A', 'Berry', '#93384c'), c('B', 'Snow', '#f3efe6')],
+      textures: [{ kind: 'bobbles', at: 0.35, rows: 1, color: 'B' }, { kind: 'basket', at: 0.75, rows: 2 }],
     },
   },
   {
