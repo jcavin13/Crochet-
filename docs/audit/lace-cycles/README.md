@@ -276,3 +276,18 @@ in the samples or in the 120 files of data/ with a border, frame, seam or join.
   Worse: `edging-950298-frame` 13.6 -> 16.2, `edging-510098-frame` 5.6 -> 6.1, `crosswise-frame-2` needs 3.5 % for 3.0.
 
 Open: "On a table" shows the strip as it is, unsewn, and the two ends of `edging-510098-frame` come to lie in each other there (before this change too).
+
+## All three cycles
+
+Pieces without a visible fault, each sample from its first measurement to `*-seams` (2026-12-23):
+
+| sample | pieces | start | end |
+|---|---|---|---|
+| 1 | 130 | 65 | 76 |
+| 2 | 129 | 74 | 78 |
+| 3 | 128 | 69 | 72 |
+| control | 35 | 20 | 25 |
+| all | 422 | 228 | 251 |
+
+Samples 2 and 3 were first measured after the fixes of the cycles before them, so their start already holds those. From N52 on a ring lying behind a row is no
+longer counted as crossing it.
