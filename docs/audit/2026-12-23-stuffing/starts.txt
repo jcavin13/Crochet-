@@ -1,0 +1,80 @@
+bead: rms/worst distance from the app's result, mm
+  light firm first drawn 0.00/0.0  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+  light straight   drawn 0.02/0.1  empty bag 1.02/5.1  shaken 1.14/5.7  squashed 1.02/5.1
+  firm  firm first drawn 0.00/0.0  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+  firm  straight   drawn 0.00/0.0  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+sphere: rms/worst distance from the app's result, mm
+  light firm first drawn 0.00/0.0  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+  light straight   drawn 0.01/0.0  empty bag 0.01/0.0  shaken 0.01/0.0  squashed 0.00/0.0
+  firm  firm first drawn 0.00/0.0  empty bag 0.01/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+  firm  straight   drawn 0.02/0.0  empty bag 0.01/0.0  shaken 0.02/0.0  squashed 0.02/0.0
+egg: rms/worst distance from the app's result, mm
+  light firm first drawn 0.00/0.0  empty bag 0.02/0.1  shaken 0.00/0.0  squashed 0.02/0.1
+  light straight   drawn 0.40/4.2  empty bag 0.40/4.2  shaken 0.47/5.7  squashed 0.03/0.1
+  firm  firm first drawn 0.00/0.0  empty bag 0.01/0.0  shaken 0.00/0.0  squashed 0.01/0.0
+  firm  straight   drawn 0.01/0.0  empty bag 0.01/0.0  shaken 0.01/0.0  squashed 0.00/0.0
+pear: rms/worst distance from the app's result, mm
+  light firm first drawn 0.33/5.1  empty bag 0.02/0.0  shaken 0.45/5.0  squashed 0.41/5.1
+  light straight   drawn 0.44/5.1  empty bag 0.01/0.0  shaken 0.56/7.0  squashed 0.44/4.8
+  firm  firm first drawn 0.31/4.7  empty bag 0.01/0.0  shaken 0.35/4.1  squashed 0.37/4.8
+  firm  straight   drawn 0.39/4.7  empty bag 0.01/0.0  shaken 0.35/4.1  squashed 0.01/0.0
+headbody: rms/worst distance from the app's result, mm
+  light firm first drawn 0.38/4.5  empty bag 0.40/3.6  shaken 0.38/4.5  squashed 0.40/3.6
+  light straight   drawn 0.44/4.5  empty bag 0.40/3.6  shaken 0.40/4.5  squashed 0.40/3.6
+  firm  firm first drawn 0.02/0.0  empty bag 0.00/0.0  shaken 0.02/0.1  squashed 0.00/0.0
+  firm  straight   drawn 0.02/0.0  empty bag 0.03/0.1  shaken 0.02/0.0  squashed 0.03/0.1
+cone: rms/worst distance from the app's result, mm
+  light firm first drawn 0.02/0.0  empty bag 0.00/0.0  shaken 0.02/0.0  squashed 0.00/0.0
+  light straight   drawn 0.02/0.0  empty bag 0.02/0.0  shaken 0.03/0.0  squashed 0.07/0.7
+  firm  firm first drawn 0.00/0.0  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+  firm  straight   drawn 0.01/0.0  empty bag 0.02/0.0  shaken 0.01/0.0  squashed 0.01/0.0
+cylinder: rms/worst distance from the app's result, mm
+  light firm first drawn 0.02/0.0  empty bag 0.02/0.0  shaken 0.01/0.0  squashed 0.00/0.0
+  light straight   drawn 0.02/0.0  empty bag 0.02/0.0  shaken 0.02/0.0  squashed 0.02/0.0
+  firm  firm first drawn 0.00/0.0  empty bag 0.00/0.0  shaken 0.01/0.0  squashed 0.00/0.0
+  firm  straight   drawn 0.01/0.0  empty bag 0.01/0.0  shaken 0.01/0.0  squashed 0.01/0.0
+mushroom: rms/worst distance from the app's result, mm
+  light firm first drawn 0.52/3.9  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.29/2.7
+  light straight   drawn 0.40/3.5  empty bag 0.40/3.5  shaken 0.40/3.5  squashed 0.27/3.4
+  firm  firm first drawn 0.02/0.0  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+  firm  straight   drawn 0.01/0.0  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+textbook ball: rms/worst distance from the app's result, mm
+  light firm first empty bag 0.05/0.7  shaken 0.05/0.7  squashed 0.06/0.8
+  light straight   empty bag 0.69/5.6  shaken 0.07/0.9  squashed 0.83/4.7
+  firm  firm first empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.01/0.0
+  firm  straight   empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+snowman: rms/worst distance from the app's result, mm
+  light firm first drawn 0.00/0.0  empty bag 0.00/0.0  shaken 0.01/0.0  squashed 0.04/0.1
+  light straight   drawn 0.06/0.1  empty bag 0.05/0.1  shaken 0.29/4.5  squashed 0.23/4.5
+  firm  firm first drawn 0.03/0.1  empty bag 0.03/0.1  shaken 0.05/0.1  squashed 0.03/0.1
+  firm  straight   drawn 0.03/0.1  empty bag 0.03/0.1  shaken 0.05/0.1  squashed 0.05/0.1
+hourglass: rms/worst distance from the app's result, mm
+  light firm first drawn 0.02/0.0  empty bag 0.01/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+  light straight   drawn 0.43/3.6  empty bag 0.43/3.6  shaken 0.43/3.6  squashed 0.43/3.6
+  firm  firm first drawn 0.01/0.0  empty bag 0.01/0.0  shaken 0.00/0.0  squashed 0.01/0.0
+  firm  straight   drawn 0.02/0.0  empty bag 0.03/0.1  shaken 0.01/0.0  squashed 0.02/0.0
+toadstool: rms/worst distance from the app's result, mm
+  light firm first drawn 0.00/0.0  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.58/3.3
+  light straight   drawn 0.35/3.5  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.01/0.0
+  firm  firm first drawn 0.00/0.0  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.01/0.0
+  firm  straight   drawn 0.03/0.0  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+drum: rms/worst distance from the app's result, mm
+  light firm first drawn 0.00/0.0  empty bag 0.32/3.7  shaken 0.00/0.0  squashed 0.32/3.7
+  light straight   drawn 0.88/5.6  empty bag 0.88/5.5  shaken 0.93/5.8  squashed 0.86/6.0
+  firm  firm first drawn 0.00/0.0  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+  firm  straight   drawn 0.01/0.0  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+double cone: rms/worst distance from the app's result, mm
+  light firm first drawn 0.29/3.1  empty bag 0.29/3.1  shaken 0.00/0.0  squashed 0.52/3.7
+  light straight   drawn 0.29/3.1  empty bag 0.06/0.6  shaken 0.06/0.6  squashed 0.27/3.6
+  firm  firm first drawn 0.00/0.0  empty bag 0.04/0.4  shaken 0.00/0.0  squashed 0.04/0.4
+  firm  straight   drawn 0.01/0.1  empty bag 0.04/0.4  shaken 0.00/0.0  squashed 0.04/0.4
+arm: rms/worst distance from the app's result, mm
+  light firm first drawn 0.00/0.0  empty bag 0.01/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+  light straight   drawn 0.01/0.0  empty bag 0.00/0.0  shaken 0.01/0.0  squashed 0.00/0.0
+  firm  firm first drawn 0.00/0.0  empty bag 0.01/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+  firm  straight   drawn 0.01/0.0  empty bag 0.00/0.0  shaken 0.01/0.0  squashed 0.00/0.0
+carrot: rms/worst distance from the app's result, mm
+  light firm first drawn 0.19/2.7  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+  light straight   drawn 0.87/5.5  empty bag 0.87/6.7  shaken 0.87/6.0  squashed 0.28/3.5
+  firm  firm first drawn 0.00/0.0  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.00/0.0
+  firm  straight   drawn 0.02/0.1  empty bag 0.00/0.0  shaken 0.00/0.0  squashed 0.02/0.1

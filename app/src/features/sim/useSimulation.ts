@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Pattern } from '@/core/graph';
 import { simConfig, type ParamSet } from '@/core/params';
-import { buildNetwork, mayStand, setDown, standsFree, wayUp, type BlockPin, type Network, type PinMode } from '@/core/sim';
+import { buildNetwork, closedParts, mayStand, setDown, standsFree, wayUp, type BlockPin, type Network, type PinMode, type StuffOptions } from '@/core/sim';
 import { createDriver } from './driver';
 import type { FromWorker, SimFrame, ToWorker } from './protocol';
 
@@ -75,6 +75,8 @@ export interface SimulationOptions {
   pins?: BlockPin[];
   /** Which pins a blocker uses when there are no explicit pins (core/sim PinMode). */
   pinMode?: PinMode;
+  /** Fill the closed piece (viewer option, see core/sim/stuff.ts). Nothing runs for a piece that does not close. */
+  stuff?: StuffOptions;
   /** false: build and run nothing (a large piece waiting for "Run anyway"). Default true. */
   enabled?: boolean;
 }
@@ -128,12 +130,14 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
   const latest = useRef({ upto, blocked });
   latest.current = { upto, blocked };
   const table = !!opts.table && !asFree;
-  const pinsKey = (opts.pins?.length ? JSON.stringify(opts.pins) : '') + (opts.pinMode && opts.pinMode !== 'auto' ? `|${opts.pinMode}` : '');
+  const pinsKey = (opts.pins?.length ? JSON.stringify(opts.pins) : '') + (opts.pinMode && opts.pinMode !== 'auto' ? `|${opts.pinMode}` : '')
+    + (opts.stuff ? `|stuffed ${opts.stuff.stretch} ${!!opts.stuff.sewn}` : '');
   const extra = useRef(opts);
   extra.current = opts;
 
   useEffect(() => {
     if (!network) return;
+    if (extra.current.stuff && !closedParts(network, extra.current.stuff.sewn).ok) { jobRef.current = -1; setFrame(null); return; }
     const job = ++jobSeq;
     jobRef.current = job;
     const cache = solvedFrames.get(graph) ?? new Map<string, SimFrame>();
@@ -167,7 +171,7 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
     };
     const init = (): ToWorker => ({
       type: 'init', job, graph, params, config: simConfig, uptoRound: latest.current.upto, blocked: latest.current.blocked,
-      table, pins: extra.current.pins?.length ? extra.current.pins : undefined, pinMode: extra.current.pinMode, start: 'form',
+      table, pins: extra.current.pins?.length ? extra.current.pins : undefined, pinMode: extra.current.pinMode, start: 'form', stuff: extra.current.stuff,
     });
     let client: Client | null = null;
     const fallback = () => {
