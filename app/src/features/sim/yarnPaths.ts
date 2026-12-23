@@ -116,9 +116,13 @@ export class StitchPen {
   }
 
   private lead(i: number) {
-    const m = this.f.model;
+    const { pos, ok, model: m } = this.f;
     const a = m.prev[i];
-    if (a >= 0 && this.f.ok[a] && this.f.gapPrev[i] < 4 * Math.max(m.width[i], m.width[a])) this.tail(a);
+    if (a < 0 || !ok[a]) return;
+    // the real distance (gapPrev is one stitch where a course ends): yarn cut there and joined again
+    // at the other edge ("do not turn") is not drawn across the piece
+    const d = Math.hypot(pos[3 * i] - pos[3 * a], pos[3 * i + 1] - pos[3 * a + 1], pos[3 * i + 2] - pos[3 * a + 2]);
+    if (d < 4 * Math.max(m.width[i], m.width[a], m.height[i])) this.tail(a);
   }
 
   /** The base of leg q of stitch i (what it is worked into), and the axes of its body. false: not placed. */

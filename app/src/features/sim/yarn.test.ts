@@ -101,6 +101,20 @@ describe('yarn paths', () => {
     }
   });
 
+  it('yarn cut at the end of a row and joined at the other edge is not drawn across the piece', () => {
+    const rows = (turn: string) => `Foundation: ch 25.\nRow 1: sc in 2nd ch from hook, sc in next 23 ch. (24)\n${[2, 3, 4].map((k) => `Row ${k}: ${turn}, sc in next 24 sts. (24)`).join('\n')}`;
+    for (const turn of ['do not turn', 'ch 1, turn']) for (const full of [true, false]) {
+      const { net, pos } = solved(make(rows(turn))), { out, f } = drawAll(net, pos, full);
+      const w = Math.max(...f.model.width), t = finishStrands(out);
+      let long = 0;
+      for (let q = 0; q + 1 < out.count; q++) {
+        if (t.node[q] < 0) continue; // a strand ends here
+        long = Math.max(long, Math.hypot(...[0, 1, 2].map((k) => out.pts[4 * (q + 1) + k] - out.pts[4 * q + k])));
+      }
+      expect(long, `${turn}, ${full ? 'close' : 'far'}`).toBeLessThan(2.5 * w);
+    }
+  });
+
   it('draws what is placed and nothing else while the piece is still growing', () => {
     const { net, pos } = solved(load('simple_doily'));
     const part = pos.slice(), cut = Math.floor(net.nNodes / 2);

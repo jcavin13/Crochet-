@@ -298,7 +298,7 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - Requested 2026-12-22, built 2026-12-23: overlay mosaic as a flat pixel technique (`docs/pixel/principles.md` 4.1C). Left out:
   - Mosaic in the round, inset mosaic, more than two colours, and a border that encloses the yarn ends (needs two layers worked into the same row ends).
   - Possible notation addition, for the owner to decide: "Repeat rows 5 to 16". Mosaic designs often repeat upwards, and today every row is written out.
-  - **PX-mosaic-3d-strands**: in 3D the yarn cut at the end of each row is drawn as a long strand across the piece to the start of the next row (`do not turn`). Only the drawing: the simulation treats it as slack.
+  - PX-mosaic-3d-strands, fixed 2026-12-23: in 3D the yarn cut at the end of each row was drawn as a long strand across the piece to the start of the next row. The link between two stitches is now left out when they are really more than four stitches apart. Besides the mosaics only one crosswise border (Beeton clover) loses strands, five of them.
   - **PX-mosaic-3d-free**: a 42 x 41 piece can fold up in "Free" and read "tends to ruffle" (Nested Boxes, edge wave 32 %), while others of that size lie flat (Tide Lines) and all of them block flat. Blocked and Free also stand about a quarter taller than the size estimate, which counts sc rows. Wants a swatch.
 
 ### Catalogue rebuild 2026-12-11
