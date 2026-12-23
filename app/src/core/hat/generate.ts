@@ -55,12 +55,12 @@ const pick = <T,>(r: Rand, xs: readonly T[]): T => xs[Math.min(xs.length - 1, Ma
 function shape(r: Rand, style: Style): Pick<HatDesign, 'stitch' | 'crown' | 'brim' | 'fit' | 'rib' | 'brimDepth'> {
   const stitch = weighted<HatStitch>(r, style === 'bucket' || style === 'sun' ? [['sc', 5], ['hdc', 1]] : style === 'slouchy' ? [['dc', 3], ['hdc', 3]] : style === 'winter' ? [['hdc', 4], ['sc', 1]] : [['hdc', 4], ['sc', 2], ['dc', 2]]);
   const crown = weighted<CrownKind>(r, style === 'bucket' || style === 'sun' ? [['round', 1]] : [['round', 3], ['star', 2], ['spiral', 2]]);
-  const brim: BrimKind = style === 'cap' ? 'folded' : style === 'slouchy' || style === 'winter' ? 'rib' : style === 'bucket' || style === 'sun' ? style
-    : style === 'baby' ? weighted<BrimKind>(r, [['rolled', 3], ['folded', 2], ['rib', 1]]) : weighted<BrimKind>(r, [['plain', 3], ['rib', 3], ...(stitch === 'dc' ? [] : [['rolled', 2.5] as const])]);
+  const brim: BrimKind = style === 'cap' ? 'folded' : style === 'slouchy' ? 'rib' : style === 'winter' ? weighted<BrimKind>(r, [['rib', 3], ['folded', 2]]) : style === 'bucket' || style === 'sun' ? style
+    : style === 'baby' ? weighted<BrimKind>(r, [['rolled', 3], ['folded', 2], ['rib', 1]]) : weighted<BrimKind>(r, [['plain', 3.5], ['rib', 1.5], ...(stitch === 'dc' ? [] : [['rolled', 2.5] as const])]);
   const rib = weighted<1 | 2>(r, [[1, 3], [2, 2]]);
   return {
     stitch, crown, brim, fit: style === 'slouchy' ? 'slouchy' : weighted(r, [['regular', 4], ['snug', 1]]),
-    ...(brim === 'rib' || brim === 'folded' ? { rib } : {}), ...(style === 'winter' ? { brimDepth: 0.6 } : {}),
+    ...(brim === 'rib' || brim === 'folded' ? { rib } : {}), ...(style === 'winter' ? { brimDepth: brim === 'rib' ? 0.6 : 0.8 } : {}),
   };
 }
 
