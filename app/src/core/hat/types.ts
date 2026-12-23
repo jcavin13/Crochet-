@@ -73,6 +73,8 @@ export interface HatRound {
   before?: string[];
   /** Crown and brim: stitches added over the round before. */
   added?: number;
+  /** Crown with lines of increases: where they stand, in turns round the hat (0 to 1). */
+  lines?: number[];
   /** Crown: worked at the rate of a flat circle. */
   flat?: boolean;
 }

@@ -5,9 +5,13 @@
  *   HEAD_SIZES / easeFor   head sizes (docs/hats/principles.md) and ease
  *   onHeads(cm, brim)      how a hat of that circumference sits on each named head
  *   HAT_STYLES             starting points, one design each
+ *   randomHat(seed, keep)  "Surprise me"
+ *   hatYarns()             yarns offered for hats
  */
 export * from './types';
 export * from './sizes';
 export { crownCounts, crownRounds, steadyRate } from './crown';
 export { planHat, hatText, WARN_PCT, REFUSE_PCT, TIDY_PCT, SLOUCH, TEXTURE_ROWS } from './plan';
 export { HAT_STYLES, hatStyle, type HatStyle, type StyleId } from './styles';
+export { hatYarn, hatYarns } from './yarns';
+export { colorGap, hatFaults, HAT_GENERATOR_VERSION, HAT_PALETTES, onlyUsed, randomHat, type HatKeep } from './generate';

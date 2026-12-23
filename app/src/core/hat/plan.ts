@@ -6,11 +6,12 @@
  * (spec/stitch_params.json has no other number), and neither how much a rib draws in nor how much a hat
  * stretches on a head is measured in this project: the texts say so instead of giving a figure.
  */
-import { gaugeFromParams, hookLabel, nearestCount, paramsFromGauge, spreadEvenly, type AmiStitch } from '../amigurumi';
+import { gaugeFromParams, hookLabel, nearestCount, paramsFromGauge, specialAngles, spreadEvenly, type AmiStitch } from '../amigurumi';
 import { paramSetById, stitchParam } from '../params';
 import { crownCounts, crownRounds, fiddly, growUnits, steadyRate } from './crown';
 import { easeFor, headSize, isSetOn, lengthForHead } from './sizes';
 import { motifText, ringText, unitsText, LIFT, type RoundStyle, type Run } from './text';
+import { hatYarn } from './yarns';
 import { HatError, type BrimKind, type HatDesign, type HatPart, type HatPlan, type HatRound, type TextureBand, type TextureKind } from './types';
 
 /** A count this far from the size asked for is said; one further off than REFUSE is not made. */
@@ -143,7 +144,7 @@ export function planHat(d: HatDesign): HatPlan {
 
 /** The hat with these texture bands, and by how many plain rounds it is too long to have them. */
 function attempt(d: HatDesign, textures: readonly TextureBand[]): { plan: HatPlan; short: number } {
-  const base = paramSetById(d.yarnId);
+  const base = hatYarn(d.yarnId);
   if (!base) throw new HatError('Choose a yarn first.');
   if (d.gauge && !(d.gauge.stitches > 0 && d.gauge.rows > 0)) throw new HatError('Enter stitches and rounds in 10 cm, both above zero.');
   const params = d.gauge ? paramsFromGauge(d.gauge, d.stitch, base, d.hookMm) : base;
@@ -183,7 +184,7 @@ function attempt(d: HatDesign, textures: readonly TextureBand[]): { plan: HatPla
 
   /* crown */
   for (const [k, c] of crownRounds(flatRate, sides, d.crown, taper).entries()) {
-    push('crown', c.count, d.stitch, k ? unitsText(c.units, style(d.stitch)) : ringText(c.count, style(d.stitch)), { added: c.count - (k ? rounds[k - 1].count : 0), flat: c.flat });
+    push('crown', c.count, d.stitch, k ? unitsText(c.units, style(d.stitch)) : ringText(c.count, style(d.stitch)), { added: c.count - (k ? rounds[k - 1].count : 0), flat: c.flat, ...(d.crown !== 'round' && k ? { lines: specialAngles(c.units, c.count) } : {}) });
   }
   const crownDiameterCm = (2 * rounds.length * h(d.stitch)) / 10;
 
