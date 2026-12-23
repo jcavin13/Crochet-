@@ -44,6 +44,9 @@ describe('the hat page', () => {
   it('the person\'s own gauge replaces the estimate, in words and in the pattern', () => {
     const t = text(render({ ...S0, gauges: { [gaugeKey(S0.design)]: { stitches: 13, rows: 10 } } }));
     expect(t).toContain('Your gauge is used.'); expect(t).not.toContain('Estimated. Make a swatch.'); expect(t).toContain('(your own)');
+    // a pattern has no header for a gauge, so the rest of the app cannot know it
+    expect(t).toContain('not with your gauge'); expect(text(render(S0))).not.toContain('Opened elsewhere in the app');
+    expect(text(render(edit(S0, { yarnId: 'bulky-5_6.5mm' })))).toContain('not with those of this yarn');
   });
   it('a hat that cannot be made: the reason, a way out, and a hat still on the page', () => {
     const s = edit(S0, { size: 'preemie', stitch: 'dc', brim: 'rib', rib: 2 });

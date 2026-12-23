@@ -4,6 +4,7 @@ import { WrittenText } from '@/app/WrittenText';
 import { TermsNote } from '@/app/TermsNote';
 import type { useCompiled } from '@/app';
 import { onHeads, type HatPlan } from '@/core/hat';
+import { paramSetById } from '@/core/params';
 import { ChartView } from '@/features/chart/ChartView';
 import { copyText } from '@/features/designer/DoilyDesigner';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
@@ -79,6 +80,7 @@ export function Results({ plan, units, tab, onTab, compiled, title, onTitle, ope
           <Button variant="primary" icon="counter" onClick={() => open('counter')}>Crochet it with the counter</Button>
           <Button icon="edit" onClick={() => open('editor')}>Open in the editor</Button>
         </div>
+        {!paramSetById(plan.params.id) && <p className="ht-note">Opened elsewhere in the app, this pattern is drawn and measured with the usual worsted sizes, not with {plan.measured ? 'your gauge' : 'those of this yarn'}. The stitches stay the same; the sizes and yarn shown here are the right ones.</p>}
       </>)}
       {panel('chart', tab === 'chart' && (pattern ? <>
         <div className="ht-chart"><ChartView pattern={pattern} params={plan.params} /></div>

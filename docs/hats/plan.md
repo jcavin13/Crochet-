@@ -26,10 +26,9 @@ round-lace and pixel designers), earflaps, a pompom, a link that carries a desig
 ## 2. 3D
 
 **Use the view that exists.** The 3D tab's "Stuffed" view, with "Show it sewn onto something flat", already shows a
-hat as one expects it: crown up, standing on its edge, filled out. All seven designs work in it. The page shows this
+hat as one expects it: crown up, standing on its edge, filled out. It works for six of the seven styles. The page shows this
 view in its 3D tab, through a thin wrapper (`FilledOut.tsx`), with "Not measured: how much your fabric stretches."
-It refuses a sun hat in hdc or dc (a wide flat ring, a limit made for mushroom shapes); in sc it works in every size.
-The wrapper finds that out first and says so in words about hats.
+It refuses every sun hat, and a few bucket hats in dc (a wide flat ring, a limit made for mushroom shapes). The wrapper finds that out first and says so in words about hats.
 
 **Wanted in `SimView` and `Filling.tsx`**, so that the wrapper can go:
 

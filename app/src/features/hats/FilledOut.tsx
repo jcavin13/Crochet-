@@ -6,16 +6,16 @@
 import { useMemo } from 'react';
 import type { Pattern } from '@/core/graph';
 import type { ParamSet } from '@/core/params';
-import { buildNetwork, closedParts, type OpenReason } from '@/core/sim';
+import { buildNetwork, closedParts } from '@/core/sim';
 import { SimView } from '@/features/sim/SimView';
 import type { StuffChoice } from '@/features/sim/stuffed';
 
 const FILLED: StuffChoice = { firm: 'light', sewn: true };
 const stay = () => {};
 
-export function cannotFill(reason: OpenReason): string {
+export function cannotFill(reason: string): string {
   return reason === 'ring'
-    ? 'This brim is wide and flat. The filled-out view would puff it up, so it is not shown. A narrower brim or a shorter stitch works. The drawing shows the hat as it is made.'
+    ? 'This brim is wide and flat. The filled-out view would puff it up, so it is not shown. The drawing shows the hat as it is made.'
     : 'This hat cannot be shown filled out. The drawing shows it as it is made.';
 }
 
