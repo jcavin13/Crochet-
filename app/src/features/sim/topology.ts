@@ -1,6 +1,6 @@
 // Render topology of a spring network: what to draw between which particles, and colours.
 // Pure (no three.js) so the SVG fallback and the WebGL scene share it.
-import { roundLayers, type Network } from '@/core/sim';
+import { ringsUnder, roundLayers, type Network } from '@/core/sim';
 import type { RoundClass } from '@/core/flatness';
 import { yarnPrev } from '@/core/project';
 
@@ -60,6 +60,8 @@ export interface Topology {
   layer: Uint8Array;
   particleLayer: Uint8Array;
   nLayers: number;
+  /** the second layer is rings made mid-row that lie under the row worked across them (N52), not a tier of rounds */
+  ringLayer: boolean;
 }
 
 function segs(list: { a: number; b: number; r: number; round: number; spring: number; light: number; join?: number }[]): Segments {
@@ -150,9 +152,12 @@ export function buildTopology(net: Network): Topology {
   const layer = Uint8Array.from(g.rounds.map((_, r) => (lay ? Math.min(255, lay.layer[r]) : 0)));
   const particleLayer = new Uint8Array(P);
   for (let p = 0; p < P; p++) { const r = net.particleRound[p]; particleLayer[p] = r >= 0 && r < layer.length ? layer[r] : 0; }
+  // N52: a ring the next row passes over lies one layer behind it, with the centre its stitches are worked into
+  const under = lay && lay.count === 1 ? ringsUnder(net) : [];
+  for (const q of under) for (const i of q.nodes) { particleLayer[i] = 1; for (const a of net.anchors[i]) if (a >= n) particleLayer[a] = 1; }
   return {
     nNodes: n, nParticles: P, nRounds: g.rounds.length, border, stitches: segs(stitches), yarn: segs(yarn), nodeRadius, nodeRound, wbar, picots, wch,
-    piece, nPieces: proj ? proj.pieces.length : 1, joinNode, layer, particleLayer, nLayers: lay ? lay.count : 1,
+    piece, nPieces: proj ? proj.pieces.length : 1, joinNode, layer, particleLayer, nLayers: under.length ? 2 : lay ? lay.count : 1, ringLayer: under.length > 0,
   };
 }
 

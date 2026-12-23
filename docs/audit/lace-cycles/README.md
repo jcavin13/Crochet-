@@ -262,3 +262,17 @@ picture (6.4 -> 16.9): its third row is a third narrower than the row under it, 
 
 Left: `new/edging-121901-repeats` works its shells straight over rings taller than the shell row, so they cross in any flat picture;
 `projects/project_hex_halves` is an sc seam, a ridge the flat view cannot stand up (N49, tried and not adopted).
+
+## Cycle 3, seams
+
+`results/{3,1,2,control}-seams.jsonl` against `*-rolls-frames` (SPEC_NOTES N52 to N54; `img/seams-yarn.jpg`, left before, right after; the frame's right-hand view is turned to match). No verdict changed,
+in the samples or in the 120 files of data/ with a border, frame, seam or join.
+
+- **Rings under a row (N52).** Drawn one layer below the shells worked past them; a ring's own links against those rows are no longer counted
+  as crossings. Per 100: `edging-121901` 36.5 -> 14.3, `-472934` 43.5 -> 16.8, `-848781` 36.4 -> 4.0, `-731649` 28.4 -> 9.7, `-687318` 15.8 -> 2.6,
+  `-840745` 4.6 -> 0. No stitch moves. What is left is counted on purpose: the rings ride up over the row they stand on.
+- **Standing sc seam (N53).** `project_hex_halves` 9.1 -> 5.4, `project_granny_2x2_sc_seam` 11.2 -> 3.4, both flat as before; the rest is the two touching edges.
+- **Frames sewn at the open corner (N54).** All 16 mitred frames and `crosswise-frame-2` (3.2 -> 0.5); generator 1's crosswise frames turn 292 degrees and stay open.
+  Worse: `edging-950298-frame` 13.6 -> 16.2, `edging-510098-frame` 5.6 -> 6.1, `crosswise-frame-2` needs 3.5 % for 3.0.
+
+Open: "On a table" shows the strip as it is, unsewn, and the two ends of `edging-510098-frame` come to lie in each other there (before this change too).

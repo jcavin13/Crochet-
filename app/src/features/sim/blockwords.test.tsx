@@ -25,6 +25,13 @@ const base = {
 const kind = { rows: false, border: false, closed: false, lace: true };
 const card = (f: FlatBlockSummary) => plain(renderToStaticMarkup(<><BlockVerdict flat={f} /><BlockExplain flat={f} kind={kind} /></>));
 
+describe('N54: a strip drawn sewn into a frame', () => {
+  it('says that the ends are drawn sewn and that the pattern has no such seam; nothing for another piece', () => {
+    expect(card({ ...base, sewnEnds: true })).toContain('Shown with the ends sewn together. The seam is not part of the pattern’s stitches.');
+    expect(card(base)).not.toContain('sewn');
+  });
+});
+
 describe('B4: "can’t judge" is not followed by a verdict', () => {
   const cases: [string, Partial<FlatBlockSummary>][] = [
     ['floor', { naturalBound: 'min', message: `Blocks flat with firm pinning: Rnd 7 stretches 13 %. ${NOT}`, verdict: 'firm pinning' }],

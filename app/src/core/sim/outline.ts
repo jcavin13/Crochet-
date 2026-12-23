@@ -114,6 +114,11 @@ export interface Outline {
   rise?: Float64Array;
   /** … and its last row's nodes on a mitre: the frame's corners. */
   mitre?: number[];
+  /**
+   * N54: a strip that closes into a frame, its two ends side by side at the last corner: the pairs of nodes that meet there and
+   * how far apart they are when the ends touch. The seam is not in the pattern: the blocked view draws it and says so.
+   */
+  sewn?: { a: number; b: number; gap: number }[];
 }
 
 /** a ring's cover packs to this part of its stitch widths and no further (`flatness.pack_min`, R3) */
@@ -1921,6 +1926,7 @@ function evenMitre(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
     cw.set(sp.round, L);
   }
   const ends = K === 3;
+  const pairs = ends ? stripEnds(g, out, last) : [];
   out.rise = new Float64Array(n).fill(NaN);
   for (let i = 0; i < n; i++) {
     if (!out.has[i] || g.nodes[i].round > last) continue;
@@ -1961,6 +1967,42 @@ function evenMitre(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
     out.qx[i] = C[j][0] + a0 * n0[0] + a1 * n1[0] + u * tj[0];
     out.qy[i] = C[j][1] + a0 * n0[1] + a1 * n1[1] + u * tj[1];
   }
+  // N54: the two ends come to one corner when the first run is as long as the side across from it, and so is the last: the
+  // rectangle closes, to within the width of the two stitches that would meet there. Every row's ends then face each other
+  // across that corner's mitre, half a row's height clear of it
+  const near = pairs.length ? out.c[pairs[0][0]] + out.c[pairs[0][1]] : 0;
+  const off = Math.max(Math.abs(ap[0] - lo0 - (ap[2] - ap[1])), Math.abs(hi0 - ap[2] - (ap[1] - ap[0])));
+  if (pairs.length && off <= near) out.sewn = pairs.map(([a, b]) => ({ a, b, gap: 0.5 * (out.c[a] + out.c[b]) }));
+}
+
+/**
+ * The two ends of a strip worked along its foundation, row by row (N54): the foundation's two end chains that hold a stitch,
+ * then the first and the last stitch of each row, of those worked into the row below. None when a row has no two
+ * ends, or when anything is worked after the last row or into a row's end: the end is then an edge of its own.
+ */
+function stripEnds(g: Graph, out: Outline, last: number): [number, number][] {
+  if (last !== g.rounds.length - 1) return [];
+  const end = new Map<number, [number, number]>(), foot = heldChains(g, out), add = (r: number, i: number) => {
+    const e = end.get(r);
+    if (!e) end.set(r, [i, i]); else { if (out.qx[i] < out.qx[e[0]]) e[0] = i; if (out.qx[i] > out.qx[e[1]]) e[1] = i; }
+  };
+  for (const c of foot) add(-1, c);
+  const under = (nd: Graph['nodes'][number], a: Graph['nodes'][number]['into'][number]) =>
+    ('node' in a ? g.nodes[a.node].round < nd.round || foot.includes(a.node) : g.spaces[a.space].round < nd.round);
+  for (const nd of g.nodes) {
+    if (nd.into.some((a) => 'node' in a && a.part === 'side')) return [];
+    if (counts(g, nd.id) && out.has[nd.id] && nd.into.every((a) => under(nd, a))) add(nd.round, nd.id);
+  }
+  const rows = [...end.keys()].sort((p, q) => p - q).map((r) => end.get(r)!);
+  const all = g.nodes.every((nd) => !counts(g, nd.id) || !out.has[nd.id] || end.has(nd.round));
+  return foot.length && all && rows.every(([a, b]) => a !== b) ? rows : [];
+}
+
+/** The foundation's chains that hold a stitch (N54), in the order the stitches are made. */
+function heldChains(g: Graph, out: Outline): number[] {
+  const span = new Set(out.span), held = new Set<number>();
+  for (const nd of g.nodes) for (const a of nd.into) if ('node' in a && !a.part && span.has(a.node) && out.has[a.node]) held.add(a.node);
+  return [...held];
 }
 
 /** A short-row wedge: rows a..p−1 leave `held` (stitches of row a − 1), row p picks them up again. */
@@ -2017,20 +2059,21 @@ export const FRAME_EASE = 0.3;
  * the wedges ease open or shut, each by the smallest share of its angle (least squares, Newton on the three
  * conditions), so that the last row's tops meet the foundation chain, half a chain's width off it. A strip
  * that turns less or more than once round (FRAME_TURN; generator 1's corners add up to 292°), or would
- * need more than FRAME_EASE of a wedge, is no closed frame and stays open.
+ * need more than FRAME_EASE of a wedge, is no closed frame and stays open. Returns the stitches of the last row that meet the
+ * foundation (none: open).
  */
 function closeFrame(plan: { w: Wedge; Y0: number; dY: number; xp: number; sgn: number; theta: number }[], g: Graph, out: Outline,
-  er: Int32Array, h: ArrayLike<number>, rowIds: (r: number) => number[]): void {
+  er: Int32Array, h: ArrayLike<number>, rowIds: (r: number) => number[]): number[] {
   const K = plan.length;
-  if (K < 3 || plan.some((q) => q.sgn !== plan[0].sgn)) return;
+  if (K < 3 || plan.some((q) => q.sgn !== plan[0].sgn)) return [];
   // the last row across the band, its middle on the straight layout; the foundation it is sewn to
   let last = -1;
   for (let i = 0; i < er.length; i++) if (out.has[i] && er[i] === g.nodes[i].round) last = Math.max(last, er[i]);
-  if (last < plan[K - 1].w.p) return;
+  if (last < plan[K - 1].w.p) return [];
   const band = rowIds(last).filter((i) => counts(g, i) && out.has[i] && g.nodes[i].into.some((a) => 'node' in a && !a.part));
-  if (!band.length) return;
+  if (!band.length) return [];
   const xm = npMean(band.map((i) => out.qx[i])), ym = npMean(band.map((i) => out.qy[i])), total = plan[0].sgn * 2 * Math.PI;
-  if (Math.abs(plan.reduce((v, q) => v + q.theta, 0) - 2 * Math.PI) > FRAME_TURN) return;
+  if (Math.abs(plan.reduce((v, q) => v + q.theta, 0) - 2 * Math.PI) > FRAME_TURN) return [];
   const base = rowIds(0).filter((i) => out.has[i] && g.nodes[i].type === 'ch');
   const seam = base.length ? 0.5 * npMean(base.map((i) => out.c[i])) : 0.5 * h[band[0]];
   const e = new Array<number>(K).fill(0);
@@ -2051,12 +2094,13 @@ function closeFrame(plan: { w: Wedge; Y0: number; dY: number; xp: number; sgn: n
     const A = [0, 1, 2].map((a) => [0, 1, 2].map((b) => J.reduce((v, j) => v + j[a] * j[b], 0)));
     const det = (m: number[][]) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
     const D = det(A);
-    if (!(Math.abs(D) > 1e-9)) return;
+    if (!(Math.abs(D) > 1e-9)) return [];
     const l = [0, 1, 2].map((q) => det(A.map((row, a) => row.map((v, b) => (b === q ? r[a] : v)))) / D);
     for (let k = 0; k < K; k++) e[k] += J[k][0] * l[0] + J[k][1] * l[1] + J[k][2] * l[2];
   }
-  if (e.some((x) => !(Math.abs(x) <= FRAME_EASE))) return;
+  if (e.some((x) => !(Math.abs(x) <= FRAME_EASE))) return [];
   plan.forEach((q, k) => { q.theta *= 1 + e[k]; });
+  return band;
 }
 
 /**
@@ -2128,7 +2172,7 @@ function turnWedges(g: Graph, out: Outline, wedges: Wedge[], yStart: Map<number,
     if (!(rho > 0) || !(Hb > 0)) return null;
     return { w, Y0, dY, xp, sgn, theta: Hb / rho };
   });
-  closeFrame(plan.filter((q) => q !== null), g, out, er, h, rowIds);
+  const band = closeFrame(plan.filter((q) => q !== null), g, out, er, h, rowIds);
   for (let k = plan.length - 1; k >= 0; k--) {
     const P = plan[k];
     if (!P) continue;
@@ -2143,4 +2187,14 @@ function turnWedges(g: Graph, out: Outline, wedges: Wedge[], yStart: Map<number,
       out.qy[i] = Y0 + sn * vx + c * vy;
     }
   }
+  // N54: the closed frame's last row meets the foundation, each stitch the nearest chain that holds one, when the two are
+  // equally long (to within a stitch at each end) and nothing is worked into the last row
+  if (!band.length || g.rounds.some((R) => R.kind === 'round')) return;
+  const base = heldChains(g, out), long = (v: number[]) => v.reduce((x, i) => x + out.c[i], 0);
+  const free = (i: number) => !g.nodes.some((nd) => nd.round > g.nodes[i].round && nd.into.some((a) => 'node' in a && a.node === i && !a.part));
+  if (!base.length || !band.every(free) || Math.abs(long(band) - long(base)) > out.c[band[0]] + out.c[band[band.length - 1]]) return;
+  out.sewn = band.map((a) => {
+    const d = (b: number) => hyp2(out.qx[a] - out.qx[b], out.qy[a] - out.qy[b]), b = base.reduce((p, q) => (d(q) < d(p) ? q : p));
+    return { a, b, gap: 0.5 * out.c[b] };
+  });
 }

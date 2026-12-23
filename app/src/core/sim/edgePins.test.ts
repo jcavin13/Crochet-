@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
 import { buildNetwork } from './network';
+import { ringsUnder } from './layers';
+import { blockFlat } from './blockflat';
 import { blockingConfig, boundaryNodes, referenceEmbedding, seenFromOutside, selectPins } from './embedding';
 
 const ROOT = new URL('../../../../', import.meta.url);
@@ -122,4 +124,37 @@ describe('edgings laid along and across (SPEC_NOTES N40-N42, N44)', () => {
     expect(mid.length).toBeGreaterThan(3);
     expect(Math.max(...mid.slice(1)) - Math.min(...mid.slice(1))).toBeLessThan(0.1 * w);
   });
+});
+
+describe('N52: rings that lie under the row worked across them', () => {
+  // [free rings the next row passes over, all rings]: a chain arch over a ring may go round it, a last row has nothing over it
+  it.each([['edging_ring_band', 6, 6], ['edging_ring_arches', 14, 14], ['edging_ring_trim', 0, 10], ['edging_clover_rings', 0, 5], ['edging_frame_rings', 0, 20]] as const)('%s: %i of %i', (f, under, all) => {
+    const pat = compilePattern(read(`spec/fixtures/extra/blocking/${f}.cro`)).pattern!, net = buildNetwork(pat, paramsFor(pat));
+    const found = ringsUnder(net);
+    expect([found.length, net.graph.spaces.filter((s) => s.kind === 'ring' && s.mid).length]).toEqual([under, all]);
+  });
+});
+
+describe('N54: a strip that closes into a frame is drawn with its ends sewn together', () => {
+  /** sc rows with three mitred corners: 9 sc before the first and between the corners, `end` after the last. */
+  const strip = (end: number) => `title: strip\nparams: worsted-4_5.0mm\nnotation: 2\nRow 1: ch ${31 + end}, sc in 2nd ch from hook, sc in each ch across. (${30 + end})\n`
+    + `Row 2: ch 1, ${'sc in next 9 sts, (sc, ch 1, sc) in next st, '.repeat(3)}sc in next ${end} sts.\n`
+    + `Row 3: ch 1, sc in next ${end + 1} sts, ${'(sc, ch 1, sc) in next ch-1 sp, sc in next 11 sts, '.repeat(2)}(sc, ch 1, sc) in next ch-1 sp, sc in next 10 sts.\n`;
+  const net = (text: string) => { const c = compilePattern(text); if (!c.pattern) throw new Error(c.diagnostics.map((d) => d.message).join('; ')); return buildNetwork(c.pattern, paramsFor(c.pattern)); };
+  it('only when the two ends come to the fourth corner', () => {
+    expect(net(strip(9)).outline!.rise, 'laid round a rectangle').toBeDefined();
+    expect(net(strip(9)).outline!.sewn).toHaveLength(4);        // the foundation and three rows
+    // an end too short or too long for the corner, or a strip that does not turn: open
+    for (const end of [3, 18]) { const o = net(strip(end)).outline!; expect(o.rise).toBeDefined(); expect(o.sewn).toBeUndefined(); }
+    expect(net(read('data/presets/edging/scallop.cro')).outline!.sewn).toBeUndefined();
+    expect(net(read('spec/fixtures/extra/blocking/edging_crosswise_frame.cro')).outline!.sewn, 'turns 292 degrees').toBeUndefined();
+  });
+  it.each(['edging_frame_scallop', 'edging_crosswise_frame_closed'])('%s: the ends touch, the pattern and its network say nothing of it, the result does', (f) => {
+    const n = net(read(`spec/fixtures/extra/blocking/${f}.cro`)), sewn = n.outline!.sewn!, b = blockFlat(n), X = b.positions;
+    expect(b.sewnEnds).toBe(true);
+    for (const { a, b: c, gap } of sewn) expect(Math.hypot(X[3 * a] - X[3 * c], X[3 * a + 1] - X[3 * c + 1])).toBeLessThan(1.2 * gap);
+    const tied = new Set<string>(); for (let q = 0; q < n.m; q++) tied.add([n.I[q], n.J[q]].sort((x, y) => x - y).join());
+    for (const { a, b: c } of sewn) expect(tied.has([a, c].sort((x, y) => x - y).join())).toBe(false);
+    expect(blockFlat(net(read('data/presets/edging/scallop.cro'))).sewnEnds).toBe(false);
+  }, 60_000);
 });

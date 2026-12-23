@@ -290,9 +290,13 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   their placed anchors + their mean wale rest length), not at ρ_r; every later round of the same tier
   at ρ_r − (ρ_b − R0_b) (b the tier's behind round: the whole tier moved in with it); its turning-chain
   columns rise from the mean anchor radius. E3a/E3b then hang its loops and fans as usual. Tiers are
-  drawn **overlapping in the plane** (no z offset: the blocked solve is planar and the viewer draws
-  them in one plane): a later tier's petals lie behind an earlier tier's, and segments of different
+  drawn **overlapping in the plane** (no z offset: the blocked solve is planar; the viewer draws each
+  tier behind half a mean stitch width further back): a later tier's petals lie behind an earlier tier's, and segments of different
   tiers may cross. A piece with no behind round is one tier, drawn exactly as before.
+  *Rings under a row* (2026-12-23, SPEC_NOTES N52; `ringsUnder`, `crolab.embedding.rings_under`). A covered ring made mid-row, into which
+  nothing is ever worked, lies in a layer behind the next row when that row goes from a stitch on one side of the ring to a stitch on the
+  other with no chain between and their mean height is less than the ring's reach, D = (R + 2)/π cover-stitch widths (the ring contact N9's).
+  The plane solve needs nothing for it (there is no contact between rounds); the viewer draws such rings one layer back, blocked and on a table.
 * **E4** spines (N5) and pointed loops (N6) by their own layouts from their base, u = radial; a spine
   is drawn with the round of its first stem chain (a petal opening a spiral round has its base, the
   stitch before its chain, in the round before — before 2026-12-04 it was drawn with that round and
@@ -479,6 +483,22 @@ fabric course of *loop rounds* — every counting stitch (travel stitches aside)
 chain loop (N20: ≥ `FAN_ON_LOOP` worked into the space, more than its chains): their scallops crowd
 one another side by side when pinned, a contact the course springs read as compression (rosette-6's
 Rnd 4 read 12 % "too full" with the contact energy below).
+
+*A crocheted seam is a ridge* (2026-12-23, SPEC_NOTES N53; `standingSeams`, `crolab.blocking.standing_seams`). A seam stitch worked
+through two edges that touch (the base tie of N14), of a type taller than a slip stitch, has no room between them in the plane. It is
+solved standing: its place in the plane is the mean of its two anchors, its pull along the seam shared equally by them, its two wale springs
+left out; it is drawn above the plane at z = √(h² − d²) (d its distance in the plane from an anchor), so its legs have their own height h.
+Everything else stays at z = 0. A slip-stitch or sewn seam lies on the join and a pinned seam stitch at its pin, both as before.
+
+*A frame's open corner* (2026-12-23, SPEC_NOTES N54; `Outline.sewn`). A strip that the layout turns into a closed frame is solved with its two
+ends sewn together, although no stitch of the pattern says so: (a) an even-mitred frame of three corners (section 7, round 11 (a)) whose
+first run is as long as the side across from it, and its last run likewise, each to within the widths of the two end stitches: the
+foundation's two end chains that hold a stitch, and each row's first and last stitch worked into the row below, pair up; their gap is half the
+sum of their widths; (b) a crosswise frame laid closed (`closeFrame`) whose last row's band is as long as the foundation, likewise: each band stitch and
+the nearest foundation chain that holds a stitch, gap half that chain's width. Nothing may be worked after or into the ends (a heading along
+the side may). Each pair gets a spring of rest length gap and stiffness k_wale × that of sc; if both of a pair are pinned, their targets move to
+gap apart about their middle. Only in the blocked solve of the whole piece: the network, graph, chart and text have no seam, the free and table views show the
+strip open, and the result (`sewnEnds`) and the card say "Shown with the ends sewn together". Any other strip stays open.
 
 *Chain bars* (2026-12-08, audit §1.1 Problem 1). A round whose stitches are all separated by chains
 (`dc, ch 1`; `sc, ch 3, sc in next sp`) has no fabric course spring, and was judged 0 % whatever its

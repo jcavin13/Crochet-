@@ -739,7 +739,29 @@ row, 65 stitches over 97, is N43's subject and stands on a row that is now as wi
 
 **N49 — tried, not adopted: an sc seam laid over to one side.** (2026-12-22.) A seam of sc is 6 mm tall and holds two edges that touch: it is a ridge, and in the plane its
 stitches fall to either side of the join and drag the edges into a zigzag (`project_hex_halves`, `project_granny_2x2_sc_seam`, 9.1 and
-11.2 crossings per 100). Starting it on one side gave 6.3 and 9.8. The flat view cannot stand a ridge up.
+11.2 crossings per 100). Starting it on one side gave 6.3 and 9.8. N53 stands it up instead.
+
+**N52 — a free ring lies under the row worked past it.** (2026-12-23, `ringsUnder` / `rings_under`; section 7.1 E2L.) `sc in next st, [ring], sc in next
+st`, then a shell worked in the stitch between two rings: the ring (six chains, 10 sc) is as tall as the shell and hangs by its foot, so
+the shell can only pass in front of it or behind it. The picture had both in one plane, as a tangle. Which of the two is in front is the maker's
+choice; the row is drawn there. A chain arch over a ring is no proof (it may go round it), nor is a ring anything is worked into. In the
+library and the samples: `edging-121901`, `-840745`, `-848781`, `-472934`, `-687318`, `-731649` and the preset `ring-band`, always all of a piece's
+rings or none. Positions, pins and verdicts do not change. The audit's crossing count leaves out only a ring's own links against the rows over it; a
+ring that crosses itself, its neighbour or the row it stands on is still counted (`edging-121901` 27.4 -> 6.8 per 100; with N43 and N45, 36.5 -> 14.3).
+
+**N53 — an sc seam stands over its join.** (2026-12-23, `standingSeams` / `standing_seams`; section 7.3.) P10 starts a seam stitch as a ridge in the free
+state; the blocked solve had only the plane, where a 6 mm stitch between two touching edges can only fall to one side. Its legs
+out of the plane neither push nor pull in it, so they are left out, and the stitch follows the two edge stitches it holds, sharing its
+seam yarn's pull between them. No constant is added. `project_hex_halves` 9.1 -> 5.4 crossings per 100, `project_granny_2x2_sc_seam` 11.2 -> 3.4, no
+verdict changed; what is left is the two edges themselves, which touch and swap sides by less than the base tie (1.3 mm). A slip stitch has no
+post: tried as a ridge too, its yarn pulled the loops of `vintage-white-tidy-four-squares` apart (58 %), so its seam stays on the join.
+
+**N54 — a frame's open corner is drawn sewn.** (2026-12-23, `Outline.sewn`; section 7.3.) A frame worked in rows is a strip; N32 and round 11 lay it closed, but
+nothing held its ends, and the solve opened them by 2 to 4 stitches (mitred) or about a row (crosswise). When the graph and the
+layout say that the ends come to one corner, they are now tied there and the view says that this seam is not the pattern's. It is found from the run lengths, never from a
+title or a note: of the library and samples all 16 mitred frames (8 presets, 8 generated) and `crosswise-frame-2`;
+generator 1's crosswise frames (292 degrees) stay open. First tried as a thread that only pulls: the two ends slid over each other. A tie to Row 1's tops, for its
+foundation, pulled the crosswise frame's end over its first row. No verdict changes; the stretch needed changes by at most 1.2 points.
 
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
