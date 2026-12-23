@@ -374,5 +374,8 @@ Cycle 1: 130 varied pieces and a control set of 35.
 - **C3-edging-472934**: crossings 13 to 43 per 100 with N43 / N45 (its layout already had 280 crossings before and after); still reads flat.
 - **C3-rounds-climb**: N43 / N45 are left out for pieces worked in rounds, bordered pieces and projects, because the round layout makes no room for the longer step yet (28 pieces got wavier).
 - **C3-3dc-over-6**: a strip of `sc, 3 dc` over 6 stitches reads "can't judge", 16 %; needs a swatch.
-- In work: shells crossing taller rings (edging-121901), raised sc seams, open sewn frame corners (N52-N54).
+- Fixed 2026-12-23: shells crossing taller rings, raised sc seams, open sewn frame corners (N52-N54, decision 127).
+- **C3-rings-own-row**: rings still ride up over the row they stand on (edging-121901 14, edging-472934 17 crossings per 100).
+- **C3-table-frame-ends**: "On a table" shows a frame strip unsewn, and the two ends of edging-510098-frame pass through each other there.
+- **C3-lab-notebooks**: `crolab.reports --check` reports notebooks 01 and 03 as out of date, on main as well.
 - **PX-round-hidden** (owner, 2026-12-23): round pixel pieces are hard to find, only under "Technique (converts your current picture)". Approved: a Flat / Round switch at the top of the page.
