@@ -3,7 +3,7 @@ import { lazy, Suspense, useState, type ReactNode, type RefObject } from 'react'
 import { WrittenText } from '@/app/WrittenText';
 import { TermsNote } from '@/app/TermsNote';
 import type { useCompiled } from '@/app';
-import { onHeads, type BrimKind, type HatPlan } from '@/core/hat';
+import { brimRound, onHeads, type BrimKind, type HatPlan } from '@/core/hat';
 import { paramSetById } from '@/core/params';
 import { ChartView } from '@/features/chart/ChartView';
 import { copyText } from '@/features/designer/DoilyDesigner';
@@ -12,9 +12,9 @@ import { Badge, Button, Icon, Tabs } from '@/ui';
 import { HatPicture } from './HatPicture';
 import { length, type Units } from './state';
 
-/** What the 3D view does not show of an edge. The filling pushes a brim down: measured on the styles, the edge of a
- * bucket hat comes out 2 to 8 % narrower than its stitch counts make it, and that of a sun hat 7 to 14 %. */
-const BRIM_3D = 'The filling draws the brim down and in. By its stitch counts it is wider and flatter, as in the drawing.';
+/** What the 3D view does not show of an edge, or takes for granted. Every round of a brim is kept round there: whether it
+ * ripples or droops is a matter of weight and stiffness (docs/audit/2026-12-23-hat-brims/). */
+const BRIM_3D = 'The brim is drawn even all round, as wide as its stitches make it. How far yours droops or ripples depends on the weight and firmness of your yarn, which are not measured.';
 const EDGE_3D: Partial<Record<BrimKind, string>> = {
   folded: 'The rib is shown at its full depth, not folded up.', rolled: 'The edge is shown before it is rolled up.',
   bucket: BRIM_3D, sun: BRIM_3D,
@@ -95,7 +95,7 @@ export function Results({ plan, units, tab, onTab, compiled, title, onTitle, ope
       </> : wait))}
       {panel('3d', show3d && (pattern
         ? <Suspense fallback={<p className="ht-wait small muted" role="status">Loading the 3D view…</p>}>
-            <FilledOut key={plan.text} pattern={pattern} params={plan.params} note={EDGE_3D[d.brim]} />
+            <FilledOut key={plan.text} pattern={pattern} params={plan.params} brim={brimRound(plan)} note={EDGE_3D[d.brim]} />
           </Suspense>
         : wait))}
       {panel('yarn', tab === 'yarn' && (pattern

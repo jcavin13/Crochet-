@@ -1,0 +1,34 @@
+bucket sc preemie                  band 9.0 of 8.7; edge 12.5 of 12.4 cm (0.7 %); drop 23.9 mm (drawing 15.5, even cone 24.6); waves 0.0; 482 ms, 2113 steps
+bucket sc toddler                  band 15.6 of 14.9; edge 21.2 of 21.1 cm (0.6 %); drop 38.4 mm (drawing 23.8, even cone 38.4); waves 0.0; 1696 ms, 3397 steps
+bucket sc adult-m                  band 18.2 of 17.4; edge 24.7 of 24.8 cm (-0.3 %); drop 42.7 mm (drawing 24.9, even cone 41.3); waves 0.0; 1820 ms, 3518 steps
+bucket sc adult-xl                 band 20.8 of 19.9; edge 28.4 of 28.5 cm (-0.2 %); drop 44.9 mm (drawing 26.0, even cone 43.9); waves 0.0; 2253 ms, 3685 steps
+bucket hdc preemie                 band 9.6 of 9.1; edge 13.2 of 13.2 cm (-0.6 %); drop 14.5 mm (drawing 10.8, even cone 14.6); waves 0.0; 124 ms, 1147 steps
+bucket hdc toddler                 band 15.7 of 14.9; edge 21.4 of 21.5 cm (-0.6 %); drop 40.0 mm (drawing 23.7, even cone 38.4); waves 0.0; 657 ms, 2320 steps
+bucket hdc adult-m                 band 19.2 of 18.2; edge 26.4 of 26.5 cm (-0.5 %); drop 43.4 mm (drawing 25.4, even cone 42.3); waves 0.0; 988 ms, 2308 steps
+bucket hdc adult-xl                band 21.0 of 19.9; edge 28.0 of 28.1 cm (-0.4 %); drop 43.7 mm (drawing 25.4, even cone 42.3); waves 0.0; 1135 ms, 2422 steps
+bucket dc preemie                  band 9.2 of 8.7; edge 12.2 of 12.4 cm (-1.1 %); drop 18.0 mm (drawing 12.8, even cone 16.2); waves 0.0; 133 ms, 1958 steps
+bucket dc toddler                  band 15.9 of 14.9; edge 22.1 of 22.2 cm (-0.5 %); drop 33.7 mm (drawing 18.7, even cone 32.5); waves 0.0; 613 ms, 3392 steps
+bucket dc adult-m                  band 18.5 of 17.4; edge 25.1 of 24.8 cm (1.0 %); drop 50.1 mm (drawing 31.1, even cone 49.3); waves 0.0; 1271 ms, 4981 steps
+bucket dc adult-xl                 band 21.2 of 19.9; edge 27.6 of 27.3 cm (0.9 %); drop 50.7 mm (drawing 31.1, even cone 49.3); waves 0.0; 1259 ms, 4190 steps
+sun sc preemie                     band 9.0 of 8.7; edge 16.0 of 16.1 cm (-0.5 %); drop 20.0 mm (drawing 12.5, even cone 21.9); waves 0.0; 290 ms, 2225 steps
+sun sc toddler                     band 15.6 of 14.9; edge 28.5 of 28.4 cm (0.3 %); drop 24.9 mm (drawing 17.9, even cone 28.8); waves 0.0; 1605 ms, 3687 steps
+sun sc adult-m                     band 18.2 of 17.4; edge 33.5 of 33.3 cm (0.4 %); drop 26.0 mm (drawing 20.0, even cone 31.0); waves 0.0; 2007 ms, 3272 steps
+sun sc adult-xl                    band 20.8 of 19.9; edge 38.4 of 38.2 cm (0.5 %); drop 27.0 mm (drawing 22.1, even cone 33.1); waves 0.0; 2997 ms, 3796 steps
+sun hdc preemie                    band 9.6 of 9.1; edge 16.5 of 16.6 cm (-0.1 %); drop 15.6 mm (drawing 14.2, even cone 20.0); waves 0.0; 132 ms, 1105 steps
+sun hdc toddler                    band 15.7 of 14.9; edge 28.3 of 28.1 cm (0.7 %); drop 29.8 mm (drawing 22.1, even cone 37.4); waves 0.0; 785 ms, 2648 steps
+sun hdc adult-m                    band 19.2 of 18.2; edge 33.0 of 33.1 cm (-0.4 %); drop 37.5 mm (drawing 23.8, even cone 39.9); waves 0.0; 1241 ms, 2472 steps
+sun hdc adult-xl                   band 21.0 of 19.9; edge 36.3 of 36.4 cm (-0.4 %); drop 41.6 mm (drawing 25.5, even cone 42.3); waves 0.0; 1226 ms, 2414 steps
+sun dc preemie                     band 9.2 of 8.7; edge 17.3 of 17.2 cm (0.2 %); drop 18.8 mm (drawing 17.1, even cone 23.5); waves 0.0; 130 ms, 1912 steps
+sun dc toddler                     band 15.9 of 14.9; edge 27.6 of 27.3 cm (1.1 %); drop 35.8 mm (drawing 22.9, even cone 40.5); waves 0.0; 612 ms, 3321 steps
+sun dc adult-m                     band 18.5 of 17.4; edge 32.1 of 32.2 cm (-0.4 %); drop 45.6 mm (drawing 25.1, even cone 43.9); waves 0.0; 1069 ms, 3529 steps
+sun dc adult-xl                    band 21.2 of 19.9; edge 37.0 of 37.1 cm (-0.3 %); drop 51.6 mm (drawing 27.2, even cone 47.0); waves 0.0; 1544 ms, 4693 steps
+surprise 3 (bucket sc adult-m)     band 18.2 of 17.4; edge 24.7 of 24.8 cm (-0.3 %); drop 42.7 mm (drawing 24.9, even cone 41.3); waves 0.0; 1783 ms, 3518 steps
+surprise 5 (sun sc adult-xl)       band 20.8 of 19.9; edge 38.4 of 38.2 cm (0.5 %); drop 27.0 mm (drawing 22.1, even cone 33.1); waves 0.0; 3047 ms, 3796 steps
+surprise 10 (bucket sc adult-l)    band 20.0 of 19.1; edge 26.7 of 26.7 cm (-0.2 %); drop 43.7 mm (drawing 25.5, even cone 42.3); waves 0.0; 4249 ms, 4278 steps
+surprise 11 (bucket sc adult-m)    band 18.2 of 17.4; edge 24.7 of 24.8 cm (-0.3 %); drop 42.7 mm (drawing 24.9, even cone 41.3); waves 0.0; 1835 ms, 3518 steps
+surprise 13 (bucket sc adult-xl)   band 19.5 of 18.6; edge 27.2 of 27.3 cm (-0.2 %); drop 44.7 mm (drawing 26.0, even cone 43.9); waves 0.0; 2591 ms, 3200 steps
+surprise 14 (bucket sc adult-s)    band 18.2 of 17.4; edge 24.7 of 24.8 cm (-0.3 %); drop 42.7 mm (drawing 24.9, even cone 41.3); waves 0.0; 2636 ms, 3543 steps
+surprise 23 (bucket hdc adult-l)   band 20.2 of 19.1; edge 26.9 of 26.7 cm (0.6 %); drop 44.1 mm (drawing 27.4, even cone 44.3); waves 0.0; 3460 ms, 3105 steps
+surprise 24 (bucket sc adult-l)    band 19.5 of 18.6; edge 27.2 of 27.3 cm (-0.2 %); drop 44.7 mm (drawing 26.0, even cone 43.9); waves 0.0; 3048 ms, 3574 steps
+surprise 28 (sun sc adult-s)       band 18.0 of 17.2; edge 32.6 of 32.5 cm (0.5 %); drop 30.5 mm (drawing 22.5, even cone 38.4); waves 0.0; 5689 ms, 3496 steps
+surprise 33 (bucket sc adult-m)    band 18.2 of 17.4; edge 24.7 of 24.8 cm (-0.3 %); drop 42.7 mm (drawing 24.9, even cone 41.3); waves 0.0; 2714 ms, 3518 steps
