@@ -7,7 +7,7 @@ Status: proposal for the owner. The core (`app/src/core/hat/`) is done; the page
 1. **Title, "New" badge, and two buttons:** Surprise me, Start from a style (seven cards with a picture).
 2. **The hat.** A drawing of the hat from the side, redrawn at once: outline, stripes, textures, brim. Under it one
    line: "52 cm around, 22.4 cm long. For a 56 cm head." A button **Show in 3D** opens the filled-out view, which
-   takes 5 to 20 seconds.
+   takes several seconds.
 3. **Who is it for?** Size (Preemie to Adult XL) or "My measurement" with cm / in. Fit: Snug, Regular, Slouchy, with
    the ease in % and cm beside it.
 4. **Yarn and stitch.** Yarn and hook, then "Your gauge": stitches and rounds in 10 cm. While it is empty, the
