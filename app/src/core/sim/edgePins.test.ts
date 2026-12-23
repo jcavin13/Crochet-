@@ -89,6 +89,30 @@ describe('edgings laid along and across (SPEC_NOTES N40-N42, N44)', () => {
     expect(row.length).toBe(37);
     for (const i of row) expect(Math.abs(o.qx[i] - o.qx[(nodes[i].into[0] as { node: number }).node])).toBeLessThan(w); // 6 widths before
   });
+  it('N46: a row runs straight over the corner groups and arch fillings below it', () => {
+    const { net } = pinned(REF + 'edging_frame_corner_fans.cro'), o = net.outline!, nodes = net.graph.nodes;
+    let n = 0;
+    for (let q = 0; q < net.m; q++) {
+      const i = net.I[q], j = net.J[q];
+      if (net.kind[q] !== 0 || i >= net.nNodes || j >= net.nNodes || nodes[i].round !== nodes[j].round || nodes[i].round < 1 || !o.has[i] || !o.has[j]) continue;
+      expect(Math.hypot(o.qx[i] - o.qx[j], o.qy[i] - o.qy[j])).toBeLessThan(4 * net.params.stitches.dc.width);   // 9.6 before, 2.4 now
+      n++;
+    }
+    expect(n).toBeGreaterThan(400);
+  });
+  it('N47: no pin on the chain of a ring that stitches are worked into', () => {
+    const { net, pins } = pinned(REF + 'edging_ring_trim.cro');
+    const ring = new Set(net.graph.spaces.filter((s) => s.kind === 'ring' && s.mid).flatMap((s) => s.chains));
+    expect(ring.size).toBeGreaterThan(0);
+    expect(pins.nodes.filter((i) => ring.has(i))).toEqual([]);
+  });
+  it('N48: a row of V stitches is as long as the row it is worked into', () => {
+    const { net } = pinned(REF + 'edging_v_shell.cro'), o = net.outline!, nodes = net.graph.nodes;
+    const span = (r: number) => { const x = nodes.map((nd, i) => (nd.round === r && o.has[i] && nd.type !== 'ch' ? o.qx[i] : NaN)).filter((v) => !Number.isNaN(v)); return Math.max(...x) - Math.min(...x); };
+    const [r1, r2] = ['Row 1', 'Row 2'].map((l) => net.graph.rounds.findIndex((q) => q.label === l));
+    expect(span(r2) / span(r1)).toBeGreaterThan(0.95);   // 0.75 before
+    expect(span(r2) / span(r1)).toBeLessThan(1.05);
+  });
   it('N44: the band of a crosswise edging goes straight up beside its end shells', () => {
     const { net } = pinned(REF + 'edging_crosswise_end_shell.cro'), o = net.outline!, nodes = net.graph.nodes;
     const last = net.graph.rounds.length - 1;
