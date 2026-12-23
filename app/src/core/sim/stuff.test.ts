@@ -366,7 +366,8 @@ describe('parts worked into a stuffed body', () => {
   });
   it('a skirt hangs outside its body, below its join, at light and firm; the body is the one without it', () => {
     const p = dressed('pear', skirt(0.6, 30)), first = p.graph.pieces![1].firstNode;
-    const alone = go(dressed('pear', skirt(0.6, 30)));
+    const bare = netOf(pattern(revolve({ profile: presetProfile('pear'), params: P }).text));
+    expect(bare.nNodes).toBe(first);
     for (const stretch of [0.03, 0.08]) {
       const { w, j, X, r } = go(p, stretch);
       expect(j.converged()).toBe(true);
@@ -376,8 +377,12 @@ describe('parts worked into a stuffed body', () => {
       const h = hungPart(w, 1)!, join = mean(h.rounds[0].flatMap((i) => w.anchors[i]).map(z)), hem = mean(h.rounds[h.rounds.length - 1].map(z));
       expect(join - hem).toBeGreaterThan(18); expect(join - hem).toBeLessThan(31);
       for (let i = first; i < w.nNodes; i++) expect(turns(j.surfaces[0], X, i)).toBeLessThan(0.5);
-      // (the check itself: the magic ring's neighbours' middle is inside)
-      if (stretch === 0.08) for (let i = 0; i < first; i++) expect(X[3 * i]).toBe(alone.X[3 * i]);
+      // the body has the shape it has without the skirt: the same distances between its stitches
+      const own = setupStuffing(bare, simConfig, { stretch }); own.run(Infinity);
+      const Y = own.positions(), ids = Array.from({ length: first }, (_, i) => i).filter((i) => i % 7 === 0);
+      let worst = 0;
+      for (const a of ids) for (const b of ids) worst = Math.max(worst, Math.abs(dist(X, a, b) - dist(Y, a, b)));
+      expect(worst).toBeLessThan(0.5);
     }
   });
   it('two skirts: the upper one lies outside the lower one', () => {
