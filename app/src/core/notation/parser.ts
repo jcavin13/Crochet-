@@ -1165,10 +1165,23 @@ class RoundParser {
       throw new ParseError();
     }
     if (ref) {
+      // "sk next 12 sts of Rnd 7 of Body": a round of another piece, as for a target
+      this.pieceOfRound(ref, start);
       item.round = ref;
       item.span = this.spanFrom(start);
     }
     return item;
+  }
+
+  /** `… of Body` after `of Rnd 11`: the round belongs to another piece (notation.md 3.13, spec/project.md 3). */
+  private pieceOfRound(ref: NonNullable<Target['round']>, start: number): void {
+    if (ref.kind !== 'of' || !this.isWord(this.peek(), 'of') || this.isWord(this.peek(1), 'it')) return;
+    const save = this.i;
+    this.i++;
+    const nm = this.readName();
+    if (!nm) { this.i = save; this.fail('the name of a piece after "of Rnd N of", as in "sc in flo of each st of Rnd 11 of Body"'); }
+    ref.piece = { name: nm!.name, span: nm!.span };
+    ref.span = this.spanFrom(start);
   }
 
   /** ring-forming tail: "to form ring", "into ring", "to make ring". Returns tokens consumed or 0. */
@@ -1710,14 +1723,7 @@ class RoundParser {
     if (ref) {
       target.round = ref;
       // "sc in flo of each st of Rnd 11 of Body": a round of another piece (3.13, spec/project.md 3)
-      if (ref.kind === 'of' && this.isWord(this.peek(), 'of') && !this.isWord(this.peek(1), 'it')) {
-        const save = this.i;
-        this.i++;
-        const nm = this.readName();
-        if (!nm) { this.i = save; this.fail('the name of a piece after "of Rnd N of", as in "sc in flo of each st of Rnd 11 of Body"'); }
-        ref.piece = { name: nm!.name, span: nm!.span };
-        ref.span = this.spanFrom(start);
-      }
+      this.pieceOfRound(ref, start);
       // "sc in each st of Row 1 across": the extent may follow the round
       if (place.kind === 'each' && !place.extent) {
         const ext = this.tryExtent();
