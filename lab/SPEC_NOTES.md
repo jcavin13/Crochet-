@@ -747,7 +747,7 @@ the shell can only pass in front of it or behind it. The picture had both in one
 choice; the row is drawn there. A chain arch over a ring is no proof (it may go round it), nor is a ring anything is worked into. In the
 library and the samples: `edging-121901`, `-840745`, `-848781`, `-472934`, `-687318`, `-731649` and the preset `ring-band`, always all of a piece's
 rings or none. Positions, pins and verdicts do not change. The audit's crossing count leaves out only a ring's own links against the rows over it; a
-ring that crosses itself, its neighbour or the row it stands on is still counted (`edging-121901` 27.4 -> 6.8 per 100).
+ring that crosses itself, its neighbour or the row it stands on is still counted (`edging-121901` 27.4 -> 6.8 per 100; with N43 and N45, 36.5 -> 14.3).
 
 **N53 — an sc seam stands over its join.** (2026-12-23, `standingSeams` / `standing_seams`; section 7.3.) P10 starts a seam stitch as a ridge in the free
 state; the blocked solve had only the plane, where a 6 mm stitch between two touching edges can only fall to one side. Its legs
