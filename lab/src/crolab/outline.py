@@ -279,6 +279,9 @@ class Outline:
     #: its last row's nodes on a mitre, the frame's corners
     rise: np.ndarray | None = None
     mitre: list = field(default_factory=list)
+    #: N54: a strip that closes into a frame, its two ends side by side at the last corner: (a, b, how far apart the two are
+    #: when the ends touch). The seam is not in the pattern: the blocked view draws it and says so
+    sewn: list = field(default_factory=list)
 
 
 #: a ring's cover packs to this part of its stitch widths and no further (`flatness.pack_min`, R3)
@@ -2645,6 +2648,7 @@ def _even_mitre(g: Graph, out, r1: int, last: int, row_ids, h, K: int, t, nrm, a
                 and sp["chains"][0] in corners):
             cw[sp["round"]] = float(sum(float(out.c[c]) for c in sp["chains"]))
     ends = K == 3
+    pairs = _strip_ends(g, out, last) if ends else []
     out.rise = np.full(n, np.nan)
     out.mitre = []
     for i in range(n):
@@ -2692,6 +2696,49 @@ def _even_mitre(g: Graph, out, r1: int, last: int, row_ids, h, K: int, t, nrm, a
         a0, a1 = (d, da) if k == 0 else (da, d)
         out.qx[i] = C[j][0] + a0 * n0[0] + a1 * n1[0] + u * tj[0]
         out.qy[i] = C[j][1] + a0 * n0[1] + a1 * n1[1] + u * tj[1]
+    # N54: the two ends come to one corner when the first run is as long as the side across from it, and so is the last: the
+    # rectangle closes, to within the width of the two stitches that would meet there. Every row's ends then face each
+    # other across that corner's mitre, half a row's height clear of it
+    if pairs:
+        near = float(out.c[pairs[0][0]] + out.c[pairs[0][1]])
+        if max(abs(ap[0] - lo0 - (ap[2] - ap[1])), abs(hi0 - ap[2] - (ap[1] - ap[0]))) <= near:
+            out.sewn = [(a, b, 0.5 * float(out.c[a] + out.c[b])) for a, b in pairs]
+
+
+def _strip_ends(g: Graph, out, last: int) -> list[tuple[int, int]]:
+    """The two ends of a strip worked along its foundation, row by row (N54, TypeScript stripEnds): the foundation's two end
+    chains that hold a stitch, then the first and the last stitch of each row, of those worked into the row below. None when a
+    row has no two ends, or when anything is worked after the last row or into a row's end."""
+    if last != len(g.rounds) - 1:
+        return []
+    end: dict[int, list[int]] = {}
+    foot = _held_chains(g, out)
+
+    def add(r: int, i: int) -> None:
+        e = end.setdefault(r, [i, i])
+        if out.qx[i] < out.qx[e[0]]:
+            e[0] = i
+        if out.qx[i] > out.qx[e[1]]:
+            e[1] = i
+    for c in foot:
+        add(-1, c)
+    for i, nd in enumerate(g.nodes):
+        if any("node" in a and a.get("part") == "side" for a in nd["into"]):
+            return []
+        if _counts(g, i) and out.has[i] and all(
+                (g.nodes[a["node"]]["round"] < nd["round"] or a["node"] in foot) if "node" in a
+                else g.spaces[a["space"]]["round"] < nd["round"] for a in nd["into"]):
+            add(nd["round"], i)
+    rows = [(end[r][0], end[r][1]) for r in sorted(end)]
+    whole = all(not _counts(g, i) or not out.has[i] or nd["round"] in end for i, nd in enumerate(g.nodes))
+    return rows if foot and whole and all(a != b for a, b in rows) else []
+
+
+def _held_chains(g: Graph, out) -> list[int]:
+    """The foundation's chains that hold a stitch (N54), in the order the stitches are made."""
+    span = set(out.span)
+    return list(dict.fromkeys(a["node"] for nd in g.nodes for a in nd["into"]
+                              if "node" in a and not a.get("part") and a["node"] in span and out.has[a["node"]]))
 
 
 def find_wedges(g: Graph, r1: int, last: int, row_ids) -> list[dict]:
@@ -2736,27 +2783,28 @@ FRAME_TURN = math.pi / 12  # N32: a strip is a frame when its wedges turn it onc
 FRAME_EASE = 0.3  # ... and is laid closed when no wedge has to open or shut by more than this share of its angle
 
 
-def _close_frame(plan: list, g: Graph, out, er: list, h, row_ids) -> None:
+def _close_frame(plan: list, g: Graph, out, er: list, h, row_ids) -> list[int]:
     """N32 (2026-12-22, TypeScript closeFrame): a strip whose wedges turn it once round is a frame, its two
     ends sewn together at the last corner. It is laid closed: each wedge's angle is eased by the smallest
     share (least squares, Newton on the three conditions) that brings the last row's tops onto the foundation
     chain, half a chain's width off it. A strip that turns less or more than once round (FRAME_TURN), or would
-    need more than FRAME_EASE of a wedge, stays open. Changes the angles in `plan`."""
+    need more than FRAME_EASE of a wedge, stays open. Changes the angles in `plan`; returns the stitches of the last
+    row that meet the foundation (none: open)."""
     idx = [k for k, q in enumerate(plan) if q is not None]
     qs = [plan[k] for k in idx]
     K = len(qs)
     if K < 3 or any(q[4] != qs[0][4] for q in qs):
-        return
+        return []
     last = max([er[i] for i in range(len(er)) if out.has[i] and er[i] == g.nodes[i]["round"]], default=-1)
     if last < qs[-1][0]["p"]:
-        return
+        return []
     band = [i for i in row_ids(last) if _counts(g, i) and out.has[i] and any("node" in a and not a.get("part") for a in g.nodes[i]["into"])]
     if not band:
-        return
+        return []
     xm, ym = float(np.mean([out.qx[i] for i in band])), float(np.mean([out.qy[i] for i in band]))
     total = qs[0][4] * 2 * math.pi
     if abs(sum(q[5] for q in qs) - 2 * math.pi) > FRAME_TURN:
-        return
+        return []
     base = [i for i in row_ids(0) if out.has[i] and g.nodes[i]["type"] == "ch"]
     seam = 0.5 * float(np.mean([out.c[i] for i in base])) if base else 0.5 * float(h[band[0]])
     e = np.zeros(K)
@@ -2782,12 +2830,13 @@ def _close_frame(plan: list, g: Graph, out, er: list, h, row_ids) -> None:
             J[:, k] = [-(E[1] - py) * t[k], (E[0] - px) * t[k], t[k]]
         A = J @ J.T
         if not abs(np.linalg.det(A)) > 1e-9:
-            return
+            return []
         e = e + J.T @ np.linalg.solve(A, r)
     if not np.all(np.abs(e) <= FRAME_EASE):
-        return
+        return []
     for k, j in enumerate(idx):
         plan[j] = (*plan[j][:5], plan[j][5] * (1 + float(e[k])))
+    return band
 
 
 def _turn_wedges(g: Graph, out, wedges: list, y_start: dict, y_end: float, heading_rows: list, h, row_ids) -> None:
@@ -2869,7 +2918,7 @@ def _turn_wedges(g: Graph, out, wedges: list, y_start: dict, y_end: float, headi
             plan.append(None)
             continue
         plan.append((w, Y0, dY, xp, sgn, Hb / rho))
-    _close_frame(plan, g, out, er, h, row_ids)
+    band = _close_frame(plan, g, out, er, h, row_ids)
     for P in reversed(plan):
         if P is None:
             continue
@@ -2888,3 +2937,16 @@ def _turn_wedges(g: Graph, out, wedges: list, y_start: dict, y_end: float, headi
             c, sn = math.cos(ang), math.sin(ang)
             out.qx[i] = xp + c * vx - sn * vy
             out.qy[i] = Y0 + sn * vx + c * vy
+    # N54: the closed frame's last row meets the foundation, each stitch the nearest chain that holds one, when the two are
+    # equally long (to within a stitch at each end) and nothing is worked into the last row
+    if not band or any(rd["kind"] == "round" for rd in g.rounds):
+        return
+    into = [(nd["round"], a["node"]) for nd in g.nodes for a in nd["into"] if "node" in a and not a.get("part")]
+    base = _held_chains(g, out)
+    if not base or any(a in set(band) and r > g.nodes[a]["round"] for r, a in into):
+        return
+    if abs(sum(float(out.c[i]) for i in band) - sum(float(out.c[i]) for i in base)) > float(out.c[band[0]] + out.c[band[-1]]):
+        return
+    for a in band:
+        b = min(base, key=lambda q: math.hypot(out.qx[a] - out.qx[q], out.qy[a] - out.qy[q]))
+        out.sewn.append((a, b, 0.5 * float(out.c[b])))

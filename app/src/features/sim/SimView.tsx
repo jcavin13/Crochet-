@@ -20,7 +20,7 @@ import {
   type SimMode as ViewMode,
 } from './explain';
 import { chartStepLabel } from '@/features/chart/stepLabel';
-import { reliabilityOf } from './BlockVerdict';
+import { reliabilityOf, SEWN_NOTE } from './BlockVerdict';
 import { SvgView } from './SvgView';
 import { buildTopology, coveredRounds, tierOffset, hexRgb, readPalette, rotationToY, strainScale, uprightRows, type ColorBy, type ColorInputs, type Palette } from './topology';
 import { colorOf, hasColors } from '@/core/graph';
@@ -370,6 +370,7 @@ export function SimView(props: SimViewProps) {
             {ownMode === 'blocked' && frame?.block && !frame.block.flat && <span className="sim-readout small">{frame.block.message}</span>}
           </div>
           <p className="sim-mode-note small muted">{modeText(ownMode, kind)}</p>
+          {ownMode === 'blocked' && done && frame?.block?.flat?.sewnEnds && <p className="sim-mode-note small" role="note" data-testid="sim-block-sewn">{SEWN_NOTE}</p>}
         </div>
       )}
     </div>

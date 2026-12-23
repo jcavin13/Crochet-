@@ -4,6 +4,9 @@ import type { FlatBlockSummary } from '@/core/sim';
 import { ShapeBadge } from '@/ui';
 import { blockedMessage, CANT_JUDGE, pinnedOut, pinsSentence, VERDICT_WORD, verdictReliability, type PieceKind } from './explain';
 
+/** (N54) Under the verdict of a strip that closes into a frame: the seam is the picture's, not the pattern's. */
+export const SEWN_NOTE = 'Shown with the ends sewn together. The seam is not part of the pattern’s stitches.';
+
 /** Beside a blocked verdict whose shown solve did not converge (FlatBlockResult.convergence). */
 export const UNSETTLED_NOTE = 'the solve did not settle; treat this verdict as uncertain';
 const UNSETTLED_TITLE = 'The blocked solve stopped before the forces balanced, so the shape shown and the verdict drawn from it may change with a better solve.';
@@ -46,6 +49,7 @@ export function BlockExplain({ flat, kind }: { flat: FlatBlockSummary; kind: Pie
     <>
       {unreliable && <p className="sim-explain sim-unreliable" role="note" data-testid="sim-block-unreliable">{unreliable.note}</p>}
       {message && <p className="sim-explain">{message}</p>}
+      {flat.sewnEnds && <p className="sim-explain" role="note" data-testid="sim-block-sewn">{SEWN_NOTE}</p>}
       <p className="small muted">
         {pinsSentence(flat, kind)}
         {!unreliable && flat.verdict !== 'not judged' && <>

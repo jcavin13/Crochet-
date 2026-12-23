@@ -724,6 +724,13 @@ seam yarn's pull between them. No constant is added. `project_hex_halves` 9.1 ->
 verdict changed; what is left is the two edges themselves, which touch and swap sides by less than the base tie (1.3 mm). A slip stitch has no
 post: tried as a ridge too, its yarn pulled the loops of `vintage-white-tidy-four-squares` apart (58 %), so its seam stays on the join.
 
+**N54 — a frame's open corner is drawn sewn.** (2026-12-23, `Outline.sewn`; section 7.3.) A frame worked in rows is a strip; N32 and round 11 lay it closed, but
+nothing held its ends, and the solve opened them by 2 to 4 stitches (mitred) or about a row (crosswise). When the graph and the
+layout say that the ends come to one corner, they are now tied there and the view says that this seam is not the pattern's. It is found from the run lengths, never from a
+title or a note: of the library and samples all 16 mitred frames (8 presets, 8 generated) and `crosswise-frame-2`;
+generator 1's crosswise frames (292 degrees) stay open. First tried as a thread that only pulls: the two ends slid over each other. A tie to Row 1's tops, for its
+foundation, pulled the crosswise frame's end over its first row. No verdict changes; the stretch needed changes by at most 1.2 points.
+
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
 Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,

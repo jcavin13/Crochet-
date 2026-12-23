@@ -92,6 +92,8 @@ export interface FlatBlockSummary {
   /** pinned nodes and their targets (plane coordinates) */
   pins: { node: number; x: number; y: number }[];
   pinMode: PinMode;
+  /** (N54) drawn with the strip's two ends sewn together, which the pattern does not say */
+  sewnEnds: boolean;
   repeats: number;
   symmetric: boolean;
   valleys: boolean;
@@ -451,7 +453,7 @@ function flatSummary(net: Network, f: FlatBlockResult): BlockSummary {
     pinCount: f.pins.length, pinNodes: f.pins.map((p) => p.node),
     flat: {
       verdict: f.verdict, reason: f.reason, message: f.message, needed: f.needed, neededRound: f.neededRound, s: f.s, natural: f.natural, naturalBound: f.naturalBound, rounds: f.rounds,
-      pins: f.pins, pinMode: f.pinMode, repeats: f.repeats, symmetric: f.symmetric, valleys: f.valleys, solves: f.solves.length, ms: f.ms, disagrees: f.disagrees, convergence: f.convergence, shownS: f.shownS, notJudged: f.notJudged,
+      pins: f.pins, pinMode: f.pinMode, sewnEnds: f.sewnEnds, repeats: f.repeats, symmetric: f.symmetric, valleys: f.valleys, solves: f.solves.length, ms: f.ms, disagrees: f.disagrees, convergence: f.convergence, shownS: f.shownS, notJudged: f.notJudged,
     },
   };
 }

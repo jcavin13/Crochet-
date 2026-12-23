@@ -468,6 +468,16 @@ solved standing: its place in the plane is the mean of its two anchors, its pull
 left out; it is drawn above the plane at z = √(h² − d²) (d its distance in the plane from an anchor), so its legs have their own height h.
 Everything else stays at z = 0. A slip-stitch or sewn seam lies on the join and a pinned seam stitch at its pin, both as before.
 
+*A frame's open corner* (2026-12-23, SPEC_NOTES N54; `Outline.sewn`). A strip that the layout turns into a closed frame is solved with its two
+ends sewn together, although no stitch of the pattern says so: (a) an even-mitred frame of three corners (section 7, round 11 (a)) whose
+first run is as long as the side across from it, and its last run likewise, each to within the widths of the two end stitches: the
+foundation's two end chains that hold a stitch, and each row's first and last stitch worked into the row below, pair up; their gap is half the
+sum of their widths; (b) a crosswise frame laid closed (`closeFrame`) whose last row's band is as long as the foundation, likewise: each band stitch and
+the nearest foundation chain that holds a stitch, gap half that chain's width. Nothing may be worked after or into the ends (a heading along
+the side may). Each pair gets a spring of rest length gap and stiffness k_wale × that of sc; if both of a pair are pinned, their targets move to
+gap apart about their middle. Only in the blocked solve of the whole piece: the network, graph, chart and text have no seam, the free and table views show the
+strip open, and the result (`sewnEnds`) and the card say "Shown with the ends sewn together". Any other strip stays open.
+
 *Chain bars* (2026-12-08, audit §1.1 Problem 1). A round whose stitches are all separated by chains
 (`dc, ch 1`; `sc, ch 3, sc in next sp`) has no fabric course spring, and was judged 0 % whatever its
 fullness (vintage-white-cosy-rosette-8, +353 % by the count rule, read "blocks flat, 0 %"). Its

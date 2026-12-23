@@ -115,6 +115,8 @@ export interface FlatBlockResult {
   /** pins at the shown size: node and target (x, y) */
   pins: { node: number; x: number; y: number }[];
   pinMode: PinMode;
+  /** (N54) drawn with the strip's two ends sewn together, which the pattern does not say */
+  sewnEnds: boolean;
   repeats: number;
   symmetric: boolean;
   valleys: boolean;
@@ -920,6 +922,15 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   if (nodes.length < 2) throw new Error(NO_LAYOUT);
   const c = emb.centre;
   const T = pinTargets(pins, emb.P, c);
+  // N54: the two ends of a strip that closes into a frame are drawn sewn together (the whole piece only): each two stitches that
+  // meet are held as far apart as they are when the ends touch; two pins on such a pair stand at the seam likewise
+  const sewn = net.outline?.sewn?.every((q) => inc[q.a] && inc[q.b]) ? net.outline.sewn : [];
+  for (const { a, b, gap } of sewn) {
+    const i = nodes.indexOf(a), j = nodes.indexOf(b);
+    if (i < 0 || j < 0) continue;
+    const d = Math.hypot(T[2 * i] - T[2 * j], T[2 * i + 1] - T[2 * j + 1]);
+    if (d > gap) for (let q = 0; q < 2; q++) { const m = 0.5 * (T[2 * i + q] + T[2 * j + q]), v = (0.5 * gap * (T[2 * i + q] - T[2 * j + q])) / d; T[2 * i + q] = m + v; T[2 * j + q] = m - v; }
+  }
   // pins on one ring made mid-round (its picots, and stitches joined to them) move together: the
   // ring is pinned out where it lies, translated with the pin-out size, not squeezed by it (N9)
   const A = ringPinAnchors(net, nodes, T);
@@ -966,11 +977,14 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const a = net.I[q], b = net.J[q];
     if (inc[a] && inc[b] && !(net.kind[q] === WALE && ((stood[a] && net.anchors[a].includes(b)) || (stood[b] && net.anchors[b].includes(a))))) sel.push(q);
   }
+  // … the sewn ends (N54) last: as stiff as a seam stitch's legs (N14)
+  const kSew = config.k_wale * (net.params.stitches.sc?.stiffness ?? 1);
   const springs: SpringSet = {
-    n: N, m: sel.length,
-    I: Int32Array.from(sel, (q) => net.I[q]), J: Int32Array.from(sel, (q) => net.J[q]),
-    L: Float64Array.from(sel, (q) => net.L[q]), kL: Float64Array.from(sel, (q) => net.k[q] / net.L[q]),
-    slack: Uint8Array.from(sel, (q) => net.slack[q]),
+    n: N, m: sel.length + sewn.length,
+    I: Int32Array.from([...sel.map((q) => net.I[q]), ...sewn.map((q) => q.a)]), J: Int32Array.from([...sel.map((q) => net.J[q]), ...sewn.map((q) => q.b)]),
+    L: Float64Array.from([...sel.map((q) => net.L[q]), ...sewn.map((q) => q.gap)]),
+    kL: Float64Array.from([...sel.map((q) => net.k[q] / net.L[q]), ...sewn.map((q) => kSew / q.gap)]),
+    slack: Uint8Array.from([...sel.map((q) => net.slack[q]), ...sewn.map(() => 0)]),
   };
   const free: number[] = [];
   for (let p = 0; p < N; p++) if (inc[p] && !pinned[p] && !stood[p]) free.push(p);
@@ -1376,7 +1390,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       rounds: [...shown.rounds].map(([round, v]) => ({ round, ...v, judged: !skip.has(round) && isJudged(v) })),
       positions,
       pins: nodes.map((node, k) => ({ node, x: at(k, s, 0), y: at(k, s, 1) })),
-      pinMode: mode, repeats: pins.repeats, symmetric: pins.symmetric, valleys: pins.valleys,
+      pinMode: mode, sewnEnds: sewn.length > 0, repeats: pins.repeats, symmetric: pins.symmetric, valleys: pins.valleys,
       solves: solves.map((r) => ({ s: r.s, compression: r.compression[0], stretch: r.stretch[0], iters: r.iters, converged: r.converged, loose: r.loose, gnorm: r.gnorm, ms: r.ms, pull: r.pull, status: r.status })),
       converged: shown.converged, convergedLoose: shown.loose,
       convergence: {
