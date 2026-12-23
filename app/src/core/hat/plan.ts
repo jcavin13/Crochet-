@@ -24,7 +24,7 @@ const SLOUCH_LENGTH = 1.18;
 const SET_ON_LENGTH = 0.78;
 
 /** Stitches in one repeat, the usual one first. */
-const REPEATS: Readonly<Record<TextureKind, readonly number[]>> = { puffs: [4, 3, 5], bobbles: [4, 5, 6], lines: [4, 5, 3, 6], basket: [6, 4, 8] };
+const REPEATS: Readonly<Record<TextureKind, readonly number[]>> = { puffs: [4, 3, 5], bobbles: [4, 5, 6], lines: [4, 5, 3, 6], basket: [6, 8, 4] };
 /** Usual depth of a brim as a share of the head (seen, not worked). */
 const BRIM: Readonly<Record<Exclude<BrimKind, 'plain'>, number>> = { rib: 0.085, folded: 0.105, rolled: 0.03, bucket: 0.1, sun: 0.155 };
 /** Share of the flat rate a brim grows at (the sine of its slope from upright). */
