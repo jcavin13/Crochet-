@@ -298,7 +298,7 @@ export interface Acc { A: number; B: number; R: number }
  * mitre to mitre (`evenSides`), crosswise short-row wedges turned (`wedges`) and a side fan with a
  * row worked round it laid as two arcs (`roundFans`). Omitted: off.
  */
-export interface OutlineOptions { evenSides?: boolean; wedges?: boolean; roundFans?: boolean; spread?: boolean; c2c?: C2CNet | null }
+export interface OutlineOptions { evenSides?: boolean; wedges?: boolean; roundFans?: boolean; spread?: boolean; narrow?: boolean; c2c?: C2CNet | null }
 
 export function buildOutline(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number, opts: OutlineOptions = {}): Outline | null {
   const out = buildLayout(g, wEff, w, h, chainNominal, tol, opts);
@@ -1102,6 +1102,13 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       // in one stitch is centred over it, not counted once a stitch (which drifts the rows sideways)
       const byKey = new Map<number, { x: number; s: number[] }>();
       for (const [i, key, x] of pairs) { const e = byKey.get(key) ?? { x, s: [] }; e.s.push(s[i]); byKey.set(key, e); }
+      if (opts.narrow && !viaSpace && byKey.size > 1) {
+        // (N43) a row narrower than what it is worked into is spread over it: its stitches stay as tall as they are
+        // and its course is drawn tight. Laid at its own width its outer stitches leaned out to several times their
+        // height, with nothing to say they were stretched
+        const e = [...byKey.values()], a = e[0], b = e[e.length - 1], own = Math.abs(npMean(b.s) - npMean(a.s)), over = Math.abs(b.x - a.x);
+        if (own > 0 && over > own * (1 + tol)) { const k = over / own; for (const i of ids) s[i] *= k; for (const v of e) v.s = v.s.map((q) => q * k); }
+      }
       const x0 = npMean([...byKey.values()].map((e) => e.x - f * npMean(e.s)));
       const hb = hbar(r);
       if (viaSpace) ybase = spaceRow(ids, s, f, ybase, hb);
