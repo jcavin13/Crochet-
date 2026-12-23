@@ -259,8 +259,12 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
         const da = nodeset.has(a) ? dev[a] : 0;
         const db = nodeset.has(b) ? dev[b] : da;
         const m = sp.chains.length;
-        if (!nodeset.has(a) || !nodeset.has(b)) {
-          // a foot in another course (a spiral's last loop): the flatness rule's rise arc
+        // N51: a round's last loop, left open (a spiral goes on from it into the next round), comes back to the
+        // round's first stitch: it hangs from there as the round's other loops hang from their stitches
+        const back = nodeset.has(a) && !nodeset.has(b) && b < n && g.nodes[b].round === r + 1 && cg.closed.get(key)
+          && nodes[0] < a && g.nodes[nodes[0]].type !== 'ch' ? nodes[0] : -1;
+        if (!nodeset.has(a) || (!nodeset.has(b) && back < 0)) {
+          // a foot in another course: the flatness rule's rise arc
           sp.chains.forEach((c, k) => {
             if (!nodeset.has(c)) return;
             const t = (k + 0.5) / m;
@@ -269,12 +273,15 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
           });
           continue;
         }
-        const chain = [a, ...sp.chains, b];
-        const Ra = R0 + (rc.get(a) ?? 0) + da, Rb = R0 + (rc.get(b) ?? 0) + db;
+        const chain = [a, ...sp.chains, back < 0 ? b : back];
+        const Ra = R0 + (rc.get(a) ?? 0) + da, Rb = back < 0 ? R0 + (rc.get(b) ?? 0) + db : R0 + (rc.get(back) ?? 0) + dev[back];
         const ts = chain.map((_, k) => (k === 0 ? 0 : k === m + 1 ? 1 : (k - 0.5) / m));
         const ths = chain.map((x) => th(x));
+        if (back >= 0) ths[m + 1] += sigma * TAU;
+        // (its last step as long as its first)
+        const L = back < 0 ? restOf(net, chain, wCh) : restOf(net, [a, ...sp.chains], wCh) + (courseRest(net, a, sp.chains[0]) ?? wCh);
         const rad = (B: number, k: number) => Ra + (Rb - Ra) * ts[k] + B * Math.sin(Math.PI * ts[k]);
-        const B = fitBump(restOf(net, chain, wCh), (B) => polyLen(chain.length, (k) => rad(B, k), (k) => ths[k]));
+        const B = fitBump(L, (B) => polyLen(chain.length, (k) => rad(B, k), (k) => ths[k]));
         sp.chains.forEach((c, k) => {
           if (!nodeset.has(c)) return;
           dev[c] = rad(B, k + 1) - R0 - rise;
