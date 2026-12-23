@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { compilePattern } from '../notation';
 import { paramsFile, paramSetById } from '../params';
 import {
-  PRESETS, SKIRT0, presetProfile, revolve, sampleProfile, scaleProfile, roundAtS, partPieceName,
+  PRESETS, SKIRT0, presetProfile, revolve, sampleProfile, scaleProfile, roundAtS, partPieceName, NARROW, tightest,
   type LoopMark, type Profile,
 } from './index';
 
@@ -184,6 +184,38 @@ describe('folds on rounds that change count', () => {
 });
 
 describe('parts: a skirt worked into a ridge', () => {
+  const HOLD = /^# .*Hold the Body upside down for this, its Rnd 1 at the top: then the right side of the skirt ends up on the outside\.$/m;
+  it('says to hold the body upside down for a skirt that points back towards Rnd 1, and only then', () => {
+    const say = (part: Partial<typeof SKIRT0>, loop: 'blo' | 'flo' = 'blo', turned = false) => {
+      const q = presetProfile('cylinder'), top = Math.max(...q.points.map((x) => x.z));
+      // the same body drawn from the top down: its Rnd 1 is at the top
+      const profile = turned ? { ...q, points: q.points.map((x) => ({ ...x, z: top - x.z })) } : q;
+      const r = revolve({ profile, params: worsted, loops: [{ at: { t: 0.6 }, loop, use: 'ridge', for: 'skirt', part: { ...SKIRT0, ...part } }] });
+      expect(r.parts).toHaveLength(1);
+      compileOk(r.text, 2);
+      return HOLD.test(r.text);
+    };
+    expect(say({ down: true })).toBe(true);
+    expect(say({ down: false })).toBe(false);
+    expect(say({ down: true }, 'blo', true)).toBe(false);
+    expect(say({ down: false }, 'blo', true)).toBe(true);
+    // free back loops lie inside the body
+    expect(say({ down: true }, 'flo')).toBe(false);
+  });
+  it('warns when the body beside a skirt is at least 15 % wider than the skirt', () => {
+    // a neck 10 cm round above a body 24 cm round
+    const body: Profile = { points: [[0, 0], [38, 30], [30, 60], [16, 72], [34, 105], [0, 140]].map(([r, z]) => ({ r, z })) };
+    const go = (profile: Profile, t: number, flareDeg: number, lengthMm: number) => revolve({ profile, params: worsted, loops: [{ at: { t }, loop: 'blo', use: 'ridge', for: 'cape', part: { ...SKIRT0, flareDeg, lengthMm } }] });
+    const narrow = go(body, 0.55, 10, 45), w = narrow.warnings.filter((x) => x.code === 'narrow');
+    expect(w).toHaveLength(1);
+    expect(w[0].severity).toBe('warning');
+    expect(w[0].message).toMatch(/^The cape is narrower than the body beside it: about [\d.]+ cm around, where the body is [\d.]+ cm\. It may bunch up/);
+    const [a, b] = [...w[0].message.matchAll(/([\d.]+) cm/g)].map((m) => +m[1]);
+    expect(b / a).toBeGreaterThan(NARROW);
+    for (const r of [go(body, 0.65, 45, 45), go(presetProfile('pear'), 0.6, 30, 30), go(presetProfile('cylinder'), 0.6, 0, 40)]) expect(r.warnings.filter((x) => x.code === 'narrow')).toEqual([]);
+    expect(tightest([{ r: 10, z: 20 }, { r: 10, z: 10 }, { r: 10, z: 0 }], [{ r: 0, z: 0 }, { r: 20, z: 0 }, { r: 10, z: 20 }])).toEqual({ ratio: 2, part: 10, body: 20 });
+    expect(tightest([{ r: 10, z: 0 }, { r: 10, z: -5 }], [{ r: 5, z: 0 }, { r: 5, z: 20 }])).toBeNull();
+  });
   const skirtAt = (t: number, part = SKIRT0, loop: 'blo' | 'flo' = 'blo'): LoopMark[] => [{ at: { t }, loop, use: 'ridge', for: 'skirt', part }];
 
   it('its first round has exactly the free loops of the ridge, and it is its own piece', () => {

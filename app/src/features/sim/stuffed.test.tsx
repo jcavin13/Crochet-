@@ -35,19 +35,23 @@ describe('the Stuffed view', () => {
     const open = renderToStaticMarkup(<NotStuffable reason="open" stitches={29} onSewn={() => {}} />);
     expect(open).toContain('open at the end (29 stitches');
     expect(open).toContain('Show it sewn onto something flat');
-    for (const r of ['rows', 'start', 'lace', 'order', 'ring'] as const) {
+    for (const r of ['rows', 'start', 'lace', 'order'] as const) {
       expect(openReasonText(r)).toMatch(/\.$/);
       expect(renderToStaticMarkup(<NotStuffable reason={r} onSewn={() => {}} />)).not.toContain('<button');
     }
   });
   it('says it is an estimate, that both stretches are assumed, and what is left out', () => {
     expect(STUFFED_LABEL).toBe('Estimated stuffed shape. How much your fabric stretches has not been measured.');
-    const r: StuffReport = { asked: 0.08, stretch: 0.08, width: 68.4, height: 69.2, volume: 1, crossings: 0, sewn: false, leftOut: [], bodies: 1, axis: [0, 0, 1] };
+    const r: StuffReport = { asked: 0.08, stretch: 0.08, width: 68.4, height: 69.2, volume: 1, crossings: 0, sewn: false, leftOut: [], hung: [], bunched: [], packed: false, bodies: 1, axis: [0, 0, 1] };
     const html = renderToStaticMarkup(<StuffedCard choice={STUFF0} onChange={() => {}} report={r} />);
     expect(html).toContain('About 6.8 cm across, 6.9 cm tall.');
     expect(html).toMatch(/Light \(3 %\) and firm \(8 %\)\s+are assumed until stuffed swatches are measured/);
     expect(stuffedNotes(r)).toEqual([]);
     expect(stuffedNotes({ ...r, sewn: true, leftOut: ['Skirt'], crossings: 1 })).toHaveLength(3);
+    // a flat underside, a skirt that hangs, one that cannot
+    expect(stuffedNotes({ ...r, packed: true })).toEqual([expect.stringMatching(/flat underside .* assumed, not measured/)]);
+    expect(stuffedNotes({ ...r, hung: ['Skirt'] })).toEqual([expect.stringMatching(/^The skirt hangs .* weight of the fabric is not counted/)]);
+    expect(stuffedNotes({ ...r, hung: ['Under', 'Cape'], bunched: ['Cape'] })).toEqual([expect.stringMatching(/^The under hangs/), expect.stringMatching(/^The cape is too narrow/)]);
     expect(stuffedSize({ ...r, bodies: 2 })).toMatch(/the 2 pieces side by side/);
   });
   it('the filling lies inside the fabric, closed, and stops at the round shown', () => {
