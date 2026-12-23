@@ -167,6 +167,57 @@ def round_layers(g) -> tuple[list[bool], list[int]]:
     return behind, layer
 
 
+def rings_under(net: Network) -> list[tuple[int, list[int], int]]:
+    """Rings made mid-row that lie in a layer behind the row worked across them (N52; TypeScript `ringsUnder`,
+    core/sim/layers.ts), as (space, its nodes, the round over it): nothing is ever worked into the ring, and the next round
+    goes from a stitch on one side of it to a stitch on the other with no chain between, standing lower there (the mean
+    of the two heights) than the ring reaches (its covered disc's diameter, N9). Single pieces only."""
+    from .blocking import mid_ring_covers
+    g = net.graph
+    if getattr(net, "project", None) is not None or not any(s["kind"] == "ring" and s.get("mid") for s in g.spaces):
+        return []
+    covers = mid_ring_covers(g)
+    used, spaces = set(), set()
+    for nd in g.nodes:
+        for a in nd["into"]:
+            if "node" in a:
+                if g.nodes[a["node"]]["round"] < nd["round"]:
+                    used.add(a["node"])
+            elif g.spaces[a["space"]]["round"] < nd["round"]:
+                spaces.add(a["space"])
+
+    def steps(r: int) -> list[tuple[int, int, float]]:
+        out, was, at = [], -1, -1
+        if r + 1 >= len(g.rounds) or g.rounds[r + 1]["first"] < 0:
+            return out
+        for i in range(g.rounds[r + 1]["first"], g.rounds[r + 1]["last"] + 1):
+            into = g.nodes[i]["into"]
+            p = -1
+            if into:
+                ch = [] if "node" in into[0] else g.spaces[into[0]["space"]]["chains"]
+                p = into[0]["node"] if "node" in into[0] else ch[0] if ch else -1
+            if not g.counts_as_stitch(i) or p < 0 or g.nodes[p]["round"] != r:
+                was = -1
+                continue
+            if was >= 0:
+                out.append((at, p, 0.5 * float(net.height[was] + net.height[i])))
+            was, at = i, p
+        return out
+    out = []
+    for s in g.spaces:
+        if s["kind"] != "ring" or not s.get("mid") or not s["chains"] or s["id"] in spaces:
+            continue
+        cov = covers.get(s["id"], [])
+        nodes = list(s["chains"]) + list(cov)
+        ws = [float(net.width[i]) for i in cov if g.counts_as_stitch(i)]
+        if not ws or any(i in used for i in nodes):
+            continue
+        reach = (len(s["chains"]) + 2) / math.pi * (sum(ws) / len(ws))
+        if any(min(p, q) < nodes[0] and max(p, q) > nodes[-1] and h < reach for p, q, h in steps(s["round"])):
+            out.append((s["id"], nodes, s["round"] + 1))
+    return out
+
+
 def _included(net: Network, upto_round: int | None) -> np.ndarray:
     pr = net.particle_round
     if upto_round is None:

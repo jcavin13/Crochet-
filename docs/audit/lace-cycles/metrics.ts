@@ -1,12 +1,13 @@
 // What the audit reads off a blocked piece. Everything here is measured on the drawn state (the positions the app shows)
 // against the flat layout it started from and the stitch table, never against the solver's own springs: those can be fitted
 // to a wrong layout and then report no strain.
-import { countsAsStitch, travelNodes, roundLayers, boundaryNodes, pinRound, repeatStructure, sinuosityOf, seenAngle, turns, divisors, uneven, analyzeFlatness, segCross } from './engine';
+import { countsAsStitch, travelNodes, roundLayers, ringsUnder, boundaryNodes, pinRound, repeatStructure, sinuosityOf, seenAngle, turns, divisors, uneven, analyzeFlatness, segCross } from './engine';
 
 export type At = { v: number; at: string };
 export interface Metrics {
   offset: { mm: number; share: number; at: string; layoutMm: number } | null;
   uneven: { repeats: number; p90: number; max: number } | null;
+  /** petals: not counted, they lie in layers (petals over petals, rows over rings) */
   crossings: { n: number; per100: number; layout: number; at: string; petals: number };
   overlaps: { n: number; per100: number; layout: number; at: string; petals: number };
   long: { n: number; worst: number; at: string; layoutWorst: number };
@@ -85,6 +86,18 @@ export function petalLaps(net: any, X: XY, [cx, cy]: [number, number] = [0, 0]):
   return (p, q) => { const a = ids(p), b = ids(q); if (!a.petal && !b.petal) return false; if (a.r !== b.r && bases.get(a.r) !== b.r && bases.get(b.r) !== a.r) return false; return a.of.length > 0 && b.of.length > 0 && !a.of.some((x) => b.of.includes(x)); };
 }
 
+/**
+ * Rings made mid-row that the next row passes over (`ringsUnder`, SPEC_NOTES N52): each lies behind that row and the rows
+ * worked on it. Returns, for a link or a stitch pair, whether it is such a lap: one of them all in one such ring, the other
+ * a stitch of the rows over it or the leg it stands on. A ring that crosses itself, another ring or the row it stands on is still counted.
+ */
+export function ringLaps(net: any): (p: number[], q: number[]) => boolean {
+  const ring = new Map<number, number>(), over = new Map<number, number>(), g = net.graph;
+  for (const r of ringsUnder(net)) { over.set(r.space, r.over); for (const i of r.nodes) ring.set(i, r.space); }
+  const lies = (v: number[], w: number[]) => { const s = ring.get(v[0]); return s !== undefined && v.every((i) => ring.get(i) === s) && w.some((i) => g.nodes[i].round >= over.get(s)!) && !w.some((i) => ring.has(i)); };
+  return (p, q) => ring.size > 0 && (lies(p, q) || lies(q, p));
+}
+
 export function metrics(net: any, emb: any, X3: XY, f: { pins: { node: number }[]; repeats: number; shownS: number }): Metrics {
   const g = net.graph, n: number = net.nNodes, P: Float64Array = emb.P, X = new Float64Array(2 * net.nParticles);
   for (let p = 0; p < net.nParticles; p++) { X[2 * p] = X3[3 * p]; X[2 * p + 1] = X3[3 * p + 1]; }
@@ -124,7 +137,7 @@ export function metrics(net: any, emb: any, X3: XY, f: { pins: { node: number }[
   const segs: [number, number][] = [], seen = new Set<number>();
   for (let q = 0; q < net.m; q++) { const a = net.I[q], b = net.J[q]; if (net.kind[q] > 1 || a >= n || b >= n || !ok(a) || !ok(b) || trav.has(a) || trav.has(b) || g.nodes[a].type === 'slst' || g.nodes[b].type === 'slst') continue; const k = Math.min(a, b) * n + Math.max(a, b); if (!seen.has(k)) { seen.add(k); segs.push([a, b]); } }
   const sTier = segs.map(([a, b]) => Math.max(tier(a), tier(b))), same = (p: number, q: number) => sTier[p] === sTier[q];
-  const cx = crossing(segs, X, same), cp = crossing(segs, P, same), all = [...cx].filter((k) => !cp.has(k)), laps = petalLaps(net, X, emb.centre), fresh = all.filter((k) => !laps(segs[Math.floor(k / segs.length)], segs[k % segs.length]));
+  const cx = crossing(segs, X, same), cp = crossing(segs, P, same), all = [...cx].filter((k) => !cp.has(k)), petal = petalLaps(net, X, emb.centre), rings = ringLaps(net), laps = (p: number[], q: number[]) => petal(p, q) || rings(p, q), fresh = all.filter((k) => !laps(segs[Math.floor(k / segs.length)], segs[k % segs.length]));
   const cr = fresh.map((k) => Math.max(...segs[Math.floor(k / segs.length)])); marks.crossings = cr;
   const busiest = (v: number[]) => { const c = new Map<number, number>(); for (const i of v) c.set(g.nodes[i].round, (c.get(g.nodes[i].round) ?? 0) + 1); const b = [...c].sort((a, b) => b[1] - a[1])[0]; return b ? `${g.pieces?.length ? g.pieces[g.rounds[b[0]].piece]?.name + ' ' : ''}${g.rounds[b[0]].label} (${b[1]})` : ''; };
 

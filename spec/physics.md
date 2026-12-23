@@ -271,9 +271,13 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   their placed anchors + their mean wale rest length), not at ρ_r; every later round of the same tier
   at ρ_r − (ρ_b − R0_b) (b the tier's behind round: the whole tier moved in with it); its turning-chain
   columns rise from the mean anchor radius. E3a/E3b then hang its loops and fans as usual. Tiers are
-  drawn **overlapping in the plane** (no z offset: the blocked solve is planar and the viewer draws
-  them in one plane): a later tier's petals lie behind an earlier tier's, and segments of different
+  drawn **overlapping in the plane** (no z offset: the blocked solve is planar; the viewer draws each
+  tier behind half a mean stitch width further back): a later tier's petals lie behind an earlier tier's, and segments of different
   tiers may cross. A piece with no behind round is one tier, drawn exactly as before.
+  *Rings under a row* (2026-12-23, SPEC_NOTES N52; `ringsUnder`, `crolab.embedding.rings_under`). A covered ring made mid-row, into which
+  nothing is ever worked, lies in a layer behind the next row when that row goes from a stitch on one side of the ring to a stitch on the
+  other with no chain between and their mean height is less than the ring's reach, D = (R + 2)/π cover-stitch widths (the ring contact N9's).
+  The plane solve needs nothing for it (there is no contact between rounds); the viewer draws such rings one layer back, blocked and on a table.
 * **E4** spines (N5) and pointed loops (N6) by their own layouts from their base, u = radial; a spine
   is drawn with the round of its first stem chain (a petal opening a spiral round has its base, the
   stitch before its chain, in the round before — before 2026-12-04 it was drawn with that round and

@@ -1,5 +1,5 @@
 // The one place that names the engine and the helpers taken from the 2026-12-22 audit.
-export { buildNetwork, countsAsStitch, travelNodes, roundLayers, boundaryNodes, pinRound, repeatStructure, referenceEmbedding, referenceUsable, createSim, joinReport, PROJECT_MAX_NODES } from '../../../app/src/core/sim/index';
+export { buildNetwork, countsAsStitch, travelNodes, roundLayers, ringsUnder, boundaryNodes, pinRound, repeatStructure, referenceEmbedding, referenceUsable, createSim, joinReport, PROJECT_MAX_NODES } from '../../../app/src/core/sim/index';
 export { segCross } from '../../../app/src/core/sim/embedding';
 export { sinuosity as sinuosityOf } from '../../../app/src/core/sim/blockflat';
 export { analyzeFlatness } from '../../../app/src/core/flatness';

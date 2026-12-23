@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
 import { buildNetwork } from './network';
+import { ringsUnder } from './layers';
 import { blockingConfig, boundaryNodes, referenceEmbedding, seenFromOutside, selectPins } from './embedding';
 
 const ROOT = new URL('../../../../', import.meta.url);
@@ -114,5 +115,14 @@ describe('edgings laid along and across (SPEC_NOTES N40-N42, N44)', () => {
     for (let r = 1; r < last; r += 2) { const x = nodes.map((nd, i) => (nd.round === r && nd.type !== 'ch' && o.has[i] ? o.qx[i] : NaN)).filter((v) => !Number.isNaN(v)); mid.push((Math.min(...x) + Math.max(...x)) / 2); }
     expect(mid.length).toBeGreaterThan(3);
     expect(Math.max(...mid.slice(1)) - Math.min(...mid.slice(1))).toBeLessThan(0.1 * w);
+  });
+});
+
+describe('N52: rings that lie under the row worked across them', () => {
+  // [free rings the next row passes over, all rings]: a chain arch over a ring may go round it, a last row has nothing over it
+  it.each([['edging_ring_band', 6, 6], ['edging_ring_arches', 14, 14], ['edging_ring_trim', 0, 10], ['edging_clover_rings', 0, 5], ['edging_frame_rings', 0, 20]] as const)('%s: %i of %i', (f, under, all) => {
+    const pat = compilePattern(read(`spec/fixtures/extra/blocking/${f}.cro`)).pattern!, net = buildNetwork(pat, paramsFor(pat));
+    const found = ringsUnder(net);
+    expect([found.length, net.graph.spaces.filter((s) => s.kind === 'ring' && s.mid).length]).toEqual([under, all]);
   });
 });

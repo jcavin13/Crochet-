@@ -271,9 +271,10 @@ export function SimView(props: SimViewProps) {
   }, [colorBy, asYarn, pattern]);
   const focusKey = focusNodes?.join(',') ?? '';
   const focus = useMemo(() => (focusKey ? new Set(focusKey.split(',').map(Number)) : undefined), [focusKey]);
-  // a blocked layered piece: the tiers behind are drawn a little below the front one (display only)
+  // a blocked layered piece: the tiers behind are drawn a little below the front one (display only);
+  // rings under a row (N52) also on a table, where they lie flat beneath it just the same
   const solved = frame?.positions ?? null;
-  const positions = useMemo(() => (solved && blocked && topology && topology.nLayers > 1 ? tierOffset(solved, topology, rotation) : solved), [solved, blocked, topology, rotation]);
+  const positions = useMemo(() => (solved && (blocked || (table && topology?.ringLayer)) && topology && topology.nLayers > 1 ? tierOffset(solved, topology, rotation) : solved), [solved, blocked, table, topology, rotation]);
   // … and the rounds a tier in front covers are faded (once the blocked state is solved)
   const doneNow = !!frame?.step.done;
   const covered = useMemo(() => (doneNow && solved && blocked && topology && topology.nLayers > 1 ? coveredRounds(solved, topology, rotation) : null), [doneNow, solved, blocked, topology, rotation]);

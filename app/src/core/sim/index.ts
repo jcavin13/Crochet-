@@ -26,7 +26,7 @@ export type { ShapeMetric } from './metrics';
 export { block, setupBlock, blockVerdict, alignPins, pinOverstretch, PIN_OVERSTRETCH } from './blocking';
 export type { BlockResult, BlockVerdict, BlockPin, PinStretch } from './blocking';
 export { findSpines } from './spine';
-export { roundLayers } from './layers';
+export { roundLayers, ringsUnder } from './layers';
 export type { RoundLayers } from './layers';
 export { buildOutline, outlinePins, polygonRuns } from './outline';
 export type { Outline, OutlineCourse, OutlineKind, Poly } from './outline';

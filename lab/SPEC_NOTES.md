@@ -709,6 +709,14 @@ row, 65 stitches over 97, is N43's subject and stands on a row that is now as wi
 stitches fall to either side of the join and drag the edges into a zigzag (`project_hex_halves`, `project_granny_2x2_sc_seam`, 9.1 and
 11.2 crossings per 100). Starting it on one side gave 6.3 and 9.8. N53 stands it up instead.
 
+**N52 — a free ring lies under the row worked past it.** (2026-12-23, `ringsUnder` / `rings_under`; section 7.1 E2L.) `sc in next st, [ring], sc in next
+st`, then a shell worked in the stitch between two rings: the ring (six chains, 10 sc) is as tall as the shell and hangs by its foot, so
+the shell can only pass in front of it or behind it. The picture had both in one plane, as a tangle. Which of the two is in front is the maker's
+choice; the row is drawn there. A chain arch over a ring is no proof (it may go round it), nor is a ring anything is worked into. In the
+library and the samples: `edging-121901`, `-840745`, `-848781`, `-472934`, `-687318`, `-731649` and the preset `ring-band`, always all of a piece's
+rings or none. Positions, pins and verdicts do not change. The audit's crossing count leaves out only a ring's own links against the rows over it; a
+ring that crosses itself, its neighbour or the row it stands on is still counted (`edging-121901` 27.4 -> 6.8 per 100).
+
 **N53 — an sc seam stands over its join.** (2026-12-23, `standingSeams` / `standing_seams`; section 7.3.) P10 starts a seam stitch as a ridge in the free
 state; the blocked solve had only the plane, where a 6 mm stitch between two touching edges can only fall to one side. Its legs
 out of the plane neither push nor pull in it, so they are left out, and the stitch follows the two edge stitches it holds, sharing its

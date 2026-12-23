@@ -6,11 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Pattern } from '@/core/graph';
 import { paramsFor, simConfig } from '@/core/params';
-import { simulate } from '@/core/sim';
+import { compilePattern } from '@/core/notation';
+import { buildNetwork, ringsUnder, simulate } from '@/core/sim';
 import { createDriver } from './driver';
 import type { SimFrame } from './protocol';
 import { SvgView } from './SvgView';
-import { buildTopology, parseColor, PICOT_SEGS, picotLoops, rotationToY, type Palette } from './topology';
+import { buildTopology, parseColor, PICOT_SEGS, picotLoops, rotationToY, tierOffset, type Palette } from './topology';
 
 const fixtures = fileURLToPath(new URL('../../../../spec/fixtures/', import.meta.url));
 const load = (n: string) => JSON.parse(readFileSync(fixtures + n + '.graph.json', 'utf8')) as Pattern;
@@ -172,4 +173,15 @@ describe('convergence is reported (review R12)', () => {
     expect(capped.roundsConverged.some((c) => !c)).toBe(true);
     h.dispose();
   }, 120_000);
+});
+
+describe('N52: rings under a row are drawn one layer behind it', () => {
+  it('ring-band: those rings half a stitch back, everything else where it was', () => {
+    const pat = compilePattern(readFileSync(new URL('../../../../data/presets/edging/ring-band.cro', import.meta.url), 'utf8')).pattern!;
+    const net = buildNetwork(pat, paramsFor(pat)), t = buildTopology(net), down = new Set(ringsUnder(net).flatMap((r) => r.nodes));
+    expect(down.size).toBeGreaterThan(0);
+    expect([t.nLayers, t.ringLayer]).toEqual([2, true]);
+    const X = tierOffset(new Float32Array(3 * net.nParticles), t, [1, 0, 0, 0, 0, 1, 0, -1, 0]);
+    for (let i = 0; i < net.nNodes; i++) expect(X[3 * i + 2]).toBeCloseTo(down.has(i) ? -0.5 * t.wbar : 0, 5);
+  });
 });
