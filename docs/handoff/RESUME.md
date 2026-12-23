@@ -141,3 +141,10 @@ The owner is not named here on purpose.
 - 2026-12-23: the owner approved the labelled standing view ("Free shape, set on a table. The app doesn't know yet how much it would slump.") for hollow shapes, merge when green. Agent accf121672bbcfb38, branch `table-standing`. View only; replaced once swatch task 10 is measured.
 - 2026-12-23: pixel drawing tools (Flat / Round switch, select, stamps) reviewed, screenshots sent; agent a241ead7d5bbaadaa polishes the small flower, phone layout and a round resize bug (branch `worktree-agent-a241ead7d5bbaadaa`). Then combine with the yarn view and amounts, PR, merge when green (approved).
 - 2026-12-23: yarn view and yarn amounts reviewed (branch `worktree-agent-a74a7820f00f06c45`), screenshots sent; agent a241ead7d5bbaadaa joins both halves after its polish and tests the whole page. Then PR, merge when green (approved).
+- 2026-12-23: mosaic starts once the pixel designer is merged (owner). Notation check on small test patterns: overlay mosaic needs **no notation change**. These compile to the intended stitches:
+  - a row worked from the same side: `Row 2 (B): do not turn, sc in blo of each st across. (6)` (`turned: false`, starts at the first stitch of the row below);
+  - the drop-down stitch: `dc in flo of next st 2 rows below` (lands on the stitch in the same column, front loop, and the row goes on in the next column).
+  - Without `do not turn` a row is turned even when labelled `(RS)`, so the generator must write it in every row.
+  - Not accepted: "in front loop of", "corresponding st", "free loop of", "join A with sl st in first st". Use the forms above.
+  - Not yet checked: how the chart, yarn view and blocking draw a dc two rows down, a cut yarn at every row end, and a border over the ends.
+- Owner wants to see the joined pixel page, then the first mosaic designs (grid, chart, yarn picture, one full written pattern, the rules) before mosaic is merged.
