@@ -1,0 +1,41 @@
+Hats page, seconds from the tap on 3D to the finished picture (one hat at a time, same machine, software graphics)
+bucket sc preemie      before   2.1  after   1.5
+bucket sc toddler      before   7.3  after   2.8
+bucket sc adult-m      before  12.2  after   4.0
+bucket sc adult-xl     before  14.9  after   4.3
+bucket hdc preemie     before   2.0  after   1.3
+bucket hdc toddler     before   4.8  after   2.1
+bucket hdc adult-m     before   6.4  after   2.6
+bucket hdc adult-xl    before   6.3  after   3.1
+bucket dc preemie      before   1.7  after   1.4
+bucket dc toddler      before   4.5  after   1.9
+bucket dc adult-m      before   4.4  after   2.5
+bucket dc adult-xl     before   9.3  after   2.7
+sun sc preemie         before   2.6  after   1.4
+sun sc toddler         before  13.4  after   3.1
+sun sc adult-m         before  16.6  after   3.6
+sun sc adult-xl        before  25.6  after   6.2
+sun hdc preemie        before   2.0  after   1.6
+sun hdc toddler        before   4.8  after   2.9
+sun hdc adult-m        before   8.6  after   3.2
+sun hdc adult-xl       before  11.6  after   3.7
+sun dc preemie         before   1.9  after   1.5
+sun dc toddler         before   4.3  after   2.2
+sun dc adult-m         before   5.1  after   2.6
+sun dc adult-xl        before   8.7  after   4.1
+surprise 3             before  10.1  after   3.4
+surprise 5             before  21.9  after   6.2
+surprise 10            before  26.9  after   7.9
+surprise 11            before  11.4  after   3.6
+surprise 13            before  15.5  after   3.9
+surprise 14            before  11.1  after   3.7
+surprise 23            before  15.5  after   4.6
+surprise 24            before  10.9  after   3.7
+surprise 28            before  34.3  after   5.8
+surprise 33            before  13.0  after   3.5
+beanie                 before   4.8  after   3.4
+watch-cap              before   5.8  after   4.8
+slouchy                before   7.3  after   6.7
+winter                 before   3.5  after   3.1
+baby                   before   3.7  after   3.6
+34 hats with a brim: before 10.3 on average, after 3.3; slowest 34.3 and 7.9; slower than before: []

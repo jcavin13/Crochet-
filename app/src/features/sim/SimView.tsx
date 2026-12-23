@@ -10,7 +10,7 @@
 import { Component, Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Graph, Pattern } from '@/core/graph';
 import { analyzeFlatness, type RoundClass } from '@/core/flatness';
-import { paramsFor, type ParamSet } from '@/core/params';
+import { paramsFor, simConfig, type ParamSet } from '@/core/params';
 import { closedParts, outlinePins, projectPins, type BlockPin, type BlockSummary, type Network, type PinMode, type ProjectReport, type RegionReport, type SimPhase, type StuffReport } from '@/core/sim';
 import { useSettings } from '@/store';
 import { SegmentedControl, ShapeBadge, Slider, buttonClass } from '@/ui';
@@ -113,6 +113,8 @@ export interface SimViewProps {
   stuff?: StuffChoice;
   /** With `stuff`: what the gaps between the stitches show. Default the stuffing; 'dark' for a piece that is worn hollow. */
   inside?: Inside;
+  /** With `stuff`, for a hat whose design says so: its first brim round (0-based). The filling ends at the round before (core/sim/brim.ts). */
+  brim?: number;
   /** The person asks for an open piece to be shown sewn onto something flat (needed with `stuff`). */
   onStuff?: (c: StuffChoice) => void;
   /** Explicit pins `{node, x, y}` (mm, any rigid frame) for the blocked state. Default: physics.md §6. */
@@ -229,8 +231,8 @@ export function SimView(props: SimViewProps) {
   const [runAnyway, setRunAnyway] = useState(() => allowedLarge.has(pattern.graph));
   const held = nStitches > SIM_AUTO_MAX_NODES && !runAnyway && !allowedLarge.has(pattern.graph);
   const allowLarge = () => { allowedLarge.add(pattern.graph); setRunAnyway(true); };
-  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, stuff: stuff && stuffOptions(stuff), enabled: !held });
-  const closed = useMemo(() => (stuff && network ? closedParts(network, stuff.sewn) : null), [!!stuff, stuff?.sewn, network]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, stuff: stuff && { ...stuffOptions(stuff), ...(props.brim ? { brim: props.brim } : {}) }, enabled: !held });
+  const closed = useMemo(() => (stuff && network ? closedParts(network, stuff.sewn, simConfig, props.brim) : null), [!!stuff, stuff?.sewn, network, props.brim]); // eslint-disable-line react-hooks/exhaustive-deps
   const filling = useMemo(() => (closed?.ok ? closed.surfaces.map((c) => c.surface) : null), [closed]);
   const topology = useMemo(() => (network ? buildTopology(network) : null), [network]);
   const palette = usePalette();
