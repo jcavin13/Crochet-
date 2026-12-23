@@ -411,3 +411,27 @@ def test_a_crosswise_band_goes_straight_up_beside_its_end_shells():
         x = [o.qx[i] for i, nd in enumerate(nodes) if nd["round"] == r and nd["type"] != "ch" and o.has[i]]
         mid.append((min(x) + max(x)) / 2)
     assert len(mid) > 3 and np.ptp(mid[1:]) < 0.1 * w
+
+
+def test_rings_under_the_next_row():
+    """N52 (app: edgePins.test.ts): a row worked past a free ring lies over it; a chain arch may go round it."""
+    from crolab.embedding import rings_under
+    found = {}
+    for name in ("edging_ring_band", "edging_ring_arches", "edging_ring_trim", "edging_clover_rings", "edging_frame_rings"):
+        net = _ref_net(name)
+        found[name] = (len(rings_under(net)), sum(1 for s in net.graph.spaces if s["kind"] == "ring" and s.get("mid")))
+    assert found == {"edging_ring_band": (6, 6), "edging_ring_arches": (14, 14), "edging_ring_trim": (0, 10),
+                     "edging_clover_rings": (0, 5), "edging_frame_rings": (0, 20)}
+
+
+def test_a_strip_that_closes_into_a_frame_is_drawn_sewn():
+    """N54 (app: edgePins.test.ts): the ends meet at the last corner, in the blocked view only."""
+    from crolab.blocking import block_flat
+    pairs = {name: len(_ref_net(name).outline.sewn) for name in ("edging_frame_scallop", "edging_frame_filet_2", "edging_crosswise_frame_closed",
+                                                                "edging_crosswise_frame", "edging_v_shell")}
+    assert pairs == {"edging_frame_scallop": 4, "edging_frame_filet_2": 5, "edging_crosswise_frame_closed": 7,
+                     "edging_crosswise_frame": 0, "edging_v_shell": 0}
+    net = _ref_net("edging_frame_scallop")
+    r = block_flat(net)
+    Y = r["positions"]
+    assert r["sewn_ends"] and all(np.hypot(*(Y[a] - Y[b])) < 1.2 * gap for a, b, gap in net.outline.sewn)

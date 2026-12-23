@@ -594,15 +594,67 @@ def ring_overlaps(rp: dict | None, X: np.ndarray) -> list[float]:
     return out
 
 
+def standing_seams(net, inc: np.ndarray, pinned: np.ndarray) -> np.ndarray:
+    """N53 (2026-12-23, blockflat.ts `standingSeams`): the crocheted seam stitches of a project that stand up out of the
+    blocked plane, over the two touching edges they join, rows (stitch, its two anchors). A slip stitch (a slip-stitch
+    seam, a sewn one's thread) has no post to stand on and lies on the join; a pinned stitch lies where its pin is."""
+    pr, out, n = getattr(net, "project", None), [], net.n_nodes
+    if pr is not None:
+        for i in range(n):
+            A = net.anchor_particles[i]
+            if pr.seam[i] and inc[i] and not pinned[i] and net.graph.nodes[i]["type"] != "slst" and len(A) == 2 \
+                    and all(p < n and inc[p] and not pr.seam[p] for p in A):
+                out.append((i, A[0], A[1]))
+    return np.array(out, int).reshape(-1, 3)
+
+
+def _stand(Y: np.ndarray, stands) -> None:
+    """A standing seam stitch is midway between the two edge stitches it holds (N53), in place."""
+    if stands is not None and len(stands):
+        Y[stands[:, 0], :2] = 0.5 * (Y[stands[:, 1], :2] + Y[stands[:, 2], :2])
+
+
+def _stand_pull(g: np.ndarray, stands) -> None:
+    """... and shares its pull between them, in place."""
+    if stands is not None and len(stands):
+        f = 0.5 * g[stands[:, 0], :2]
+        np.add.at(g, (stands[:, 1], slice(0, 2)), f)
+        np.add.at(g, (stands[:, 2], slice(0, 2)), f)
+
+
+def _plane_springs(net, inc: np.ndarray, stands) -> np.ndarray:
+    """The springs of the blocked solve: those between included particles, but the legs of standing stitches (N53)."""
+    both = inc[net.i] & inc[net.j]
+    if stands is not None and len(stands):
+        up = {(int(s), int(p)) for s, a, b in stands for p in (a, b)}
+        for q in np.nonzero(both & (net.kind == 1))[0]:
+            a, b = int(net.i[q]), int(net.j[q])
+            if (a, b) in up or (b, a) in up:
+                both[q] = False
+    return both
+
+
+def _solve_springs(net, inc: np.ndarray, stands, sewn):
+    """(I, J, L, k, slack) of the blocked solve: `_plane_springs`, then the sewn ends (N54), as stiff as a
+    seam stitch's legs (N14)."""
+    both = _plane_springs(net, inc, stands)
+    out = net.i[both], net.j[both], net.L[both], net.k[both], net.slack[both]
+    if not sewn:
+        return out
+    a, b, gap = (np.array(v) for v in zip(*sewn))
+    k = float(load_sim_config()["k_wale"]) * float(net.params.stiffness("sc"))
+    more = a, b, gap.astype(float), np.full(len(sewn), k), np.zeros(len(sewn), net.slack.dtype)
+    return tuple(np.concatenate([x, y.astype(x.dtype)]) for x, y in zip(out, more))
+
+
 def pin_pull(net, Y: np.ndarray, inc: np.ndarray, nodes: list, T: np.ndarray, c: np.ndarray,
-             order=None, s: float = 1.0, rings=None, contact=None) -> float:
+             order=None, s: float = 1.0, rings=None, contact=None, stands=None, sewn=None) -> float:
     """Mean outward pull of the pins (physics.md §7.3): dE/ds = sum over pins of dE/dx_pin . (T - c),
     divided by the sum of the pins' distances |T - c| from the centre."""
     if not nodes:
         return 0.0
     N = net.n_particles
-    both = inc[net.i] & inc[net.j]
-    I, J, L, k, sl = net.i[both], net.j[both], net.L[both], net.k[both], net.slack[both]
+    I, J, L, k, sl = _solve_springs(net, inc, stands, sewn)
     Z = np.zeros((N, 3))
     Z[:, :2] = np.where(np.isnan(Y), 0.0, Y)
     _, g = energy_and_grad(Z.ravel(), I, J, L, k / L, N, sl)
@@ -613,6 +665,7 @@ def pin_pull(net, Y: np.ndarray, inc: np.ndarray, nodes: list, T: np.ndarray, c:
         g[:, :2] += ring_energy(rings, Z[:, :2])[1]
     if contact is not None:
         g[:, :2] += bar_energy(contact, Z[:, :2])[1]
+    _stand_pull(g, stands)
     arm = T - c
     dEds = float(np.sum(g[nodes, 0] * arm[:, 0] + g[nodes, 1] * arm[:, 1]))
     tot = float(np.sum(np.hypot(arm[:, 0], arm[:, 1])))
@@ -627,32 +680,35 @@ def pin_pull(net, Y: np.ndarray, inc: np.ndarray, nodes: list, T: np.ndarray, c:
 LINE_SEARCH_MAX = 50
 
 def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol: float, maxiter: int = 40000,
-                 order=None, s: float = 1.0, rings=None, contact=None, report: dict | None = None):
+                 order=None, s: float = 1.0, rings=None, contact=None, report: dict | None = None, stands=None, sewn=None):
     """In-plane relaxation (2 dof per particle) of the included particles with the pinned ones fixed:
     L-BFGS on the spring energy (tension-only springs as in the free solve). Returns (positions,
     energy, converged, iterations); `report`, when given, is filled with the convergence report
     (`_solve_once`): grad (the final largest gradient component over the free coordinates — the
     projected gradient of an unbounded problem), status (converged, line search, iteration cap) and
     iterations."""
-    out = _solve_once(net, X0, inc, pinned, gtol, maxiter, order, s, rings, contact)
+    out = _solve_once(net, X0, inc, pinned, gtol, maxiter, order, s, rings, contact, stands, sewn)
     rep = out[4]
     if report is not None:
         report.update(rep)
     return out[0], out[1], out[2], int(rep["iters"])
 
 
-def _solve_once(net, X0, inc, pinned, gtol, maxiter, order, s, rings, contact):
+def _solve_once(net, X0, inc, pinned, gtol, maxiter, order, s, rings, contact, stands=None, sewn=None):
     """One L-BFGS-B run of `solve_pinned`: (positions, energy, converged, iterations, report)."""
     N = net.n_particles
-    both = inc[net.i] & inc[net.j]
-    I, J, L, k, sl = net.i[both], net.j[both], net.L[both], net.k[both], net.slack[both]
+    I, J, L, k, sl = _solve_springs(net, inc, stands, sewn)
     kL = k / L
-    free = np.nonzero(inc & ~pinned)[0]
+    loose = inc & ~pinned
+    if stands is not None:
+        loose[stands[:, 0]] = False
+    free = np.nonzero(loose)[0]
     P = np.where(np.isnan(X0), 0.0, X0)
 
     def fun(x):
         Q = P.copy()
         Q[free] = x.reshape(-1, 2)
+        _stand(Q, stands)
         Y = np.zeros((N, 3))
         Y[:, :2] = Q
         E, g = energy_and_grad(Y.ravel(), I, J, L, kL, N, sl)
@@ -669,12 +725,14 @@ def _solve_once(net, X0, inc, pinned, gtol, maxiter, order, s, rings, contact):
             Eb, Gb = bar_energy(contact, Q)
             E += Eb
             g[:, :2] += Gb
+        _stand_pull(g, stands)
         return E, g[free, :2].ravel()
     r = minimize(fun, P[free].ravel(), jac=True, method="L-BFGS-B",
                  options={"maxiter": maxiter, "maxcor": 20, "gtol": gtol, "ftol": 1e-15, "maxfun": 2 * maxiter,
                           "maxls": LINE_SEARCH_MAX})
     out = X0.copy()
     out[free] = r.x.reshape(-1, 2)
+    _stand(out, stands)
     # (audit 2 section 6) no free particles: nothing to solve, trivially converged (np.max of an empty jac raises)
     grad = 0.0 if r.jac is None or r.jac.size == 0 else float(np.max(np.abs(r.jac)))
     ok = bool(r.success or grad <= 10 * gtol)
@@ -807,7 +865,7 @@ def is_judged(v: dict) -> bool:
     return v["course"] is not None or v.get("bars") is not None
 
 
-def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None) -> dict[int, dict]:
+def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None, stands=None) -> dict[int, dict]:
     """Per round (physics.md §7.3): length-weighted strain sum|d| / sum L - 1 of (a) its fabric's course
     springs — non-slack course springs with both ends real nodes of the round, travel stitches left
     out — and (b) its wales — wale springs from a stitch-counting node of the round to its anchors;
@@ -817,6 +875,8 @@ def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None)
     g, n = net.graph, net.n_nodes
     trav = travel_nodes(g)
     acc: dict[int, list] = {}
+    # N53: a standing stitch's legs are as long as they are, the plane shows only their feet
+    up = set() if stands is None else {int(s) for s in stands[:, 0]}
     for q in range(net.m):
         a, b = int(net.i[q]), int(net.j[q])
         if not (inc[a] and inc[b]):
@@ -839,6 +899,8 @@ def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None)
                 continue
             r = g.nodes[node]["round"]
             slot = 2
+            if a in up or b in up:
+                d = max(d, L)
         else:
             continue
         e = acc.setdefault(r, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -1015,6 +1077,19 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         pins = select_pins(net, emb, mode, config)
         nodes = pins.nodes
         T = pin_targets(pins, Z, (float(c[0]), float(c[1])))
+    # N54: the two ends of a strip that closes into a frame are drawn sewn together (the whole piece only): each two
+    # stitches that meet are held as far apart as they are when the ends touch; two pins on such a pair stand at the seam likewise
+    sewn = list(net.outline.sewn) if net.outline is not None else []
+    if not all(inc[a] and inc[b] for a, b, _ in sewn):
+        sewn = []
+    for a, b, gap in sewn:
+        if a in nodes and b in nodes:
+            i, j = nodes.index(a), nodes.index(b)
+            v = T[i] - T[j]
+            d = math.hypot(*v)
+            if d > gap:
+                m = 0.5 * (T[i] + T[j])
+                T[i], T[j] = m + 0.5 * gap * v / d, m - 0.5 * gap * v / d
     # no verdict without a layout (= blockflat.ts NO_LAYOUT)
     if getattr(net, "project", None) is None:
         g = net.graph
@@ -1028,6 +1103,8 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         raise ValueError(NO_LAYOUT)
     pinned = np.zeros(net.n_particles, bool)
     pinned[nodes] = True
+    # N53: a crocheted seam's stitches stand over the join, out of the plane
+    stands = standing_seams(net, inc, pinned)
     solves = []
     skip = ring_rounds(net.graph)
     # a round of fans on chain loops is not judged for compression: its stitches slide and bunch on
@@ -1067,12 +1144,13 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         # solve_pinned) gives none
         rep: dict = {}
         kw = {"report": rep} if solve_pinned is _SOLVE_PINNED else {}
-        Y, E, ok, it = solve_pinned(net, X0, inc, pinned, bc["gtol"], order=order, s=s, rings=rings, contact=contact, **kw)
-        rs = round_strains(net, Y, inc, bars)
+        Y, E, ok, it = solve_pinned(net, X0, inc, pinned, bc["gtol"], order=order, s=s, rings=rings, contact=contact, **kw,
+                                    **({"stands": stands} if len(stands) else {}), **({"sewn": sewn} if sewn else {}))
+        rs = round_strains(net, Y, inc, bars, stands)
         judged = {r: v for r, v in rs.items() if r not in skip}
         rec = {"s": s, "Y": Y, "E": E, "converged": ok, "iters": it, "rounds": rs, "report": rep,
                "compression": _compression(judged, loops_r), "stretch": _stretch(judged),
-               "pull": pin_pull(net, Y, inc, nodes, T, c, order, s, rings, contact), "wave": wave_of(Y, rs)}
+               "pull": pin_pull(net, Y, inc, nodes, T, c, order, s, rings, contact, stands, sewn), "wave": wave_of(Y, rs)}
         solves.append(rec)
         return rec
 
@@ -1320,7 +1398,7 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         "not_judged": not_judged, "disagrees": disagrees,
         "stretch": shown["stretch"][0], "stretch_round": shown["stretch"][1],
         "compression": shown["compression"][0], "compression_round": shown["compression"][1],
-        "rounds": shown["rounds"], "positions": Y, "embedding": emb, "pins": pins, "pin_nodes": list(nodes),
+        "rounds": shown["rounds"], "positions": Y, "stands": stands, "sewn_ends": bool(sewn), "embedding": emb, "pins": pins, "pin_nodes": list(nodes),
         "pin_targets": c + (T - c) * shown["s"],
         "solves": [(r["s"], r["compression"][0], r["stretch"][0], r["iters"], r["converged"]) for r in solves],
         "converged": shown["converged"], "seconds": time.perf_counter() - t0,
