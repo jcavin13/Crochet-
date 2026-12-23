@@ -214,7 +214,8 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   eased by the smallest share of itself (least squares) that brings the last row's tops onto the foundation
   chain, half a chain's width off it, the whole turn exactly 360°; if one needs more than 30 %
   (`FRAME_EASE`) the strip stays open. Pinned by `edging_crosswise_frame_closed`.
-  (c) *A fan the next row goes round* (`roundFans`): a fan of ≥ 5 stitches in a chain loop (N8e) that
+  (c) *A fan the next row goes round* (`roundFans`): a fan of ≥ 5 stitches in a chain loop (N8e) at either end of its row
+  (2026-12-22, SPEC_NOTES N46: not a corner group or the filling of an arch in the middle of a row) that
   only the next row works into, one stitch in each (`ch 1, (dc, ch 1) in each st across`): the fan is
   laid as a scallop as N8e lays a free one, and each of those stitches stands its height out from its
   fan stitch, away from the fan's base, the chains between them on that second arc; a node past the
@@ -364,6 +365,10 @@ square and the hexagon motif (a turning chain across the first segment, from E5)
   only the room the row below gives it, also beside a stitch worked into a chain space; a cover of
   stitches only is drawn a stitch height out from the ring, its course and bend rest lengths those of
   that circle (packed to `pack_min` at most).
+* **The chain in the middle of a V** (SPEC_NOTES N48, 2026-12-22): in a row after the first, chains between stitches worked into
+  one stitch have no room between their legs; they take what the row leaves free beside the V, to the feet of the next
+  stitches either side (from foot to foot, less half of what stands on each foot; half of that where the neighbour is a V too), at most their own width, and stand up as a loop only when that is
+  shorter than they are.
 * **Chains over skipped stitches** (SPEC_NOTES N42, 2026-12-22): in a row after the first, chains between two
   stitches that are worked into stitches take at most the room of the stitches they skip, however wide the row's own stitches are.
 * **A crosswise edging's end shell** (SPEC_NOTES N44, 2026-12-22): a shell of at least `EDGE_FAN` stitches in the
@@ -429,7 +434,8 @@ Further pin rules (2026-12-09…10; listed here 2026-12-08, audit §1.4, `select
   distance within 1e-6 mm, go to the first stitch made.
 * *Edging tips*: the last row of a row piece with nothing after it (an edging), when its relief is at
   least half a stitch high: one pin per run of the row standing in the upper half of its relief, at the
-  run's highest node (the middle one of a level top). On a mitred frame (2026-12-22, SPEC_NOTES N41) the height is the
+  run's highest node (the middle one of a level top), seen from outside: not a ring's own chain, under the stitches worked
+  into it (SPEC_NOTES N47). On a mitred frame (2026-12-22, SPEC_NOTES N41) the height is the
   distance out from the side the node belongs to, and the pins are the runs' tips that are seen from outside, the last
   row's nodes on the mitres and the strip's two sewn ends, with blocking wires between them; they replace the smooth-edge pins.
 * *Side scallops* (2026-12-22, `sideScallops`): an edging worked crosswise has its scallops along its side: a

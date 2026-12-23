@@ -167,3 +167,21 @@ Read as the pattern's own and left:
 
 Open: `beeton-doyley-rosette-8` (crossings 7.1 -> 7.0; its loops are 30 % too long and fall to one side), and one small crossing at the picot tip of each arm of
 `snowflake/tiny` and `new/snowflake-6-488934`, not looked into.
+
+## Cycle 3, frames and edgings
+
+`results/{3,1,2,control}-frames.jsonl` against `3-round` and `{1,2,control}-cycle3-round` (SPEC_NOTES N46 to N49; `img/frames-yarn.jpg`).
+
+| piece | cause | crossings per 100 | verdict |
+|---|---|---|---|
+| `new/edging-510098-frame` | N46: chains spread between two corner groups | 151.6 -> 3.3 | can't judge -> flat 3 % |
+| `new/edging-770660-frame` | N46 | 42.7 -> 1.7 | flat 2 -> 3 % |
+| `new/edging-534954-frame` | N46: `5 sc in next ch-5 sp` taken for scallops | 55.4 -> 0 | no 29 % -> flat 4 % |
+| `new/edging-963908-repeats` | N46, N47: 21 pins inside the rings | 2.4 -> 2.8 | flat 7 -> 3 % |
+| `new/edging-640154-repeats-graduated` | N48: a V's chain had no width in one row and a stitch's in the next | 3.1, longest stitch 3.9 -> 2.6 | flat 1 % |
+
+Library presets whose verdict changes: `fan-arches` no to flat 1 % (longest stitch 2.8 -> 1.3 times its height), `roll-fans` firm 12 to flat 6 %, with a worse
+picture (6.4 -> 16.9): its third row is a third narrower than the row under it, which is now as wide as it should be. That is N43's subject.
+
+Left: `new/edging-121901-repeats` works its shells straight over rings taller than the shell row, so they cross in any flat picture;
+`projects/project_hex_halves` is an sc seam, a ridge the flat view cannot stand up (N49, tried and not adopted).

@@ -688,6 +688,27 @@ per 100, and another rose worse; not adopted.
 Nor was drawing the slip stitch that closes a round on its first stitch (it is drawn on the round's circle, up to 14 mm away): the roses gained, but
 `gap-wheel-28` went from 110 crossings to 223.
 
+**N46 — only a scallop beside the band is worked round.** (2026-12-22; section 7, round 11 (c).) A row worked a stitch in each stitch of a fan in a chain
+loop goes round the fan. That was meant for a crosswise edging's scallop, but the corner groups of a mitred frame (`(3 tr, ch 1, 3 tr) in next
+ch-1 sp`) and the filling of arches (`5 sc in next ch-5 sp`) passed for such fans too, and every chain of the row between two of them was put
+midway to the next one: rings and points bunched at the far end of two sides (`edging-770660-frame`, `-510098-frame`), a
+frame folded over itself (`-534954-frame`, 29 %, "will not block flat"; now 4 %). The fan must now hold an end of its row. Of the library and the four samples
+(759 patterns) only these three and `edging-963908-repeats` change. Reference `edging_frame_corner_fans`.
+
+**N47 — no pin on a ring's own chain.** (2026-12-22; section 7, the tips of a last row.) The chain ring inside `10 sc in ring` is as high as a tip, and was
+pinned under its own stitches. A tip must be seen from outside, on a straight edging as on a frame (N41).
+
+**N48 — a V's chain opens over the stitches skipped beside it.** (2026-12-22, `vRoom` / `v_rooms`.) `sk next st, (dc, ch 1, dc) in next st, sk
+next st, dc in next st`: the chain stands between two legs in one stitch, so it was given no width and the row came out a quarter narrower than
+the one below; the same V worked into the ch-1 space a row later had its full width, and the rows stepped (`edging-640154`, Row 2 to 3).
+It now takes the room the neighbours leave. End stitches of the V rows in the library are drawn 1.1 to 1.5 times their height, for 1.4 to 5.5;
+the preset `fan-arches` goes from "will not block flat" to flat, `roll-fans` from firm to flat with a worse picture: its third
+row, 65 stitches over 97, is N43's subject and stands on a row that is now as wide as it should be. Reference `edging_v_shell`.
+
+**N49 — tried, not adopted: an sc seam laid over to one side.** (2026-12-22.) A seam of sc is 6 mm tall and holds two edges that touch: it is a ridge, and in the plane its
+stitches fall to either side of the join and drag the edges into a zigzag (`project_hex_halves`, `project_granny_2x2_sc_seam`, 9.1 and
+11.2 crossings per 100). Starting it on one side gave 6.3 and 9.8. The flat view cannot stand a ridge up.
+
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
 Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,

@@ -658,6 +658,30 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         }
         return rings ? left / rings : NaN;
       };
+      // (N48) the chain in the middle of a V (`sk next st, (dc, ch 1, dc) in next st, sk next st`) has no room between its
+      // legs, which stand in one stitch: it opens over what the V's neighbours leave free of the stitches skipped beside
+      // it, half of that where the neighbour is a V too, and no further than its own width
+      const vRoom = new Map<number, number>();
+      if (opts.spread && !first) {
+        const foot = (i: number) => { const a = g.nodes[i].into[0]; return g.nodes[i].into.length === 1 && a && 'node' in a && !a.part && course.has(a.node) && out.has[a.node] ? a.node : -1; };
+        const grp: { a: number; st: number[]; ch: number[]; W: number }[] = [], gap: number[] = [];
+        let run: number[] = [];
+        for (const i of ids) {
+          if (!counts(g, i) || ringCover.has(i)) { run.push(i); continue; }
+          const a = foot(i), cur = grp[grp.length - 1];
+          if (cur && a >= 0 && cur.a === a) { cur.st.push(i); cur.W += out.c[i]; cur.ch.push(...run); }
+          else { grp.push({ a, st: [i], ch: [], W: out.c[i] }); let L = 0; for (const x of run) L += out.c[x]; gap.push(L); }
+          run = [];
+        }
+        const own = (e: { ch: number[] }) => e.ch.length > 0 && e.ch.every((x) => chsp.get(x) === r && g.nodes[x].type === 'ch');
+        const side = (k: number, j: number) => {
+          const e = grp[k], f = grp[j];
+          if (!f || f.a < 0) return 0;
+          const free = hyp2(out.qx[f.a] - out.qx[e.a], out.qy[f.a] - out.qy[e.a]) - 0.5 * (e.W + f.W) - gap[Math.max(k, j)];
+          return free * (own(f) ? 0.5 : 1);   // (less than nothing where the stitches beside it need its room)
+        };
+        grp.forEach((e, k) => { if (e.a >= 0 && own(e)) { let have = 0; for (const x of e.ch) have += out.c[x]; vRoom.set(e.a, Math.min(1, Math.max(0, side(k, k - 1) + side(k, k + 1)) / have)); } });
+      }
       const halves: number[] = [];
       let p = -1;
       for (const i of ids) {
@@ -670,7 +694,8 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
           const ch = between.filter((x) => chsp.get(x) === r || g.nodes[x].tag === 'knot');
       const room = first ? firstRoom(p, i) : (() => {
             const knots = between.some((x) => g.nodes[x].tag === 'knot');
-            const xp = ax(p, knots), xq = ax(i, knots);
+            const xp = ax(p, knots), xq = ax(i, knots), a = g.nodes[i].into[0], v = a && 'node' in a && between.length ? vRoom.get(a.node) : undefined;
+            if (v !== undefined && ch.length === between.length && g.nodes[p].into.some((b) => 'node' in b && 'node' in a && b.node === a.node)) { let L = 0; for (const x of ch) L += out.c[x]; return v * L; }
             if (!(xp && xq) && between.some((x) => midRing.has(x))) return ringRoom(pos.get(p)!, pos.get(i)!);
             return xp && xq ? hyp2(xq[0] - xp[0], xq[1] - xp[1]) - 0.5 * (out.c[p] + out.c[i]) : NaN;
           })();
@@ -866,7 +891,10 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         // two-row fan: `ch 1, (dc, ch 1) in each st across` round it): that row goes round it too
         const rNext = g.nodes[rn.ids[0]].round + 1;
         // (only a fan in a chain loop: a shell in a stitch under a row of sc is a row of the band)
-        const inLoop = rn.a >= n;
+        // (N46) … at an end of its row: a scallop beside the band, not a corner group or the filling of an arch in the
+        // middle of a row (`(3 tr, ch 1, 3 tr) in next ch-1 sp`, `5 sc in next ch-5 sp`), which the next row runs over
+        const st = ids.filter((i) => counts(g, i) && out.c[i] > 0);
+        const inLoop = rn.a >= n && (rn.ids[0] === st[0] || rn.ids[rn.ids.length - 1] === st[st.length - 1]);
         for (let j = rn.ids[rn.ids.length - 1] + 1; j < n; j++) for (const a of g.nodes[j].into) {
           if (!('node' in a) || !inRun.has(a.node) || a.part === 'side') continue;
           if (opts.roundFans && inLoop && g.nodes[j].round === rNext && g.rounds[rNext]?.kind === 'row' && counts(g, j) && g.nodes[j].into.length === 1) { rounded.add(rn.ids[0]); continue; }

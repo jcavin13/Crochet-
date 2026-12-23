@@ -364,6 +364,33 @@ def test_a_row_of_puffs_and_chains_is_as_long_as_the_row_below():
     assert max(b / a for a, b in zip(span, span[1:])) < 1.05
 
 
+def test_a_row_runs_straight_over_corner_groups_and_arch_fillings():
+    """N46 (app: edgePins.test.ts)."""
+    net = _ref_net("edging_frame_corner_fans")
+    o, nodes = net.outline, net.graph.nodes
+    d = [np.hypot(o.qx[i] - o.qx[j], o.qy[i] - o.qy[j]) for i, j, k in zip(net.i, net.j, net.kind)
+         if k == 0 and i < net.n_nodes and j < net.n_nodes and nodes[i]["round"] == nodes[j]["round"] >= 1 and o.has[i] and o.has[j]]
+    w = float(net.width[next(i for i, nd in enumerate(nodes) if nd["type"] == "dc")])
+    assert len(d) > 400 and max(d) < 4 * w   # 9.6 before
+
+
+def test_no_pin_on_a_covered_rings_own_chain():
+    """N47 (app: edgePins.test.ts)."""
+    from crolab.embedding import reference_embedding, select_pins
+    net = _ref_net("edging_ring_trim")
+    ring = {c for s in net.graph.spaces if s["kind"] == "ring" and s.get("mid") for c in s["chains"]}
+    assert ring and not ring & set(select_pins(net, reference_embedding(net)).nodes)
+
+
+def test_a_row_of_v_stitches_is_as_long_as_the_row_below():
+    """N48 (app: edgePins.test.ts)."""
+    net = _ref_net("edging_v_shell")
+    o = net.outline
+    rows = [next(r for r, rd in enumerate(net.graph.rounds) if rd.get("label") == lab) for lab in ("Row 1", "Row 2")]
+    a, b = (np.ptp([o.qx[i] for i, nd in enumerate(net.graph.nodes) if nd["round"] == r and nd["type"] != "ch" and o.has[i]]) for r in rows)
+    assert 0.95 < b / a < 1.05   # 0.75 before
+
+
 def test_a_crosswise_band_goes_straight_up_beside_its_end_shells():
     """N44 (app: edgePins.test.ts)."""
     net = _ref_net("edging_crosswise_end_shell")
