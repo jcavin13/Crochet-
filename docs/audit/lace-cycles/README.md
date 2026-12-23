@@ -167,3 +167,98 @@ Read as the pattern's own and left:
 
 Open: `beeton-doyley-rosette-8` (crossings 7.1 -> 7.0; its loops are 30 % too long and fall to one side), and one small crossing at the picot tip of each arm of
 `snowflake/tiny` and `new/snowflake-6-488934`, not looked into.
+
+## N43 and N45: narrow rows and the climb between stitches, in rows only
+
+Adopted 2026-12-23 for patterns worked in rows: see "Rows only" below. The next two parts are the experiments that led there.
+
+### N43 alone
+
+A row narrower than the row below is spread over it. Needed stretch (firm from 10 %, not flat from 20 %):
+
+| edging | without N43 | with N43 | roll 1.25x | 1.5x | 1.75x | 2x | step at its true length, roll 1x |
+|---|---|---|---|---|---|---|---|
+| `new/edging-419798-repeats` | firm 14 | no 42 | no 28 | firm 19 | firm 17 | firm 12 | flat 4 |
+| `new/edging-840745-repeats` | flat 8 | no 32 | no 20 | can't judge 13 | flat 9 | flat 7 | flat 0 |
+| `new/edging-854513-repeats` | flat 6 | no 36 | can't judge 17 | flat 6 | flat 7 | flat 6 | flat 3 |
+| preset `roll-fans` | firm 12 | no 41 | no 23 | flat 9 | firm 11 | flat 8 | flat 7 |
+
+The same rows with dc in place of the rolls, without and with N43: 2 dc over 4 stitches 6 to 25 (no) and 4 to 17 (can't judge); 3 and 4 dc over 4 unchanged,
+flat; over 6, 3 dc 3 to 28 (no), 4 dc 4 to 10 (firm), 5 dc 7 and 7 (flat). Library shell edgings (scallop, corded-shell, v-shell,
+cluster-scallop, shell-v-insertion, graduated-fans, knot-shell-v, frame-scallop, crosswise-fan): all flat with and without; `fan-arches` goes from no to flat.
+"Step at its true length" is an experiment: a course spring between two stitches of different height rests at the distance between their tops.
+Two existing tests fail with this commit and are left as they are, because what they assert is the decision: `blocked12.test.ts` "rolls blocks
+flat" (32 %) and `blocked10.test.ts` "crosswise insertion … block flat" (needs 5.1 %, the test allows 5.0).
+
+### N43 with N45, everywhere
+
+N45 makes the experiment a rule: at an edge, a course spring between two stitches of different height rests at the distance between their tops
+Needed stretch:
+
+| edging | neither | N45 only | N43 only | both |
+|---|---|---|---|---|
+| `new/edging-419798-repeats` | firm 14 | flat 7 | no 42 | flat 7 |
+| `new/edging-840745-repeats` | flat 8 | flat 1 | no 32 | flat 3 |
+| `new/edging-854513-repeats` | flat 6 | flat 3 | no 36 | flat 5 |
+| preset `roll-fans` | firm 12 | flat 1 | no 41 | flat 8 |
+| preset `fan-arches` | no (folds) | flat 1 | flat | flat 7 |
+| 2 dc over 4 stitches (two samples) | flat 6, 4 | flat 7, 2 | no 25, can't judge 17 | flat 9, 8 |
+| 3 dc over 6 | flat 4 | flat 2 | no 28 | can't judge 16 |
+| 4 dc over 6 | flat 4 | flat 3 | firm 10 | firm 10 |
+
+The first form of N45 covered every round and turned the presets `mandala/fives` and `fives-checked` into "will not block flat" and about
+a dozen flat round pieces into firm: petal rounds inside a doily grew while the round laid level on them did not. It now covers only
+stitches nothing later is worked into. Verdicts it still changes in the samples: `mandala/petal-wheel` firm 12 to flat 7;
+`new/mandala-7-743070` flat to no (its last round has 336 stitches in 112 one-chain spaces and had 65 crossings, now 290);
+`new/mandala-6-928018` flat to no (the petals of round 4 already crossed in the layout, 39 crossings, now 55: close to the line either way).
+In the library (the 99 presets and corpus pieces either rule moves), both rules or N45 alone: `petal-wheel` and `triple-whorl` firm to flat,
+`roll-fans` firm to flat, `fan-arches` no to flat; `vintage-riego-vine-leaf-3` from "can't judge" to no, a small leaf tangled before and after (156 and 104
+crossings). With N43 the narrow rows of `v-shell`, `arch-insertion`, `clover-rings`, `picot-arch-lace`, `shell-v-insertion` and
+the generated `744953-repeats-fan`, `640154-` and `6931-repeats-graduated` need 4 to 8 points more stretch and stay flat.
+Runs kept: `results/{1,2,3,control}-n45.jsonl` and `-n43-n45.jsonl`.
+`blocked12.test.ts` passes again with both; `blocked10.test.ts` "crosswise insertion … block flat" still needs 5.1 % where it allows 5.0, from N43.
+Two tests about `vintage-riego-vine-leaf-3` ("can't judge": `simview.test.tsx` A2, `blockwords.test.tsx` B4) fail with N45. All three are left as they are.
+The other views, same 99 pieces: "On a table" keeps its class on every piece. The free view changes class on 14, both ways, most of them near a
+limit; the four insertions and arches with a narrow middle row (`arch-insertion`, `picot-arch-lace`, `shell-v-insertion`,
+`fan-arches`) go from flat to a gentle cup, since the tight row now draws the strip in.
+
+### Rows only (the version adopted)
+
+Both rules act where the graph has no round and the pattern is no project (`inRows`; `spec/physics.md` section 3). It ships with the frame and edging rules
+N46 to N48 (next part). Runs `results/{1,2,3,control}-rolls-frames.jsonl` against `*-frames`; picture `img/roll-fans-clover-yarn.jpg`.
+The networks and layouts of all 582 round pieces, 33 projects and 30 pieces with rows and rounds (the samples, `polygons`, `data/`, `spec/fixtures`)
+are bit for bit as before N43 to N48; 43 of 147 pieces in rows move with N43 and N45. The two mandalas and the vine leaf keep their old verdicts.
+
+| preset | before N43 to N48 | N46 to N48 | all |
+|---|---|---|---|
+| `roll-fans` | firm 12 %, longest stitch 6.4 heights, 67 crossings per 100 | flat 6 %, 16.9, 0 | flat 7 %, 1.2, 0 |
+| `clover-rings` | flat 2 %, 3.0, 0 | flat 1 %, 1.1, 2.6 | the same |
+| `fan-arches` | no (folds), 2.8, 16.1 | flat 1 %, 1.3, 4.4 | flat 2 %, 1.3, 9.6 |
+| `v-shell` | flat 5 %, 5.5, 0 | flat 6 %, 1.1, 0 | flat 3 %, 1.1, 0 |
+
+Changed verdicts, against `*-frames`: `new/edging-419798-repeats` firm 14 to flat 7 %. In `data/`, against the state before all these rules: `roll-fans` and `fan-arches`.
+None got a worse word. Better: `new/edging-840745-repeats` crossings 29.6 -> 4.6, `new/edging-687318-repeats` 26.5 -> 15.8, longest stitch of `new/edging-854513-repeats` 25.3 -> 1.1.
+Worse, crossings per 100: `new/edging-472934-repeats` 13 -> 43 and `new/edging-121901-repeats` 27 -> 37 (rings along the edge), `edging/frame-fan-arches` 6.7 -> 9.2 with `wave`
+0.14 -> 0.19, `new/edging-510098-frame` 3.3 -> 5.6, `new/edging-31497-frame` 5.4 -> 7.7, `new/edging-950298-frame` 11.9 -> 13.6.
+
+Free view, `data/` before all these rules and now: `vintage-beeton-clover-border` flat to ruffle, `clover-rings` ruffle to flat, `crosswise-frame-2` cup to flat. "On a table": no class
+changes. Without N48 the narrow V rows made four insertions and arches cup, and `blocked10.test.ts` needed a wider allowance; with it neither is so,
+and the test is unchanged at 5 %.
+
+## Cycle 3, frames and edgings
+
+`results/{3,1,2,control}-frames.jsonl` against `3-round` and `{1,2,control}-cycle3-round` (SPEC_NOTES N46 to N49; `img/frames-yarn.jpg`).
+
+| piece | cause | crossings per 100 | verdict |
+|---|---|---|---|
+| `new/edging-510098-frame` | N46: chains spread between two corner groups | 151.6 -> 3.3 | can't judge -> flat 3 % |
+| `new/edging-770660-frame` | N46 | 42.7 -> 1.7 | flat 2 -> 3 % |
+| `new/edging-534954-frame` | N46: `5 sc in next ch-5 sp` taken for scallops | 55.4 -> 0 | no 29 % -> flat 4 % |
+| `new/edging-963908-repeats` | N46, N47: 21 pins inside the rings | 2.4 -> 2.8 | flat 7 -> 3 % |
+| `new/edging-640154-repeats-graduated` | N48: a V's chain had no width in one row and a stitch's in the next | 3.1, longest stitch 3.9 -> 2.6 | flat 1 % |
+
+Library presets whose verdict changes: `fan-arches` no to flat 1 % (longest stitch 2.8 -> 1.3 times its height), `roll-fans` firm 12 to flat 6 %, with a worse
+picture (6.4 -> 16.9): its third row is a third narrower than the row under it, which is now as wide as it should be. That is N43's subject, and with N43 it is mended (above).
+
+Left: `new/edging-121901-repeats` works its shells straight over rings taller than the shell row, so they cross in any flat picture;
+`projects/project_hex_halves` is an sc seam, a ridge the flat view cannot stand up (N49, tried and not adopted).

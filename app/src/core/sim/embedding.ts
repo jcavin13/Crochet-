@@ -1717,7 +1717,11 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
           const pts = [st[0], ...(o.mitre ?? []), ...seenFromOutside(net, P, tips), st[st.length - 1]];
           groups.splice(0, groups.length, [[...new Set(pts)].sort((a, b) => a - b), 0]);
           repeats = groups[0][0].length; sym = false; useValleys = false;
-        } else if (tips.length >= 2) groups.push([tips, 0]);
+        } else if (tips.length >= 2) {
+          // (N47) … nor on a ring's own chain, with the stitches worked into the ring all round it
+          const seen = seenFromOutside(net, P, tips);
+          if (seen.length >= 2) groups.push([seen, 0]);
+        }
       }
     }
   }
