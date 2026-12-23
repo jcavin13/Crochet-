@@ -148,3 +148,4 @@ The owner is not named here on purpose.
   - Not accepted: "in front loop of", "corresponding st", "free loop of", "join A with sl st in first st". Use the forms above.
   - Not yet checked: how the chart, yarn view and blocking draw a dc two rows down, a cut yarn at every row end, and a border over the ends.
 - Owner wants to see the joined pixel page, then the first mosaic designs (grid, chart, yarn picture, one full written pattern, the rules) before mosaic is merged.
+- 2026-12-23: owner asked for a real attempt at simulating stuffing in amigurumi. None existed (only the design in `docs/amigurumi_notes.md` section 5; issues A2, P3). Agent aeccd24485d2af7d3 builds an extra "Stuffed" view for closed pieces, branch `stuffing`. Everything else must stay bit-identical. Show the owner pictures first; merging it has not been approved yet.
