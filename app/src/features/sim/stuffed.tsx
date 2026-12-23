@@ -23,7 +23,6 @@ export function openReasonText(reason: OpenReason, stitches?: number): string {
       : 'The stuffed shape is only worked out for pieces that start from a magic ring or a small ring of chains, and this one does not.';
     case 'lace': return 'This piece has chain loops, so stuffing would come out through the holes.';
     case 'open': return `This piece is open at the end (${stitches ?? 'many'} stitches; up to ${GATHER_MAX} can be drawn shut with the yarn end), so it does not hold stuffing by itself.`;
-    case 'ring': return 'This piece has a wide flat ring partway up, like the underside of a mushroom cap. This estimate would puff it out into a ball, so it is not shown.';
     case 'order': return 'The stuffed shape needs rounds worked one into the next; here some stitches are worked elsewhere, so it is not shown.';
   }
 }
@@ -45,7 +44,11 @@ export const stuffedSize = (r: StuffReport) => `about ${cm(r.width)} cm across, 
 export function stuffedNotes(r: StuffReport): string[] {
   const out: string[] = [];
   if (r.sewn) out.push('The open end is drawn as if it were sewn onto something flat.');
-  if (r.leftOut.length) out.push(`Not shown: ${r.leftOut.map((n) => n.toLowerCase()).join(', ')}. How a part worked into the body hangs on it once it is stuffed is not worked out.`);
+  if (r.leftOut.length) out.push(`Not shown: ${r.leftOut.map((n) => n.toLowerCase()).join(', ')}. It does not close by itself, and only parts worked in plain rounds all round a stuffed body are placed on it.`);
+  if (r.packed) out.push('Packed filling holds a wide flat underside nearly flat. How firmly it does so is assumed, not measured.');
+  const hangs = r.hung.filter((n) => !r.bunched.includes(n)), names = (v: string[]) => v.map((n) => n.toLowerCase()).join(' and ');
+  if (hangs.length) out.push(`The ${names(hangs)} ${hangs.length === 1 ? 'hangs' : 'hang'} as the stitch counts ask, outside the body. The weight of the fabric is not counted, so in life the edge sits a little lower.`);
+  if (r.bunched.length) out.push(`The ${names(r.bunched)} ${r.bunched.length === 1 ? 'is' : 'are'} too narrow to pass over the body below, so the fabric bunches up at the join.`);
   if (r.crossings) out.push(`The fabric passes through itself in ${r.crossings} ${r.crossings === 1 ? 'place' : 'places'} here; in life it would press against itself instead.`);
   return out;
 }

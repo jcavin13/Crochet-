@@ -29,10 +29,9 @@ export interface ClosedSurface {
 /**
  * Why a piece has no closed surface: worked in rows; begun round a foundation chain or a wide ring;
  * chain spaces or loops in the fabric; the last round left open (`stitches` round); or its stitches do
- * not go once round the round below in order (short rows, stitches worked further down). `ring`: it would
- * close, but has a wide flat ring partway up, which an even filling puffs out (stuff.ts `flatRing`).
+ * not go once round the round below in order (short rows, stitches worked further down).
  */
-export type OpenReason = 'rows' | 'start' | 'lace' | 'open' | 'order' | 'ring';
+export type OpenReason = 'rows' | 'start' | 'lace' | 'open' | 'order';
 export type SurfaceResult = { ok: true; surface: ClosedSurface } | { ok: false; reason: OpenReason; stitches?: number };
 
 /** The stitches of round r that carry the fabric, in working order (turning chains and joins left out). */
