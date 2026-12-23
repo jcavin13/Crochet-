@@ -1,0 +1,13 @@
+/* Yarn preview of the pixel designer. Tokens only. */
+.px-yarnview { min-width: 0; }
+.px-yarnview--under { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
+.px-yarnview--under > .px-yarnview__stage { align-self: stretch; }
+.px-yarnview__stage {
+  display: flex; justify-content: center; min-width: 0;
+  padding: var(--s-2) 0; border-radius: var(--radius); background: var(--surface-2); overflow: hidden;
+}
+.px-yarnview__stage canvas { display: block; }
+.px-yarnview__note { margin: 0; line-height: 1.45; }
+.px-yarnview__more summary { cursor: pointer; color: var(--ink-2); min-height: 32px; display: inline-flex; align-items: center; }
+.px-yarnview__more ul { margin: 0; padding-left: var(--s-5); }
+@media (pointer: coarse) { .px-yarnview__more summary { min-height: var(--tap); } }

@@ -67,6 +67,7 @@ import {
   toast,
 } from '@/ui';
 import { GridCanvas } from './GridCanvas';
+import { YarnPreview } from './preview/YarnPreview';
 import {
   addPaletteColor,
   applySurprise,
@@ -528,6 +529,8 @@ export function PixelEditor({
     </>
   );
 
+  const yarnView = { grid: state.grid, params, pattern: compiled.pattern, effectivePlan: written.effectivePlan };
+
   // Left pane: interactive painting canvas + tools + settings
   const canvasPane = (
     <div className="px-col">
@@ -702,6 +705,7 @@ export function PixelEditor({
           onStrokeEnd={handleStrokeEnd}
           onStrokeCancel={handleStrokeCancel}
         />
+        <YarnPreview {...yarnView} place="under" />
 
         {/* Symmetry controls while painting (E2: only exact ring divisors on round grids) */}
         {state.grid.shape === 'rect' ? (
@@ -1102,6 +1106,7 @@ export function PixelEditor({
   // Right pane: stacked cards (no nested tab bar — E7!) for Chart, Row-by-row guide, Checks, Written pattern
   const outputPane = (
     <div className="px-col">
+      <YarnPreview {...yarnView} place="side" />
       {/* 1. Grid chart */}
       <Card className="px-canvas-card">
         <div className="px-toolbar">
