@@ -12,7 +12,7 @@ import { springEnergy, type SpringSet } from './lbfgs';
 import { formOf } from './formStart';
 import { createSim } from './sim';
 import { simulate } from './solve';
-import { addFillEnergy, closedParts, fillPressure, Filling, setupStuffing, STUFFED_STRETCH } from './stuff';
+import { addFillEnergy, closedParts, fillPressure, flatRing, Filling, setupStuffing, STUFFED_STRETCH } from './stuff';
 
 const HEAD = 'title: t\nterms: US\nyarn: medium-4\nhook: 5.0mm\nnotation: 2\n\n';
 function pattern(text: string) {
@@ -99,7 +99,26 @@ Rnd 6: ${extra}ch 1, ${st}2tog x6, join. (6)
     expect(why(pattern('Row 1: ch 11, sc in 2nd ch from hook and each ch across, turn. (10)\nRow 2: ch 1, sc in each st across. (10)\n'))).toEqual(['rows', undefined]);
     expect(why(pattern('Rnd 1: ch 4, join to form a ring, ch 1, *sc in ring, ch 3* x6, join. (6)\nRnd 2: *3 sc in next ch-3 sp* x6. (18)\n'))[0]).toBe('lace');
     // asked for, an open end is closed by a flat lid
-    for (const n of ['bowl', 'cylinder', 'cone', 'mushroom']) expect(closedParts(netOf(preset(n)), true).ok, n).toBe(true);
+    for (const n of ['bowl', 'cylinder', 'cone']) expect(closedParts(netOf(preset(n)), true).ok, n).toBe(true);
+  });
+});
+
+describe('a wide flat ring partway up', () => {
+  it('is measured on the form: not a disc at a closed end, not a step of one round', () => {
+    const h = 6, tube = (n: number, r: number, z0: number) => Array.from({ length: n }, (_, k) => [r, z0 + h * k]);
+    const R = (p: number[][]) => p.map((q) => q[0]), Z = (p: number[][]) => p.map((q) => q[1]);
+    const disc = [6, 12, 18, 24, 30].map((r) => [r, 0]);
+    const drum = [...disc, ...tube(8, 30, 6), ...[24, 18, 12, 6].map((r) => [r, 48])];
+    expect(flatRing(R(drum), Z(drum), true)).toBe(0);
+    // left open at 6, the same end is a ring round a hole
+    expect(flatRing(R(drum), Z(drum), false)).toBeCloseTo(24 / 30);
+    const stalk = [[6, 0], [12, 0], ...tube(6, 12, 6), [18, 36], [24, 36], [30, 36], ...tube(3, 36, 40)];
+    expect(flatRing(R(stalk), Z(stalk), true)).toBeCloseTo(18 / 36);
+  });
+  it('keeps mushrooms out of the view, sewn on or not, and no other preset', () => {
+    const toadstool = revolve({ profile: { points: [{ r: 0, z: 0 }, { r: 14, z: 0 }, { r: 12, z: 40 }, { r: 45, z: 38 }, { r: 46, z: 46 }, { r: 30, z: 72 }, { r: 0, z: 80 }] }, params: paramsFor(preset('sphere')) }).text;
+    for (const w of [netOf(preset('mushroom')), netOf(pattern(toadstool))]) for (const sewn of [false, true]) expect(closedParts(w, sewn)).toMatchObject({ ok: false, reason: 'ring' });
+    for (const n of ['bead', 'sphere', 'egg', 'pear', 'headbody', 'cone', 'cylinder', 'bowl']) expect(closedParts(netOf(preset(n)), true).ok, n).toBe(true);
   });
 });
 
@@ -201,7 +220,7 @@ describe('stuffed pieces', () => {
     expect(selfCrossings(s, pushed)).toBeGreaterThan(0);
   });
   it('reach the stretch asked for, settle and do not pass through themselves', () => {
-    for (const n of ['bead', 'sphere', 'egg', 'pear', 'headbody', 'cone', 'cylinder', 'mushroom']) for (const stretch of Object.values(STUFFED_STRETCH)) {
+    for (const n of ['bead', 'sphere', 'egg', 'pear', 'headbody', 'cone', 'cylinder']) for (const stretch of Object.values(STUFFED_STRETCH)) {
       const w = netOf(preset(n)), { r, j } = run(w, stretch, true);
       expect(j.converged(), n).toBe(true);
       expect(Math.abs(r.stretch - stretch), n).toBeLessThan(2e-3);
@@ -218,6 +237,10 @@ describe('stuffed pieces', () => {
     // the flat base (Rnds 1–5) bulges: its middle stands proud of its edge by a good part of a round
     const cy = run(netOf(preset('cylinder')), 0.08, true), b = outline(cy.j.surfaces[0], cy.X);
     expect(b[4].z - b[0].z).toBeGreaterThan(5);
+    // it is shown standing on its open end, a closed piece the way it was worked
+    const rise = (q: typeof cy, a: number[]) => { const at = (ids: number[]) => ids.reduce((t, i) => t + a[0] * q.X[3 * i] + a[1] * q.X[3 * i + 1] + a[2] * q.X[3 * i + 2], 0) / ids.length, R = q.j.surfaces[0].rounds; return at(R[R.length - 1]) - at(R[0]); };
+    expect(rise(cy, cy.r.axis)).toBeLessThan(-50);
+    expect(rise(hb, hb.r.axis)).toBeGreaterThan(100);
   });
   it('ends in one shape from the form, from the empty bag and from a squashed start', () => {
     const p = preset('egg'), w = netOf(p), { j } = run(w, 0.03), empty = Float64Array.from(simulate(p, paramsFor(p), { network: w, gtolRound: 1e-4, gtolFinal: 1e-5 }).positions), form = formOf(w, simConfig)!.X;

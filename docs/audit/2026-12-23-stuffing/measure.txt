@@ -4,50 +4,50 @@ bend: how far the rounds' middles stray from the axis, % of the width. drawn: th
 apart: root mean square distance of the stuffed outline from the drawn one, mm; "sized": after the best change of size.
 
 bead: 110 stitches, closed, drawn 43 x 24
-  light 42 x 26    off round 2.4 / 8.9   bend 1.9  crossings 0  apart 0.8, sized 0.8 (x 1.00)      settled 171 ms
-  firm  43 x 31    off round 1.5 / 4.1   bend 1.9  crossings 0  apart 2.1, sized 1.4 (x 1.09)      settled 16 ms
+  light 42 x 26    off round 2.4 / 8.9   bend 1.9  crossings 0  apart 0.8, sized 0.8 (x 1.00)      settled 208 ms
+  firm  43 x 31    off round 1.5 / 4.1   bend 1.9  crossings 0  apart 2.1, sized 1.4 (x 1.09)      settled 21 ms
 sphere: 304 stitches, closed, drawn 62 x 62
-  light 65 x 60    off round 1.3 / 4.7   bend 0.8  crossings 0  apart 1.2, sized 1.0 (x 1.02)      settled 64 ms
-  firm  68 x 65    off round 1.1 / 4.6   bend 0.9  crossings 0  apart 2.8, sized 0.6 (x 1.09)      settled 72 ms
+  light 65 x 60    off round 1.3 / 4.7   bend 0.8  crossings 0  apart 1.2, sized 1.0 (x 1.02)      settled 73 ms
+  firm  68 x 65    off round 1.1 / 4.6   bend 0.9  crossings 0  apart 2.8, sized 0.6 (x 1.09)      settled 66 ms
 egg: 354 stitches, closed, drawn 61 x 80
-  light 64 x 73    off round 1.2 / 4.2   bend 0.8  crossings 0  apart 2.0, sized 2.0 (x 1.00)      settled 53 ms
-  firm  68 x 78    off round 1.0 / 4.3   bend 1.0  crossings 0  apart 2.8, sized 2.0 (x 1.06)      settled 60 ms
+  light 64 x 73    off round 1.2 / 4.2   bend 0.8  crossings 0  apart 2.0, sized 2.0 (x 1.00)      settled 68 ms
+  firm  68 x 78    off round 1.0 / 4.3   bend 1.0  crossings 0  apart 2.8, sized 2.0 (x 1.06)      settled 78 ms
 pear: 431 stitches, closed, drawn 68 x 90
-  light 71 x 92    off round 1.1 / 4.5   bend 0.6  crossings 0  apart 2.3, sized 1.6 (x 1.04)      settled 67 ms
-  firm  74 x 98    off round 1.1 / 4.2   bend 0.8  crossings 0  apart 4.2, sized 1.9 (x 1.11)      settled 75 ms
+  light 71 x 92    off round 1.1 / 4.5   bend 0.6  crossings 0  apart 2.3, sized 1.6 (x 1.04)      settled 125 ms
+  firm  74 x 98    off round 1.1 / 4.2   bend 0.8  crossings 0  apart 4.2, sized 1.9 (x 1.11)      settled 95 ms
 headbody: 776 stitches, closed, drawn 76 x 140
-  light 80 x 142   off round 1.2 / 3.8   bend 1.6  crossings 0  apart 1.7, sized 1.2 (x 1.02)      settled 341 ms
-  firm  84 x 154   off round 1.2 / 3.3   bend 1.8  crossings 0  apart 4.4, sized 1.1 (x 1.09)      settled 262 ms
+  light 80 x 142   off round 1.2 / 3.8   bend 1.6  crossings 0  apart 1.7, sized 1.2 (x 1.02)      settled 427 ms
+  firm  84 x 154   off round 1.2 / 3.3   bend 1.8  crossings 0  apart 4.4, sized 1.1 (x 1.09)      settled 386 ms
 cone: 265 stitches, open (29 stitches), as if sewn on, drawn 60 x 100
-  light 61 x 100   off round 1.2 / 5.1   bend 0.9  crossings 0  apart 0.9, sized 0.8 (x 1.06)      settled 60 ms
-  firm  65 x 103   off round 1.2 / 5.5   bend 1.2  crossings 0  apart 1.6, sized 1.2 (x 1.14)      settled 55 ms
+  light 61 x 100   off round 1.2 / 5.1   bend 0.9  crossings 0  apart 0.9, sized 0.8 (x 1.06)      settled 128 ms
+  firm  65 x 103   off round 1.2 / 5.5   bend 1.2  crossings 0  apart 1.6, sized 1.2 (x 1.14)      settled 92 ms
 cylinder: 466 stitches, open (29 stitches), as if sewn on, drawn 60 x 80
-  light 64 x 92    off round 1.0 / 5.4   bend 0.6  crossings 0  apart 2.3, sized 1.7 (x 1.06)      settled 101 ms
-  firm  68 x 97    off round 0.9 / 5.6   bend 0.7  crossings 0  apart 3.9, sized 2.0 (x 1.11)      settled 94 ms
-mushroom: 655 stitches, open (17 stitches), as if sewn on, drawn 115 x 40
-  light 108 x 72   off round 0.8 / 3.3   bend 0.3  crossings 0  apart 10.1, sized 7.5 (x 1.19)     settled 211 ms
-  firm  111 x 82   off round 0.7 / 3.0   bend 0.4  crossings 0  apart 13.0, sized 8.4 (x 1.28)     settled 151 ms
+  light 64 x 92    off round 1.0 / 5.4   bend 0.6  crossings 0  apart 2.3, sized 1.7 (x 1.06)      settled 173 ms
+  firm  68 x 97    off round 0.9 / 5.6   bend 0.7  crossings 0  apart 3.9, sized 2.0 (x 1.11)      settled 160 ms
+mushroom: 655 stitches, open (17 stitches), as if sewn on, FLAT RING: left out of the view, drawn 115 x 40
+  light 108 x 72   off round 0.8 / 3.3   bend 0.3  crossings 0  apart 10.1, sized 7.5 (x 1.19)     settled 336 ms
+  firm  111 x 82   off round 0.7 / 3.0   bend 0.4  crossings 0  apart 13.0, sized 8.4 (x 1.28)     settled 256 ms
 textbook ball: 300 stitches, closed
-  light 66 x 49    off round 1.3 / 5.5   bend 1.2  crossings 0                                     settled 125 ms
-  firm  69 x 55    off round 1.0 / 2.9   bend 1.1  crossings 0                                     settled 88 ms
+  light 66 x 49    off round 1.3 / 5.5   bend 1.2  crossings 0                                     settled 141 ms
+  firm  69 x 55    off round 1.0 / 2.9   bend 1.1  crossings 0                                     settled 104 ms
 snowman: 808 stitches, closed, drawn 76 x 158
-  light 80 x 172   off round 1.3 / 4.6   bend 4.7  crossings 0  apart 4.0, sized 1.7 (x 1.09)      settled 341 ms
-  firm  85 x 184   off round 1.2 / 4.4   bend 4.3  crossings 0  apart 6.9, sized 2.1 (x 1.16)      settled 273 ms
+  light 80 x 172   off round 1.3 / 4.6   bend 4.7  crossings 0  apart 4.0, sized 1.7 (x 1.09)      settled 583 ms
+  firm  85 x 184   off round 1.2 / 4.4   bend 4.3  crossings 0  apart 6.9, sized 2.1 (x 1.16)      settled 535 ms
 hourglass: 779 stitches, closed, drawn 76 x 120
-  light 78 x 140   off round 1.4 / 6.7   bend 4.0  crossings 0  apart 4.6, sized 2.3 (x 1.09)      settled 386 ms
-  firm  81 x 152   off round 1.3 / 6.3   bend 4.0  crossings 0  apart 7.6, sized 2.9 (x 1.16)      settled 315 ms
-toadstool: 577 stitches, closed, drawn 93 x 81
-  light 91 x 106   off round 1.0 / 3.3   bend 0.8  crossings 0  apart 7.3, sized 5.0 (x 1.19)      settled 316 ms
-  firm  94 x 116   off round 0.9 / 2.3   bend 0.7  crossings 0  apart 9.8, sized 5.6 (x 1.28)      settled 173 ms
+  light 78 x 140   off round 1.4 / 6.7   bend 4.0  crossings 0  apart 4.6, sized 2.3 (x 1.09)      settled 511 ms
+  firm  81 x 152   off round 1.3 / 6.3   bend 4.0  crossings 0  apart 7.6, sized 2.9 (x 1.16)      settled 485 ms
+toadstool: 577 stitches, closed, FLAT RING: left out of the view, drawn 93 x 81
+  light 91 x 106   off round 1.0 / 3.3   bend 0.8  crossings 0  apart 7.3, sized 5.0 (x 1.19)      settled 314 ms
+  firm  94 x 116   off round 0.9 / 2.3   bend 0.7  crossings 0  apart 9.8, sized 5.6 (x 1.28)      settled 219 ms
 drum: 410 stitches, closed, drawn 60 x 60
-  light 64 x 74    off round 1.3 / 7.1   bend 1.5  crossings 0  apart 3.9, sized 2.5 (x 1.09)      settled 96 ms
-  firm  69 x 81    off round 0.9 / 2.9   bend 1.2  crossings 0  apart 6.2, sized 3.0 (x 1.16)      settled 80 ms
+  light 64 x 74    off round 1.3 / 7.1   bend 1.5  crossings 0  apart 3.9, sized 2.5 (x 1.09)      settled 165 ms
+  firm  69 x 81    off round 0.9 / 2.9   bend 1.2  crossings 0  apart 6.2, sized 3.0 (x 1.16)      settled 137 ms
 double cone: 348 stitches, closed, drawn 80 x 80
-  light 73 x 75    off round 1.2 / 4.5   bend 0.5  crossings 0  apart 2.7, sized 1.9 (x 1.06)      settled 98 ms
-  firm  77 x 78    off round 1.0 / 4.0   bend 0.6  crossings 0  apart 4.4, sized 2.1 (x 1.14)      settled 86 ms
+  light 73 x 75    off round 1.2 / 4.5   bend 0.5  crossings 0  apart 2.7, sized 1.9 (x 1.06)      settled 126 ms
+  firm  77 x 78    off round 1.0 / 4.0   bend 0.6  crossings 0  apart 4.4, sized 2.1 (x 1.14)      settled 138 ms
 arm: 123 stitches, closed, drawn 25 x 64
-  light 27 x 62    off round 2.2 / 9.9   bend 2.9  crossings 0  apart 1.2, sized 1.2 (x 1.00)      settled 13 ms
-  firm  29 x 65    off round 2.1 / 8.3   bend 2.9  crossings 0  apart 1.8, sized 1.4 (x 1.04)      settled 11 ms
+  light 27 x 62    off round 2.2 / 9.9   bend 2.9  crossings 0  apart 1.2, sized 1.2 (x 1.00)      settled 17 ms
+  firm  29 x 65    off round 2.1 / 8.3   bend 2.9  crossings 0  apart 1.8, sized 1.4 (x 1.04)      settled 17 ms
 carrot: 339 stitches, closed, drawn 50 x 115
-  light 53 x 112   off round 1.7 / 8.5   bend 1.5  crossings 0  apart 0.9, sized 0.9 (x 1.00)      settled 67 ms
-  firm  56 x 118   off round 1.2 / 4.0   bend 0.9  crossings 0  apart 2.4, sized 1.2 (x 1.06)      settled 45 ms
+  light 53 x 112   off round 1.7 / 8.5   bend 1.5  crossings 0  apart 0.9, sized 0.9 (x 1.00)      settled 106 ms
+  firm  56 x 118   off round 1.2 / 4.0   bend 0.9  crossings 0  apart 2.4, sized 1.2 (x 1.06)      settled 83 ms

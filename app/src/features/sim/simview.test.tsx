@@ -19,7 +19,7 @@ import { ClosedAssembly } from './ClosedAssembly';
 import { LargePieceNotice } from './SimView';
 import { needsFit } from './Scene3D';
 import {
-  APPROX_FAST, BLOCKED_SHAPE_NOTE, CANT_JUDGE, checkAgrees, checkName, explainDisagreement, largePieceText, modeText, pieceKind, pinsSentence, SENSITIVITY_NOTE,
+  APPROX_FAST, BLOCKED_SHAPE_NOTE, CANT_JUDGE, checkAgrees, checkName, explainDisagreement, largePieceText, modeText, pieceKind, pinsSentence, SENSITIVITY_NOTE, STANDING_NOTE,
   shapeMeasures, shapeRowLabel, SIM_AUTO_MAX_NODES, sizeWords, verdictReliability,
 } from './explain';
 import { chartStepLabel } from '@/features/chart/stepLabel';
@@ -229,5 +229,21 @@ describe('S5/S6: the Shape card in plain words, numbers kept in the tooltip', ()
     const rounds = [...Array.from({ length: 250 }, (_, i) => ({ kind: 'row' as const, label: `Row ${i + 1}` })), ...[1, 2, 3, 4].map((i) => ({ kind: 'round' as const, label: `Rnd ${i}` }))];
     expect(chartStepLabel(rounds, 253)).toBe('Border round 4 of 4');
     expect(chartStepLabel(rounds, 3)).toBe('Row 4 of 250');
+  });
+});
+
+describe('a hollow piece on a table (decision 128): its free shape, and said to be so', () => {
+  const k = { rows: false, border: false, closed: true, lace: false };
+  it('the label is the approved sentence', () => {
+    expect(STANDING_NOTE).toBe("Free shape, set on a table. The app doesn't know yet how much it would slump.");
+  });
+  it('its words name the free shape and claim no resting on the table; other pieces keep theirs', () => {
+    expect(modeText('table', k, true)).toMatch(/shape it has in Free .* solved empty and with no weight on it/);
+    expect(modeText('table', k, true)).not.toMatch(/laid out flat|let go/);
+    expect(modeText('table', k)).toBe('On a table: laid out flat and let go under a light weight — loose loops relax, cups and ruffles lift.');
+    expect(modeText('free', k, true)).toBe(modeText('free', k));
+    expect(shapeRowLabel('table', true)).toBe('Free shape');
+    expect(shapeRowLabel('table')).toBe('On a table');
+    expect(shapeRowLabel('free', true)).toBe('Free, in space');
   });
 });

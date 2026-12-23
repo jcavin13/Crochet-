@@ -144,14 +144,14 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
           <div className="sim-toolbar">
             <SegmentedControl<SimMode> label="Show" value={mode}
               onChange={(v) => { setPlaying(false); setMode(v); }}
-              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: 'Stuffed', title: modeText('stuffed', kind) }])]} />
+              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, status?.hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: 'Stuffed', title: modeText('stuffed', kind) }])]} />
             {status?.renderer !== 'svg' && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
             <span className="spacer" />
             <IconButton icon="cube" label="Reset view" onClick={() => setResetKey((k) => k + 1)} />
           </div>
           <SimView pattern={pattern} params={params} uptoRound={round} blocked={blocked} colorBy={prefs.colorBy === 'piece' && !isProject ? 'round' : prefs.colorBy}
             onStatus={onStatus} resetViewKey={resetKey} table={table} stuff={mode === 'stuffed' ? stuff : undefined} onStuff={setStuff} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />
-          <p className="sim-mode-note small muted" data-testid="sim-mode-note">{modeText(mode, kind)}</p>
+          <p className="sim-mode-note small muted" data-testid="sim-mode-note">{modeText(mode, kind, status?.hollow)}</p>
           <div className="sim-roundbar">
             <Button className="sim-play" variant={playing ? 'default' : 'primary'} onClick={play} aria-pressed={playing}
               disabled={nRounds < 2}>{playing ? 'Pause' : 'Play'}</Button>
@@ -236,7 +236,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
           {mode === 'stuffed' ? <StuffedCard choice={stuff} onChange={setStuff} report={status?.stuffed} /> : <Card>
             <h2 className="ui-card__title">Shape</h2>
             <dl className="sim-shape">
-              <dt>{shapeRowLabel(mode)}</dt>
+              <dt>{shapeRowLabel(mode, status?.hollow)}</dt>
               <dd>
                 {m ? <><ShapeBadge shape={m.class} qualifier="tendency">{`tends to ${m.class === 'flat' ? 'lie flat' : m.class}`}</ShapeBadge><span className="small" title={shapeMeasures(m).title} data-testid="sim-shape-measures">{shapeMeasures(m).text}</span>
                   {approximate && <Badge tone="warning" title={unsettled ? undefined : APPROX_FAST_TITLE}>{unsettled ? APPROX_UNSETTLED : APPROX_FAST}</Badge>}</>

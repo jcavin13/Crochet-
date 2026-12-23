@@ -36,6 +36,9 @@ export function pieces(): Piece[] {
   return out;
 }
 
+/** why the app does not show this piece stuffed, or null (it is then shown, closed or as if sewn on) */
+export const leftOut = (net: Network): string | null => { const c = closedParts(net, true); return c.ok ? null : c.reason; };
+
 export interface Outline { line: P2[]; width: number; height: number; rough: number; roughMax: number; bend: number }
 /**
  * The outline of a stuffed piece: mean distance from the axis and mean height of each round, the middles of
@@ -77,4 +80,4 @@ export function apart(a: P2[], b: P2[]): { asIs: number; sized: number; scale: n
   let v = Infinity, sc = 1; for (let s = 0.7; s <= 1.2001; s += 0.02) { const d = best(s); if (d < v) { v = d; sc = s; } }
   return { asIs: best(1), sized: v, scale: sc };
 }
-export const stuffed = (net: Network, stretch: number, sewn = true) => { const t0 = performance.now(), j = setupStuffing(net, simConfig, { stretch, sewn }); j.run(Infinity); return { j, X: j.positions(), ms: performance.now() - t0 }; };
+export const stuffed = (net: Network, stretch: number, sewn = true) => { const t0 = performance.now(), j = setupStuffing(net, simConfig, { stretch, sewn, ring: true }); j.run(Infinity); return { j, X: j.positions(), ms: performance.now() - t0 }; };

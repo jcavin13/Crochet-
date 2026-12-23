@@ -149,3 +149,7 @@ The owner is not named here on purpose.
   - Not yet checked: how the chart, yarn view and blocking draw a dc two rows down, a cut yarn at every row end, and a border over the ends.
 - Owner wants to see the joined pixel page, then the first mosaic designs (grid, chart, yarn picture, one full written pattern, the rules) before mosaic is merged.
 - 2026-12-23: owner asked for a real attempt at simulating stuffing in amigurumi. None existed (only the design in `docs/amigurumi_notes.md` section 5; issues A2, P3). Agent aeccd24485d2af7d3 builds an extra "Stuffed" view for closed pieces, branch `stuffing`. Everything else must stay bit-identical. Show the owner pictures first; merging it has not been approved yet.
+- 2026-12-23: owner approved merging the Stuffed view when green, and wants the pictures when ready. Leave out shapes that do not look convincing. The approval covers the new view only, not changes to other views, spring constants or verdicts.
+- 2026-12-23: pixel page joined and reviewed (decision 129), screenshots sent, going up as one pull request, merge when green (approved). Then start mosaic.
+- 2026-12-23: PR 59 (pixel designer improvements) merged. Confirm the site update, tell the owner, then mosaic (branch `mosaic`).
+- 2026-12-23: standing view reviewed, picture sent to the owner, merged into engine-merge (decision 130), going up as its own pull request, merge when green (approved). Agent a241ead7d5bbaadaa builds mosaic on branch `mosaic`; show the first designs before merging.

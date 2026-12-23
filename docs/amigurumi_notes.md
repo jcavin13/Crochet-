@@ -174,13 +174,13 @@ and numbers in `docs/audit/2026-12-23-stuffing/`). It follows the design below w
 
 What it shows, on 16 shapes: balls stay round, flat bases dome, cone sides bow a little, corners round
 off, and necks stay but widen (the head-and-body neck: 3.0 cm drawn, 3.5 light, 3.9 firm). No piece
-passes through itself. Apart from the two mushrooms, the
+passes through itself. Apart from two mushrooms, the
 stuffed outline lies 1 to 5 mm from the drawn one at light and 2 to 8 mm at firm, mostly because it
 is larger. Two things to know when designing:
 
 - **A flat or hollow underside does not survive an even filling.** The mushroom cap puffs up to
-  72–82 mm tall against 40 drawn, and the toadstool to 106–116 against 81. In life a stiff insert or
-  shaping stitches hold such a part flat.
+  72–82 mm tall against 40 drawn, and a cap on a stalk to 106–116 against 81. In life a stiff insert
+  or shaping stitches hold such a part flat. The view leaves these pieces out and says why.
 - **The textbook ball (+6 to 30, five even rounds, −6) is squat** when the stitch sizes are the
   app's: 6.6 × 4.9 cm light, 6.9 × 5.5 cm firm. It has 14 rounds from end to end, and a ball that
   wide needs about 16.

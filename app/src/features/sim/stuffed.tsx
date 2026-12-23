@@ -23,6 +23,7 @@ export function openReasonText(reason: OpenReason, stitches?: number): string {
       : 'The stuffed shape is only worked out for pieces that start from a magic ring or a small ring of chains, and this one does not.';
     case 'lace': return 'This piece has chain loops, so stuffing would come out through the holes.';
     case 'open': return `This piece is open at the end (${stitches ?? 'many'} stitches; up to ${GATHER_MAX} can be drawn shut with the yarn end), so it does not hold stuffing by itself.`;
+    case 'ring': return 'This piece has a wide flat ring partway up, like the underside of a mushroom cap. This estimate would puff it out into a ball, so it is not shown.';
     case 'order': return 'The stuffed shape needs rounds worked one into the next; here some stitches are worked elsewhere, so it is not shown.';
   }
 }

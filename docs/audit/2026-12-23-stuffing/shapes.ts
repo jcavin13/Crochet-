@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { createSim } from '../../../app/src/core/sim/sim';
 import { allTriangles } from '../../../app/src/core/sim/closedSurface';
-import { axisOf, buildNetwork, compile, drawn, f, outline, paramsFor, pieces, root, stuffed, type ClosedSurface, type P2 } from './lib';
+import { axisOf, leftOut, buildNetwork, compile, drawn, f, outline, paramsFor, pieces, root, stuffed, type ClosedSurface, type P2 } from './lib';
 const K = 1.45, COL = 165;
 /** the surface from the side, tilted, axis up: standing on `by`, centred at cx */
 function draw(s: ClosedSurface, X: ArrayLike<number>, cx: number, by: number, tilt = 15): string {
@@ -32,7 +32,7 @@ for (const p of pieces()) {
   const free = Float64Array.from(s0.positions), S = [0.03, 0.08].map((e) => stuffed(net, e)), s = S[0].j.surfaces[0], o = S.map(({ X }) => outline(s, X)), fo = outline(s, free), t = p.target && drawn(p.target);
   const size = (q: { width: number; height: number }) => `${f(q.width, 0)} x ${f(q.height, 0)}`;
   const tag = (x: number, by: number, a: string) => `<text x="${x}" y="${by + 18}" text-anchor="middle">${a}</text>`;
-  rows.push({ h: K * (Math.max(o[1].height, fo.height) + 26) + 50, draw: (x, by) => `<text x="${x}" y="${by + 36}" font-weight="600">${p.name}${s.end === 'sewn' ? ' (open end, as if sewn on)' : ''}</text>`
+  rows.push({ h: K * (Math.max(o[1].height, fo.height) + 26) + 50, draw: (x, by) => `<text x="${x}" y="${by + 36}" font-weight="600">${p.name}${s.end === 'sewn' ? ' (open end, as if sewn on)' : ''}${leftOut(net) ? ': flat ring, left out of the view' : ''}</text>`
     + draw(s, free, x + 0.5 * COL, by) + tag(x + 0.5 * COL, by, `free ${size(fo)}`) + draw(s, S[0].X, x + 1.5 * COL, by) + tag(x + 1.5 * COL, by, `light ${size(o[0])}`) + draw(s, S[1].X, x + 2.5 * COL, by) + tag(x + 2.5 * COL, by, `firm ${size(o[1])}`)
     + line(o[0].line, x + 3.5 * COL, by, '#999', 1.2) + line(o[1].line, x + 3.5 * COL, by, '#c0392b', 1.4) + (t ? line(t, x + 3.5 * COL, by, '#1550c0', 2) + tag(x + 3.5 * COL, by, `drawn ${size({ width: 2 * Math.max(...t.map((q) => q.r)), height: Math.max(...t.map((q) => q.z)) })}`) : tag(x + 3.5 * COL, by, 'no drawn outline')) });
 }

@@ -747,6 +747,17 @@ same table energy is: a project's shape report rests each piece on the table (`r
 P12) and judges every piece's shape class and the project's `overall` verdict from it (decision 36).
 (Corrected 2026-12-08, audit §1.4: this section used to say "never used by any verdict".)
 
+**Hollow pieces stand in their free shape** (2026-12-23, `standing.ts`, the 3D view only). With this weight and these springs every bowl, basket, tube and
+ball slumps, and what a real one does is not measured (decision 128). For such a piece the view's "On a table" is not this solve: it shows the state of the Free
+view (the better of growth and own form), rigidly set down, with the words "Free shape, set on a table. The app doesn't know yet how much it
+would slump." Shape word and measures are the free shape's. A piece is hollow when (a) it is worked in rounds only, has no chain spaces, project,
+outline, spine or ring made mid-round, at most 4000 stitches, and its own form (each round on a circle of its own length, risen √(h² − ΔR²)) rises at least
+0.35 of its largest radius (FORM_MIN_RISE, the limit from which the Free view starts there); and (b) its finished free shape is a cup (section 5) with W < tau_flat,
+no round waving. Every other piece keeps the solve above. Way up, read off the finished shape and kept for its earlier rounds: with a last round
+at least half as wide as the widest one (a mouth), that round up, unless the foot, what lies within one stitch height of the lowest point, reaches less
+than tan 10° times the height of the centre (a pointed cone: mouth down); otherwise the end with the wider foot down. The free axis is vertical and the
+lowest particle at z = 0. `createSim({ table: true })`, `restOnTable` and every report are as above.
+
 ### 7.5 Stuffed (viewer only, TypeScript only)
 
 An estimate of a closed piece filled with stuffing (`stuff.ts`, `closedSurface.ts`). Not used by
@@ -756,7 +767,11 @@ An estimate of a closed piece filled with stuffing (`stuff.ts`, `closedSurface.t
 8 chains, have no chain spaces, and each go once round the round below in order. The last round is
 closed when it has at most 8 stitches (drawn shut with the yarn end, the generator's `endMax`).
 A piece with a wider last round is open: it gets no stuffed state unless the person asks to see it
-"as if sewn onto something flat". A flat fan then closes the opening. In a project each piece that
+"as if sewn onto something flat". A flat fan then closes the opening, and the piece is shown standing
+on it. Every other piece is shown the way it was worked, round 1 down. A piece with a wide flat ring
+partway up (the underside of a mushroom cap) is left out: rounds of its own form that spread or draw
+in more than twice as far as they rise, together over more than 0.25 of the widest radius, other
+than a disc at a closed end (`flatRing`). An even filling puffs such a ring into a ball. In a project each piece that
 closes by itself is filled, and the others (a skirt or brim worked into the body) are left out.
 
 **Surface.** A fan at the magic ring. Between rounds, stitch k is joined to its anchors, and each
@@ -793,6 +808,5 @@ stiffness, or all stretch stiffness together, moves width by at most 0.6 % and h
 ratio between stretching along the rounds and up them matters more: 3× either way moves width by up
 to 6 % and height by up to 8 % at firm. That ratio is not measured (swatch task 2).
 
-**Limits.** The filling pushes evenly, like air. It cannot be packed harder in one place, so a flat
-or hollow underside (a mushroom cap) puffs out. There is no contact between surfaces and no gravity.
+**Limits.** The filling pushes evenly, like air. It cannot be packed harder in one place. There is no contact between surfaces and no gravity.
 A piece started along a chain (an oval) is not covered.

@@ -104,8 +104,12 @@ export function pieceKind(graph: Graph, flat: { rounds: { closing?: boolean }[] 
   };
 }
 
-/** The mode's sentence, in the piece's own words (rows or rounds; the lace note only for lace). */
-export function modeText(mode: SimMode, k: PieceKind): string {
+/** Under the picture of a hollow piece "On a table" (decision 128): how much a real one slumps has not been measured. */
+export const STANDING_NOTE = "Free shape, set on a table. The app doesn't know yet how much it would slump.";
+const STANDING_TEXT = 'On a table: a hollow piece, drawn in the shape it has in Free and set down on the table — solved empty and with no weight on it.';
+
+/** The mode's sentence, in the piece's own words (rows or rounds; the lace note only for lace). `hollow`: "On a table" shows it standing. */
+export function modeText(mode: SimMode, k: PieceKind, hollow = false): string {
   if (mode === 'blocked') {
     return k.closed
       ? 'Blocked: pinned out flat, as you would on a blocking board — a 3D form is not meant to lie flat, so read this as how its pieces open out, not as a verdict.'
@@ -113,7 +117,8 @@ export function modeText(mode: SimMode, k: PieceKind): string {
         ? 'Blocked: pinned flat round its edge, as you would on a blocking board — starts from a flat layout of its stitches, not from a loose, unblocked piece.'
         : MODE_TEXT.blocked;
   }
-  if (mode === 'table' || mode === 'stuffed') return MODE_TEXT[mode];
+  if (mode === 'table') return hollow ? STANDING_TEXT : MODE_TEXT.table;
+  if (mode === 'stuffed') return MODE_TEXT.stuffed;
   const grown = k.rows ? (k.border ? 'grown row by row, then its border' : 'grown row by row') : 'grown round by round';
   const why = k.closed
     ? 'it has no stuffing, so a closed form relaxes like an empty bag'
@@ -233,7 +238,7 @@ export const APPROX_FAST = 'rough — large piece, quicker solve';
 export const APPROX_FAST_TITLE = 'This large piece was solved to a looser tolerance (a fast solve), so the shape and its measures are approximate.';
 
 /** (S6) The Shape card's row for the simulated shape, by mode. Blocked solves only the pinned piece. */
-export const shapeRowLabel = (mode: SimMode) => (mode === 'table' ? 'On a table' : mode === 'free' ? 'Free, in space' : 'Unpinned shape');
+export const shapeRowLabel = (mode: SimMode, hollow = false) => (mode === 'table' && hollow ? 'Free shape' : mode === 'table' ? 'On a table' : mode === 'free' ? 'Free, in space' : 'Unpinned shape');
 /** …and what that row says in Blocked, where it has nothing to show. */
 export const BLOCKED_SHAPE_NOTE = 'not solved while pinned; choose Free or On a table to see it';
 

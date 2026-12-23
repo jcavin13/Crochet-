@@ -1,0 +1,10 @@
+/* Yarn needed per colour. Tokens only; the table and number fields come from the yarn panel. */
+.px-buy { min-width: 0; }
+.px-buy__table th[scope='row'] { font-weight: 400; overflow-wrap: anywhere; }
+.px-buy__table th:not(:first-child), .px-buy__table td { text-align: right; white-space: nowrap; padding-right: 0; padding-left: var(--s-2); }
+.px-buy__table tfoot th[scope='row'], .px-buy__table tfoot td { font-weight: 700; border-bottom: 0; }
+.px-buy__note { margin: 0; }
+.px-buy__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.px-buy__fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); align-items: end; }
+.px-buy__fields .yn-num__box .ui-input { padding-right: var(--s-6); }
+.px-buy__color { display: flex; flex-direction: column; gap: var(--s-1); }

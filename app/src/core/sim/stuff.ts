@@ -17,8 +17,8 @@
  * from the start it can keep a fold.
  */
 import type { SimConfig } from '../params';
-import { stitchParam } from '../params';
-import { axisOf, closedSurface, selfCrossings, volume, type ClosedSurface, type OpenReason } from './closedSurface';
+import { simConfig, stitchParam } from '../params';
+import { axisOf, closedSurface, selfCrossings, volume, type ClosedSurface, type OpenReason, type SurfaceResult } from './closedSurface';
 import { formOf } from './formStart';
 import { Lbfgs, now, springEnergy, type SpringSet } from './lbfgs';
 import { npMean } from './detmath';
@@ -131,22 +131,56 @@ export interface StuffOptions {
   stretch: number;
   /** fill a piece whose last round is open, as if that round were sewn onto something flat */
   sewn?: boolean;
+  /** fill a piece with a wide flat ring too (`flatRing`; for the audit, not offered in the app) */
+  ring?: boolean;
 }
 
-/** The closed pieces of a network (a project: each piece that closes on its own), or why there is none. */
-export function closedParts(net: Network, sewn = false): { ok: true; surfaces: { surface: ClosedSurface; piece: number }[] } | { ok: false; reason: OpenReason; stitches?: number } {
+/** A flat ring wider than this share of the widest round's radius is left out of the Stuffed view. */
+const RING = 0.25;
+/**
+ * The widest flat ring partway up a piece, as a share of its widest radius: consecutive rounds of its own form
+ * (radius R, height Z per round) that spread or draw in more than twice as far as they rise (within 27° of flat),
+ * except a disc at a closed end. The underside of a mushroom cap: an even filling puffs it into a ball. Measured on
+ * 40 shapes, balls, necks and stepped shoulders reach 0.20 and the mushrooms begin at 0.33.
+ */
+export function flatRing(R: ArrayLike<number>, Z: ArrayLike<number>, closedEnd: boolean): number {
+  const n = R.length;
+  const flat = (r: number) => r + 1 < n && Math.abs(R[r + 1] - R[r]) > 2 * Math.abs(Z[r + 1] - Z[r]);
+  let widest = 0, top = 0;
+  for (let r = 0; r < n; r++) top = Math.max(top, R[r]);
+  for (let r = 0; r + 1 < n;) {
+    if (!flat(r)) { r++; continue; }
+    const out = R[r + 1] > R[r];
+    let e = r + 1;
+    while (flat(e) && R[e + 1] > R[e] === out) e++;
+    if (!(out ? r === 0 : closedEnd && e === n - 1)) widest = Math.max(widest, Math.abs(R[e] - R[r]));
+    r = e;
+  }
+  return widest / top;
+}
+
+/** The closed surfaces of a piece, or of a project's pieces that close, or why there is none to fill. */
+export function closedParts(net: Network, sewn = false, cfg: SimConfig = simConfig, ring = false): { ok: true; surfaces: { surface: ClosedSurface; piece: number }[] } | { ok: false; reason: OpenReason; stitches?: number } {
+  const one = (o: { from?: number; to?: number }, own: Network | undefined, mayLid: boolean): SurfaceResult => {
+    const r = closedSurface(net, { ...o, sewn: true });
+    if (!r.ok) return r;
+    const f = own && formOf(own, cfg), last = r.surface.rounds[r.surface.rounds.length - 1];
+    if (!f) return { ok: false, reason: 'order' };
+    if (!ring && flatRing(f.R, f.Z, r.surface.end === 'gathered') > RING) return { ok: false, reason: 'ring' };
+    return r.surface.end === 'gathered' || mayLid ? r : { ok: false, reason: 'open', stitches: last.length };
+  };
   const pieces = net.graph.pieces;
   if (!pieces?.length) {
-    const r = closedSurface(net, { sewn });
+    const r = one({}, net, sewn);
     return r.ok ? { ok: true, surfaces: [{ surface: r.surface, piece: -1 }] } : r;
   }
   const surfaces: { surface: ClosedSurface; piece: number }[] = [];
   let why: { ok: false; reason: OpenReason; stitches?: number } = { ok: false, reason: 'start' };
   for (const P of pieces) {
     if (P.firstNode < 0) continue;
-    const r = closedSurface(net, { sewn: sewn && !P.worksInto?.length, from: P.firstRound, to: P.lastRound });
+    const r = one({ from: P.firstRound, to: P.lastRound }, net.project?.nets[P.id]?.net, sewn && !P.worksInto?.length);
     if (r.ok) surfaces.push({ surface: r.surface, piece: P.id });
-    else if (r.reason === 'open' || why.reason === 'start') why = r;
+    else if (r.reason === 'open' || r.reason === 'ring' || why.reason === 'start') why = r;
   }
   return surfaces.length ? { ok: true, surfaces } : why;
 }
@@ -168,6 +202,7 @@ export interface StuffReport {
   leftOut: string[];
   /** closed pieces filled (side by side when more than one) */
   bodies: number;
+  /** up: the way the work climbs, or away from the end that is sewn on */
   axis: [number, number, number];
 }
 
@@ -213,7 +248,7 @@ export interface StuffJob { run(deadline: number): 'running' | 'done'; positions
 
 /** The stuffed state of the finished piece as a resumable job. Throws when nothing in it closes (ask `closedParts` first). */
 export function setupStuffing(net: Network, cfg: SimConfig, o: StuffOptions): StuffJob {
-  const c = closedParts(net, o.sewn);
+  const c = closedParts(net, o.sewn, cfg, o.ring);
   if (!c.ok) throw new Error('This piece does not close, so it cannot be stuffed.');
   const X = startOf(net, cfg, c.surfaces);
   if (!X) throw new Error('The stuffed shape has no start for this piece.');
@@ -264,6 +299,8 @@ export function setupStuffing(net: Network, cfg: SimConfig, o: StuffOptions): St
     converged: () => filling.converged,
     report() {
       const P = positions(), axis = axisOf(parts[0].surface, P);
+      // sewn onto something flat, a piece stands on its open end
+      if (parts[0].surface.end === 'sewn') for (let d = 0; d < 3; d++) axis[d] = -axis[d];
       return {
         asked: o.stretch, stretch: npMean(filling.stretches()), ...sizeAlong(P, net.nNodes, axis),
         volume: parts.reduce((s, p) => s + volume(p.surface, P), 0), crossings: parts.reduce((s, p) => s + selfCrossings(p.surface, P), 0),

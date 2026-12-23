@@ -35,7 +35,7 @@ describe('the Stuffed view', () => {
     const open = renderToStaticMarkup(<NotStuffable reason="open" stitches={29} onSewn={() => {}} />);
     expect(open).toContain('open at the end (29 stitches');
     expect(open).toContain('Show it sewn onto something flat');
-    for (const r of ['rows', 'start', 'lace', 'order'] as const) {
+    for (const r of ['rows', 'start', 'lace', 'order', 'ring'] as const) {
       expect(openReasonText(r)).toMatch(/\.$/);
       expect(renderToStaticMarkup(<NotStuffable reason={r} onSewn={() => {}} />)).not.toContain('<button');
     }

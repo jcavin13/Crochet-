@@ -67,6 +67,12 @@ import {
   toast,
 } from '@/ui';
 import { GridCanvas } from './GridCanvas';
+import { useSelectTool } from './SelectTool';
+import { useStampTool } from './StampPicker';
+import { ShapeSwitch, TECHNIQUES_BY_SHAPE } from './ShapeSwitch';
+import { YarnPreview } from './preview/YarnPreview';
+import { YarnAmounts } from './amounts/YarnAmounts';
+import { useYarnFor } from '@/features/yarn/useYarn';
 import {
   addPaletteColor,
   applySurprise,
@@ -99,16 +105,6 @@ import {
   type RectSymmetry,
   type RoundSymmetry,
 } from './state';
-
-const TECHNIQUE_LABELS: { id: PixelTechnique; label: string }[] = [
-  { id: 'rect-tapestry', label: 'Flat tapestry (colourwork)' },
-  { id: 'rect-c2c', label: 'Corner-to-corner tiles' },
-  { id: 'rect-filet', label: 'Flat filet lace (blocks & spaces)' },
-  { id: 'rect-relief', label: 'Flat relief (stitch texture)' },
-  { id: 'round-tapestry', label: 'In-the-round tapestry (colourwork)' },
-  { id: 'round-filet', label: 'In-the-round filet lace' },
-  { id: 'round-relief', label: 'In-the-round relief (stitch texture)' },
-];
 
 const RELIEF_LABELS: Record<PixelStitchKind, string> = {
   plain: 'Plain stitch',
@@ -232,6 +228,17 @@ export function PixelEditor({
     [setState],
   );
 
+  // Select and Stamps have buttons under the drawing: on a phone, bring the tools to the top of the
+  // screen so that the drawing and those buttons are on it together
+  const toolsRef = useRef<HTMLDivElement | null>(null);
+  const chooseTool = (tool: PaintTool) => {
+    patchState({ tool });
+    if ((tool === 'select' || tool === 'stamp') && window.matchMedia('(max-width: 600px)').matches) {
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      requestAnimationFrame(() => toolsRef.current?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }));
+    }
+  };
+
   const doUndo = useCallback(() => {
     setHist((h) => {
       const next = undoHistory(h);
@@ -273,7 +280,7 @@ export function PixelEditor({
     (cells: [number, number][], isStart: boolean) => {
       if (!cells.length) return;
       const s = stateRef.current;
-      if (s.tool === 'pan') return;
+      if (s.tool === 'pan' || s.tool === 'select' || s.tool === 'stamp') return;
       const val = brushValue(s);
       if (s.tool === 'fill') {
         if (!isStart) return;
@@ -319,6 +326,23 @@ export function PixelEditor({
     }
   }, [setState]);
 
+  const selectTool = useSelectTool({
+    active: state.tool === 'select',
+    grid: state.grid,
+    params,
+    trueAspect: state.trueAspect,
+    symmetryOn: activeSymmetryLabel(state) !== null,
+    commit: commitGrid,
+  });
+  const stampTool = useStampTool({
+    active: state.tool === 'stamp',
+    state,
+    params,
+    symmetryOn: activeSymmetryLabel(state) !== null,
+    commit: commitGrid,
+  });
+  const pointTool = state.tool === 'select' ? selectTool : state.tool === 'stamp' ? stampTool : undefined;
+
   // Live pattern generation (E1: respects state.terms), compilation, v0.4.4 flatness, checks, guide, SVG chart
   const written = useMemo(
     () =>
@@ -338,6 +362,7 @@ export function PixelEditor({
     return analyzeFlatness(compiled.pattern.graph, params, { rule: 'v0.4.4' });
   }, [compiled.pattern, state.grid.shape, params]);
 
+  const yarnInUse = useYarnFor(params);
   const checks = useMemo(
     () =>
       checkPixelGrid(state.grid, params, {
@@ -345,8 +370,9 @@ export function PixelEditor({
         pattern: compiled.pattern,
         effectivePlan: written.effectivePlan,
         flatnessConverged: written.flatnessConverged,
+        yarn: yarnInUse.spec,
       }),
-    [state.grid, params, flatness, compiled.pattern, written.effectivePlan, written.flatnessConverged],
+    [state.grid, params, flatness, compiled.pattern, written.effectivePlan, written.flatnessConverged, yarnInUse.spec],
   );
 
   // The guide and the chart legend name the stitches of THIS pattern, so they use the pattern's own
@@ -528,46 +554,41 @@ export function PixelEditor({
     </>
   );
 
+  const yarnView = { grid: state.grid, params, pattern: compiled.pattern, effectivePlan: written.effectivePlan };
+
   // Left pane: interactive painting canvas + tools + settings
   const canvasPane = (
     <div className="px-col">
       <Card className="px-canvas-card">
-        <div className="px-toolbar">
-          <SegmentedControl<PaintTool>
-            label="Canvas tool"
-            value={state.tool}
-            onChange={(tool) => patchState({ tool })}
-            options={[
-              { value: 'paint', label: 'Paint' },
-              { value: 'erase', label: 'Erase' },
-              { value: 'fill', label: 'Fill' },
-              { value: 'pan', label: 'Pan' },
-            ]}
-          />
-          <span className="px-toolbar__spacer" />
+        <ShapeSwitch state={state} params={params} commitGrid={(g, patch) => { commitGrid(g, patch); setDoneRows(new Set()); }} patchState={patchState}>
           <div className="px-history" role="group" aria-label="Undo and redo">
             <IconButton icon="undo" label="Undo" disabled={!hist.past.length} onClick={doUndo} />
             <IconButton icon="redo" label="Redo" disabled={!hist.future.length} onClick={doRedo} />
           </div>
-          <Button size="sm" icon="sparkle" title={seedWords(state.seed + 1)} onClick={handleSurprise}>
-            Surprise me
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            title="Start a new blank design"
-            onClick={() => commitGrid(startNewDesign(state.grid), { sourceKind: 'custom' })}
-          >
-            Clear
-          </Button>
+        </ShapeSwitch>
+        <div className="px-toolbar" ref={toolsRef}>
+          <SegmentedControl<PaintTool>
+            label="Canvas tool"
+            className="px-tools"
+            value={state.tool}
+            onChange={chooseTool}
+            options={[
+              { value: 'paint', label: 'Paint' },
+              { value: 'erase', label: 'Erase' },
+              { value: 'fill', label: 'Fill' },
+              { value: 'select', label: 'Select' },
+              { value: 'stamp', label: 'Stamps' },
+              { value: 'pan', label: 'Pan' },
+            ]}
+          />
         </div>
 
         {/* Palette / Brush selector (E6: editable colours & names) */}
         {state.grid.mode === 'color' && (
           <>
-            <div className="px-palette-row" role="group" aria-label="Yarn colours">
+            <div className="px-palette-row px-palette-row--slide" role="group" aria-label="Yarn colours">
               {state.grid.palette.map((c) => {
-                const active = state.tool !== 'erase' && state.tool !== 'pan' && state.activeColorKey === c.key;
+                const active = (state.tool === 'paint' || state.tool === 'fill' || state.tool === 'stamp') && state.activeColorKey === c.key;
                 return (
                   <button
                     key={c.key}
@@ -577,7 +598,7 @@ export function PixelEditor({
                     onClick={() =>
                       patchState({
                         activeColorKey: c.key,
-                        tool: state.tool === 'erase' || state.tool === 'pan' ? 'paint' : state.tool,
+                        tool: state.tool === 'fill' || state.tool === 'stamp' ? state.tool : 'paint',
                       })
                     }
                   >
@@ -590,9 +611,10 @@ export function PixelEditor({
                 size="sm"
                 variant="ghost"
                 icon="edit"
+                aria-label={editingPalette ? 'Done editing colours' : 'Edit colours'}
                 onClick={() => setEditingPalette((v) => !v)}
               >
-                {editingPalette ? 'Done editing' : 'Edit colours'}
+                <span>{editingPalette ? 'Done' : 'Edit'}<span className="px-wide-only">{editingPalette ? ' editing' : ' colours'}</span></span>
               </Button>
             </div>
 
@@ -660,9 +682,9 @@ export function PixelEditor({
         )}
 
         {state.grid.mode === 'stitch' && (
-          <div className="px-palette-row" role="group" aria-label="Relief stitch kind">
+          <div className="px-palette-row px-palette-row--slide" role="group" aria-label="Relief stitch kind">
             {PIXEL_STITCH_KINDS.map((k) => {
-              const active = state.tool !== 'erase' && state.tool !== 'pan' && state.activeStitch === k;
+              const active = (state.tool === 'paint' || state.tool === 'fill' || state.tool === 'stamp') && state.activeStitch === k;
               return (
                 <button
                   key={k}
@@ -672,7 +694,7 @@ export function PixelEditor({
                   onClick={() =>
                     patchState({
                       activeStitch: k,
-                      tool: state.tool === 'erase' || state.tool === 'pan' ? 'paint' : state.tool,
+                      tool: state.tool === 'fill' || state.tool === 'stamp' ? state.tool : 'paint',
                     })
                   }
                 >
@@ -691,7 +713,7 @@ export function PixelEditor({
 
         {/* Interactive Zoomable / Pannable Canvas (E3 / W3) */}
         <GridCanvas
-          grid={state.grid}
+          grid={pointTool?.preview ?? state.grid}
           params={params}
           trueAspect={state.trueAspect}
           tool={state.tool}
@@ -701,7 +723,25 @@ export function PixelEditor({
           onCellsAction={handleCellsAction}
           onStrokeEnd={handleStrokeEnd}
           onStrokeCancel={handleStrokeCancel}
+          onPoint={pointTool?.onPoint}
+          overlay={pointTool?.overlay}
+          actions={
+            <>
+              <Button size="sm" icon="sparkle" title={seedWords(state.seed + 1)} onClick={handleSurprise}>
+                Surprise me
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                title="Start a new blank design"
+                onClick={() => commitGrid(startNewDesign(state.grid), { sourceKind: 'custom' })}
+              >
+                Clear
+              </Button>
+            </>
+          }
         />
+        <YarnPreview {...yarnView} place="under">{pointTool?.panel}</YarnPreview>
 
         {/* Symmetry controls while painting (E2: only exact ring divisors on round grids) */}
         {state.grid.shape === 'rect' ? (
@@ -789,7 +829,7 @@ export function PixelEditor({
               if (note) toast(note);
             }}
           >
-            {TECHNIQUE_LABELS.map((t) => (
+            {TECHNIQUES_BY_SHAPE[state.grid.shape].map((t) => (
               <option key={t.id} value={t.id}>{copy(t.label)}</option>
             ))}
           </Select>
@@ -1046,6 +1086,8 @@ export function PixelEditor({
               setState({
                 ...state,
                 grid: nextGrid,
+                shapePair: undefined,
+                earlierPictures: undefined,
                 paramsId: ex.paramsId,
                 sourceKind: 'example',
                 activeColorKey: nextGrid.palette[1]?.key ?? nextGrid.palette[0]?.key ?? 'A',
@@ -1102,6 +1144,7 @@ export function PixelEditor({
   // Right pane: stacked cards (no nested tab bar — E7!) for Chart, Row-by-row guide, Checks, Written pattern
   const outputPane = (
     <div className="px-col">
+      <YarnPreview {...yarnView} place="side" />
       {/* 1. Grid chart */}
       <Card className="px-canvas-card">
         <div className="px-toolbar">
@@ -1250,18 +1293,8 @@ export function PixelEditor({
             <div className="px-col" style={{ gap: 'var(--s-1)' }}>
               <span className="small muted">
                 Yarn estimate (est., not measured — total ≈ {checks.metrics.totalYarnMeters.toFixed(0)} m /{' '}
-                {checks.metrics.totalYarnYards.toFixed(0)} yd):
+                {checks.metrics.totalYarnYards.toFixed(0)} yd, {checks.metrics.yarnIncludesAllowance ? 'spare included' : 'without spare'}). Per colour, with balls and cost: under Yarn needed.
               </span>
-              <ul className="px-yarn-list">
-                {checks.metrics.yarnByColor.map((y) => (
-                  <li key={y.key} className="px-yarn-item">
-                    <span className="px-swatch__dot" style={{ background: y.hex }} />
-                    <span>
-                      <b>{y.key}</b> ({y.name}): ≈ {y.meters.toFixed(1)} m ({y.yards.toFixed(0)} yd)
-                    </span>
-                  </li>
-                ))}
-              </ul>
             </div>
           )}
 
@@ -1328,6 +1361,8 @@ export function PixelEditor({
           )}
         </div>
       </details>
+
+      <YarnAmounts grid={state.grid} params={params} metrics={checks.metrics} yarn={yarnInUse} />
 
       {/* 4. Written pattern with US/UK switch (E1, E8) */}
       <details className="ui-card px-details" open>
