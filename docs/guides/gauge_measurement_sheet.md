@@ -153,6 +153,13 @@ by one side edge and hang a weight from the opposite edge (bags of rice or tins:
 300 g, 500 g; say what they weighed). Report the distance between the marks with no weight
 and under each weight. Repeat with marks 10 rows apart and the swatch hung by its top edge.
 
+**Standing cup (20 minutes, or use an unstuffed bowl or basket you already have).** With the same
+yarn and hook: magic ring, 5 sc; then add 5 sc evenly in each round for 10 rounds (50 sts at the
+end). Do not stuff or stiffen it. Set it on a table, first open side up, then open side down, and
+let go. Report `open side up __ mm tall, open side down __ mm tall, __ mm wide`. For a bowl you already have:
+its pattern or stitch counts, yarn, hook, and the same three numbers. This checks the "On a table"
+view, where every bowl slumps today.
+
 ## 11. Chain-loop rounds (about 45 minutes) — tight bars and overlong loops
 
 The count rule cannot judge rounds made of chain loops, and the simulation's answer for them
@@ -254,7 +261,7 @@ further flatness or blocking constant is tuned until some of these are in.
 | 7 | roll fans in the edging designer (P13) |
 | 8 | the ring-opening limit in the flatness rule (centres of doilies and mandalas) |
 | 9 | the flat / firm pinning / will not block thresholds |
-| 10 | stiffness in the 3D view and blocked view; whether bending matters |
+| 10 | stiffness in the 3D view and blocked view; whether bending matters; whether bowls stand in "On a table" |
 | 11 | open-lace verdicts, where the count rule and the simulation disagree |
 | 12 | amigurumi outline and stuffed size |
 | 13 | yarn-length estimates (a); the inputs a yarn-level blocking model would need (b–e) |

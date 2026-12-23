@@ -379,3 +379,4 @@ Cycle 1: 130 varied pieces and a control set of 35.
 - **C3-table-frame-ends**: "On a table" shows a frame strip unsewn, and the two ends of edging-510098-frame pass through each other there.
 - **C3-lab-notebooks**: `crolab.reports --check` reports notebooks 01 and 03 as out of date, on main as well.
 - **PX-round-hidden** (owner, 2026-12-23): round pixel pieces are hard to find, only under "Technique (converts your current picture)". Approved: a Flat / Round switch at the top of the page.
+- **C3-bowls-table** (owner asked for a fix, 2026-12-23): bowls slump in "On a table" because the weight is not measured and the springs hardly resist bending; the start is not the cause (decision 128). Waits for swatch task 10. Changing the weight could also change motif classes in project reports. Proposed meanwhile: a view labelled "Free shape, set on a table".
