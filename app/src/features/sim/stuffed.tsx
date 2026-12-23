@@ -20,7 +20,7 @@ export function openReasonText(reason: OpenReason, stitches?: number): string {
   switch (reason) {
     case 'rows': return 'This piece is worked in rows, so it has no inside to stuff.';
     case 'start': return stitches ? `This piece starts round a ring of ${stitches} chains, which leaves a hole in the middle, so it would not hold stuffing.`
-      : 'The stuffed shape is only worked out for pieces that start from a magic ring or a small ring of chains, and this one does not.';
+      : 'The stuffed shape is only worked out for pieces that start from a magic ring, a small ring of chains, or round both sides of a chain, and this one does not.';
     case 'lace': return 'This piece has chain loops, so stuffing would come out through the holes.';
     case 'open': return `This piece is open at the end (${stitches ?? 'many'} stitches; up to ${GATHER_MAX} can be drawn shut with the yarn end), so it does not hold stuffing by itself.`;
     case 'order': return 'The stuffed shape needs rounds worked one into the next; here some stitches are worked elsewhere, so it is not shown.';

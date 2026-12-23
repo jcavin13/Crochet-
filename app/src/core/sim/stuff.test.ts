@@ -13,6 +13,7 @@ import { formOf } from './formStart';
 import { createSim } from './sim';
 import { simulate } from './solve';
 import { addFillEnergy, addShapeEnergy, chordsOf, closedParts, fillPressure, flatRing, Filling, meanStretch, PACKED_SHEAR, packedStiffness, RING_FROM, RING_FULL, setupStuffing, shapeStiffness, STUFFED_STRETCH, type StuffOptions } from './stuff';
+import { ovalForm, ovalLength } from './ovalStart';
 import { hungPart, outlineDistance } from './skirt';
 
 const HEAD = 'title: t\nterms: US\nyarn: medium-4\nhook: 5.0mm\nnotation: 2\n\n';
@@ -55,6 +56,8 @@ function net(edges: [number, number, number][], n: number): SpringSet {
   return { n, m, I: Int32Array.from(edges, (e) => e[0]), J: Int32Array.from(edges, (e) => e[1]), L: Float64Array.from(edges, (e) => e[2]), kL: Float64Array.from(edges, (e) => 1 / e[2]), slack: new Uint8Array(m) };
 }
 const dist = (x: ArrayLike<number>, a: number, b: number) => Math.hypot(x[3 * a] - x[3 * b], x[3 * a + 1] - x[3 * b + 1], x[3 * a + 2] - x[3 * b + 2]);
+
+const run = (w: Network, stretch: number, sewn = false) => { const j = setupStuffing(w, simConfig, { stretch, sewn }); j.run(Infinity); return { X: j.positions(), r: j.report(), j }; };
 
 describe('the closed surface of the stitch graph', () => {
   it('closes every piece that ends in a round to draw shut, and turns outward where the right side is outside', () => {
@@ -214,7 +217,6 @@ describe('known answers', () => {
 });
 
 describe('stuffed pieces', () => {
-  const run = (w: Network, stretch: number, sewn = false) => { const j = setupStuffing(w, simConfig, { stretch, sewn }); j.run(Infinity); return { X: j.positions(), r: j.report(), j }; };
   /** mean radius and height of every round, from the piece's own axis */
   const outline = (s: ClosedSurface, X: Float64Array) => {
     const ax = axisOf(s, X), c = [0, 1, 2].map((d) => s.rounds.flat().reduce((t, i) => t + X[3 * i + d], 0) / s.rounds.flat().length);
@@ -400,5 +402,60 @@ describe('parts worked into a stuffed body', () => {
       expect(j.report()).toMatchObject({ leftOut: ['Ear'], hung: [] });
       expect(j.positions().slice(3 * w.graph.pieces![1].firstNode, 3 * w.nNodes).every(Number.isNaN)).toBe(true);
     }
+  });
+});
+
+describe('a piece worked round both sides of a chain', () => {
+  const SOLE = `Foundation: ch 9.
+Rnd 1: sc in 2nd ch from hook, sc in next 6 chs, 3 sc in next ch, working along the other side of the chain, sc in next 6 chs, 2 sc in next ch. (18)
+Rnd 2: 2 sc in next st, sc in next 6 sts, 2 sc in each of next 3 sts, sc in next 6 sts, 2 sc in each of next 2 sts. (24)
+Rnds 3-5: sc in each st around. (24)
+`;
+  const FOOT = `${SOLE}Rnd 6: sc in next 6 sts, dec x6, sc in next 6 sts. (18)
+Rnds 7-10: sc in each st around. (18)
+Rnd 11: *sc, dec* x6. (12)
+Rnd 12: dec x6. (6)
+`;
+  it('closes: the chain is an opening sewn up by round 1 on both its sides', () => {
+    const w = netOf(pattern(FOOT)), r = closedSurface(w);
+    if (!r.ok) throw new Error(r.reason);
+    expect(isClosed(r.surface)).toBe(true);
+    expect(r.surface).toMatchObject({ end: 'gathered', lids: [{ turn: -1 }] });
+    expect(r.surface.rounds).toHaveLength(12);
+    // eight chains, one skipped to turn: all of them are corners of the surface
+    expect(new Set(r.surface.tri).size).toBe(w.nNodes - 1);
+    // the sole alone is open; a chain worked along one side only is no such start
+    expect(closedParts(netOf(pattern(SOLE)))).toEqual({ ok: false, reason: 'open', stitches: 24 });
+    expect(closedParts(netOf(pattern(SOLE)), true).ok).toBe(true);
+  });
+  it('its stitches keep their size where the rounds stop growing, and the network is left as it is', () => {
+    const w = netOf(pattern(FOOT)), f = ovalForm(w, simConfig)!, L = Float64Array.from(w.L);
+    expect(Math.max(...Array.from(L).filter((_, q) => w.kind[q] === 2))).toBeGreaterThan(40); // the flat reference's
+    for (let q = 0; q < w.m; q++) { const l = ovalLength(w, f.X, q); if (l !== null) { expect(l).toBeLessThan(13); expect(l).toBeGreaterThan(3); } }
+    // where every round lies outside the one before, both say the same
+    for (let q = 0; q < w.m; q++) if (Math.max(w.particleRound[w.I[q]], w.particleRound[w.J[q]]) <= 2 && w.kind[q] === 1) expect(Math.abs(ovalLength(w, f.X, q)! - L[q])).toBeLessThan(0.6);
+    setupStuffing(w, simConfig, { stretch: 0.03 }).run(Infinity);
+    expect(w.L).toEqual(L);
+  });
+  it('a foot fills out without folds: longer than wide, the leg behind the toe; the same as one of two pieces', () => {
+    const w = netOf(pattern(FOOT)), { X, j, r } = run(w, 0.08);
+    expect(j.converged()).toBe(true);
+    expect(r).toMatchObject({ crossings: 0, sewn: false, packed: false });
+    const mid = (ids: number[]) => [0, 1, 2].map((d) => ids.reduce((t, i) => t + X[3 * i + d], 0) / ids.length), s = j.surfaces[0];
+    // the middle of the sole lies well in front of the leg's
+    const v = mid(s.rounds[2]).map((a, d) => a - mid(s.rounds[9])[d]), up = v.reduce((t, a, d) => t + a * r.axis[d], 0);
+    expect(Math.hypot(...v.map((a, d) => a - up * r.axis[d]))).toBeGreaterThan(5);
+    const two = netOf(pattern(`${HEAD}piece Foot:\n${FOOT}\npiece Ball:\n${BALL}\nmake Foot: Foot.\nmake Ball: Ball.\n`)), both = run(two, 0.08);
+    expect(both.r).toMatchObject({ bodies: 2, leftOut: [], crossings: 0 });
+    const ids = s.rounds.flat().filter((_, k) => k % 5 === 0);
+    for (const a of ids) for (const b of ids) expect(Math.abs(dist(both.X, a, b) - dist(X, a, b))).toBeLessThan(1);
+  });
+  it('sewn onto something flat, its open end is flat', () => {
+    const { X, j, r } = run(netOf(pattern(SOLE)), 0.08, true), rim = j.surfaces[0].rounds.at(-1)!;
+    // every stitch of the edge in the plane through three of them
+    const p = (i: number) => [0, 1, 2].map((d) => X[3 * i + d]), [a, b, c] = [0, 8, 16].map((k) => p(rim[k])), u = b.map((v, d) => v - a[d]), v = c.map((q, d) => q - a[d]);
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n);
+    for (const i of rim) expect(Math.abs(p(i).reduce((t, q, d) => t + ((q - a[d]) * n[d]) / l, 0))).toBeLessThan(0.5);
+    expect(r.sewn).toBe(true);
   });
 });
