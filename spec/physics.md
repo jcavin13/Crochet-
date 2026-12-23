@@ -746,3 +746,14 @@ one-sided penalty, table at −1e-3). The view itself is not used by `simulate()
 same table energy is: a project's shape report rests each piece on the table (`restOnTable`, rest.ts,
 P12) and judges every piece's shape class and the project's `overall` verdict from it (decision 36).
 (Corrected 2026-12-08, audit §1.4: this section used to say "never used by any verdict".)
+
+**Hollow pieces stand in their free shape** (2026-12-23, `standing.ts`, the 3D view only). With this weight and these springs every bowl, basket, tube and
+ball slumps, and what a real one does is not measured (decision 128). For such a piece the view's "On a table" is not this solve: it shows the state of the Free
+view (the better of growth and own form), rigidly set down, with the words "Free shape, set on a table. The app doesn't know yet how much it
+would slump." Shape word and measures are the free shape's. A piece is hollow when (a) it is worked in rounds only, has no chain spaces, project,
+outline, spine or ring made mid-round, at most 4000 stitches, and its own form (each round on a circle of its own length, risen √(h² − ΔR²)) rises at least
+0.35 of its largest radius (FORM_MIN_RISE, the limit from which the Free view starts there); and (b) its finished free shape is a cup (section 5) with W < tau_flat,
+no round waving. Every other piece keeps the solve above. Way up, read off the finished shape and kept for its earlier rounds: with a last round
+at least half as wide as the widest one (a mouth), that round up, unless the foot, what lies within one stitch height of the lowest point, reaches less
+than tan 10° times the height of the centre (a pointed cone: mouth down); otherwise the end with the wider foot down. The free axis is vertical and the
+lowest particle at z = 0. `createSim({ table: true })`, `restOnTable` and every report are as above.
