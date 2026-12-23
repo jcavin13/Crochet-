@@ -1750,7 +1750,10 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
                     groups[:] = [(sorted(set(pts)), 0)]
                     repeats, sym, use_valleys = len(groups[0][0]), False, False
                 elif len(tips) >= 2:
-                    groups.append((tips, 0))
+                    # (N47) ... nor on a ring's own chain, with the stitches worked into the ring all round it
+                    seen = seen_from_outside(net, P, tips)
+                    if len(seen) >= 2:
+                        groups.append((seen, 0))
     # (2026-12-22) ... and of every scallop of an edging worked crosswise (`scallop_tips`)
     if emb.kind != "circle" and o is not None:
         tips = scallop_tips(net, P)

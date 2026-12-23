@@ -95,6 +95,25 @@ stitch worked right after it into the same loop (`sl st in next ch-5 sp, ch 1, s
 the loop: it attaches where that stitch does. (A starting chain that counts as a stitch stands on its slip
 stitch, which keeps its share.)
 
+**Two stitches of unlike height side by side.** (2026-12-22, SPEC_NOTES N45.) The table's course length, the mean of the two
+widths, is the way along the tops when both are equally high. Between stitches of unlike height the yarn also climbs, and
+the spring is as long as the straight way from top to top: L = √(L₀² + c²), L₀ the length it had, c the climb.
+
+* It acts in a pattern worked in rows only: no round (`kind: round`) in the graph, and the pattern not a project of several pieces.
+  So strips and edgings have it, frames worked in rows too (mitred or crosswise). A pattern with any round keeps the table's length in all of it: round
+  pieces, a flat piece with a border worked round it, corner-to-corner with a border, a part worked in rows inside a round piece. So do the pieces of a
+  project, in rows or not: a piece is built without its joins or the project's border, so it cannot tell an edge from a seam.
+  (The geometry is as true in rounds; the round layout does not yet make room for it, see N45.)
+* It covers the course spring between two stitch-counting nodes next to each other in one round or row, and the course bend over three
+  such in a row, by the climb between its two ends, where nothing but a joining slip stitch is worked into either end from another
+  round: an edge. Under a further round the tops are level as far as the model goes: that round is laid on their mean height. Not chains, picots or slip stitches (loops hang free), not a step
+  between rounds (N31, N34 above; no yarn is lengthened twice), not a stitch on a spine. Where a reference
+  layout gives the course springs their length afterwards (border and polygon rounds, a ring's cover), that stands: it holds the height steps already.
+* c = min(|h_i − h_j|, |t_i − t_j|), t how high the top stands: the stitch's height; for a stitch of a shell (two or more
+  worked one after the other into one stitch) R·cos(s/R), s its place along the shell from the middle and R = max(h, W/π), W the
+  shell's width, because a shell's outer stitches lean down to their neighbours; and, where both are worked into stitches of
+  one round, plus the height of the stitch below (a short stitch over a tall one stands level with a tall one over a short one).
+
 **Stitches worked into a loop's chains one by one.** (2026-12-22, SPEC_NOTES N33.) A stitch worked *into a
 chain space* gets no shear spring on that leg, and a chain-space chain is no shear neighbour: the loop is
 slack yarn its stitches slide on (N4). A chain that a counting stitch is worked into itself (`{node: c}`, as in
@@ -214,7 +233,8 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   eased by the smallest share of itself (least squares) that brings the last row's tops onto the foundation
   chain, half a chain's width off it, the whole turn exactly 360°; if one needs more than 30 %
   (`FRAME_EASE`) the strip stays open. Pinned by `edging_crosswise_frame_closed`.
-  (c) *A fan the next row goes round* (`roundFans`): a fan of ≥ 5 stitches in a chain loop (N8e) that
+  (c) *A fan the next row goes round* (`roundFans`): a fan of ≥ 5 stitches in a chain loop (N8e) at either end of its row
+  (2026-12-22, SPEC_NOTES N46: not a corner group or the filling of an arch in the middle of a row) that
   only the next row works into, one stitch in each (`ch 1, (dc, ch 1) in each st across`): the fan is
   laid as a scallop as N8e lays a free one, and each of those stitches stands its height out from its
   fan stitch, away from the fan's base, the chains between them on that second arc; a node past the
@@ -364,8 +384,15 @@ square and the hexagon motif (a turning chain across the first segment, from E5)
   only the room the row below gives it, also beside a stitch worked into a chain space; a cover of
   stitches only is drawn a stitch height out from the ring, its course and bend rest lengths those of
   that circle (packed to `pack_min` at most).
+* **The chain in the middle of a V** (SPEC_NOTES N48, 2026-12-22): in a row after the first, chains between stitches worked into
+  one stitch have no room between their legs; they take what the row leaves free beside the V, to the feet of the next
+  stitches either side (from foot to foot, less half of what stands on each foot; half of that where the neighbour is a V too), at most their own width, and stand up as a loop only when that is
+  shorter than they are.
 * **Chains over skipped stitches** (SPEC_NOTES N42, 2026-12-22): in a row after the first, chains between two
   stitches that are worked into stitches take at most the room of the stitches they skip, however wide the row's own stitches are.
+* **A row narrower than the row it is worked into** (SPEC_NOTES N43, 2026-12-22; only in a pattern worked in rows, as N45 in section 3): when its stitches' own widths cover
+  the stitches it is worked into, first to last, by less than 1 / (1 + tol), it is spread over them evenly; its course
+  rest lengths stay its stitch widths, so the tightness is in the course and not in leaning stitches.
 * **A crosswise edging's end shell** (SPEC_NOTES N44, 2026-12-22): a shell of at least `EDGE_FAN` stitches in the
   band's end stitch, of which nothing later works more than the stitch nearest the band, is laid as a free fan
   beside the band, and the row is aligned on its other stitches.
@@ -429,7 +456,8 @@ Further pin rules (2026-12-09…10; listed here 2026-12-08, audit §1.4, `select
   distance within 1e-6 mm, go to the first stitch made.
 * *Edging tips*: the last row of a row piece with nothing after it (an edging), when its relief is at
   least half a stitch high: one pin per run of the row standing in the upper half of its relief, at the
-  run's highest node (the middle one of a level top). On a mitred frame (2026-12-22, SPEC_NOTES N41) the height is the
+  run's highest node (the middle one of a level top), seen from outside: not a ring's own chain, under the stitches worked
+  into it (SPEC_NOTES N47). On a mitred frame (2026-12-22, SPEC_NOTES N41) the height is the
   distance out from the side the node belongs to, and the pins are the runs' tips that are seen from outside, the last
   row's nodes on the mitres and the strip's two sewn ends, with blocking wires between them; they replace the smooth-edge pins.
 * *Side scallops* (2026-12-22, `sideScallops`): an edging worked crosswise has its scallops along its side: a

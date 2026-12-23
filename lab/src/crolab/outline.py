@@ -561,6 +561,50 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
             a, b = fa(p), fa(q)
             return 0.0 if a >= 0 and b >= 0 and abs(a - b) <= 1 else math.nan
 
+        def v_rooms(ids, r):
+            """N48 (TypeScript vRoom): the chain in the middle of a V (`sk next st, (dc, ch 1, dc) in next st, sk next st`)
+            has no room between its legs, which stand in one stitch: it opens over what the V's neighbours leave free
+            of the stitches skipped beside it, half of that where the neighbour is a V too, and no further than its own
+            width. The share of its chains' width each V has, by the node it is worked into."""
+            def foot(i):
+                an = g.nodes[i]["into"]
+                return an[0]["node"] if len(an) == 1 and "node" in an[0] and not an[0].get("part") and an[0]["node"] in course and out.has[an[0]["node"]] else -1
+            grp, gap, run = [], [], []
+            for i in ids:
+                if not _counts(g, i) or i in ring_cover:
+                    run.append(i)
+                    continue
+                a = foot(i)
+                if grp and a >= 0 and grp[-1]["a"] == a:
+                    grp[-1]["ch"].extend(run)
+                    grp[-1]["W"] += out.c[i]
+                else:
+                    grp.append({"a": a, "ch": [], "W": out.c[i]})
+                    L = 0.0
+                    for x in run:
+                        L += out.c[x]
+                    gap.append(L)
+                run = []
+
+            def is_v(e):
+                return len(e["ch"]) > 0 and all(chsp.get(x) == r and g.nodes[x]["type"] == "ch" for x in e["ch"])
+
+            def side(k, j):
+                if not 0 <= j < len(grp) or grp[j]["a"] < 0:
+                    return 0.0
+                e, f = grp[k], grp[j]
+                free = math.hypot(out.qx[f["a"]] - out.qx[e["a"]], out.qy[f["a"]] - out.qy[e["a"]]) - 0.5 * (e["W"] + f["W"]) - gap[max(k, j)]
+                return free * (0.5 if is_v(f) else 1.0)   # (less than nothing where the stitches beside it need its room)
+            res = {}
+            for k, e in enumerate(grp):
+                if e["a"] < 0 or not is_v(e):
+                    continue
+                have = 0.0
+                for x in e["ch"]:
+                    have += out.c[x]
+                res[e["a"]] = min(1.0, max(0.0, side(k, k - 1) + side(k, k + 1)) / have)
+            return res
+
         def standing_gaps(ids, r, first=False):
             res = []
 
@@ -610,6 +654,7 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
                         left -= out.c[ids[e]]
                     k = e + 1
                 return left / rings if rings else math.nan
+            v_room = {} if first or not opts.get("spread") else v_rooms(ids, r)
             halves = []
             p = -1
             for i in ids:
@@ -628,6 +673,13 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
                         room = math.hypot(xq[0] - xp[0], xq[1] - xp[1]) - 0.5 * (out.c[p] + out.c[i]) if xp and xq else math.nan
                         if not (xp and xq) and any(x in mid_ring for x in between):
                             room = ring_room(pos[p], pos[i])
+                        an = g.nodes[i]["into"]
+                        v = v_room.get(an[0]["node"]) if an and "node" in an[0] and between else None
+                        if v is not None and len(ch) == len(between) and any(b.get("node") == an[0]["node"] for b in g.nodes[p]["into"]):
+                            room = 0.0
+                            for x in ch:
+                                room += out.c[x]
+                            room *= v
                     ring = [x for x in between if x in stalk or x in mid_ring]
                     if ring and math.isfinite(room) and all(not _counts(g, x) or x in ring_cover for x in between):
                         # a mid ring between them: the row keeps that room (at most its stem and back
@@ -861,7 +913,10 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
                 # (round 11, `round_fans`) or worked round only by the next row, a stitch in each (a
                 # crosswise two-row fan), when the fan is in a chain loop: that row goes round it too
                 r_next = g.nodes[rids[0]]["round"] + 1
-                in_loop = a0 >= n
+                # (N46) ... at an end of its row: a scallop beside the band, not a corner group or the filling of an
+                # arch in the middle of a row, which the next row runs over
+                st = [i for i in ids if _counts(g, i) and out.c[i] > 0]
+                in_loop = a0 >= n and (rids[0] == st[0] or rids[-1] == st[-1])
                 for j in range(rids[-1] + 1, n):
                     for a_ in g.nodes[j]["into"]:
                         if "node" not in a_ or a_["node"] not in in_run or a_.get("part") == "side":
@@ -1129,6 +1184,18 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
             by_key: dict = {}
             for i, key, x in pairs:
                 by_key.setdefault(key, (x, []))[1].append(s[i])
+            if opts.get("narrow") and not via_space and len(by_key) > 1:
+                # (N43) a row narrower than what it is worked into is spread over it: its stitches stay as tall as
+                # they are and its course is drawn tight. Laid at its own width its outer stitches leaned out to
+                # several times their height, with nothing to say they were stretched
+                below = list(by_key.values())
+                own_w = abs(float(np.mean(below[-1][1])) - float(np.mean(below[0][1])))
+                under_w = abs(below[-1][0] - below[0][0])
+                if own_w > 0 and under_w > own_w * (1 + tol):
+                    grow = under_w / own_w
+                    for i in ids:
+                        s[i] *= grow
+                    by_key = {q: (x, [v * grow for v in ss]) for q, (x, ss) in by_key.items()}
             x0 = float(np.mean([x - f * float(np.mean(ss)) for x, ss in by_key.values()]))
             hb = hbar(r)
             if via_space:

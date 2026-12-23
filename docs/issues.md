@@ -369,3 +369,10 @@ Cycle 1: 130 varied pieces and a control set of 35.
 - **C3-snowflake-picots**: one small crossing per arm in snowflakes, not investigated.
 - **C3-scallop-margin**: the preset edging/scallop measures 9 % too full against its row (N50); firm pinning starts at 10 %.
 
+### Left open by lace audit cycle 3, frames and roll stitches (2026-12-23)
+
+- **C3-edging-472934**: crossings 13 to 43 per 100 with N43 / N45 (its layout already had 280 crossings before and after); still reads flat.
+- **C3-rounds-climb**: N43 / N45 are left out for pieces worked in rounds, bordered pieces and projects, because the round layout makes no room for the longer step yet (28 pieces got wavier).
+- **C3-3dc-over-6**: a strip of `sc, 3 dc` over 6 stitches reads "can't judge", 16 %; needs a swatch.
+- In work: shells crossing taller rings (edging-121901), raised sc seams, open sewn frame corners (N52-N54).
+
