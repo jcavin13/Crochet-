@@ -4,10 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { HAT_STYLES } from '@/core/hat';
+import { HAT_STYLES, planHat } from '@/core/hat';
+import { compilePattern } from '@/core/notation';
+import { buildNetwork, closedParts } from '@/core/sim';
 import { useSettings } from '@/store';
 import { HatDesigner } from './HatDesigner';
-import { cannotFill } from './FilledOut';
 import { whyNot } from './parts';
 import { designOf, edit, gaugeKey, initialHatsState, surprise, withStyle, type HatsState } from './state';
 
@@ -79,7 +80,18 @@ describe('the hat page', () => {
     const src = ['HatDesigner.tsx', 'Controls.tsx', 'Results.tsx', 'FilledOut.tsx'].map((f) => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8')).join('\n');
     expect(src).toContain('Not measured: how much your fabric stretches.');
     expect(src).not.toMatch(/stretch(es)? (by|up to) (about )?\d|guarantee|perfect|sculpt|—/i);
-    expect(cannotFill('ring')).toMatch(/not shown/); expect(cannotFill('ring')).not.toMatch(/stuff|mushroom/);
+  });
+  it('every style can be shown filled out, in every stitch', () => {
+    for (const s of HAT_STYLES) for (const stitch of ['sc', 'hdc', 'dc'] as const) {
+      const p = planHat({ ...s.design, stitch });
+      expect(closedParts(buildNetwork(compilePattern(p.text).pattern!, p.params), true).ok, `${s.id} ${stitch}`).toBe(true);
+    }
+  });
+  it('a brim: the 3D view says that it is drawn too steep', () => {
+    const src = readFileSync(fileURLToPath(new URL('Results.tsx', import.meta.url)), 'utf8');
+    expect(src).toMatch(/bucket: BRIM_3D, sun: BRIM_3D/); expect(src).toContain('By its stitch counts it is wider and flatter');
+  });
+  it('starts as the first style', () => {
     expect(designOf(S0).title).toBe('Two-stripe beanie');
   });
   it('touch targets', () => {

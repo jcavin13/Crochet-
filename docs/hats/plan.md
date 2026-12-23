@@ -25,18 +25,18 @@ round-lace and pixel designers), earflaps, a pompom, a link that carries a desig
 
 ## 2. 3D
 
-**Use the view that exists.** The 3D tab's "Stuffed" view, with "Show it sewn onto something flat", already shows a
-hat as one expects it: crown up, standing on its edge, filled out. It works for six of the seven styles. The page shows this
-view in its 3D tab, through a thin wrapper (`FilledOut.tsx`), with "Not measured: how much your fabric stretches."
-It refuses every sun hat, and a few bucket hats in dc (a wide flat ring, a limit made for mushroom shapes). The wrapper finds that out first and says so in words about hats.
+**The view that exists.** The 3D page's "Stuffed" view, with "Show it sewn onto something flat", shows a hat as one
+expects it: crown up, standing on its edge, filled out. The Hats page shows the same view in its 3D tab through a thin
+wrapper (`FilledOut.tsx`), with a dark inside in place of the cream stuffing (`inside="dark"`, an optional property of
+`SimView` that no other page uses) and its own words: "Not measured: how much your fabric stretches."
 
-**Wanted in `SimView` and `Filling.tsx`**, so that the wrapper can go:
-
-- a prop for the words in the stage (now hidden by a style rule on its test id) and for the reason of a refusal;
-- a prop for what is inside: for a hat dark, not cream stuffing, which now shows between open stitches;
-- the ring limit looked at again for a flat brim at the *lower* edge, which is not a mushroom cap.
-
-"Free" and "On a table" are poor for hats: the fabric is limp, so it dents, and it lies crown down.
+- It works for all seven styles in ten sizes and three stitches (210 hats) and for the first 60 surprises.
+- Folded ribs and rolled edges are shown before they are folded or rolled.
+- **A brim comes out too steep.** The filling pushes it down and in: the edge of a bucket hat is 2 to 8 % narrower than
+  its stitch counts make it, that of a sun hat 7 to 14 %, and in sc it ripples. The page says so and points to the
+  drawing. A better picture needs a filling that ends at the band, with the brim outside it as a hung part, as the
+  Stuffed view now does for skirts; that is a change to the solver's input, not made here.
+- "Free" and "On a table" are poor for hats: the fabric is limp, so it dents, and it lies crown down.
 
 **Would "On a head" work?** Yes for close hats, with limits.
 

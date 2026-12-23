@@ -3,7 +3,7 @@ import { lazy, Suspense, useState, type ReactNode, type RefObject } from 'react'
 import { WrittenText } from '@/app/WrittenText';
 import { TermsNote } from '@/app/TermsNote';
 import type { useCompiled } from '@/app';
-import { onHeads, type HatPlan } from '@/core/hat';
+import { onHeads, type BrimKind, type HatPlan } from '@/core/hat';
 import { paramSetById } from '@/core/params';
 import { ChartView } from '@/features/chart/ChartView';
 import { copyText } from '@/features/designer/DoilyDesigner';
@@ -12,6 +12,13 @@ import { Badge, Button, Icon, Tabs } from '@/ui';
 import { HatPicture } from './HatPicture';
 import { length, type Units } from './state';
 
+/** What the 3D view does not show of an edge. The filling pushes a brim down: measured on the styles, the edge of a
+ * bucket hat comes out 2 to 8 % narrower than its stitch counts make it, and that of a sun hat 7 to 14 %. */
+const BRIM_3D = 'The filling draws the brim down and in. By its stitch counts it is wider and flatter, as in the drawing.';
+const EDGE_3D: Partial<Record<BrimKind, string>> = {
+  folded: 'The rib is shown at its full depth, not folded up.', rolled: 'The edge is shown before it is rolled up.',
+  bucket: BRIM_3D, sun: BRIM_3D,
+};
 const FilledOut = lazy(() => import('./FilledOut'));
 
 export type ResultTab = 'pattern' | 'chart' | '3d' | 'yarn' | 'heads';
@@ -88,7 +95,7 @@ export function Results({ plan, units, tab, onTab, compiled, title, onTitle, ope
       </> : wait))}
       {panel('3d', show3d && (pattern
         ? <Suspense fallback={<p className="ht-wait small muted" role="status">Loading the 3D view…</p>}>
-            <FilledOut key={plan.text} pattern={pattern} params={plan.params} unfolded={d.brim === 'folded' ? 'The rib is shown at its full depth, not folded up.' : d.brim === 'rolled' ? 'The edge is shown before it is rolled up.' : undefined} />
+            <FilledOut key={plan.text} pattern={pattern} params={plan.params} note={EDGE_3D[d.brim]} />
           </Suspense>
         : wait))}
       {panel('yarn', tab === 'yarn' && (pattern

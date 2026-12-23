@@ -83,7 +83,6 @@
 .ht-3d__stage > * { flex: 1; min-width: 0; }
 /* the stage's own label speaks of stuffing; the caption under it says the same for a hat */
 .ht-3d [data-testid="sim-stuffed-label"] { display: none; }
-.ht-3d__no { margin: 0; padding: var(--s-4); border-radius: var(--radius); background: var(--surface-2); }
 .ht-heads th[scope="row"] { font-size: var(--text-sm); color: var(--ink); font-weight: 500; padding: var(--s-2); }
 .ht-heads tr[data-good] td:last-child { font-weight: 700; color: var(--ok); }
 .ht-heads tr[aria-current] { background: var(--accent-soft); }
