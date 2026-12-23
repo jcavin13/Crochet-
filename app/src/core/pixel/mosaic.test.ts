@@ -18,7 +18,8 @@ import {
   writePixelPattern,
   type RectGrid,
 } from '.';
-import { MOSAIC_KINDS, mosaicCandidate } from './mosaicDesigns';
+import { MOSAIC_KINDS, mosaicCandidate, mosaicFault, mosaicQuality } from './mosaicDesigns';
+import { mosaicHeight } from './mosaic';
 import { verifyPixelGraph } from './verify';
 
 const params = paramSetById('worsted-4_5.0mm')!;
@@ -33,10 +34,10 @@ function picture(rows: string[]): RectGrid {
 }
 
 describe('overlay mosaic rules', () => {
-  it('starts as plain stripes, one yarn per row', () => {
+  it('starts empty: the first yarn everywhere, the second only where it has to show', () => {
     const g = createRectGrid({ width: 5, height: 5, mode: 'color', mosaic: true, palette });
     expect(gridTechnique(g)).toBe('rect-mosaic');
-    expect(g.cells.map((r) => r.map((c) => (c.kind === 'color' ? c.key : '?')).join(''))).toEqual(['AAAAA', 'BBBBB', 'AAAAA', 'BBBBB', 'AAAAA']);
+    expect(g.cells.map((r) => r.map((c) => (c.kind === 'color' ? c.key : '?')).join(''))).toEqual(['AAAAA', 'BAAAB', 'AAAAA', 'BAAAB', 'AAAAA']);
     expect(isValidMosaic(g)).toBe(true);
     expect(gridTechnique(deserializeGrid(serializeGrid(g)))).toBe('rect-mosaic');
   });
@@ -72,7 +73,7 @@ describe('overlay mosaic rules', () => {
       expect(differs(near.grid, 1)).toBe(best);
     }
     const valid = picture(['AAAAA', 'BBABB', 'AAAAA', 'BBBBB', 'AAAAA']);
-    expect(nearestMosaic(valid)).toEqual({ grid: valid, changed: 0 });
+    expect(nearestMosaic(valid)).toEqual({ grid: valid, changed: 0, edge: 0 });
   });
 
   it('turns many colours into two', () => {
@@ -117,6 +118,32 @@ describe('overlay mosaic pattern', () => {
     }
   });
 
+  it('designs meet the rules for a good one: balanced, clear, no stray squares, the same from left and right', () => {
+    let off = 0;
+    for (const kind of MOSAIC_KINDS) {
+      for (let seed = 1; seed <= 8; seed++) {
+        const g = mosaicCandidate(kind, rng(seed * 977), { width: 42, height: 41, palette });
+        const q = mosaicQuality(g);
+        if (mosaicFault(q)) off++;
+        expect(q.balance, `${kind} ${seed}`).toBeGreaterThan(0.33);
+        expect(q.balance, `${kind} ${seed}`).toBeLessThan(0.67);
+        expect(q.stray, `${kind} ${seed}`).toBe(0);
+        const rows = g.cells.map((r) => r.map((c) => (c.kind === 'color' ? c.key : '?')).join(''));
+        expect(rows, `${kind} ${seed}`).toEqual(rows.map((r) => [...r].reverse().join('')));
+      }
+    }
+    expect(off).toBeLessThanOrEqual(4);
+  });
+
+  it('designs fit any size, however small', () => {
+    for (const [width, height] of [[4, 5], [5, 60], [60, 5], [12, 13], [60, 61]]) {
+      for (const kind of MOSAIC_KINDS) {
+        const g = mosaicCandidate(kind, rng(3), { width, height, palette });
+        expect([g.width, g.height, isValidMosaic(g)], kind).toEqual([width, mosaicHeight(height), true]);
+      }
+    }
+  });
+
   it('the check notices a stitch in the wrong place', () => {
     const g = picture(['AAAAAA', 'BABBBB', 'AAAAAA', 'BBBBBB', 'AAAAAA']);
     const { text } = writePixelPattern(g, { params });
@@ -146,6 +173,10 @@ describe('overlay mosaic pattern', () => {
     expect(pixelChartToSvg(g, { params, terms: 'UK' })).toContain('Drop-down tr');
     const nums = svg.slice(svg.indexOf('px-nums'), svg.indexOf('px-direction'));
     expect(nums).not.toContain('text-anchor="end"');
+    // stitch 1 is at the right edge, where every row starts
+    const x = (n: number) => Number(new RegExp(`<text x="([\\d.]+)"[^>]*text-anchor="middle">${n}</text>`).exec(nums)![1]);
+    expect(x(1)).toBeGreaterThan(x(2));
+    expect(x(5)).toBeGreaterThan(x(6));
     const guide = buildRowByRowGuide(g);
     expect(guide.map((e) => e.direction)).toEqual(Array(5).fill('← (RS)'));
     expect(guide[3].runs).toBe('Navy (B): 1 sc, 1 drop-down dc, 4 sc');

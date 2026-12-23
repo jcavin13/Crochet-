@@ -32,6 +32,7 @@ export {
   cloneGrid,
   createRectGrid,
   defaultCell,
+  mosaicGround,
   defaultPalette,
   deserializeGrid,
   effectiveYarnHandling,
@@ -49,7 +50,6 @@ export {
 
 export type { MosaicReason } from './mosaic';
 export {
-  MOSAIC_REASON_TEXT,
   MOSAIC_TAIL_MM,
   isCovered,
   isDropStitch,
@@ -58,9 +58,10 @@ export {
   mosaicHeight,
   mosaicProblems,
   mosaicReason,
+  mosaicReasonText,
   mosaicRowKey,
+  strongestPair,
   nearestMosaic,
-  plainMosaicCells,
   twoColours,
 } from './mosaic';
 

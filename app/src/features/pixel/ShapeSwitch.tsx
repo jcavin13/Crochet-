@@ -11,6 +11,7 @@ export const TECHNIQUES_BY_SHAPE: Record<GridShape, { id: PixelTechnique; label:
   rect: [
     { id: 'rect-tapestry', label: 'Tapestry (colourwork)' },
     { id: 'rect-c2c', label: 'Corner-to-corner tiles' },
+    { id: 'rect-mosaic', label: 'Mosaic (two colours, row by row)' },
     { id: 'rect-filet', label: 'Filet lace (blocks & spaces)' },
     { id: 'rect-relief', label: 'Relief (stitch texture)' },
   ],

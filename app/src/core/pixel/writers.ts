@@ -712,8 +712,11 @@ export function writeRectC2C(grid: RectGrid, opts: WritePixelOptions): WrittenPi
 
 /* ------------------------------------------------------------------ 2b. Rect overlay mosaic */
 
+const MOSAIC_ENDS_NOTE = 'Weave in both ends of every row, each along its own row.';
+const MOSAIC_FRINGE_NOTE = 'Fringe: when the last row is done, knot the ends at each side together in twos or threes, close to the edge, and trim them to one length.';
+
 const MOSAIC_NOTE =
-  'Overlay mosaic: one colour per row, and every row is worked with the right side facing, from right to left. Cut the yarn at the end of each row and start the next row at the right edge with the other colour (a slip knot on the hook, then the first sc). Special stitch, drop-down dc: dc in the front loop of the stitch 2 rows below, in front of the row between; leave the stitch behind it unworked. The first and last sc of a row go through both loops.';
+  'Overlay mosaic: one colour per row, and every row is worked with the right side facing, from right to left. At the end of each row cut the yarn and pull it through; start the next row at the right edge with the other colour (a slip knot on the hook, then the first sc). Leave 15 cm of yarn at both ends of a row. Special stitch, drop-down dc: dc in the front loop of the stitch 2 rows below, in front of the row between; leave the stitch behind it unworked. The first and last sc of a row go through both loops.';
 
 /**
  * The shortest text for the inner stitches of a mosaic row. Besides whole runs that repeat, it finds
@@ -753,7 +756,7 @@ function mosaicRowLines(rows: { n: number; text: string; color: string; count: s
     let f = k + 2;
     while (f < rows.length && rows[f].text === rows[f - 2].text) f++;
     const len = 2 * Math.floor((Math.min(f, rows.length) - k) / 2);
-    if (len >= 4) {
+    if (len >= 6) {
       for (const j of [k, k + 1]) out.push(line(`Rows ${rows[j].n}-${rows[j + len - 2].n} (${rows[j].n % 2 ? 'odd' : 'even'})`, rows[j]));
       k += len;
     } else {
@@ -784,7 +787,7 @@ export function writeRectMosaic(grid: RectGrid, opts: WritePixelOptions): Writte
   const first = mosaicRowKey(palette, 0);
   const used = new Set([first, ...(H > 1 ? [mosaicRowKey(palette, 1)] : [])]);
   const dims = gridDimensionsMm(grid, opts.params);
-  const headers = makeHeaders(grid, { ...opts, notes: [opts.notes, MOSAIC_NOTE].filter(Boolean).join(' ') }, used, dims);
+  const headers = makeHeaders(grid, { ...opts, notes: [opts.notes, MOSAIC_NOTE, grid.fringe ? MOSAIC_FRINGE_NOTE : MOSAIC_ENDS_NOTE].filter(Boolean).join(' ') }, used, dims);
   const row1 = W > 1 ? `Row 1: sc in 2nd ch from hook, sc in next ${W === 2 ? 'ch' : `${W - 1} ch`}. (${W})` : 'Row 1: sc in 2nd ch from hook. (1)';
   const usText = [...headers, '', `Foundation (${first}): ch ${W + 1}.`, row1, ...mosaicRowLines(rows), 'Fasten off.'].join('\n');
   return {

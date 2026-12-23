@@ -20,6 +20,7 @@
  * The grid is an ordinary colour grid (`mode: 'color'`, `mosaic: true`): its cells hold the colours
  * that show, and the stitches follow from them.
  */
+import { hexToRgb, luminance } from './image';
 import type { CellValue, PaletteColor, RectGrid } from './types';
 
 /** Why a square cannot show the other colour. */
@@ -53,14 +54,18 @@ export function mosaicReason(grid: RectGrid, r: number, c: number): MosaicReason
   return null;
 }
 
-/** A few words for a refused square. */
-export const MOSAIC_REASON_TEXT: Readonly<Record<MosaicReason, string>> = {
-  'first-row': 'The first row stays in its own colour.',
-  'last-row': 'The last row stays in its own colour.',
-  edge: 'The first and last stitch of a row stay plain.',
-  above: 'The square above is already covered by a long stitch.',
-  below: 'The square below is already covered by a long stitch.',
-};
+/** A few words for a refused square, in terms of the colours on the grid. */
+export function mosaicReasonText(grid: RectGrid, r: number, reason: MosaicReason): string {
+  const other = mosaicRowKey(grid.palette, r + 1);
+  const name = grid.palette.find((p) => p.key === other)?.name || other;
+  switch (reason) {
+    case 'first-row': return 'The first row always shows its own yarn.';
+    case 'last-row': return 'The last row always shows its own yarn.';
+    case 'edge': return 'The first and last square of a row always show its own yarn.';
+    case 'above': return `Paint the square above in ${name} first: ${name} only fits between two ${name} squares here.`;
+    case 'below': return `Paint the square below in ${name} first: ${name} only fits between two ${name} squares here.`;
+  }
+}
 
 /** Every covered square that cannot be crocheted. Empty: the picture is valid. */
 export function mosaicProblems(grid: RectGrid): { row: number; col: number; reason: MosaicReason }[] {
@@ -77,25 +82,29 @@ export function mosaicProblems(grid: RectGrid): { row: number; col: number; reas
 
 export const isValidMosaic = (grid: RectGrid): boolean => mosaicProblems(grid).length === 0;
 
-/** The plain fabric: every row in its own yarn. */
-export function plainMosaicCells(palette: readonly PaletteColor[], width: number, height: number): CellValue[][] {
-  return Array.from({ length: height }, (_, r) => Array.from({ length: width }, () => ({ kind: 'color' as const, key: mosaicRowKey(palette, r) })));
-}
-
 /**
  * The valid picture that differs from this one in the fewest squares. Columns do not depend on each
  * other, so each is solved exactly. Where two answers are equally near, the rarer colour (the
  * drawing) keeps its squares, so a shape changes alike at its top and its bottom.
+ * `changed` counts every changed square, `edge` the ones among them in the first and last row and the
+ * first and last column, which always show their own yarn.
  */
-export function nearestMosaic(grid: RectGrid): { grid: RectGrid; changed: number } {
+export function nearestMosaic(grid: RectGrid): { grid: RectGrid; changed: number; edge: number } {
   const { width: W, height: H, palette } = grid;
   const own = (r: number) => mosaicRowKey(palette, r);
   const count = new Map<string, number>();
   for (const row of grid.cells) for (const c of row) { const k = keyOf(c); if (k) count.set(k, (count.get(k) ?? 0) + 1); }
   const [a, b] = [own(0), own(1)];
   const rare = (count.get(a) ?? 0) <= (count.get(b) ?? 0) ? a : b;
-  const cells = grid.cells.map((row) => row.map((c) => ({ ...c })));
+  const cells = [...grid.cells];
   let changed = 0;
+  let edge = 0;
+  const set = (r: number, c: number, key: string) => {
+    if (cells[r] === grid.cells[r]) cells[r] = [...cells[r]]; // rows without a change are shared
+    cells[r][c] = { kind: 'color', key };
+    changed++;
+    if (r === 0 || r === H - 1 || c === 0 || c === W - 1) edge++;
+  };
   for (let c = 0; c < W; c++) {
     const inner = c > 0 && c < W - 1;
     // cost of showing key k at row r: 0 as drawn, else 1, a shade more when it takes a square from the drawing
@@ -110,11 +119,11 @@ export function nearestMosaic(grid: RectGrid): { grid: RectGrid; changed: number
     let covered = H > 0 && best[H - 1][1] < best[H - 1][0];
     for (let r = H - 1; r >= 0; r--) {
       const key = covered ? own(r + 1) : own(r);
-      if (keyOf(grid.cells[r][c]) !== key) { changed++; cells[r][c] = { kind: 'color', key }; }
+      if (keyOf(grid.cells[r][c]) !== key) set(r, c, key);
       if (r) covered = covered ? false : best[r - 1][1] < best[r - 1][0];
     }
   }
-  return { grid: changed ? { ...grid, cells } : grid, changed };
+  return { grid: changed ? { ...grid, cells } : grid, changed, edge };
 }
 
 /**
@@ -133,6 +142,16 @@ export function twoColours(cells: readonly (readonly CellValue[])[], palette: re
       { ...(second ?? { hex: '#4B4B52' }), key: 'B' },
     ],
   };
+}
+
+/** The two colours of a palette that stand apart most: the picture is only light against dark. */
+export function strongestPair<T extends { hex: string }>(colors: readonly T[]): T[] {
+  const light = colors.map((c) => luminance(hexToRgb(c.hex)));
+  let best: [number, number] = [0, Math.min(1, colors.length - 1)];
+  for (let i = 0; i < colors.length; i++) {
+    for (let j = i + 1; j < colors.length; j++) if (Math.abs(light[i] - light[j]) > Math.abs(light[best[0]] - light[best[1]])) best = [i, j];
+  }
+  return best.map((i) => colors[i]);
 }
 
 /** Rows a mosaic picture may have: odd, so that it starts and ends in the same yarn and can be mirrored top to bottom. */

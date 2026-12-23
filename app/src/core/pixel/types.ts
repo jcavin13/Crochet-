@@ -116,6 +116,8 @@ export interface RectGrid {
   c2c?: boolean;
   /** True for overlay mosaic (mode === 'color', sc): the first two palette colours row by row; cells hold the colours that show (mosaic.ts). */
   mosaic?: boolean;
+  /** Overlay mosaic: the yarn ends stay on as a fringe at both sides (default: woven in). */
+  fringe?: boolean;
   /** Filet mesh step in columns: 3 = classic (dc, ch 2 / 3 dc), 2 = compact (dc, ch 1 / 2 dc). */
   filetMeshWidth?: 2 | 3;
   /** Relief rows per visual cell: 1 (dc relief) or 2 (sc bobble + plain sc return row). */
@@ -197,6 +199,17 @@ export function gridTechnique(grid: PixelGrid): PixelTechnique {
   return 'round-relief';
 }
 
+/**
+ * An empty mosaic picture: all the first colour, where that can be crocheted. The rows of the second
+ * yarn are covered; it only shows at both edges (and in a last row of its own).
+ */
+export function mosaicGround(palette: readonly PaletteColor[], width: number, height: number): CellValue[][] {
+  const keys = [palette[0]?.key ?? 'A', palette[1]?.key ?? 'B'];
+  return Array.from({ length: height }, (_, r) =>
+    Array.from({ length: width }, (_, c) => ({ kind: 'color' as const, key: keys[r === height - 1 || c === 0 || c === width - 1 ? r % 2 : 0] })),
+  );
+}
+
 export function createRectGrid(opts: {
   width: number;
   height: number;
@@ -216,10 +229,9 @@ export function createRectGrid(opts: {
   const height = Math.max(1, Math.floor(opts.height));
   const palette = (opts.palette?.length ? opts.palette : defaultPalette()).map((c) => ({ ...c }));
   const fill = opts.fill ?? defaultCell(opts.mode, palette);
-  // plain mosaic fabric: each row in its own yarn
-  const cells: CellValue[][] = Array.from({ length: height }, (_, r) =>
-    Array.from({ length: width }, () => ({ ...(opts.mosaic && !opts.fill ? { kind: 'color' as const, key: palette[r % 2]?.key ?? palette[0].key } : fill) })),
-  );
+  const cells: CellValue[][] = opts.mosaic && !opts.fill
+    ? mosaicGround(palette, width, height)
+    : Array.from({ length: height }, () => Array.from({ length: width }, () => ({ ...fill })));
   const baseStitch: BaseStitch =
     opts.baseStitch ?? (opts.mode === 'filet' || opts.c2c ? 'dc' : opts.mode === 'stitch' ? 'dc' : 'sc');
   return {
@@ -318,10 +330,16 @@ export function resizeRectGrid(grid: RectGrid, newWidth: number, newHeight: numb
   const w = Math.max(1, Math.floor(newWidth));
   const h = Math.max(1, Math.floor(newHeight));
   const def = defaultCell(grid.mode, grid.palette);
-  const empty = (r: number): CellValue => (grid.mosaic ? { kind: 'color', key: grid.palette[r % 2]?.key ?? 'A' } : { ...def });
+  // mosaic: the outer rows and columns only show the yarn of their row, so the picture is what is inside them
+  const rim = grid.mosaic ? 1 : 0;
+  const keep = (at: number, was: number, now: number) => at < was - (now > was ? rim : 0);
   const cells: CellValue[][] = Array.from({ length: h }, (_, r) =>
-    Array.from({ length: w }, (_, c) => (r < grid.height && c < grid.width ? { ...grid.cells[r][c] } : empty(r))),
+    Array.from({ length: w }, (_, c) => (keep(r, grid.height, h) && keep(c, grid.width, w) ? { ...grid.cells[r][c] } : { ...def })),
   );
+  if (grid.mosaic) {
+    const own = mosaicGround(grid.palette, w, h);
+    cells.forEach((row, r) => row.forEach((_, c) => { if (r === 0 || r === h - 1 || c === 0 || c === w - 1) row[c] = own[r][c]; }));
+  }
   return { ...grid, width: w, height: h, cells, palette: grid.palette.map((p) => ({ ...p })) };
 }
 

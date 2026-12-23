@@ -1,5 +1,5 @@
 /**
- * Authoring & freezing script for all 19 original Pixel Crochet example patterns (Phase 4 / C5 / D1).
+ * Authoring & freezing script for all 25 original Pixel Crochet example patterns (Phase 4 / C5 / D1).
  *
  * Run with:
  *   cd repo/app && npm run pixel:examples
@@ -23,6 +23,7 @@ import {
   checkPixelGrid,
   createRectGrid,
   createRoundGrid,
+  deserializeGrid,
   serializeGrid,
   validSeamSpokes,
   writePixelPattern,
@@ -663,6 +664,26 @@ function buildAllExamples(): BuiltExampleMeta[] {
 
 const DATA_DIR = fileURLToPath(new URL('../../data/pixel/', import.meta.url));
 fs.mkdirSync(DATA_DIR, { recursive: true });
+
+/**
+ * 20 to 25. Overlay mosaic. These were drawn and picked in the designer (drafts of its own mosaic
+ * families), so their grid files are the source: they are read here, checked and written back.
+ */
+const MOSAICS: Omit<BuiltExampleMeta, 'grid' | 'technique' | 'matrixCell' | 'paramsId'>[] = [
+  { id: 'rect-mosaic-tide-lines', title: 'Tide Lines', summary: 'Broad waves with a thin line running along each of them.' },
+  { id: 'rect-mosaic-linked-diamonds', title: 'Linked Diamonds', summary: 'Four stepped diamonds, each with a solid one inside, joined corner to corner.' },
+  { id: 'rect-mosaic-nested-boxes', title: 'Nested Boxes', summary: 'Three columns of boxes in boxes between two borders of teeth.' },
+  { id: 'rect-mosaic-lantern-labyrinth', title: 'Lantern Labyrinth', summary: 'Rows of lanterns joined by one running line, between two borders of teeth.' },
+  { id: 'rect-mosaic-stepped-chevrons', title: 'Stepped Chevrons', summary: 'Upright blocks that step up to a point in the middle.' },
+  { id: 'rect-mosaic-little-pyramids', title: 'Little Pyramids Cloth', summary: 'A small first piece: two rows of stepped pyramids, the upper ones standing between the lower ones.' },
+];
+const mosaics: BuiltExampleMeta[] = MOSAICS.map((m) => ({
+  ...m,
+  technique: 'rect-mosaic',
+  matrixCell: 'Overlay mosaic (two colours, row by row)',
+  paramsId: 'worsted-4_5.0mm',
+  grid: deserializeGrid(fs.readFileSync(path.join(DATA_DIR, `${m.id}.grid.json`), 'utf8')),
+}));
 // Clean old files in data/pixel so no stale example remains
 for (const f of fs.readdirSync(DATA_DIR)) {
   if (f.endsWith('.cro') || f.endsWith('.grid.json') || f === 'MANIFEST_PROPOSED.csv') {
@@ -670,7 +691,7 @@ for (const f of fs.readdirSync(DATA_DIR)) {
   }
 }
 
-const examples = buildAllExamples();
+const examples = [...buildAllExamples(), ...mosaics];
 const manifestRows: string[] = [
   'path,title,source_title,author,year,source_url,license,date_retrieved,purpose,notes',
 ];
@@ -743,6 +764,7 @@ for (const ex of examples) {
       ? `Estimated diameter ${(written.diameterMm / 10).toFixed(1)} cm (${ex.paramsId})`
       : `Estimated ${(written.widthMm / 10).toFixed(1)} x ${(written.heightMm / 10).toFixed(1)} cm (${ex.paramsId})`;
   const flatNote = flat?.applicable ? `flat v0.4.4 (${flat.rounds.length}/${flat.rounds.length} rounds, 0 taut)` : 'rows (n/a)';
+  const made = ex.technique === 'rect-mosaic' ? '2026-12-23' : '2026-12-10';
   const csvEsc = (s: string) => (s.includes(',') || s.includes('"') ? `"${s.replace(/"/g, '""')}"` : s);
   manifestRows.push(
     [
@@ -753,7 +775,7 @@ for (const ex of examples) {
       '2026',
       'n/a (original)',
       'CC0-1.0',
-      '2026-12-10',
+      made,
       `pixel crochet example (${ex.matrixCell})`,
       `${ex.summary} ${sizeStr}; ${written.rowCount} rows/rounds, ${written.estimatedStitches} sts; 0 errors / 0 warnings; ${flatNote}.`,
     ]
@@ -769,7 +791,7 @@ for (const ex of examples) {
       '2026',
       'n/a (original)',
       'CC0-1.0',
-      '2026-12-10',
+      made,
       'pixel crochet authoring grid',
       `Frozen source grid JSON for data/pixel/${ex.id}.cro.`,
     ]

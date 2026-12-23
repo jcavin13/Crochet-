@@ -741,7 +741,7 @@ export function checkPixelGrid(
     warnings.push({
       code: 'MANY_ENDS',
       severity: 'info',
-      message: `${estimatedEnds} yarn ends, two for every row: leave them as a fringe on the two sides, or weave them in.`,
+      message: `${estimatedEnds} yarn ends, two for every row: ${grid.fringe ? 'they stay on as a fringe at both sides' : 'weave them in, or leave them as a fringe at both sides'}.`,
     });
     const bad = mosaicProblems(grid);
     if (bad.length) {

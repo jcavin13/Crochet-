@@ -11,6 +11,7 @@
  * of a part can sit up to half a stitch to one side of where it sat in another place.
  */
 import { cellEqual, cloneGrid, defaultCell, type CellMode, type CellValue, type PaletteColor, type PixelGrid, type RoundGrid } from '@/core/pixel';
+import { settle } from './mosaicEdit';
 import { translateCellValue } from './state';
 
 export interface Part {
@@ -200,11 +201,14 @@ export function moveRegion(grid: PixelGrid, region: PartRegion, up: number, acro
   return region;
 }
 
+/** Mosaic: a part keeps its shape when it moves by two rows, onto rows of the same yarn. */
+export const rowStep = (grid: PixelGrid): number => (grid.shape === 'rect' && grid.mosaic ? 2 : 1);
+
 /** One step with an arrow key. On a round grid left is counter-clockwise, as seen at the top of the circle. */
 export function nudgeRegion(grid: PixelGrid, region: PartRegion, key: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'): PartRegion {
   const up = key === 'ArrowUp' ? 1 : key === 'ArrowDown' ? -1 : 0;
   const right = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
-  if (grid.shape === 'rect' || region.pos.shape === 'rect') return moveRegion(grid, region, up, right);
+  if (grid.shape === 'rect' || region.pos.shape === 'rect') return moveRegion(grid, region, up * rowStep(grid), right);
   return moveRegion(grid, region, up, -right / stepsAround(grid, region.pos.ring, region.h));
 }
 
@@ -217,9 +221,11 @@ export function besideRegion(grid: PixelGrid, region: PartRegion): PartRegion {
     return moveRegion(grid, region, 0, -Math.min(0.5, (w + 1) / fewest));
   }
   if (grid.shape !== 'rect' || pos.shape !== 'rect') return region;
-  const free: [number, number][] = [[pos.row, pos.col + w], [pos.row, pos.col - w], [pos.row + h, pos.col], [pos.row - h, pos.col]];
+  const step = rowStep(grid);
+  const up = Math.ceil(h / step) * step;
+  const free: [number, number][] = [[pos.row, pos.col + w], [pos.row, pos.col - w], [pos.row + up, pos.col], [pos.row - up, pos.col]];
   const spot = free.find(([r, c]) => r >= 0 && c >= 0 && r + h <= grid.height && c + w <= grid.width);
-  const [row, col] = spot ?? [pos.row - 1, pos.col + 1];
+  const [row, col] = spot ?? [pos.row - step, pos.col + 1];
   return keepInReach(grid, { w, h, pos: { shape: 'rect', row, col } });
 }
 
@@ -227,6 +233,9 @@ export function besideRegion(grid: PixelGrid, region: PartRegion): PartRegion {
 export function pasteRegion(grid: PixelGrid, w: number, h: number, chosen: PartRegion | undefined, from: PartPos): PartRegion {
   if (chosen && chosen.w === w && chosen.h === h) return besideRegion(grid, chosen);
   const pos = chosen?.pos ?? from;
+  if (pos.shape === 'rect' && from.shape === 'rect' && grid.shape === 'rect' && (pos.row - from.row) % rowStep(grid)) {
+    return keepInReach(grid, { pos: { ...pos, row: pos.row - 1 }, w, h });
+  }
   if (pos.shape === grid.shape) return keepInReach(grid, { pos, w, h });
   return grid.shape === 'rect'
     ? { pos: { shape: 'rect', row: Math.max(0, Math.floor((grid.height - h) / 2)), col: Math.max(0, Math.floor((grid.width - w) / 2)) }, w, h }
@@ -244,7 +253,11 @@ export interface Selection {
   loose?: { base: PixelGrid; part: Part };
 }
 
-export type SelectionResult = { grid: PixelGrid; selection: Selection };
+/** `changed`: squares that differ from what was asked, because mosaic could not show them. */
+export type SelectionResult = { grid: PixelGrid; selection: Selection; changed?: number };
+
+/** `base` and `part` of a loose selection stay as they were chosen; only the picture on the grid is settled. */
+export const settled = (grid: PixelGrid, selection: Selection): SelectionResult => ({ ...settle(grid), selection });
 
 const looseOf = (grid: PixelGrid, sel: Selection) =>
   sel.loose ?? { base: clearRegion(grid, sel.region), part: liftPart(grid, sel.region) };
@@ -252,22 +265,22 @@ const looseOf = (grid: PixelGrid, sel: Selection) =>
 export function moveSelection(grid: PixelGrid, sel: Selection, to: PartRegion, seeThrough = false): SelectionResult {
   if (sameSpot(sel.region.pos, to.pos)) return { grid, selection: sel };
   const loose = looseOf(grid, sel);
-  return { grid: placePart(loose.base, loose.part, to.pos, { seeThrough }), selection: { region: to, loose } };
+  return settled(placePart(loose.base, loose.part, to.pos, { seeThrough }), { region: to, loose });
 }
 
 export function flipSelection(grid: PixelGrid, sel: Selection, axis: 'x' | 'y', seeThrough = false): SelectionResult {
   const { base, part } = looseOf(grid, sel);
   const loose = { base, part: flipPart(part, axis) };
-  return { grid: placePart(base, loose.part, sel.region.pos, { seeThrough }), selection: { region: sel.region, loose } };
+  return settled(placePart(base, loose.part, sel.region.pos, { seeThrough }), { region: sel.region, loose });
 }
 
 /** Empty the part; one that was loose uncovers what was under it. */
 export function deleteSelection(grid: PixelGrid, sel: Selection): SelectionResult {
-  return { grid: sel.loose?.base ?? clearRegion(grid, sel.region), selection: { region: sel.region } };
+  return settled(sel.loose?.base ?? clearRegion(grid, sel.region), { region: sel.region });
 }
 
 export function pasteOnto(grid: PixelGrid, part: Part, at: PartRegion, seeThrough = false): SelectionResult {
-  return { grid: placePart(grid, part, at.pos, { seeThrough }), selection: { region: at, loose: { base: grid, part: partFor(part, grid) } } };
+  return settled(placePart(grid, part, at.pos, { seeThrough }), { region: at, loose: { base: grid, part: partFor(part, grid) } });
 }
 
 export const copySelection = (grid: PixelGrid, sel: Selection): Part => sel.loose?.part ?? liftPart(grid, sel.region);

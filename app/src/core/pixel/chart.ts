@@ -458,7 +458,7 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
   parts.push(`<g class="px-major" stroke="${C.gridLine}" stroke-width="1.1" fill="none">`);
   parts.push(`<rect x="${fmt(padL)}" y="${fmt(padT)}" width="${fmt(gridW)}" height="${fmt(gridH)}"/>`);
   for (let c = 5; c < grid.width; c += 5) {
-    const x = padL + c * cellW;
+    const x = padL + (grid.mosaic ? grid.width - c : c) * cellW;
     parts.push(`<line x1="${fmt(x)}" y1="${fmt(padT)}" x2="${fmt(x)}" y2="${fmt(padT + gridH)}"/>`);
   }
   for (let r = 5; r < grid.height; r += 5) {
@@ -528,7 +528,8 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
         const colNum = c + 1;
         if (grid.mosaic && colNum !== grid.width && grid.width - colNum < colStep / 2) continue;
         if (colNum === 1 || colNum === grid.width || colNum % colStep === 0) {
-          const x = padL + (c + 0.5) * cellW;
+          // mosaic: stitch 1 is at the right edge, where every row starts
+          const x = padL + ((grid.mosaic ? grid.width - 1 - c : c) + 0.5) * cellW;
           parts.push(`<text x="${fmt(x)}" y="${fmt(padT + gridH + 15)}" text-anchor="middle">${colNum}</text>`);
         }
       }

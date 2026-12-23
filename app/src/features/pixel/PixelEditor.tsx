@@ -7,7 +7,7 @@
  * - Editable yarn palette (edit colour, rename, add/remove up to 12 colours, or pick presets);
  * - Yarn-handling choice (carried, bobbins, floated) and round stitch-lean options (turn, blo, preshift, continuous);
  * - Technique conversion preserving the painted picture; seeded "Surprise me" keeping user size;
- * - 19 frozen original examples, reopening saved pixel designs, and image import;
+ * - 25 frozen original examples, reopening saved pixel designs, and image import;
  * - Live grid chart SVG, interactive Row-by-row counting guide, plain-language checks + per-colour yarn estimate,
  *   and written pattern with US/UK "Pattern written in" switch.
  */
@@ -34,6 +34,7 @@ import {
   PIXEL_CHART_THEME,
   pixelChartToSvg,
   serializeGrid,
+  strongestPair,
   writePixelPattern,
   type BaseStitch,
   type LeanRemedy,
@@ -69,7 +70,10 @@ import {
 import { GridCanvas } from './GridCanvas';
 import { useSelectTool } from './SelectTool';
 import { useStampTool } from './StampPicker';
+import { asMosaic, changedNote, settle } from './mosaicEdit';
+import { useMosaic, type MosaicBrush } from './useMosaic';
 import { ShapeSwitch, TECHNIQUES_BY_SHAPE } from './ShapeSwitch';
+import { samePicture } from './shapeSwitch';
 import { YarnPreview } from './preview/YarnPreview';
 import { YarnAmounts } from './amounts/YarnAmounts';
 import { useYarnFor } from '@/features/yarn/useYarn';
@@ -121,6 +125,11 @@ const RELIEF_LABELS: Record<PixelStitchKind, string> = {
 
 const COUNTER_MAX = 50_000;
 
+const mosaicBrush = (s: PixelEditorState): MosaicBrush => {
+  const v = brushValue(s);
+  return { key: v.kind === 'color' ? v.key : '', erase: s.tool === 'erase', sym: s.rectSymmetry };
+};
+
 function activeSymmetryLabel(state: PixelEditorState): string | null {
   if (state.grid.shape === 'rect') {
     if (state.rectSymmetry === 'mirror-x') return 'Symmetry on: Left / Right';
@@ -168,11 +177,14 @@ export function PixelEditor({
   const stateRef = useRef(state);
   stateRef.current = state;
   const strokeBeforeRef = useRef<PixelGrid | null>(null);
+  const [strokeFrom, setStrokeFrom] = useState<PixelGrid | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const savedRef = useRef<{ text: string; id: string } | null>(null);
 
   const params = useMemo(() => resolveParams(state.paramsId), [state.paramsId]);
   const tech = gridTechnique(state.grid);
+  const mosaicGrid = asMosaic(state.grid);
+  const brushKey = state.grid.palette.some((p) => p.key === state.activeColorKey) ? state.activeColorKey : (state.grid.palette[1] ?? state.grid.palette[0])?.key;
 
   // Saved pixel designs from My patterns that can be reopened in this editor (E5)
   const savedPixelRecords = useMemo(
@@ -200,11 +212,19 @@ export function PixelEditor({
     [setState],
   );
 
+  const mosaic = useMosaic({ grid: state.grid, params, trueAspect: state.trueAspect });
+  const mosaicSay = useRef(mosaic.say);
+  mosaicSay.current = mosaic.say;
+
   const commitGrid = useCallback(
-    (nextGrid: PixelGrid, extraPatch?: Partial<PixelEditorState>, opts?: { keepExample?: boolean; groupKey?: string }) => {
+    (nextGrid: PixelGrid, extraPatch?: Partial<PixelEditorState>, opts?: { keepExample?: boolean; groupKey?: string; changed?: number; note?: string }) => {
       const s = stateRef.current;
       if (nextGrid === s.grid && !extraPatch) return;
-      let finalGrid = nextGrid;
+      // mosaic: whatever changed the picture, it ends as one that can be crocheted
+      const near = settle(nextGrid);
+      let finalGrid = near.grid;
+      if (near.changed && samePicture(finalGrid, s.grid)) finalGrid = s.grid;
+      mosaicSay.current(finalGrid, opts?.note ?? changedNote(near.changed + (opts?.changed ?? 0)));
       let nextSource = extraPatch?.sourceKind ?? s.sourceKind;
       if (!opts?.keepExample && extraPatch?.sourceKind === undefined && s.sourceKind !== 'custom') {
         // Edits keep the title; only the source changes (an edited example is the user's own design)
@@ -296,35 +316,48 @@ export function PixelEditor({
       if (isStart) {
         strokeBeforeRef.current = s.grid;
       }
-      const painted =
-        s.grid.shape === 'rect'
+      const m = asMosaic(s.grid);
+      if (m && isStart) setStrokeFrom(m);
+      const painted = m
+        ? mosaic.paint(m, cells, isStart, mosaicBrush(s))
+        : s.grid.shape === 'rect'
           ? paintRectStroke(s.grid, cells, val, s.rectSymmetry)
           : paintRoundStroke(s.grid, cells, val, s.roundSymmetry, clampRoundSymOrder(s.grid, s.roundSymOrder));
       if (painted !== s.grid) {
         const edited = markEdited(painted, s.sourceKind);
-        setState({ ...s, grid: edited.grid, sourceKind: edited.sourceKind });
+        // the next squares of a fast stroke can come before the page is drawn again: they go on from here
+        stateRef.current = { ...s, grid: edited.grid, sourceKind: edited.sourceKind };
+        setState(stateRef.current);
       }
     },
-    [commitGrid, setState],
+    [commitGrid, setState, mosaic],
   );
 
   const handleStrokeEnd = useCallback(() => {
     const before = strokeBeforeRef.current;
     strokeBeforeRef.current = null;
-    const after = stateRef.current.grid;
+    setStrokeFrom(null);
+    let after = stateRef.current.grid;
+    const m = before && asMosaic(after);
+    if (m) {
+      after = mosaic.end(m, mosaicBrush(stateRef.current));
+      if (after !== m) setState({ ...stateRef.current, grid: after, sourceKind: 'custom' });
+    }
     if (before && after !== before) {
       setHist((h) => pushHistory({ ...h, present: before }, after));
     }
-  }, []);
+  }, [mosaic, setState]);
 
   // Roll back any stray single-finger tap if the user places a second finger to pinch-zoom (W3)
   const handleStrokeCancel = useCallback(() => {
     const before = strokeBeforeRef.current;
     strokeBeforeRef.current = null;
+    setStrokeFrom(null);
+    mosaic.cancel();
     if (before && stateRef.current.grid !== before) {
       setState({ ...stateRef.current, grid: before });
     }
-  }, [setState]);
+  }, [mosaic, setState]);
 
   const selectTool = useSelectTool({
     active: state.tool === 'select',
@@ -343,36 +376,39 @@ export function PixelEditor({
   });
   const pointTool = state.tool === 'select' ? selectTool : state.tool === 'stamp' ? stampTool : undefined;
 
+  // Mosaic grids can be large: the pattern, chart and yarn view are made again when the brush is lifted
+  const workedGrid = strokeFrom ?? state.grid;
+
   // Live pattern generation (E1: respects state.terms), compilation, v0.4.4 flatness, checks, guide, SVG chart
   const written = useMemo(
     () =>
-      writePixelPattern(state.grid, {
+      writePixelPattern(workedGrid, {
         params,
         terms: state.terms,
         source: 'original (written for this app)',
         license: 'CC0-1.0',
       }),
-    [state.grid, params, state.terms],
+    [workedGrid, params, state.terms],
   );
 
   const compiled = useMemo(() => compilePattern(written.text), [written.text]);
 
   const flatness = useMemo(() => {
-    if (!compiled.pattern || state.grid.shape !== 'round') return undefined;
+    if (!compiled.pattern || workedGrid.shape !== 'round') return undefined;
     return analyzeFlatness(compiled.pattern.graph, params, { rule: 'v0.4.4' });
-  }, [compiled.pattern, state.grid.shape, params]);
+  }, [compiled.pattern, workedGrid.shape, params]);
 
   const yarnInUse = useYarnFor(params);
   const checks = useMemo(
     () =>
-      checkPixelGrid(state.grid, params, {
+      checkPixelGrid(workedGrid, params, {
         flatness,
         pattern: compiled.pattern,
         effectivePlan: written.effectivePlan,
         flatnessConverged: written.flatnessConverged,
         yarn: yarnInUse.spec,
       }),
-    [state.grid, params, flatness, compiled.pattern, written.effectivePlan, written.flatnessConverged, yarnInUse.spec],
+    [workedGrid, params, flatness, compiled.pattern, written.effectivePlan, written.flatnessConverged, yarnInUse.spec],
   );
 
   // The guide and the chart legend name the stitches of THIS pattern, so they use the pattern's own
@@ -380,8 +416,8 @@ export function PixelEditor({
   const patternTerms = state.terms;
   const termsLabel = pixelTermsLabel(patternTerms, appTerms);
   const rowGuide = useMemo(
-    () => buildRowByRowGuide(state.grid, patternTerms),
-    [state.grid, patternTerms],
+    () => buildRowByRowGuide(workedGrid, patternTerms),
+    [workedGrid, patternTerms],
   );
 
   const chartOptions = useMemo(
@@ -390,22 +426,22 @@ export function PixelEditor({
       trueAspect: state.trueAspect,
       terms: patternTerms,
       symmetryOrder:
-        state.grid.shape === 'round'
+        workedGrid.shape === 'round'
           ? state.roundSymmetry === 'rot' || state.roundSymmetry === 'rot-mirror'
             ? effectiveFold
-            : state.grid.symmetryOrder
+            : workedGrid.symmetryOrder
           : undefined,
     }),
-    [state.grid, params, state.trueAspect, patternTerms, state.roundSymmetry, effectiveFold],
+    [workedGrid, params, state.trueAspect, patternTerms, state.roundSymmetry, effectiveFold],
   );
   // On screen the chart uses the app's theme tokens (light / dark); the downloaded file keeps fixed
   // light colours so it stays legible outside the app and in print.
   const chartSvg = useMemo(
-    () => pixelChartToSvg(state.grid, { ...chartOptions, colors: PIXEL_CHART_THEME }),
-    [state.grid, chartOptions],
+    () => pixelChartToSvg(workedGrid, { ...chartOptions, colors: PIXEL_CHART_THEME }),
+    [workedGrid, chartOptions],
   );
 
-  const dims = useMemo(() => gridDimensionsMm(state.grid, params), [state.grid, params]);
+  const dims = useMemo(() => gridDimensionsMm(workedGrid, params), [workedGrid, params]);
   const compileErrors = compiled.diagnostics.filter((d) => d.severity === 'error');
   const nodeCount = compiled.pattern?.graph.nodes.length ?? written.estimatedStitches;
   const tooBigForCounter = nodeCount > COUNTER_MAX;
@@ -469,7 +505,8 @@ export function PixelEditor({
       const rgba = ctx.getImageData(0, 0, w, h).data;
 
       const cur = stateRef.current.grid;
-      const nextGrid =
+      const mosaicOn = !!asMosaic(cur);
+      let nextGrid: PixelGrid =
         cur.shape === 'rect'
           ? imageToRectGrid(rgba, w, h, {
               width: cur.width,
@@ -479,7 +516,7 @@ export function PixelEditor({
               baseStitch: cur.baseStitch,
               c2c: cur.c2c,
               filetMeshWidth: cur.filetMeshWidth,
-              maxColors: importMaxColors,
+              maxColors: mosaicOn ? 2 : importMaxColors,
               dither: importDither,
               despeckle: importDespeckle,
               invertFilet: importInvert,
@@ -500,9 +537,14 @@ export function PixelEditor({
               title: file.name.replace(/\.[^.]+$/, ''),
             });
 
-      commitGrid(nextGrid);
+      let note: string | undefined;
+      if (mosaicOn) {
+        ({ grid: nextGrid, note } = switchTechniqueWithNotice(nextGrid, 'rect-mosaic', params));
+        if ((cur as RectGrid).fringe) nextGrid = updateGridOptions(nextGrid, params, { fringe: true });
+      }
+      commitGrid(nextGrid, undefined, { note });
       setDoneRows(new Set());
-      toast('Image mapped onto grid');
+      toast(note ? `Image mapped onto grid. ${note}` : 'Image mapped onto grid');
     } catch (err) {
       toast((err as Error).message || 'Could not import image', { tone: 'error' });
     }
@@ -554,7 +596,7 @@ export function PixelEditor({
     </>
   );
 
-  const yarnView = { grid: state.grid, params, pattern: compiled.pattern, effectivePlan: written.effectivePlan };
+  const yarnView = { grid: workedGrid, params, pattern: compiled.pattern, effectivePlan: written.effectivePlan };
 
   // Left pane: interactive painting canvas + tools + settings
   const canvasPane = (
@@ -588,7 +630,7 @@ export function PixelEditor({
           <>
             <div className="px-palette-row px-palette-row--slide" role="group" aria-label="Yarn colours">
               {state.grid.palette.map((c) => {
-                const active = (state.tool === 'paint' || state.tool === 'fill' || state.tool === 'stamp') && state.activeColorKey === c.key;
+                const active = (state.tool === 'paint' || state.tool === 'fill' || state.tool === 'stamp') && brushKey === c.key;
                 return (
                   <button
                     key={c.key}
@@ -643,7 +685,7 @@ export function PixelEditor({
                         })
                       }
                     />
-                    <IconButton
+                    {!mosaicGrid && <IconButton
                       icon="trash"
                       label={`Remove yarn ${c.key}`}
                       disabled={idx === 0 || state.grid.palette.length <= 2}
@@ -653,10 +695,10 @@ export function PixelEditor({
                           state.activeColorKey === c.key ? (nextGrid.palette[1]?.key ?? nextGrid.palette[0].key) : state.activeColorKey;
                         commitGrid(nextGrid, { activeColorKey: nextKey });
                       }}
-                    />
+                    />}
                   </div>
                 ))}
-                <div className="px-actions-row">
+                {mosaicGrid ? <span className="small muted">Mosaic uses two yarns that take turns, row by row. Two that stand well apart, one light and one dark, show the picture best.</span> : <div className="px-actions-row">
                   <Button
                     size="sm"
                     icon="plus"
@@ -669,7 +711,7 @@ export function PixelEditor({
                     Add colour
                   </Button>
                   <span className="small muted">Yarn A is the background shade.</span>
-                </div>
+                </div>}
               </div>
             )}
           </>
@@ -711,6 +753,8 @@ export function PixelEditor({
           </div>
         )}
 
+        {mosaic.line}
+
         {/* Interactive Zoomable / Pannable Canvas (E3 / W3) */}
         <GridCanvas
           grid={pointTool?.preview ?? state.grid}
@@ -724,7 +768,7 @@ export function PixelEditor({
           onStrokeEnd={handleStrokeEnd}
           onStrokeCancel={handleStrokeCancel}
           onPoint={pointTool?.onPoint}
-          overlay={pointTool?.overlay}
+          overlay={pointTool?.overlay ?? mosaic.overlay}
           actions={
             <>
               <Button size="sm" icon="sparkle" title={seedWords(state.seed + 1)} onClick={handleSurprise}>
@@ -824,7 +868,7 @@ export function PixelEditor({
             onChange={(e) => {
               const nextTech = e.target.value as PixelTechnique;
               const { grid: converted, note } = switchTechniqueWithNotice(state.grid, nextTech, params);
-              commitGrid(converted);
+              commitGrid(converted, undefined, { note });
               setDoneRows(new Set());
               if (note) toast(note);
             }}
@@ -858,7 +902,7 @@ export function PixelEditor({
                 onChange={(e) => {
                   const chosen = PALETTES.find((p) => p.id === e.target.value);
                   if (!chosen) return;
-                  const nextPal = paletteFrom(chosen.colors);
+                  const nextPal = paletteFrom(mosaicGrid ? strongestPair(chosen.colors) : chosen.colors);
                   const next = { ...state.grid, palette: nextPal };
                   commitGrid(next, { activeColorKey: nextPal[1]?.key ?? 'A' });
                 }}
@@ -876,7 +920,7 @@ export function PixelEditor({
               <Slider
                 label={state.grid.mode === 'filet' ? 'Meshes wide' : state.grid.c2c ? 'Tiles wide' : 'Stitches wide'}
                 min={4}
-                max={state.grid.c2c ? 24 : state.grid.mode === 'filet' ? 28 : 42}
+                max={state.grid.c2c ? 24 : state.grid.mode === 'filet' ? 28 : mosaicGrid ? 60 : Math.max(42, state.grid.width)}
                 value={state.grid.width}
                 onChange={(width) => commitGrid(updateGridOptions(state.grid, params, { width }), undefined, { groupKey: 'slider:width' })}
               />
@@ -888,8 +932,9 @@ export function PixelEditor({
                       ? 'Squares tall (2 rows each)'
                       : 'Rows tall'
                 }
-                min={4}
-                max={state.grid.c2c ? 24 : 42}
+                min={mosaicGrid ? 5 : 4}
+                max={state.grid.c2c ? 24 : mosaicGrid ? 61 : Math.max(42, state.grid.height)}
+                step={mosaicGrid ? 2 : 1}
                 value={state.grid.height}
                 onChange={(height) => commitGrid(updateGridOptions(state.grid, params, { height }), undefined, { groupKey: 'slider:height' })}
               />
@@ -945,6 +990,14 @@ export function PixelEditor({
                 <option value="floated">Floated across the back</option>
               </Select>
             </div>
+          )}
+
+          {mosaicGrid && (
+            <Toggle
+              label="Leave the yarn ends as a fringe at both sides"
+              checked={!!mosaicGrid.fringe}
+              onChange={(fringe) => commitGrid(updateGridOptions(state.grid, params, { fringe }), undefined, { keepExample: true })}
+            />
           )}
 
           {tech === 'rect-filet' && (
@@ -1127,7 +1180,7 @@ export function PixelEditor({
               <Toggle label="Swap filled and open" checked={importInvert} onChange={setImportInvert} />
             )}
           </div>
-          {state.grid.mode === 'color' && (
+          {state.grid.mode === 'color' && !mosaicGrid && (
             <Slider
               label="Colours extracted from image"
               min={2}
@@ -1199,6 +1252,8 @@ export function PixelEditor({
                 ? '↺ counter-clockwise, ↻ clockwise (turned rounds).'
                 : state.grid.mode === 'color' && state.grid.c2c
                   ? 'Row 1 starts in the bottom-left corner.'
+                  : mosaicGrid
+                    ? 'every row starts at stitch 1, at the right edge, and is worked with the right side facing.'
                   : 'RS rows run ← from the right edge, WS rows →.'}{' '}
               Tap a row to cross it off as you crochet.
             </span>
@@ -1264,7 +1319,7 @@ export function PixelEditor({
                   </div>
                 )}
                 <div className="px-metric">
-                  <span className="px-metric__label">Yarn ends to weave in (est.)</span>
+                  <span className="px-metric__label">{mosaicGrid ? (mosaicGrid.fringe ? 'Yarn ends, two in every row (left as a fringe)' : 'Yarn ends to weave in, two in every row') : 'Yarn ends to weave in (est.)'}</span>
                   <span className="px-metric__val">{checks.metrics.estimatedEnds}</span>
                 </div>
               </>
@@ -1362,7 +1417,7 @@ export function PixelEditor({
         </div>
       </details>
 
-      <YarnAmounts grid={state.grid} params={params} metrics={checks.metrics} yarn={yarnInUse} />
+      <YarnAmounts grid={workedGrid} params={params} metrics={checks.metrics} yarn={yarnInUse} />
 
       {/* 4. Written pattern with US/UK switch (E1, E8) */}
       <details className="ui-card px-details" open>
@@ -1421,7 +1476,7 @@ export function PixelEditor({
         kicker="Design studio"
         title="Pixel grid"
         description={copy(
-          'Paint tapestry, corner-to-corner, filet lace or relief stitch pictures on flat or round grids. Every design builds a checked written pattern.',
+          'Paint tapestry, corner-to-corner, mosaic, filet lace or relief stitch pictures on flat or round grids. Every design builds a checked written pattern.',
         )}
         actions={headerActions}
       />

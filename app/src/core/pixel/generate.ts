@@ -24,6 +24,8 @@ import { PALETTES, paletteFrom, type PaletteColor } from '../blanket/colors';
 import { prng } from '../generate/random';
 import { paramSetById, type ParamSet } from '../params';
 import { checkPixelGrid } from './checks';
+import { hexToRgb, luminance } from './image';
+import { strongestPair } from './mosaic';
 import { createRoundGrid } from './planner';
 import {
   cellKey,
@@ -212,6 +214,14 @@ function pick<T>(rnd: () => number, items: readonly T[]): T {
 function pickPalette(rnd: () => number, count: number): PaletteColor[] {
   const entry = pick(rnd, PALETTES);
   return paletteFrom(entry.colors).slice(0, Math.max(2, count));
+}
+
+/** Two shades of one palette that stand well apart, either of them first. */
+function mosaicPalette(rnd: () => number): PaletteColor[] {
+  const light = (hex: string) => luminance(hexToRgb(hex));
+  const pairs = PALETTES.map((p) => strongestPair(p.colors)).filter(([a, b]) => Math.abs(light(a.hex) - light(b.hex)) > 90);
+  const pair = pick(rnd, pairs);
+  return paletteFrom(rnd() < 0.5 ? pair : [...pair].reverse());
 }
 
 function mapLevelToCell(
@@ -1278,9 +1288,10 @@ export function generatePixelDesign(opts: {
   if (opts.technique === 'rect-mosaic') {
     const rnd = prng(pixelSeedHash(opts.seed, 0x305a1c + MOSAIC_GENERATOR_VERSION));
     return mosaicCandidate(familyForSeed(opts.seed, 0x305a1c, MOSAIC_KINDS), rnd, {
-      width: opts.width ?? 34,
-      height: opts.height ?? 35,
-      palette: opts.palette && opts.palette.length > 1 ? opts.palette.slice(0, 2) : pickPalette(rnd, 2),
+      // 40 squares between the edges hold whole repeats of 8, 10, 13 and 20
+      width: opts.width ?? 42,
+      height: opts.height ?? 41,
+      palette: opts.palette && opts.palette.length > 1 ? opts.palette.slice(0, 2) : mosaicPalette(rnd),
     });
   }
   if (opts.technique.startsWith('rect-')) {

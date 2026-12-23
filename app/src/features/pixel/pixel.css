@@ -64,6 +64,19 @@
   font-size: 0.9rem;
 }
 
+/* mosaic: what may be painted, or why a square stayed; the height stays the same so that nothing jumps */
+.px-mosaic-line {
+  margin: 0;
+  min-height: 2.9em;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.px-mosaic-line--note {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .px-history {
   display: inline-flex;
   gap: var(--s-1);
