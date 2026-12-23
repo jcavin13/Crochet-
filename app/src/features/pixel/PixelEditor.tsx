@@ -68,6 +68,7 @@ import {
 } from '@/ui';
 import { GridCanvas } from './GridCanvas';
 import { useSelectTool } from './SelectTool';
+import { useStampTool } from './StampPicker';
 import { ShapeSwitch, TECHNIQUES_BY_SHAPE } from './ShapeSwitch';
 import {
   addPaletteColor,
@@ -265,7 +266,7 @@ export function PixelEditor({
     (cells: [number, number][], isStart: boolean) => {
       if (!cells.length) return;
       const s = stateRef.current;
-      if (s.tool === 'pan' || s.tool === 'select') return;
+      if (s.tool === 'pan' || s.tool === 'select' || s.tool === 'stamp') return;
       const val = brushValue(s);
       if (s.tool === 'fill') {
         if (!isStart) return;
@@ -319,7 +320,14 @@ export function PixelEditor({
     symmetryOn: activeSymmetryLabel(state) !== null,
     commit: commitGrid,
   });
-  const pointTool = state.tool === 'select' ? selectTool : undefined;
+  const stampTool = useStampTool({
+    active: state.tool === 'stamp',
+    state,
+    params,
+    symmetryOn: activeSymmetryLabel(state) !== null,
+    commit: commitGrid,
+  });
+  const pointTool = state.tool === 'select' ? selectTool : state.tool === 'stamp' ? stampTool : undefined;
 
   // Live pattern generation (E1: respects state.terms), compilation, v0.4.4 flatness, checks, guide, SVG chart
   const written = useMemo(
@@ -551,6 +559,7 @@ export function PixelEditor({
               { value: 'erase', label: 'Erase' },
               { value: 'fill', label: 'Fill' },
               { value: 'select', label: 'Select' },
+              { value: 'stamp', label: 'Stamps' },
               { value: 'pan', label: 'Pan' },
             ]}
           />
@@ -575,7 +584,7 @@ export function PixelEditor({
           <>
             <div className="px-palette-row" role="group" aria-label="Yarn colours">
               {state.grid.palette.map((c) => {
-                const active = (state.tool === 'paint' || state.tool === 'fill') && state.activeColorKey === c.key;
+                const active = (state.tool === 'paint' || state.tool === 'fill' || state.tool === 'stamp') && state.activeColorKey === c.key;
                 return (
                   <button
                     key={c.key}
@@ -585,7 +594,7 @@ export function PixelEditor({
                     onClick={() =>
                       patchState({
                         activeColorKey: c.key,
-                        tool: state.tool === 'fill' ? 'fill' : 'paint',
+                        tool: state.tool === 'fill' || state.tool === 'stamp' ? state.tool : 'paint',
                       })
                     }
                   >
@@ -670,7 +679,7 @@ export function PixelEditor({
         {state.grid.mode === 'stitch' && (
           <div className="px-palette-row" role="group" aria-label="Relief stitch kind">
             {PIXEL_STITCH_KINDS.map((k) => {
-              const active = (state.tool === 'paint' || state.tool === 'fill') && state.activeStitch === k;
+              const active = (state.tool === 'paint' || state.tool === 'fill' || state.tool === 'stamp') && state.activeStitch === k;
               return (
                 <button
                   key={k}
@@ -680,7 +689,7 @@ export function PixelEditor({
                   onClick={() =>
                     patchState({
                       activeStitch: k,
-                      tool: state.tool === 'fill' ? 'fill' : 'paint',
+                      tool: state.tool === 'fill' || state.tool === 'stamp' ? state.tool : 'paint',
                     })
                   }
                 >

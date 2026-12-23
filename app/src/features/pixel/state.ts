@@ -34,8 +34,8 @@ import {
 import type { PatternRecord, SavedDesign } from '@/store/types';
 import { cleanShapeMemory, type EarlierPictures, type ShapePair } from './shapeSwitch';
 
-export type PaintTool = 'paint' | 'erase' | 'fill' | 'select' | 'pan';
-const TOOLS: readonly unknown[] = ['paint', 'erase', 'fill', 'select', 'pan'] satisfies PaintTool[];
+export type PaintTool = 'paint' | 'erase' | 'fill' | 'select' | 'stamp' | 'pan';
+const TOOLS: readonly unknown[] = ['paint', 'erase', 'fill', 'select', 'stamp', 'pan'] satisfies PaintTool[];
 export type RectSymmetry = 'none' | 'mirror-x' | 'mirror-y' | 'mirror-xy';
 export type RoundSymmetry = 'none' | 'mirror' | 'rot' | 'rot-mirror';
 export type GridSourceKind = 'example' | 'seed' | 'custom';

@@ -555,6 +555,27 @@ rotations) and at most 20% are filler.
 
 ---
 
+## 5B. Editing Parts and Stamps
+
+The editor's Select and Stamps tools (`app/src/features/pixel/parts.ts`, `stamps.ts`) work on parts:
+small rectangles of cells.
+
+- **On a round grid a part has the same number of stitches in every round**, centred on one line out
+  from the centre. Solid rounds are made of stitches of one size, so the part keeps its shape wherever
+  it is put; a wedge of a fixed angle would gain or lose stitches when moved in or out. Neighbouring
+  rounds have different counts, so a row can shift by up to half a stitch at another angle. In radial
+  filet the spaces get narrower where the spokes double, so a part moved across that round changes width.
+- **Copies evenly around** are offered only for counts that divide every round they cover, with at
+  least one stitch between them.
+- **Borders** are counted from the corners to the middle of each side, so the corners always match; when
+  the repeat does not come out even the editor says so and names the nearest sizes where it does. On
+  round grids a border may have a repeat in one round only.
+- Symmetry repeats stamps as it does paint; it does not apply to moved or pasted parts.
+- Stamps are original drawings kept in code. On stitches much taller than wide (cell aspect under 0.7)
+  each square of a stamp takes two stitches across.
+
+---
+
 ## 6. Written Pattern Readability Principles
 
 A large pixel grid (e.g. 60 × 60 = 3,600 stitches) becomes unreadable if emitted stitch by stitch.
