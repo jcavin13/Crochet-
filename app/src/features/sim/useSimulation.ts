@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Pattern } from '@/core/graph';
 import { simConfig, type ParamSet } from '@/core/params';
-import { buildNetwork, type BlockPin, type Network, type PinMode } from '@/core/sim';
+import { buildNetwork, mayStand, setDown, standsFree, wayUp, type BlockPin, type Network, type PinMode } from '@/core/sim';
 import { createDriver } from './driver';
 import type { FromWorker, SimFrame, ToWorker } from './protocol';
 
@@ -15,7 +15,17 @@ export interface SimulationState {
   frame: SimFrame | null;
   /** Where the sim runs. */
   mode: SimMode;
+  /**
+   * "On a table" shows the free shape: true, set down (a hollow piece, core/sim/standing.ts); 'solving', while its free
+   * shape is not ready; false, the piece rests on the table as solved there, or another mode is shown.
+   */
+  standing: boolean | 'solving';
+  /** a piece that "On a table" shows standing (as far as known: until its free shape is solved, one that may be) */
+  hollow: boolean;
 }
+
+/** Per piece that may be hollow and yarn, once its free shape is solved: which way up it stands, or 'no'. */
+const stances = new WeakMap<object, Map<string, 1 | -1 | 'no'>>();
 
 interface Client {
   send(m: ToWorker): void;
@@ -106,10 +116,18 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
   const shownCached = useRef(false);
   const jobRef = useRef(-1);
   const nRounds = graph.rounds.length;
-  const upto = Math.max(0, Math.min(nRounds - 1, uptoRound ?? nRounds - 1));
+  // "On a table", a hollow piece: its free shape, solved once for both modes. Whether it stands and which way up is read
+  // off the finished shape, so that is solved first, whatever round is asked for
+  const mayBeHollow = useMemo(() => !!network && mayStand(network), [network]);
+  const paramsKey = useMemo(() => JSON.stringify(params), [params]);
+  const [way, setWay] = useState<{ graph: object; key: string; way: 1 | -1 | 'no' } | null>(null);
+  const known = way?.graph === graph && way.key === paramsKey ? way.way : stances.get(graph)?.get(paramsKey);
+  const hollow = mayBeHollow && known !== 'no';
+  const asFree = !!opts.table && !blocked && hollow;
+  const upto = asFree && known === undefined ? nRounds - 1 : Math.max(0, Math.min(nRounds - 1, uptoRound ?? nRounds - 1));
   const latest = useRef({ upto, blocked });
   latest.current = { upto, blocked };
-  const table = !!opts.table;
+  const table = !!opts.table && !asFree;
   const pinsKey = (opts.pins?.length ? JSON.stringify(opts.pins) : '') + (opts.pinMode && opts.pinMode !== 'auto' ? `|${opts.pinMode}` : '');
   const extra = useRef(opts);
   extra.current = opts;
@@ -135,6 +153,12 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
       const { type: _t, ...f } = m;
       if (f.step.done) {
         cache.set(frameKey(table, pinsKey, f.step.shownRound, latest.current.blocked), f);
+        // the finished free shape of a piece that may be hollow
+        if (mayBeHollow && !table && !f.block && f.metric && f.step.shownRound === nRounds - 1 && !stances.get(graph)?.has(paramsKey)) {
+          const w = standsFree(f.metric) ? wayUp(network, f.positions, f.metric.axis) : 'no';
+          stances.set(graph, (stances.get(graph) ?? new Map<string, 1 | -1 | 'no'>()).set(paramsKey, w));
+          setWay({ graph, key: paramsKey, way: w });
+        }
         shownCached.current = false;
       } else if (shownCached.current) { ack(); return; }   // keep the solved picture while the worker catches up
       setFrame(f);
@@ -172,5 +196,8 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
   useEffect(() => { showCached(); clientRef.current?.send({ type: 'upto', job: jobRef.current, round: upto }); }, [upto]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { showCached(); clientRef.current?.send({ type: 'blocked', job: jobRef.current, blocked }); }, [blocked]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { network, error: buildError ?? error, frame, mode };
+  const standing = asFree && network && frame?.step.done && !frame.block && typeof known === 'number' ? true : asFree ? 'solving' : false;
+  const shown = useMemo<SimFrame | null>(() => (standing === true && network && frame && typeof known === 'number'
+    ? { ...frame, positions: setDown(network, frame.positions, known), metric: frame.metric && { ...frame.metric, axis: [0, 0, 1] } } : frame), [standing, network, frame, known]);
+  return { network, error: buildError ?? error, frame: shown, mode, standing, hollow };
 }

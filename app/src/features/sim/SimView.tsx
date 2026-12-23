@@ -16,7 +16,7 @@ import { useSettings } from '@/store';
 import { SegmentedControl, ShapeBadge, Slider, buttonClass } from '@/ui';
 import type { MetricSummary } from './protocol';
 import {
-  blockedMessage, APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, CANT_JUDGE, flatIntended, largePieceText, modeText, pieceKind, regionsSentence, shapeMeasures, SIM_AUTO_MAX_NODES, VERDICT_WORD,
+  blockedMessage, APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, CANT_JUDGE, flatIntended, largePieceText, modeText, STANDING_NOTE, pieceKind, regionsSentence, shapeMeasures, SIM_AUTO_MAX_NODES, VERDICT_WORD,
   type SimMode as ViewMode,
 } from './explain';
 import { chartStepLabel } from '@/features/chart/stepLabel';
@@ -57,6 +57,8 @@ export interface SimStatus {
   regions?: RegionReport;
   /** A project (several pieces): pieces' shapes, join verdicts, the border (core/sim projectReport). */
   project?: ProjectReport;
+  /** "On a table" shows this piece standing, in its free shape (useSimulation) */
+  hollow?: boolean;
 }
 
 /**
@@ -215,7 +217,7 @@ export function SimView(props: SimViewProps) {
   const [runAnyway, setRunAnyway] = useState(() => allowedLarge.has(pattern.graph));
   const held = nStitches > SIM_AUTO_MAX_NODES && !runAnyway && !allowedLarge.has(pattern.graph);
   const allowLarge = () => { allowedLarge.add(pattern.graph); setRunAnyway(true); };
-  const { network, error, frame, mode } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, enabled: !held });
+  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, enabled: !held });
   const topology = useMemo(() => (network ? buildTopology(network) : null), [network]);
   const palette = usePalette();
   const [glFailed, setGlFailed] = useState(false);
@@ -237,7 +239,8 @@ export function SimView(props: SimViewProps) {
   }, [fm, frame, nRounds, blocked, table]);
   // (A4) blocked and on a table the piece lies in the plane z = 0, whatever the free state's axis was
   // (kept from Free, that axis tilted a blocked piece into perspective)
-  const flatView = blocked || table;
+  // (a hollow piece on a table stands there in its free shape, already turned upright; until that is solved the picture is Free's)
+  const flatView = blocked || (table && standing !== 'solving');
   const baseRotation = useMemo(() => rotationToY(flatView ? [0, 0, 1] : axis), [flatView, axis]);
   // (A4) a piece in rows is turned in its plane so its rows run across and Row 1 is at the bottom
   // (from its finished state; kept while scrubbing rows)
@@ -257,7 +260,7 @@ export function SimView(props: SimViewProps) {
   useEffect(() => {
     if (fm && frame && frame.step.shownRound === nRounds - 1) setElevation(fm.class === 'flat' ? (outlined ? (regionsFlat ? 88 : 38) : 58) : 28);
   }, [fm, frame, nRounds, outlined, regionsFlat]);
-  const elev = blocked ? 86 : table ? 80 : elevation;
+  const elev = blocked ? 86 : standing === true ? 28 : table && !standing ? 80 : elevation;
 
   const [strain, setStrain] = useState<Float32Array | undefined>(undefined);
   useEffect(() => { if (frame?.strain) setStrain(frame.strain); }, [frame]);
@@ -290,11 +293,11 @@ export function SimView(props: SimViewProps) {
       phase, nRounds, roundsGrown: frame?.step.roundsGrown ?? 0, shownRound: frame?.step.shownRound ?? upto,
       metric: frame?.metric, block: frame?.block, error: error ?? undefined, mode, renderer: useGl ? 'webgl' : 'svg',
       nNodes: network?.nNodes ?? nStitches, accuracy: frame?.accuracy, converged: frame?.converged, strainScale: sScale, regions: frame?.regions,
-      project: frame?.project,
+      project: frame?.project, hollow,
     });
-  }, [phase, frame?.step.roundsGrown, frame?.step.shownRound, frame?.metric, frame?.block, frame?.converged, frame?.regions, frame?.project, error, mode, useGl, nRounds, upto, network, onStatus, sScale]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hollow, phase, frame?.step.roundsGrown, frame?.step.shownRound, frame?.metric, frame?.block, frame?.converged, frame?.regions, frame?.project, error, mode, useGl, nRounds, upto, network, onStatus, sScale]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fitKey = `${network ? network.nNodes : 0}|${resetViewKey ?? ''}|${blocked}|${done ? 'done' : 'live'}|${axis.join(',')}|${elev}|${upright ? 'upright' : ''}`;
+  const fitKey = `${network ? network.nNodes : 0}|${resetViewKey ?? ''}|${blocked}|${done ? 'done' : 'live'}|${standing === true ? 'stands' : axis.join(',')}|${elev}|${upright ? 'upright' : ''}`;
   // a piece with an outline blocks to its reference outline (core/sim createSim); draw that outline
   // legacy blocking of outline pieces and projects (when not blocked from the reference): their reference outline
   const autoPins = useMemo(() => (network && !props.pins?.length && !frame?.block?.flat ? (network.project ? projectPins(network) : outlinePins(network)) : null), [network, props.pins, frame?.block?.flat]);
@@ -322,7 +325,7 @@ export function SimView(props: SimViewProps) {
             <GlBoundary fallback={svg} onError={() => setGlFailed(true)}>
               <Suspense fallback={svg}>
                 <Scene3D topology={topology} look={look} network={network ?? undefined} settled={done} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode}
-                  fitKey={fitKey} autoFit elevation={elev} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} />
+                  fitKey={fitKey} autoFit elevation={elev} distance={standing === true ? 1.2 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} />
               </Suspense>
             </GlBoundary>
           ) : svg
@@ -337,6 +340,7 @@ export function SimView(props: SimViewProps) {
           </div>
         )}
       </div>
+      {standing === true && done && <p className="sim-standing small" role="note" data-testid="sim-standing">{STANDING_NOTE}</p>}
       {controls && (
         <div className="sim-controls">
           {nRounds > 1 && (
@@ -345,7 +349,7 @@ export function SimView(props: SimViewProps) {
           )}
           <div className="sim-controls__row">
             <SegmentedControl<ViewMode> label="Show" value={ownMode} onChange={setOwnMode}
-              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind) }, { value: 'free', label: 'Free', title: modeText('free', kind) }]} />
+              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }]} />
             {useGl && !props.look && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
             {ownMode === 'blocked' && frame?.block?.flat && (
               <span className="sim-readout small" data-verdict={frame.block.flat.verdict}>
@@ -369,7 +373,7 @@ export function SimView(props: SimViewProps) {
             )}
             {ownMode === 'blocked' && frame?.block && !frame.block.flat && <span className="sim-readout small">{frame.block.message}</span>}
           </div>
-          <p className="sim-mode-note small muted">{modeText(ownMode, kind)}</p>
+          <p className="sim-mode-note small muted">{modeText(ownMode, kind, hollow)}</p>
           {ownMode === 'blocked' && done && frame?.block?.flat?.sewnEnds && <p className="sim-mode-note small" role="note" data-testid="sim-block-sewn">{SEWN_NOTE}</p>}
         </div>
       )}
