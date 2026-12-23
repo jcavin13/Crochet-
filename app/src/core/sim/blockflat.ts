@@ -110,7 +110,7 @@ export interface FlatBlockResult {
   /** N29: the waviest judged round's outline excess over its reference shape, at the shown size and at the natural size */
   wave: number; waveRound: number; naturalWave: number; naturalWaveRound: number;
   rounds: RoundStrain[];
-  /** [3 nParticles] blocked positions (z = 0; NaN: not made) */
+  /** [3 nParticles] blocked positions (z = 0, a crocheted seam's stitches above it, N53; NaN: not made) */
   positions: Float64Array;
   /** pins at the shown size: node and target (x, y) */
   pins: { node: number; x: number; y: number }[];
@@ -137,6 +137,21 @@ export interface FlatBlockResult {
   /** per round: [crossing pairs, segments] of its fabric course in the shown state */
   crossings: Map<number, [number, number]>;
   embedding: Embedding;
+}
+
+/**
+ * N53 (2026-12-23): the crocheted seam stitches of a project that stand up out of the blocked plane: worked through
+ * both edges, which touch (the base tie of N14), a stitch of its own height has no room between them, so it stands over
+ * the join as a ridge. [stitch, its two anchors], flattened. A slip stitch has no post to stand on (a slip-stitch seam, a
+ * sewn one's thread): it lies on the join as before. A pinned stitch lies where its pin is.
+ */
+export function standingSeams(net: Network, inc: Uint8Array, pinned: Uint8Array): Int32Array {
+  const out: number[] = [], seam = net.project?.seam;
+  if (seam) for (let i = 0; i < net.nNodes; i++) {
+    const [a, b] = net.anchors[i];
+    if (seam[i] && inc[i] && !pinned[i] && net.graph.nodes[i].type !== 'slst' && net.anchors[i].length === 2 && a < net.nNodes && b < net.nNodes && inc[a] && inc[b] && !seam[a] && !seam[b]) out.push(i, a, b);
+  }
+  return Int32Array.from(out);
 }
 
 /** Rounds whose counting stitches are all worked into a ring (reported, not judged; physics.md §7.3). */
@@ -601,10 +616,12 @@ function restOf(net: Network, i: number): number {
 
 /** Per round strains of positions Y ([2N] in-plane), crolab.blocking.round_strains. */
 export type RoundReading = { course: number | null; bars: number | null; whole: number | null; barStretch: number | null; barTautCrowd: number | null; longBars: number; wale: number | null; loops: number | null };
-export function roundStrains(net: Network, Y: ArrayLike<number>, inc: Uint8Array, stride = 2, bars?: Map<number, ChainBar[]>): Map<number, RoundReading> {
+export function roundStrains(net: Network, Y: ArrayLike<number>, inc: Uint8Array, stride = 2, bars?: Map<number, ChainBar[]>, stands?: Int32Array): Map<number, RoundReading> {
   const g = net.graph, n = net.nNodes;
   const trav = travelNodes(g);
   const acc = new Map<number, number[]>();
+  const up = new Set<number>();   // N53: a standing stitch's legs are as long as they are, the plane shows only their feet
+  for (let k = 0; stands && k < stands.length; k += 3) up.add(stands[k]);
   for (let q = 0; q < net.m; q++) {
     const a = net.I[q], b = net.J[q];
     if (!(inc[a] && inc[b])) continue;
@@ -623,7 +640,8 @@ export function roundStrains(net: Network, Y: ArrayLike<number>, inc: Uint8Array
       slot = 2;
     } else continue;
     const dx = Y[stride * a] - Y[stride * b], dy = Y[stride * a + 1] - Y[stride * b + 1];
-    const d = Math.sqrt(dx * dx + dy * dy);
+    let d = Math.sqrt(dx * dx + dy * dy);
+    if (t === WALE && (up.has(a) || up.has(b))) d = Math.max(d, net.L[q]);
     if (!acc.has(r)) acc.set(r, [0, 0, 0, 0, 0, 0]);
     const e = acc.get(r)!;
     e[slot] += d; e[slot + 1] += net.L[q];
@@ -866,7 +884,7 @@ export interface FlatBlockJob {
   run(deadline?: number): 'running' | 'done';
   /** Fraction of the planned solves done, 0…1. */
   progress(): number;
-  /** [3 nParticles] positions of the current iterate (z = 0). */
+  /** [3 nParticles] positions of the current iterate (as `FlatBlockResult.positions`). */
   positions(): Float64Array;
   /** The result once done. */
   result(): FlatBlockResult | null;
@@ -935,9 +953,19 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     }
     return [w, wr];
   };
+  // N53: a crocheted seam's stitches stand over the join, each midway between the two edge stitches it holds; they
+  // follow those (their pull along the seam is shared by both), and their legs, out of the plane, do not push in it
+  const stands = standingSeams(net, inc, pinned), stood = new Uint8Array(N);
+  for (let k = 0; k < stands.length; k += 3) stood[stands[k]] = 1;
+  const stand = (Y: Float64Array) => {
+    for (let k = 0; k < stands.length; k += 3) for (let d = 0; d < 2; d++) Y[2 * stands[k] + d] = 0.5 * (Y[2 * stands[k + 1] + d] + Y[2 * stands[k + 2] + d]);
+  };
   // springs among included particles
   const sel: number[] = [];
-  for (let q = 0; q < net.m; q++) if (inc[net.I[q]] && inc[net.J[q]]) sel.push(q);
+  for (let q = 0; q < net.m; q++) {
+    const a = net.I[q], b = net.J[q];
+    if (inc[a] && inc[b] && !(net.kind[q] === WALE && ((stood[a] && net.anchors[a].includes(b)) || (stood[b] && net.anchors[b].includes(a))))) sel.push(q);
+  }
   const springs: SpringSet = {
     n: N, m: sel.length,
     I: Int32Array.from(sel, (q) => net.I[q]), J: Int32Array.from(sel, (q) => net.J[q]),
@@ -945,7 +973,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     slack: Uint8Array.from(sel, (q) => net.slack[q]),
   };
   const free: number[] = [];
-  for (let p = 0; p < N; p++) if (inc[p] && !pinned[p]) free.push(p);
+  for (let p = 0; p < N; p++) if (inc[p] && !pinned[p] && !stood[p]) free.push(p);
   // (2026-12-10) the energy and gradient loops index a typed copy (the solve spends most of its time there)
   const freeIdx = Int32Array.from(free), nFree = freeIdx.length;
   // (2026-12-10) the plane only: z is 0 throughout and adds nothing (springEnergy2)
@@ -955,6 +983,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // free coordinates change between evaluations
   const load = (x: Float64Array) => {
     for (let q = 0; q < nFree; q++) { const p = freeIdx[q]; Y2[2 * p] = x[2 * q]; Y2[2 * p + 1] = x[2 * q + 1]; }
+    stand(Y2);
   };
   // fan contact (physics.md §7.3): consecutive fan stitch tops keep their angular order
   const contact = barPairs(net, bars, config.k_course * bc.order_stiffness);
@@ -968,6 +997,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     if (order.a.length) E += orderEnergy(order, Y2, G2, sNow, 2);
     if (contact.a.length) E += barEnergy(contact, Y2, G2, 2);
     if (rings.a.length) E += ringEnergy(rings, Y2, G2, 2);
+    for (let k = 0; k < stands.length; k += 3) for (let d = 0; d < 2; d++) { const f = 0.5 * G2[2 * stands[k] + d]; G2[2 * stands[k + 1] + d] += f; G2[2 * stands[k + 2] + d] += f; }
     for (let q = 0; q < nFree; q++) { const p = freeIdx[q]; g[2 * q] = G2[2 * p]; g[2 * q + 1] = G2[2 * p + 1]; }
     return E;
   };
@@ -1036,6 +1066,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const pull = pinArm > 0 ? dEds / pinArm : 0;
     const Y = Float64Array.from(base);
     free.forEach((p, q) => { Y[2 * p] = opt.x[2 * q]; Y[2 * p + 1] = opt.x[2 * q + 1]; });
+    stand(Y);
     return { Y, iters: opt.iter, gnorm: opt.gnorm, status: opt.status, pull, ms: clock() - t };
   };
   const finishSolve = (raw: FlatSolveRaw) => {
@@ -1043,7 +1074,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     cur = null;
     made.set(key, raw);
     const { Y, gnorm } = raw;
-    const rounds = roundStrains(net, Y, inc, 2, bars);
+    const rounds = roundStrains(net, Y, inc, 2, bars, stands);
     // within 10 × gtol counts as converged, and says so (`loose`)
     const strictOk = raw.status === 'converged';
     const rec: SolveRec = {
@@ -1120,6 +1151,17 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       });
     });
   });
+
+  /** Plane coordinates as 3D positions: z = 0, but a standing seam stitch (N53) as high as its legs are long. */
+  const placed = (Y: ArrayLike<number>): Float64Array => {
+    const X = new Float64Array(3 * N).fill(NaN);
+    for (let p = 0; p < N; p++) if (inc[p]) { X[3 * p] = Y[2 * p]; X[3 * p + 1] = Y[2 * p + 1]; X[3 * p + 2] = 0; }
+    for (let k = 0; k < stands.length; k += 3) {
+      const i = stands[k], a = stands[k + 1], h = net.height[i], d = Math.hypot(Y[2 * i] - Y[2 * a], Y[2 * i + 1] - Y[2 * a + 1]);
+      X[3 * i + 2] = Math.sqrt(Math.max(0, h * h - d * d));
+    }
+    return X;
+  };
 
   function verdictOf(): FlatBlockResult {
     const g = net.graph;
@@ -1324,8 +1366,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
         message += ' The stitch-count rule reads every judged round as flat; the simulation does not find it blocks. The two disagree — a swatch would settle it.';
       }
     }
-    const positions = new Float64Array(3 * N).fill(NaN);
-    for (let p = 0; p < N; p++) if (inc[p]) { positions[3 * p] = shown.Y[2 * p]; positions[3 * p + 1] = shown.Y[2 * p + 1]; positions[3 * p + 2] = 0; }
+    const positions = placed(shown.Y);
     const s = b ? b.s : shown.s;
     return {
       verdict, reason, message, s: b ? b.s : null, shownS: shown.s, needed, neededRound: needRound,
@@ -1368,13 +1409,12 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     },
     progress() { return finished ? 1 : Math.min(0.95, solves.length / planned); },
     positions() {
-      const out = new Float64Array(3 * N).fill(NaN);
       if (finished) return (finished as FlatBlockResult).positions;
       const src = Float64Array.from(base);
       const opt = cur?.opt;
       if (opt) free.forEach((p, q) => { src[2 * p] = opt.x[2 * q]; src[2 * p + 1] = opt.x[2 * q + 1]; });
-      for (let p = 0; p < N; p++) if (inc[p]) { out[3 * p] = src[2 * p]; out[3 * p + 1] = src[2 * p + 1]; out[3 * p + 2] = 0; }
-      return out;
+      stand(src);
+      return placed(src);
     },
     solve(s: number, start: Float64Array | null, sStart: number): FlatServeJob {
       const t = clock();

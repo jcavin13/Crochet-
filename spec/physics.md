@@ -458,6 +458,12 @@ chain loop (N20: ≥ `FAN_ON_LOOP` worked into the space, more than its chains):
 one another side by side when pinned, a contact the course springs read as compression (rosette-6's
 Rnd 4 read 12 % "too full" with the contact energy below).
 
+*A crocheted seam is a ridge* (2026-12-23, SPEC_NOTES N53; `standingSeams`, `crolab.blocking.standing_seams`). A seam stitch worked
+through two edges that touch (the base tie of N14), of a type taller than a slip stitch, has no room between them in the plane. It is
+solved standing: its place in the plane is the mean of its two anchors, its pull along the seam shared equally by them, its two wale springs
+left out; it is drawn above the plane at z = √(h² − d²) (d its distance in the plane from an anchor), so its legs have their own height h.
+Everything else stays at z = 0. A slip-stitch or sewn seam lies on the join and a pinned seam stitch at its pin, both as before.
+
 *Chain bars* (2026-12-08, audit §1.1 Problem 1). A round whose stitches are all separated by chains
 (`dc, ch 1`; `sc, ch 3, sc in next sp`) has no fabric course spring, and was judged 0 % whatever its
 fullness (vintage-white-cosy-rosette-8, +353 % by the count rule, read "blocks flat, 0 %"). Its

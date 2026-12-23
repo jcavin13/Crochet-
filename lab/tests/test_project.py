@@ -114,6 +114,21 @@ def test_seam_springs():
         assert pairs[(min(A), max(A))][0] == pytest.approx(net.params.height("slst"))
 
 
+def test_blocked_sc_seam_stands_as_a_ridge():
+    """N53: in the blocked plane an sc seam's stitches stand over the join, midway between the two edge stitches they
+    hold, which touch; the pieces and a slip-stitch seam are solved as before."""
+    from crolab.blocking import block_flat, standing_seams
+    net = build_network(G.load(PROJECTS["project_granny_2x2_sc_seam"]))
+    r = block_flat(net)
+    Y, st = r["positions"], r["stands"]
+    assert len(st) == int(net.project.seam.sum()) > 0 and r["verdict"] == "blocks flat" and r["converged"]
+    assert np.allclose(Y[st[:, 0]], 0.5 * (Y[st[:, 1]] + Y[st[:, 2]]), atol=1e-9)
+    assert np.max(np.hypot(*(Y[st[:, 1]] - Y[st[:, 2]]).T)) < 2 * net.params.height("slst")
+    for i in np.nonzero(net.project.seam)[0]:
+        net.graph.nodes[i]["type"] = "slst"
+    assert len(standing_seams(net, np.ones(net.n_particles, bool), np.zeros(net.n_particles, bool))) == 0
+
+
 def test_border_layout_round_the_assembly():
     """N15: the border of the 2x2 has an outline with four corners round the assembly."""
     net = build_network(G.load(PROJECTS["project_granny_2x2_border"]))

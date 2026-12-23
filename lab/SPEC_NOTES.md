@@ -707,7 +707,14 @@ row, 65 stitches over 97, is N43's subject and stands on a row that is now as wi
 
 **N49 — tried, not adopted: an sc seam laid over to one side.** (2026-12-22.) A seam of sc is 6 mm tall and holds two edges that touch: it is a ridge, and in the plane its
 stitches fall to either side of the join and drag the edges into a zigzag (`project_hex_halves`, `project_granny_2x2_sc_seam`, 9.1 and
-11.2 crossings per 100). Starting it on one side gave 6.3 and 9.8. The flat view cannot stand a ridge up.
+11.2 crossings per 100). Starting it on one side gave 6.3 and 9.8. N53 stands it up instead.
+
+**N53 — an sc seam stands over its join.** (2026-12-23, `standingSeams` / `standing_seams`; section 7.3.) P10 starts a seam stitch as a ridge in the free
+state; the blocked solve had only the plane, where a 6 mm stitch between two touching edges can only fall to one side. Its legs
+out of the plane neither push nor pull in it, so they are left out, and the stitch follows the two edge stitches it holds, sharing its
+seam yarn's pull between them. No constant is added. `project_hex_halves` 9.1 -> 5.4 crossings per 100, `project_granny_2x2_sc_seam` 11.2 -> 3.4, no
+verdict changed; what is left is the two edges themselves, which touch and swap sides by less than the base tie (1.3 mm). A slip stitch has no
+post: tried as a ridge too, its yarn pulled the loops of `vintage-white-tidy-four-squares` apart (58 %), so its seam stays on the join.
 
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 

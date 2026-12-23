@@ -132,9 +132,10 @@ export function metrics(net: any, emb: any, X3: XY, f: { pins: { node: number }[
   const oX = tooClose(stitches, net.width, X, tier), oP = tooClose(stitches, net.width, P, tier), oAll = [...oX].filter((k) => !oP.has(k)).map((k) => k.split(',').map(Number)), oNew = oAll.filter(([a, b]) => !laps([a], [b])).map((k) => k[1]); marks.overlaps = oNew;
 
   // 5. stitches against their own height in the stitch table; chain runs against their chains' width
+  // (N53: a crocheted seam's stitches stand up out of the plane, so the drawn state's own height counts; the layout has none)
   const ratio = (Y: XY, i: number) => {
-    const v: number[] = [];
-    for (const a of net.anchors[i]) { if (!ok(a)) continue; const d = Math.hypot(Y[2 * i] - Y[2 * a], Y[2 * i + 1] - Y[2 * a + 1]); v.push(d / net.height[i]); }
+    const v: number[] = [], up = (a: number) => (Y === X && !Number.isNaN(X3[3 * i + 2] - X3[3 * a + 2]) ? X3[3 * i + 2] - X3[3 * a + 2] : 0);
+    for (const a of net.anchors[i]) { if (!ok(a)) continue; const d = Math.hypot(Y[2 * i] - Y[2 * a], Y[2 * i + 1] - Y[2 * a + 1], up(a)); v.push(d / net.height[i]); }
     return v.length ? v.reduce((s, x) => s + x, 0) / v.length : NaN; };
   // (a stitch in a ring hangs on the ring's centre, one on a row's side on that row's top: neither span is its height)
   const plain = stitches.filter((i) => net.height[i] > 0 && net.anchors[i].length && net.anchors[i].every((a: number) => a < n) && !g.nodes[i].into.some((a: any) => a.part === 'side'));

@@ -12,6 +12,7 @@ import { paramsFor, simConfig } from '../params';
 import { pieceGraph, pieceOfNode, sidesOf } from '../project';
 import { buildNetwork, springsOf, BEND_COURSE, COURSE, WALE } from './network';
 import { Placer, simulate } from './solve';
+import { blockFlat, standingSeams } from './blockflat';
 import { pieceTransform, placePiece } from './projectGrow';
 import { joinReport, projectReport } from './projectReport';
 import { restOnTable } from './rest';
@@ -270,6 +271,24 @@ describe('a waving seam whose sides agree in length', () => {
     expect(joins.length).toBe(4);
     expect(joins.filter((j) => j.verdict === 'puckers').length).toBeGreaterThan(0);
     for (const j of joins) { expect(Math.abs(j.mismatch)).toBeLessThan(0.05); expect(j.strain).toBeLessThan(0.08); expect(j.message).toMatch(/: (puckers along the join|lies flat)$/); }
+  }, 60_000);
+});
+
+describe('N53: a blocked sc seam stands as a ridge', () => {
+  it('each stitch over the join, midway between the two touching edges, as high as it is; the pieces flat in the plane', () => {
+    const net = buildNetwork(load('project_granny_2x2_sc_seam'), paramsFor(load('project_granny_2x2_sc_seam')));
+    const b = blockFlat(net), X = b.positions, n = net.nNodes, none = new Uint8Array(net.nParticles), st = standingSeams(net, none.map(() => 1), none);
+    expect(st.length / 3).toBe(net.project!.seam.reduce((a, v) => a + v, 0));
+    expect(b.converged).toBe(true);
+    for (let k = 0; k < st.length; k += 3) {
+      const [i, p, q] = st.slice(k, k + 3), d = Math.hypot(X[3 * p] - X[3 * q], X[3 * p + 1] - X[3 * q + 1]);
+      expect(d).toBeLessThan(2 * net.params.stitches.slst.height);
+      for (const e of [p, q]) expect(Math.hypot(X[3 * i] - X[3 * e], X[3 * i + 1] - X[3 * e + 1], X[3 * i + 2] - X[3 * e + 2])).toBeCloseTo(net.height[i], 6);
+    }
+    for (let i = 0; i < n; i++) if (!net.project!.seam[i]) expect(X[3 * i + 2]).toBe(0);
+    // a slip stitch has no post: its seam lies on the join
+    const sl = { ...net, graph: { ...net.graph, nodes: net.graph.nodes.map((q, i) => (net.project!.seam[i] ? { ...q, type: 'slst' as const } : q)) } };
+    expect(standingSeams(sl, none.map(() => 1), none).length).toBe(0);
   }, 60_000);
 });
 
