@@ -19,7 +19,7 @@ import { AXIS_MM, distanceToProfile, endStyles, pointAt, sampleProfile, type End
 import { classifyRounds, roundRange, type ScheduleSection } from './sections';
 import { emitPattern, hookLabel, spreadEvenly, compressUnits, type AmiStitch, type EmitRound, type Unit } from './rounds';
 import { anchorLoopMarks, loopOnly, markedRounds, resolveLoopMarks, roundAtS, type LoopChoice, type LoopMark, type LoopUse, type PartSpec } from './loops';
-import { generatePart, partPieceName, type PartResult } from './parts';
+import { generatePart, NARROW, partPieceName, tightest, type PartResult } from './parts';
 
 const TAU = 2 * Math.PI;
 
@@ -113,7 +113,7 @@ export interface RevolveRound {
 
 export interface RevolveWarning {
   severity: 'warning' | 'info';
-  code: 'steep' | 'double' | 'halve' | 'min' | 'end' | 'overhang' | 'short' | 'deviation' | 'corner' | 'start' | 'tip' | 'stuffing' | 'loops' | 'repeat' | 'decrease';
+  code: 'steep' | 'double' | 'halve' | 'min' | 'end' | 'overhang' | 'short' | 'deviation' | 'corner' | 'start' | 'tip' | 'stuffing' | 'loops' | 'repeat' | 'decrease' | 'narrow';
   message: string;
   rounds?: number[];
 }
@@ -644,9 +644,12 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     const part = generatePart({
       spec: rd.part, name, of: rd.of, ridge: rd.round, loop: rd.loop, loops: rd.loops,
       attach: realised[rd.of] ?? realised[realised.length - 1], w, h, stitch, stagger, body: 'Body',
+      back: rd.part.down === (realised[realised.length - 1].z > realised[0].z),
     });
     parts.push(part);
     for (const n of part.notes) warnings.push({ severity: 'info', code: 'loops', message: n });
+    const t = rd.loop === 'blo' ? tightest(part.realised, realised) : null;
+    if (t && t.ratio >= NARROW) warnings.push({ severity: 'warning', code: 'narrow', message: `The ${name.toLowerCase()} is narrower than the body beside it: about ${((TAU * t.part) / 10).toFixed(1)} cm around, where the body is ${((TAU * t.body) / 10).toFixed(1)} cm. It may bunch up at the join instead of hanging. Flare it more, make it shorter, or start it where the body is wider.` });
   }
   for (const rd of ridges) {
     const lp = rd.loop === 'flo' ? 'back' : 'front';

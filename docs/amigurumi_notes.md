@@ -196,7 +196,8 @@ a chain are filled as well.
 
 Not covered: sewn-on limbs, firmer packing in one place, the weight of a skirt, and a skirt that points
 up: the pattern does not say so to the 3D view, which lets every part hang towards round 1. A skirt that hangs down
-shows its wrong side, because the pattern works it in the body's own direction (issue AM-skirt-side).
+shows its wrong side, because the pattern works it in the body's own direction (issue AM-skirt-side); the written
+pattern says to hold the body upside down, which puts the right side outside.
 
 The design it was built from, as written before:
 

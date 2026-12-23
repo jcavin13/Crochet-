@@ -64,6 +64,8 @@ export function generatePart(o: {
   attach: { r: number; z: number }; w: number; h: number; stitch: AmiStitch; stagger: boolean;
   /** The make name of the body piece (the name after "of Rnd n of"). Default 'Body'. */
   body?: string;
+  /** The part points back towards the body's Rnd 1 (a skirt on a body worked from the feet up). */
+  back?: boolean;
 }): PartResult {
   const { spec, w, h, stitch } = o;
   const body = o.body ?? 'Body';
@@ -130,6 +132,9 @@ export function generatePart(o: {
     `Join new yarn in any free ${lp} loop of Rnd ${o.of} of the ${body} and work Rnd 1 into those loops, one ${stitch} in each (${N0}).`,
     `${spec.flareDeg <= 5 ? 'It hangs straight' : spec.flareDeg >= 85 && spec.flareDeg <= 95 ? 'It sticks straight out, like a brim' : `It flares out at about ${Math.round(spec.flareDeg)}° from the body's axis`}, ${(len / 10).toFixed(1)} cm long, pointing ${spec.down ? 'down' : 'up'} in the drawing.`,
   ];
+  // New rounds grow away from the loops with the right side facing you. For a part that points back towards Rnd 1
+  // that is the body's outside only with the body held the other way up. (Free back loops lie inside the body.)
+  if (o.back && o.loop === 'blo') before.push(`Hold the ${body} upside down for this, its Rnd 1 at the top: then the right side of the ${o.name.toLowerCase()} ends up on the outside.`);
   if (emit.length) emit[0].before = [...before.slice(2)];
   const target = [{ r: r0, z: o.attach.z }, { r: Math.max(0, r0 + u.r * len), z: o.attach.z + u.z * len }];
   // the side of the attachment the part goes to: down or up, and past 90° back the other way
@@ -150,3 +155,25 @@ export function generatePart(o: {
     before: before.slice(0, 2), emit, notes,
   };
 }
+
+/**
+ * Where a part has to pass over a wider place of its body: the body's radius over the part's at the same height,
+ * at the height where that is largest. Null when the part is nowhere beside the body.
+ */
+export function tightest(part: { r: number; z: number }[], body: { r: number; z: number }[]): { ratio: number; part: number; body: number } | null {
+  let worst: { ratio: number; part: number; body: number } | null = null;
+  for (const q of part.slice(1)) {
+    let r = 0;
+    for (let k = 0; k + 1 < body.length; k++) {
+      const a = body[k], b = body[k + 1];
+      if ((a.z - q.z) * (b.z - q.z) <= 0 && a.z !== b.z) r = Math.max(r, a.r + ((q.z - a.z) / (b.z - a.z)) * (b.r - a.r));
+    }
+    if (r > 0 && q.r > 0 && r / q.r > (worst?.ratio ?? 0)) worst = { ratio: r / q.r, part: q.r, body: r };
+  }
+  return worst;
+}
+/**
+ * From this ratio on a part may bunch up at its join instead of hanging. Measured with the Stuffed view on 200
+ * skirts (5 bodies, 4 places, 5 flares, 2 lengths): none below it bunches up, about half of those above do.
+ */
+export const NARROW = 1.15;
