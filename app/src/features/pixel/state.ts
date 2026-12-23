@@ -19,6 +19,7 @@ import {
   normalizeSeamSpoke,
   resizeRectGrid,
   resizeRoundGrid,
+  sameAngleSector,
   validSymmetryFolds,
   type BaseStitch,
   type CellValue,
@@ -1095,8 +1096,7 @@ export function updateGridOptions(
       const oldRow = grid.cells[r];
       const newRow = base.cells[r];
       for (let s = 0; s < newRow.length; s++) {
-        const oi = Math.min(oldRow.length - 1, Math.floor((s / newRow.length) * oldRow.length));
-        newRow[s] = { ...oldRow[oi] };
+        newRow[s] = { ...oldRow[sameAngleSector(s, newRow.length, oldRow.length)] };
       }
     }
     next = base;

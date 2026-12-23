@@ -58,10 +58,7 @@ function withDesignOf<T extends PixelGrid>(kept: T, current: PixelGrid): T {
 
 function planFor(grid: RoundGrid, plannedFor: string, paramsId: string): RoundGrid {
   if (plannedFor === paramsId) return grid;
-  const next = resizeRoundGrid(grid, grid.rings, resolveParams(paramsId));
-  // same counts: keep every cell where it is
-  next.cells = next.cells.map((row, r) => (row.length === grid.cells[r].length ? grid.cells[r].map((c) => ({ ...c })) : row));
-  return next;
+  return resizeRoundGrid(grid, grid.rings, resolveParams(paramsId));
 }
 
 type SwitchPatch = { grid: PixelGrid; shapePair: ShapePair; earlierPictures?: EarlierPictures };
