@@ -25,15 +25,15 @@ export function measure(p: HatPlan): Measured {
   const g = c.pattern.graph, d = p.design;
   const rounds = g.rounds.map((r) => g.nodes.slice(r.first, r.last + 1).filter(stitchCounting));
   const loops = g.rounds.map((r) => g.nodes.slice(r.first, r.last + 1).some((n) => n.loop === 'flo'));
-  // a round is as tall as its plain (or post) stitches, a puff or bobble bulges out between them
-  const tall = (r: number) => stitchParam(p.params, rounds[r].find((n) => GROUND.includes(n.type))!.type).height;
+  // a round is as tall as its plain (or post) stitches; a puff or bobble (a dc in the graph) bulges out between them
+  const tall = (r: number) => Math.min(...rounds[r].filter((n) => GROUND.includes(n.type)).map((n) => stitchParam(p.params, n.type).height));
   const wide = (r: number) => rounds[r].reduce((s, n) => s + stitchParam(p.params, n.type).width, 0);
   const n = rounds.length, sum = (a: number, b: number) => { let s = 0; for (let r = a; r < b; r++) s += tall(r); return s; };
   // where the brim begins, read off the stitches
   const post = (r: number) => rounds[r].every((x) => x.loop === 'fp' || x.loop === 'bp');
   let brim = n, seen = 0;
   if (d.brim === 'rib' || d.brim === 'folded') {
-    // the rib's rounds are alike to the last; a basket weave above it is never of the same text
+    // the rib's rounds are alike to the last; a texture above it is followed by a plain round
     const last = p.rounds[n - 1].text;
     while (brim > 0 && post(brim - 1) && p.rounds[brim - 1].text === last) brim--;
     seen = sum(brim, n) / (d.brim === 'folded' ? 2 : 1);

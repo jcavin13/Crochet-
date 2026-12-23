@@ -8,7 +8,8 @@ export type HatStitch = AmiStitch;
 /** Where the crown's increases stand: shifted every round (round), or in lines that run straight out or turn. */
 export type CrownKind = 'round' | 'star' | 'spiral';
 export type BrimKind = 'plain' | 'rib' | 'folded' | 'rolled' | 'bucket' | 'sun';
-export type TextureKind = 'puffs' | 'bobbles' | 'lines' | 'basket';
+export const TEXTURE_KINDS = ['bobbles', 'puffs', 'lines', 'ribs', 'basket'] as const;
+export type TextureKind = (typeof TEXTURE_KINDS)[number];
 
 export interface HatColor { key: string; name: string; hex: string }
 
@@ -16,8 +17,10 @@ export interface TextureBand {
   kind: TextureKind;
   /** Where on the sides: 0 right under the crown, 1 right above the brim. */
   at: number;
-  /** Rows of puffs or bobbles, rounds of raised lines, rows of basket blocks. */
+  /** Rows of puffs or bobbles, rounds of raised lines or ribs, rows of basket blocks. */
   rows: number;
+  /** Puffs and bobbles: in every second stitch, not every third or fourth. */
+  close?: boolean;
   color?: string;
 }
 /** A stripe on the sides, `rounds` rounds deep; `at` as for a texture band. */

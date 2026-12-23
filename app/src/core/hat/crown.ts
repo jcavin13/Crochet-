@@ -15,13 +15,16 @@ const LUMP = 0.35;
 
 export interface CrownRound { count: number; units: Unit[]; flat: boolean }
 
-/** The number of increases a crown keeps in every round, or null: it follows the rate and changes. */
-export function steadyRate(rate: number, kind: CrownKind): number | null {
+/**
+ * The number of increases a crown keeps in every round, or null: it follows the rate and changes. A crown that
+ * is to be a `dome` (a hat pulled on) may stay a little under the rate; a flat top may not.
+ */
+export function steadyRate(rate: number, kind: CrownKind, dome = false): number | null {
   const n = Math.max(3, Math.round(rate));
   if (Math.abs(n / rate - 1) <= EVEN_RATE) return n;
-  if (kind === 'round') return null;
-  const under = Math.max(3, Math.floor(rate));
-  return 1 - under / rate <= LINE_RATE ? under : n;
+  const under = Math.max(3, Math.floor(rate)), near = 1 - under / rate <= LINE_RATE;
+  if (kind === 'round') return dome && near ? under : null;
+  return near ? under : n;
 }
 
 /**
@@ -29,15 +32,16 @@ export function steadyRate(rate: number, kind: CrownKind): number | null {
  * with a round without increases after every round of them.
  */
 export function crownCounts(rate: number, N: number, kind: CrownKind, taper: number): { counts: number[]; flat: boolean[] } {
-  const steady = steadyRate(rate, kind);
-  const first = Math.max(3, Math.round(rate));
+  const steady = steadyRate(rate, kind, taper > 0);
+  const first = steady ?? Math.max(3, Math.round(rate));
   // (a round can at most double the one before: 5 then 10, though the rate says 11)
   const at = (k: number) => (steady ? steady * k : k === 2 ? Math.min(2 * first, Math.round(2 * rate)) : Math.max(first, Math.round(rate * k)));
   const counts: number[] = [], flat: boolean[] = [];
   const add = (n: number, f: boolean) => { counts.push(n); flat.push(f); };
   let k = 1;
   // a round that may go straight to N and still lie flat does: two stitches left over are no round of their own
-  const flatTo = (n: number) => taper === 0 && n / (rate * k) <= 1 + EVEN_RATE;
+  // (unless that spoils a round that would come out even)
+  const flatTo = (n: number) => taper === 0 && n / (rate * k) <= 1 + EVEN_RATE && (!steady || fiddly([counts[k - 2], n]) === 0 || n - at(k) < 3);
   for (; at(k) <= N * (1 - taper) || k === 1; k++) {
     if (k > 1 && flatTo(N)) { add(N, true); break; }
     add(Math.min(N, at(k)), true);
@@ -45,11 +49,12 @@ export function crownCounts(rate: number, N: number, kind: CrownKind, taper: num
   const step = steady ?? Math.round(rate);
   let left = N - counts[counts.length - 1];
   if (!left) return { counts, flat };
-  // without a taper one more round goes straight to N; with one, rounds of increases take turns with plain ones
-  const rounds = Math.max(1, Math.round(left / step + (kind === 'round' ? 0.2 : 0)));
+  // without a taper one more round goes straight to N; with one, rounds of increases take turns with plain ones.
+  // A crown with one number of increases keeps it, and what is left over goes into its last round
+  const rounds = Math.max(1, steady ? Math.ceil(left / step - 1e-9) : Math.round(left / step + 0.2));
   for (let r = 0; r < rounds; r++) {
     const prev = counts[counts.length - 1];
-    const more = kind === 'round' ? Math.round(left / (rounds - r)) : r === rounds - 1 ? left : step;
+    const more = steady ? Math.min(left, step) : Math.round(left / (rounds - r));
     if (r || (taper > 0 && k > 3)) add(prev, false);
     const n = Math.min(2 * prev, prev + more);
     // a few stitches left over for the last round of a flat top: it turns the edge down a little sooner
@@ -57,6 +62,13 @@ export function crownCounts(rate: number, N: number, kind: CrownKind, taper: num
     left -= more;
   }
   return { counts, flat };
+}
+
+/** How many of these rounds do not come out even: their increases stand in groups of more than one length. */
+export function fiddly(counts: readonly number[]): number {
+  let n = 0;
+  for (let k = 1; k < counts.length; k++) { const d = counts[k] - counts[k - 1]; if (d && Math.min(counts[k], counts[k - 1]) % Math.abs(d)) n++; }
+  return n;
 }
 
 /**

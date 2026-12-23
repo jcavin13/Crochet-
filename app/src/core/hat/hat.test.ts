@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { Gauge } from '../amigurumi';
 import { paramSetById, paramsFile, stitchParam } from '../params';
 import { estimateYarn } from '../yarn';
-import { growUnits } from './crown';
+import { fiddly, growUnits } from './crown';
 import { measure } from './measure';
 import {
-  crownCounts, easeFor, HAT_STYLES, hatStyle, HatError, HEAD_SIZES, headSize, lengthForHead, onHeads, planHat, REFUSE_PCT, steadyRate, WARN_PCT,
+  crownCounts, easeFor, HAT_STYLES, hatStyle, HatError, HEAD_SIZES, headSize, lengthForHead, onHeads, planHat, REFUSE_PCT, steadyRate, TEXTURE_KINDS, TIDY_PCT, WARN_PCT,
   type BrimKind, type CrownKind, type HatDesign, type HatStitch, type TextureBand,
 } from './index';
 
@@ -20,7 +20,8 @@ const BRIMS: BrimKind[] = ['plain', 'rib', 'folded', 'rolled', 'bucket', 'sun'];
 const CROWNS: CrownKind[] = ['round', 'star', 'spiral'];
 const FITS = ['regular', 'snug', 'slouchy'] as const;
 const TEXTURES: (TextureBand[] | undefined)[] = [
-  undefined, [{ kind: 'bobbles', at: 0.3, rows: 2 }], [{ kind: 'puffs', at: 0.5, rows: 1 }, { kind: 'lines', at: 0.8, rows: 3 }], [{ kind: 'basket', at: 0.6, rows: 2 }],
+  undefined, [{ kind: 'bobbles', at: 0.3, rows: 2 }], [{ kind: 'puffs', at: 0.5, rows: 1, close: true }, { kind: 'lines', at: 0.8, rows: 3 }], [{ kind: 'basket', at: 0.6, rows: 2 }],
+  [{ kind: 'bobbles', at: 0.5, rows: 2, close: true }, { kind: 'ribs', at: 0.6, rows: 4 }],
 ];
 const base: HatDesign = {
   title: 'Test hat', size: 'adult-m', fit: 'regular', yarnId: W, stitch: 'hdc', crown: 'round', brim: 'plain',
@@ -39,13 +40,15 @@ function holds(d: HatDesign, name: string) {
   const head = d.headCm ?? headSize(d.size).headCm, off = 100 * (m.circumferenceCm / (head * (1 - (d.easePct ?? easeFor(d.fit, d.brim)) / 100)) - 1);
   expect(Math.abs(off), `${name} off by ${off} %`).toBeLessThanOrEqual(REFUSE_PCT);
   expect(p.warnings.some((w) => w.includes('divides evenly')), `${name} off by ${off} %`).toBe(Math.abs(off) > WARN_PCT);
+  const offLength = 100 * (m.lengthCm / p.target.lengthCm - 1);
+  expect(p.warnings.some((w) => /whole rounds|alone are longer/.test(w)), `${name} length off by ${offLength} %`).toBe(Math.abs(offLength) > WARN_PCT);
   // crown flat, then nothing fuller than flat; the sides keep their count
   p.rounds.forEach((r, k) => {
     if (r.part === 'crown' && r.flat) expect(m.classes[k], `${name} round ${r.n}`).toBe('flat');
     expect(m.classes[k], `${name} round ${r.n}`).not.toBe('ruffle');
     if (r.part === 'sides') expect(m.counts[k], `${name} round ${r.n}`).toBe(p.sideStitches);
   });
-  return { p, m, off, offLength: 100 * (m.lengthCm / p.target.lengthCm - 1) };
+  return { p, m, off, offLength };
 }
 
 describe('every size, stitch, gauge and brim', () => {
@@ -56,7 +59,7 @@ describe('every size, stitch, gauge and brim', () => {
       for (const size of HEAD_SIZES) for (const g of gauges) for (const brim of BRIMS) {
         // the other choices take turns, so that each meets each brim and size
         const d: HatDesign = {
-          ...base, ...g, size: size.id, stitch, brim, fit: FITS[k % 3], crown: CROWNS[k % 3], rib: k % 2 ? 2 : 1, textures: TEXTURES[Math.floor(k / 2) % 4],
+          ...base, ...g, size: size.id, stitch, brim, fit: FITS[k % 3], crown: CROWNS[k % 3], rib: k % 2 ? 2 : 1, textures: TEXTURES[Math.floor(k / 2) % 5],
           stripes: k % 5 ? [] : [{ color: 'B', at: 0.5, rounds: 2 }],
         };
         const r = holds(d, `${size.id} ${stitch} ${JSON.stringify(g)} ${brim} ${d.crown} ${d.fit}`);
@@ -69,12 +72,38 @@ describe('every size, stitch, gauge and brim', () => {
     });
   }
 
-  it('a plain hat is within one stitch and one round of what was asked', () => {
+  it('a plain hat is within 3 % (or half a stitch) and half a round of what was asked', () => {
     for (const size of HEAD_SIZES) for (const stitch of ['sc', 'hdc', 'dc'] as const) for (const yarnId of [W, DK, FINE]) {
       const p = planHat({ ...base, size: size.id, stitch, yarnId }), set = paramSetById(yarnId)!;
-      // at most three stitches are given up for even rounds in the crown
-      near(p.finished.circumferenceCm, p.target.circumferenceCm, 0.3 * stitchParam(set, stitch).width, `${size.id} ${stitch} ${yarnId}`);
+      near(p.finished.circumferenceCm, p.target.circumferenceCm, Math.max(TIDY_PCT / 100 * p.target.circumferenceCm, 0.05 * stitchParam(set, stitch).width) + 1e-9, `${size.id} ${stitch} ${yarnId}`);
       near(p.finished.lengthCm, p.target.lengthCm, 0.051 * stitchParam(set, stitch).height, `${size.id} ${stitch} ${yarnId}`);
+    }
+  });
+});
+
+describe('tidy counts', () => {
+  it('a count that keeps the rounds of the crown alike wins, up to 3 % of the size', () => {
+    const bucket = planHat(hatStyle('bucket').design);   // 86.2 stitches would be exact
+    expect(bucket.stitches).toBe(84);
+    expect(bucket.off.circumferencePct).toBeCloseTo(-2.5, 6);
+    // the size line says so
+    expect(bucket.text).toMatch(/The band is 54\.6 cm around before it stretches, 3 % smaller than the head/);
+    expect(planHat({ ...base, stitch: 'hdc' }).stitches).toBe(80);   // 81.0
+    expect(planHat({ ...base, stitch: 'hdc', size: 'adult-xl' }).stitches).toBe(88);   // 89.7
+  });
+  it('every style, every size: rounds that come out even, or the count is the nearest that can be had', () => {
+    let even = 0, all = 0;
+    for (const s of HAT_STYLES) for (const size of HEAD_SIZES) {
+      const p = planHat({ ...s.design, size: size.id }), of = (part: string) => p.rounds.filter((r) => r.part === part).map((r) => r.count);
+      const odd = fiddly(of('crown')) + (p.sideStitches > p.stitches ? fiddly([p.sideStitches, p.stitches]) : 0) + fiddly([p.stitches, ...of('brim')]);
+      if (!odd) { even++; expect(Math.abs(p.off.circumferencePct), `${s.id} ${size.id}`).toBeLessThan(WARN_PCT); }
+      all++;
+    }
+    expect(even).toBeGreaterThanOrEqual(all - 2);
+  });
+  it('the text of an even round is one group, repeated', () => {
+    for (const id of ['bucket', 'sun', 'beanie'] as const) {
+      for (const r of planHat(hatStyle(id).design).rounds) if (r.added) expect(r.text.match(/\*[^*]+\* x\d+/g)?.length ?? 1, r.text).toBe(1);
     }
   });
 });
@@ -93,6 +122,9 @@ describe('crown', () => {
     expect(steadyRate(5.45, 'round')).toBeNull();
     expect(steadyRate(5.45, 'star')).toBe(5);
     expect(crownCounts(5.45, 40, 'round', 0).counts.slice(0, 4)).toEqual([5, 10, 16, 22]);
+    // the crown of a hat that is pulled on may be a slight dome
+    expect(steadyRate(5.45, 'round', true)).toBe(5);
+    expect(steadyRate(5.6, 'round', true)).toBeNull();   // 5 is 11 % under, 6 is 7 % over
   });
   it('round: no increase stands over another; star: they stand in lines', () => {
     const at = (crown: CrownKind) => planHat({ ...base, crown }).rounds.filter((r) => r.part === 'crown' && r.flat).map((r) => r.text);
@@ -105,16 +137,19 @@ describe('crown', () => {
 });
 
 describe('brims that stand out', () => {
-  it('grow by whole, nearly even rounds, below the flat rate, each round one repeat', () => {
+  it('grow on their slope, below the flat rate, each round one repeat', () => {
     for (const brim of ['bucket', 'sun'] as const) for (const size of HEAD_SIZES) {
       const p = planHat({ ...base, stitch: 'sc', brim, size: size.id }), rs = p.rounds.filter((r) => r.part === 'brim');
-      const mean = rs.reduce((s, r) => s + r.added!, 0) / rs.length;
-      expect(mean).toBeLessThan(p.flatRate);
-      for (const r of rs) {
-        near(r.added!, mean, 1, `${brim} ${size.id} round ${r.n}`);
+      const slope = p.flatRate * (brim === 'sun' ? 0.92 : 0.68);
+      let got = 0;
+      rs.forEach((r, k) => {
+        got += r.added!;
+        // never further from the slope than half a round of increases of the crown
+        near(got, (k + 1) * slope, 3.01, `${brim} ${size.id} round ${r.n}`);
         expect(r.text.match(/\*[^*]+\* x\d+/g)?.length ?? 0, r.text).toBeLessThanOrEqual(1);
-      }
+      });
       expect(rs[0].text).toMatch(/flo/);
+      expect(rs[0].added).toBeGreaterThan(0);
     }
   });
   it('increases do not stand over those of the round before', () => {
@@ -134,7 +169,27 @@ describe('ribs and textures', () => {
     for (const rib of [1, 2] as const) for (const textures of TEXTURES) {
       const p = planHat({ ...base, brim: 'rib', rib, textures });
       expect(p.stitches % (2 * rib)).toBe(0);
-      expect(p.rounds.filter((r) => r.part === 'brim').every((r) => r.text.includes(`fpdc around`) && r.text.includes('bpdc around'))).toBe(true);
+      expect(p.rounds.filter((r) => r.part === 'brim').every((r) => r.text.includes('fphdc around') && r.text.includes('bphdc around'))).toBe(true);
+    }
+  });
+  it('dots: a second row stands between those of the first; close ones stand in every second stitch', () => {
+    const rows = (kind: 'puffs' | 'bobbles', close: boolean, size: 'adult-m' | 'adult-l') => planHat({ ...base, size, textures: [{ kind, at: 0.5, rows: 2, close }] })
+      .rounds.filter((r) => /puff|bobble/.test(r.text)).map((r) => r.text);
+    const [a, b] = rows('puffs', false, 'adult-m');
+    expect(a).toMatch(/hdc in same st, puff in next st, hdc in next 2 sts,/);
+    expect(b).toMatch(/hdc in same st, hdc in next 2 sts, puff in next st,/);
+    expect(rows('bobbles', false, 'adult-l')[0]).toMatch(/\*hdc in next st, bobble in next st, hdc in next st\* x27/);
+    expect(rows('bobbles', true, 'adult-m')).toEqual([expect.stringMatching(/\*hdc in next st, bobble in next st\* x39/), expect.stringMatching(/bobble in same st, hdc in next st, \*bobble in next st, hdc in next st\* x39/)]);
+    // small puffs far apart: their rows follow one another
+    expect(planHat({ ...base, textures: [{ kind: 'puffs', at: 0.5, rows: 3 }] }).text.match(/^Rnds? .*puff/gm)).toHaveLength(3);
+  });
+  it('posts have posts to work round, and no texture is worked in dc', () => {
+    for (const kind of TEXTURE_KINDS) for (const stitch of ['sc', 'dc'] as const) {
+      const rs = planHat({ ...base, stitch, textures: [{ kind, at: 0.5, rows: 3 }] }).rounds.filter((r) => r.part === 'sides');
+      rs.forEach((r, k) => {
+        if (/[fb]p/.test(r.text)) expect(rs[k - 1].text, `${kind} ${stitch}`).toMatch(/hdc|\bdc/);
+        if (/[fb]p|puff|bobble/.test(r.text)) expect(r.text).not.toMatch(/\bdc|[fb]pdc/);
+      });
     }
   });
   it('says so over 4 %, and refuses over 10 %', () => {
@@ -152,8 +207,8 @@ describe('ribs and textures', () => {
     near(p.finished.lengthCm, p.target.lengthCm, 0.6, 'length');
   });
   it('a folded rib is worked twice as deep as it shows', () => {
-    const one = planHat({ ...base, brim: 'folded' }), dc = stitchParam(one.params, 'dc').height;
-    expect(one.rounds.filter((r) => r.part === 'brim').length * dc / 10).toBeCloseTo(2 * one.finished.brimCm, 6);
+    const one = planHat({ ...base, brim: 'folded' }), h = stitchParam(one.params, 'hdc').height;
+    expect(one.rounds.filter((r) => r.part === 'brim').length * h / 10).toBeCloseTo(2 * one.finished.brimCm, 6);
     expect(one.text).toMatch(/Fold the rib up by half/);
   });
 });
@@ -194,7 +249,7 @@ describe('texts', () => {
     for (const s of HAT_STYLES) {
       const { p, m, off, offLength } = holds(s.design, s.id);
       expect(p.warnings, s.id).toEqual([]);
-      expect(Math.abs(off), s.id).toBeLessThan(2.5);
+      expect(Math.abs(off), s.id).toBeLessThan(TIDY_PCT);
       expect(Math.abs(offLength), s.id).toBeLessThan(2.5);
       expect(m.pattern.graph.nodes.length, s.id).toBeLessThan(4000);
       const y = estimateYarn(m.pattern, p.params);

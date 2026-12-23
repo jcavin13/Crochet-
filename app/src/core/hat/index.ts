@@ -9,5 +9,5 @@
 export * from './types';
 export * from './sizes';
 export { crownCounts, crownRounds, steadyRate } from './crown';
-export { planHat, hatText, WARN_PCT, REFUSE_PCT, SLOUCH } from './plan';
+export { planHat, hatText, WARN_PCT, REFUSE_PCT, TIDY_PCT, SLOUCH, TEXTURE_ROWS } from './plan';
 export { HAT_STYLES, hatStyle, type HatStyle, type StyleId } from './styles';

@@ -46,11 +46,11 @@ export const HAT_STYLES: readonly HatStyle[] = [
     },
   },
   {
-    id: 'winter', label: 'Textured winter hat', blurb: 'Two bands of texture over a rib: bobbles and a basket weave.',
+    id: 'winter', label: 'Textured winter hat', blurb: 'Raised lines and two rows of bobbles over a rib.',
     design: {
-      title: 'First frost hat', size: 'adult-m', fit: 'regular', yarnId: WORSTED, stitch: 'hdc', crown: 'round', brim: 'rib', rib: 1, brimDepth: 0.75,
-      colors: [c('A', 'Berry', '#93384c'), c('B', 'Snow', '#f3efe6')],
-      textures: [{ kind: 'bobbles', at: 0.35, rows: 1, color: 'B' }, { kind: 'basket', at: 0.75, rows: 2 }],
+      title: 'First frost hat', size: 'adult-m', fit: 'regular', yarnId: WORSTED, stitch: 'hdc', crown: 'round', brim: 'rib', rib: 1, brimDepth: 0.6,
+      colors: [c('A', 'Ice blue', '#8fabc0'), c('B', 'Snow', '#f3efe6')],
+      textures: [{ kind: 'lines', at: 0.3, rows: 4 }, { kind: 'bobbles', at: 0.75, rows: 2, color: 'B' }],
     },
   },
   {
