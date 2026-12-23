@@ -626,8 +626,9 @@
   }
   .px-palette-row--slide > .ui-btn {
     position: sticky;
-    right: 0;
+    right: -3px; /* over the row's own padding */
     background: var(--surface);
+    border-radius: 0;
   }
   /* Select and Stamps: a tall drawing leaves room for the buttons under it */
   .px-canvas-wrap--fit {
