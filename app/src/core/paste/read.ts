@@ -209,13 +209,13 @@ class Reader {
     this.nextColour = undefined;
     const lastNo = () => { for (let k = works.length - 1; k >= 0; k--) if (works[k].kind !== 'start') return works[k].to; return carry.length ? carry[carry.length - 1].to : 0; };
     if (p.head.length) { const c = this.headColour(p.head); if (c) notes.push(); if (c) this.pendingColour = c; }
-    for (const b of p.blocks) {
+    for (const b of p.blocks.flatMap((x) => this.repeatBehind(x))) {
       if (b.t === 'note') {
         const late = works[works.length - 1];
         if (late && /^(?:fasten|finish|cut)/i.test(b.text)) { /* handled as words */ }
         notes.push({ text: b.text, line: b.line, ...(b.more ? { more: b.more } : {}) }); continue;
       }
-      if (b.t === 'free') { this.free(b, works, add, notes, [...carry, ...works], lastNo, p.blocks.slice(p.blocks.indexOf(b)).some((x) => x.t === 'round')); continue; }
+      if (b.t === 'free') { this.free(b, works, add, notes, [...carry, ...works], lastNo, !!p.blocks.slice(p.blocks.indexOf(b) + 1).length && p.blocks.slice(p.blocks.indexOf(b) + 1).some((x) => x.t === 'round')); continue; }
       const L = b.label;
       if (L.every) { every = this.work(b.toks, L, b.lines); every.from = L.from; every.to = L.to; continue; }
       const nos = L.list ?? undefined;
@@ -240,6 +240,22 @@ class Reader {
   private onlyColour(t: Tok[]): string | undefined {
     const c = colourAt(this.f.palette, t, 0);
     return c && t.slice(c.len).every((x) => isW(x, 'yarn', 'color')) ? c.key : undefined;
+  }
+
+  /** "Row 2: ch 3, turn, dc across. Repeat row 2 until 150 cm.": two instructions in one line */
+  private repeatBehind(b: Block): Block[] {
+    if (b.t !== 'round') return [b];
+    for (let k = 2; k < b.toks.length - 1; k++) {
+      const x = b.toks[k], p = b.toks[k - 1];
+      if (!/^(?:rep|repeat|continue)$/i.test(x.raw) || !(isP(p, '.') || isP(p, ';') || p.line !== x.line)) continue;
+      const rest = b.toks.slice(k);
+      if (rest.some((y) => isP(y, '*')) || !join(rest).some((y) => isW(y, 'until', 'till', 'til', 'times', 'more', 'for', 'x', 'twice', 'to'))) continue;
+      if (!join(b.toks.slice(0, k)).some((y) => y.k === 'stitch' || y.k === 'inc' || y.k === 'tog' || y.k === 'special') || !this.repeatOf(join(rest), b.label.to)) continue;
+      const lines = (t: Tok[]) => [...new Set(t.map((y) => y.line))];
+      const own = b.toks.slice(0, k);
+      return [{ ...b, toks: own, lines: [...new Set([b.lines[0], ...lines(own)])] }, { t: 'free', toks: rest, lines: lines(rest) }];
+    }
+    return [b];
   }
 
   private headColour(t: Tok[]): { key: string; line: number } | undefined {

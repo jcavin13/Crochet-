@@ -267,6 +267,9 @@ export class Writer {
   }
 
   write(told: Item[]): Written {
+    // "4 sc in last ch, turn to other side": the work is turned round, not over
+    const over = told.findIndex((x, k) => x.i === 'turn' && told.slice(k + 1).find((y) => y.i !== 'note')?.i === 'otherside');
+    if (over >= 0) { told = told.filter((_, k) => k !== over); this.remarks.push('“Turn” in front of the other side of the chain is read as turning the work round, not over.'); }
     // "Rd 11: sc2tog around. Close.": rounds that were never joined are not joined now; the hole is closed
     if (!this.c.row && !this.c.below.joined && this.c.below.list.length) told = told.map((x) => (x.i === 'join' && x.hole ? { i: 'note', text: 'Close the hole', late: true, at: x.at } : x));
     if (!this.c.below.list.length && (this.c.below.ring || has(told, (x) => x.i === 'mr' || x.i === 'close'))) told = intoRing(told);
@@ -1561,7 +1564,8 @@ export class Writer {
     const grows = (v: number) => (v === 0 ? 'changes nothing' : v > 0 ? `adds ${v}` : `takes away ${-v}`);
     const even = !!all?.even;
     const more = (x: Item) => x.i === 'inc' || x.i === 'tog' || (x.i === 'st' && (x.n ?? 1) > 1 && x.where?.p === 'next' && x.where.n === 1);
-    const shapes = items.some(more), anchored = items.some((x) => 'where' in x && x.where?.p === 'first');
+    // (a corner worked into its space is a place of its own as well: "(2 dc, ch 2, 2 dc) in sp, dc across")
+    const shapes = items.some((x) => more(x) || (x.i === 'group' && x.items.filter((y) => y.i === 'st').length > 1 && !!x.where && 'unit' in x.where && x.where.unit.u !== 'st' && x.where.unit.u !== 'any')), anchored = items.some((x) => 'where' in x && x.where?.p === 'first');
     // the list ends in its increase, "sc 2, inc around": said of the list. In a plain stitch, "dec, sc across": of the last one, above all in rows
     const plain = shapes && !more(z) && z.i === 'st' && (z.n ?? 1) === 1;
     const goesOn = even && like(all);

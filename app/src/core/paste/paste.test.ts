@@ -246,6 +246,19 @@ describe('one wording at a time', () => {
   });
 });
 
+describe('two instructions in one line', () => {
+  it('"Row 2: … Repeat row 2 until …" is a row and how often', () => {
+    for (const t of ['Ch 21. Row 1: Dc in 4th ch from hook, dc across. Row 2: Ch 3, turn, dc across. Repeat row 2 until 150 cm. Fasten off.', 'ch 26\n1. sc in 2nd ch from hook and every ch\n2. ch 1, turn, sc in every st\nrepeat row 2 until square']) {
+      const r = readPattern(t);
+      expect(r.read, t).toBe(r.total);
+      expect(r.questions.some((q) => q.kind === 'rows'), t).toBe(true);
+    }
+  });
+  it('"turn to other side" of the chain turns the work round, not over', () => {
+    expect(rounds('Ch 11\nRnd 1: 2 sc in 2nd ch from hook, sc 8, 4 sc in last ch, turn to other side, sc 8, 2 sc in last ch').at(-1)).not.toMatch(/turn/);
+  });
+});
+
 describe('starts and rings', () => {
   it('"make 8ch, ss into first ch to form a ring", a hook in front of it, a loop that is the ring', () => {
     for (const t of ['Using 2.5mm hook make 8ch, ss into first ch to form a ring.', 'With 3.5 mm hook and cream yarn, make 8 ch and join with a ss to make a ring.', 'Begin with 8ch joined into a ring with ss.', 'Chain 8, slip stitch into the first chain to form a loop.']) {
