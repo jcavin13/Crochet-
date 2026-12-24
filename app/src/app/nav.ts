@@ -3,7 +3,7 @@
 // the right tab as active and the right title, including pages told apart by their query string
 // (#/designer?kind=snowflake is the snowflake designer, inside Design).
 import type { IconName } from '@/ui';
-import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, ORNAMENTS_ARE_NEW, PASTE_IS_NEW, PIXEL_IS_NEW } from './newFeatures';
+import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, ORNAMENTS_ARE_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, SHAWLS_ARE_NEW } from './newFeatures';
 
 export type TabKey = 'home' | 'design' | 'pattern' | 'counter' | 'settings';
 
@@ -79,6 +79,7 @@ export const NAV: NavItem[] = [
   { key: 'blanket', tab: 'design', path: '/blanket', label: 'Blankets', icon: 'blanket', sub: true, blurb: 'In rows with a border, in the round, or from granny squares, in the size you need.', match: is('blanket') },
   // To wear
   { key: 'hats', tab: 'design', path: '/hats', label: 'Hats', icon: 'hat', sub: true, isNew: HATS_IS_NEW, blurb: 'Beanies, caps, bucket and sun hats for any head, from the crown down.', match: is('hats') },
+  { key: 'shawls', tab: 'design', path: '/shawls', label: 'Lace shawls', icon: 'shawl', sub: true, isNew: SHAWLS_ARE_NEW, blurb: 'Triangles, half circles and crescents to wrap in, with a plan for pinning them out.', match: is('shawls') },
   // Toys
   { key: 'animals', tab: 'design', path: '/animals', label: 'Stuffed animals', short: 'Animals', icon: 'paw', sub: true, isNew: ANIMALS_IS_NEW, blurb: 'Bear, bunny, cat and thirteen more. Change ears, tail, size and colours.', match: is('animals') },
   { key: 'amigurumi', tab: 'design', path: '/amigurumi', label: 'Amigurumi', icon: 'ami', sub: true, blurb: 'Balls, eggs, cones and bodies: draw the outline, get the count of every round.', match: is('amigurumi') },
@@ -101,7 +102,7 @@ export const NAV: NavItem[] = [
 export const DESIGN_GROUPS: readonly { title: string; keys: readonly string[] }[] = [
   { title: 'Lace', keys: ['lace', 'balls', 'edging'] },
   { title: 'Blankets and squares', keys: ['motifs', 'blanket'] },
-  { title: 'To wear', keys: ['hats'] },
+  { title: 'To wear', keys: ['hats', 'shawls'] },
   { title: 'Toys', keys: ['animals', 'amigurumi'] },
   { title: 'Pictures', keys: ['pixel'] },
 ];

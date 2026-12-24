@@ -9,12 +9,16 @@ import { countsAsStitch, effectiveType, resolveAnchorParticles } from '../sim/ne
 import { shawlLayout, type Shawl } from '../sim/shawl';
 import type { Bounds, ChartLayout } from './types';
 
-/** The flat drawing of a shawl, or null when the pattern is none. */
-export function planShawlChart(g: Graph, params: ParamSet): Shawl | null {
-  if (g.pieces?.length || g.rounds.length < 2 || g.rounds.some((r) => r.kind !== 'row')) return null;
+/** What the drawing of a shawl is made from: for every node its width, its height, whether it counts. */
+export const measuresOf = (g: Graph, params: ParamSet) => {
   const of = (key: 'width' | 'height') => g.nodes.map((n) => stitchParam(params, effectiveType(n) as Parameters<typeof stitchParam>[1])[key]);
+  return { w: of('width'), h: of('height'), counting: g.nodes.map(countsAsStitch) };
+};
+/** The flat drawing of a shawl, or null when the pattern is none: the same, bit for bit, as the network's (sim/network.ts), without its springs. */
+export function planShawlChart(g: Graph, params: ParamSet, m?: ReturnType<typeof measuresOf>): Shawl | null {
+  if (g.pieces?.length || g.rounds.length < 2 || g.rounds.some((r) => r.kind !== 'row')) return null;
   const rings = new Map(g.spaces.filter((s) => s.kind === 'ring' && !s.chains.length).map((s, k) => [s.id, g.nodes.length + k]));
-  return shawlLayout({ g, w: of('width'), h: of('height'), counting: g.nodes.map(countsAsStitch), anchors: resolveAnchorParticles(g, rings) });
+  return shawlLayout({ g, ...(m ?? measuresOf(g, params)), anchors: resolveAnchorParticles(g, rings) });
 }
 
 export function applyShawl(out: ChartLayout, g: Graph, s: Shawl, unit: number): void {

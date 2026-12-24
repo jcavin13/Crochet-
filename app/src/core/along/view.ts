@@ -58,7 +58,8 @@ function roundSeat(layout: ChartLayout, r: number): RoundSeat {
   const c = R.center ?? { x: 0, y: 0 };
   const P = layout.project?.pieces.find((p) => r >= p.firstRound && r <= p.lastRound);
   const local = P?.local ?? layout, mid = P ? P.center : c;
-  const radial = local.mode === 'radial';
+  // (the rows of a shawl bend round the place it begins at, and stand away from there: core/chart/shawl.ts)
+  const radial = local.mode === 'radial' || !!R.lobed;
   const inward = !!R.center && R.r < R.r0;
   const fall = (n: ChartNode): [number, number] => {
     if (!radial) return P ? [Math.sin(P.place.rot), -Math.cos(P.place.rot)] : [0, -1];

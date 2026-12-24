@@ -15,6 +15,7 @@ export interface Goal {
 
 const animal = (id: string, label: string, words = ''): Goal => ({ label, to: `/animals?animal=${id}`, icon: 'paw', say: 'Stuffed animals', words: `${words} toy stuffed animal plush softie amigurumi` });
 const hat = (id: string, label: string, words = ''): Goal => ({ label, to: `/hats?style=${id}`, icon: 'hat', say: 'Hats', words: `${words} hat cap wear head` });
+const shawl = (id: string, label: string, words = ''): Goal => ({ label, to: `/shawls?design=${id}`, icon: 'shawl', say: 'Lace shawls', words: `${words} shawl shawls wrap shoulders lace stole prayer shawlette wear` });
 const ornament = (shape: string, label: string, words = ''): Goal => ({ label, to: `/ornaments/${shape}`, icon: 'ball', say: 'Lace ornaments, stiffened', words: `${words} ornament decoration lace stiffened starched` });
 
 export const GOALS: readonly Goal[] = [
@@ -40,6 +41,10 @@ export const GOALS: readonly Goal[] = [
   hat('bucket', 'Bucket hat', 'summer brim'),
   hat('sun', 'Sun hat', 'summer brim wide garden'),
   hat('winter', 'Textured winter hat', 'bobble bobbles cable warm'),
+  { label: 'Lace shawl', to: '/shawls', icon: 'shawl', say: 'Lace shawls: triangle, half circle, crescent', words: 'shawls wrap wraps shawlette stole scarf scarves prayer shoulders lace wedding evening triangle crescent semicircle half circle wear neck' },
+  shawl('bramble', 'Triangle shawl', 'triangular three cornered kerchief diamonds'),
+  shawl('tree-rings', 'Half circle shawl', 'semicircle semi circular round'),
+  shawl('dune-grass', 'Crescent shawl', 'moon curved neck scarf'),
   animal('bear', 'Teddy bear', 'bears'), animal('bunny', 'Bunny', 'rabbit hare easter'), animal('cat', 'Cat', 'kitten kitty'), animal('dog', 'Dog', 'puppy'),
   animal('fox', 'Fox'), animal('pig', 'Pig', 'piglet'), animal('mouse', 'Mouse', 'mice rat'), animal('elephant', 'Elephant'),
   animal('sheep', 'Sheep', 'lamb'), animal('frog', 'Frog'), animal('dragon', 'Dragon', 'dinosaur dino'), animal('turtle', 'Turtle', 'tortoise'),
