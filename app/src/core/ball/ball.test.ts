@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { compilePattern, parse, print } from '../notation';
 import { stitchCounting, type Graph, type Pattern } from '../graph';
-import { paramsFor, stitchParam } from '../params';
+import { paramsFor, simConfig, stitchParam } from '../params';
+import { buildNetwork } from '../sim/network';
+import { setupBall } from '../sim/onBall';
+import { categoryKey, diameterFor } from '../yarn';
 import { ballFaults, BALL_STYLES, ballStyle, BallError, FORMS, IDEAS, planBall, RIBBON_TURNS, sketchBall, tautOver, WAYS, type BallDesign, type BallPlan } from './index';
 import { dip, lay } from './model';
 import { bandEvery, short } from './spiral';
@@ -17,6 +20,13 @@ const compiled = (p: BallPlan, name = ''): Pattern => {
   const c = compilePattern(p.text);
   expect(c.diagnostics.filter((d) => d.severity !== 'info').map((d) => `${d.piece ?? ''} ${d.message}`), name).toEqual([]);
   return c.pattern!;
+};
+/** The written pattern put on a balloon here, without a look at what the plan says of it: its size, and the rounds that lie badly. */
+const worn = (p: BallPlan) => {
+  const pat = compiled(p), set = paramsFor(pat), job = setupBall(buildNetwork(pat.graph, set, simConfig), simConfig, { thread: diameterFor(categoryKey(set.yarn_weight)) });
+  job.run();
+  const r = job.report()!, own = (xs: number[]) => [...new Set(xs.map((k) => (k % p.rounds.length) + 1))].sort((a, b) => a - b);
+  return { cm: r.diameter / 10, narrow: own(r.narrow), full: own(r.full) };
 };
 const nodes = (g: Graph, r: number) => g.nodes.slice(g.rounds[r].first, g.rounds[r].last + 1);
 /** Width of a round laid straight, from the compiled stitches: every stitch and every chain of a loop. */
@@ -40,6 +50,9 @@ describe('every design', () => {
     // on the balloon that it fits: the size asked for, no round too narrow or too full, none slack or pulled hard
     expect(Math.abs(p.finishedCm / s.design.diameterCm - 1), `${p.finishedCm} cm`).toBeLessThan(0.03);
     expect(p.balloon).toMatchObject({ narrow: [], full: [] });
+    const w = worn(p);
+    expect(p.finishedCm, 'the size on the balloon').toBeCloseTo(w.cm, 2);
+    expect([w.narrow, w.full]).toEqual([[], []]);
     expect(p.balloon!.fromCm).toBeLessThan(p.finishedCm); expect(p.balloon!.toCm).toBeGreaterThan(p.finishedCm);
     p.balloon!.stretch.forEach((x, k) => { if (k > 2 && k < per - 3) { expect(x, `${s.id} round ${k + 1}`).toBeGreaterThan(-0.03); expect(x, `${s.id} round ${k + 1}`).toBeLessThan(0.08); } });
     expect(p.stitches).toBe(g.nodes.length);
@@ -165,10 +178,24 @@ describe('any size, idea and way', () => {
     expect(off).toBeGreaterThan(1); // not every size can be met, so the size said is not just the size asked
   });
 
+  it('tried on: a round that does not lie well is named in the warnings, whatever the choices', () => {
+    // twelve points on a small ball: more stitches than there is room for in one round, too few in another
+    const p = planBall({ ...base, order: 12, diameterCm: 6.5 }, 2), w = worn(p);
+    expect(w.narrow.length + w.full.length).toBeGreaterThan(0);
+    expect([p.balloon!.narrow, p.balloon!.full].map((xs) => [...xs].sort((a, b) => a - b))).toEqual([w.narrow, w.full]);
+    for (const [xs, words] of [[w.narrow, /pulled tight/], [w.full, /a little full/]] as const) {
+      const line = p.warnings.find((x) => words.test(x));
+      expect(!!line, String(words)).toBe(xs.length > 0);
+      for (const n of xs) expect(line).toMatch(new RegExp(`\\b${n}\\b`));
+    }
+    expect(ballFaults(p).length).toBeGreaterThan(0);
+  });
+
   it('tried on: other sizes come out at the size asked, and say so when a round does not lie well', () => {
-    for (const [idea, construction, order, diameterCm] of [['star', 'one-piece', 6, 7], ['fans', 'one-piece', 8, 9], ['scales', 'halves', 10, 7], ['leaves', 'halves', 8, 9.5], ['net', 'spiral', 16, 6.5]] as const) {
+    for (const [idea, construction, order, diameterCm] of [['star', 'one-piece', 6, 7], ['fans', 'one-piece', 8, 9], ['scales', 'halves', 10, 7], ['leaves', 'halves', 8, 9.5], ['wheel', 'halves', 12, 9.5], ['net', 'spiral', 16, 6.5]] as const) {
       const p = planBall({ ...base, idea, construction, order, diameterCm }), name = `${idea} ${construction}`;
       expect(Math.abs(p.offPct), `${name} ${p.finishedCm}`).toBeLessThan(4);
+      expect(p.finishedCm, name).toBeCloseTo(worn(p).cm, 2);
       expect(p.warnings.some((w) => /pulled tight/.test(w)), name).toBe(p.balloon!.narrow.length > 0);
       expect(p.warnings.some((w) => /a little full/.test(w)), name).toBe(p.balloon!.full.length > 0);
       expect(p.text, name).toContain(`about ${Math.round(p.finishedCm * 10) / 10} cm across`);

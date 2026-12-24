@@ -1,5 +1,6 @@
 /** The ideas a ball can carry through, each worked from the pole out. Every form is an original combination. */
 import type { Item, Op } from '../generate/types';
+import { paramSetById } from '../params';
 import { Build, both, loopCost, range, uneven } from './build';
 import { misfit, nearest } from './model';
 import { BallError, type BallDesign } from './types';
@@ -296,8 +297,18 @@ type Tall = 'dc' | 'tr' | 'dtr';
 /** Rings of long spokes between hoops of sc. */
 function wheel(d: BallDesign): Draft[] {
   const out: Draft[] = [], legs = 1 + (d.form ?? 0), pairs = legs > 1, some: readonly Tall[] = ['dc', 'tr', 'dtr'];
-  const seqs = some.flatMap((a) => some.flatMap((b) => some.flatMap((c) => [[a, b, c], ...some.map((e) => [a, b, c, e]), ...(d.diameterCm > 8 ? [[a, b, c, 'tr', 'dtr'], [a, b, c, 'dtr', 'dtr'], [a, b, c, 'dtr', 'tr']] : [])] as Tall[][])));
-  for (const seq of seqs) for (const nets of [0, 1]) for (const gap of [5, 6, 8]) {
+  // The rows come in steps of a tall stitch and a hoop. Of all rows that could be, those that reach just to the equator (the ring in
+  // the middle takes about 6 mm, the last loops 5): too short or too long would only be thrown away.
+  const params = paramSetById(d.threadId)!, tall = (h: Tall) => params.stitches[h].height + params.stitches.sc.height, end = (2.5 * Math.PI * d.diameterCm) / 1.04;
+  let rows: Tall[][] = [[]]; const seqs: { seq: Tall[]; off: number }[] = [];
+  for (let n = 1; n <= 7; n++) {
+    rows = rows.flatMap((r) => some.map((h) => [...r, h]));
+    // no more than two heights of dc and tr in one wheel once there are many rows, or there is no end of them
+    if (n > 4) rows = rows.filter((r) => new Set(r.slice(1, -1)).size < 2);
+    for (const seq of rows) { const off = (11 + seq.reduce((x, h) => x + tall(h), 0)) / end - 1; if (n > 1 && Math.abs(off) < 0.09) seqs.push({ seq, off: Math.abs(off) }); }
+  }
+  const near = seqs.sort((a, b) => a.off + 0.02 * a.seq.length - b.off - 0.02 * b.seq.length).slice(0, 60).map((x) => x.seq);
+  for (const seq of near) for (const nets of [0, 1]) for (const gap of [5, 6, 8]) {
     out.push({ cost: 0.05 * nets + 0.05 * seq.filter((x) => x === 'dc').length + 0.12 * (gap - 5), make: (b) => {
       b.best([1, 2].flatMap((n) => (['dc', 'tr'] as const).map((t) => [n, t] as const)), ([n, t]) => [inRing(st(t, n))], 1.03);
       // one stitch carries the first spokes that slant, two or three from one place: the mirror goes through it
@@ -305,7 +316,7 @@ function wheel(d: BallDesign): Draft[] {
       seq.forEach((h, k) => {
         // spokes on the stitches, alone or in twos and threes, far enough apart to be seen
         const row = spots(b), n = row.length, reach = b.g.params.stitches[h].height, tried: [number, number][] = [];
-        for (const q of range(1, n)) for (const c of range(1, 5)) { const w = b.arc(b.s + reach) / q; if (pairs ? w > (0.5 + 0.4 * legs) * gap && w < (1.2 + 0.6 * legs) * gap : w > 0.55 * gap && w < 1.4 * gap) tried.push([q, c]); }
+        for (const q of range(1, n)) for (const c of range(1, 5)) { const w = b.arc(b.s + reach) / q; if ((!k && q === 1) || (pairs ? w > (0.5 + 0.4 * legs) * gap && w < (1.2 + 0.6 * legs) * gap : w > 0.55 * gap && w < 1.4 * gap)) tried.push([q, c]); }
         b.best(tried, ([q, c]) => {
           // evenly round the repeat, and the same on both sides of its mirror
           const ops: Op[] = [], twin = (i: number) => nearest(b.tier, mirror - row[i].x), own = new Set<number>(); let at = 0;
