@@ -11,8 +11,9 @@ The lace ball page and the new ball designs come first (approved: merge when gre
 | 3 | **Paste in almost any pattern**: read patterns as people write them, ask about what is unclear, then count, chart, 3D | before and after on a set of loosely written patterns, the page | |
 | 4 | **Crochet along**: the counter shows the stitch being worked, in the chart and in 3D, and what comes next | pictures or a short recording, the page | |
 | 5 | **Lace shawls**: triangles, half circles, crescents, with blocking | pictures, two full patterns, a working page | |
+| 6 | **Design audit of the whole app** (owner, 2026-12-24: "After everything do a general app design audit. Make sure the organization and placement makes sense"): where things are, what they are called, how they are grouped, whether a newcomer finds them; computer and phone | findings with pictures, clear fixes made, larger moves proposed with before and after | after 1 to 5 |
 
-Rules for all five:
+Rules for all of them:
 - Nothing of these five goes to main before the owner has seen it: premade patterns are locked once they are live (decision 65). Backup on `claude/pixel-expansion` or the development branch.
 - Questions of taste: decide, and write them down in `docs/overnight/NOTES.md` with a picture or an example and what the other choice would be.
 - Labelled "New". Sizes are estimates until swatches are measured.
