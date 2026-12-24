@@ -155,3 +155,19 @@ right  193-table-of-rounds            8/8 rounds, 0 questions
 wrong  194-net-panel                  3/3 rounds, 0 questions
 said   195-acorn-prose                0/2 rounds, 0 questions (nothing compiles)
 {"right":12,"wrong":3,"said":4,"asked":1} rounds read 81/88
+
+## batch 9 (12 patterns, none with a number; 202 is right: the meaning written for it began its last round one stitch too early)
+said   196-bunny-tail                 1/4 rounds, 0 questions
+right  197-dish-mat-alternate         5/5 rounds, 0 questions
+said   198-headband-moss-uk           3/3 rounds, 0 questions
+right  199-cactus                     11/11 rounds, 0 questions
+right  200-tiny-heart-star            2/2 rounds, 0 questions
+right  201-kids-mitten                6/6 rounds, 0 questions
+wrong  202-corner-square-dc           4/4 rounds, 0 questions
+said   203-bookworm                   0/1 rounds, 0 questions (nothing compiles)
+right  204-pin-cushion-blo            8/8 rounds, 0 questions
+wrong  205-lace-edging-rows           4/4 rounds, 1 question
+wrong  206-cone-hat-elf               8/8 rounds, 0 questions
+right  207-triangle-increase-one-side 5/5 rounds, 2 questions
+those without a number to check against: {"said":3,"right":6,"wrong":3}
+{"said":3,"right":6,"wrong":3} rounds read 57/61

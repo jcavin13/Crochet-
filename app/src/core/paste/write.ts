@@ -453,10 +453,14 @@ export class Writer {
   }
 
   /** "miss 1 loop, 1 dc into the next loop" where the round below has no chain loops: its stitches are meant. */
+  private noLoops = false;
   private stitchLoops(it: Item): Item {
     const plain = (u: Unit): Unit => (u.u === 'sp' && u.loop && u.len === undefined ? { u: 'st' } : u);
     if (this.list.some((x) => x.k === 'sp') || this.c.below.ring) return it;
-    if (it.i === 'skip' && it.unit.u === 'sp' && it.unit.loop) return { ...it, unit: plain(it.unit) };
+    // (it speaks of loops and there are none: another reading of the round below may have them)
+    const none = () => { if (!this.noLoops) { this.noLoops = true; this.doubt += 1; } };
+    if (it.i === 'skip' && it.unit.u === 'sp' && it.unit.loop) { none(); return { ...it, unit: plain(it.unit) }; }
+    if ('where' in it && it.where && 'unit' in it.where && it.where.unit.u === 'sp' && it.where.unit.loop) none();
     if ('where' in it && it.where && 'unit' in it.where && it.where.unit.u === 'sp' && it.where.unit.loop) return { ...it, where: { ...it.where, unit: plain(it.where.unit) } } as Item;
     return it;
   }
@@ -1171,8 +1175,9 @@ export class Writer {
     const p = told ? (told.no ? 'no' : 'counts') : this.c.pick({
       key: `skipped:${word}`, kind: 'chain', at: this.here, sure: false, prefer: 0, why: `skipped chains as high as a ${word} usually stand for the first one`,
       ask: `Do the ${ord - 1} chains skipped at the start count as a ${word}?`,
-      options: [{ id: 'counts', label: `Yes, they stand for the first ${word}` }, { id: 'no', label: 'No, they are only the way up' }],
+      options: [{ id: 'counts', label: `Yes, they stand for the first ${word}` }, { id: 'no', label: 'No, they are only the way up' }, ...(ord - 1 > t + 1 ? [{ id: 'loop', label: 'They make a loop to work into' }] : [])],
     });
+    if (p === 'loop') { this.merge = true; return ` (skipped ch form a ch-${ord - 1} sp)`; }
     if (p !== 'counts') return '';
     this.merge = true;
     this.s.made++;
@@ -1660,13 +1665,15 @@ export class Writer {
     const lastOf = (v: Item[]) => v.filter((x) => x.i !== 'note' && x.i !== 'ch').at(-1);
     const told = !!it.ending?.length && like(lastOf(body)) === like(lastOf(it.ending)) && it.ending.filter((x) => x.i !== 'note').length <= 1;
     const ends: Item[][] = it.ending?.length ? [it.ending, [...this.butLast(body), ...it.ending], ...(told ? [[]] : [])] : [[]];
+    // "to last 2 sts, 1 dc in ch sp, 1 dc in last dc": the space is counted along
+    const both = want !== undefined && this.need(rest, 'sp') > 0 && this.need(rest, 'sp') + this.need(rest, 'st') === want;
     let best: { k: number; left: number; ending: Item[] } | undefined;
     for (let k = tries.length - 1; k >= 0 && tries.length - k <= 14; k--) {
       const T = tries[k];
       for (const ending of ends) {
         const left = this.leftAfter(T, [...ending, ...rest]);
         if (left === undefined) continue;
-        if (want !== undefined) { const have = T.list.slice(T.state.at).filter((x) => x.k !== 'sp').length; if (have !== want && T.list.some((x) => x.k !== 'sp')) { if (have < want) continue; if (have > want) continue; } }
+        if (want !== undefined) { const have = T.list.slice(T.state.at).filter((x) => x.k !== 'sp' || both).length; if (have !== want && T.list.some((x) => x.k !== 'sp')) { if (have < want) continue; if (have > want) continue; } }
         if (!best || left < best.left) best = { k, left, ending };
         if (left === 0 && k > 0) break;
       }

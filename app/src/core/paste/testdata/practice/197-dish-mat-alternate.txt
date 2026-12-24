@@ -1,0 +1,17 @@
+kind: coasters
+---- pasted
+Two-stitch mat, cotton, 4 mm hook
+
+Magic ring.
+Rnd 1: Ch 1, 6 sc in ring, sl st to first sc.
+Rnd 2: Ch 1, 2 sc in each sc, sl st to first sc.
+Rnd 3: Ch 1, sc in first sc, 2 sc in next sc, *sc in next sc, 2 sc in next sc; rep from * around, sl st to first sc.
+Rnd 4: Ch 1, sc in first 2 sc, 2 sc in next sc, *sc in next 2 sc, 2 sc in next sc; rep from * around, sl st to first sc.
+Rnd 5: Ch 1, sc in first sc, ch 1, skip next sc, *sc in next sc, ch 1, skip next sc; rep from * around, sl st to first sc. Fasten off.
+---- means
+notation: 2
+Rnd 1: mr, ch 1, 6 sc in ring, join. (6)
+Rnd 2: ch 1, 2 sc in each st around, join. (12)
+Rnd 3: ch 1, sc in same st, 2 sc in next st, *sc in next st, 2 sc in next st* x5, join. (18)
+Rnd 4: ch 1, sc in same st, sc in next st, 2 sc in next st, *sc in next 2 sts, 2 sc in next st* x5, join. (24)
+Rnd 5: ch 1, sc in same st, ch 1, sk next st, *sc in next st, ch 1, sk next st* x11, join. (12) Fasten off.

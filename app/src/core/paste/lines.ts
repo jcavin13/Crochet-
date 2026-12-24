@@ -56,7 +56,7 @@ const NUMW: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 
 const val = (s: string): number => NUMW[s.toLowerCase()] ?? ORDINALS[s.toLowerCase()] ?? parseInt(s, 10);
 const UNITS = String.raw`(?:sc|dc|hdc|tr|htr|dtr|sts?|stitch(?:es)?|ch|chs|chains?|inc|dec|times|x|more|mm|cm|sl|ss|slst|slip|single|double|half|treble|triple|picots?|cl|clusters?|puffs?|shells?|bobbles?|popcorns?|pc|rows?|rounds?|rnds?)\b`;
 /** "-7", " to 7", ", 6 & 8"; with spaces round the dash a stitch behind the number means it is no range: "R3 - 1 sl st" */
-const LABEL_A = new RegExp(String.raw`^\W{0,3}(${KIND})\.?\s*#?\s*(${NUM})\b((?:(?:(?:-|–)(?:${KIND})?\.?(?:${NUM})\b|\s*(?:-|–|to|through|thru|till|&|and|,|\+)\s*(?:${KIND})?\.?\s*(?:${NUM})\b(?!\s*${UNITS})))*)`, 'i');
+const LABEL_A = new RegExp(String.raw`^\W{0,3}(${KIND})\.?\s*#?\s*(${NUM})\b((?:(?:(?:-|–)(?:${KIND})?\.?(?:${NUM})\b|\s*(?:-|–|to|through|thru|till|&|and|,|\+)\s*(?:(?:${KIND})\.?\s*(?:${NUM})\b|(?:${NUM})\b(?!\s*${UNITS}))))*)`, 'i');
 const LABEL_B = new RegExp(String.raw`^\W{0,3}(?:the\s+)?((?:\d+(?:st|nd|rd|th|d))|${Object.keys(ORDINALS).join('|')})((?:\s*(?:-|–|to|and|&|,)\s*(?:(?:\d+(?:st|nd|rd|th|d))|${Object.keys(ORDINALS).join('|')}))*)\s+(${KIND})\b`, 'i');
 const LABEL_C = /^\W{0,2}(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?\s*(?:[.):|]|\s[-–]\s)(?!\d)\s*(?=\S)/;
 const EVERY = /^\W{0,3}(?:(?:rows?|rnds?|rounds?)\s*(\d+)\s*\(?\s*(?:and|&|,)\s*)?(?:all|every)\s+(?:other\s+)?(even|odd|ws|wrong side|rs|right side)(?:[- ]numbered)?\s*(?:rows?|rnds?|rounds?)\b(?:\s*(?:to|through|until|up to)\s*(?:rows?|rnds?|rounds?)?\s*(\d+))?\s*\)?/i;
@@ -193,6 +193,14 @@ function splitLine(l: CleanLine, numbered: number | undefined, fresh = false): {
     const f = labelAt(l, a, undefined, true);
     if (f) out.push({ from: a, found: f });
   }
+  // "stuff a little, r8 dec all": without a colon only the number that comes next, with work behind it
+  const last = out[out.length - 1];
+  const want = last.found ? last.found.label.to + 1 : numbered;
+  if (want !== undefined) {
+    const from = last.found ? last.found.end : last.from;
+    const m2 = new RegExp(String.raw`[.;,]\s+(?=(?:${KIND})\.?\s*${want}\s+(?:\d|[*([]|(?:sc|hdc|dc|tr|inc|dec|sl|ss|ch|single|double|half|treble|chain)\b))`, 'i').exec(l.text.slice(from));
+    if (m2) { const a = from + m2.index + m2[0].length, f = labelAt(l, a, want); if (f && f.label.from === want) out.push({ from: a, found: f }); }
+  }
   return out;
 }
 
@@ -268,7 +276,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
     // --- what stands before the first label of the line ---
     if (!cuts[0].found) {
       const end = cuts[1]?.from ?? text.length;
-      loose({ ...l, text: text.slice(0, end), map: [...l.map.slice(0, end), l.map[end]] }, bare, i, cuts.length > 1);
+      loose({ ...l, text: text.slice(0, end), map: [...l.map.slice(0, end), l.map[end]] }, cuts.length > 1 ? text.slice(0, end).replace(/^[\s*_#=~–"-]+|[\s*_#=~–",;-]+$/g, '').trim() : bare, i, cuts.length > 1);
     }
     for (let k = 0; k < cuts.length; k++) {
       const f = cuts[k].found;

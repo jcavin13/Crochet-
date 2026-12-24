@@ -357,6 +357,8 @@ export class Phrases {
         const last = before[before.length - 1];
         if (last && last.i === 'rep') { last.ending = [...(last.ending ?? []), ...inner]; return []; }
         const one = inner[0];
+        // "dc around, end with a sl st": that is the join
+        if (inner.length === 1 && ((one.i === 'st' && one.st === 'slst' && !one.where && (one.n ?? 1) === 1) || one.i === 'join')) return [{ i: 'join', sure: true, at: this.span(from) }];
         // "dc in each st across, ending with 2 dc in last st": the last one gets that instead
         if (inner.length === 1 && last && last.i === 'st' && last.where?.p === 'each' && !last.where.ext.last && 'where' in one && one.where?.p === 'last' && (one.i === 'group' || one.i === 'tog' || one.i === 'inc' || (one.i === 'st' && (one.st !== last.st || (one.n ?? 1) !== (last.n ?? 1))))) {
           last.where = { ...last.where, ext: { last: { n: one.where.n, unit: { u: 'st' } } } };
@@ -610,6 +612,8 @@ export class Phrases {
     for (let guard = 0; guard < 6; guard++) {
       const s = this.i;
       if (isW(this.c, 'in') && isW(this.peek(), 'each') && got) break;
+      // "inc all", "1 sc 1 inc all"
+      if (isW(this.c, 'all') && !got && (!this.peek() || (this.peek()!.k === 'p' && ['.', ',', ';'].includes(this.peek()!.v)))) { this.i++; got = true; break; }
       if (this.eat('all')) { if (isW(this.c, 'the') && isW(this.peek(), 'way')) this.i += 2; if (isW(this.c, 'around', 'across', 'rnd', 'along', 'round')) { this.i++; got = true; continue; } this.i = s; break; }
       if (isW(this.c, 'the') && isW(this.peek(), 'way')) { this.i += 2; continue; }
       if (this.i > 0 && isW(this.c, 'after', 'thereafter', 'afterwards') && (!this.peek() || this.peek()!.k === 'p' || (isW(this.peek(), 'that', 'this', 'it') && (!this.peek(2) || this.peek(2)!.k === 'p')))) { this.i += isW(this.peek(), 'that', 'this', 'it') ? 2 : 1; got = true; continue; } // "in every ch after that"
@@ -626,7 +630,7 @@ export class Phrases {
         if (this.eat('end')) { if (this.eat('of')) { this.eatThe(); this.eat('rnd', 'row', 'ch'); } got = true; continue; }
         if (isW(this.c, 'you') && isW(this.peek(), 'reach')) { this.i += 2; this.eatThe(); }
         if (this.eat('last', 'final')) { const n = this.c?.k === 'num' ? this.t[this.i++].n! : 1; const u = this.unit() ?? { u: 'any' }; last = { n, unit: u }; got = true; continue; }
-        if (this.c?.k === 'num') { const n = this.c.n!; this.i++; const u = this.unit(); if (u && isW(this.c, 'rem', 'left', 'before')) { this.i++; last = { n, unit: u }; got = true; continue; } this.i = s; break; }
+        if (this.c?.k === 'num') { const n = this.c.n!; this.i++; let u = this.unit(); const are = this.eat('are', 'is', 'st'); if (!u && (are || isW(this.c, 'rem', 'left'))) u = { u: 'any' }; if (u && isW(this.c, 'rem', 'left', 'before')) { this.i++; last = { n, unit: u }; got = true; continue; } this.i = s; break; }
         this.eat('next');
         if (isW(this.c, 'corner', 'ch', 'sp')) { const u = this.unit(); if (u && (u.u === 'corner' || u.u === 'sp')) { delete u.tookNumber; upto = u; got = true; continue; } }
         this.i = s; break;
@@ -1114,6 +1118,8 @@ export class Phrases {
       }
       return { p: 'same' };
     }
+    // "sc in the remaining chains"
+    if (isW(c, 'rem') && isW(this.peek(), 'st', 'ch', 'sp', 'lp') && !(this.peek(2) && isW(this.peek(2), 'sp', 'lp'))) { this.i++; const u = this.unit(); if (u) return done({ p: 'each', unit: u, ext: this.extent() ?? {} }); }
     if (isW(c, 'it')) { this.i++; return { p: 'same' }; }
     if (isW(c, 'any', 'anywhere')) { this.i++; const u = this.unit() ?? { u: 'any' }; return done({ p: 'next', n: 1, unit: u }); }
     if (isW(c, 'top', 'tops')) {
