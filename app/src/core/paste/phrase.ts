@@ -941,7 +941,8 @@ export class Phrases {
     // "6 sc mr"
     if (isW(this.c, 'mr') && (!this.peek() || this.peek()!.k === 'p')) { this.i++; return [this.make(c, n, { p: 'ring', make: true }, loop, this.span(from))]; }
     if (looped && !isW(this.c, 'in', 'on', 'around') && isW(this.c, 'next', 'each', 'same', 'st', 'all', 'last')) where = this.whereAfter();
-    else where = this.where();
+    // "sc to last st, inc": up to it, not into it
+    else if (!(isW(this.c, 'to') && c.v !== 'slst' && (isW(this.peek(), 'last') || (isW(this.peek(), 'the') && isW(this.peek(2), 'last'))) && this.isExtent())) where = this.where();
     if (!where) {
       const ext = this.extent();
       if (ext) { where = { p: 'each', unit: { u: 'any' }, ext }; if (!evenly) this.tail = { bare: this.make(c, n, undefined, loop, this.span(from)), times: { ext } }; }

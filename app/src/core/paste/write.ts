@@ -410,12 +410,13 @@ export class Writer {
     return out;
   }
 
-  private seq(input: Item[], top = false): string[] {
+  /** `after`: what follows these items, when they are part of a longer list */
+  private seq(input: Item[], top = false, after: Item[] = []): string[] {
     const items = this.mergeEach(this.runs(this.picots(input)));
     const out: string[] = [];
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
-      const rest = items.slice(i + 1);
+      const rest = [...items.slice(i + 1), ...after];
       const got = this.one(it, rest, top, i === 0 || !items.slice(0, i).some((x) => x.i !== 'note' && x.i !== 'color' && x.i !== 'loops'));
       for (const g of got) if (g) { out.push(g); this.began = true; }
       if (it.i === 'group' || it.i === 'special' || it.i === 'tog' || it.i === 'inc' || it.i === 'rep') this.s.at0sp = false;
@@ -1488,7 +1489,7 @@ export class Writer {
     this.c.pick = (p) => p.options[p.prefer].id;
     try {
       const made = this.s.made, had = this.left('st');
-      this.seq(items);
+      this.seq(items, false, rest);
       const left = this.over() - this.need(rest, 'st'), delta = this.s.made - made - (had - this.left('st')), used = had - this.left('st');
       // even: whole repeats, not one cut short by the join
       let even = left === 0;
@@ -1530,7 +1531,7 @@ export class Writer {
     const items = it.items.filter((x) => x.i !== 'note'), z = items[items.length - 1];
     // the list fits just once: both readings are the same
     const per = this.look(it.items, []);
-    if (all && one && per && all.used === per.used && one.used === per.used && all.delta === one.delta) return this.seq(it.items);
+    if (all && one && per && all.used === per.used && one.used === per.used && all.delta === one.delta) return this.seq(it.items, false, rest);
 
     const rounds = this.c.row ? 'rows' : 'rounds';
     const before = this.c.delta;
@@ -1563,7 +1564,7 @@ export class Writer {
       because: prefer === 1 ? (even ? `That ${grows(one!.delta)}, like the ${rounds} before.` : 'The whole list does not come out even.') : `It comes out even${all && all.delta !== 0 ? ` and ${grows(all.delta)}${goesOn ? `, like the ${rounds} before` : ''}` : ''}.`,
       options: [{ id: 'all', label: `(${list}), ${how}` }, { id: 'last', label: unsaid ? `${list}, once` : `${items.slice(0, -1).map(say).join(', ')} once, then ${say(z)} ${how}` }],
     });
-    return p === 'all' ? this.repeat(whole as ItemOf<'rep'>, rest, top, first) : this.seq(alt!);
+    return p === 'all' ? this.repeat(whole as ItemOf<'rep'>, rest, top, first) : this.seq(alt!, top, rest);
   }
 
   private repeat(it: ItemOf<'rep'>, rest: Item[], top: boolean, first: boolean): string[] {

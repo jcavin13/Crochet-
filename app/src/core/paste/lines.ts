@@ -74,7 +74,7 @@ const SECTION: [RegExp, Section][] = [
   [/^(?:(?:pattern |general |design(?:er)?(?:'s)? )?notes?|tips?|about|before you (?:start|begin)|important|hints?|please note|nb)\b/i, 'notes'],
   [/^(?:finishing|assembly|assembling|making up|to make up|to assemble|sewing(?: up)?|putting it together|construction|to finish off|blocking|embroidery|face|joining the (?:parts|pieces))\b/i, 'finishing'],
 ];
-const PLAIN_HEAD = /^(?:instructions?|directions?|pattern|the pattern|method|let's (?:start|begin|go)|how to (?:make|do) (?:it|this)|to make)\W*$/i;
+const PLAIN_HEAD = /^(?:instructions?|directions?|pattern|the pattern|method|let's (?:start|begin|go)|how to (?:make|do) (?:it|this)|to make)\W*$|^(?:(?:now|then|next|here)\s+)?(?:we\s+)?(?:(?:start|begin|starts|begins)\s+)?(?:the\s+)?(?:increas|decreas|shap)(?:e|es|ing)\b[^\d,]{0,30}:\s*$/i;
 const ONWARD = /^(?:the )?(?:border|edging|edge|trim|brim|band|finishing (?:round|row|edge)|final round|last round|outer edge)\b/i;
 
 /** Two or more numbers in a label tail: "-7", ", 6 & 8", "through 10". */
@@ -375,7 +375,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
         return;
       }
     }
-    if (PLAIN_HEAD.test(only)) { section = undefined; why.set(l.line, 'a heading'); open = undefined; return; }
+    if (PLAIN_HEAD.test(before ? l.text.trim() : only)) { section = undefined; why.set(l.line, 'a heading'); open = undefined; return; }
 
     // the title: the first line that is no instruction
     const heading = headingOf(l, only, toks);

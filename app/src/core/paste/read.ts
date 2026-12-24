@@ -252,7 +252,7 @@ class Reader {
           for (let k = 0; k < most; k++) {
             const src = block[k % size];
             const { count: _c, ...rest } = src; void _c;
-            add({ ...rest, id: src.id, ...(src.count ?? src.echo ? { echo: src.count ?? src.echo } : {}), from: n + 1 + k, to: n + 1 + k, lines: [...b.lines], before: [], goal: { id, n: like.sts, size, k, line: b.lines[0] } });
+            add({ ...rest, id: src.id, said: this.said(t), ...(src.count ?? src.echo ? { echo: src.count ?? src.echo } : {}), from: n + 1 + k, to: n + 1 + k, lines: [...b.lines], before: [], goal: { id, n: like.sts, size, k, line: b.lines[0] } });
           }
           return;
         }
@@ -538,10 +538,14 @@ class Reader {
   private rowsOf(works: Work[]): Row[] {
     const rows: Row[] = [];
     let last = 0;
+    // (behind "repeat until you have 21 sts" the numbers go on where the count led to)
+    let counted = false;
     for (const w of works) {
       if (w.kind === 'start') continue;
+      if (w.goal) { counted = true; continue; }
       // a number missing in between
-      if (last && w.from > last + 1) this.remarks.push({ line: w.at.line, kind: 'count', text: `${w.from - last === 2 ? `Round ${last + 1} is` : `Rounds ${last + 1} to ${w.from - 1} are`} missing in the text; check that nothing got lost.` });
+      if (last && w.from > last + 1 && counted) counted = false;
+      else if (last && w.from > last + 1) this.remarks.push({ line: w.at.line, kind: 'count', text: `${w.from - last === 2 ? `Round ${last + 1} is` : `Rounds ${last + 1} to ${w.from - 1} are`} missing in the text; check that nothing got lost.` });
       last = w.to;
     }
     for (const w of works) {
@@ -893,17 +897,21 @@ class Reader {
     // (rows that came out alike were written at one go)
     const last = s.out[s.out.length - 1], before = s.out[s.out.length - 1 - goal.size];
     if (!last || !before) return undefined;
-    const never = `Repeated like this it does not come to ${goal.n} stitches`;
-    if (last.made === goal.n) {
+    const past = (last.made > goal.n) !== (before.made > goal.n) && last.made !== goal.n && before.made !== goal.n;
+    if (last.made === goal.n || past) {
       let j = i + 1; while (j < rows.length && rows[j].work.goal?.id === goal.id) j++;
       s.i = j;
+      if (past) {
+        const t = `Repeated like this there are ${before.made} and then ${last.made} stitches, never ${goal.n}; it stops at ${last.made} here.`;
+        s.remarks.push({ line: goal.line, kind: 'count', text: t }); last.notes = [...last.notes, t]; last.check = 'no';
+        return undefined;
+      }
       const all = s.out.filter((r) => r.kind === last.kind).length, what = last.kind === 'Row' ? 'rows' : 'rounds';
-      s.remarks.push({ line: goal.line, kind: 'settled', text: `How many ${what} until there are ${goal.n} stitches? ${goal.k + 1} more, ${all} in all.` });
+      s.remarks.push({ line: goal.line, kind: 'settled', text: `How many ${what} until there ${goal.n === 1 ? 'is 1 stitch' : `are ${goal.n} stitches`}? ${goal.k + 1} more, ${all} in all.` });
       last.check = 'yes';
       return undefined;
     }
-    if (last.made === before.made || (last.made > goal.n) !== (before.made > goal.n)) return never;
-    return Math.abs(last.made - goal.n) < Math.abs(before.made - goal.n) ? undefined : never;
+    return Math.abs(last.made - goal.n) < Math.abs(before.made - goal.n) ? undefined : `Repeated like this it does not come to ${goal.n} stitches`;
   }
 
   private prune(states: State[], i: number): State[] {
@@ -1078,7 +1086,8 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
       const first = !seenWork.has(key);
       seenWork.add(key);
       const worked = has(w.items, (x) => !['note', 'color', 'fo', 'turn', 'stay', 'loops', 'told', 'cut'].includes(x.i));
-      const ok = [...readWorks].some((x) => x === w || (x.lines === w.lines && x.said === w.said)) || (p.stopped === undefined && !worked && (w.kind === 'start' || has(w.items, (x) => ['fo', 'join', 'turn', 'color', 'stay'].includes(x.i))));
+      const halt = p.stopped?.work;
+      const ok = halt !== w && !(w.goal && halt?.goal?.id === w.goal.id) && [...readWorks].some((x) => x === w || (x.lines === w.lines && x.said === w.said)) || (p.stopped === undefined && !worked && (w.kind === 'start' || has(w.items, (x) => ['fo', 'join', 'turn', 'color', 'stay'].includes(x.i))));
       const isRound = w.kind !== 'start' || has(w.items, (x) => (x.i === 'st' && x.st !== 'slst') || x.i === 'inc' || x.i === 'tog' || x.i === 'special');
       if (isRound && first) {
         total++;
