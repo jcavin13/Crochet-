@@ -1,0 +1,13 @@
+kind: coasters
+---- pasted
+Star coaster
+rd 1: magic ring, ch 1, 10 sc, sl st
+rd 2: ch 1, 2 sc in same st, sc in next, *2 sc in next, sc in next* around, sl st
+rd 3: *ch 4, sl st in 2nd ch from hook, sc in next ch, hdc in next ch, skip 2, sl st in next* 5 times
+fasten off
+---- means
+notation: 2
+Rnd 1: mr, ch 1, 10 sc in ring, join. (10)
+Rnd 2: ch 1, 2 sc in same st, sc in next st, *2 sc in next st, sc in next st* x4, join. (15)
+Rnd 3: *ch 4, sl st in 2nd ch from hook, sc in next ch, hdc in next ch, sk next 2 sts, sl st in next st* x5.
+Fasten off.

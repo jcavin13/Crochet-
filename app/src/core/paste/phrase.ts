@@ -769,6 +769,7 @@ export class Phrases {
     this.eat('rnd', 'work'); this.eat('and');
     if (c.v === 'close' && !isW(this.c, 'with') && !(this.c?.k === 'stitch')) {
       if (isW(this.c, 'ring')) { this.i++; return [{ i: 'close', at: this.span(from) }]; }
+      if (this.i >= end || !this.c || isP(this.c, '.')) return [{ i: 'join', sure: true, hole: true, at: this.span(from) }];
       if (this.c && this.c.k !== 'p' && !isW(this.c, 'in', 'to')) { this.i = from; return undefined; }
     }
     this.eat('with', 'by', 'using'); this.eatThe();

@@ -215,7 +215,7 @@ class Reader {
         if (late && /^(?:fasten|finish|cut)/i.test(b.text)) { /* handled as words */ }
         notes.push({ text: b.text, line: b.line, ...(b.more ? { more: b.more } : {}) }); continue;
       }
-      if (b.t === 'free') { this.free(b, works, add, notes, [...carry, ...works], lastNo); continue; }
+      if (b.t === 'free') { this.free(b, works, add, notes, [...carry, ...works], lastNo, p.blocks.slice(p.blocks.indexOf(b)).some((x) => x.t === 'round')); continue; }
       const L = b.label;
       if (L.every) { every = this.work(b.toks, L, b.lines); every.from = L.from; every.to = L.to; continue; }
       const nos = L.list ?? undefined;
@@ -248,7 +248,7 @@ class Reader {
   }
 
   /** Instructions without a number. */
-  private free(b: Extract<Block, { t: 'free' }>, works: Work[], add: (w: Work) => void, notes: { text: string; line: number; more?: number[] }[], sofar: Work[], lastNo: () => number): void {
+  private free(b: Extract<Block, { t: 'free' }>, works: Work[], add: (w: Work) => void, notes: { text: string; line: number; more?: number[] }[], sofar: Work[], lastNo: () => number, /** numbered rounds follow */ ahead = false): void {
     const t = join(b.toks);
     const numbered = sofar.filter((w) => w.kind !== 'start');
     const rounds = numbered.length ? undefined : this.roundsIn(b);
@@ -332,6 +332,12 @@ class Reader {
     const real = w.items.filter((x) => x.i !== 'note');
     const prev = works[works.length - 1] ?? undefined;
     if (!real.length) { notes.push({ text: w.said, line: b.lines[0] }); this.lineWhy.set(b.lines[0], { status: 'note', why: 'kept as a note' }); return; }
+    // "Use sc2tog or an invisible decrease, whatever you like best." before the first round: said to the reader. It must not hold up the rounds
+    if (!prev && ahead && real.some((x) => x.i === 'unknown') && !real.some((x) => ['ch', 'mr', 'close', 'join'].includes(x.i) || ('where' in x && !!x.where))) {
+      notes.push({ text: w.said, line: b.lines[0] });
+      for (const l of b.lines) this.lineWhy.set(l, { status: 'not understood', why: 'No instruction was found in it; it is kept as a comment' });
+      return;
+    }
     // the start of a piece, or what is done at the end of its last round
     if (prev && prev.kind !== 'start') {
       if (real.every((x) => x.i === 'stay')) { notes.push({ text: w.said, line: b.lines[0] }); this.lineWhy.set(b.lines[0], { status: 'note', why: 'kept as a note' }); return; }

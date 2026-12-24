@@ -267,6 +267,8 @@ export class Writer {
   }
 
   write(told: Item[]): Written {
+    // "Rd 11: sc2tog around. Close.": rounds that were never joined are not joined now; the hole is closed
+    if (!this.c.row && !this.c.below.joined && this.c.below.list.length) told = told.map((x) => (x.i === 'join' && x.hole ? { i: 'note', text: 'Close the hole', late: true, at: x.at } : x));
     if (!this.c.below.list.length && (this.c.below.ring || has(told, (x) => x.i === 'mr' || x.i === 'close'))) told = intoRing(told);
     const input = this.trailingLoop(told);
     const items = this.unsaid(this.c.below.border ? this.border(input) : this.closing(input));
@@ -462,7 +464,7 @@ export class Writer {
   private one(it: Item, rest: Item[], top: boolean, first: boolean): string[] {
     it = this.stitchLoops(it);
     switch (it.i) {
-      case 'note': this.notes.push({ text: it.text, at: it.at, ...(this.fasten ? { after: true as const } : {}), ...(it.odd ? { odd: true as const } : {}) }); return [];
+      case 'note': this.notes.push({ text: it.text, at: it.at, ...(this.fasten || it.late ? { after: true as const } : {}), ...(it.odd ? { odd: true as const } : {}) }); return [];
       case 'unknown': this.lost.push({ text: it.text, at: it.at }); return [];
       case 'like': this.lost.push({ text: 'work as another round, with changes', at: it.at }); return [];
       case 'color':

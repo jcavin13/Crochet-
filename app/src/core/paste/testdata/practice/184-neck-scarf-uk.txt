@@ -1,0 +1,14 @@
+kind: UK terms
+---- pasted
+Little neck scarf - UK terms
+4ch, join with ss to form a ring
+Row 1: 4ch, 3tr, 2ch, 3tr, 1ch, 1tr, all in the ring. Turn.
+Row 2: 4ch, 3tr in 1ch-sp, 1ch, (3tr, 2ch, 3tr) in 2ch-sp, 1ch, 3tr in last sp, 1ch, 1tr in 3rd of 4ch. Turn.
+Row 3: 4ch, 3tr in first sp, 1ch, 3tr in next sp, 1ch, (3tr, 2ch, 3tr) in centre sp, 1ch, 3tr in next sp, 1ch, 3tr in last sp, 1ch, 1tr in 3rd of 4ch. Turn.
+---- means
+notation: 2
+terms: UK
+Foundation: ch 4, join to form ring.
+Row 1: ch 4 (counts as tr, ch 1), 3 tr in ring, ch 2, 3 tr in ring, ch 1, tr in ring.
+Row 2: ch 4 (counts as tr, ch 1), 3 tr in next ch-1 sp, ch 1, (3 tr, ch 2, 3 tr) in next ch-2 sp, ch 1, 3 tr in next ch-1 sp, ch 1, tr in top of tch.
+Row 3: ch 4 (counts as tr, ch 1), 3 tr in next ch-1 sp, ch 1, 3 tr in next ch-1 sp, ch 1, (3 tr, ch 2, 3 tr) in next ch-2 sp, ch 1, 3 tr in next ch-1 sp, ch 1, 3 tr in next ch-1 sp, ch 1, tr in top of tch.

@@ -73,7 +73,7 @@ export type Item = Base & (
   }
   | { i: 'skip'; n: number; unit: Unit; first?: boolean }
   /** `sure`: said to be the join of the round ("sl st to join", "join"); else a slip stitch that may be */
-  | { i: 'join'; where?: Where; sure: boolean }
+  | { i: 'join'; where?: Where; sure: boolean; /** just "close.": the round, or the hole at the end of a ball */ hole?: true }
   | { i: 'mr' }
   | { i: 'close' }
   | { i: 'turn' }
@@ -91,7 +91,7 @@ export type Item = Base & (
   /** "omit the last sl st in the last repeat" */
   | { i: 'cut' }
   | { i: 'like'; kind: 'round' | 'row' | undefined; from: number; to: number }
-  | { i: 'note'; text: string; /** words nobody expects in the middle of a round */ odd?: true }
+  | { i: 'note'; text: string; /** done after the round */ late?: true; /** words nobody expects in the middle of a round */ odd?: true }
   | { i: 'unknown'; text: string }
 );
 

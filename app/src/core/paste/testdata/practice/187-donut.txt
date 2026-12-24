@@ -1,0 +1,25 @@
+kind: amigurumi
+---- pasted
+Donut base:
+Ch 12, sl st to join in a ring (don't twist)
+Rnd 1: sc in each ch
+Rnd 2: [sc in next st, inc] to end
+Rnd 3: sc in each st
+Rnd 4: [sc in next 2 sts, inc] to end
+Rnds 5-7: sc in each st
+Rnd 8: [sc in next 2 sts, dec] to end
+Rnd 9: sc in each st
+Rnd 10: [sc in next st, dec] to end
+FO leaving a long tail, stuff and sew to starting chain
+---- means
+notation: 2
+Foundation: ch 12, sl st in first ch.
+Rnd 1: sc in each ch around. (12)
+Rnd 2: *sc, inc* x6. (18)
+Rnd 3: sc in each st around. (18)
+Rnd 4: *2 sc, inc* x6. (24)
+Rnds 5-7: sc in each st around. (24)
+Rnd 8: *2 sc, dec* x6. (18)
+Rnd 9: sc in each st around. (18)
+Rnd 10: *sc, dec* x6. (12)
+Fasten off.
