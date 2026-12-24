@@ -47,7 +47,7 @@ export function withStyle(s: ShawlsState, style: ShawlDesign): ShawlsState {
   return { ...rest, mine, design: { ...from, ...(mine.size ? { size: d.size, ...(d.cm ? { cm: d.cm } : {}) } : {}), ...(mine.yarn ? { yarn: d.yarn } : {}), ...(mine.colors ? { colors: d.colors } : {}) } };
 }
 /** Which of the designs is shown, unchanged but for size, yarn and colours. */
-export const styleShown = (d: ShawlDesign): string | undefined => STYLES.find((s) => s.shape === d.shape && s.idea === d.idea && s.form === d.form && s.border === d.border && d.title === s.title)?.id;
+export const styleShown = (d: ShawlDesign): string | undefined => STYLES.find((s) => s.shape === d.shape && s.idea === d.idea && s.form === d.form && s.border === d.border)?.id;
 
 /** What "Surprise me" keeps. */
 export function keepOf(s: ShawlsState): ShawlKeep {

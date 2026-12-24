@@ -48,7 +48,7 @@ export const dressed = (one: Known, d: ShawlDesign): Known => {
 };
 /** The written pattern under another name and in other colours. */
 export function retold(text: string, d: Pick<ShawlDesign, 'title' | 'colors'>): string {
-  return text.replace(/^title: .*$/m, `title: ${d.title}`).replace(/^colors: .*$/m, `colors: ${d.colors.map((c, k) => `${'ABC'[k]} ${c.name} ${c.hex}`).join('; ')}`);
+  return text.replace(/^title: .*$/m, () => `title: ${d.title}`).replace(/^colors: .*$/m, () => `colors: ${d.colors.map((c, k) => `${'ABC'[k]} ${c.name} ${c.hex}`).join('; ')}`);
 }
 
 const WAIT_MS = 120, PAUSE_MS = 500;

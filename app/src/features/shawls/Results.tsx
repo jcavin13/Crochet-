@@ -7,6 +7,7 @@ import { chartToSvg, layoutChart } from '@/core/chart';
 import { blockingSteps, type ShawlSheet } from '@/core/shawl';
 import { Paper } from '@/features/balls/Results';
 import { ChartView } from '@/features/chart/ChartView';
+import { ChartLegend } from '@/features/chart/Legend';
 import { copyText } from '@/features/designer/DoilyDesigner';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { Badge, Button, SegmentedControl, Tabs } from '@/ui';
@@ -58,7 +59,7 @@ export function Results({ one, text, now, title, onTitle, terms, onTerms, units,
       </>)}
       {panel('yarn', tab === 'yarn' && <YarnPanel pattern={one.pattern} params={one.params} defaultOpen title={null} colorLabels={labels(s)} />)}
       {paper === 'all' && <Paper onDone={() => setPaper(null)}><PrintSheet one={one} text={text} units={units} terms={terms} /></Paper>}
-      {paper === 'plan' && <Paper onDone={() => setPaper(null)}><div className="lb-sheet"><h1>{s.design.title}: pinning plan</h1><Plan sheet={s} className="sh-paper__plan" /><Steps sheet={s} /></div></Paper>}
+      {paper === 'plan' && <Paper onDone={() => setPaper(null)}><div className="lb-sheet"><style>{'@page { margin: 14mm; }'}</style><h1>{s.design.title}: pinning plan</h1><Plan sheet={s} className="sh-paper__plan" /><Steps sheet={s} /></div></Paper>}
     </section>
   );
 }
@@ -98,9 +99,9 @@ export const chartFits = (s: ShawlSheet): boolean => (SHEET * (s.size.depth + s.
 export function PrintSheet({ one, text, units, terms }: { one: Known; text: string; units: Units; terms: Terms }) {
   const s = one.sheet, d = s.design, lines = text.split('\n'), body = lines.slice(lines.findIndex((x) => x.trim() === '') + 1), roles = colorRoles(d);
   // the steps of blocking follow as a list
-  const end = body.findIndex((l) => l === '# Blocking'), fits = chartFits(s), chart = useMemo(() => (fits ? chartToSvg(layoutChart(one.pattern.graph, one.params), { mono: true, terms, title: '' }) : ''), [fits, one.pattern, one.params, terms]);
+  const end = body.findIndex((l) => l === '# Blocking'), fits = chartFits(s), layout = useMemo(() => (fits ? layoutChart(one.pattern.graph, one.params) : null), [fits, one.pattern, one.params]), chart = useMemo(() => (layout ? chartToSvg(layout, { mono: true, terms, title: '', legend: false }) : ''), [layout, terms]);
   return (
-    <div className="lb-sheet sh-paper">
+    <div className="lb-sheet sh-paper"><style>{'@page { margin: 14mm; }'}</style>
       <div className="sh-paper__top"><ShawlPicture sketch={one.sketch} colors={d.colors} className="sh-paper__pic" />
         <div><h1>{d.title}</h1>
           <p><strong>{SHAPE_WORDS[d.shape].label}, {across(s.size.span, s.size.depth, units)}</strong> pinned out. {rowWords(s)}.</p>
@@ -112,7 +113,7 @@ export function PrintSheet({ one, text, units, terms }: { one: Known; text: stri
         return <Fragment key={k}>{row ? <p className="lb-sheet__rnd"><strong>{row.name}:</strong> {row.words}</p> : l === '# Border' ? <h2>Border</h2> : <p className="lb-sheet__note">{l.replace(/^# /, '')}</p>}</Fragment>;
       })}
       <section className="sh-paper__block"><h2>Pinning plan</h2><Plan sheet={s} className="sh-paper__plan" /><Steps sheet={s} /></section>
-      {fits ? <section className="sh-paper__chart"><h2>Chart</h2><p>Begin in the middle at the top. Rows run to and fro below one another; odd rows are the right side.</p><div dangerouslySetInnerHTML={{ __html: chart }} /></section>
+      {layout ? <section className="sh-paper__chart"><h2>Chart</h2><p>Begin in the middle at the top. Rows run to and fro below one another; odd rows are the right side.</p><div dangerouslySetInnerHTML={{ __html: chart }} /><ChartLegend layout={layout} terms={terms} /></section>
         : <p className="lb-sheet__note">The chart has {s.rows} rows and could not be read on one sheet: look at it in the app, where it can be drawn larger.</p>}
     </div>
   );

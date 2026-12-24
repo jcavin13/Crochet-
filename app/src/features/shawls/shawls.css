@@ -65,11 +65,14 @@
 
 /* on paper */
 @media print {
+  html:has(body.lb-printing) { background: #fff; }
   .sh-paper__top { margin-bottom: 8pt; }
   .sh-paper__pic { display: block; width: 100%; height: auto; max-height: 200pt; object-fit: contain; margin-bottom: 8pt; }
   .sh-paper__block { break-before: page; }
   .sh-paper__plan svg { display: block; width: 100%; height: auto; }
   .sh-paper__chart { break-before: page; page: sh-chart; }
-  .sh-paper__chart svg { display: block; width: 100%; height: auto; }
+  .sh-paper__chart > div > svg { display: block; width: 100%; height: auto; }
+  .sh-paper__chart .ch-legend { margin-top: 8pt; }
+  .sh-paper__chart .ch-legend svg path { stroke: #000; }
   @page sh-chart { size: landscape; margin: 12mm; }
 }
