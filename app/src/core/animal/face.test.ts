@@ -39,6 +39,14 @@ describe('things on a face keep clear of each other', () => {
     const d = plus(animal(s), ['cheeks']), o = offersOf(d); for (const ears of o.ears) expect(said(choose(d, { ears })), ears).toEqual([]);
     for (const muzzle of o.muzzles) expect(said(choose(d, { muzzle })), muzzle).toEqual([]);
   });
+  it('cheeks between a large muzzle and ears that hang down', () => {
+    for (const s of ['dog', 'bear', 'sheep', 'bunny'] as const) for (const head of [0.7, 1]) for (const muzzle of [1, 1.4]) {
+      const d = plus(animal(s, { ears: 'floppy' }), ['cheeks']), items = faceOf(sized(d, { head, muzzle }));
+      expect(crowded(items), `${s} ${head} ${muzzle}`).toEqual([]);
+      // at the usual size there is room for them
+      if (head === 1 && muzzle === 1) expect(items.map((x) => x.name), s).toContain('Left cheek');
+    }
+  });
   for (let from = 1; from <= 200; from += 25) it(`surprises ${from} to ${from + 24}`, () => {
     for (let k = from; k < from + 25; k++) expect(said(randomAnimal(k)), `surprise ${k}`).toEqual([]);
   });

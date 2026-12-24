@@ -44,6 +44,7 @@ Scripts in `page/`, run from `app/` with `APP=$PWD DIST=<a build>`; the browser 
 | `flow.cjs` | save, open in the 3D tab, counter and editor, come back, open again from My patterns |
 | `switch.cjs`, `differ.py` | each animal opened by itself and reached from another in the same picture: the same pixels? |
 | `twins.mts` | does each left part stand like its right twin, over many draws and all kinds of ears |
+| `crowd.mts`, `noroom.mts`, `mutate-face.py` | is anything on a face nearer to another thing than it should be, by real distances (`core/animal/onFace.ts`): animals as they come, every single choice, all corners of the sliders, yarns, surprises; draws that end in "no room"; the planner broken on purpose |
 | `gap.mts` | free space between the eyes and the muzzle on the solved animal |
 | `mutate.py` | the code broken in one place at a time, on a copy: do the tests notice? |
 | `warm.mts`, `big.mts`, `hash.mts` | begun from its outline against begun from its counts; the largest sizes; every single choice before and after a change of the view |
@@ -55,6 +56,8 @@ What was found by using it, and is mended:
   No check saw it, for each animal by itself was right; twelve surprises side by side showed it. Now each mark says its own place, and `toy.test.tsx` changes from one animal to the next.
 * **An ear lay down while its twin stood.** A wide upright ear touches the head beside its seam. The view turned it back to get clear, without an end. 24 pairs of 899 did not match before, 6 after (the whale's jets, two bunnies' inner ears).
 * **Eyes under the muzzle** when either was made large (up to 4 mm deep), and in many surprises.
+* **Things on a face lay in each other.** A person saw a sheep's cheeks in its eyes (surprise 998017). Measured everywhere: 105 of 400 surprises, 542 of 812 corners of the sliders, 61 of 263 single choices, and the dragon
+  and the penguin as they come. Each part had a fixed place and only the eyes looked at the muzzle. Now all of them ask for room (`room.ts`): none left in 16 + 263 + 800 surprises + 812 corners + 189 in other yarns and sizes.
 * **The disc inside an ear** was wider than a pointed ear, and sat one stitch beside the middle.
 * **On a phone 48 of 70 stops of the Tab key lay behind the picture or the bottom bar;** now none.
 * **A whale of 23 cm took 37 s,** now 3 s: each part is begun from its outline.
