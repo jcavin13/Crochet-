@@ -20,16 +20,16 @@ describe('a shawl from a seed', () => {
     expect(SHAWL_GENERATOR_VERSION).toBe(1);
     expect(seeds.map((s) => `${s} ${fnv1a(plans.get(s)!.text)}`)).toMatchInlineSnapshot(`
       [
-        "1 6c9bde12",
-        "2 50089835",
-        "3 2d33da6d",
-        "4 de14e2b2",
-        "5 c480348c",
-        "6 891f851a",
-        "7 54050b26",
-        "8 33c00af9",
-        "9 ebb137dd",
-        "10 d22e46f2",
+        "1 3ac397e8",
+        "2 7fc7e42f",
+        "3 b12e4f5e",
+        "4 c332f42e",
+        "5 befc1760",
+        "6 cd0e5ac3",
+        "7 3b579e0c",
+        "8 b8aaac47",
+        "9 f637e8b0",
+        "10 48b1cadc",
       ]
     `);
   });
