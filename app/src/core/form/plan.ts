@@ -77,8 +77,21 @@ export function roundsOf(b: FormBuild, order: number, foot: number, sleeve: bool
   });
   return own;
 }
+/** Told of every draft that has been put on its form: a sign of life for whoever waits. */
+let tell: () => void = () => {};
+export const onTriedForm = (f: () => void): void => { tell = f; };
+/** The latest ones, by their rounds and their form: another pass comes to the same drafts again, and so does a design next to this one. */
+const fittings = new Map<string, FormPiece | null>(), KEEP = 24;
 /** A piece put on its form: what the 3D view shows of it. Null: its text does not compile without a message. */
 export function tryOn(d: FormDesign, spec: FormSpec, params: ParamSet, rounds: FormRound[]): FormPiece | null {
+  const key = [params.id, formText([spec]), ...rounds.map((r) => `${r.text} ${r.counted}`)].join('\n');
+  let p = fittings.get(key);
+  if (p === undefined) { p = tried(d, spec, params, rounds); tell(); while (fittings.size >= KEEP) fittings.delete(fittings.keys().next().value!); } else fittings.delete(key);
+  fittings.set(key, p);
+  // (the same stitches, in whatever colours they are wanted now)
+  return p && { ...p, rounds };
+}
+function tried(d: FormDesign, spec: FormSpec, params: ParamSet, rounds: FormRound[]): FormPiece | null {
   const { piece: name, ...alone } = spec, read = (rs: FormRound[]) => compilePattern([...headOf(d, params), `form: ${formText([alone])}`, '', ...lettered(rs)].join('\n'));
   let c = read(rounds);
   if (!c.pattern || c.diagnostics.some((x) => x.severity !== 'info')) return null;
@@ -87,8 +100,20 @@ export function tryOn(d: FormDesign, spec: FormSpec, params: ParamSet, rounds: F
   if (!c.pattern) return null;
   const job = setupForm(buildNetwork(c.pattern.graph, params, simConfig), simConfig, { forms: [alone], thread: diameterFor(categoryKey(params.yarn_weight)), quick: true });
   job.run();
+  if (!job.converged()) return null;
   const r = job.report()!.parts[0], own = (xs: number[]) => xs.map((k) => k + 1);
   return { ...(name ? { name } : {}), spec, rounds, size: r.size, tug: r.tall === undefined ? ((r.rounds[(spec.to ?? rounds.length) - 1]?.stretch ?? 0) - r.pull) * 4.5 : (spec.high! - r.tall) / 0.8, ...(r.tall === undefined ? {} : { tall: r.tall }), narrow: own(r.narrow), full: own(r.full), ...(r.atLimit?.length ? { atLimit: own(r.atLimit) } : {}), worst: r.worst.stretch, ...(r.flare === undefined ? {} : { flare: r.flare }) };
+}
+
+/** The rounds with the pencil only: the best draft whose text compiles without a word of complaint, as if it fitted exactly. */
+function sketchPiece(d: FormDesign, spec: FormSpec): FormPiece {
+  const params = paramSetById(d.threadId)!, usual = spec.kind === 'jar' ? 1.06 : 1.04;
+  for (const x of candidates(d, spec, params, usual, 0).slice(0, 12)) {
+    const to = { ...spec, to: x.foot }, rounds = roundsOf(x.b, d.order, x.foot, spec.kind === 'jar', !!d.second && d.idea === 'tiers'), { piece: name, ...alone } = to;
+    const c = compilePattern([...headOf(d, params), `form: ${formText([alone])}`, '', ...lettered(rounds)].join('\n'));
+    if (c.pattern && !c.diagnostics.some((q) => q.severity !== 'info')) return { ...(name ? { name } : {}), spec: to, rounds, size: 1, ...(spec.kind === 'jar' ? { tall: spec.high! } : {}), narrow: [], full: [], worst: 0 };
+  }
+  throw new FormError('This cannot be worked out in this size.');
 }
 
 /** Of the drafts that look best the first that fits the form asked for with no round too narrow or too full; else the one that comes nearest. */
@@ -147,10 +172,13 @@ const WINGS: readonly string[][] = [
 ];
 
 /** The design worked out and written down. */
-export function planForm(d: FormDesign, tries = 10): FormPlan {
+export const planForm = (d: FormDesign, tries = 10): FormPlan => whole(d, (f) => planPiece(d, f, tries));
+/** The same with the pencil only: quick, its size good to a few per cent, nothing tried on. */
+export const sketchForm = (d: FormDesign): FormPlan => whole(d, (f) => sketchPiece(d, f));
+function whole(d: FormDesign, piece: (f: FormSpec) => FormPiece): FormPlan {
   const params = paramSetById(d.threadId);
   if (!params) throw new FormError(`There are no stitch sizes for "${d.threadId}".`);
-  const pieces = formsOf(d).map((f) => planPiece(d, f, tries));
+  const pieces = formsOf(d).map(piece);
   const extra = d.shape === 'angel' ? ['', '# Two wings, alike, worked in rows: turn after every row.', 'piece Wing:', ...WINGS[(d.form ?? 0) % WINGS.length], '', 'piece Halo:', `Rnd 1 (${d.second ? 'B' : 'A'}): ch 24, join to form ring, ch 1, 34 sc in ring, join, fasten off. (34)`, '', 'make Body: Body.', 'make Left wing: Wing.', 'make Right wing: Wing.', 'make Halo: Halo.'] : [];
   const p: FormPlan = { design: d, params, pieces, stitches: 0, threadM: 0, warnings: [], text: '' };
   if (d.shape === 'angel') p.pieces = p.pieces.map((x) => ({ ...x, name: 'Body', rounds: x.rounds.map((r) => (r.n === headClosed(x) ? { ...r, before: ['Put the ball into the head now, before it closes round it.'] } : r)) }));

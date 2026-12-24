@@ -30,6 +30,17 @@ export function headOf(d: FormDesign, params: ParamSet): string[] {
   return [`title: ${d.title}`, 'terms: US', 'notation: 2', `yarn: ${params.yarn_weight}`, `hook: ${d.hookMm ?? params.hook_mm}mm`, ...(paramSetById(params.id) ? [`params: ${params.id}`] : []), `colors: A ${d.color.name} ${d.color.hex}${d.second ? `; B ${d.second.name} ${d.second.hex}` : ''}`];
 }
 
+/** A pattern in other colours, or under another name: its header lines change, no stitch. */
+export function dressForm(text: string, d: FormDesign): string {
+  const head = headOf(d, paramSetById(d.threadId)!), of = (k: string) => head.find((l) => l.startsWith(`${k}: `))!;
+  return text.replace(/^title: .*$/m, () => of('title')).replace(/^colors: .*$/m, () => of('colors'));
+}
+/** The rounds of one piece as a pattern of its own, for its chart: without the flounces, which hang over the others. */
+export function pieceText(p: FormPlan, k = 0): string {
+  const x = p.pieces[k], n = x.rounds.findIndex((r) => r.flounce);
+  return [...headOf(p.design, p.params), '', ...lettered(n < 0 ? x.rounds : x.rounds.slice(0, n))].join('\n') + '\n';
+}
+
 /** How the form is made, in the sizes that the lace came out at. */
 export function makingForm(d: FormDesign, p: Pick<FormPlan, 'pieces'>): string[] {
   const f = fitted(p.pieces[0]), cut = cardOf(f, 10), z = d.size;
@@ -47,22 +58,25 @@ export function makingForm(d: FormDesign, p: Pick<FormPlan, 'pieces'>): string[]
 /** The form as large as the lace takes it. */
 export const fitted = (p: FormPiece): FormSpec => scaled(p.spec, p.size);
 
+/** What it is not for: in every pattern, on the page and on paper. */
+export const NOT_A_TOY = 'A small ornament, with parts that can come off: not a toy, and not within reach of children under 3.';
+export const LED_ONLY = 'Only for an LED light, inside the glass. Never over or beside a flame, a real tealight or a hot bulb: starched cotton burns fast.';
 /** What the edge of a design is pinned out by. */
-const EDGE: Readonly<Record<Edge, string>> = { loops: 'loop', scallops: 'scallop', points: 'point', fans: 'fan', picots: 'point', flounce: 'point' };
+const EDGE: Readonly<Record<Edge, string>> = { plain: 'loop', loops: 'loop', scallops: 'scallop', points: 'point', fans: 'fan', picots: 'point', flounce: 'point' };
 
 /** What to do when the last round is done, step by step. */
 export function makingUp(d: FormDesign, p: Pick<FormPlan, 'pieces'>): { finish: string; steps: string[]; use: string[] } {
   const wet = 'Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips.', dry = 'Let it dry for a day.';
   const foot = p.pieces.map((x) => x.spec.to ?? x.rounds.length), past = p.pieces[0].rounds.some((r) => r.edge && r.n > foot[0]);
   const pins = (out: string) => `Draw it down until it lies taut all round, its rounds level, and pin Rnd ${foot[0]} to the line above the foot of the form.${past ? ` ${out}` : ''}`;
-  const small = 'A small ornament, with parts that can come off: not a toy, and not within reach of children under 3.';
+  const small = NOT_A_TOY;
   switch (d.shape) {
     case 'tree': return { finish: 'Weave the ends in.', steps: [wet, 'Stand the form on a board under cling film and slip the lace over it from above, its beginning on the tip.', pins(`Pull the edge out, a pin in every ${EDGE[d.edge]}.${d.edge === 'flounce' ? ' Tuck crumpled cling film under each flounce, so that it dries standing away from the form.' : ''}`), dry, 'Take the pins out, loosen the lace all round with a blunt needle and lift it off upwards. The cone comes out below.'], use: ['The tree stands by itself. To hang it up: join the thread to Rnd 1, ch 40, sl st in the same stitch, fasten off.', small] };
     case 'icicle': return { finish: 'Weave the ends in. For hanging: join the thread to the edge, ch 30, sl st in the edge a third of the way round, ch 15, sl st in the middle of the chain, ch 15, sl st in the edge another third on, fasten off.', steps: [wet, 'Slip the lace onto the form, its beginning on the tip.', `${pins('Leave the edge free.')} A rubber band does in place of the pins.`, 'Stand the form tip up in a glass or on a board. ' + dry, 'Loosen the lace with a blunt needle and draw the form out at the wide end.'], use: [small] };
     case 'bell': return { finish: 'Weave the ends in.', steps: [wet, 'Slip the lace over the form from above, its beginning on the top of the ball.', pins(`Pull the edge out and down to the board all round, a pin in every ${EDGE[d.edge]}, so that it turns out like the lip of a bell.`), dry, 'Take the pins out, loosen the lace with a blunt needle and lift it off upwards.'], use: ['For hanging: join the thread to Rnd 1, ch 40, sl st in the same stitch, fasten off. A bead on a thread, tied inside to the top, makes a clapper.', small] };
     case 'angel': return { finish: 'Weave the ends in.', steps: [wet, 'Slip the skirt over the form from above, up to the neck.', `${pins(`Pull the edge out, a pin in every ${EDGE[d.edge]}.`)} Pin the wings and the halo out flat beside it.`, dry, 'Take the pins out, loosen the skirt with a blunt needle and lift the angel off upwards. The cone comes out below; the ball stays in the head.', 'Sew the wings side by side to the back of the neck, their beginnings together, and the halo to the back of the head with two or three stitches.'], use: ['The angel stands by itself, or on the tip of a tree.', small] };
     case 'egg': return { finish: 'Weave the ends in. The two halves are not joined: closed for good round a hard egg, the lace could not come off again.', steps: [wet, 'Slip each half over its own end of the egg, one after the other or on two eggs, and pin its last loops along the line round the middle.', dry, 'Take the pins out, loosen the lace with a blunt needle and draw each half off over its own end.', 'Hold the halves edge to edge and thread a narrow ribbon to and fro through the loops of both; tie it in a bow. Untied, the egg opens for something small to go in.'], use: [small] };
-    default: return { finish: 'Weave the ends in.', steps: [wet, 'Slip the lace over the jar, its first round at the top, and pull its rounds level.', ...(past ? [`Pull the edge out over the board round the foot of the jar, a pin in every ${EDGE[d.edge]}.`] : []), dry, 'Take the pins out, loosen the lace with a blunt needle and draw it off over the top.'], use: ['Only for an LED light, inside the glass. Never over or beside a flame, a real tealight or a hot bulb: starched cotton burns fast.', 'Leave the jar in it: the glass keeps lace and light apart.'] };
+    default: return { finish: 'Weave the ends in.', steps: [wet, 'Slip the lace over the jar, its first round at the top, and pull its rounds level.', ...(past ? [`Pull the edge out over the board round the foot of the jar, a pin in every ${EDGE[d.edge]}.`] : []), dry, 'Take the pins out, loosen the lace with a blunt needle and draw it off over the top.'], use: [LED_ONLY, 'Leave the jar in it: the glass keeps lace and light apart.'] };
   }
 }
 

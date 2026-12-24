@@ -13,6 +13,7 @@ const KEYS: Record<string, string[]> = {
   amigurumi: ['amigurumi:shape', 'amigurumi:gauge'],
   hats: ['hats:state'],
   balls: ['balls:state'],
+  ornaments: ['ornaments:state'],
   pixel: ['pixel:state'],
 };
 
@@ -24,5 +25,7 @@ export function designerStateKeys(pathname: string, search = ''): string[] {
     // without ?kind the page shows the kind saved in the doily state: reset all three
     return kind ? KEYS[kind] : [...KEYS.doily, ...KEYS.snowflake, ...KEYS.mandala];
   }
+  // (one entry of the menu, two states: the balls have their own)
+  if (page === 'balls' && pathname.startsWith('/ornaments')) return KEYS.ornaments;
   return (page && KEYS[page]) || [];
 }

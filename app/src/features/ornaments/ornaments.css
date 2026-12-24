@@ -1,0 +1,39 @@
+/* Lace ornaments: the choice of shape above the lace balls and the other shapes (prefix or-); the rest of the page is the lace balls' (lb-) */
+.or-shapes { margin: 0 0 var(--s-3); }
+.or-shapes ul { list-style: none; display: flex; gap: var(--s-2); overflow-x: auto; margin: 0 calc(-1 * var(--s-4)); padding: 2px var(--s-4) var(--s-1); scroll-snap-type: x proximity; scroll-padding-inline: var(--s-4); }
+.or-shapes li { flex: 0 0 auto; scroll-snap-align: start; }
+.or-shape { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 76px; height: 100%; padding: var(--s-1); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); font-size: var(--text-xs); line-height: 1.2; text-align: center; text-decoration: none; }
+.or-shape:hover { border-color: var(--accent); }
+.or-shape[aria-current="page"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 650; }
+.or-shape:focus-visible { outline: none; box-shadow: var(--focus); }
+.or-shape__pic { display: block; width: 60px; height: 60px; border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-2); }
+.or-shape__pic img { display: block; width: 100%; height: 100%; }
+
+/* the stage: what is going on, with a way to stop it */
+.or-page .or-busy { gap: var(--s-2); }
+.or-busy p { margin: 0; display: inline-flex; align-items: center; gap: var(--s-2); }
+.or-stop { min-height: 32px; padding: 0 var(--s-3); border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.or-stop:hover { border-color: var(--accent); }
+.or-stop:focus-visible { outline: none; box-shadow: var(--focus); }
+.or-page [data-testid="sim-form-label"] { display: none; } /* it stands under the stage */
+.or-caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-3); }
+.or-check { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 28px; cursor: pointer; }
+.or-follows { margin: 0; }
+
+/* the form to print */
+.or-sheets { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.or-sheets li { flex: 0 1 260px; }
+.or-sheets svg { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; }
+
+@media (min-width: 1000px) {
+  .or-shapes ul { margin-inline: 0; padding-inline: 2px; }
+  .or-shape { width: 92px; font-size: var(--text-sm); }
+  .or-shape__pic { width: 72px; height: 72px; }
+}
+@media (pointer: coarse) { .or-stop, .or-check { min-height: var(--tap); } }
+
+/* on paper: every sheet on a page of its own, in millimetres */
+@media print {
+  .or-paper__sheet { display: block; width: 186mm; height: 254mm; break-after: page; break-inside: avoid; }
+  .or-paper__sheet:last-child { break-after: auto; }
+}

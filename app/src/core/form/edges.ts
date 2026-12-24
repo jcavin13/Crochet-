@@ -26,6 +26,7 @@ export const SHELLS: Op[] = [skSt(2), inSp(2, st('dc', 3), PICOT, st('dc', 3)), 
 /** The edge, round by round; says how many rounds it has. `second`: its last round is worked in the second colour. */
 export function finish(b: Build, kind: Edge, flare: number): number {
   const from = b.rounds.length;
+  if (kind === 'plain') return 0;
   if (kind === 'flounce') { const m = b.tier.spots.length / 3; if (!Number.isInteger(m)) throw new BallError('The hem does not go by threes.'); for (const r of [VEES, WIDER, SHELLS]) b.put(range(1, m).flatMap(() => r)); return 3; }
   if (!lens(b).length) loopsOver(b, 4, kind === 'fans');
   // loops over loops, longer and longer: the edge begins to stand out

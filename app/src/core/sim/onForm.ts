@@ -78,7 +78,7 @@ export class FormSettle {
         gy[2 * i] = out * c - round * d; gy[2 * i + 1] = out * d + round * c;
       }
       return E;
-    }, y0, { gtol, maxIter: 20000, vectors: this.room });
+    }, y0, { gtol, maxIter: fast ? Math.ceil(PATIENCE / net.nNodes) : 20000, vectors: this.room });
   }
   private lay(y: ArrayLike<number>) {
     const { x, k, on, which, held } = this, q = new Float64Array(4);
@@ -112,6 +112,8 @@ export interface FormFit {
 export interface FormReport { parts: FormFit[]; thread: number; solves: number; iterations: number }
 export interface FormOptions { forms: FormSpec[]; thread?: number; /** only the size that fits, not the range of sizes */ quick?: boolean }
 
+/** Steps times stitches for a draft that is only tried on: a good one comes to rest within 1 to 7 million, one that takes much more is no use. */
+const PATIENCE = 1.2e7;
 const SIDE = 0.15, FIRST = 0.25, NARROW = 3, FULL = -1, /** a round is named only this much beyond a limit, and called near it this much before: rounds of tall posts come to rest up to 0.6 % apart from starts a hair apart */ SCATTER = 0.004, NEAR = 0.003, COUNTS = 0.02;
 /** An edge is pinned out at no more than 50° from upright, a flounce at no more than 65°: with more stitches than that takes its loops hang deeper, or it waves. */
 const EDGE = 0.87, FLOUNCE = 1.13;
@@ -252,7 +254,7 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
         if (goal === 'size' || goal === 'settle') shown = X;
         if (st === 'running') return 'running';
         solves++; iterations += now.opt.iter;
-        if (goal === 'settle' && st !== 'converged') converged = false;
+        if ((goal === 'settle' && st !== 'converged') || (quick && (st !== 'converged' || iterations * net.nNodes > PATIENCE))) { converged = false; if (quick) goal = 'settle'; }
         const v = Float64Array.from(now.opt.x); done(X, v); before = now.k; now = null;
       }
       return 'done';

@@ -48,27 +48,33 @@ export const looking = (tried = 0): string => `Looking for a ball that lies well
 
 /** The big button, what it keeps, and the way back. */
 export function SurpriseBar({ state, lucky, onState, children }: { state: BallsState; lucky: Lucky; onState: (s: BallsState) => void; children?: ReactNode }) {
-  const kept = SETTLED.filter((k) => state.mine[k]);
+  return <SurpriseStrip lucky={lucky} seed={state.seed} kept={SETTLED.filter((k) => state.mine[k]).map((k) => ({ key: k, word: keptWord(state, k), let: () => onState(settle(state, k, false)) }))}>{children}</SurpriseStrip>;
+}
+/** The words that are different from one thing to another. */
+export interface LuckyWords { /** 'A new ball at every press.' */ fresh: string; looking: (tried?: number) => string; stop: string; before: string }
+const BALL_LUCK: LuckyWords = { fresh: 'A new ball at every press.', looking, stop: 'Stop looking and keep this ball', before: 'Back to the ball before' };
+/** The same for anything that can be drawn: `kept` is what the person has settled, each with a way to let it go. */
+export function SurpriseStrip({ lucky, seed, kept, words = BALL_LUCK, children }: { lucky: Lucky; seed?: number; kept: { key: string; word: string; let: () => void }[]; words?: LuckyWords; children?: ReactNode }) {
   return (
     <section className="lb-lucky" aria-label="Surprise me">
-      <SurpriseButtons lucky={lucky} big />
+      <SurpriseButtons lucky={lucky} big words={words} />
       <div className="lb-lucky__row">
         {/* (one line for the other in the same place, so that nothing below moves when the first one is drawn) */}
-        {lucky.busy ? <p className="lb-lucky__what" role="status">{looking(lucky.tried)}</p> : state.seed !== undefined ? <SeedNote seed={state.seed} className="lb-lucky__what" /> : <p className="lb-lucky__what">{kept.length ? 'Draws everything but what you have chosen yourself:' : 'A new ball at every press. Whatever you choose yourself below is kept.'}</p>}
+        {lucky.busy ? <p className="lb-lucky__what" role="status">{words.looking(lucky.tried)}</p> : seed !== undefined ? <SeedNote seed={seed} className="lb-lucky__what" /> : <p className="lb-lucky__what">{kept.length ? 'Draws everything but what you have chosen yourself:' : `${words.fresh} Whatever you choose yourself below is kept.`}</p>}
         {children}
       </div>
-      {kept.length > 0 && <ul className="lb-kept" aria-label="Kept by Surprise me">{state.seed !== undefined && <li aria-hidden="true" className="lb-kept__word">Kept:</li>}{kept.map((k) => <li key={k}><button type="button" className="lb-chip" aria-label={`${keptWord(state, k)}: kept. Let Surprise me change it`} onClick={() => onState(settle(state, k, false))}>{keptWord(state, k)} <span aria-hidden="true">×</span></button></li>)}</ul>}
+      {kept.length > 0 && <ul className="lb-kept" aria-label="Kept by Surprise me">{seed !== undefined && <li aria-hidden="true" className="lb-kept__word">Kept:</li>}{kept.map((k) => <li key={k.key}><button type="button" className="lb-chip" aria-label={`${k.word}: kept. Let Surprise me change it`} onClick={k.let}>{k.word} <span aria-hidden="true">×</span></button></li>)}</ul>}
     </section>
   );
 }
-export function SurpriseButtons({ lucky, big }: { lucky: Lucky; big?: boolean }) {
+export function SurpriseButtons({ lucky, big, words = BALL_LUCK }: { lucky: Lucky; big?: boolean; words?: LuckyWords }) {
   return (
     <div className="lb-lucky__btns">
       <Button variant={big ? 'primary' : 'default'} icon="sparkle" size={big ? undefined : 'sm'} aria-busy={lucky.busy || undefined} onClick={lucky.onNext}>{lucky.busy ? 'Drawing one…' : 'Surprise me'}</Button>
       {/* (in the place of the way back, not of "Surprise me": a second press there does no harm) */}
       {lucky.busy && lucky.onStop
-        ? <Button size={big ? undefined : 'sm'} onClick={lucky.onStop} aria-label="Stop looking and keep this ball">Stop</Button>
-        : <Button size={big ? undefined : 'sm'} disabled={!lucky.onBack} onClick={lucky.onBack} aria-label="Back to the ball before"><Icon name="chevron-left" size={16} /> {big ? 'The one before' : 'Before'}</Button>}
+        ? <Button size={big ? undefined : 'sm'} onClick={lucky.onStop} aria-label={words.stop}>Stop</Button>
+        : <Button size={big ? undefined : 'sm'} disabled={!lucky.onBack} onClick={lucky.onBack} aria-label={words.before}><Icon name="chevron-left" size={16} /> {big ? 'The one before' : 'Before'}</Button>}
     </div>
   );
 }

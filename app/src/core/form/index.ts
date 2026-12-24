@@ -7,6 +7,9 @@
  */
 export * from './types';
 export { cardOf, formText, neckOf, outline, parseForms, Profile, scaled, slope, type CardCut, type FormKind, type FormSpec } from './shape';
-export { formsOf, planForm, planPiece } from './plan';
+export { formsOf, onTriedForm, planForm, planPiece, sketchForm } from './plan';
 export { FORM_STYLES, formStyle, type FormStyle } from './styles';
-export { fitted, formPatternText, makingForm, makingUp, SHAPE_WORDS, sizeWords } from './text';
+export { dressForm, fitted, formPatternText, LED_ONLY, makingForm, makingUp, NOT_A_TOY, pieceText, SHAPE_WORDS, sizeWords } from './text';
+export { cannot, edgesFor, formLiesWell, formsNearBy, formThreads, ideasFor, leastIn, MEASURES, nearestForm, ordersFor, sizeFor, takesSecond, VARIANTS, withForm, type Measure } from './choices';
+export { drawForm, drawnFrom, FORM_GENERATOR_VERSION, formFaults, randomForm, type FormKeep } from './generate';
+export { BARS, cardSheets, ringSheet, SHEET, sheetsOf, type CardSheet, type RingSheet, type Sheet } from './sheets';

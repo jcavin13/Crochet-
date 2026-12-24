@@ -1,0 +1,98 @@
+/** What goes with what on a form: the choices that can be offered for each shape, sizes the way a maker has them, and the nearest design that lies well. */
+import { BallError } from '../ball/types';
+import { paramSetById, paramsFile, type ParamSet } from '../params';
+import { planForm } from './plan';
+import { suitedTo } from './suited';
+import { FormError, type Edge, type FormDesign, type FormIdea, type FormPlan, type Shape } from './types';
+
+/** A measure that is asked for; the others follow from it. In mm. */
+export interface Measure { key: 'high' | 'wide' | 'ball' | 'around'; label: string; hint?: string; least: number; most: number; step: number }
+export const MEASURES: Readonly<Record<Shape, readonly Measure[]>> = {
+  tree: [{ key: 'high', label: 'Height', least: 70, most: 200, step: 5 }, { key: 'wide', label: 'Width at the foot', least: 50, most: 120, step: 5 }],
+  bell: [{ key: 'ball', label: 'The ball you have', hint: 'Measure across it. The bell is made to go round it.', least: 30, most: 70, step: 1 }],
+  egg: [{ key: 'high', label: 'Length of the egg', hint: 'From end to end. It is taken to be three quarters as wide, as most are.', least: 45, most: 110, step: 1 }],
+  icicle: [{ key: 'high', label: 'Length', least: 80, most: 180, step: 5 }, { key: 'wide', label: 'Width at the top', least: 12, most: 36, step: 1 }],
+  lantern: [{ key: 'around', label: 'Round the jar', hint: 'Lay a tape round it where it is straight.', least: 160, most: 360, step: 1 }, { key: 'high', label: 'Height to cover', hint: 'Of the straight part.', least: 50, most: 140, step: 5 }],
+  angel: [{ key: 'high', label: 'Height', least: 90, most: 170, step: 5 }],
+};
+type Size = FormDesign['size'];
+/** The whole form for the measures asked for: a bell goes with its ball, an egg is three quarters as wide as long, an angel a fifth head. */
+export function sizeFor(shape: Shape, z: Size): Size {
+  switch (shape) {
+    case 'bell': { const b = z.ball!; return { ball: b, wide: Math.round(1.64 * b), high: Math.round(1.56 * b) }; }
+    case 'egg': return { high: z.high, wide: Math.round(0.75 * z.high!) };
+    case 'angel': { const h = z.high!; return { ball: Math.round(h / 5), wide: Math.round(0.645 * h), high: h }; }
+    case 'tree': case 'icicle': return { wide: z.wide, high: z.high };
+    default: return { around: z.around, high: z.high };
+  }
+}
+
+/** Threads thin enough for lace that is stiffened, of those the app has stitch sizes for. */
+export const formThreads = (): readonly ParamSet[] => paramsFile.sets.filter((s) => /thread|superfine/.test(s.yarn_weight));
+const stouter = (id: string): number => { const w = (x: string) => paramSetById(x)?.stitches.sc.width, a = w(id), b = w('thread-10_1.5mm'); return a && b ? a / b : 1; };
+/** The least a measure can be in a thread: with thicker stitches there is room for fewer. */
+export const leastIn = (m: Measure, threadId: string): number => Math.min(m.most, Math.ceil((m.least * Math.max(1, 0.85 * stouter(threadId))) / m.step) * m.step);
+
+/** The variants of an idea, in the words of the page. */
+export const VARIANTS: Readonly<Partial<Record<FormIdea, readonly string[]>>> = {
+  petals: ['One row of petals', 'Two rows, one between the other'], web: ['A plain web', 'Puffs on the web'], belt: ['A house and a fir', 'Stars', 'Tulips'],
+  ribs: ['Plain', 'Drops between them'], ropes: ['Two puffs wide', 'One puff wide'], diamonds: ['Diamonds', 'Diamonds in a net'],
+  leaves: ['Even bands', 'Bands that swell'], swirl: ['Narrow bands', 'Broad bands'], fans: ['Close shells', 'Open shells'], wheel: ['Straight spokes', 'Spokes in pairs', 'Spokes in threes'], scales: ['Close fans', 'Airy fans'], berries: ['Puffs', 'Clusters'], puffs: ['Puffs', 'Clusters'],
+};
+/** Edges a shape can have. An egg's halves end in the loops that the ribbon goes through. */
+export const EDGES_OF: Readonly<Record<Shape, readonly Edge[]>> = {
+  tree: ['plain', 'loops', 'scallops', 'points', 'picots', 'fans'], bell: ['scallops', 'points', 'picots', 'fans', 'plain'], egg: ['loops'], icicle: ['points', 'plain', 'scallops', 'picots'], lantern: ['scallops', 'points', 'picots', 'fans', 'loops', 'plain'], angel: ['points', 'scallops', 'picots', 'fans', 'plain'],
+};
+/** Ideas with something to work in a second colour. An angel's second colour is its halo's. */
+const TWO: readonly FormIdea[] = ['boughs', 'web', 'garland', 'tiers', 'twist', 'scales', 'berries'];
+export const takesSecond = (d: Pick<FormDesign, 'shape' | 'idea' | 'form'>): boolean => d.shape === 'angel' || (TWO.includes(d.idea) && (d.idea !== 'web' || d.form === 1));
+export const ideasFor = (shape: Shape): readonly FormIdea[] => suitedTo(shape).map(([i]) => i);
+export const ordersFor = (shape: Shape, idea: FormIdea): readonly number[] => suitedTo(shape).find(([i]) => i === idea)?.[1] ?? [];
+export const edgesFor = (d: Pick<FormDesign, 'shape' | 'idea'>): readonly Edge[] => (d.idea === 'tiers' ? ['flounce'] : EDGES_OF[d.shape]);
+
+const closest = (xs: readonly number[], x: number) => xs.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+const within = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+/** The design with something changed; what no longer goes with the change is put right. */
+export function withForm(d: FormDesign, patch: Partial<FormDesign>): FormDesign {
+  const n: FormDesign = { ...d, ...patch, size: { ...d.size, ...patch.size } }, ideas = ideasFor(n.shape);
+  if (!ideas.includes(n.idea)) n.idea = ideas[0];
+  if (n.idea !== d.idea && patch.form === undefined) delete n.form;
+  if (n.form !== undefined && (!Number.isInteger(n.form) || n.form < 1 || n.form >= (VARIANTS[n.idea]?.length ?? 1))) delete n.form;
+  const orders = ordersFor(n.shape, n.idea); if (!orders.includes(n.order)) n.order = closest(orders, n.order);
+  const edges = edgesFor(n); if (!edges.includes(n.edge)) n.edge = edges.includes('scallops') ? 'scallops' : edges[0];
+  if (n.shape !== 'bell' || !n.flare || n.edge === 'plain' || n.edge === 'fans') delete n.flare; else n.flare = 1;
+  // (a design's own size stays as it was drawn, in steps of its own, until one of its measures is changed, or does not go with the thread)
+  const ms = MEASURES[n.shape], z = { ...n.size };
+  for (const m of ms) { const v = z[m.key] ?? m.least; z[m.key] = within(v === d.size[m.key] ? v : Math.round(v / m.step) * m.step, leastIn(m, n.threadId), m.most); }
+  if (ms.some((m) => z[m.key] !== d.size[m.key])) n.size = sizeFor(n.shape, z);
+  return n;
+}
+
+/** No warning at all: the size asked for to within 3 %, no round too narrow or too full, no place pulled much harder than the rest. */
+export const formLiesWell = (p: FormPlan): boolean => !p.warnings.length;
+
+/** Designs like this one, the nearest first: a little larger or smaller, other repeats, both, another variant, another edge. */
+export function formsNearBy(d: FormDesign): FormDesign[] {
+  const key = (x: FormDesign) => JSON.stringify([x.size, x.idea, x.form ?? 0, x.order, x.edge, x.flare ?? 0]), base = withForm(d, {}), out: FormDesign[] = key(base) === key(d) ? [] : [base], seen = new Set([key(d), key(base)]);
+  const add = (patch: Partial<FormDesign>) => { const n = withForm(d, patch), k = key(n); if (!seen.has(k)) { seen.add(k); out.push(n); } };
+  // (a jar and a bought ball or egg are as large as they are: the repeats come before the size)
+  const [m] = MEASURES[d.shape], given = d.shape === 'lantern' || d.shape === 'egg' || d.shape === 'bell', step = Math.max(m.step, Math.round((0.03 * d.size[m.key]!) / m.step) * m.step);
+  const size = (k: number): Partial<FormDesign> => ({ size: { [m.key]: d.size[m.key]! + k * step } }), orders = [...ordersFor(d.shape, d.idea)].filter((n) => n !== d.order).sort((a, b) => Math.abs(a - d.order) - Math.abs(b - d.order));
+  const sizes = () => { for (const k of [1, -1, 2, -2]) add(size(k)); };
+  if (!given) for (const k of [1, -1]) add(size(k));
+  for (const order of orders.slice(0, 3)) add({ order });
+  edgesFor(d).filter((e) => e !== d.edge).slice(0, 2).forEach((edge) => add({ edge }));
+  sizes();
+  for (const order of orders.slice(0, 2)) for (const k of [1, -1]) add({ order, ...size(k) });
+  (VARIANTS[d.idea] ?? []).forEach((_, form) => add({ form }));
+  for (const order of orders.slice(3)) add({ order });
+  return out;
+}
+/** Not a fault of the program: this design cannot be made. */
+export const cannot = (e: unknown): e is Error => e instanceof FormError || e instanceof BallError;
+/** The nearest design that lies well, or null when none of those near by does; `within` seconds, then it gives up. */
+export function nearestForm(d: FormDesign, within_ = 45, now: () => number = () => performance.now() / 1000): FormPlan | null {
+  const end = now() + within_;
+  for (const x of formsNearBy(d)) { if (now() > end) return null; try { const p = planForm(x); if (formLiesWell(p)) return p; } catch (e) { if (!cannot(e)) throw e; } }
+  return null;
+}

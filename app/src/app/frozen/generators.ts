@@ -12,6 +12,7 @@ import { generateEdging, type EdgingSpec } from '@/core/edging';
 import { designMotif, type MotifSpec } from '@/core/motif';
 import { revolve, type RevolveOptions } from '@/core/amigurumi';
 import { inTerms, planBall, type BallDesign } from '@/core/ball';
+import { planForm, type FormDesign } from '@/core/form';
 import type { BlanketSpec } from '@/core/blanket';
 import { designWithProject, patternText } from '@/features/blanket/withProject';
 import type { GeneratorCall, GeneratorName } from './key';
@@ -28,6 +29,7 @@ const RUN: Record<GeneratorName, (input: never) => string> = {
   amigurumi: ({ options }: { options: RevolveOptions }) => revolve(options).text,
   blanket: ({ spec }: { spec: BlanketSpec }) => patternText(designWithProject(spec)),
   ball: ({ design, terms }: { design: BallDesign; terms?: 'US' | 'UK' }) => inTerms(planBall(design).text, terms ?? 'US'),
+  'lace-form': ({ design, terms }: { design: FormDesign; terms?: 'US' | 'UK' }) => inTerms(planForm(design).text, terms ?? 'US'),
 };
 
 export const GENERATORS = Object.keys(RUN) as GeneratorName[];

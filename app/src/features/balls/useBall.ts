@@ -1,7 +1,7 @@
 /** The ball for a design: the quick sketch at once, the ball tried on its balloon after it, the last one standing meanwhile. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CONSTRUCTIONS, dressText, formsOf, ideasOf, liesWell, ordersOf, WAYS, withChoice, type BallDesign, type BallKeep, type BallPlan } from '@/core/ball';
-import { ahead, sparing, type Ahead, type Next } from './ahead';
+import { ahead, sparing, type AheadOf, type Drawer, type NextOf } from './ahead';
 import { frozenTextOf } from './frozen';
 import { keyOf } from './key';
 import { THREADS } from './threads';
@@ -74,16 +74,18 @@ export { keyOf };
 export const newSeed = () => Math.floor(Math.random() * 1_000_000);
 
 /** The next surprise, worked out while this one is looked at (ahead.ts). `keep`: what is settled; `idle`: the ball on the page is done. */
-export function useSurprises(keep: BallKeep, idle: boolean): { next: () => Promise<Next>; stop: () => void; tried: number; calm: boolean } {
-  const kept = JSON.stringify(keep), it = useRef<Ahead | null>(null), [, tell] = useState(0);
-  const get = useCallback(() => (it.current ??= ahead({ room, seed: newSeed, sparing, hidden: () => document.visibilityState === 'hidden', changed: () => tell((n) => n + 1) })), []);
+export const useSurprises = (keep: BallKeep, idle: boolean) => useDrawn<BallPlan, BallKeep>(room, remember, keep, idle);
+/** The same for anything that is drawn: `room` and `remember` must stay the same from one call to the next. */
+export function useDrawn<P, K>(room: () => Drawer<P, K>, remember: (p: P) => void, keep: K, idle: boolean): { next: () => Promise<NextOf<P>>; stop: () => void; tried: number; calm: boolean } {
+  const kept = JSON.stringify(keep), it = useRef<AheadOf<P> | null>(null), [, tell] = useState(0);
+  const get = useCallback(() => (it.current ??= ahead<P, K>({ room, seed: newSeed, sparing, hidden: () => document.visibilityState === 'hidden', changed: () => tell((n) => n + 1) })), [room]);
   useEffect(() => () => { it.current?.close(); it.current = null; }, []);
   useEffect(() => {
     const look = () => get().settle(kept, idle);
     look(); document.addEventListener('visibilitychange', look);
     return () => document.removeEventListener('visibilitychange', look);
   }, [kept, idle, get]);
-  const next = useCallback(async () => { const got = await get().next(); if (typeof got !== 'string') remember(got.plan); return got; }, [get]), stop = useCallback(() => it.current?.stop(), []);
+  const next = useCallback(async () => { const got = await get().next(); if (typeof got !== 'string') remember(got.plan); return got; }, [get, remember]), stop = useCallback(() => it.current?.stop(), []);
   return { next, stop, tried: it.current?.tried() ?? 0, calm: it.current?.calm() ?? false };
 }
 

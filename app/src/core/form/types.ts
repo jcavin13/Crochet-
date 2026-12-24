@@ -12,13 +12,15 @@ export type Shape = (typeof SHAPES)[number];
  * What the lace carries through. From the balls (core/ball): star, leaves, fans, scales, puffs, wheel, pineapple, swirl, berries. Drawn for the
  * forms (ideas.ts): petals, web, diamonds, chequers, belt, arches, twist, ropes, ribs, tiers, garland.
  */
-export type FormIdea = 'star' | 'leaves' | 'fans' | 'scales' | 'puffs' | 'wheel' | 'pineapple' | 'swirl' | 'berries'
-  | 'boughs' | 'petals' | 'web' | 'diamonds' | 'chequers' | 'belt' | 'arches' | 'twist' | 'ropes' | 'ribs' | 'tiers' | 'garland';
+export const FORM_IDEAS = ['star', 'leaves', 'fans', 'scales', 'puffs', 'wheel', 'pineapple', 'swirl', 'berries',
+  'boughs', 'petals', 'web', 'diamonds', 'chequers', 'belt', 'arches', 'twist', 'ropes', 'ribs', 'tiers', 'garland'] as const;
+export type FormIdea = (typeof FORM_IDEAS)[number];
 /** How the open edge is finished. */
-export type Edge = 'loops' | 'scallops' | 'points' | 'fans' | 'picots' | 'flounce';
+export const EDGES = ['plain', 'loops', 'scallops', 'points', 'picots', 'fans', 'flounce'] as const;
+export type Edge = (typeof EDGES)[number];
 
 export interface FormDesign {
-  id: string; title: string;
+  title: string;
   shape: Shape;
   /** The size of the form, mm (shape.ts says what each kind needs). An egg: the whole egg. */
   size: { wide?: number; high?: number; tip?: number; ball?: number; around?: number };
@@ -32,6 +34,8 @@ export interface FormDesign {
   flare?: number;
   threadId: string; hookMm?: number;
   color: BallColor; second?: BallColor;
+  /** The seed of a drawn design. */
+  seed?: number;
 }
 
 /** A round as it is written: `text` without its label and count. */
