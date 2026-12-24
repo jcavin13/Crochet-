@@ -56,8 +56,12 @@ texts and "Surprise me" version 1; every other shape has an address (`#/ornament
   height to cover. The rest follows (`sizeFor`): a bell is 1.64 times as wide and 1.56 times as high as its ball, an egg three quarters as wide as long, an angel's head a fifth of its height.
 - **What is offered** (`suited.ts`) was found by working every idea out on every shape with every number of repeats, some 700 times. What does not go in one size is greyed out once the page has
   had time to try it. Rows of fans go round a jar only with one or two numbers of repeats, by its size (`ordersFor`); a star is for bells round a ball of 45 mm at most (`tooLarge`).
+- **A design that does not lie well** gets half a minute in all, its own drafts included (`LOOK_FOR`); then the search for the nearest that does stops, in the middle of a design if it has to, and the page
+  offers one with the same idea that is known to lie well (`knownToLie`, `certainForm`: repeats, edge and size of every one of the 63 pairs of shape and idea, worked out once and checked with `FORMS=all`).
+  Before, such a choice could take more than a minute and a half and end with nothing.
+- **Names of drawn ones** say what they look like, after a word that comes from the number ("Harbour petal bell"); the page hands out numbers whose words differ, so no two in a row are called the same.
 - **The quick drawing** (`drawing.ts`) is there after one or two seconds; the pattern is ready when the design has been tried on its form, with a count and a Stop. From a click to the settled
-  picture it took 5 to 21 seconds for the designs and surprises of all shapes (once 37, the feather angel), on a computer with four processors that had other work to do; an idea that does not go together with the other choices takes longer.
+  picture it took 5 to 21 seconds for the designs and surprises of all shapes (once 37, the feather angel), on a computer with four processors that had other work to do.
 - **The card at true size** (`sheets.ts`): laid out within 186 by 254 mm, which both A4 and Letter have inside margins of 12 mm, so nobody has to say which paper is in the printer. A larger card is
   made of alike pieces, one to a sheet, each with its flap; short lines on both edges meet when it is glued. Two bars, 5 cm and 2 inches, show whether the printer has kept the size. For a ball or an egg
   there is a ring to push it through. 
@@ -66,6 +70,8 @@ texts and "Surprise me" version 1; every other shape has an address (`#/ornament
 
 **Tests.** The texts of all designs are recorded in `app/src/core/form/recorded/`: not presets, only what they came out as last. Seven quick designs are worked out again and compared whenever the tests run,
 all of them with `FORMS=all`; `RECORD=1` writes them anew.
+
+**Beside the counter** (crochet along) the finished piece is shown on the form its pattern names, as on the 3D page (`features/counter/along/shape.ts`).
 
 ## 5. What is not there yet
 

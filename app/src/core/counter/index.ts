@@ -18,10 +18,11 @@ export { roundRepeats, findPeriod } from './repeats';
 export type { RepeatPos, RoundRepeats } from './repeats';
 export {
   newProgress, moveTo, next, prev, jumpToRound, jumpToNode, setGranularity, reset, undo, setNote,
-  reconcile, pace, hashText, patternHash, HISTORY_LIMIT, jumpToPiece, pieceProgress, colorStepAt, migrateProgress, stepIdOf,
+  reconcile, pace, hashText, patternHash, HISTORY_LIMIT, jumpToPiece, pieceProgress, colorStepAt, migrateProgress, stepIdOf, doneTo,
 } from './progress';
 export type { CounterProgress, RoundTime, Reconciled, Pace } from './progress';
 export { printItem, printRound, nodeText, graphStepText } from './text';
+export { sewingSteps } from './sewing';
 export {
   newTally, tallyAdd, tallySet, tallyUndo, tallyAddCounter, tallyRemove, tallyRename,
 } from './tally';

@@ -8,7 +8,7 @@ import { formLabel } from '@/features/sim/onForm';
 import { Button, Icon } from '@/ui';
 import { FormPicture } from './FormPicture';
 import { keyOf, type Units } from './state';
-import { dressed, type Shown } from './useForm';
+import { dressed, type Near, type Shown } from './useForm';
 import { both, EDGE_WORDS, ITS_FORM, long, THING } from './words';
 
 const OnForm = lazy(() => import('./OnForm'));
@@ -73,7 +73,7 @@ export function Facts({ shown, units, children }: { shown: Shown; units: Units; 
 const EDGE_LINE = (d: FormDesign) => (d.shape === 'egg' ? 'Two halves, tied together with a ribbon. ' : `Edge: ${EDGE_WORDS[d.edge].toLowerCase()}. `);
 
 /** What is not as it should be, in plain words, with a way to the nearest that lies well. */
-export function Notes({ shown, near, design, units, onTake, onStop, onResume }: { shown: Shown; near: 'looking' | FormPlan | null | undefined; design: FormDesign; units: Units; onTake: (d: FormDesign) => void; onStop?: () => void; onResume?: () => void }) {
+export function Notes({ shown, near, design, units, onTake, onStop, onResume }: { shown: Shown; near: Near | undefined; design: FormDesign; units: Units; onTake: (d: FormDesign) => void; onStop?: () => void; onResume?: () => void }) {
   const p = shown.stage === 'tried' ? shown.plan : null, bad = !!shown.error || (!!p && near !== undefined), list = p?.warnings ?? [];
   if (shown.stopped && shown.stage !== 'tried' && !shown.error) return <div className="lb-notes" role="status"><p><Icon name="info" size={16} /> <span>Stopped. The stitches of a first draft may still change, so it cannot be saved or printed yet.</span></p>{onResume && <div className="lb-notes__near"><Button size="sm" variant="primary" onClick={onResume}>Go on</Button></div>}</div>;
   if (!shown.error && !list.length) return null;
@@ -82,7 +82,8 @@ export function Notes({ shown, near, design, units, onTake, onStop, onResume }: 
       {shown.error ? <p><Icon name="alert" size={16} /> <span><strong>This {THING[design.shape]} cannot be made.</strong> {shown.error}</span></p> : list.map((w) => <p key={w}><Icon name={bad ? 'alert' : 'info'} size={16} /> <span>{w}</span></p>)}
       {near === 'looking' && <p className="lb-notes__near" role="status">Looking for the nearest that lies well{shown.tried ? `: ${shown.tried} ${shown.tried === 1 ? 'draft' : 'drafts'} tried so far` : ''}… {onStop && <Button size="sm" onClick={onStop}>Stop</Button>}</p>}
       {near === null && <p className="lb-notes__near">{shown.stopped ? 'Stopped looking for one that lies better.' : 'None that lies well was found near this one. Other repeats or another idea may do better.'}</p>}
-      {near && near !== 'looking' && <div className="lb-notes__near"><Button size="sm" variant="primary" onClick={() => onTake(near.design)}>Change to {difference(design, near.design, units)}</Button> <span>The nearest that lies well.</span></div>}
+      {near && near !== 'looking' && near.sure && <p className="lb-notes__near">{shown.stopped ? 'Stopped looking for one nearer to this.' : 'None that lies well was found near this one in time.'}</p>}
+      {near && near !== 'looking' && <div className="lb-notes__near"><Button size="sm" variant="primary" onClick={() => onTake(near.design)}>Change to {difference(design, near.design, units)}</Button> <span>{near.sure ? 'This one lies well.' : 'The nearest that lies well.'}</span></div>}
     </div>
   );
 }

@@ -14,7 +14,7 @@ import { BallPicture } from './BallPicture';
 import { Controls } from './Controls';
 import { Results, type ResultTab } from './Results';
 import { Facts, laidOf, Notes, Stage } from './Stage';
-import { Cards, SurpriseBar, SurpriseButtons, type Lucky } from './Start';
+import { Cards, SurpriseAgain, SurpriseBar, useInSight, type Lucky } from './Start';
 import { change, cleanTitle, designOf, keepOf, surprised, withStyle, type BallsState } from './state';
 import { useBall, useBarred, useSurprises, type Near, type Shown } from './useBall';
 import { oneUnit } from './words';
@@ -79,7 +79,7 @@ export function BallPage({ state, commit, ball, barred, idle, lucky, top, undo: 
   const tried = final ? plan : kept.current, laid = useMemo(() => (tried ? laidOf(tried) : null), [tried?.rounds, tried?.finishedCm]); // eslint-disable-line react-hooks/exhaustive-deps
   const text = useMemo(() => (plan ? inTerms(plan.text, state.terms) : ''), [plan, state.terms]);
   const call = useMemo(() => callOf(state), [state]), { actions, open } = useSaveOpen(text, { call });
-  const results = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null);
+  const [bar, seen] = useInSight(), results = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null);
   const show = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   const pick = (s: BallStyle) => commit(withStyle(state, s));
   return (
@@ -92,7 +92,7 @@ export function BallPage({ state, commit, ball, barred, idle, lucky, top, undo: 
           <p>Surprise me keeps what you have chosen yourself and draws the rest. Sizes come from usual stitch sizes, so they are estimates.</p>
         </>} />
       {top}
-      <SurpriseBar state={state} lucky={lucky} onState={commit}>
+      <SurpriseBar bar={bar} state={state} lucky={lucky} onState={commit}>
         <div className="dz-undo" role="group" aria-label="Undo and redo">
           <button type="button" className="dz-iconbtn" aria-label="Undo" title="Undo" disabled={!onUndo} onClick={onUndo}><UndoIcon /></button>
           <button type="button" className="dz-iconbtn" aria-label="Redo" title="Redo" disabled={!onRedo} onClick={onRedo}><RedoIcon /></button>
@@ -104,7 +104,7 @@ export function BallPage({ state, commit, ball, barred, idle, lucky, top, undo: 
           <Stage shown={ball} tried={tried} design={design} balloon={state.balloon} units={state.units} />
           <div className="ui-card lb-about">
             <p className="ht-hat__name">{design.title}</p>
-            <Facts shown={ball} units={state.units}><SurpriseButtons lucky={lucky} /></Facts>
+            <Facts shown={ball} units={state.units}><SurpriseAgain lucky={lucky} seen={seen} /></Facts>
             <Notes shown={ball} near={ball.near} design={design} units={state.units} onTake={(d) => commit(change(state, whatChanges(state.design, d)))} />
             {ball.error && onUndo && <Button size="sm" onClick={onUndo}>Undo the last change</Button>}
           </div>

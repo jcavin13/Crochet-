@@ -8,15 +8,15 @@ import { activePage, NAV } from '@/app/nav';
 import { designerStateKeys } from '@/app/designerReset';
 import { resolveRoute } from '@/app/routes';
 import { inTerms } from '@/core/ball';
-import { FORM_STYLES, ideasFor, LED_ONLY, NOT_A_TOY, planForm, SHAPES, sketchForm, type FormPlan, type Shape } from '@/core/form';
+import { certainForm, FORM_STYLES, ideasFor, LED_ONLY, NOT_A_TOY, planForm, SHAPES, sketchForm, type FormPlan, type Shape } from '@/core/form';
 import { recorded } from '@/core/form/recorded';
 import { compilePattern } from '@/core/notation';
-import { callOf, FormPage, whatChanges, type FormPageProps } from './FormDesigner';
+import { callOf, FormPage, takeNear, whatChanges, type FormPageProps } from './FormDesigner';
 import { pictured } from './pictures';
 import { FormPaper, PrintSheet } from './Results';
 import { pathOf } from './ShapeBar';
 import { difference, laidOf, markOf, trying } from './Stage';
-import { change, ORNAMENTS_KEY, styleState, surprised, type ShapeState } from './state';
+import { change, keyOf, ORNAMENTS_KEY, styleState, surprised, type ShapeState } from './state';
 import { ORNAMENTS, PAINTS } from './words';
 
 const style = (id: string) => FORM_STYLES.find((s) => s.id === id)!, S = (id: string) => styleState(style(id)), plans = new Map<string, FormPlan>(), plan = (id: string) => plans.get(id) ?? plans.set(id, planForm(style(id).design)).get(id)!;
@@ -55,11 +55,14 @@ describe('the page', () => {
   it('one that lies badly may be made, but says so, with one button to the nearest that lies well; one that cannot be made says why', () => {
     const bad = { ...plan('garland-tree'), warnings: ['Round 7 will be pulled tight on the form.'] }, s = change(S('garland-tree'), { order: 5 }), looking = page(s, { plan: bad, near: 'looking', tried: 2, stop: () => {} }); expect(looking).toContain('role="alert"'); expect(text(looking)).toContain('Looking for the nearest that lies well: 2 drafts tried so far'); expect(button(looking, 'Stop')).toHaveLength(1);
     const near = page(s, { plan: bad, near: plan('garland-tree') }); expect(button(near, 'Change to 6 repeats')).toHaveLength(1); expect(text(page(s, { plan: bad, near: null }))).toContain('None that lies well was found near this one');
+    const sure = page(s, { plan: bad, near: { design: certainForm(s.design)!, sure: true } }); expect(text(sure)).toContain('None that lies well was found near this one in time.'); expect(button(sure, 'Change to 6 repeats')).toHaveLength(1); expect(text(sure)).toContain('This one lies well.');
     const none = page(s, { plan: plan('garland-tree'), stage: 'last', error: 'This cannot be worked out in this size.', near: 'looking' }, { undo: () => {} }); expect(text(none)).toContain('This tree cannot be made.'); expect(button(none, 'Undo the last change')).toHaveLength(1); expect(button(none, 'Print')[0][1]).toContain('disabled=""');
   });
   it('how one differs from another, for the button, and what of it is taken', () => {
     const d = S('garland-tree').design, b = S('chapel-bell').design, say = (x: string) => x.replace(/\u00a0/g, ' '); expect(say(difference(d, { ...d, size: { high: 130, wide: 85 } }, 'cm'))).toBe('13 cm high, 8.5 cm wide'); expect(say(difference(b, { ...b, size: { ball: 48, wide: 79, high: 75 }, edge: 'points' }, 'cm'))).toBe('4.8 cm across the ball, an edge of points');
     expect(whatChanges(d, { ...d, order: 5, edge: 'plain' })).toEqual({ order: 5, edge: 'plain' }); expect(whatChanges(d, d)).toEqual({});
+    // what is offered is taken as it was worked out, to the millimetre
+    for (const shape of SHAPES) for (const idea of ideasFor(shape)) { const s = change(styleState(FORM_STYLES.find((x) => x.design.shape === shape)!), { idea }), c = certainForm({ ...s.design, order: 99 })!; expect(keyOf(takeNear(s, c).design), `${shape} ${idea}`).toBe(keyOf(c)); }
   });
   it('UK terms: the stitches change their names; the form, the steps and the warning stay; the same pattern', () => {
     for (const id of Object.values(ONE)) { const p = plan(id), uk = inTerms(p.text, 'UK'), bare = (x: string) => compilePattern(x).pattern!.graph.nodes.map(({ src: _, ...n }) => n); expect(uk, id).toContain('terms: UK'); expect(uk).toMatch(/^form: /m); expect(uk).toContain(style(id).design.shape === 'lantern' ? LED_ONLY : NOT_A_TOY); expect(uk).toContain('Stiffening: 1. Wet the lace'); expect(uk).not.toMatch(/\bsc\b|\bhdc\b/); expect(bare(uk), id).toEqual(bare(p.text)); }

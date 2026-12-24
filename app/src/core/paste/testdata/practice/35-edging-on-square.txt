@@ -1,0 +1,17 @@
+kind: edging
+---- pasted
+Framed swatch
+
+Ch 13.
+Row 1: Sc in 2nd ch from hook and each ch across. (12)
+Rows 2-12: Ch 1, turn, sc in each st across. (12)
+Do not fasten off.
+
+Border
+Rnd 1: Ch 1, turn, *sc in each st across to corner, 3 sc in corner, sc in each row end down the side, 3 sc in corner; repeat from * once more, join.
+---- means
+notation: 2
+Foundation: ch 13.
+Row 1: sc in 2nd ch from hook and in each ch across. (12)
+Rows 2-12: ch 1, sc in each st across. (12)
+Rnd 1: ch 1, 3 sc in corner, sc in each st across to corner, 3 sc in corner, sc in each row end across to corner, 3 sc in corner, sc in each ch across to corner, 3 sc in corner, sc in each row end across, join.

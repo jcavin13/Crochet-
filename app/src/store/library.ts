@@ -13,7 +13,7 @@ import { kv } from './kv';
 import { KEY, readRecord, recordSum } from './records';
 import { markFailed, markSaved, markUnreadable, note, onRetry, useStatus } from './status';
 import { extractTitle, readHeaders, setTitleInText } from './text';
-import type { PatternOrigin, PatternRecord, SavedDesign } from './types';
+import type { PastedFrom, PatternOrigin, PatternRecord, SavedDesign } from './types';
 import type { Pattern } from '@/app/coreApi';
 
 /** Written this long after the last change… */
@@ -47,7 +47,7 @@ type LibraryState = {
   hydrate: () => Promise<void>;
   /** Read again what other tabs wrote (one pattern, or all); unsaved patterns are left alone. */
   refresh: (key?: string) => Promise<void>;
-  create: (init: { text: string; title?: string; origin?: PatternOrigin; graph?: Pattern; design?: SavedDesign }) => PatternRecord;
+  create: (init: { text: string; title?: string; origin?: PatternOrigin; graph?: Pattern; design?: SavedDesign; pasted?: PastedFrom }) => PatternRecord;
   /** Store a complete record under its own id (restoring a backup). Resolves true once stored. */
   add: (rec: PatternRecord) => Promise<boolean>;
   /** Update text; re-derives the title from the `title:` header. Persists debounced. */
@@ -297,9 +297,9 @@ export const useLibrary = create<LibraryState>((set, get) => {
       }
     },
 
-    create: ({ text, title, origin = 'user', graph, design }) => {
+    create: ({ text, title, origin = 'user', graph, design, pasted }) => {
       const now = Date.now();
-      const rec: PatternRecord = { id: newId(), title: title ?? extractTitle(text), text, createdAt: now, updatedAt: now, origin, ...(graph ? { graph } : {}), ...(design ? { design } : {}) };
+      const rec: PatternRecord = { id: newId(), title: title ?? extractTitle(text), text, createdAt: now, updatedAt: now, origin, ...(graph ? { graph } : {}), ...(design ? { design } : {}), ...(pasted ? { pasted } : {}) };
       void putAndWrite(rec);
       return rec;
     },
@@ -331,7 +331,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
     duplicate: (src, titleSuffix = ' (copy)') => {
       const isBuiltin = src.origin === 'fixture' || src.origin === 'corpus';
       const title = isBuiltin ? src.title : src.title + titleSuffix;
-      return get().create({ text: src.text, title, origin: isBuiltin ? 'user' : src.origin, graph: src.graph, design: src.design });
+      return get().create({ text: src.text, title, origin: isBuiltin ? 'user' : src.origin, graph: src.graph, design: src.design, ...(src.pasted ? { pasted: src.pasted } : {}) });
     },
 
     remove: async (id) => {

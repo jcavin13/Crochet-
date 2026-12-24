@@ -120,7 +120,7 @@ function sketchPiece(d: FormDesign, spec: FormSpec): FormPiece {
 }
 
 /** Of the drafts that look best the first that fits the form asked for with no round too narrow or too full; else the one that comes nearest. */
-export function planPiece(d: FormDesign, spec: FormSpec, tries = 10, patience = Infinity): FormPiece {
+export function planPiece(d: FormDesign, spec: FormSpec, tries = 10, patience = Infinity, late: () => boolean = () => false): FormPiece {
   const params = paramSetById(d.threadId);
   if (!params) throw new FormError(`There are no stitch sizes for "${d.threadId}".`);
   let over = 1.03, more = 0, best: FormPiece | undefined, least = Infinity, left = tries;
@@ -135,7 +135,7 @@ export function planPiece(d: FormDesign, spec: FormSpec, tries = 10, patience = 
       left--; found.push(p.size); tugs.push(p.tug ?? 0);
       const faults = p.narrow.length + p.full.length + 0.4 * (p.atLimit?.length ?? 0) + (p.worst > STRAINED ? 1 : 0), off = 100 * Math.abs(p.size - 1), short = p.tall === undefined ? 0 : 100 * Math.abs(p.tall / spec.high! - 1);
       if (!faults && off < 2.5 && short < 5) return p;
-      if (tries - left >= patience) throw new FormError('Not at once.');
+      if (tries - left >= patience || late()) throw new FormError('Not at once.');
       for (const n of [...p.narrow, ...p.full]) avoid.add(roundKey(n - 1, x.b.rounds[n - 1].ops));
       const bad = faults + 0.6 * Math.max(0, off - 2) + 0.2 * Math.max(0, short - 4) + 0.1 * (x.cost - list[0].cost);
       if (bad < least) { least = bad; best = p; }
@@ -182,9 +182,9 @@ const WINGS: readonly string[][] = [
 export const planForm = (d: FormDesign, tries = 10): FormPlan => whole(d, (f) => planPiece(d, f, tries));
 /**
  * The same plan, but only if one of the first few drafts of each piece is good; else it gives up. For looking through many designs: most of the
- * time goes into those that never come out well.
+ * time goes into those that never come out well. `late`: there is no time for another draft.
  */
-export const planIfGood = (d: FormDesign, patience = 4): FormPlan => whole(d, (f) => planPiece(d, f, 10, patience));
+export const planIfGood = (d: FormDesign, patience = 4, late?: () => boolean): FormPlan => whole(d, (f) => planPiece(d, f, 10, patience, late));
 /** The same with the pencil only: quick, its size good to a few per cent, nothing tried on. */
 export const sketchForm = (d: FormDesign): FormPlan => whole(d, (f) => sketchPiece(d, f));
 function whole(d: FormDesign, piece: (f: FormSpec) => FormPiece): FormPlan {

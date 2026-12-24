@@ -1,7 +1,7 @@
 // What the page offers for each shape, and what goes with what.
 import { describe, expect, it } from 'vitest';
 import { cardSheets } from './sheets';
-import { cannot, edgesFor, FORM_IDEAS, FORM_STYLES, formLiesWell, formsNearBy, formsOf, formThreads, ideasFor, leastIn, MEASURES, nearestForm, ordersFor, planForm, SHAPES, sizeFor, sketchForm, takesSecond, tooLarge, VARIANTS, withForm, type FormDesign } from './index';
+import { cannot, certainForm, edgesFor, FORM_IDEAS, FORM_STYLES, formLiesWell, formsNearBy, formsOf, formThreads, ideasFor, leastIn, MEASURES, nearestForm, onTriedForm, ordersFor, planForm, SHAPES, sizeFor, sketchForm, takesSecond, tooLarge, VARIANTS, withForm, type FormDesign } from './index';
 
 const design = (id: string): FormDesign => FORM_STYLES.find((s) => s.id === id)!.design, first = (shape: string) => FORM_STYLES.find((s) => s.design.shape === shape)!.design;
 
@@ -49,6 +49,18 @@ describe('the nearest that lies well', () => {
   });
   it('a star is for the crown of a small bell: said at once, and the nearest is the largest that goes', { timeout: 60000 }, () => {
     const d = withForm(first('bell'), { idea: 'star' }); expect(d.size.ball).toBe(50); expect(tooLarge(d)).toBe(true); expect(tooLarge(design('star-bell'))).toBe(false); expect(formsNearBy(d)[0].size.ball).toBe(45); expect(nearestForm(d)!.design.size.ball).toBe(45);
+  });
+  it('for every idea there is one that is known to lie well, to offer when none is found in time', () => {
+    for (const shape of SHAPES) for (const idea of ideasFor(shape)) {
+      const d = withForm(first(shape), { idea }), c = certainForm({ ...d, order: 99, title: 'Mine', color: { name: 'X', hex: '#123456' } })!; expect(c, `${shape} ${idea}`).toMatchObject({ shape, idea, title: 'Mine', color: { name: 'X' } }); expect(certainForm(c)).toBeNull();
+      expect(ordersFor(shape, idea, c), `${shape} ${idea}`).toContain(c.order); expect(edgesFor(c)).toContain(c.edge); expect(withForm(c, {})).toEqual(c); expect(formsNearBy({ ...d, order: ordersFor(shape, idea, d)[0] }).length).toBeGreaterThan(1);
+    }
+    expect(certainForm({ ...first('tree'), order: 5, threadId: 'fingering-1_2.75mm' })).toBeNull();
+  });
+  if (process.env.FORMS === 'all') for (const shape of SHAPES) for (const idea of ideasFor(shape)) it(`${shape} ${idea}: the one that is known to lie well does`, { timeout: 180000 }, () => { expect(planForm(certainForm({ ...withForm(first(shape), { idea }), order: 99 })!).warnings).toEqual([]); });
+  it('stops in the middle of a design when the time is up', () => {
+    // (every look at the clock takes a second: the first draft of the first design is the last)
+    let t = 0, n = 0; onTriedForm(() => n++); expect(nearestForm(withForm(first('egg'), { idea: 'star', order: 7, size: { high: 60 } }), 0.5, () => (t += 0.4))).toBeNull(); onTriedForm(() => {}); expect(n).toBeLessThan(3);
   });
   it('what cannot be made is told from a fault of the program', () => { let e: unknown; try { sketchForm({ ...first('tree'), idea: 'star' }); } catch (x) { e = x; } expect(cannot(e)).toBe(true); expect(cannot(new TypeError('x'))).toBe(false); });
 });

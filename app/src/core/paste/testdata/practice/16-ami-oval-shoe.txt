@@ -1,0 +1,16 @@
+kind: amigurumi
+---- pasted
+Doll shoe sole
+Ch 6.
+Rnd 1: starting in 2nd ch from hook, sc in next 4 ch, 3 sc in last ch, working on the other side of the chain sc in next 3 ch, 2 sc in last ch. (12)
+Rnd 2: inc, 3 sc, 3 inc, 3 sc, 2 inc. (18)
+Rnd 3: BLO sc in each st around (18)
+Rnd 4: 6 sc, 3 dec, 6 sc (15)
+Sl st in next st and fasten off.
+---- means
+notation: 2
+Foundation: ch 6.
+Rnd 1: sc in 2nd ch from hook, sc in next 3 ch, 3 sc in next ch, working along the other side of the chain, sc in next 3 ch, 2 sc in next ch. (12)
+Rnd 2: inc, 3 sc, 3 inc, 3 sc, 2 inc. (18)
+Rnd 3: sc in blo of each st around. (18)
+Rnd 4: 6 sc, 3 dec, 6 sc, join. Fasten off. (15)

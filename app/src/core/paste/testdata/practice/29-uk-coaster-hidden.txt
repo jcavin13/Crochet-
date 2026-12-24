@@ -1,0 +1,15 @@
+kind: UK terms
+---- pasted
+Kitchen coaster
+
+Make a magic ring.
+Rnd 1: 3ch, 11tr into ring, ss into 3rd of 3ch. (12 tr)
+Rnd 2: 3ch, 1tr into same place as ss, *2tr into next tr, rep from * to end, ss into 3rd of 3ch. (24 tr)
+Rnd 3: 1ch, 1dc into same place as ss, 2dc into next tr, *1dc into next tr, 2dc into next tr, rep from * to end, ss into first dc. (36 dc)
+Fasten off and weave in ends.
+---- means
+terms: UK
+notation: 2
+Rnd 1: mr, ch 3 (counts as tr), 11 tr in ring, join. (12)
+Rnd 2: ch 3 (counts as tr), tr in same st, *2 tr in next st* around, join. (24)
+Rnd 3: ch 1, dc in same st, 2 dc in next st, *dc in next st, 2 dc in next st* around, join. Fasten off. (36)

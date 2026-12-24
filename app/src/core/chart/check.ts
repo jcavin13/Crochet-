@@ -144,7 +144,10 @@ export function chartFaults(layout: ChartLayout, graph: Graph): ChartFault[] {
     for (const id of ids) if (!f.nodes.includes(id)) f.nodes.push(id);
   };
   const pieceOf = (round: number) => graph.rounds[round]?.piece ?? -1;
-  const schematic = schematicFrom(layout);
+  const schematicWhole = schematicFrom(layout);
+  // (parts that are sewn together: each closes by itself)
+  const parts = graph.sewing && layout.project?.pieces.map((P) => (P.local ? P.firstRound + schematicFrom(P.local) : Infinity));
+  const schematicAt = (k: number) => (parts ? parts[pieceOf(k)] ?? Infinity : schematicWhole);
   /** nodes that are where they can be drawn at all */
   const ok = new Uint8Array(graph.nodes.length);
   const inward = new Map<number, number[]>();
@@ -172,7 +175,7 @@ export function chartFaults(layout: ChartLayout, graph: Graph): ChartFault[] {
       count('round', k);
       if (Math.abs(dist(n, o) - n.r) > 0.6) fail('round', k, nd.id);
     }
-    if (k >= schematic || !nd.into.length) continue;
+    if (k >= schematicAt(k) || !nd.into.length) continue;
     // (worked onto another piece of the project: tied to it, not standing on it)
     if (nd.into.some((a) => pieceOf('node' in a ? graph.nodes[a.node]?.round : graph.spaces[a.space]?.round) !== pieceOf(k))) continue;
     count('foot', k);

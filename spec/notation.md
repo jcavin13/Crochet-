@@ -978,6 +978,25 @@ assembly    = "assembly" , ":" , ( ( "grid" | "honeycomb" ) , INT , "x" , INT | 
               [ "," , "joined as you go" | ";" , "seams" , METHOD , [ "(" , KEY , ")" ] , [ "blo" ] ]
             | "assembly" , ":" , "place" , NAME , "at" , NUM , "," , NUM , [ "," , NUM ] , { ";" , NAME , "at" , … } ;
 border      = "border" , [ "(" , KEY , ")" ] , ":" , NEWLINE , round , { round } ;
+(* sewing finished pieces together (spec/project.md 3): one line for each piece that is sewn on *)
+sew         = "sew" , NAME , "to" , NAME , ":" , where , { "," , ( "cupped" | pointing | turn ) } , [ "." ] ;
+where       = "over" , rnds , "," , centred                              (* its open edge lies on those rounds *)
+            | ( "flat" | "edge shut" ) , "," , "from" , spot , "to" , spot   (* its last round is sewn shut along a line *)
+            | "all round" , "Rnd" , INT | "edge to edge"
+            | "laid flat" , "," , centred ;
+centred     = "centred" , ( "on" , spot | gap ) ;
+spot        = "st" , INT , "of" , "Rnd" , INT | gap ;
+gap         = "between sts" , INT , "and" , INT , "of" , "Rnd" , INT ;
+rnds        = ( "Rnd" | "Rnds" ) , INT , [ "-" , INT ] ;
+pointing    = "pointing" , way , { "and" , way } ;        way = "up" | "down" | "forwards" | "backwards" | "out" ;
+turn        = spot , facing ;                             facing = "at the" , ( "front" | "back" | "top" | "bottom" ) ;
+hold        = "hold" , NAME , ":" , "Rnd 1" , facing , [ "," , turn ] , [ "." ] ;
+eyes        = ( "eyes" | "eye" ) , "on" , NAME , ":" , NUM , "mm" , "," , [ "stitched in" , KEY , "," ] ,
+              ( "between Rnds" , INT , "and" , INT , "," , "either side of sts" , INT , [ "-" , INT ]
+              | "at" , spot , { "and" , spot } | "in the ring" ) , [ "." ] ;
+embroidery  = EMB , "on" , NAME , ":" , "in" , KEY , "," , [ "filled" , "," ] , path , { "and" , path } , [ "." ] ;
+path        = "from" , spot , "to" , spot , { "to" , spot } ;
+EMB         = "nose" | "mouth" | "nostrils" | "whiskers" | "cheeks" | "eyebrows" | "eyebrow" | "embroidery" ;
 METHOD      = "as you go" | "sc seam" | "sl st seam" | "whip stitch" | "mattress" ;   (* UK: "dc seam", "ss seam" *)
 (* in rounds *)
 item       += "along" , ( "side" | "point" ) , INT , "of" , NAME ;
@@ -1567,7 +1586,7 @@ Codes: `E_SYNTAX`, `E_UNKNOWN_STITCH`, `E_UNCLOSED_REPEAT`, `E_UNCLOSED_GROUP`, 
 `E_COUNT_MISMATCH`, `E_AFTER_FASTEN_OFF`, `E_UNKNOWN_COLOR` (3.10), `W_UNWORKED`, `W_UNKNOWN_HEADER`,
 `W_GROUP_NO_PLACE` (3.6), `W_COUNT_PLACE`, `W_SUFFIX_COUNT` (3.2), `W_COUNT_INCOMPLETE` (3.8),
 `E_JOIN_MISMATCH`, `E_UNKNOWN_PIECE`, `E_UNKNOWN_SIDE`, `E_SIDE_JOINED_TWICE`, `E_JOIN_ORDER`,
-`W_PIECE_UNJOINED`, `W_JOIN_LOOP`, `E_NO_ASSEMBLY` (3.12, spec/project.md),
+`W_PIECE_UNJOINED`, `W_JOIN_LOOP`, `E_NO_ASSEMBLY`, `E_SEW_PLACE`, `W_SEW_FIT`, `W_SEW_OVERLAP` (3.12, spec/project.md),
 `W_SHAPE` (3.11), `I_COUNT_UNVERIFIED`,
 `I_REDUNDANT_TURN`, `I_UNWORKED_TCH`. A pattern that grows past 50 000 nodes (e.g. a mistyped
 `ch 200000`) is `E_SYNTAX`: the largest crochet object on record has about 25 500 stitches, and a

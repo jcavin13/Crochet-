@@ -1,0 +1,18 @@
+kind: scarves in rows
+---- pasted
+Mitered square
+
+Ch 24
+Row 1: sc in 2nd ch from hook and in next 9 ch, sc3tog, sc in last 10 ch. Turn. (21)
+Row 2: Ch 1, sc in first 9 sts, sc3tog, sc in last 9 sts. Turn. (19)
+Row 3: Ch 1, sc in first 8 sts, sc3tog, sc in last 8 sts. Turn. (17)
+Row 4: Ch 1, sc in first 7 sts, sc3tog, sc in last 7 sts. Turn. (15)
+Row 5: Ch 1, sc in first 6 sts, sc3tog, sc in last 6 sts. Turn. (13)
+Fasten off.
+---- means
+notation: 2
+Row 1: ch 24, sc in 2nd ch from hook, sc in next 9 ch, sc3tog over next 3 ch, sc in next 10 ch. (21)
+Row 2: ch 1, sc in next 9 sts, sc3tog over next 3 sts, sc in next 9 sts. (19)
+Row 3: ch 1, sc in next 8 sts, sc3tog over next 3 sts, sc in next 8 sts. (17)
+Row 4: ch 1, sc in next 7 sts, sc3tog over next 3 sts, sc in next 7 sts. (15)
+Row 5: ch 1, sc in next 6 sts, sc3tog over next 3 sts, sc in next 6 sts. (13) Fasten off.

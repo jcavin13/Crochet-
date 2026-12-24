@@ -1,0 +1,12 @@
+kind: badly formatted
+---- pasted
+How I make my favicon-sized circles:
+
+Step 1. Magic ring, 8 sc, slip stitch to close.
+Step 2. Chain 1 and put 2 sc in every stitch. Slip stitch to close. You should have 16.
+Step 3. Chain 1, sc in the first stitch, 2 sc in the second stitch, and keep going like that all the way round. Slip stitch to close. You should have 24.
+---- means
+notation: 2
+Rnd 1: mr, 8 sc in ring, join. (8)
+Rnd 2: ch 1, 2 sc in each st around, join. (16)
+Rnd 3: ch 1, sc in same st, 2 sc in next st, *sc in next st, 2 sc in next st* x7, join. (24)

@@ -26,10 +26,16 @@ const HUES: Readonly<Record<Shape, readonly BallColor[]>> = {
   tree: named('Pine', 'Pine', 'White', 'White', 'Ecru', 'Old gold'), bell: named('White', 'Old gold', 'Ecru', 'Ice blue', 'Holly red', 'Silver grey'), icicle: named('White', 'White', 'Ice blue', 'Silver grey'),
   egg: [...named('White', 'Ecru'), { name: 'Primrose', hex: '#ecd98a' }, { name: 'Lilac', hex: '#c3b1d8' }, { name: 'Blush', hex: '#e8b9b4' }, { name: 'Mint', hex: '#b5d3c0' }], angel: named('White', 'White', 'Ecru', 'Ice blue'), lantern: named('White', 'White', 'Ecru', 'Old gold'),
 };
-const NAMES: Readonly<Record<Shape, readonly string[]>> = {
-  tree: ['Market tree', 'Little fir', 'Forest edge', 'Twelfth night', 'Window tree', 'Hill tree', 'First snow'], bell: ['Vesper bell', 'Sleigh bell', 'School bell', 'Harbour bell', 'Evening bell', 'Garden bell'],
-  egg: ['Meadow egg', 'April egg', 'Nest egg', 'Garden egg', 'Sunday egg', 'Orchard egg'], icicle: ['Gutter icicle', 'North icicle', 'January icicle', 'Thaw', 'Barn icicle', 'Still night'],
-  lantern: ['Porch light', 'Reading light', 'Garden light', 'Quiet light', 'Window light', 'Path light'], angel: ['Choir angel', 'Treetop angel', 'Candle angel', 'Snow angel', 'Kitchen angel'],
+/**
+ * The name of a drawn one: a word from its number, then what it looks like ("Harbour petal bell"). Numbers that differ by less than there are
+ * words have different words, so whoever hands out the numbers can see to it that no two in a row are called the same (features/ornaments).
+ */
+const WORDS = ['Market', 'Harbour', 'Attic', 'Starlit', 'Meadow', 'Station', 'Quiet', 'Orchard', 'Midnight', 'Cottage', 'River', 'Morning', 'Forest', 'Bakery', 'Northern', 'Garden', 'Twilight', 'Village', 'Mountain', 'Kitchen', 'Moonlit', 'Bridge', 'Valley', 'Window',
+  'Island', 'Evening', 'Hearth', 'Lakeside', 'Barn', 'Sunday', 'Hill', 'School'] as const;
+export const nameWord = (seed: number): string => WORDS[(seed >>> 0) % WORDS.length];
+const LOOKS: Readonly<Record<FormIdea, string>> = {
+  star: 'star', leaves: 'ribbon', fans: 'shell', scales: 'scale', puffs: 'puff', wheel: 'basket', pineapple: 'pineapple', swirl: 'swirl', berries: 'berry', boughs: 'fan', petals: 'petal', web: 'web', diamonds: 'diamond', chequers: 'chequer',
+  belt: 'picture', arches: 'arch', twist: 'spiral', ropes: 'bead', ribs: 'pleat', tiers: 'flounce', garland: 'garland',
 };
 type Rand = () => number;
 const pick = <T,>(r: Rand, xs: readonly T[]): T => xs[Math.min(xs.length - 1, Math.floor(r() * xs.length))];
@@ -54,7 +60,7 @@ export function drawForm(r: Rand, seed: number, keep: FormKeep): FormDesign {
   const wish = pick(r, USUAL[shape]), size = keep.size ?? sizeFor(shape, Object.fromEntries(MEASURES[shape].map((m) => [m.key, Math.max(leastIn(m, threadId), wish[m.key]!)])));
   const edges = edgesFor({ shape, idea }), edge: Edge = keep.edge && edges.includes(keep.edge) ? keep.edge : pick(r, edges), color = keep.color ?? pick(r, HUES[shape]), lip = r() < 0.6;
   const two = keep.second ?? (takesSecond({ shape, idea, form }) && (idea === 'garland' || idea === 'twist' || r() < 0.6) ? (shape === 'angel' ? pick(r, named('Old gold', 'Old gold', 'Silver grey')) : shape === 'icicle' ? icy(color) : second(r, color)) : undefined);
-  return { ...withForm({ title: pick(r, NAMES[shape]), shape, size, idea, ...(form ? { form } : {}), order, edge, ...(shape === 'bell' && lip ? { flare: 1 } : {}), threadId, ...(keep.hookMm ? { hookMm: keep.hookMm } : {}), color, ...(two ? { second: two } : {}) }, {}), seed };
+  return { ...withForm({ title: `${nameWord(seed)} ${LOOKS[idea]} ${shape}`, shape, size, idea, ...(form ? { form } : {}), order, edge, ...(shape === 'bell' && lip ? { flare: 1 } : {}), threadId, ...(keep.hookMm ? { hookMm: keep.hookMm } : {}), color, ...(two ? { second: two } : {}) }, {}), seed };
 }
 
 /** Share of a round that is close stitches, not loops. */

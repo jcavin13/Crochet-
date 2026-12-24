@@ -1,0 +1,11 @@
+kind: scarf in rows
+---- pasted
+Granny stripe doll scarf
+
+Ch 25
+Row 1: 2 dc in 4th ch from hook, *sk 2 ch, 3 dc in next ch; rep from * to last 3 ch, sk 2 ch, dc in last ch. Turn.
+Row 2: Ch 3, *3 dc in sp between next two groups; rep from * across, dc in top of turning ch. Turn.
+---- means
+notation: 2
+Row 1: ch 25, 2 dc in 4th ch from hook (skipped ch count as dc), *sk next 2 ch, 3 dc in next ch* x6, sk next 2 ch, dc in next ch.
+Row 2: ch 3 (counts as dc), *3 dc between 3rd and 4th sts* x6, sk next 2 sts, dc in next st.

@@ -75,10 +75,10 @@ export const newSeed = () => Math.floor(Math.random() * 1_000_000);
 
 /** The next surprise, worked out while this one is looked at (ahead.ts). `keep`: what is settled; `idle`: the ball on the page is done. */
 export const useSurprises = (keep: BallKeep, idle: boolean) => useDrawn<BallPlan, BallKeep>(room, remember, keep, idle);
-/** The same for anything that is drawn: `room` and `remember` must stay the same from one call to the next. */
-export function useDrawn<P, K>(room: () => Drawer<P, K>, remember: (p: P) => void, keep: K, idle: boolean): { next: () => Promise<NextOf<P>>; stop: () => void; tried: number; calm: boolean } {
+/** The same for anything that is drawn: `room`, `remember` and `seed` must stay the same from one call to the next. */
+export function useDrawn<P, K>(room: () => Drawer<P, K>, remember: (p: P) => void, keep: K, idle: boolean, seed: () => number = newSeed): { next: () => Promise<NextOf<P>>; stop: () => void; tried: number; calm: boolean } {
   const kept = JSON.stringify(keep), it = useRef<AheadOf<P> | null>(null), [, tell] = useState(0);
-  const get = useCallback(() => (it.current ??= ahead<P, K>({ room, seed: newSeed, sparing, hidden: () => document.visibilityState === 'hidden', changed: () => tell((n) => n + 1) })), [room]);
+  const get = useCallback(() => (it.current ??= ahead<P, K>({ room, seed, sparing, hidden: () => document.visibilityState === 'hidden', changed: () => tell((n) => n + 1) })), [room, seed]);
   useEffect(() => () => { it.current?.close(); it.current = null; }, []);
   useEffect(() => {
     const look = () => get().settle(kept, idle);

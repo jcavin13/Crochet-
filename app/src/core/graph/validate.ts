@@ -177,6 +177,25 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
     }
   } else if (rounds.some((r) => r.piece !== undefined)) add({ severity: 'error', code: 'G_PIECE', message: 'rounds name pieces but graph.pieces is missing' });
 
+  // sewing (spec/project.md 3): places name rounds and stitches of the piece they lie on
+  if (g.sewing !== undefined) {
+    const w = g.sewing, on = (id: number, s: { round: number; st: number } | undefined, what: string) => {
+      const P = pieces?.[id];
+      if (!s) return;
+      if (!P || !(s.round >= P.firstRound && s.round <= P.lastRound)) add({ severity: 'error', code: 'G_PIECE', message: `sewing: ${what} names round ${s.round}, which is not a round of ${P?.name ?? `piece ${id}`}` });
+      else if (!(s.st >= 1 && s.st <= rounds[s.round].stitchCount + 0.5)) add({ severity: 'error', code: 'G_PIECE', message: `sewing: ${what} names stitch ${s.st} of ${rounds[s.round].label} of ${P.name}, which has ${rounds[s.round].stitchCount}` });
+    };
+    if (w.hold) { if (!pieces?.[w.hold.piece]) add({ severity: 'error', code: 'G_PIECE', message: `sewing: hold names piece ${w.hold.piece}, which does not exist` }); on(w.hold.piece, w.hold.turn?.spot, 'hold'); }
+    const seen = new Set<number>();
+    for (const p of w.parts) {
+      const what = pieces?.[p.piece]?.name ?? `piece ${p.piece}`;
+      if (!pieces?.[p.piece] || !pieces[p.to] || p.piece === p.to || seen.has(p.piece)) add({ severity: 'error', code: 'G_PIECE', message: `sewing: ${what} is sewn to nothing, to itself or twice` });
+      seen.add(p.piece);
+      on(p.to, p.at, what); on(p.to, p.from, what); on(p.to, p.until, what); on(p.piece, p.turn?.spot, what);
+    }
+    for (const d of w.details) for (const l of d.lines) for (const s of l) if (s !== 'ring') on(d.piece, s, d.what);
+  }
+
   if (g.shape !== undefined) {
     const sh = g.shape;
     if (!sh || typeof sh.n !== 'number' || !(sh.n === 0 || (sh.n >= 3 && sh.n <= 12))) add({ severity: 'error', code: 'G_SHAPE', message: `graph.shape.n must be 0 (circle) or 3–12, not ${JSON.stringify(sh?.n)}` });
