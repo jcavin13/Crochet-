@@ -1,4 +1,5 @@
 /** The words of an animal's pattern. */
+import { rewrite } from '../notation';
 import { hookLabel } from '../amigurumi';
 import { paramSetById } from '../params';
 import { ROLE_KEY } from './looks';
@@ -49,4 +50,10 @@ export function animalText(p: AnimalPlan): string {
     : '# Safety eyes are not for children under 3: they can come off and be swallowed. Embroider the eyes for them.');
   for (const s of p.sewing) { for (const b of s.say ?? []) lines.push(`# ${b}`); lines.push(s.text); }
   return `${lines.join('\n')}\n`;
+}
+
+/** The pattern in US or UK terms, its notes included. */
+export function animalInTerms(text: string, terms: 'US' | 'UK'): string {
+  if (terms === 'US') return text;
+  return rewrite(text, { terms }).replace('= 10 cm in sc before', '= 10 cm in dc before').replace('A bobble is 5 dc closed together in one stitch (UK: 5 tr).', 'A bobble is 5 tr closed together in one stitch.');
 }

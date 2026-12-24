@@ -3,7 +3,8 @@
  * for is met by scaling the whole until the rounds add up to it. Pure; no DOM.
  */
 import { gaugeFromParams, paramsFromGauge } from '../amigurumi';
-import { paramSetById, stitchParam, type ParamSet } from '../params';
+import { hatYarn } from '../hat/yarns';
+import { stitchParam, type ParamSet } from '../params';
 import { settled, type LeftOut } from './choices';
 import { ears, eyes, eyeSize, face } from './face';
 import { arms, spout, backParts, belly, tail, uprightLegs } from './limbs';
@@ -16,7 +17,7 @@ import { AnimalError, type AnimalDesign, type AnimalPlan, type Role } from './ty
 
 export function planAnimal(asked: AnimalDesign): AnimalPlan {
   const { design: d, left } = settled(asked);
-  const base = paramSetById(d.yarnId);
+  const base = hatYarn(d.yarnId);
   if (!base) throw new AnimalError('Choose a yarn first.');
   if (d.gauge && !(d.gauge.stitches > 0 && d.gauge.rows > 0)) throw new AnimalError('Enter stitches and rounds in 10 cm, both above zero.');
   if (!(d.sizeCm >= 5 && d.sizeCm <= 80)) throw new AnimalError('Enter a height between 5 and 80 cm.');

@@ -11,4 +11,4 @@ export { randomAnimal, type AnimalKeep } from './random';
 export { setsOf, type ColourSet } from './sets';
 export { planAnimal } from './plan';
 export { choose, offersOf, refusal, settled, type Choice, type LeftOut, type Offers } from './choices';
-export { animalText } from './text';
+export { animalInTerms, animalText } from './text';

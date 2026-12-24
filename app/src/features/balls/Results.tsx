@@ -1,12 +1,12 @@
 /** The written pattern with the starching steps, its chart, the thread, and the page to print. */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useMemo, useState, type ReactNode } from 'react';
 import { WrittenText } from '@/app/WrittenText';
 import { TermsNote } from '@/app/TermsNote';
 import { chartText, makingUp, type BallPlan } from '@/core/ball';
 import { compilePattern, copyIn } from '@/core/notation';
 import { ChartView } from '@/features/chart/ChartView';
 import { copyText } from '@/features/designer/DoilyDesigner';
+import { Paper } from '@/features/designer/Paper';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { Badge, Button, SegmentedControl, Tabs } from '@/ui';
 import { BallPicture } from './BallPicture';
@@ -53,7 +53,7 @@ export function Results({ plan, text, final, laid, title, onTitle, terms, onTerm
         <p className="ht-note">{plan.design.construction === 'halves' ? 'One half, seen from its middle and laid flat. The other is the same, but its last round is joined to this one loop by loop. On the ball the rounds near the join are narrower than drawn.' : 'Seen from the first end, laid flat. On the ball the outer rounds get narrower again and close at the other end.'}</p>
       </> : wait))}
       {panel('thread', tab === 'thread' && (laid ? <YarnPanel pattern={laid.pattern} params={laid.params} defaultOpen title={null} colorLabels={Object.fromEntries(inksOf(plan.design).map((i) => [i.mark, { label: i.color.name, css: i.color.hex }]))} /> : wait))}
-      {paper && <Paper onDone={() => setPaper(false)}><PrintSheet plan={plan} text={text} units={units} balloon={balloon} terms={terms} /></Paper>}
+      {paper && <Paper mark="lb-printing" onDone={() => setPaper(false)}><PrintSheet plan={plan} text={text} units={units} balloon={balloon} terms={terms} /></Paper>}
     </section>
   );
 }
@@ -75,18 +75,6 @@ function Making({ plan, terms }: { plan: BallPlan; terms: 'US' | 'UK' }) {
       <ol>{m.stiffen.map((s) => <li key={s}>{s}</li>)}</ol>
     </section>
   );
-}
-
-/** Puts a sheet on the page alone, prints it, and takes it away again. */
-function Paper({ children, onDone }: { children: ReactNode; onDone: () => void }) {
-  useEffect(() => {
-    document.body.classList.add('lb-printing');
-    const done = () => onDone(); window.addEventListener('afterprint', done);
-    // (the picture is there with the next frame)
-    const t = setTimeout(() => window.print(), 60);
-    return () => { clearTimeout(t); window.removeEventListener('afterprint', done); document.body.classList.remove('lb-printing'); };
-  }, [onDone]);
-  return createPortal(children, document.body);
 }
 
 /** The pattern as a leaflet: the picture and the size, the balloon warning, the rounds, and what comes after them. */

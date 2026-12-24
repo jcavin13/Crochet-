@@ -1,4 +1,6 @@
 /** Sewing lines (spec/project.md 3.y): what they mean, how they are written back, and what is said when one is wrong. */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { animal, planAnimal } from '../animal';
 import { stripSrc } from '../graph';
@@ -90,6 +92,15 @@ describe('sewing lines', () => {
     // `sew:` and `eyes:` were unknown headers before, and still are
     for (const h of ['sew: Left ear to Body.', 'eyes: 9 mm']) expect(compilePattern(`${h}\n${PIECES}`).diagnostics.map((d) => d.code)).toContain('W_UNKNOWN_HEADER');
     expect(compilePattern(`${PIECES}# sew Left ear to Body: over Rnds 5-9.`).pattern!.graph.sewing).toBeUndefined();
+  });
+});
+
+describe('the notation guide', () => {
+  it('its example of a stuffed animal compiles without a word, and every line it quotes is read', () => {
+    const tsx = readFileSync(resolve(__dirname, '../../features/about/NotationGuide.tsx'), 'utf8'), section = tsx.slice(tsx.indexOf('<h2 id="sewing">'), tsx.indexOf('<h2 id="lace">')), example = /<pre>\{`([\s\S]*?)`\}<\/pre>/.exec(section)![1], c = compilePattern(example);
+    expect(c.diagnostics).toEqual([]); expect(c.pattern!.graph.sewing!.parts).toHaveLength(3);
+    const quoted = [...section.matchAll(/<code>((?:sew|hold|eyes|mouth) [^<]*)<\/code>/g)].map((m) => m[1].replace(/&[lr]squo;/g, '’')); expect(quoted.length).toBeGreaterThanOrEqual(7);
+    for (const q of quoted) expect(compilePattern(`${example}\n${q}`).diagnostics.filter((d) => d.severity === 'error' && !/already|twice|no piece|There is no|does not exist|itself sewn|sewn on/i.test(d.message)).map((d) => `${q}: ${d.message}`)).toEqual([]);
   });
 });
 
