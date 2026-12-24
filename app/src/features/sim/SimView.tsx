@@ -373,7 +373,7 @@ export function SimView(props: SimViewProps) {
             <GlBoundary fallback={svg} onError={() => setGlFailed(true)}>
               <Suspense fallback={svg}>
                 <Scene3D topology={topology} look={look} network={network ?? undefined} settled={done} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode}
-                  fitKey={fitKey} autoFit elevation={elev} turn={props.turn} distance={standing === true ? 1.2 : stuff || onBall ? 1.12 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} inside={props.inside} balloon={balloon} details={details} />
+                  fitKey={fitKey} autoFit elevation={elev} turn={props.turn} distance={standing === true ? 1.2 : stuff || onBall ? 1.12 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} inside={props.inside} balloon={balloon} details={details} tight={!!pattern.graph.sewing} />
               </Suspense>
             </GlBoundary>
           ) : svg

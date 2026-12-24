@@ -45,7 +45,8 @@
           "description": "Optional (notation.md 3.11): the declared outline, from the shape: / shape-from: headers. n = 0: a circle (the corner detector is not consulted); n >= 3: an n-gon whose corners the detector finds in guided mode; rect: a rectangle (four corners, not evenly spaced); from: index of the first polygon round (graph.rounds).",
           "properties": {"n": {"type": "integer", "minimum": 0, "maximum": 12}, "rect": {"type": "boolean"}, "from": {"type": "integer", "minimum": 0}}},
         "pieces": {"type": "array", "items": {"$ref": "#/$defs/piece"},
-          "description": "Optional (spec/project.md 1): the pieces of a multi-piece pattern in working order; absent = one piece. Node i follows node i-1 along the yarn only when both are in the same piece. Anchors may point into earlier pieces (joins)."}
+          "description": "Optional (spec/project.md 1): the pieces of a multi-piece pattern in working order; absent = one piece. Node i follows node i-1 along the yarn only when both are in the same piece. Anchors may point into earlier pieces (joins)."},
+        "sewing": {"$ref": "#/$defs/sewing"}
       }
     }
   },
@@ -159,6 +160,32 @@
             "point": {"type": "integer", "minimum": 1}, "toPoint": {"type": "integer", "minimum": 1},
             "pointAt": {"type": "number", "minimum": 1, "description": "picot / loop joins between circles: the joined picot's position on piece, in touch-point steps (1-based, fractional)"}, "toPointAt": {"type": "number", "minimum": 1, "description": "… on to"},
             "blo": {"type": "boolean"}, "easing": {"type": "boolean"}, "at": {"enum": ["loops", "picots"], "description": "join-as-you-go only at the side's chain loops, or only at its picots (spec/project.md 4)"}, "index": {"type": "integer", "minimum": 1, "description": "joining picot a to picot b / loop a to loop b: a"}, "toIndex": {"type": "integer", "minimum": 1, "description": "… b"}}}}
+      }
+    },
+    "spot": {
+      "type": "object", "required": ["round", "st"], "additionalProperties": false,
+      "description": "a place on a piece worked in rounds: the top of stitch st (1-based, among the counted stitches) of a round (global index); 12.5 is the gap after stitch 12",
+      "properties": {"round": {"type": "integer", "minimum": 0}, "st": {"type": "number", "minimum": 1}}
+    },
+    "turn": {
+      "type": "object", "required": ["spot", "side"], "additionalProperties": false,
+      "properties": {"spot": {"$ref": "#/$defs/spot"}, "side": {"enum": ["front", "back", "top", "bottom"]}}
+    },
+    "sewing": {
+      "type": "object", "required": ["parts", "details"], "additionalProperties": false,
+      "description": "Optional (spec/project.md 3, Sewing pieces on): how the finished pieces are sewn together into one object, how it is held, and its eyes, nose and mouth. It changes no stitch.",
+      "properties": {
+        "hold": {"type": "object", "required": ["piece", "first"], "additionalProperties": false, "properties": {"piece": {"type": "integer", "minimum": 0}, "first": {"enum": ["front", "back", "top", "bottom"]}, "turn": {"$ref": "#/$defs/turn"}}},
+        "parts": {"type": "array", "items": {"type": "object", "required": ["piece", "to", "how"], "additionalProperties": false, "properties": {
+          "piece": {"type": "integer", "minimum": 0}, "to": {"type": "integer", "minimum": 0},
+          "how": {"enum": ["open", "flat", "shut", "round", "laid"]},
+          "rounds": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 2, "maxItems": 2},
+          "at": {"$ref": "#/$defs/spot"}, "from": {"$ref": "#/$defs/spot"}, "until": {"$ref": "#/$defs/spot"},
+          "cupped": {"const": true}, "ways": {"type": "array", "items": {"enum": ["up", "down", "forwards", "backwards", "out"]}}, "turn": {"$ref": "#/$defs/turn"}}}},
+        "details": {"type": "array", "items": {"type": "object", "required": ["piece", "what", "kind", "lines"], "additionalProperties": false, "properties": {
+          "piece": {"type": "integer", "minimum": 0}, "what": {"type": "string"}, "kind": {"enum": ["eye", "line", "filled"]},
+          "mm": {"type": "number", "exclusiveMinimum": 0}, "stitched": {"const": true}, "color": {"type": "string"},
+          "lines": {"type": "array", "items": {"type": "array", "minItems": 1, "items": {"oneOf": [{"const": "ring"}, {"$ref": "#/$defs/spot"}]}}}}}}
       }
     }
   }

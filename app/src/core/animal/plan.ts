@@ -80,7 +80,7 @@ function fours(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
   const headCounts = solidCounts(headDown(hw, hh, neckR, L.low), P, { end: neck }), bodyCounts = solidCounts(eggDown(bw / 2, L.bodyL * H * p.body, 0, 0.5), P), n = bodyCounts.length;
   const bd = m.def('Body', bodyCounts, 'main', { before: ['The body, from the chest to the back end.', FIRM], notes: { [n - 2]: ['Fill the body now, before the opening gets too small.'] }, after: [CLOSE], wool: wool(d) });
   // wool on top of the head, the face below it
-  const cap = Math.round(headCounts.length * 0.34), hd = m.def('Head', headCounts, woolly ? (k) => (k < cap ? 'main' : 'dark') : 'main', { before: ['The head, from the top down to the neck.', FIRM], ...(woolly ? { wool: (k: number) => k % 2 === 1 && k < cap } : {}) });
+  const cap = Math.round(headCounts.length * 0.42), hd = m.def('Head', headCounts, woolly ? (k) => (k < cap ? 'main' : 'dark') : 'main', { before: ['The head, from the top down to the neck.', FIRM], ...(woolly ? { wool: (k: number) => k % 2 === 1 && k < cap } : {}) });
   m.make('Body', bd); m.make('Head', hd);
   const body = m.site('Body', bd, -1, Math.round(n / 2)), head = m.site('Head', hd, 1, Math.max(3, Math.round(headCounts.length * 0.55)), { down: true });
   m.say(`hold Body: Rnd 1 at the front, ${at(body.spot, 'top')}.`);
@@ -90,7 +90,7 @@ function fours(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
   face(g); ears(g);
 
   const r = (L.legW * H) / 2, leg = m.def('Leg', solidCounts(limb(r * 1.1, r, L.legL * H * p.legs, 0.24), P), woolly ? 'dark' : d.species === 'fox' ? (i, k) => (i < k * 0.45 ? 'dark' : 'main') : 'main', { before: ['A leg, from the foot up.', FIRM] });
-  const names = ['Left front leg', 'Right front leg', 'Left back leg', 'Right back leg'].map((x) => m.make(x, leg)), deg = 141 * RAD;
+  const names = ['Left front leg', 'Right front leg', 'Left back leg', 'Right back leg'].map((x) => m.make(x, leg)), deg = 148 * RAD;
   [m.share(body, 0.24), m.share(body, 0.78)].forEach((round, k) => {
     const [l, q] = m.pair(body, round, deg), o = m.open(names[2 * k], leg, body, round, l, { ways: ['down'] }), below = Math.round(((Math.PI - deg) * body.def.rings[round - 1].count) / Math.PI - (2 * m.radius(leg)) / (m.w * GROWS));
     explain(m, `${k ? 'Back' : 'Front'} legs: sew the open edges to Rnds ${o.from} to ${o.to} of the body, ${Math.max(0, below)} stitches apart underneath. ${k ? 'Check that all four feet stand on the table before you sew.' : 'They point straight down.'}`);

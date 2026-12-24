@@ -34,11 +34,11 @@ const BASE: Look = {
 
 export const LOOKS: Record<Species, Look> = {
   bear: { ...BASE, title: 'Bear' },
-  bunny: { ...BASE, title: 'Bunny', headW: 0.5, eyeOut: 31, muzzleW: 0.32, muzzleDeep: 0.34, earL: 0.86, earW: 0.25, earUp: 66, armW: 0.115, legL: 0.35, tailW: 0.16 },
-  cat: { ...BASE, title: 'Cat', headW: 0.58, headH: 0.47, bodyW: 0.42, eyeOut: 32, muzzleW: 0.32, muzzleDeep: 0.3, earL: 0.33, earW: 0.36, earUp: 49, armW: 0.11, legW: 0.135, tailL: 0.62, tailW: 0.07 },
-  dog: { ...BASE, title: 'Dog', headW: 0.51, muzzleW: 0.48, muzzleDeep: 0.48, eyeUp: 8, eyeOut: 26, earL: 0.6, earW: 0.34, earUp: 40, tailL: 0.3, tailW: 0.075 },
-  fox: { ...BASE, title: 'Fox', headW: 0.57, headH: 0.46, bodyW: 0.42, muzzleW: 0.42, muzzleDeep: 0.72, muzzleUp: -17, eyeUp: 5, eyeOut: 31, earL: 0.42, earW: 0.38, earUp: 49, armW: 0.11, legW: 0.135, tailL: 0.56, tailW: 0.17 },
-  pig: { ...BASE, title: 'Pig', size: 18, headW: 0.58, headH: 0.53, bodyW: 0.5, bodyL: 0.74, muzzleW: 0.34, muzzleDeep: 0.4, muzzleUp: -8, eyeUp: 14, eyeOut: 33, earL: 0.27, earW: 0.32, earUp: 50, legL: 0.27, legW: 0.17, tailL: 0.16, tailW: 0.04 },
+  bunny: { ...BASE, title: 'Bunny', headW: 0.5, eyeOut: 31, muzzleW: 0.32, muzzleDeep: 0.34, earL: 0.84, earW: 0.31, earUp: 74, armW: 0.115, legL: 0.35, tailW: 0.16 },
+  cat: { ...BASE, title: 'Cat', headW: 0.58, headH: 0.47, bodyW: 0.42, eyeOut: 32, muzzleW: 0.32, muzzleDeep: 0.3, earL: 0.33, earW: 0.36, earUp: 53, armW: 0.11, legW: 0.135, tailL: 0.62, tailW: 0.07 },
+  dog: { ...BASE, title: 'Dog', headW: 0.51, muzzleW: 0.48, muzzleDeep: 0.48, eyeUp: 8, eyeOut: 26, earL: 0.74, earW: 0.37, earUp: 40, tailL: 0.3, tailW: 0.075 },
+  fox: { ...BASE, title: 'Fox', headW: 0.57, headH: 0.5, bodyW: 0.42, muzzleW: 0.42, muzzleDeep: 0.72, muzzleUp: -17, eyeUp: 5, eyeOut: 31, earL: 0.42, earW: 0.38, earUp: 55, armW: 0.11, legW: 0.135, tailL: 0.56, tailW: 0.17 },
+  pig: { ...BASE, title: 'Pig', size: 18, headW: 0.58, headH: 0.53, bodyW: 0.5, bodyL: 0.74, muzzleW: 0.34, muzzleDeep: 0.4, muzzleUp: -8, eyeUp: 14, eyeOut: 33, earL: 0.3, earW: 0.4, earUp: 46, legL: 0.27, legW: 0.17, tailL: 0.16, tailW: 0.04 },
   mouse: { ...BASE, title: 'Mouse', headW: 0.5, headH: 0.46, bodyW: 0.42, muzzleW: 0.36, muzzleDeep: 0.62, muzzleUp: -16, eyeUp: 6, eyeOut: 29, earL: 0.48, earW: 0.56, earUp: 44, armW: 0.105, legW: 0.125, tailL: 0.7, tailW: 0.035 },
   elephant: { ...BASE, title: 'Elephant', headW: 0.53, headH: 0.49, bodyW: 0.48, muzzleW: 0.27, muzzleDeep: 2.6, muzzleUp: -10, eyeUp: 14, eyeOut: 34, earL: 0.5, earW: 0.66, earUp: 12, legL: 0.28, legW: 0.18, armW: 0.145, tailL: 0.2, tailW: 0.04 },
   sheep: { ...BASE, title: 'Sheep', size: 18, headW: 0.46, headH: 0.5, bodyW: 0.56, bodyL: 0.76, muzzleW: 0.5, earL: 0.42, earW: 0.24, earUp: 18, eyeUp: -4, legL: 0.27, legW: 0.125, tailW: 0.13 },
@@ -48,7 +48,7 @@ export const LOOKS: Record<Species, Look> = {
   penguin: { ...BASE, title: 'Penguin', headW: 0.5, headH: 0.42, bodyW: 0.58, neck: 0.86, eyeUp: 4, eyeOut: 25, muzzleW: 0.17, muzzleDeep: 0.85, muzzleUp: -8, armL: 0.38, armW: 0.17, legL: 0.17, legW: 0.15, tailL: 0.12, tailW: 0.12 },
   duck: { ...BASE, title: 'Duck', headW: 0.5, headH: 0.46, bodyW: 0.54, eyeUp: 8, eyeOut: 36, muzzleW: 0.4, muzzleDeep: 0.62, muzzleUp: -8, armL: 0.3, armW: 0.2, legL: 0.19, legW: 0.15, tailL: 0.15, tailW: 0.14 },
   octopus: { ...BASE, title: 'Octopus', size: 12, headW: 1, headH: 1, eyeUp: -14, eyeOut: 24, eye: 0.075, legL: 0.72, legW: 0.19 },
-  whale: { ...BASE, title: 'Whale', size: 10, bodyW: 1.4, headW: 1.4, eyeUp: -4, eyeOut: 44, eye: 0.06, armL: 0.42, armW: 0.27, tailL: 0.78, tailW: 0.4 },
+  whale: { ...BASE, title: 'Whale', size: 10, bodyW: 1.4, headW: 1.4, eyeUp: -2, eyeOut: 34, eye: 0.08, armL: 0.42, armW: 0.27, tailL: 0.78, tailW: 0.4 },
 };
 
 const c = (name: string, hex: string): Colour => ({ name, hex });

@@ -17,6 +17,7 @@ const TAU = 2 * Math.PI;
 /** One round of a piece as a circle: `turn` is the angle of its first stitch, stitches follow at even steps. */
 export interface RoundRing { count: number; r: number; z: number; turn: number; w: number; h: number }
 export type P3 = [number, number, number];
+const LEAN = 1.1;
 
 /** The counted stitches of a round, in working order. */
 export const roundStitches = (g: Graph, round: number): number[] => {
@@ -36,13 +37,12 @@ export function ringsOf(g: Graph, P: Pick<Piece, 'firstRound' | 'lastRound'>, pa
     const w = mean('width'), h = mean('height'), rr = (n * w) / TAU;
     let c = 0, s = 0;
     ids.forEach((i, k) => {
-      const on = g.nodes[i].into.map((a) => ('node' in a ? at.get(a.node) : undefined)).filter((a) => a !== undefined);
-      if (!on.length) return;
-      // the middle of the stitches it is worked into
-      const m = Math.atan2(on.reduce((t, a) => t + Math.sin(a), 0), on.reduce((t, a) => t + Math.cos(a), 0)) - (TAU * k) / n;
-      c += Math.cos(m); s += Math.sin(m);
+      // over the stitches it is worked into
+      for (const a of g.nodes[i].into) { const q = 'node' in a ? at.get(a.node) : undefined; if (q !== undefined) { c += Math.cos(q - (TAU * k) / n); s += Math.sin(q - (TAU * k) / n); } }
     });
-    const turn = c || s ? Math.atan2(s, c) : last?.turn ?? 0;
+    // a spiral climbs one round in every turn and its stitches stand square on it, so each round falls back a little against
+    // the one before, a narrow tube's most (LEAN: as in the filled shapes of the Stuffed view)
+    const lean = last && !g.rounds[r].joined && !g.rounds[r - 1].joined ? (LEAN * h * h) / (TAU * rr * rr) : 0, turn = (c || s ? Math.atan2(s, c) : last?.turn ?? 0) - lean;
     ids.forEach((i, k) => at.set(i, turn + (TAU * k) / n));
     out.push({ count: n, r: rr, z: 0, turn, w, h });
   }
@@ -135,7 +135,7 @@ function check(parts: SewnPart[], g: Graph, rings: (id: number) => RoundRing[], 
     if (!T.length || !edge?.count) continue;
     const who = `${pieces[p.piece].name} to ${pieces[p.to].name}`, spot = (s: Spot) => spotPoint(T, first, s);
     if (p.how === 'open') {
-      const wide = 2 * edge.r, n = p.rounds![1] - p.rounds![0] + 1, deep = n * T[p.at!.round - first].h;
+      const wide = 2 * edge.r, deep = T.slice(p.rounds![0] - first, p.rounds![1] - first + 1).reduce((t, R) => t + R.h, 0);
       if (off(deep / wide, OPEN_FIT)) warn(p, 'W_SEW_FIT', `${who}: the open edge is ${cm(wide)} across, but Rnds ${lab(p.rounds![0])}-${lab(p.rounds![1])} are ${cm(deep)}. About ${Math.max(1, Math.round(wide / T[p.at!.round - first].h))} rounds would fit.`);
       place.push({ p, at: [spot(p.at!)], reach: edge.r });
     } else if (p.how === 'flat' || p.how === 'shut') {

@@ -46,6 +46,8 @@ export interface Scene3DProps {
   balloon?: { radius: number; color: string } | null;
   /** what the gaps show; default the stuffing */
   inside?: Inside;
+  /** A stuffed animal, worked too tightly for stuffing to show: its gaps are drawn in the yarn's own colour. */
+  tight?: boolean;
   /** A stuffed animal: its eyes and embroidery, and the yarn of every colour key. */
   details?: { list: ShownDetail[]; colours: ReadonlyMap<string, string> } | null;
 }
@@ -340,7 +342,7 @@ export default function Scene3D(props: Scene3DProps) {
       <directionalLight position={[-60, -20, -40]} intensity={0.35} />
       <Piece topology={props.topology} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} />
       </>)}
-      {props.filling && props.positions && <Filling surfaces={props.filling} positions={props.positions} rotation={props.rotation} inset={FILLING_INSET * props.topology.wbar} dark={palette.dark} inside={props.inside} />}
+      {props.filling && props.positions && <Filling surfaces={props.filling} positions={props.positions} rotation={props.rotation} inset={FILLING_INSET * props.topology.wbar} dark={palette.dark} inside={props.inside} yarn={props.tight ? props.colors.yarn : undefined} />}
       {props.details && props.positions && <Details details={props.details.list} rotation={props.rotation} wbar={props.topology.wbar} colours={props.details.colours} />}
       {props.balloon && <Balloon radius={props.balloon.radius} color={props.balloon.color} />}
       {props.overlay && <Overlay segs={props.overlay} rotation={props.rotation} color={props.colors.palette.flat} />}

@@ -1,5 +1,5 @@
 /** The face and what stands on the head. */
-import { discCounts, discWidth, dome, eggDown, flatCounts, horn, solidCounts } from './shape';
+import { discCounts, discWidth, dome, eggDown, flatCounts, horn, pointCounts, solidCounts } from './shape';
 import type { Def, Site } from './maker';
 import { along, at, both, CLOSE, explain, FIRM, FLAT, LIGHT, moved, RAD, spanOf, whole, type Placed, type Stage, type Ways } from './stage';
 import type { Role } from './types';
@@ -40,7 +40,7 @@ function bumps(g: Stage, mm: number) {
 
 /** Eyes in round patches of the light colour. */
 function patches(g: Stage, mm: number) {
-  const { m, d, head, L, hw } = g, r = (d.species === 'penguin' ? 0.21 : 0.17) * hw, counts = discCounts(r, m.params), def = m.def('Eye patch', counts, 'light', { flat: true, before: ['A patch round an eye. Do not stuff it.'] });
+  const { m, d, head, L, hw } = g, r = (d.species === 'penguin' ? 0.185 : 0.17) * hw, counts = discCounts(r, m.params), def = m.def('Eye patch', counts, 'light', { flat: true, before: ['A patch round an eye. Do not stuff it.'] });
   const names = both(m, 'eye patch', def), round = m.slope(head, L.eyeUp), [l, q] = m.pair(head, round, L.eyeOut * RAD);
   m.say(`sew ${names[0]} to ${head.name}: laid flat, ${m.centred(head, round, l)}.`, `Eye patches: lay them on the front, their middles at Rnd ${round}, and sew round their edges.`);
   m.say(`sew ${names[1]} to ${head.name}: laid flat, ${m.centred(head, round, q)}.`);
@@ -54,10 +54,10 @@ function muzzle(g: Stage) {
   const front = (name: string, def: Def, spot: string, ways?: Ways) => { const o = m.open(name, def, head, round, mid, { ways, ...(spot ? { turn: spot } : {}) }); return `over Rnds ${o.from} to ${o.to} of the ${head.name.toLowerCase()}, in the middle of the front`; };
   switch (d.muzzle) {
     case 'none': {
-      if (d.extras.includes('eyebumps') || d.posture === 'low' || d.posture === 'arms') { smile(g, head, d.extras.includes('eyebumps') ? 4 : L.eyeUp - 12, d.extras.includes('eyebumps') ? 34 : 9); return; }
+      if (d.extras.includes('eyebumps') || d.posture === 'low' || d.posture === 'arms') { smile(g, head, d.extras.includes('eyebumps') ? 4 : L.eyeUp - 12, d.extras.includes('eyebumps') ? 34 : 11); return; }
       const r = m.slope(head, L.eyeUp - 13), [l, q] = m.pair(head, r, 6 * RAD), low = Math.min(head.hi, head.down ? r + 2 : r - 2);
       m.say(`nose on ${head.name}: in K, filled, from st ${l} of Rnd ${r} to st ${q} of Rnd ${r} to ${m.spotOn(head, low, m.mid(head, low))}.`, 'Nose: satin stitch, a small triangle with its point down.');
-      smile(g, head, L.eyeUp - 24, 9);
+      smile(g, head, L.eyeUp - 25, 11);
       return;
     }
     case 'round': case 'pointed': {
@@ -66,7 +66,7 @@ function muzzle(g: Stage) {
       m.make('Muzzle', def);
       const s = m.site('Muzzle', def, -1, Math.min(counts.length, 3)), where = front('Muzzle', def, at(s.spot, 'top'));
       explain(m, `Muzzle: pin its open edge ${where}, with the start of its rounds at the bottom. Sew it on all round, and stuff it before you close the last gap.`);
-      if (d.species === 'dragon') nostrils(g, s, 'Muzzle', 3, 40); else noseAndMouth(g, s, pointed);
+      if (d.species === 'dragon') nostrils(g, s, 'Muzzle', 3, 30); else noseAndMouth(g, s, pointed);
       return;
     }
     case 'snout': {
@@ -75,7 +75,7 @@ function muzzle(g: Stage) {
       m.make('Snout', def);
       const s = m.site('Snout', def, -1, Math.min(counts.length, 3)), where = front('Snout', def, at(s.spot, 'top'));
       explain(m, `Snout: sew its open edge ${where}, with the start of its rounds at the bottom.`);
-      nostrils(g, s, 'Snout', Math.max(2, flat.length - 1), 90);
+      nostrils(g, s, 'Snout', Math.max(2, flat.length - 2), 66);
       return;
     }
     case 'beak': {
@@ -110,13 +110,15 @@ function noseAndMouth(g: Stage, s: Site, pointed: boolean) {
   m.say(`mouth on ${s.name}: in K, from ${low} to ${down} and from st ${x} of Rnd ${b} to ${down} to st ${y} of Rnd ${b}.`, 'Mouth: one straight stitch down from the nose, then a line to either side.');
 }
 function nostrils(g: Stage, s: Site, name: string, round: number, angle: number) {
-  const { m } = g, r = Math.min(round, s.def.rounds.length - 1), a = m.pair(s, r, angle * RAD), b = m.pair(s, Math.max(1, r - 1), angle * RAD);
-  m.say(`nostrils on ${name}: in K, from st ${a[0]} of Rnd ${r} to st ${b[0]} of Rnd ${Math.max(1, r - 1)} and from st ${a[1]} of Rnd ${r} to st ${b[1]} of Rnd ${Math.max(1, r - 1)}.`, 'Nostrils: two short stitches on either side, each worked twice.');
+  // two short upright lines: from a little above to a little below the level of the middle
+  const { m } = g, r = Math.max(2, Math.min(round, s.def.rounds.length - 1)), a = m.pair(s, r, angle * RAD), b = m.pair(s, r, (angle + 48) * RAD);
+  m.say(`nostrils on ${name}: in K, from st ${a[0]} of Rnd ${r} to st ${b[0]} of Rnd ${r} and from st ${a[1]} of Rnd ${r} to st ${b[1]} of Rnd ${r}.`, 'Nostrils: one short upright stitch on either side, worked three times over.');
 }
 /** A curved mouth on the head itself: its middle lies at `up` degrees, its ends `out` degrees to the side. */
 function smile(g: Stage, s: Site, up: number, out: number) {
-  const { m } = g, r = m.slope(s, up), step = s.down ? 1 : -1, lift = out > 20 ? 2 : 1, top = r - step * lift, mid = r - step * (lift > 1 ? 1 : 0), [a, b] = m.pair(s, top, out * RAD), half = m.pair(s, mid, 0.55 * out * RAD);
-  const pts = lift > 1 ? [`st ${a} of Rnd ${top}`, `st ${half[0]} of Rnd ${mid}`, m.spotOn(s, r, m.mid(s, r)), `st ${half[1]} of Rnd ${mid}`, `st ${b} of Rnd ${top}`] : [`st ${a} of Rnd ${top}`, m.spotOn(s, r, m.mid(s, r)), `st ${b} of Rnd ${top}`];
+  const { m } = g, r = m.slope(s, up), step = s.down ? 1 : -1, wide = out > 20, st = (round: number, share: number) => m.pair(s, round, share * out * RAD);
+  const e = st(r - step * (wide ? 2 : 1), 1), h = st(r - step, 0.72), low = st(r, wide ? 0.32 : 0.42), spot = (n: number, round: number) => `st ${n} of Rnd ${round}`, ends = r - step * (wide ? 2 : 1);
+  const pts = [spot(e[0], ends), ...(wide ? [spot(h[0], r - step)] : []), spot(low[0], r), spot(low[1], r), ...(wide ? [spot(h[1], r - step)] : []), spot(e[1], ends)];
   m.say(`mouth on ${s.name}: in K, from ${pts.join(' to ')}.`, 'Mouth: backstitch in a curve.');
 }
 function whiskers(g: Stage) {
@@ -160,8 +162,8 @@ export function ears(g: Stage) {
   let e: ReturnType<typeof make>, cupped = true, deg = L.earUp, ways: Ways | undefined, angle = 92;
   switch (d.ears) {
     case 'round': e = make(flatCounts(long, discWidth(wide, long), P), 'main', 'An ear, from its top edge down.'); break;
-    case 'pointed': e = make(flatCounts(long, (t) => wide * t ** 0.92, P), d.species === 'fox' ? (i, n) => (i < n * 0.4 ? 'dark' : 'main') : 'main', 'An ear, from its point down.'); ways = ['up', 'out']; break;
-    case 'long': e = make(flatCounts(long, (t) => wide * (t < 0.6 ? Math.sin((t / 0.6) * 0.5 * Math.PI) ** 0.75 : 1 - 0.35 * ((t - 0.6) / 0.4) ** 1.3), P), 'main', 'An ear, from its tip down.'); ways = ['up']; angle = 96; break;
+    case 'pointed': e = make(pointCounts(long, wide, P), d.species === 'fox' ? (i, n) => (i < n * 0.4 ? 'dark' : 'main') : 'main', 'An ear, from its point down.'); ways = d.species === 'pig' ? ['forwards', 'up'] : ['up']; break;
+    case 'long': e = make(flatCounts(long, (t) => wide * (t < 0.55 ? 0.2 + 0.8 * Math.sin((t / 0.55) * 0.5 * Math.PI) ** 0.8 : 1 - 0.35 * ((t - 0.55) / 0.45) ** 1.3), P), 'main', 'An ear, from its tip down.'); ways = ['up']; angle = 96; break;
     case 'big': e = make(flatCounts(long, discWidth(wide, long * 1.05), P), 'main', 'An ear, from its outer edge in.'); cupped = false; angle = 98; break;
     default: e = make(flatCounts(long, (t) => wide * Math.sin(Math.PI * (0.06 + 0.86 * t)) ** 0.7, P), d.extras.includes('wool') ? 'dark' : 'main', 'An ear, from its tip in.'); ways = ['out']; angle = 88;
   }

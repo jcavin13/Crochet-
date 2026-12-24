@@ -15,7 +15,7 @@ const TAU = 2 * Math.PI;
 /** Stitches of the start ring: six, as in most toy patterns. */
 const RING = 6;
 
-/** Rounds in words from their counts, the increases of one round between those of the last. `wool`: bobbles on every second round. */
+/** Rounds in words from their counts, the increases of one round between those of the last. `wool`: a round of bobbles between plain stitches. */
 export function roundsOf(counts: readonly number[], role: (k: number) => Role, wool?: (k: number) => boolean): PieceRound[] {
   const history: number[][] = [];
   let flip = 0;
@@ -25,6 +25,8 @@ export function roundsOf(counts: readonly number[], role: (k: number) => Role, w
       if (wool?.(k) && count % 2 === 0) return { count, text: flip++ % 2 ? `*sc, bobble* x${count / 2}` : `*bobble, sc* x${count / 2}`, role: role(k) };
       return { count, text: 'sc in each st around', role: role(k) };
     }
+    const d = count - counts[k - 1], n = counts[k - 1] / Math.max(1, d) - 1;
+    if (wool?.(k) && d > 0 && Number.isInteger(n) && n > 0) return { count, text: `*${Array.from({ length: n }, (_, i) => ((n - i) % 2 ? 'bobble' : 'sc')).join(', ')}, inc* x${d}`, role: role(k) };
     const s = spreadEvenly(counts[k - 1], count, { stagger: true, history });
     if (s.angles.length) history.unshift(s.angles);
     return { count, text: compressUnits(s.units, 'sc'), role: role(k) };
@@ -73,6 +75,11 @@ export function flatCounts(long: number, width: (t: number) => number, params: P
   }
   if (edge) { out[n - 1] = edge; if (n > 1 && edge > 2 * out[n - 2]) out[n - 2] = Math.ceil(edge / 2); }
   return out;
+}
+/** Counts of a pressed triangle, from its point: as pointed as a ring of four allows, then wider by the same step every round. */
+export function pointCounts(long: number, wide: number, params: ParamSet): number[] {
+  const { width: w, height: h } = stitchParam(params, 'sc'), n = Math.max(2, Math.round(long / h)), end = Math.max(6, 2 * Math.round(wide / w));
+  return Array.from({ length: n }, (_, k) => 2 * Math.round((4 + ((end - 4) * k) / (n - 1)) / 2));
 }
 /** The arc of radius s round a point on the edge of a disc that lies inside it: the outline of a round ear. */
 export const discWidth = (across: number, long: number) => (t: number): number => { const s = Math.min(0.999, (t * long) / across); return 2 * t * long * Math.acos(s); };

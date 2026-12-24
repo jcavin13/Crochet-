@@ -19,7 +19,7 @@ export type { ShapeDecl } from './headers';
 export { migrateColorComments, setHeader } from './migrate';
 export type { ColorMigration } from './migrate';
 export type { ParseResult } from './parser';
-export { print } from './printer';
+export { print, sewingText } from './printer';
 export type { PrintOptions } from './printer';
 export { tokenize } from './lexer';
 export type { Token } from './lexer';

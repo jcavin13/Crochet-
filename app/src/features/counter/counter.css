@@ -170,6 +170,7 @@
 .ctr-check__note { font-size: var(--text-sm); color: var(--ink-2); background: var(--warning-soft); padding: var(--s-1) var(--s-3); border-radius: var(--radius); }
 .ctr-done__badge { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
 .ctr-done__body { color: var(--ink-2); max-width: 30ch; }
+.ctr-sew { text-align: left; max-width: 60ch; max-height: 45vh; overflow: auto; padding-left: 2em; display: grid; gap: 6px; color: var(--ink); }
 
 /* ---------------------------------------------------------------- controls */
 

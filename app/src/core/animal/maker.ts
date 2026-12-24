@@ -22,6 +22,9 @@ export interface Def extends PieceDef { rings: RoundRing[] }
  */
 export interface Site { name: string; def: Def; zero: number; sense: 1 | -1; k: number; lo: number; hi: number; down: boolean }
 
+/** parts worked out before (the same rounds at the same gauge) */
+const RINGS = new Map<string, RoundRing[]>();
+
 export class Maker {
   readonly defs: Def[] = [];
   readonly makes: { name: string; def: string }[] = [];
@@ -33,11 +36,21 @@ export class Maker {
   /** A definition from its counts. */
   def(name: string, counts: readonly number[], role: Role | ((k: number, n: number) => Role), o: { before?: string[]; notes?: Record<number, string[]>; flat?: boolean; after?: string[]; wool?: (k: number) => boolean } = {}): Def {
     const rounds: PieceRound[] = roundsOf(counts, typeof role === 'string' ? () => role : (k) => role(k, counts.length), o.wool);
-    const text = `terms: US\nnotation: 2\n${rounds.map((r, k) => `Rnd ${k + 1}: ${r.text}. (${r.count})`).join('\n')}\n`, c = compilePattern(text), g = c.pattern?.graph;
-    if (!g) throw new Error(`${name}: ${c.diagnostics.map((d) => d.message).join(' ')}`);
-    const d: Def = { name, rounds, before: o.before ?? [], ...(o.notes ? { notes: o.notes } : {}), flat: !!o.flat, ...(o.after ? { after: o.after } : {}), rings: ringsOf(g, { firstRound: 0, lastRound: g.rounds.length - 1 }, this.params) };
+    const d: Def = { name, rounds, before: o.before ?? [], ...(o.notes ? { notes: o.notes } : {}), flat: !!o.flat, ...(o.after ? { after: o.after } : {}), rings: this.rings(name, rounds) };
     this.defs.push(d);
     return d;
+  }
+  /** The rounds as they lie over each other, read off the compiled part. */
+  private rings(name: string, rounds: readonly PieceRound[]): RoundRing[] {
+    const text = `terms: US\nnotation: 2\n${rounds.map((r, k) => `Rnd ${k + 1}: ${r.text}. (${r.count})`).join('\n')}\n`, key = `${this.w} ${this.h}\n${text}`;
+    let R = RINGS.get(key);
+    if (!R) {
+      const c = compilePattern(text), g = c.pattern?.graph;
+      if (!g) throw new Error(`${name}: ${c.diagnostics.map((x) => x.message).join(' ')}`);
+      if (RINGS.size > 400) RINGS.clear();
+      RINGS.set(key, R = ringsOf(g, { firstRound: 0, lastRound: g.rounds.length - 1 }, this.params));
+    }
+    return R;
   }
   make(name: string, def: Def): string { this.makes.push({ name, def: def.name }); return name; }
   say(text: string, ...say: string[]) { this.sewing.push({ text, ...(say.length ? { say } : {}) }); }
@@ -58,7 +71,7 @@ export class Maker {
   mid(s: Site, round: number): number { return norm(Math.round(2 * this.st(s, round, 0)) / 2, s.def.rings[round - 1].count); }
   /** Two whole stitches, as far to the left as to the right of the front: [the animal's left, its right]. `half`: gaps between stitches. */
   pair(s: Site, round: number, angle: number, half = false): [number, number] {
-    const n = s.def.rings[round - 1].count, c = this.mid(s, round), want = (angle * n) / TAU, whole = half ? c + 0.5 : c, d = Math.max(0.5, Math.round(want - (whole % 1)) + (whole % 1));
+    const n = s.def.rings[round - 1].count, c = this.mid(s, round), want = (angle * n) / TAU, whole = half ? c + 0.5 : c, part = whole % 1, d = Math.max(part || 1, Math.round(want - part) + part);
     return [norm(c + s.sense * d, n), norm(c - s.sense * d, n)];
   }
   /** … where the round may end between the two stitches */
@@ -83,8 +96,11 @@ export class Maker {
   slope(s: Site, deg: number): number { let b = s.lo; for (let r = s.lo; r <= s.hi; r++) if (Math.abs(this.slopeOf(s, r) - deg) < Math.abs(this.slopeOf(s, b) - deg)) b = r; return b; }
   /** The rounds a ring `r` mm in radius covers when it is centred on `round`. */
   over(s: Site, round: number, r: number): [number, number] {
-    const n = Math.max(1, Math.round((2 * r) / (this.h * s.k))), a = round - Math.ceil(n / 2) + 1;
-    return [Math.max(1, a), Math.min(this.last(s), Math.max(1, a) + n - 1)];
+    // (rounds of bobbles are taller than plain ones) from the tops of `round` outwards both ways
+    const R = s.def.rings, tall = (k: number) => (R[k - 1]?.h ?? 0) * s.k;
+    let a = round, b = round, low = tall(round), up = 0;
+    while (low + up + 0.5 * this.h < 2 * r && (a > 1 || b < R.length)) { if (b < R.length && (up <= low || a === 1)) { b++; up += tall(b); } else { a--; low += tall(a); } }
+    return [a, b];
   }
 
   /** Sews a part on by its open edge. Returns what to say about it. */

@@ -277,7 +277,8 @@ function placeRound(net: Network, p: SewnPart, S: Shape, Q: Placed, first: numbe
   const ids = roundStitches(net.project!.nets[p.to]!.net.graph, p.rounds![0] - firstOf), P = ids.map((i) => at(Q.X, i)), c = mean(P);
   let n: V = [0, 0, 0];
   P.forEach((a, k) => { n = add(n, cross(sub(a, c), sub(P[(k + 1) % P.length], c))); });
-  n = unit(n);
+  // (a round of a spiral ends a row higher than it began, which tips its plane: a straight piece has its axis)
+  n = Q.straight ? Q.straight.a : unit(n);
   // away from the middle of the other piece
   if (dot(sub(c, mean(Q.shape.surface!.rounds.flat().map((i) => at(Q.X, i)))), n) < 0) n = [-n[0], -n[1], -n[2]];
   const { q } = angleTo(n, null), f: Frame = { o: c, n, q, k: cross(n, q) }, { x, y } = twist(net, p, S, first, f, 0), top = S.Z[S.Z.length - 1];
@@ -529,10 +530,12 @@ function details(net: Network, placed: Map<number, Placed>): ShownDetail[] {
   const pieces = net.graph.pieces!, out: ShownDetail[] = [];
   for (const d of net.graph.sewing!.details) {
     const Q = placed.get(d.piece);
-    if (!Q || !Q.nT) continue;
-    const first = pieces[d.piece].firstRound, w = Q.shape.w, N = net.project!.nets[d.piece]!.net;
-    const spot = (s: Spot | 'ring'): V => (s === 'ring' ? mean(roundStitches(N.graph, 0).map((i) => at(Q.X, i))) : placedSpot(net, Q, first, s));
-    const on = (p: V, r: number) => { const out = facing(Q, p, r), t = land(Q, p, out); return { at: t === null || Math.abs(t) > 2 * w ? p : add(p, out, t), out }; };
+    if (!Q) continue;
+    const first = pieces[d.piece].firstRound, w = Q.shape.w, N = net.project!.nets[d.piece]!.net, ring = roundStitches(N.graph, 0).map((i) => at(Q.X, i));
+    // a piece laid flat has no surface of its own: it faces the way its first round turns
+    const up = unit(ring.reduce<V>((s, a, k) => add(s, cross(sub(a, mean(ring)), sub(ring[(k + 1) % ring.length], mean(ring)))), [0, 0, 0]));
+    const spot = (s: Spot | 'ring'): V => (s === 'ring' ? mean(ring) : placedSpot(net, Q, first, s));
+    const on = (p: V, r: number) => { if (!Q.nT) return { at: p, out: up }; const out = facing(Q, p, r), t = land(Q, p, out); return { at: t === null || Math.abs(t) > 4 * w ? p : add(p, out, t), out }; };
     // straight from place to place, held on the surface
     const run = (P: V[]) => {
       const pts: { at: V; out: V }[] = [];
@@ -564,7 +567,8 @@ function buried(net: Network, placed: Map<number, Placed>, partOf: Map<number, S
   const box = (Q: Placed) => { const lo: V = [Infinity, Infinity, Infinity], hi: V = [-Infinity, -Infinity, -Infinity]; for (let k = 0; k < Q.X.length; k++) { lo[k % 3] = Math.min(lo[k % 3], Q.X[k]); hi[k % 3] = Math.max(hi[k % 3], Q.X[k]); } return { lo, hi }; };
   const boxes = all.map(box);
   all.forEach((A, a) => all.forEach((B, b) => {
-    if (a === b || B.shape.kind !== 'stuffed' || A.shape.kind === 'laid') return;
+    // (what a hollow part is sewn over bulges into it, and nobody sees it)
+    if (a === b || B.shape.kind !== 'stuffed' || A.shape.kind === 'laid' || partOf.get(B.id)?.to === A.id) return;
     const { lo, hi } = boxes[b], S = A.shape, on = partOf.get(A.id)?.to === B.id, top = S.Z[S.Z.length - 1];
     if ([0, 1, 2].some((d) => boxes[a].lo[d] > hi[d] || boxes[a].hi[d] < lo[d])) return;
     let deep = 0;

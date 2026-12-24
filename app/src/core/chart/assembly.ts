@@ -491,7 +491,8 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
   const placeScale = sol.placeScale;
   const centreOf = (id: number) => { const lp = locals.get(id)!; return placePt(place.get(id)!, centroid(lp.outline)); };
   const sideOf = (id: number, k: number) => locals.get(id)?.sides.find((s) => s.index === k);
-  for (const id of sol.aside) problems.push(`${all[id].name} is not joined to the other pieces and has no place: drawn beside them.`);
+  // (parts of a stuffed animal are sewn on in space: there is no flat place for them, and nothing is wrong)
+  for (const id of sol.aside) if (!graph.sewing) problems.push(`${all[id].name} is not joined to the other pieces and has no place: drawn beside them.`);
   for (const l of sol.loops) {
     const e = l.edge as Edge;
     problems.push(`${all[e.y].name} side ${e.sy} and ${all[e.x].name} side ${e.sx} do not meet when the pieces are placed by their other joins (${l.off.toFixed(1)} sc widths, ${Math.round(l.turn)}° apart): the joins form an inconsistent loop.`);
