@@ -56,6 +56,11 @@ Three layers of canvas: the ground under the current group, the stitches, the ma
 the stitches made since, then the view glides after. Only what is near the picture is drawn; a big
 piece seen whole is drawn in plain strokes.
 
+Measured in the built app with the processor slowed four times, from the tap to the next picture
+(median of 24 taps, browser without graphics hardware, other work on the machine): 56 ms for a
+doily of 396 and one of 2,064 stitches, 80 ms for a throw of 49,349. With the machine fully loaded
+it was up to 144 ms. Our own part of that is 15 to 35 ms; the rest is painting.
+
 A chart the app cannot draw truly (`chartVerdict`) is not shown while one works from it: the screen
 says so and the words go on. Of 500 patterns this is so for 6.
 
