@@ -1,7 +1,7 @@
 /** Arms, legs, tail, wings: what is sewn to the body. */
 import { discCounts, eggDown, flatCounts, horn, limb, pointCounts, solidCounts } from './shape';
 import type { Def, Maker, Site } from './maker';
-import { along, back, backStitch, both, explain, FIRM, FLAT, LIGHT, RAD, spanOf, type Stage, type Ways } from './stage';
+import { along, at, back, backStitch, both, explain, FIRM, FLAT, LIGHT, RAD, spanOf, type Stage, type Ways } from './stage';
 import type { Role } from './types';
 
 /** Paws of another colour. */
@@ -20,7 +20,7 @@ export function arms(g: Stage) {
     return;
   }
   // flat: wings of a bird, flippers
-  const word = d.arms === 'wings' || d.species === 'duck' ? 'wing' : 'flipper', wide = L.armW * H * Math.sqrt(k), low = d.posture === 'low';
+  const word = d.arms === 'wings' ? 'wing' : 'flipper', wide = L.armW * H * Math.sqrt(k), low = d.posture === 'low';
   const def = m.def(word === 'wing' ? 'Wing' : 'Flipper', flatCounts(long, (t) => wide * (t < 0.55 ? Math.sin((t / 0.55) * 0.5 * Math.PI) ** 0.8 : 1 - 0.3 * ((t - 0.55) / 0.45)), m.params), 'main', { flat: true, before: [`A ${word}, from its tip up.`, FLAT] }), names = both(m, word, def);
   const round = low ? m.slope(body, -18) : m.roundAt(body, (d.onePiece ? 0.9 : 0.8) * m.tall(body)), span = spanOf(m, body, def), a = along(m, body, round, (low ? 78 : 92) * RAD, span), ways: Ways = ['down', 'out'];
   m.flat(names[0], body, [round, a.left[0]], [round, a.left[1]], { ways }, `${word === 'wing' ? 'Wings' : 'Flippers'}: sew the edge of each ${word} shut along Rnd ${round} of the body, over ${span} stitches at the side${low ? '' : ', so that it hangs down and stands out a little'}. ${a.apart} stitches lie between them at the front.`);
@@ -38,6 +38,7 @@ function level(m: Maker, s: Site, def: Def): number {
 export function uprightLegs(g: Stage): number {
   const { d, L, m, body, H } = g, k = d.proportions.legs;
   if (d.legs === 'none') return 0;
+  if (d.legs === 'feet' && d.feet !== 'round') { flatFeet(g); return 0; }
   const feet = d.legs === 'feet', r = (L.legW * H) / 2, long = L.legL * H * k, stand = d.posture === 'standing' && !feet;
   const def = m.def(feet ? 'Foot' : 'Leg', solidCounts(feet ? limb(r * 1.15, r * 0.9, long, 0.4) : stand ? limb(r * 1.12, r, long, 0.2) : limb(r * 1.18, r, long, 0.28), m.params), feet ? 'accent' : pawed(g, 0.4), { before: [feet ? 'A foot, from the toes back.' : 'A leg, from the foot up.', feet ? LIGHT : stand ? FIRM : `${FIRM} Leave the last two rounds nearly empty.`] }), names = both(m, feet ? 'foot' : 'leg', def);
   const rr = m.radius(def), round = stand ? m.slope(body, -58) : level(m, body, def), deg = stand ? 90 : feet ? 30 : 40, ways: Ways = [stand ? 'down' : 'forwards'], [l, q] = m.pair(body, round, deg * RAD), over = m.open(names[0], def, body, round, l, { ways });
@@ -45,6 +46,33 @@ export function uprightLegs(g: Stage): number {
   explain(m, feet ? `Feet: ${where}, so that they lie on the table and point forwards.` : stand ? `Legs: ${where}, straight below the body. Pin them and try it first: two soft legs seldom hold up a big head, so it may need something to lean on.` : `Legs: ${where}, so that they lie on the table and the animal sits.`);
   m.open(names[1], def, body, round, q, { ways });
   return Math.min(0, m.extent(def, m.up(body, round), m.faces(body, round, rr), stand ? -90 : 0).low);
+}
+
+/** Feet like a duck's: pressed flat, wide at the toes, their edge sewn on under the front of the body so that they lie on the table. */
+function flatFeet(g: Stage) {
+  const { d, L, m, body, H } = g, k = d.proportions.legs;
+  // where the body has risen just enough for the thickness of the foot and its bend at the seam
+  let round = 2;
+  for (let r = 2; r <= body.hi && m.up(body, r) < 0.12 * H; r++) if (Math.abs(m.up(body, r) - 1.2 * m.w) < Math.abs(m.up(body, round) - 1.2 * m.w)) round = r;
+  const widest = Math.max(...Array.from({ length: body.hi - body.lo + 1 }, (_, i) => m.at(body, body.lo + i).r)), deg = 30 * RAD;
+  // as much of it as shows in front of the body, and what lies under it
+  const long = 0.95 * L.legL * H * k + Math.max(0, widest - m.at(body, round).r) * Math.cos(deg), wide = 1.35 * L.legW * H * k;
+  const def = m.def('Foot', flatCounts(long, (t) => wide * (t < 0.3 ? 0.72 + 0.28 * Math.sin((t / 0.3) * 0.5 * Math.PI) : 1 - 0.55 * ((t - 0.3) / 0.7)), m.params), 'accent', { flat: true, before: ['A foot, from the toes back.', FLAT] }), names = both(m, 'foot', def);
+  const span = spanOf(m, body, def), a = along(m, body, round, deg, span), ways: Ways = ['forwards'];
+  m.flat(names[0], body, [round, a.left[0]], [round, a.left[1]], { ways }, `Feet: sew the edge of each foot shut along Rnd ${round} of the body, under its front, over ${span} stitches. ${a.apart} stitches lie between the feet. They lie flat on the table and point forwards.`);
+  m.flat(names[1], body, [round, a.right[0]], [round, a.right[1]], { ways });
+}
+
+/** Water blown up out of the top of a whale: a short stem, and two jets that rise and fall to either side. */
+export function spout(g: Stage) {
+  const { m, body, H } = g, tube = (long: number, ring: number) => Array(Math.max(3, Math.round(long / m.h))).fill(ring) as number[];
+  const stem = m.def('Spout', tube(0.24 * H, 6), 'accent', { before: ['The stem of the water spout, from its top.', LIGHT] }), jet = m.def('Jet', tube(0.44 * H, 4), 'accent', { before: ['A jet of water, from its tip. Too thin to stuff: leave it empty.'] });
+  m.make('Spout', stem);
+  const s = m.site('Spout', stem, 1, 2, { down: true }), names = both(m, 'jet', jet), on = m.open('Spout', stem, body, 1, back(m, body, 1), { ways: ['up'], turn: at(s.spot, 'front') });
+  explain(m, `Water spout: sew the open edge of the stem over Rnds ${on.from} to ${on.to} of the body, on top, a little behind the middle. It stands straight up.`);
+  const [l, r] = m.pair(s, 1, 90 * RAD), over = m.open(names[0], jet, s, 1, l, { ways: ['out', 'down'] });
+  explain(m, `Jets: sew the open edges over ${over.from === over.to ? `Rnd ${over.from}` : `Rnds ${over.from} to ${over.to}`} at the top of the stem, one on either side. They rise a little and fall outwards.`);
+  m.open(names[1], jet, s, 1, r, { ways: ['out', 'down'] });
 }
 
 /** The tail; the highest round of the body it covers. */
@@ -87,8 +115,10 @@ export function belly(g: Stage) {
 export function backParts(g: Stage, above: number) {
   const { d, m, body, head, H, hw } = g;
   if (d.extras.includes('wings')) {
-    // no wider at the seam (0.83 of its width) than the back is high
-    const long = 0.42 * H, wide = Math.min(0.32 * H, (0.64 * m.tall(body)) / 0.83), def = m.def('Back wing', flatCounts(long, (t) => wide * (0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, 0.72 * t + 0.02)) ** 0.8), m.params), 'accent', { flat: true, before: ['A wing, from its tip in.', FLAT] }), names = both(m, 'back wing', def);
+    // no wider at the seam (`foot` of its width) than the back is high
+    const large = d.wingSize !== 'small', foot = large ? 0.58 : 0.83, long = (large ? 0.62 : 0.42) * H, wide = Math.min((large ? 0.46 : 0.32) * H, (0.64 * m.tall(body)) / foot);
+    const shape = (t: number) => (large ? (t < 0.55 ? 0.22 + 0.78 * Math.sin((t / 0.55) * 0.5 * Math.PI) ** 0.9 : 1 - (1 - foot) * ((t - 0.55) / 0.45)) : 0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, 0.72 * t + 0.02)) ** 0.8);
+    const def = m.def('Back wing', flatCounts(long, (t) => wide * shape(t), m.params), 'accent', { flat: true, before: ['A wing, from its tip in.', FLAT] }), names = both(m, 'back wing', def);
     const edge = (def.rings[def.rounds.length - 1].count / 2) * m.w, deg = 142 * RAD, top = m.roundAt(body, 0.86 * m.tall(body)), low = m.roundAt(body, Math.max(0.2 * m.tall(body), m.up(body, top) - edge)), line = m.slant(body, top, low, deg, edge, [1, 1]), ways: Ways = ['out', 'up'];
     m.flat(names[0], body, [top, line.left[0]], [low, line.left[1]], { ways }, `Wings on the back: sew the edge of each shut over Rnds ${low} to ${top} on the back, ${m.apart(body, top, Math.PI - deg, 0)} stitches apart at Rnd ${top}, so that they stand out to the sides.`);
     m.flat(names[1], body, [top, line.right[0]], [low, line.right[1]], { ways });

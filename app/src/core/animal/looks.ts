@@ -51,7 +51,8 @@ export const LOOKS: Record<Species, Look> = {
   whale: { ...BASE, title: 'Whale', size: 10, bodyW: 1.4, headW: 1.4, eyeUp: -2, eyeOut: 34, eye: 0.08, armL: 0.42, armW: 0.27, tailL: 0.78, tailW: 0.4 },
 };
 
-const c = (name: string, hex: string): Colour => ({ name, hex });
+export const colour = (name: string, hex: string): Colour => ({ name, hex });
+const c = colour;
 const THREAD = c('Black', '#2a2624'), CREAM = c('Cream', '#fbf0da'), BLUSH = c('Blush', '#eda79d');
 const ONE: Proportions = { head: 1, body: 1, ears: 1, muzzle: 1, arms: 1, legs: 1, tail: 1, eyes: 1 };
 
@@ -70,17 +71,23 @@ const PRESETS: Record<Species, Preset> = {
   dragon: { posture: 'sitting', ears: 'none', muzzle: 'round', arms: 'arms', legs: 'legs', tail: 'thick', extras: ['horns', 'spikes', 'wings', 'belly'], colours: { main: c('Sea green', '#5fa294'), light: c('Straw', '#f3e2ab'), accent: c('Coral', '#e98662') } },
   turtle: { posture: 'low', ears: 'none', muzzle: 'none', arms: 'none', legs: 'legs', tail: 'stub', colours: { main: c('Moss', '#a6bb74'), dark: c('Bark', '#8f6b48'), light: c('Straw', '#ecd9a4') } },
   penguin: { posture: 'standing', ears: 'none', muzzle: 'beak', arms: 'flippers', legs: 'feet', tail: 'stub', extras: ['belly', 'eyepatches'], onePiece: true, colours: { main: c('Night blue', '#4a5a73'), light: c('White', '#fffaf0'), accent: c('Orange', '#ef9d42') } },
-  duck: { posture: 'standing', ears: 'none', muzzle: 'bill', arms: 'flippers', legs: 'feet', tail: 'stub', extras: ['cheeks'], colours: { main: c('Butter yellow', '#f7d876'), accent: c('Orange', '#ec9544') } },
+  duck: { posture: 'standing', ears: 'none', muzzle: 'bill', arms: 'wings', legs: 'feet', tail: 'stub', extras: ['cheeks'], colours: { main: c('Butter yellow', '#f7d876'), accent: c('Orange', '#ec9544') } },
   octopus: { posture: 'arms', ears: 'none', muzzle: 'none', arms: 'none', legs: 'none', tail: 'none', extras: ['cheeks'], colours: { main: c('Dusty violet', '#b79dc6') } },
-  whale: { posture: 'low', ears: 'none', muzzle: 'none', arms: 'flippers', legs: 'none', tail: 'fluke', extras: ['cheeks'], colours: { main: c('Harbour blue', '#7199b8'), light: c('White', '#fffaf0') } },
+  whale: { posture: 'low', ears: 'none', muzzle: 'none', arms: 'flippers', legs: 'none', tail: 'fluke', extras: ['cheeks', 'spout'], colours: { main: c('Harbour blue', '#7199b8'), light: c('White', '#fffaf0'), accent: c('Pale aqua', '#c4e4e8') } },
 };
+
+/** Its own colours, for every use a yarn can have. */
+export function coloursOf(species: Species): Record<Role, Colour> {
+  const o = PRESETS[species].colours;
+  return { main: o.main!, light: o.light ?? CREAM, dark: o.dark ?? c('Dark brown', '#573f35'), accent: o.accent ?? c('Rose', '#dc8f92'), blush: BLUSH, thread: THREAD };
+}
 
 /** An animal as it comes. */
 export function animal(species: Species, over: Partial<AnimalDesign> = {}): AnimalDesign {
-  const { extras, colours, ...p } = PRESETS[species];
+  const { extras, colours: _own, ...p } = PRESETS[species];
   return {
     title: LOOKS[species].title, species, sizeCm: LOOKS[species].size, yarnId: 'dk-3_4.0mm', eyes: 'safety', ...p, extras: extras ?? [], proportions: { ...ONE },
-    colours: { main: colours.main!, light: colours.light ?? CREAM, dark: colours.dark ?? c('Dark brown', '#573f35'), accent: colours.accent ?? c('Rose', '#dc8f92'), blush: BLUSH, thread: THREAD },
+    colours: coloursOf(species),
     ...over,
   };
 }

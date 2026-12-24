@@ -5,6 +5,10 @@
  *   planAnimal(design)       → every part round by round, the sewing up, the pattern text
  */
 export * from './types';
-export { animal, LOOKS, ROLE_KEY, type Look } from './looks';
-export { planAnimal, settled } from './plan';
+export { animal, coloursOf, LOOKS, ROLE_KEY, type Look } from './looks';
+export { needsOf, type Needs } from './needs';
+export { randomAnimal, type AnimalKeep } from './random';
+export { setsOf, type ColourSet } from './sets';
+export { planAnimal } from './plan';
+export { choose, offersOf, refusal, settled, type Choice, type LeftOut, type Offers } from './choices';
 export { animalText } from './text';

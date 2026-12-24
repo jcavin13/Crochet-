@@ -1,5 +1,6 @@
 /** What an animal is made of, and what is worked out from it. */
 import type { Gauge } from '../amigurumi';
+import type { LeftOut } from './choices';
 import type { ParamSet } from '../params';
 
 export const SPECIES = ['bear', 'bunny', 'cat', 'dog', 'fox', 'pig', 'mouse', 'elephant', 'sheep', 'frog', 'dragon', 'turtle', 'penguin', 'duck', 'octopus', 'whale'] as const;
@@ -17,7 +18,7 @@ export const MUZZLES = ['none', 'round', 'pointed', 'snout', 'beak', 'bill', 'tr
 export const ARMS = ['none', 'arms', 'wings', 'flippers'] as const;
 export const LEGS = ['none', 'legs', 'feet'] as const;
 export const TAILS = ['none', 'ball', 'long', 'thin', 'bushy', 'thick', 'curl', 'stub', 'fluke'] as const;
-export const EXTRAS = ['belly', 'cheeks', 'whiskers', 'innerears', 'horns', 'spikes', 'wings', 'eyebumps', 'eyepatches', 'wool', 'tusks'] as const;
+export const EXTRAS = ['belly', 'cheeks', 'whiskers', 'innerears', 'horns', 'spikes', 'wings', 'eyebumps', 'eyepatches', 'wool', 'tusks', 'spout'] as const;
 export type EarKind = (typeof EARS)[number];
 export type MuzzleKind = (typeof MUZZLES)[number];
 export type ArmKind = (typeof ARMS)[number];
@@ -49,8 +50,12 @@ export interface AnimalDesign {
   muzzle: MuzzleKind;
   arms: ArmKind;
   legs: LegKind;
+  /** with `legs: feet`. flat (the usual): pressed and lying on the table like a duck's; round: little stuffed ones. */
+  feet?: 'flat' | 'round';
   tail: TailKind;
   extras: Extra[];
+  /** with the extra `wings`: how large they are; large is the usual. */
+  wingSize?: 'small' | 'large';
   proportions: Proportions;
   /** safety: plastic eyes with a washer; stitched: embroidered, for a child under 3. */
   eyes: 'safety' | 'stitched';
@@ -85,6 +90,8 @@ export interface AnimalPlan {
   /** expected height, stuffed firmly (cm) */
   heightCm: number;
   stitches: number;
+  /** what is left out or comes out differently, each with the choice that caused it */
+  notes: LeftOut[];
   warnings: string[];
   text: string;
 }

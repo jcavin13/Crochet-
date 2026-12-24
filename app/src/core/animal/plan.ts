@@ -4,33 +4,15 @@
  */
 import { gaugeFromParams, paramsFromGauge } from '../amigurumi';
 import { paramSetById, stitchParam, type ParamSet } from '../params';
+import { settled, type LeftOut } from './choices';
 import { ears, eyes, eyeSize, face } from './face';
-import { arms, backParts, belly, tail, uprightLegs } from './limbs';
+import { arms, spout, backParts, belly, tail, uprightLegs } from './limbs';
 import { lookOf, type Look } from './looks';
 import { Maker } from './maker';
 import { bodyUp, eggDown, flatCounts, GROWS, limb, solidCounts } from './shape';
 import { at, CLOSE, explain, FIRM, FLAT, LIGHT, RAD, whole, type Placed, type Stage } from './stage';
 import { animalText } from './text';
-import { AnimalError, type AnimalDesign, type AnimalPlan, type Extra, type Role } from './types';
-
-/** Leaves out what cannot be there together with something else, and says so. */
-export function settled(d: AnimalDesign): { design: AnimalDesign; left: string[] } {
-  const left: string[] = [], out = { ...d, extras: [...d.extras] }, drop = (x: Extra, why: string) => { if (out.extras.includes(x)) { out.extras = out.extras.filter((e) => e !== x); left.push(why); } };
-  const own = d.posture === 'low' || d.posture === 'arms';
-  if (own !== ['turtle', 'whale', 'octopus'].includes(d.species)) throw new AnimalError(own ? 'Only a turtle, a whale or an octopus is made close to the ground.' : `A ${d.species} is made close to the ground; it does not sit or stand.`);
-  if (d.muzzle !== 'trunk' && d.muzzle !== 'none') drop('tusks', 'Tusks go beside a trunk, so they are left out.');
-  if (d.ears === 'none') drop('innerears', 'There are no ears to line.');
-  if (d.ears === 'floppy') drop('innerears', 'The inside of ears that hang down does not show, so it is left out.');
-  if (d.species === 'whale' && d.tail !== 'none' && d.tail !== 'fluke') { out.tail = 'fluke'; left.push('A whale keeps its own tail with the fin.'); }
-  if (d.species !== 'whale' && d.tail === 'fluke') { out.tail = 'stub'; left.push('A tail fin needs the tail of a whale, so this is a short tail.'); }
-  if (d.extras.includes('wool')) drop('spikes', 'Spikes do not sit well on bobbles, so they are left out.');
-  if (d.extras.includes('eyebumps')) drop('horns', 'The bumps with the eyes sit where horns would go, so there are no horns.');
-  if (d.posture === 'arms' && d.muzzle !== 'none') { out.muzzle = 'none'; left.push('Eight arms leave no room for a muzzle, so it is left out.'); }
-  if (d.extras.includes('eyebumps')) drop('eyepatches', 'The eyes sit on bumps, so there are no patches round them.');
-  if (d.posture === 'fours') { drop('belly', 'The belly of an animal on four legs does not show, so its patch is left out.'); drop('wings', 'Wings are made for animals that sit or stand.'); drop('spikes', 'Spikes are made for animals that sit or stand.'); }
-  if (out.onePiece && !(d.posture === 'sitting' || d.posture === 'standing')) out.onePiece = false;
-  return { design: out, left };
-}
+import { AnimalError, type AnimalDesign, type AnimalPlan, type Role } from './types';
 
 export function planAnimal(asked: AnimalDesign): AnimalPlan {
   const { design: d, left } = settled(asked);
@@ -46,11 +28,11 @@ export function planAnimal(asked: AnimalDesign): AnimalPlan {
     built = build(d, params, H);
     if (Math.abs(built.tall - want) < Math.abs(best.tall - want)) best = built;
   }
-  const { m, tall } = best, warnings = [...left], count = new Map(m.defs.map((x) => [x.name, x.rounds.reduce((s, r) => s + r.count, 0)])), widest = Math.max(...m.defs.flatMap((x) => x.rounds.map((r) => r.count)));
-  if (widest < 30) warnings.push('At this size the animal has few stitches, so small parts lose their shape. A thinner yarn or a larger animal shows more.');
+  const { m, tall } = best, notes: LeftOut[] = [...left], count = new Map(m.defs.map((x) => [x.name, x.rounds.reduce((s, r) => s + r.count, 0)])), widest = Math.max(...m.defs.flatMap((x) => x.rounds.map((r) => r.count)));
+  if (widest < 30) notes.push({ by: 'size', what: 'size', why: 'At this size the animal has few stitches, so small parts lose their shape. A thinner yarn or a larger animal shows more.' });
   const plan: AnimalPlan = {
     design: d, params, gauge: d.gauge ?? gaugeFromParams(base, 'sc'), measured: !!d.gauge, defs: m.defs, makes: m.makes, sewing: m.sewing,
-    heightCm: +(tall / 10).toFixed(1), stitches: m.makes.reduce((s, x) => s + count.get(x.def)!, 0), warnings, text: '',
+    heightCm: +(tall / 10).toFixed(1), stitches: m.makes.reduce((s, x) => s + count.get(x.def)!, 0), notes, warnings: notes.map((n) => n.why), text: '',
   };
   plan.text = animalText(plan);
   return plan;
@@ -173,6 +155,7 @@ function whale(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
       m.flat(names[1], s, [a, A[1]], [b, B[1]], { ways: ['out', 'backwards'] });
     }
   }
+  if (d.extras.includes('spout')) spout(g);
   return { m, tall: m.height(body.def) };
 }
 
