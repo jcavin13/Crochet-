@@ -61,17 +61,17 @@ function spread(more: number, room: number, from = 0, exact = room <= 24): numbe
 
 /**
  * The same for a crescent, whose wings grow by themselves: `more` places that divide the row into like parts, so that it is told in one
- * repeat, "*so many, two in the next* so many times, and on to the end". What is left over at the end is less than two groups or a quarter of a part;
- * where no number near `more` comes out so, as above.
+ * repeat, "*so many, two in the next* so many times, and on to the end". What is left over at the end is less than two groups or half a part;
+ * where no number near `more` comes out so, as above. `exact`: `more` of them and no other number.
  */
-function parted(more: number, room: number, from: number): number[] {
+function parted(more: number, room: number, from: number, exact = false): number[] {
   if (more <= 0) return [];
   let best: { m: number; step: number; over: number } | null = null;
-  for (const m of more < 3 ? [more] : more < 6 ? [more, more + 1, more - 1] : [more, more + 1, more - 1, more + 2, more - 2]) {
+  for (const m of exact || more < 3 ? [more] : more < 6 ? [more, more + 1, more - 1] : [more, more + 1, more - 1, more + 2, more - 2]) {
     const step = Math.floor((room + 1) / (m + 1)), over = room - m * step - (step - 1);
-    if (step > 1 && over <= Math.max(1, step / 4) && (!best || over < best.over)) best = { m, step, over };
+    if (step > 1 && over <= Math.max(1, step / 2) && (!best || over < best.over)) best = { m, step, over };
   }
-  return best ? Array.from({ length: best.m }, (_, k) => from + (k + 1) * best!.step - 1) : spread(more, room, from);
+  return best ? Array.from({ length: best.m }, (_, k) => from + (k + 1) * best!.step - 1) : spread(more, room, from, exact || undefined);
 }
 
 /**
@@ -103,7 +103,7 @@ export function workFront(shape: 'half circle' | 'crescent', bands: readonly Ban
     if (below && rows.length >= count) {
       const S = round && below.half ? below.spaces - 2 : below.spaces, color = rows[rows.length - 1].color;
       const free = !round || !below.half ? [0, 1, 2, 3, 4, 5, 6, 7].find((m) => m <= S && last(S + m + 1)) ?? 0 : Math.max(0, Math.round((EASE * Math.PI * (d + HIGH)) / unitWidth(0, false)) - S - 1);
-      const twice = spread(Math.min(S, free), S, 0, true), cells = Array<Cell>(S + twice.length).fill('post'), x: { text: string; next: Below | Even } = round ? evenRow(below, cells, 'post', 1, twice) : frontRow(below, cells, edge, 1, twice);
+      const twice = round ? spread(Math.min(S, free), S, 0, true) : parted(Math.min(S - 1, free), S - 1, 1, true), cells = Array<Cell>(S + twice.length).fill('post'), x: { text: string; next: Below | Even } = round ? evenRow(below, cells, 'post', 1, twice) : frontRow(below, cells, edge, 1, twice);
       rows.push({ text: x.text, ...(color ? { color } : {}) }); below = { half: true, ...x.next }; made(below.half ? below.spaces - 1 : below.spaces, 0, false);
       continue;
     }
