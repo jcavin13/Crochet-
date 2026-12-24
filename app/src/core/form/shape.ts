@@ -5,8 +5,8 @@
  * (spec/physics.md 7.6 and 7.7). Pure; no DOM.
  */
 
-/** cone: a paper cone, its tip cut off; bell: a ball pushed up into such a cone; egg: one end of an egg, up to where it is widest; jar: straight sides; ball: a small ball; flat: nothing to lie on but the table. */
-export type FormKind = 'cone' | 'bell' | 'egg' | 'jar' | 'ball' | 'flat';
+/** cone: a paper cone, its tip cut off; bell: a ball pushed up into such a cone; egg: one end of an egg, up to where it is widest; jar: straight sides; doll: a small ball for a head, set on the cut tip of a cone; flat: nothing to lie on but the table. */
+export type FormKind = 'cone' | 'bell' | 'egg' | 'jar' | 'doll' | 'flat';
 export interface FormSpec {
   kind: FormKind;
   /** The piece it is for; none: the whole pattern. */
@@ -15,7 +15,7 @@ export interface FormSpec {
   wide?: number; around?: number;
   /** From end to end, mm, as it stands. */
   high?: number;
-  /** cone: across the tip where it is cut; bell: the ball. */
+  /** cone: across the tip where it is cut; bell and doll: the ball. */
   tip?: number; ball?: number;
   /** egg: which end. */
   end?: 'blunt' | 'pointed';
@@ -25,11 +25,11 @@ export interface FormSpec {
   to?: number;
 }
 
-const KINDS: readonly FormKind[] = ['cone', 'bell', 'egg', 'jar', 'ball', 'flat'];
+const KINDS: readonly FormKind[] = ['cone', 'bell', 'egg', 'jar', 'doll', 'flat'];
 /** What each kind has to say. */
-const NEEDS: Readonly<Record<FormKind, readonly (keyof FormSpec)[]>> = { cone: ['wide', 'high'], bell: ['ball', 'wide', 'high'], egg: ['wide', 'high', 'end'], jar: ['around', 'high'], ball: ['wide'], flat: [] };
+const NEEDS: Readonly<Record<FormKind, readonly (keyof FormSpec)[]>> = { cone: ['wide', 'high'], bell: ['ball', 'wide', 'high'], egg: ['wide', 'high', 'end'], jar: ['around', 'high'], doll: ['ball', 'wide', 'high'], flat: [] };
 
-/** `form: cone, 78 mm wide, 118 mm high, 6 mm tip, to Rnd 25`; several for a pattern in pieces: `Skirt: cone, …; Head: ball, 22 mm wide`. Undefined: not understood. */
+/** `form: cone, 78 mm wide, 118 mm high, 6 mm tip, to Rnd 25`; several for a pattern in pieces: `Skirt: cone, …; Wing: flat`. Undefined: not understood. */
 export function parseForms(value: string): FormSpec[] | undefined {
   const out: FormSpec[] = [];
   for (const part of value.split(';')) {
@@ -57,15 +57,19 @@ export function formText(fs: readonly FormSpec[]): string {
 function possible(f: FormSpec): boolean {
   if (f.kind === 'cone') return f.wide! > (f.tip ?? 0);
   if (f.kind === 'bell') return f.wide! >= f.ball! && f.high! > f.ball! / 2;
+  if (f.kind === 'doll') return f.high! > 1.2 * f.ball!;
   return true;
 }
 
 /** Rounded to about a millionth, a power of two (onBall.ts does the same, and says why). */
 export const same = (v: number): number => Math.round(v * 1048576) / 1048576 + 0;
 
-/** Half the angle at the tip of a cone, or of a bell's cone (radians). */
+/** The neck of a doll: this share of the head's width; and how far down it is. */
+const NECK = 0.5, neckAt = (f: FormSpec) => (f.ball! / 2) * (1 + Math.sqrt(1 - NECK * NECK));
+/** Half the angle at the tip of a cone, or of the cone of a bell or a doll (radians). */
 export function slope(f: FormSpec): number {
   if (f.kind === 'cone') return Math.atan2((f.wide! - (f.tip ?? 0)) / 2, f.high!);
+  if (f.kind === 'doll') return Math.atan2(f.wide! / 2 - NECK * (f.ball! / 2), f.high! - neckAt(f));
   // the ball touches the cone from inside: the wider the cone, the higher up
   const q = f.ball! / 2, b = f.wide! / 2, foot = (a: number) => q * Math.cos(a) + (f.high! - q + q * Math.sin(a)) * Math.tan(a);
   let lo = 0, hi = 1.4;
@@ -96,7 +100,10 @@ function bodyOf(f: FormSpec): Body {
     return { from: 0, foot: len[n], curve: (s) => { if (s >= len[n]) return [b, -h - (s - len[n])]; if (s < len[k]) k = 0; while (len[k + 1] < s) k++; const u = (s - len[k]) / (len[k + 1] - len[k]), [r0, z0] = at(k), [r1, z1] = at(k + 1); return [r0 + u * (r1 - r0), z0 + u * (z1 - z0)]; } };
   }
   if (f.kind === 'jar') { const r = f.around! / (2 * Math.PI); return { from: r, foot: r + f.high!, curve: (s) => [r, r - s] }; }
-  if (f.kind === 'ball') { const q = f.wide! / 2; return { from: 0, foot: Math.PI * q, curve: (s) => [q * Math.sin(Math.min(Math.PI, s / q)), -q + q * Math.cos(Math.min(Math.PI, s / q))] }; }
+  if (f.kind === 'doll') {
+    const q = f.ball! / 2, top = q * (Math.PI - Math.asin(NECK)), a = slope(f), z = -neckAt(f);
+    return { from: 0, foot: top + (f.high! + z) / Math.cos(a), curve: (s) => (s < top ? [q * Math.sin(s / q), -q + q * Math.cos(s / q)] : [NECK * q + (s - top) * Math.sin(a), z - (s - top) * Math.cos(a)]) };
+  }
   return { from: 0, foot: 1e4, curve: (s) => [s, 0] };
 }
 
@@ -143,11 +150,14 @@ export function outline(f: FormSpec, n = 60): [number, number][] {
   return Array.from({ length: n + 1 }, (_, k) => b.curve(b.from + ((b.foot - b.from) * k) / n));
 }
 
-/** The card for a cone (or a bell's cone): a part of a ring. Radii and overlap in mm, the angle in degrees without the overlap. */
+/** The card for a cone (or the cone of a bell or a doll): a part of a ring. Radii and overlap in mm, the angle in degrees without the overlap. */
 export interface CardCut { inner: number; outer: number; angle: number; overlap: number }
 /** What to cut out: `spare` more at the foot, to hold it by. */
 export function cardOf(f: FormSpec, spare = 0): CardCut | null {
-  if (f.kind !== 'cone' && f.kind !== 'bell') return null;
-  const a = slope(f), top = f.kind === 'cone' ? (f.tip ?? 0) / 2 : (f.ball! / 2) * Math.cos(a);
+  if (f.kind !== 'cone' && f.kind !== 'bell' && f.kind !== 'doll') return null;
+  const a = slope(f), top = f.kind === 'cone' ? (f.tip ?? 0) / 2 : f.kind === 'doll' ? (NECK * f.ball!) / 2 : (f.ball! / 2) * Math.cos(a);
   return { inner: top / Math.sin(a), outer: f.wide! / 2 / Math.sin(a) + spare, angle: 360 * Math.sin(a), overlap: 10 };
 }
+
+/** Where the head of a doll ends, along the form (mm): there the ball goes in. */
+export const neckOf = (f: FormSpec): number => (f.ball! / 2) * (Math.PI - Math.asin(NECK));

@@ -81,6 +81,12 @@ export class Chart {
     this.done([inRing(...sts.flatMap((_, i): Item[] => [st(tall), ...(gaps[i] ? [chs(gaps[i])] : [])]))], { sts, gaps });
   }
 
+  /** Goes on over a close round that is there already (core/form: a sleeve begins with one, or the round of a star). */
+  over() {
+    const sts = this.b.tier.spots, n = sts.length, x = sts[0].x;
+    if (sts.some((p) => p.e.kind !== 'st')) throw new BallError('That round has loops.');
+    this.row = { sts: range(0, n - 1).map((col) => ({ line: 0, col, x: x + col / n })), gaps: new Array<number>(n).fill(0), hoop: true }; this.k = this.b.rounds.length;
+  }
   /** The next round. */
   next(tall: High = 'dc') {
     // (a round of nothing but puffs is lower)

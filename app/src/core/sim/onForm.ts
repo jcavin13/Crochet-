@@ -6,9 +6,8 @@
  * Every stitch stays on the form and slides over it freely; the round that ends at its foot is held there, as by pins. What is worked after that
  * round leaves the form at the angle its stitch counts ask for: a flared edge, or a flounce worked into an earlier round.
  */
-import { stitchParam, type SimConfig } from '../params';
+import type { SimConfig } from '../params';
 import { outline, Profile, same, scaled, slope, type FormSpec } from '../form/shape';
-import { GATHER_MAX } from './closedSurface';
 import { dcos, dsin, npMean } from './detmath';
 import { referenceEmbedding } from './embedding';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
@@ -34,7 +33,7 @@ export function formParts(net: Network, specs: readonly FormSpec[] | undefined):
   for (const p of parts) {
     if (p.spec.kind === 'flat') continue;
     if (g.rounds.slice(p.first, p.last + 1).some((r) => r.kind === 'row')) return no('rows');
-    if (p.last - p.first < 1 || !(p.spec.kind === 'jar' ? g.rounds[p.first].kind === 'foundation' : g.spaces.some((s) => s.kind === 'ring' && s.round === p.first))) return no('start');
+    if (p.last - p.first < 1 || !g.spaces.some((s) => s.kind === 'ring' && s.round === p.first && (p.spec.kind === 'jar') === s.chains.length > 24)) return no('start');
     if (p.spec.to !== undefined && numbered(g, p.first, p.last, p.spec.to) <= p.first) return no('round');
   }
   return { ok: true, parts: parts.sort((a, b) => a.first - b.first) };
@@ -42,15 +41,6 @@ export function formParts(net: Network, specs: readonly FormSpec[] | undefined):
 
 /** The round with this number in a piece; -1: none. */
 const numbered = (g: Graph, first: number, last: number, n: number): number => { for (let r = first; r <= last; r++) if (g.rounds[r].label === `Rnd ${n}`) return r; return -1; };
-
-/** How far every stitch of a sleeve lies from its first edge, a chain closed into a ring, plus how far that lies from the axis. */
-function fromEdge(net: Network): Float64Array {
-  const chain = roundNodeIds(net.graph, 0).filter((i) => net.graph.nodes[i].type === 'ch'), r = chain.reduce((s, i) => s + net.width[i], 0) / (2 * Math.PI), d = new Float64Array(net.nParticles).fill(Infinity), near: number[][] = Array.from({ length: net.nParticles }, () => []);
-  for (let q = 0; q < net.m; q++) if (net.kind[q] === COURSE || net.kind[q] === WALE) { near[net.I[q]].push(q); near[net.J[q]].push(q); }
-  const todo = new Set<number>(chain); for (const c of chain) d[c] = r;
-  while (todo.size) { const now = [...todo]; todo.clear(); for (const i of now) for (const q of near[i]) { const j = net.I[q] === i ? net.J[q] : net.I[q], v = d[i] + net.L[q]; if (v < d[j]) { d[j] = v; todo.add(j); } } }
-  return d;
-}
 
 /** What a piece does round by round: on the form, or on which other surface (0: the form and its edge). */
 interface Lie { foot: number; surface: Int32Array; /** surfaces beside the form: the round each leaves it at */ leaves: number[] }
@@ -98,7 +88,7 @@ class FormSettle {
   positions(): Float64Array { this.lay(this.opt.x); return Float64Array.from(this.x); }
 }
 
-export interface FormRound extends Omit<BallRound, 'from'> { /** how far along the form its middle lies, mm from where the lace begins; past the foot: its edge */ at: number }
+export interface FormRound extends Omit<BallRound, 'from' | 'shut'> { /** how far along the form its middle lies, mm from where the lace begins; past the foot: its edge */ at: number }
 export interface FormFit {
   piece: number;
   /** The form as the pattern names it. */
@@ -116,40 +106,47 @@ export interface FormReport { parts: FormFit[]; thread: number; solves: number; 
 export interface FormOptions { forms: FormSpec[]; thread?: number; /** only the size that fits, not the range of sizes */ quick?: boolean }
 
 const SIDE = 0.15, FIRST = 0.25, NARROW = 3, FULL = -1, SCATTER = 0.0015, COUNTS = 0.02;
-/** An edge or a flounce stands out no further than this from upright: beyond, it lies in waves. */
-const FLAT = 1.25;
+/** An edge is pinned out at no more than 50° from upright, a flounce at no more than 65°: with more stitches than that takes its loops hang deeper, or it waves. */
+const EDGE = 0.87, FLOUNCE = 1.13;
 
 /** One piece on its form. */
 function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, quick: boolean) {
   const g = net.graph, p: BallPart = { piece: -1, first: 0, last: g.rounds.length - 1, south: false, insideOut: false }, lie = lieOf(net, p, spec), want = cfg.blocking.taut_strain, N = net.nParticles;
-  const ids = Int32Array.from({ length: N }, (_, i) => i), d = spec.kind === 'jar' ? fromEdge(net) : fromPole(net, p, ids), E = referenceEmbedding(net, g.rounds.length - 1, cfg);
+  const ids = Int32Array.from({ length: N }, (_, i) => i), d = fromPole(net, p, ids), E = referenceEmbedding(net, g.rounds.length - 1, cfg);
   const stitches = (r: number) => roundNodeIds(g, r).filter((i) => countsAsStitch(g.nodes[i])), mean = (r: number) => npMean((stitches(r).length ? stitches(r) : roundNodeIds(g, r)).map((i) => d[i]));
-  const L = Float64Array.from(net.L, same), closed = spec.kind === 'ball', shut = closed && stitches(p.last).length <= GATHER_MAX;
+  const L = Float64Array.from(net.L, same);
   for (const [q, l] of spiralSteps(net)) L[q] = l;
-  if (shut) { const yarn = stitchParam(net.params, 'sc').width / 3; for (let q = 0; q < net.m; q++) if ((net.kind[q] === COURSE || net.kind[q] === BEND_COURSE) && net.particleRound[net.I[q]] === p.last && net.particleRound[net.J[q]] === p.last) L[q] = Math.min(L[q], net.kind[q] === COURSE ? yarn : 2 * yarn); }
+  if (spec.kind === 'jar') {
+    // the pattern has the ring of a sleeve chained loosely, as long as the stitches worked into it are wide (at its usual size a chain is a third shorter than an sc)
+    const ring = new Set(g.spaces.find((s) => s.kind === 'ring' && s.round === 0)!.chains), wide = roundNodeIds(g, 0).filter((i) => !ring.has(i) && countsAsStitch(g.nodes[i])).reduce((s, i) => s + net.width[i], 0), loose = same(Math.max(1, wide / [...ring].reduce((s, i) => s + net.width[i], 0)));
+    for (let q = 0; q < net.m; q++) if ((net.kind[q] === COURSE || net.kind[q] === BEND_COURSE) && ring.has(net.I[q]) && ring.has(net.J[q])) L[q] = same(L[q] * loose);
+  }
   const lace: Network = { ...net, L };
 
   /* the surfaces */
   const body = new Profile(spec, 10), foot = body.foot, from = body.from, start = from ? Math.min(...d) : 0, reach = mean(lie.foot), along = (r: number) => from + ((mean(r) - start) * (foot - from)) / Math.max(1e-6, reach - start);
   const width = (r: number) => roundNodeIds(g, r).reduce((s, i) => s + (g.nodes[i].type === 'slst' ? 0 : net.width[i]), 0);
-  /** The angle from upright at which rounds worked beyond a place lie smooth: as wide as their stitches are at the end. */
-  const angleOf = (rs: number[], r0: number, d0: number, least: number) => { const z = rs[rs.length - 1], off = Math.max(1, mean(z) - d0), sin = (width(z) / (2 * Math.PI) - r0) / off; return same(Math.max(least, Math.asin(Math.max(-1, Math.min(1, sin))) > FLAT ? FLAT : Math.asin(Math.max(-1, Math.min(1, sin))))); };
-  const steep = spec.kind === 'cone' || spec.kind === 'bell' ? slope(spec) : 0, beyond = Array.from({ length: p.last - lie.foot }, (_, k) => lie.foot + 1 + k);
+  /**
+   * The angle from upright at which rounds worked beyond a place lie smooth: as wide as they are at the end against the round they leave (both laid
+   * straight). A last round of scallops says nothing: each is a bow on the loop below it.
+   */
+  const angleOf = (rs: number[], base: number, r0: number, d0: number, least: number, most: number) => { const wide = rs.length > 1 ? rs[rs.length - 2] : base, off = Math.max(1, mean(rs[rs.length - 1]) - d0), grow = Math.max(width(wide) / width(base), 1.04) - 1; return same(Math.max(least, Math.min(most, Math.asin(Math.min(1, (r0 * grow) / off))))); };
+  const steep = spec.kind === 'cone' || spec.kind === 'bell' || spec.kind === 'doll' ? slope(spec) : 0, beyond = Array.from({ length: p.last - lie.foot }, (_, k) => lie.foot + 1 + k);
   const edge = beyond.filter((r) => lie.surface[r] === 0), long = foot + d.reduce((m, v) => (Number.isFinite(v) ? Math.max(m, v) : m), 0) + 60;
-  const flare = edge.length ? angleOf(edge, body.around(foot) / (2 * Math.PI), reach, steep) : undefined;
+  const flare = edge.length ? angleOf(edge, lie.foot, body.around(foot) / (2 * Math.PI), reach, steep, EDGE) : undefined;
   let angles = lie.leaves.map(() => 0);
   const surfaces = (at: (r: number) => number): Profile[] => {
     const wide = new Profile(spec, long);
-    angles = lie.leaves.map((r, k) => angleOf(beyond.filter((q) => lie.surface[q] === k + 1), wide.around(at(r)) / (2 * Math.PI), mean(r), steep + 0.12));
-    return [new Profile(spec, long, { edge: flare ?? (closed ? undefined : steep) }), ...lie.leaves.map((r, k) => new Profile(spec, long, { leave: { at: at(r), angle: angles[k] } }))];
+    angles = lie.leaves.map((r, k) => angleOf(beyond.filter((q) => lie.surface[q] === k + 1), r, wide.around(at(r)) / (2 * Math.PI), mean(r), steep + 0.12, FLOUNCE));
+    return [new Profile(spec, long, { edge: flare ?? steep }), ...lie.leaves.map((r, k) => new Profile(spec, long, { leave: { at: at(r), angle: angles[k] } }))];
   };
   let on = surfaces(along);
-  const which = Int32Array.from(ids, (i) => lie.surface[net.particleRound[i]] ?? 0), pinned = new Set(spec.kind === 'jar' || closed ? [] : stitches(lie.foot));
+  const which = Int32Array.from(ids, (i) => lie.surface[net.particleRound[i]] ?? 0), pinned = new Set(spec.kind === 'jar' ? [] : stitches(lie.foot));
   const Y0 = new Float64Array(2 * N);
   ids.forEach((i) => {
     const r = net.particleRound[i], a = bearing(E.P[2 * i + 1] - E.centre[1], E.P[2 * i] - E.centre[0]);
     const s = lie.surface[r] ? along(lie.leaves[lie.surface[r] - 1]) + d[i] - mean(lie.leaves[lie.surface[r] - 1]) : r > lie.foot ? foot + d[i] - reach : from + ((d[i] - start) * (foot - from)) / Math.max(1e-6, reach - start);
-    const v = same(Math.max(from ? from * 0.5 : 0.3, Math.min(closed ? foot - 0.4 : 1e9, Number.isFinite(s) ? s : foot)));
+    const v = same(Math.max(from ? from * 0.5 : 0.3, Number.isFinite(s) ? s : foot));
     Y0[2 * i] = v * dcos(a); Y0[2 * i + 1] = v * dsin(a);
   });
 
@@ -165,17 +162,17 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
       const r = Math.max(net.particleRound[net.I[q]], net.particleRound[net.J[q]]), t = sum[r];
       t[0] += e; t[1] += L[q];
       if (net.kind[q] === COURSE && !net.slack[q]) { t[2] += e; t[3] += L[q]; }
-      if (!(shut && r >= p.last - 1) && e / L[q] > worst.stretch) { worst.stretch = e / L[q]; worst.node = Math.max(net.I[q] < net.nNodes ? net.I[q] : -1, net.J[q] < net.nNodes ? net.J[q] : -1); }
+      if (e / L[q] > worst.stretch) { worst.stretch = e / L[q]; worst.node = Math.max(net.I[q] < net.nNodes ? net.I[q] : -1, net.J[q] < net.nNodes ? net.J[q] : -1); }
     }
     const all = sum.reduce((t, r) => t + r[1], 0);
-    const rounds: FormRound[] = sum.map(([e, l, ea, la], round) => ({ round, at: npMean(roundNodeIds(g, round).map((i) => Math.sqrt(y[2 * i] ** 2 + y[2 * i + 1] ** 2))) - from * now!.k, stretch: l ? e / l : 0, share: l / all, ...(la > SIDE * l ? { along: ea / la } : {}), ...(shut && round >= p.last - 1 ? { shut: true } : {}) }));
+    const rounds: FormRound[] = sum.map(([e, l, ea, la], round) => ({ round, at: npMean(roundNodeIds(g, round).map((i) => Math.sqrt(y[2 * i] ** 2 + y[2 * i + 1] ** 2))) - from * now!.k, stretch: l ? e / l : 0, share: l / all, ...(la > SIDE * l ? { along: ea / la } : {}) }));
     return { net: s ? w / s : 0, rounds, worst };
   }
   type Pull = ReturnType<typeof pullOf>;
 
   let k = 1, y: Float64Array = Y0, now: FormSettle | null = null, last: { k: number; X: Float64Array; y: Float64Array; pull: Pull } | null = null, shown: Float64Array | null = null;
   let goal: 'size' | 'settle' | 'to' | 'from' = 'size', steps = 0, to: number | null = null, low = 0, result: FormFit | null = null, converged = true, solves = 0, iterations = 0;
-  const tries: { k: number; pull: Pull }[] = [], judged = (q: Pull) => q.rounds.filter((r) => !r.shut && r.share >= COUNTS && r.round <= lie.foot), tightest = (q: Pull) => Math.max(...judged(q).map((r) => r.stretch));
+  const tries: { k: number; pull: Pull }[] = [], judged = (q: Pull) => q.rounds.filter((r) => r.share >= COUNTS && r.round <= lie.foot), tightest = (q: Pull) => Math.max(...judged(q).map((r) => r.stretch));
   const next = (value: (q: Pull) => number, aim: number) => {
     const at = tries.map((t) => ({ u: Math.log(t.k), v: value(t.pull) - aim })), hi = at.filter((t) => t.v >= 0).sort((a, b) => a.u - b.u)[0], lo = at.filter((t) => t.v < 0 && (!hi || t.u < hi.u)).sort((a, b) => b.u - a.u)[0];
     if (lo && hi) { const f = -lo.v / (hi.v - lo.v); return same(Math.exp(lo.u + Math.max(0.15, Math.min(0.85, f)) * (hi.u - lo.u))); }
