@@ -73,5 +73,6 @@ cpsc.gov and law.cornell.edu could not be opened from here. Check the wording at
 
 - A one-piece ball is drawn together at the end by hand; the notation cannot say that, so it is a comment.
 - "Surprise me" is not frozen: the same seed may give another ball in the next version.
-- Working out a ball takes half a second to about five seconds, because it is tried on. A page must do that in a worker.
+- Working out one of the designs took 0.5 to 3 s, a "Surprise me" 1 to 11 s (on a busy machine), because each is tried on. A page must do that
+  in a worker.
 - The first turns of Winding ribbon are crowded at the pole.
