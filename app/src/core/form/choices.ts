@@ -1,8 +1,8 @@
 /** What goes with what on a form: the choices that can be offered for each shape, sizes the way a maker has them, and the nearest design that lies well. */
 import { BallError } from '../ball/types';
 import { paramSetById, paramsFile, type ParamSet } from '../params';
-import { planForm, planIfGood } from './plan';
-import { suitedTo } from './suited';
+import { planIfGood } from './plan';
+import { knownToLie, suitedTo } from './suited';
 import { FormError, type Edge, type FormDesign, type FormIdea, type FormPlan, type Shape } from './types';
 
 /** A measure that is asked for; the others follow from it. In mm. */
@@ -93,6 +93,10 @@ export function formsNearBy(d: FormDesign): FormDesign[] {
   const other = d.shape === 'tree' || d.shape === 'icicle' ? MEASURES[d.shape][1] : null, wide = (k: number): Partial<FormDesign> => ({ size: { [other!.key]: d.size[other!.key]! + k * other!.step } });
   const sizes = () => { for (const k of [1, -1, 2, -2]) { add(size(k)); if (other) add(wide(k)); } };
   if (tooLarge(d)) add({ size: { [m.key]: LARGEST[d.shape]![d.idea]! } });
+  // (the repeats and the edge that are known to do well with this idea, in the size asked for)
+  const known = knownToLie(d.shape, d.idea), same = known && { order: known.order, edge: known.edge, form: known.form ?? 0 };
+  if (!given) add(size(1));
+  if (same) add(same);
   if (!given) for (const k of [1, -1]) { add(size(k)); if (other) add(wide(k)); }
   for (const order of orders.slice(0, 3)) add({ order });
   edgesFor(d).filter((e) => e !== d.edge).slice(0, 2).forEach((edge) => add({ edge }));
@@ -104,10 +108,25 @@ export function formsNearBy(d: FormDesign): FormDesign[] {
 }
 /** Not a fault of the program: this design cannot be made. */
 export const cannot = (e: unknown): e is Error => e instanceof FormError || e instanceof BallError;
-/** The nearest design that lies well, or null when none of those near by does; `within` seconds, then it gives up. */
-export function nearestForm(d: FormDesign, within_ = 45, now: () => number = () => performance.now() / 1000): FormPlan | null {
+/** Long enough to look for another when a design does not lie well, in seconds: the drafts of the design itself included. */
+export const LOOK_FOR = 30;
+/**
+ * The nearest design that lies well, or null when none of those near by does; `within` seconds, then it gives up, in the middle of a design if it
+ * has to. What is found depends on how fast the computer is; it is an offer and no part of any pattern until somebody takes it.
+ */
+export function nearestForm(d: FormDesign, within_ = LOOK_FOR, now: () => number = () => performance.now() / 1000): FormPlan | null {
   // (the first three are worth all their drafts, those further away only a few)
-  const end = now() + within_; let k = 0;
-  for (const x of formsNearBy(d)) { if (now() > end) return null; try { const p = k++ < 3 ? planForm(x) : planIfGood(x); if (formLiesWell(p)) return p; } catch (e) { if (!cannot(e)) throw e; } }
+  const end = now() + within_, late = () => now() > end; let k = 0;
+  for (const x of formsNearBy(d)) { if (late()) return null; try { const p = planIfGood(x, k++ < 3 ? Infinity : 4, late); if (formLiesWell(p)) return p; } catch (e) { if (!cannot(e)) throw e; } }
   return null;
+}
+/**
+ * One with the same idea that has been worked out and lies well, whatever became of the search: in the size, repeats and edge that it was tried in
+ * (`knownToLie`), so perhaps not so near. Null in a thread that it was not tried in.
+ */
+export function certainForm(d: FormDesign): FormDesign | null {
+  const k = knownToLie(d.shape, d.idea); if (!k || d.threadId !== 'thread-10_1.5mm' || d.hookMm) return null;
+  // (its size as it is, not rounded to the steps of the sliders)
+  const { form: _f, flare: _l, ...rest } = d, n: FormDesign = { ...rest, order: k.order, edge: k.edge, size: k.size, ...(k.form ? { form: k.form } : {}), ...(k.flare ? { flare: k.flare } : {}) };
+  return JSON.stringify([n.size, n.order, n.edge, n.form ?? 0]) === JSON.stringify([d.size, d.order, d.edge, d.form ?? 0]) ? null : n;
 }

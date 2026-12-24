@@ -1,7 +1,7 @@
 // What is asked of the worker, answered in place: the same as the page gets.
 import { describe, expect, it } from 'vitest';
-import { FORM_STYLES, planForm, type FormDesign } from '@/core/form';
-import { besides, dressed } from './useForm';
+import { FORM_STYLES, nameWord, planForm, type FormDesign } from '@/core/form';
+import { besides, dressed, freshSeed } from './useForm';
 import { keyOf } from './state';
 import { answer } from './work';
 
@@ -12,6 +12,10 @@ describe('the work', () => {
     expect(answer({ kind: 'can', design: d })).toEqual({ ok: true, plan: null, can: true }); expect(answer({ kind: 'can', design: bad })).toEqual({ ok: true, plan: null, can: false }); expect(answer({ kind: 'plan', design: bad })).toEqual({ ok: false, message: expect.stringMatching(/^This cannot be worked out in this size\./) });
   });
   it('a surprise is a plan with its number', () => { const a = answer({ kind: 'surprise', seed: 2, keep: { shape: 'tree', idea: 'web' } }); expect(a.ok && a.plan!.design.seed).toBe(2); });
+  it('no two surprises in a row are called the same, whatever numbers come up', () => {
+    let k = 0; const often = () => [5, 37, 5, 69, 6, 101, 7, 38][k++ % 8] + 32 * Math.floor(k / 24), words = Array.from({ length: 200 }, () => nameWord(freshSeed(() => Math.floor(Math.random() * 1e6)))); words.forEach((w, i) => { for (let j = Math.max(0, i - 8); j < i; j++) expect(words[j]).not.toBe(w); });
+    const few = Array.from({ length: 3 }, () => nameWord(freshSeed(often))); expect(new Set(few).size).toBe(3);
+  });
   it('a fault of the program is said to be one', () => { expect(answer({ kind: 'plan', design: null as never })).toEqual({ ok: false, message: expect.stringMatching(/^Something went wrong: /) }); });
   it('in other colours it is the same pattern but for its header; the choices beside a design are each another one', () => {
     const p = planForm(d), t = dressed(p, { ...d, title: 'Mine', color: { name: 'Red', hex: '#aa2222' } }); expect(t.text).toContain('title: Mine'); expect(t.text).toContain('A Red #aa2222; B'); expect(t.pieces).toBe(p.pieces);

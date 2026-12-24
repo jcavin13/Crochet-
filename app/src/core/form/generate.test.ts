@@ -1,6 +1,6 @@
 // "Surprise me" for the shapes: from a seed, keeping what is settled. Not fixed yet: golden hashes come with version 1, at the release.
 import { describe, expect, it } from 'vitest';
-import { cannot, drawForm, drawnFrom, edgesFor, FORM_GENERATOR_VERSION, formFaults, ideasFor, MEASURES, ordersFor, randomForm, SHAPES, sketchForm, takesSecond, withForm, type FormDesign, type FormKeep, type Shape } from './index';
+import { cannot, drawForm, drawnFrom, edgesFor, FORM_GENERATOR_VERSION, formFaults, ideasFor, MEASURES, nameWord, ordersFor, randomForm, SHAPES, sketchForm, takesSecond, withForm, type FormDesign, type FormKeep, type Shape } from './index';
 
 const draws = (shape: Shape, n: number, keep: Partial<FormKeep> = {}) => Array.from({ length: n }, (_, seed) => drawForm(drawnFrom(seed, shape), seed, { shape, ...keep }));
 
@@ -14,6 +14,10 @@ describe('a draw', () => {
       const all = draws(shape, 300); expect(new Set(all.map((d) => d.idea)).size, shape).toBe(ideasFor(shape).length);
       for (const d of all) { expect(withForm(d, {})).toEqual(d); expect(ordersFor(shape, d.idea, d)).toContain(d.order); expect(edgesFor(d)).toContain(d.edge); if (d.second) expect(takesSecond(d)).toBe(true); expect(d.title.length).toBeGreaterThan(3); expect(MEASURES[shape].every((m) => d.size[m.key]! >= m.least && d.size[m.key]! <= m.most)).toBe(true); }
     }
+  });
+  it('is called after its look, and numbers close to each other have other names', () => {
+    for (const shape of SHAPES) for (const [k, d] of draws(shape, 64).entries()) { expect(d.title).toMatch(new RegExp(`^${nameWord(k)} [a-z]+ ${shape}$`)); if (k) expect(nameWord(k)).not.toBe(nameWord(k - 1)); }
+    expect(new Set(Array.from({ length: 200 }, (_, k) => nameWord(k))).size).toBe(32);
   });
   it('keeps what is settled', () => {
     const color = { name: 'Mine', hex: '#123456' }, second = { name: 'Other', hex: '#eeeeee' };

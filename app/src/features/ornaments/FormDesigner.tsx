@@ -5,7 +5,7 @@ import { LabelWithNew } from '@/app/NewBadge';
 import { ORNAMENTS_ARE_NEW } from '@/app/newFeatures';
 import { inTerms } from '@/core/ball/text';
 import { fitted, FORM_GENERATOR_VERSION, type FormDesign, type FormPlan, type FormStyle, type Shape } from '@/core/form';
-import { SurpriseButtons, SurpriseStrip, type Lucky, type LuckyWords } from '@/features/balls/Start';
+import { SurpriseAgain, SurpriseStrip, useInSight, type Lucky, type LuckyWords } from '@/features/balls/Start';
 import { useSaveOpen } from '@/features/designer/DoilyDesigner';
 import { DesignerHeader } from '@/features/designer/Header';
 import { historyOf, record, redo, undo, type History } from '@/features/designer/history';
@@ -84,8 +84,14 @@ export function FormDesigner({ state, setState, before, ...rest }: FormDesignerP
 
 /** What of the nearest design is different: the rest is not the person's choice. */
 export const whatChanges = (a: FormDesign, b: FormDesign): Partial<FormDesign> => ({
-  ...(JSON.stringify(a.size) === JSON.stringify(b.size) ? {} : { size: b.size }), ...(a.order === b.order ? {} : { order: b.order }), ...((a.form ?? 0) === (b.form ?? 0) ? {} : { form: b.form ?? 0 }), ...(a.edge === b.edge ? {} : { edge: b.edge }),
+  ...(JSON.stringify(a.size) === JSON.stringify(b.size) ? {} : { size: b.size }), ...(a.order === b.order ? {} : { order: b.order }), ...((a.form ?? 0) === (b.form ?? 0) ? {} : { form: b.form ?? 0 }), ...(a.edge === b.edge ? {} : { edge: b.edge }), ...((a.flare ?? 0) === (b.flare ?? 0) ? {} : { flare: b.flare ?? 0 }),
 });
+
+/** The design that was offered in place of this one, just as it was worked out: its size may lie between the steps of the sliders. */
+export function takeNear(s: ShapeState, d: FormDesign): ShapeState {
+  const t = change(s, whatChanges(s.design, d)), { form: _f, flare: _l, ...rest } = t.design;
+  return { ...t, design: { ...rest, size: d.size, order: d.order, edge: d.edge, ...(d.form ? { form: d.form } : {}), ...(d.flare ? { flare: d.flare } : {}) } };
+}
 
 export interface FormPageProps extends Omit<FormDesignerProps, 'setState' | 'before'> {
   commit: (s: ShapeState, key?: string) => void; it: Shown & { near: Near | undefined; stop?: () => void; resume?: () => void }; barred: (d: FormDesign) => boolean; idle: boolean; lucky: Lucky; undo?: () => void; redo?: () => void;
@@ -106,7 +112,7 @@ export function FormPage({ state, commit, it, barred, idle, lucky, units, onUnit
   const tried = final ? plan : kept.current, laid = useMemo(() => (tried ? laidOf(tried) : null), [tried?.pieces]); // eslint-disable-line react-hooks/exhaustive-deps
   const text = useMemo(() => (plan ? inTerms(plan.text, terms) : ''), [plan, terms]);
   const call = useMemo(() => callOf(state, terms), [state, terms]), { actions, open } = useSaveOpen(text, { call });
-  const results = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null);
+  const [bar, seen] = useInSight(), results = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null);
   const show = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   const f = plan && fitted(plan.pieces[0]);
   return (
@@ -119,7 +125,7 @@ export function FormPage({ state, commit, it, barred, idle, lucky, units, onUnit
           <p>Surprise me keeps what you have chosen yourself and draws the rest. Sizes come from usual stitch sizes, so they are estimates.</p>
         </>} />
       {top}
-      <SurpriseStrip lucky={lucky} seed={state.seed} words={words} kept={SETTLED.filter((k) => state.mine[k] && (k !== 'second' || design.second)).map((k) => ({ key: k, word: keptWord(state.design, k, units), let: () => commit(settle(state, k, false)) }))}>
+      <SurpriseStrip bar={bar} lucky={lucky} seed={state.seed} words={words} kept={SETTLED.filter((k) => state.mine[k] && (k !== 'second' || design.second)).map((k) => ({ key: k, word: keptWord(state.design, k, units), let: () => commit(settle(state, k, false)) }))}>
         <div className="dz-undo" role="group" aria-label="Undo and redo">
           <button type="button" className="dz-iconbtn" aria-label="Undo" title="Undo" disabled={!onUndo} onClick={onUndo}><UndoIcon /></button>
           <button type="button" className="dz-iconbtn" aria-label="Redo" title="Redo" disabled={!onRedo} onClick={onRedo}><RedoIcon /></button>
@@ -131,8 +137,8 @@ export function FormPage({ state, commit, it, barred, idle, lucky, units, onUnit
           <Stage shown={it} tried={tried} design={design} paint={state.paint} units={units} onStop={it.stop} />
           <div className="ui-card lb-about">
             <p className="ht-hat__name">{design.title}</p>
-            <Facts shown={it} units={units}><SurpriseButtons lucky={lucky} words={words} /></Facts>
-            <Notes shown={it} near={it.near} design={design} units={units} onTake={(d) => commit(change(state, whatChanges(state.design, d)))} onStop={it.stop} onResume={it.resume} />
+            <Facts shown={it} units={units}><SurpriseAgain lucky={lucky} words={words} seen={seen} /></Facts>
+            <Notes shown={it} near={it.near} design={design} units={units} onTake={(d) => commit(takeNear(state, d))} onStop={it.stop} onResume={it.resume} />
             {it.error && onUndo && <Button size="sm" onClick={onUndo}>Undo the last change</Button>}
           </div>
         </div>

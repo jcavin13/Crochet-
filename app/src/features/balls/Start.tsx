@@ -1,5 +1,5 @@
 /** The designs to start from, as cards with a filter; and "Surprise me", which keeps what the person has settled. */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import { BALL_STYLES, type BallStyle } from '@/core/ball';
 import { SeedNote } from '@/features/designer/contract';
 import { Button, Icon } from '@/ui';
@@ -47,16 +47,16 @@ export interface Lucky { onNext: () => void; onBack?: () => void; /** one is bei
 export const looking = (tried = 0): string => `Looking for a ball that lies well${tried ? `: ${tried} ${tried === 1 ? 'draft' : 'drafts'} tried on a balloon so far` : ''}…`;
 
 /** The big button, what it keeps, and the way back. */
-export function SurpriseBar({ state, lucky, onState, children }: { state: BallsState; lucky: Lucky; onState: (s: BallsState) => void; children?: ReactNode }) {
-  return <SurpriseStrip lucky={lucky} seed={state.seed} kept={SETTLED.filter((k) => state.mine[k]).map((k) => ({ key: k, word: keptWord(state, k), let: () => onState(settle(state, k, false)) }))}>{children}</SurpriseStrip>;
+export function SurpriseBar({ state, lucky, onState, bar, children }: { state: BallsState; lucky: Lucky; onState: (s: BallsState) => void; bar?: Ref<HTMLElement>; children?: ReactNode }) {
+  return <SurpriseStrip lucky={lucky} bar={bar} seed={state.seed} kept={SETTLED.filter((k) => state.mine[k]).map((k) => ({ key: k, word: keptWord(state, k), let: () => onState(settle(state, k, false)) }))}>{children}</SurpriseStrip>;
 }
 /** The words that are different from one thing to another. */
 export interface LuckyWords { /** 'A new ball at every press.' */ fresh: string; looking: (tried?: number) => string; stop: string; before: string }
 const BALL_LUCK: LuckyWords = { fresh: 'A new ball at every press.', looking, stop: 'Stop looking and keep this ball', before: 'Back to the ball before' };
 /** The same for anything that can be drawn: `kept` is what the person has settled, each with a way to let it go. */
-export function SurpriseStrip({ lucky, seed, kept, words = BALL_LUCK, children }: { lucky: Lucky; seed?: number; kept: { key: string; word: string; let: () => void }[]; words?: LuckyWords; children?: ReactNode }) {
+export function SurpriseStrip({ lucky, seed, kept, words = BALL_LUCK, bar, children }: { lucky: Lucky; /** the bar itself, for `useInSight` */ bar?: Ref<HTMLElement>; seed?: number; kept: { key: string; word: string; let: () => void }[]; words?: LuckyWords; children?: ReactNode }) {
   return (
-    <section className="lb-lucky" aria-label="Surprise me">
+    <section className="lb-lucky" aria-label="Surprise me" ref={bar}>
       <SurpriseButtons lucky={lucky} big words={words} />
       <div className="lb-lucky__row">
         {/* (one line for the other in the same place, so that nothing below moves when the first one is drawn) */}
@@ -67,6 +67,17 @@ export function SurpriseStrip({ lucky, seed, kept, words = BALL_LUCK, children }
     </section>
   );
 }
+/** Whether something is in sight on the page; where the browser does not tell, no. */
+export function useInSight(): [Ref<HTMLElement>, boolean] {
+  const [el, setEl] = useState<HTMLElement | null>(null), [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const o = new IntersectionObserver((es) => setSeen(es[es.length - 1].isIntersecting), { threshold: 0.8 }); o.observe(el); return () => o.disconnect();
+  }, [el]);
+  return [setEl, seen];
+}
+/** The same two buttons beside the picture, for when the bar has been scrolled away: on a wide screen they are not there while it is in sight (balls.css). */
+export const SurpriseAgain = ({ seen, ...p }: { lucky: Lucky; words?: LuckyWords; seen: boolean }) => <div className="lb-again" data-bar={seen ? 'seen' : undefined}><SurpriseButtons {...p} /></div>;
 export function SurpriseButtons({ lucky, big, words = BALL_LUCK }: { lucky: Lucky; big?: boolean; words?: LuckyWords }) {
   return (
     <div className="lb-lucky__btns">

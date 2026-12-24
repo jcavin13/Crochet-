@@ -1,7 +1,7 @@
 /** The design on the page: the quick sketch at once, the one tried on its form after it, the last one standing meanwhile. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { dressForm, edgesFor, formLiesWell, ideasFor, ordersFor, takesSecond, tooLarge, VARIANTS, withForm, type FormDesign, type FormKeep, type FormPlan } from '@/core/form';
-import { useDrawn } from '@/features/balls/useBall';
+import { certainForm, dressForm, edgesFor, formLiesWell, ideasFor, LOOK_FOR, nameWord, ordersFor, takesSecond, tooLarge, VARIANTS, withForm, type FormDesign, type FormKeep, type FormPlan } from '@/core/form';
+import { newSeed, useDrawn } from '@/features/balls/useBall';
 import { keyOf } from './state';
 import { room, type Room } from './work';
 
@@ -27,14 +27,17 @@ export interface Shown {
   /** Why this design cannot be made. */
   error?: string;
 }
-export type Near = 'looking' | FormPlan | null;
+/** `sure`: not the nearest, but one that is known to lie well. */
+export type Near = 'looking' | { design: FormDesign; sure?: boolean } | null;
+/** What there is to offer when the search has come to nothing. */
+const instead = (d: FormDesign): Near => { const c = certainForm(d); return c && { design: c, sure: true }; };
 const WAIT_MS = 220;
 
 export function useForm(design: FormDesign): Shown & { near: Near | undefined; /** gives up the work in hand; what is on the page stays as it is */ stop: () => void; stopped: boolean; resume: () => void } {
   const key = keyOf(design), front = useRef<Room | null>(null), aside = useRef<Room | null>(null), first = useRef(true);
   const [at, setAt] = useState<{ key: string; plan?: FormPlan; stage?: 'tried' | 'sketch'; error?: string } | null>(() => (known.has(key) ? { key, plan: known.get(key)!, stage: 'tried' } : null));
   const [last, setLast] = useState<FormPlan | null>(null), [near, setNear] = useState<{ key: string; found: Near } | null>(null), [count, setCount] = useState(0), [stopped, setStopped] = useState<string | null>(null), [turn, setTurn] = useState(0);
-  const latest = useRef(design); latest.current = design;
+  const latest = useRef(design), began = useRef(0); latest.current = design;
   useEffect(() => () => { front.current?.close(); aside.current?.close(); front.current = aside.current = null; }, []);
   useEffect(() => {
     const work = (front.current ??= room()), hit = known.get(key);
@@ -42,6 +45,7 @@ export function useForm(design: FormDesign): Shown & { near: Near | undefined; /
     if (hit) { setAt({ key, plan: hit, stage: 'tried' }); setLast(hit); return; }
     let on = true; work.tried = () => { if (on) setCount((n) => n + 1); };
     const go = async () => {
+      began.current = performance.now();
       const d = latest.current, s = await work.ask({ kind: 'sketch', design: d }); if (!on) return;
       if (!s.ok) { setAt({ key, error: s.message }); return; }
       if (s.plan) { setAt({ key, plan: s.plan, stage: 'sketch' }); setLast(s.plan); }
@@ -61,17 +65,26 @@ export function useForm(design: FormDesign): Shown & { near: Near | undefined; /
     if (!wants) return;
     let on = true; const work = (aside.current ??= room());
     setNear({ key, found: 'looking' }); setCount(0); work.tried = () => { if (on) setCount((n) => n + 1); };
-    void work.ask({ kind: 'near', design: latest.current }).then((a) => { if (!on) return; if (a.ok && a.plan) remember(a.plan); setNear({ key, found: a.ok ? a.plan : null }); });
+    // (what is left of the time for a design that does not lie well, and always enough for a few drafts)
+    const d = latest.current, within = Math.max(8, LOOK_FOR - (performance.now() - began.current) / 1000);
+    void work.ask({ kind: 'near', design: d, within }).then((a) => { if (!on) return; if (a.ok && a.plan) remember(a.plan); setNear({ key, found: a.ok && a.plan ? a.plan : instead(d) }); });
     return () => { on = false; work.drop(); };
   }, [key, wants]);
-  const stop = useCallback(() => { front.current?.drop(); aside.current?.drop(); setStopped(key); setNear((n) => (n?.found === 'looking' ? { ...n, found: null } : n)); }, [key]), resume = useCallback(() => setTurn((n) => n + 1), []);
+  const stop = useCallback(() => { front.current?.drop(); aside.current?.drop(); setStopped(key); setNear((n) => (n?.found === 'looking' ? { ...n, found: instead(latest.current) } : n)); }, [key]), resume = useCallback(() => setTurn((n) => n + 1), []);
 
   const raw = now?.plan ?? last, plan = useMemo(() => (raw ? dressed(raw, now?.plan ? design : { ...raw.design, title: design.title, color: design.color, second: design.second }) : null), [raw, now?.plan, design]), halted = stopped === key;
   return { plan, stage: now?.plan ? now.stage! : 'last', busy: !halted && (!now || (now.stage === 'sketch' && !now.error)), tried: count, stop, stopped: halted, resume, ...(now?.error ? { error: now.error } : {}), near: wants && near?.key === key ? near.found : undefined };
 }
 
+/** Numbers whose names begin with a word that the last ones do not have: no two in a row are called the same. */
+const lately: string[] = [];
+export function freshSeed(make: () => number = newSeed): number {
+  let s = make(); for (let k = 0; k < 40 && lately.includes(nameWord(s)); k++) s = make();
+  lately.push(nameWord(s)); if (lately.length > 12) lately.shift(); return s;
+}
 /** The next surprise, worked out while this one is looked at (features/balls/ahead.ts). */
-export const useSurprises = (keep: FormKeep, idle: boolean) => useDrawn<FormPlan, FormKeep>(room, remember, keep, idle);
+const seed = () => freshSeed();
+export const useSurprises = (keep: FormKeep, idle: boolean) => useDrawn<FormPlan, FormKeep>(room, remember, keep, idle, seed);
 
 /** The other choices next to a design, each a change of one thing: what the page offers beside it. */
 export const besides = (d: FormDesign): FormDesign[] => [

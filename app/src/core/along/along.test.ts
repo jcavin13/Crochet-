@@ -1,6 +1,6 @@
 // Crochet along: the counter counts in steps, the graph in stitches. Here the two are held against
 // each other at every place of every pattern the app has: corpus, projects, presets, pixel grids,
-// fixtures and examples.
+// fixtures, examples and the lace ornaments.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -22,7 +22,7 @@ const read = (p: string) => compile(readFileSync(`${root}${p}`, 'utf8'));
 interface One { name: string; p: Pattern; group: StepList }
 const all: One[] = [];
 beforeAll(() => {
-  for (const f of ['data', 'spec/fixtures', 'spec/examples'].flatMap(files).sort()) { const p = read(f); all.push({ name: f, p, group: buildSteps(p, { granularity: 'group' }) }); }
+  for (const f of ['data', 'spec/fixtures', 'spec/examples', 'app/src/core/form/recorded'].flatMap(files).sort()) { const p = read(f); all.push({ name: f, p, group: buildSteps(p, { granularity: 'group' }) }); }
 }, 180_000);
 
 /* ---------------------------------------------------------------- an independent reader of step texts */
