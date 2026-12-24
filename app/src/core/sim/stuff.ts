@@ -28,6 +28,7 @@ import { Brim } from './brim';
 import { Flap, flapPart, type FlapPart } from './flap';
 import { Hanging, hungPart, type HungPart } from './skirt';
 import { gather, scatter, subProblem } from './solve';
+import { isToy, toySurfaces, type ToyReport } from './toy';
 
 /** Mean stretch of the fabric when stuffed. ASSUMED until swatch tasks 2 and 12 of the gauge sheet are measured. */
 export const STUFFED_STRETCH = { light: 0.03, firm: 0.08 } as const;
@@ -303,6 +304,8 @@ export function closedParts(net: Network, sewn = false, cfg: SimConfig = simConf
     return r.surface.end === 'gathered' || mayLid ? r : { ok: false, reason: 'open', stitches: last.length };
   };
   const pieces = net.graph.pieces;
+  // pieces sewn together: every open end lies on another piece
+  if (isToy(net)) { const surfaces = toySurfaces(net); if (surfaces.length) return { ok: true, surfaces }; }
   if (!pieces?.length) {
     const r = one(brim ? { to: brim - 1 } : {}, net, sewn || !!brim);
     return r.ok ? { ok: true, surfaces: [{ surface: r.surface, piece: -1 }] } : r;
@@ -342,6 +345,8 @@ export interface StuffReport {
   packed: boolean;
   /** closed pieces filled (side by side when more than one) */
   bodies: number;
+  /** pieces sewn together into one object (toy.ts) */
+  toy?: ToyReport;
   /** up: the way the work climbs, or away from the end that is sewn on */
   axis: [number, number, number];
 }

@@ -6,8 +6,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OrbitControls as OrbitControlsImpl } from 'three/examples/jsm/controls/OrbitControls.js';
 import { boundsOf, nodeColor, picotLoops, PICOT_SEGS, roundColor, mix, segmentColor, type ColorInputs, type Segments, type Topology } from './topology';
-import type { ClosedSurface, Network } from '@/core/sim';
+import type { ClosedSurface, Network, ShownDetail } from '@/core/sim';
 import { Balloon } from './Balloon';
+import { Details } from './Details';
 import { Filling, type Inside } from './Filling';
 import { YarnPiece } from './YarnPiece';
 import type { Look } from './look';
@@ -45,6 +46,8 @@ export interface Scene3DProps {
   balloon?: { radius: number; color: string } | null;
   /** what the gaps show; default the stuffing */
   inside?: Inside;
+  /** A stuffed animal: its eyes and embroidery, and the yarn of every colour key. */
+  details?: { list: ShownDetail[]; colours: ReadonlyMap<string, string> } | null;
 }
 
 function Overlay({ segs, rotation, color, opacity = 0.45, lift = -0.05, order = -1 }: { segs: Float32Array; rotation: number[]; color: [number, number, number]; opacity?: number; lift?: number; order?: number }) {
@@ -338,6 +341,7 @@ export default function Scene3D(props: Scene3DProps) {
       <Piece topology={props.topology} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} />
       </>)}
       {props.filling && props.positions && <Filling surfaces={props.filling} positions={props.positions} rotation={props.rotation} inset={FILLING_INSET * props.topology.wbar} dark={palette.dark} inside={props.inside} />}
+      {props.details && props.positions && <Details details={props.details.list} rotation={props.rotation} wbar={props.topology.wbar} colours={props.details.colours} />}
       {props.balloon && <Balloon radius={props.balloon.radius} color={props.balloon.color} />}
       {props.overlay && <Overlay segs={props.overlay} rotation={props.rotation} color={props.colors.palette.flat} />}
       {props.marks && <Overlay segs={props.marks} rotation={props.rotation} color={props.colors.palette.highlight} opacity={1} lift={0.3} order={2} />}

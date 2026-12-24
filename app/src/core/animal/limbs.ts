@@ -1,0 +1,97 @@
+/** Arms, legs, tail, wings: what is sewn to the body. */
+import { discCounts, flatCounts, horn, limb, eggDown, solidCounts } from './shape';
+import type { Def } from './maker';
+import { along, back, backStitch, both, explain, FIRM, FLAT, LIGHT, RAD, spanOf, type Stage, type Ways } from './stage';
+import type { Role } from './types';
+
+/** Paws of another colour. */
+const pawed = (g: Stage, share: number): Role | ((k: number, n: number) => Role) => (g.d.species === 'fox' ? (i, n) => (i < n * share ? 'dark' : 'main') : g.d.extras.includes('wool') ? 'dark' : 'main');
+
+export function arms(g: Stage) {
+  const { d, L, m, body, H } = g, k = d.proportions.arms, long = L.armL * H * k;
+  if (d.arms === 'none') return;
+  if (d.arms === 'arms') {
+    const r = (L.armW * H) / 2, def = m.def('Arm', solidCounts(limb(r * 1.1, r * 0.74, long, 0.25), m.params), pawed(g, 0.42), { before: ['An arm, from the paw up.', 'Stuff the paw firmly and the rest lightly. Leave the last three rounds empty.'] }), names = both(m, 'arm', def);
+    // a slanting line at the shoulder, its front end higher: the arm hangs down and a little to the front
+    const edge = (def.rings[def.rounds.length - 1].count / 2) * m.w, mid = m.roundAt(body, 0.84 * m.tall(body)), tilt = Math.max(1, Math.round((0.5 * edge) / m.h / 2)), a = Math.min(body.hi - 1, mid + tilt), b = mid - tilt;
+    const side = Math.sqrt(Math.max(0, edge * edge - (m.at(body, a).z - m.at(body, b).z) ** 2)) / 2, from = 92 * RAD - side / m.at(body, a).r, A = m.pair(body, a, from), B = m.pair(body, b, 92 * RAD + side / m.at(body, b).r), ways: Ways = ['down', 'forwards'];
+    m.shut(names[0], body, [a, A[0]], [b, B[0]], ways, `Arms: sew the last round of each arm shut. Then sew that edge to the side of the body on a slant, its front end at Rnd ${a} and its back end at Rnd ${b}. ${m.apart(body, a, from, 0)} stitches lie between the arms at the front. They hang down and a little forwards.`);
+    m.shut(names[1], body, [a, A[1]], [b, B[1]], ways);
+    return;
+  }
+  // flat: wings of a bird, flippers
+  const word = d.arms === 'wings' || d.species === 'duck' ? 'wing' : 'flipper', wide = L.armW * H * Math.sqrt(k), low = d.posture === 'low';
+  const def = m.def(word === 'wing' ? 'Wing' : 'Flipper', flatCounts(long, (t) => wide * (t < 0.55 ? Math.sin((t / 0.55) * 0.5 * Math.PI) ** 0.8 : 1 - 0.3 * ((t - 0.55) / 0.45)), m.params), 'main', { flat: true, before: [`A ${word}, from its tip up.`, FLAT] }), names = both(m, word, def);
+  const round = low ? m.slope(body, -18) : m.roundAt(body, (d.onePiece ? 0.9 : 0.8) * m.tall(body)), span = spanOf(m, body, def), a = along(m, body, round, (low ? 78 : 92) * RAD, span), ways: Ways = low ? ['out', 'down'] : ['down'];
+  m.flat(names[0], body, [round, a.left[0]], [round, a.left[1]], { ways }, `${word === 'wing' ? 'Wings' : 'Flippers'}: sew the edge of each ${word} shut along Rnd ${round} of the body, over ${span} stitches at the side${low ? '' : ', so that it hangs down'}. ${a.apart} stitches lie between them at the front.`);
+  m.flat(names[1], body, [round, a.right[0]], [round, a.right[1]], { ways });
+}
+
+/** Legs of an animal that sits or stands upright. */
+export function uprightLegs(g: Stage) {
+  const { d, L, m, body, H } = g, k = d.proportions.legs;
+  if (d.legs === 'none') return;
+  const feet = d.legs === 'feet', r = (L.legW * H) / 2, long = L.legL * H * k, stand = d.posture === 'standing' && !feet;
+  const def = m.def(feet ? 'Foot' : 'Leg', solidCounts(feet ? limb(r * 1.15, r * 0.9, long, 0.4) : stand ? limb(r * 1.12, r, long, 0.2) : limb(r * 1.18, r, long, 0.28), m.params), feet ? 'accent' : pawed(g, 0.4), { before: [feet ? 'A foot, from the toes back.' : 'A leg, from the foot up.', feet ? LIGHT : stand ? FIRM : `${FIRM} Leave the last two rounds nearly empty.`] }), names = both(m, feet ? 'foot' : 'leg', def);
+  const rr = m.radius(def), round = stand ? m.slope(body, -58) : m.roundAt(body, rr * (feet ? 0.8 : 1.02)), deg = stand ? 90 : feet ? 30 : 40, ways: Ways = [stand ? 'down' : 'forwards'], [l, q] = m.pair(body, round, deg * RAD), over = m.open(names[0], def, body, round, l, { ways });
+  const n = m.apart(body, round, deg * RAD, rr), where = `sew the open edges to Rnds ${over.from} to ${over.to} of the body, ${n} stitches apart at the front`;
+  explain(m, feet ? `Feet: ${where}, so that they lie on the table and point forwards.` : stand ? `Legs: ${where}, straight below the body. Check that the animal stands before you sew.` : `Legs: ${where}, so that they lie on the table and the animal sits.`);
+  m.open(names[1], def, body, round, q, { ways });
+}
+
+export function tail(g: Stage) {
+  const { d, L, m, body, H } = g, k = d.proportions.tail, long = L.tailL * H * k, r = (L.tailW * H * k) / 2, kind = d.tail;
+  if (kind === 'none' || kind === 'fluke') return;
+  const fours = d.posture === 'fours';
+  const make = (counts: number[], role: Role | ((k: number, n: number) => Role), ...before: string[]) => { const def = m.def('Tail', counts, role, { before }); m.make('Tail', def); return def; };
+  let def: Def, ways: Ways | undefined, up = 0.22, say = '';
+  switch (kind) {
+    case 'ball': def = make(solidCounts(eggDown(r, 2 * r, 0.75 * r), m.params), d.species === 'bunny' ? 'light' : 'main', 'The tail, a small ball.', FIRM); break;
+    case 'long': case 'thin': {
+      const thin = kind === 'thin', e = Math.max(r, (5 * m.w) / 6.9);
+      def = make(solidCounts([{ r: 0, z: 0 }, { r: 0.92 * e, z: 0.3 * e }, { r: e, z: 0.12 * long }, { r: e, z: 0.7 * long }, { r: 1.12 * e, z: long }], m.params, { ring: thin ? 5 : 6 }), d.species === 'mouse' ? 'light' : 'main', 'The tail, from its tip.', thin ? 'Too thin to stuff: leave it empty.' : LIGHT);
+      ways = d.species === 'mouse' ? ['out'] : ['up']; say = d.species === 'mouse' ? ' It lies on the table behind the animal.' : ' It curves up.'; up = d.species === 'mouse' ? 0.1 : 0.2; break;
+    }
+    case 'curl': def = make(solidCounts([{ r: 0, z: 0 }, { r: 0.9 * r, z: 0.3 * r }, { r, z: 0.2 * long }, { r, z: long }], m.params, { ring: 5 }), 'main', 'The tail, from its tip. Leave it empty.'); ways = ['up']; say = ' Twist it once and catch the tip with a stitch, so that it curls.'; break;
+    case 'bushy': def = make(solidCounts([{ r: 0, z: 0 }, { r: 0.55 * r, z: 0.1 * long }, { r, z: 0.42 * long }, { r: 0.8 * r, z: 0.72 * long }, { r: 0.42 * r, z: long }], m.params), (i, n) => (i < n * 0.32 ? 'light' : 'main'), 'The tail, from its tip.', FIRM); ways = ['up', 'out']; say = ' It stands up behind the animal.'; up = 0.18; break;
+    case 'thick': def = make(solidCounts([{ r: 0, z: 0 }, { r: 0.3 * r, z: 0.12 * long }, { r: 0.72 * r, z: 0.6 * long }, { r, z: long }], m.params), 'main', 'The tail, from its tip.', FIRM); ways = ['out']; up = 0; say = ' It lies on the table and props the animal up.'; break;
+    default: def = make(solidCounts(horn(r, long, 0.8), m.params), 'main', 'The tail, from its tip.', LIGHT); ways = ['up', 'out']; up = 0.2;
+  }
+  const round = fours ? m.share(body, kind === 'curl' ? 0.93 : 0.9) : up ? m.roundAt(body, Math.max(up * m.tall(body), 0.7 * m.radius(def))) : m.roundAt(body, 1.0 * m.radius(def));
+  // on four legs the body lies: its back is the far end, a little below the top
+  const st = fours ? m.mid(body, round) : back(m, body, round), over = m.open('Tail', def, body, round, st, { ways });
+  explain(m, `Tail: sew the open edge to ${over.from === over.to ? `Rnd ${over.from}` : `Rnds ${over.from} to ${over.to}`} of the body, in the middle of the ${fours ? 'far end, a little above its middle' : 'back'}.${say}`);
+}
+
+/** A round patch on the front. */
+export function belly(g: Stage) {
+  const { d, m, body, L, H } = g;
+  if (!d.extras.includes('belly')) return;
+  const big = d.species === 'penguin', r = (big ? 0.38 : 0.31) * L.bodyW * H * d.proportions.body, def = m.def('Belly', discCounts(r, m.params), 'light', { flat: true, before: ['The belly, a flat circle. Do not stuff it.'] });
+  m.make('Belly', def);
+  const round = m.roundAt(body, (big ? 0.5 : 0.47) * m.tall(body));
+  m.say(`sew Belly to Body: laid flat, ${m.centred(body, round, m.mid(body, round))}.`, `Belly: lay it on the front of the body, its middle at Rnd ${round}, and sew round its edge.`);
+}
+
+/** Points along the middle of the back, and wings beside them. */
+export function backParts(g: Stage) {
+  const { d, m, body, head, H, hw } = g;
+  if (d.extras.includes('wings')) {
+    const long = 0.36 * H, wide = 0.26 * H, def = m.def('Wing', flatCounts(long, (t) => wide * (0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, 0.72 * t + 0.02)) ** 0.8), m.params), 'accent', { flat: true, before: ['A wing, from its tip in.', FLAT] }), names = both(m, 'wing', def);
+    const edge = (def.rings[def.rounds.length - 1].count / 2) * m.w, deg = 142 * RAD, top = m.roundAt(body, 0.86 * m.tall(body)), low = m.roundAt(body, Math.max(0.2 * m.tall(body), m.up(body, top) - edge)), A = m.pair(body, top, deg), B = m.pair(body, low, deg), ways: Ways = ['out', 'up'];
+    m.flat(names[0], body, [top, A[0]], [low, B[0]], { ways }, `Wings: sew the edge of each wing shut over Rnds ${low} to ${top} on the back, ${m.apart(body, top, Math.PI - deg, 0)} stitches apart at Rnd ${top}, so that they stand out to the sides.`);
+    m.flat(names[1], body, [top, A[1]], [low, B[1]], { ways });
+  }
+  if (d.extras.includes('spikes')) {
+    const size = 0.17 * hw, def = m.def('Spike', flatCounts(size, (t) => 1.15 * size * t, m.params), 'accent', { flat: true, before: ['A spike, from its point.', FLAT] }), edge = (def.rings[def.rounds.length - 1].count / 2) * m.w;
+    const spots: { s: typeof body; a: number; b: number }[] = [];
+    // down the back of the head, then down the back of the body
+    const run = (s: typeof body, from: number, to: number) => {
+      const rounds = Math.max(1, Math.round(edge / (m.h * s.k))), step = Math.sign(to - from);
+      for (let a = from; (to - a) * step >= rounds; a += step * (rounds + 1)) spots.push({ s, a, b: a + step * rounds });
+    };
+    run(head, m.slope(head, 74), m.slope(head, -14));
+    run(body, m.roundAt(body, 0.78 * m.tall(body)), m.roundAt(body, 0.42 * m.tall(body)));
+    spots.forEach(({ s, a, b }, k) => { const name = m.make(`Spike ${k + 1}`, def); m.flat(name, s, [a, backStitch(m, s, a)], [b, backStitch(m, s, b)], {}, ...(k ? [] : [`Spikes: sew the ${spots.length} spikes one behind the other down the middle of the back, from the top of the head. Each covers ${Math.abs(b - a)} rounds, with one round free before the next.`])); });
+  }
+}

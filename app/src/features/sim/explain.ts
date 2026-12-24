@@ -70,7 +70,8 @@ export type SimMode = 'blocked' | 'table' | 'free' | 'stuffed' | 'ball';
  * rows, and anything the count rule calls flat in its last round.
  */
 export function flatIntended(graph: Graph, flat: { rounds: { closing?: boolean }[]; final: RoundClass }, paramsId?: string): boolean {
-  if (flat.rounds.some((r) => r.closing)) return false;
+  // pieces sewn together into one object
+  if (graph.sewing || flat.rounds.some((r) => r.closing)) return false;
   return graph.spaces.some((s) => s.kind === 'chsp') || !!paramsId?.startsWith('thread') || !!graph.pieces?.length
     || graph.rounds.some((r) => r.kind === 'row') || flat.final === 'flat';
 }
@@ -99,7 +100,7 @@ export function pieceKind(graph: Graph, flat: { rounds: { closing?: boolean }[] 
   return {
     rows: nRows > 0 && nRows * 2 >= kinds.length,
     border: nRows > 0 && nRows < kinds.length,
-    closed: !!flat?.rounds.some((r) => r.closing),
+    closed: !!graph.sewing || !!flat?.rounds.some((r) => r.closing),
     lace: graph.spaces.some((s) => s.kind === 'chsp') || !!paramsId?.startsWith('thread'),
     thread: !!paramsId?.startsWith('thread'),
   };

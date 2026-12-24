@@ -1,0 +1,122 @@
+/**
+ * Puts an animal together while it is planned: pieces, where they stand, and the lines that say where to sew them. Places
+ * are read off the rounds as they are worked (project/sewing.ts `ringsOf`), so a line names a real round and a real stitch.
+ *
+ * A piece others are sewn to is a `Site`: its rounds as circles, its axis, and the side that faces the front (or the top, for
+ * a piece that lies). Angles run from that side towards the animal's own left. The start of the rounds lies opposite.
+ */
+import { compilePattern } from '../notation';
+import type { ParamSet } from '../params';
+import { stitchParam } from '../params';
+import { ringsOf, spotAngle, type RoundRing } from '../project/sewing';
+import type { Facing, Way } from '../graph/types';
+import { GROWS, roundsOf } from './shape';
+import type { PieceDef, PieceRound, Role, SewLine } from './types';
+
+const TAU = 2 * Math.PI;
+export interface Def extends PieceDef { rings: RoundRing[] }
+
+/**
+ * A piece as it stands. `sense`: 1 when its stitches run from the front to the animal's left. `lo` to `hi`: the rounds that
+ * belong to this part of it (a head worked on from its body), `down`: they are worked from the top down.
+ */
+export interface Site { name: string; def: Def; zero: number; sense: 1 | -1; k: number; lo: number; hi: number; down: boolean }
+
+export class Maker {
+  readonly defs: Def[] = [];
+  readonly makes: { name: string; def: string }[] = [];
+  readonly sewing: SewLine[] = [];
+  readonly w: number;
+  readonly h: number;
+  constructor(readonly params: ParamSet) { const s = stitchParam(params, 'sc'); this.w = s.width; this.h = s.height; }
+
+  /** A definition from its counts. */
+  def(name: string, counts: readonly number[], role: Role | ((k: number, n: number) => Role), o: { before?: string[]; notes?: Record<number, string[]>; flat?: boolean; after?: string[]; wool?: (k: number) => boolean } = {}): Def {
+    const rounds: PieceRound[] = roundsOf(counts, typeof role === 'string' ? () => role : (k) => role(k, counts.length), o.wool);
+    const text = `terms: US\nnotation: 2\n${rounds.map((r, k) => `Rnd ${k + 1}: ${r.text}. (${r.count})`).join('\n')}\n`, c = compilePattern(text), g = c.pattern?.graph;
+    if (!g) throw new Error(`${name}: ${c.diagnostics.map((d) => d.message).join(' ')}`);
+    const d: Def = { name, rounds, before: o.before ?? [], ...(o.notes ? { notes: o.notes } : {}), flat: !!o.flat, ...(o.after ? { after: o.after } : {}), rings: ringsOf(g, { firstRound: 0, lastRound: g.rounds.length - 1 }, this.params) };
+    this.defs.push(d);
+    return d;
+  }
+  make(name: string, def: Def): string { this.makes.push({ name, def: def.name }); return name; }
+  say(text: string, ...say: string[]) { this.sewing.push({ text, ...(say.length ? { say } : {}) }); }
+
+  /** Sizes of a part as it is worked (`flat` ones do not grow with stuffing). */
+  radius(def: Def, round = def.rounds.length): number { return def.rings[round - 1].r * (def.flat ? 1 : GROWS); }
+  height(def: Def): number { return def.rings[def.rings.length - 1].z * (def.flat ? 1 : GROWS) + (def.flat ? 0 : 0.9 * this.h); }
+
+  /** A piece that others are sewn to; its front is chosen at `round`, opposite the start of the rounds there. */
+  site(name: string, def: Def, sense: 1 | -1, round: number, part: { lo?: number; hi?: number; down?: boolean } = {}): Site & { spot: string } {
+    const R = def.rings[round - 1], half = Math.round(2 * (1 + R.count / 2)) / 2;
+    const s: Site = { name, def, sense, zero: spotAngle(R, half), k: def.flat ? 1 : GROWS, lo: part.lo ?? 1, hi: part.hi ?? def.rounds.length, down: !!part.down };
+    return { ...s, spot: this.spotOn(s, round, norm(half, R.count)) };
+  }
+  /** Stitch at an angle from the front, not rounded. */
+  st(s: Site, round: number, angle: number): number { const R = s.def.rings[round - 1]; return norm(1 + ((s.zero + s.sense * angle - R.turn) * R.count) / TAU, R.count); }
+  /** The front middle of a round, to half a stitch. */
+  mid(s: Site, round: number): number { return norm(Math.round(2 * this.st(s, round, 0)) / 2, s.def.rings[round - 1].count); }
+  /** Two whole stitches, as far to the left as to the right of the front: [the animal's left, its right]. `half`: gaps between stitches. */
+  pair(s: Site, round: number, angle: number, half = false): [number, number] {
+    const n = s.def.rings[round - 1].count, c = this.mid(s, round), want = (angle * n) / TAU, whole = half ? c + 0.5 : c, d = Math.max(0.5, Math.round(want - (whole % 1)) + (whole % 1));
+    return [norm(c + s.sense * d, n), norm(c - s.sense * d, n)];
+  }
+  /** … where the round may end between the two stitches */
+  spotOn(s: Site, round: number, st: number): string {
+    const n = s.def.rings[round - 1].count, a = Math.floor(st);
+    return Number.isInteger(st) ? `st ${st} of Rnd ${round}` : `between sts ${a} and ${a + 1 > n ? 1 : a + 1} of Rnd ${round}`;
+  }
+  centred(s: Site, round: number, st: number): string { const t = this.spotOn(s, round, st); return t.startsWith('b') ? `centred ${t}` : `centred on ${t}`; }
+
+  /** How wide (mm) and how high from Rnd 1 a round stands. */
+  at(s: Site, round: number): { r: number; z: number } { const R = s.def.rings[round - 1]; return { r: R.r * s.k, z: R.z * s.k }; }
+  last(s: Site): number { return s.def.rounds.length; }
+  /** Height of a round over the lowest one of its part (mm). */
+  up(s: Site, round: number): number { const z = this.at(s, round).z; return s.down ? this.at(s, s.hi).z - z : z - (s.lo > 1 ? this.at(s, s.lo).z : 0); }
+  tall(s: Site): number { return this.up(s, s.down ? s.lo : s.hi); }
+  /** The round of the part nearest to a height (mm). */
+  roundAt(s: Site, z: number): number { let b = s.lo; for (let r = s.lo; r <= s.hi; r++) if (Math.abs(this.up(s, r) - z) < Math.abs(this.up(s, b) - z)) b = r; return b; }
+  /** The round a share of the way along the axis from Rnd 1 (a piece that lies). */
+  share(s: Site, u: number): number { const all = this.at(s, this.last(s)).z; let b = 1; for (let r = 2; r <= this.last(s); r++) if (Math.abs(this.at(s, r).z - u * all) < Math.abs(this.at(s, b).z - u * all)) b = r; return b; }
+  /** Degrees above the middle of the part at which a round is seen from there. */
+  slopeOf(s: Site, round: number): number { return (Math.atan2(this.up(s, round) - 0.5 * this.tall(s), this.at(s, round).r) * 180) / Math.PI; }
+  slope(s: Site, deg: number): number { let b = s.lo; for (let r = s.lo; r <= s.hi; r++) if (Math.abs(this.slopeOf(s, r) - deg) < Math.abs(this.slopeOf(s, b) - deg)) b = r; return b; }
+  /** The rounds a ring `r` mm in radius covers when it is centred on `round`. */
+  over(s: Site, round: number, r: number): [number, number] {
+    const n = Math.max(1, Math.round((2 * r) / (this.h * s.k))), a = round - Math.ceil(n / 2) + 1;
+    return [Math.max(1, a), Math.min(this.last(s), Math.max(1, a) + n - 1)];
+  }
+
+  /** Sews a part on by its open edge. Returns what to say about it. */
+  open(part: string, def: Def, s: Site, round: number, st: number, o: { ways?: Way[]; turn?: string } = {}, ...say: string[]): { from: number; to: number } {
+    const [a, b] = this.over(s, round, this.radius(def));
+    this.say(`sew ${part} to ${s.name}: over ${a === b ? `Rnd ${a}` : `Rnds ${a}-${b}`}, ${this.centred(s, round, st)}${points(o.ways)}${o.turn ? `, ${o.turn}` : ''}.`, ...say);
+    return { from: a, to: b };
+  }
+  /** Sews a pressed part on along a line. */
+  flat(part: string, s: Site, a: [round: number, st: number], b: [round: number, st: number], o: { cupped?: boolean; ways?: Way[] } = {}, ...say: string[]) {
+    this.say(`sew ${part} to ${s.name}: flat, from st ${a[1]} of Rnd ${a[0]} to st ${b[1]} of Rnd ${b[0]}${o.cupped ? ', cupped' : ''}${points(o.ways)}.`, ...say);
+  }
+  /** Sews a stuffed part on by its last round, sewn shut along a line. */
+  shut(part: string, s: Site, a: [round: number, st: number], b: [round: number, st: number], ways: Way[], ...say: string[]) {
+    this.say(`sew ${part} to ${s.name}: edge shut, from st ${a[1]} of Rnd ${a[0]} to st ${b[1]} of Rnd ${b[0]}${points(ways)}.`, ...say);
+  }
+  /** Point of a place in the piece's own frame: along the axis from Rnd 1, to its front, to the animal's left. */
+  point(s: Site, round: number, angle: number): [number, number, number] { const p = this.at(s, round); return [p.z, p.r * Math.cos(angle), p.r * Math.sin(angle)]; }
+  /** Two rounds of the part between which a line at one angle is `long` mm, its middle nearest to `deg` above the middle: upper, lower. */
+  span(s: Site, deg: number, angle: number, long: number): [number, number] {
+    let best: [number, number] = [s.lo, s.hi], score = Infinity;
+    for (let a = s.lo; a < s.hi; a++) for (let b = a + 1; b <= s.hi; b++) {
+      const p = this.point(s, a, angle), q = this.point(s, b, angle), far = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+      const e = Math.abs(far - long) / this.h + Math.abs((this.slopeOf(s, a) + this.slopeOf(s, b)) / 2 - deg) / 12;
+      if (e < score) { score = e; best = [a, b]; }
+    }
+    return s.down ? best : [best[1], best[0]];
+  }
+  /** Stitches between the edges of two parts as wide as `def`, sewn either side of the front of a round. */
+  apart(s: Site, round: number, angle: number, r: number): number { const n = s.def.rings[round - 1].count, [a, b] = this.pair(s, round, angle), d = Math.min(Math.abs(a - b), n - Math.abs(a - b)); return Math.max(0, Math.round(d - (2 * r) / (this.w * s.k))); }
+}
+/** A stitch number from 1 to n; the gap before the first stitch is the one after the last (n + 0.5). */
+const norm = (st: number, n: number) => { const v = (((st - 0.5) % n) + n) % n; return v < 1e-9 || v > n - 1e-9 ? n + 0.5 : v + 0.5; };
+export const points = (ways?: Way[]) => (ways?.length ? `, pointing ${ways.join(' and ')}` : '');
+export const facingAt = (spot: string, side: Facing) => `${spot} at the ${side}`;

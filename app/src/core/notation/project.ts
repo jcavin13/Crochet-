@@ -4,22 +4,32 @@
  * token parsers for make / seam / assembly lines. Rounds inside pieces and borders are parsed by
  * the ordinary round parser (parser.ts).
  */
-import type { Diagnostic, JoinMethod, Terms } from '../graph/types';
+import type { Diagnostic, Facing, JoinMethod, Terms, Way } from '../graph/types';
 import type {
-  AssemblyAst, ColourMapAst, JoinClauseAst, MakeAst, PlaceAst, SeamAst, SideRefAst, Span,
+  AssemblyAst, ColourMapAst, DetailAst, HoldAst, JoinClauseAst, MakeAst, PlaceAst, SeamAst, SewAst, SideRefAst, Span, SpotAst, TurnAst,
 } from './ast';
 import type { Token } from './lexer';
 
 export type ProjectLine =
   | { kind: 'piece'; name: string; nameStart: number; nameEnd: number; start: number }
   | { kind: 'border'; color?: { key: string; start: number; end: number }; rest: string; restStart: number; start: number }
-  | { kind: 'make' | 'seam' | 'assembly'; restStart: number; start: number; color?: { key: string; start: number; end: number } };
+  | { kind: 'make' | 'seam' | 'assembly'; restStart: number; start: number; color?: { key: string; start: number; end: number } }
+  | { kind: 'sew' | 'hold' | 'detail'; restStart: number; start: number; names: { name: string; start: number; end: number }[]; what?: string };
 
 const PIECE_RE = /^(\s*)piece\s+([^:]+?)\s*:\s*$/i;
 const MAKE_RE = /^(\s*)make\s+(?=\S)/i;
 const SEAM_RE = /^(\s*)seam\s*(?:\(\s*([A-Za-z][A-Za-z0-9]*)\s*\)\s*)?:/i;
 const ASSEMBLY_RE = /^(\s*)assembly\s*:/i;
 const BORDER_RE = /^(\s*)border\s*(?:\(\s*([A-Za-z][A-Za-z0-9]*)\s*\)\s*|\s+in\s+([A-Za-z][A-Za-z0-9]*)\s*)?:(.*)$/i;
+
+/**
+ * Sewing pieces on (spec/project.md 3): `sew Left ear to Head:`, `hold Body:`, `eyes on Head:`. Words before
+ * the colon with a space between them, so none of them is a header (`sew:` is one, an unknown one).
+ */
+export const DETAIL_WORDS = ['eyes', 'eye', 'eyebrows', 'eyebrow', 'nose', 'nostrils', 'mouth', 'whiskers', 'cheeks', 'embroidery'] as const;
+const SEW_RE = /^(\s*)sew\s+([^:]+?)\s+to\s+([^:]+?)\s*:/i;
+const HOLD_RE = /^(\s*)hold\s+([^:]+?)\s*:/i;
+const DETAIL_RE = new RegExp(`^(\\s*)(${DETAIL_WORDS.join('|')})\\s+on\\s+([^:]+?)\\s*:`, 'i');
 
 /** Classify a (comment-stripped) line as a project line, or undefined. */
 export function matchProjectLine(line: string): ProjectLine | undefined {
@@ -45,6 +55,13 @@ export function matchProjectLine(line: string): ProjectLine | undefined {
   if (m) return { kind: 'assembly', restStart: m[0].length, start: m[1].length };
   m = MAKE_RE.exec(line);
   if (m && line.includes(':')) return { kind: 'make', restStart: m[1].length + 4, start: m[1].length };
+  const named = (text: string, from: number) => { const start = line.indexOf(text, from); return { name: text.replace(/\s+/g, ' '), start, end: start + text.length }; };
+  m = SEW_RE.exec(line);
+  if (m) { const a = named(m[2], m[1].length + 3), b = named(m[3], a.end + 3); return { kind: 'sew', restStart: m[0].length, start: m[1].length, names: [a, b] }; }
+  m = HOLD_RE.exec(line);
+  if (m) return { kind: 'hold', restStart: m[0].length, start: m[1].length, names: [named(m[2], m[1].length + 4)] };
+  m = DETAIL_RE.exec(line);
+  if (m) return { kind: 'detail', restStart: m[0].length, start: m[1].length, what: m[2].toLowerCase(), names: [named(m[3], m[1].length + m[2].length + 3)] };
   return undefined;
 }
 
@@ -279,6 +296,203 @@ export class StepParser {
       this.i += 2;
     }
     return sign * v;
+  }
+
+  /** `Rnd N` / `Rnds N-M` */
+  private rnds(example: string): [number, number] {
+    if (!this.word(this.peek(), 'rnd', 'rnds', 'round', 'rounds')) this.fail('"Rnds N-M"', example);
+    this.i++;
+    const a = this.int('a round number', example);
+    if (!this.punct(this.peek(), '-')) return [a, a];
+    this.i++;
+    const b = this.int('the last round', example);
+    return a <= b ? [a, b] : [b, a];
+  }
+  private isSpot(): boolean {
+    return this.word(this.peek(), 'st', 'stitch') && this.peek(1)?.kind === 'int' || this.word(this.peek(), 'between') && this.word(this.peek(1), 'sts', 'stitches');
+  }
+  /** `st 12 of Rnd 7` / `between sts 12 and 13 of Rnd 7` */
+  private spot(example: string): SpotAst {
+    const start = this.i;
+    let st: number, wrap = false;
+    if (this.word(this.peek(), 'between')) {
+      this.i++;
+      if (!this.word(this.peek(), 'sts', 'stitches')) this.fail('"sts N and M"', example);
+      this.i++;
+      const a = this.int('a stitch number', example);
+      if (!this.word(this.peek(), 'and')) this.fail('"and"', example);
+      this.i++;
+      const b = this.int('the stitch next to it', example);
+      // round the start of the round: the gap between the last stitch and the first
+      wrap = Math.abs(a - b) !== 1 && Math.min(a, b) === 1;
+      st = wrap ? Math.max(a, b) + 0.5 : Math.abs(a - b) === 1 ? (a + b) / 2 : NaN;
+      if (Number.isNaN(st)) { this.i--; this.fail(`a stitch next to ${a}`, example); }
+    } else {
+      if (!this.word(this.peek(), 'st', 'stitch')) this.fail('a place, "st N of Rnd M"', example);
+      this.i++;
+      st = this.int('a stitch number', example);
+    }
+    if (!this.word(this.peek(), 'of')) this.fail('"of Rnd M"', example);
+    this.i++;
+    const [round] = this.rnds(example);
+    return { round, st, ...(wrap ? { wrap } : {}), span: this.spanFrom(start) };
+  }
+  /** `at the front | back | top | bottom` */
+  private facing(example: string): Facing {
+    if (!this.word(this.peek(), 'at')) this.fail('"at the front", "at the back", "at the top" or "at the bottom"', example);
+    this.i++;
+    if (this.word(this.peek(), 'the')) this.i++;
+    const t = this.peek();
+    if (!this.word(t, 'front', 'back', 'top', 'bottom')) this.fail('"front", "back", "top" or "bottom"', example);
+    this.i++;
+    return t!.low as Facing;
+  }
+  private turn(example: string): TurnAst { const spot = this.spot(example); return { spot, side: this.facing(example) }; }
+
+  /** `over Rnds a-b, centred on S | flat, from S to S | edge shut, from S to S | all round Rnd n | edge to edge | laid flat, centred on S [, cupped] [, pointing …] [, S at the …]` */
+  sew(lineSpan: Span, piece: SewAst['piece'], to: SewAst['to']): SewAst | undefined {
+    const ex = `sew ${piece.name} to ${to.name}: over Rnds 14-17, centred on st 9 of Rnd 15.`, flat = `sew ${piece.name} to ${to.name}: flat, from st 9 of Rnd 4 to st 15 of Rnd 9.`;
+    try {
+      const t = this.peek(), out: SewAst = { kind: 'sew', piece, to, how: 'open', span: lineSpan };
+      const centred = () => {
+        this.skipSeps();
+        if (!this.word(this.peek(), 'centred', 'centered')) this.fail('"centred on st N of Rnd M"', ex);
+        this.i++;
+        if (this.word(this.peek(), 'on')) this.i++;
+        out.at = this.spot(ex);
+      };
+      if (this.word(t, 'over')) {
+        this.i++;
+        const s = this.i;
+        out.rounds = this.rnds(ex); out.roundsSpan = this.spanFrom(s);
+        centred();
+      } else if (this.word(t, 'laid')) {
+        this.i++;
+        if (this.word(this.peek(), 'flat')) this.i++;
+        out.how = 'laid'; centred();
+      } else if (this.word(t, 'flat') || (this.word(t, 'edge') && this.word(this.peek(1), 'shut'))) {
+        out.how = t!.low === 'flat' ? 'flat' : 'shut';
+        this.i += out.how === 'flat' ? 1 : 2; this.skipSeps();
+        if (!this.word(this.peek(), 'from')) this.fail('"from st N of Rnd M to st N of Rnd M"', flat);
+        this.i++;
+        out.from = this.spot(flat);
+        if (!this.word(this.peek(), 'to')) this.fail('"to st N of Rnd M"', flat);
+        this.i++;
+        out.until = this.spot(flat);
+      } else if (this.word(t, 'all') && this.word(this.peek(1), 'round', 'around')) {
+        this.i += 2;
+        const s = this.i, r = this.rnds(ex);
+        out.how = 'round'; out.rounds = [r[0], r[0]]; out.roundsSpan = this.spanFrom(s);
+      } else if (this.word(t, 'edge') && this.word(this.peek(1), 'to') && this.word(this.peek(2), 'edge')) {
+        this.i += 3;
+        out.how = 'round';
+      } else this.fail('"over Rnds N-M, centred on …", "flat, from … to …", "edge shut, from … to …", "all round Rnd N", "edge to edge" or "laid flat, centred on …"', ex);
+      for (;;) {
+        this.skipSeps();
+        if (this.atEnd()) return out;
+        const w = this.peek();
+        if (this.word(w, 'cupped') && out.how === 'flat') { this.i++; out.cupped = true; }
+        else if (this.word(w, 'pointing') && !out.ways) {
+          this.i++; out.ways = [];
+          do {
+            const d = this.peek();
+            if (!this.word(d, 'up', 'down', 'forwards', 'forward', 'backwards', 'backward', 'out')) this.fail('"up", "down", "forwards", "backwards" or "out"', `${ex.slice(0, -1)}, pointing down.`);
+            this.i++;
+            const way = d!.low.replace(/ward$/, 'wards') as Way;
+            if (!out.ways!.includes(way)) out.ways!.push(way);
+          } while (this.word(this.peek(), 'and') && ++this.i);
+        } else if (this.isSpot() && !out.turn) out.turn = this.turn(ex);
+        else this.fail(`", pointing …"${out.how === 'flat' ? ', ", cupped"' : ''} or ", st N of Rnd M at the front"`, ex);
+      }
+    } catch (e) {
+      if (e instanceof Fail) return undefined;
+      throw e;
+    }
+  }
+
+  /** `Rnd 1 at the bottom[, S at the front].` */
+  hold(lineSpan: Span, piece: HoldAst['piece']): HoldAst | undefined {
+    const ex = `hold ${piece.name}: Rnd 1 at the bottom, st 18 of Rnd 14 at the front.`;
+    try {
+      const s = this.i, [n] = this.rnds(ex);
+      if (n !== 1) { this.i = s; this.fail('"Rnd 1"', ex); }
+      const out: HoldAst = { kind: 'hold', piece, first: this.facing(ex), span: lineSpan };
+      this.skipSeps();
+      if (!this.atEnd()) out.turn = this.turn(ex);
+      if (!this.atEnd()) this.fail('the end of the line', ex);
+      return out;
+    } catch (e) {
+      if (e instanceof Fail) return undefined;
+      throw e;
+    }
+  }
+
+  /** eyes: `9 mm[, stitched in K], between Rnds a and b, either side of sts n-m | in the ring | at S [and S]`; else `in K[, filled], from S to S … [and from …]` */
+  detail(lineSpan: Span, what: string, piece: DetailAst['piece']): DetailAst | undefined {
+    const eye = /^eyes?$/.test(what), ex = eye ? `${what} on ${piece.name}: 9 mm, between Rnds 12 and 13, either side of sts 19-24.` : `${what} on ${piece.name}: in B, from st 5 of Rnd 3 to st 7 of Rnd 4 to st 9 of Rnd 3.`;
+    try {
+      const out: DetailAst = { kind: 'detail', what, piece, look: eye ? 'eye' : 'line', lines: [], span: lineSpan };
+      const colour = () => {
+        if (!this.word(this.peek(), 'in')) this.fail('"in" and a colour key', ex);
+        this.i++;
+        const k = this.peek();
+        if (k?.kind !== 'word') this.fail('a colour key', ex);
+        this.i++;
+        out.color = { key: k!.text, span: this.span(k!, k!) };
+      };
+      if (eye) {
+        out.mm = this.num('the size of the eyes in mm', ex);
+        if (!this.word(this.peek(), 'mm')) this.fail('"mm"', ex);
+        this.i++; this.skipSeps();
+        if (this.word(this.peek(), 'stitched')) { this.i++; out.stitched = true; colour(); this.skipSeps(); }
+        if (this.word(this.peek(), 'in')) {
+          this.i++;
+          if (this.word(this.peek(), 'the')) this.i++;
+          if (!this.word(this.peek(), 'ring')) this.fail('"ring"', ex);
+          this.i++;
+          out.lines = [['ring']];
+        } else if (this.word(this.peek(), 'at')) {
+          this.i++;
+          do out.lines.push([this.spot(ex)]); while (this.word(this.peek(), 'and') && ++this.i);
+        } else {
+          const s = this.i;
+          if (!this.word(this.peek(), 'between')) this.fail('"between Rnds N and M, either side of sts N-M", "at st N of Rnd M" or "in the ring"', ex);
+          this.i++;
+          if (!this.word(this.peek(), 'rnds', 'rounds')) this.fail('"Rnds N and M"', ex);
+          this.i++;
+          const a = this.int('a round number', ex);
+          if (!this.word(this.peek(), 'and')) this.fail('"and"', ex);
+          this.i++;
+          const b = this.int('the next round', ex);
+          if (b !== a + 1) { this.i--; this.fail(`Rnd ${a + 1}, the round after ${a}`, ex); }
+          this.skipSeps();
+          if (!(this.word(this.peek(), 'either') && this.word(this.peek(1), 'side') && this.word(this.peek(2), 'of') && this.word(this.peek(3), 'sts', 'st'))) this.fail('"either side of sts N-M"', ex);
+          this.i += 4;
+          const n = this.int('a stitch number', ex);
+          let m = n;
+          if (this.punct(this.peek(), '-')) { this.i++; m = this.int('the last stitch between the eyes', ex); }
+          const span = this.spanFrom(s);
+          out.between = true;
+          out.lines = [[{ round: a, st: n - 0.5, span }], [{ round: a, st: m + 0.5, span }]];
+        }
+      } else {
+        colour(); this.skipSeps();
+        if (this.word(this.peek(), 'filled')) { this.i++; out.look = 'filled'; this.skipSeps(); }
+        do {
+          if (!this.word(this.peek(), 'from')) this.fail('"from st N of Rnd M to st N of Rnd M"', ex);
+          this.i++;
+          const line: SpotAst[] = [this.spot(ex)];
+          while (this.word(this.peek(), 'to')) { this.i++; line.push(this.spot(ex)); }
+          if (line.length < (out.look === 'filled' ? 3 : 2)) this.fail(out.look === 'filled' ? '"to" and at least three corners' : '"to st N of Rnd M"', ex);
+          out.lines.push(line);
+        } while (this.word(this.peek(), 'and') && ++this.i);
+      }
+      if (!this.atEnd()) this.fail('the end of the line', ex);
+      return out;
+    } catch (e) {
+      if (e instanceof Fail) return undefined;
+      throw e;
+    }
   }
 
   /** `grid C x R of Def[ as Name][, joined as you go | ; seams <method> [(K)]]`, honeycomb, strip, place … */

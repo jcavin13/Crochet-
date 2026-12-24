@@ -1,0 +1,178 @@
+/** The face and what stands on the head. */
+import { discCounts, discWidth, dome, eggDown, flatCounts, horn, solidCounts } from './shape';
+import type { Def, Site } from './maker';
+import { along, at, both, CLOSE, explain, FIRM, FLAT, LIGHT, moved, RAD, spanOf, whole, type Placed, type Stage, type Ways } from './stage';
+import type { Role } from './types';
+
+export const eyeSize = (mm: number) => Math.max(4, Math.min(24, Math.round(mm)));
+const howEyes = (g: Stage, mm: number) => `${mm} mm, ${g.d.eyes === 'stitched' ? 'stitched in K, ' : ''}`;
+
+/** Two eyes, either side of the front. */
+export function eyes(g: Stage, s: Site, round: number, angle: number, mm: number) {
+  const { m, d } = g, [l, r] = m.pair(s, round, angle, true), a = Math.min(l, r) + 0.5, b = Math.max(l, r) - 0.5, n = b - a + 1, piece = s.name.toLowerCase();
+  m.say(`eyes on ${s.name}: ${howEyes(g, mm)}between Rnds ${round} and ${round + 1}, either side of sts ${a}-${b}.`,
+    d.eyes === 'stitched' ? `Eyes: embroider two dots of about ${mm} mm, ${n} stitches apart at the front.`
+      : `Eyes: ${mm} mm safety eyes between Rnds ${round} and ${round + 1} of the ${piece}, ${n} stitches apart at the front. Put them in before you stuff the ${piece}.`);
+}
+
+export function face(g: Stage) {
+  const { d, L, m, head, H } = g, mm = eyeSize(L.eye * H * d.proportions.eyes);
+  if (d.extras.includes('eyebumps')) bumps(g, mm);
+  else if (d.extras.includes('eyepatches')) patches(g, mm);
+  else eyes(g, head, m.slope(head, L.eyeUp), L.eyeOut * RAD, mm);
+  muzzle(g);
+  if (d.extras.includes('whiskers')) whiskers(g);
+  if (d.extras.includes('cheeks')) cheeks(g);
+  if (d.extras.includes('horns')) horns(g);
+  if (d.extras.includes('tusks')) tusks(g);
+}
+
+/** Eyes on small balls on top of the head. */
+function bumps(g: Stage, mm: number) {
+  const { m, head, L, hw } = g, r = 0.17 * hw, def = m.def('Eye bump', solidCounts(eggDown(r, 2 * r, 0.8 * r), m.params), 'main', { before: ['A bump for an eye, from its top down.', FIRM] });
+  const names = both(m, 'eye bump', def), round = m.slope(head, L.eyeUp), [l, q] = m.pair(head, round, L.eyeOut * RAD), s = m.site('', def, 1, Math.min(def.rounds.length, 4), { down: true });
+  const over = m.open(names[0], def, head, round, l, { ways: ['up'], turn: at(s.spot, 'front') });
+  explain(m, `Eye bumps: sew them to Rnds ${over.from} to ${over.to} on top of the head, ${m.apart(head, round, L.eyeOut * RAD, m.radius(def))} stitches apart at the front.`);
+  m.open(names[1], def, head, round, q, { ways: ['up'], turn: at(s.spot, 'front') });
+  const er = Math.max(2, Math.min(def.rounds.length - 1, m.slope(s, 22)));
+  names.forEach((n, k) => m.say(`eye on ${n}: ${howEyes(g, mm)}at ${m.spotOn(s, er, m.mid(s, er))}.`, ...(k ? [] : [g.d.eyes === 'stitched' ? `Eyes: embroider a dot of about ${mm} mm on the front of each bump, at Rnd ${er}.` : `Eyes: one ${mm} mm safety eye in the front of each bump, at Rnd ${er}. Put it in before you stuff the bump.`])));
+}
+
+/** Eyes in round patches of the light colour. */
+function patches(g: Stage, mm: number) {
+  const { m, d, head, L, hw } = g, r = (d.species === 'penguin' ? 0.21 : 0.17) * hw, counts = discCounts(r, m.params), def = m.def('Eye patch', counts, 'light', { flat: true, before: ['A patch round an eye. Do not stuff it.'] });
+  const names = both(m, 'eye patch', def), round = m.slope(head, L.eyeUp), [l, q] = m.pair(head, round, L.eyeOut * RAD);
+  m.say(`sew ${names[0]} to ${head.name}: laid flat, ${m.centred(head, round, l)}.`, `Eye patches: lay them on the front, their middles at Rnd ${round}, and sew round their edges.`);
+  m.say(`sew ${names[1]} to ${head.name}: laid flat, ${m.centred(head, round, q)}.`);
+  names.forEach((n, k) => m.say(`eye on ${n}: ${howEyes(g, mm)}in the ring.`, ...(k ? [] : [g.d.eyes === 'stitched' ? `Eyes: embroider a dot of about ${mm} mm in the middle of each patch.` : `Eyes: one ${mm} mm safety eye through the middle ring of each patch and through the fabric below it.`])));
+}
+
+const noseKey = (g: Stage) => (['bunny', 'cat', 'mouse'].includes(g.d.species) ? 'D' : 'K');
+
+function muzzle(g: Stage) {
+  const { d, L, m, head, hw } = g, w = L.muzzleW * hw * d.proportions.muzzle, deep = L.muzzleDeep * w, round = m.slope(head, L.muzzleUp), mid = m.mid(head, round);
+  const front = (name: string, def: Def, spot: string, ways?: Ways) => { const o = m.open(name, def, head, round, mid, { ways, ...(spot ? { turn: spot } : {}) }); return `over Rnds ${o.from} to ${o.to} of the ${head.name.toLowerCase()}, in the middle of the front`; };
+  switch (d.muzzle) {
+    case 'none': {
+      if (d.extras.includes('eyebumps') || d.posture === 'low' || d.posture === 'arms') { smile(g, head, d.extras.includes('eyebumps') ? 4 : L.eyeUp - 12, d.extras.includes('eyebumps') ? 34 : 9); return; }
+      const r = m.slope(head, L.eyeUp - 13), [l, q] = m.pair(head, r, 6 * RAD), low = Math.min(head.hi, head.down ? r + 2 : r - 2);
+      m.say(`nose on ${head.name}: in K, filled, from st ${l} of Rnd ${r} to st ${q} of Rnd ${r} to ${m.spotOn(head, low, m.mid(head, low))}.`, 'Nose: satin stitch, a small triangle with its point down.');
+      smile(g, head, L.eyeUp - 24, 9);
+      return;
+    }
+    case 'round': case 'pointed': {
+      const pointed = d.muzzle === 'pointed', counts = solidCounts(pointed ? horn(w / 2, deep, 0.78) : dome(w / 2, deep), m.params), role: Role = d.species === 'mouse' || d.species === 'dragon' ? 'main' : 'light';
+      const def = m.def('Muzzle', counts, role, { before: ['The muzzle, from its middle out.', `${LIGHT} Leave a long end for sewing.`] });
+      m.make('Muzzle', def);
+      const s = m.site('Muzzle', def, -1, Math.min(counts.length, 3)), where = front('Muzzle', def, at(s.spot, 'top'));
+      explain(m, `Muzzle: pin its open edge ${where}, with the start of its rounds at the bottom. Sew it on all round, and stuff it before you close the last gap.`);
+      if (d.species === 'dragon') nostrils(g, s, 'Muzzle', 3, 40); else noseAndMouth(g, s, pointed);
+      return;
+    }
+    case 'snout': {
+      const flat = discCounts(w / 2 / 1.02, m.params), n = Math.max(2, Math.round(deep / m.h)), counts = [...flat, ...Array(n).fill(flat[flat.length - 1])];
+      const def = m.def('Snout', counts, 'accent', { before: ['The snout: a flat circle, then straight up.', 'Stuff it lightly, so that the front stays flat.'] });
+      m.make('Snout', def);
+      const s = m.site('Snout', def, -1, Math.min(counts.length, 3)), where = front('Snout', def, at(s.spot, 'top'));
+      explain(m, `Snout: sew its open edge ${where}, with the start of its rounds at the bottom.`);
+      nostrils(g, s, 'Snout', Math.max(2, flat.length - 1), 90);
+      return;
+    }
+    case 'beak': {
+      const def = m.def('Beak', solidCounts(horn(w / 2, deep, 0.7), m.params), 'accent', { before: ['The beak, from its point.', LIGHT] });
+      m.make('Beak', def);
+      explain((front('Beak', def, ''), m), `Beak: sew its open edge to the ${head.name.toLowerCase()}, in the middle of the front, just below the eyes.`);
+      return;
+    }
+    case 'bill': {
+      const wide = w, def = m.def('Bill', flatCounts(deep, (t) => wide * Math.min(1, 1.25 * Math.sin(Math.min(1, t / 0.5) * 0.5 * Math.PI)) * (t > 0.6 ? 1 - 0.18 * (t - 0.6) : 1), m.params), 'accent', { flat: true, before: ['The bill, from its front edge in.', 'Do not stuff. Press it flat, with the start of the rounds in the middle of its lower side.'] });
+      m.make('Bill', def);
+      const span = spanOf(m, head, def), n = head.def.rings[round - 1].count, c = mid - span / 2, a = moved(Math.round(c), 0, n), b = moved(Math.round(c) + span, 0, n), o: [number, number] = head.sense > 0 ? [b, a] : [a, b];
+      m.flat('Bill', head, [round, o[0]], [round, o[1]], { ways: ['forwards'] }, `Bill: sew its edge shut along Rnd ${round} of the ${head.name.toLowerCase()}, over ${span} stitches in the middle of the front, just below the eyes.`);
+      return;
+    }
+    case 'trunk': {
+      const long = deep, def = m.def('Trunk', solidCounts([{ r: 0, z: 0 }, { r: 0.44 * w * 0.8, z: 0.02 * long }, { r: 0.5 * w * 0.8, z: 0.12 * long }, { r: 0.44 * w, z: 0.6 * long }, { r: 0.5 * w, z: long }], m.params), 'main', { before: ['The trunk, from its tip up.', 'Stuff the half next to the head, and leave the tip nearly empty so that it bends.'] });
+      m.make('Trunk', def);
+      explain((front('Trunk', def, '', ['down']), m), `Trunk: sew its open edge to Rnds of the head in the middle of the front, between and below the eyes. It hangs down.`);
+      const o = m.over(head, round, m.radius(def));
+      explain(m, `Trunk: sew its open edge over Rnds ${o[0]} to ${o[1]} of the head, in the middle of the front, between and below the eyes. It hangs down.`);
+    }
+  }
+}
+
+/** Nose and mouth on a muzzle worked from its middle out: angles run from its top. */
+function noseAndMouth(g: Stage, s: Site, pointed: boolean) {
+  const { m } = g, n = s.def.rounds.length, r = Math.min(n - 1, pointed ? 2 : m.at(s, 3).r > 0.62 * m.at(s, n).r ? 2 : 3), [l, q] = m.pair(s, r, (r < 3 ? 62 : 44) * RAD), low = `st ${whole(m, s, 1, Math.PI)} of Rnd 1`;
+  m.say(`nose on ${s.name}: in ${noseKey(g)}, filled, from st ${l} of Rnd ${r} to st ${q} of Rnd ${r} to ${low}.`, 'Nose: satin stitch over the middle of the muzzle, a triangle with its point down.');
+  if (pointed) return;
+  const a = Math.min(n - 1, 3), b = Math.min(n, a + 1), down = `st ${whole(m, s, a, Math.PI)} of Rnd ${a}`, [x, y] = m.pair(s, b, 122 * RAD);
+  m.say(`mouth on ${s.name}: in K, from ${low} to ${down} and from st ${x} of Rnd ${b} to ${down} to st ${y} of Rnd ${b}.`, 'Mouth: one straight stitch down from the nose, then a line to either side.');
+}
+function nostrils(g: Stage, s: Site, name: string, round: number, angle: number) {
+  const { m } = g, r = Math.min(round, s.def.rounds.length - 1), a = m.pair(s, r, angle * RAD), b = m.pair(s, Math.max(1, r - 1), angle * RAD);
+  m.say(`nostrils on ${name}: in K, from st ${a[0]} of Rnd ${r} to st ${b[0]} of Rnd ${Math.max(1, r - 1)} and from st ${a[1]} of Rnd ${r} to st ${b[1]} of Rnd ${Math.max(1, r - 1)}.`, 'Nostrils: two short stitches on either side, each worked twice.');
+}
+/** A curved mouth on the head itself: its middle lies at `up` degrees, its ends `out` degrees to the side. */
+function smile(g: Stage, s: Site, up: number, out: number) {
+  const { m } = g, r = m.slope(s, up), step = s.down ? 1 : -1, lift = out > 20 ? 2 : 1, top = r - step * lift, mid = r - step * (lift > 1 ? 1 : 0), [a, b] = m.pair(s, top, out * RAD), half = m.pair(s, mid, 0.55 * out * RAD);
+  const pts = lift > 1 ? [`st ${a} of Rnd ${top}`, `st ${half[0]} of Rnd ${mid}`, m.spotOn(s, r, m.mid(s, r)), `st ${half[1]} of Rnd ${mid}`, `st ${b} of Rnd ${top}`] : [`st ${a} of Rnd ${top}`, m.spotOn(s, r, m.mid(s, r)), `st ${b} of Rnd ${top}`];
+  m.say(`mouth on ${s.name}: in K, from ${pts.join(' to ')}.`, 'Mouth: backstitch in a curve.');
+}
+function whiskers(g: Stage) {
+  const { m, head } = g, lines: string[] = [], a = m.slope(head, -9), b = m.slope(head, -19);
+  for (const side of [0, 1] as const) for (const [r, to] of [[a, a - 1], [b, b]] as const) lines.push(`from st ${m.pair(head, r, 33 * RAD)[side]} of Rnd ${r} to st ${m.pair(head, to, 58 * RAD)[side]} of Rnd ${to}`);
+  m.say(`whiskers on ${head.name}: in K, ${lines.join(' and ')}.`, 'Whiskers: two long straight stitches on either side of the muzzle.');
+}
+function cheeks(g: Stage) {
+  const { m, head, L, hw, d } = g, def = m.def('Cheek', discCounts(Math.max(1.6 * m.h, 0.07 * hw), m.params), 'blush', { flat: true, before: ['A cheek. Do not stuff it.'] }), names = both(m, 'cheek', def);
+  const round = m.slope(head, d.extras.includes('eyebumps') ? 2 : L.eyeUp - (d.muzzle === 'none' ? 14 : 18)), deg = d.extras.includes('eyebumps') ? 52 : L.eyeOut + 15, [l, q] = m.pair(head, round, deg * RAD);
+  m.say(`sew ${names[0]} to ${head.name}: laid flat, ${m.centred(head, round, l)}.`, `Cheeks: lay them on the ${head.name.toLowerCase()} at Rnd ${round}, a little below and outside the eyes, and sew round their edges.`);
+  m.say(`sew ${names[1]} to ${head.name}: laid flat, ${m.centred(head, round, q)}.`);
+}
+function horns(g: Stage) {
+  const { m, head, L, hw } = g, r = (L.earW * hw) / 2, def = m.def('Horn', solidCounts(horn(r, L.earL * hw), m.params), 'light', { before: ['A horn, from its point.', FIRM] }), names = both(m, 'horn', def);
+  const round = m.slope(head, 52), deg = 74, [l, q] = m.pair(head, round, deg * RAD), over = m.open(names[0], def, head, round, l, { ways: ['up'] });
+  explain(m, `Horns: sew them to Rnds ${over.from} to ${over.to} on top of the head, ${m.apart(head, round, deg * RAD, m.radius(def))} stitches apart at the front.`);
+  m.open(names[1], def, head, round, q, { ways: ['up'] });
+}
+function tusks(g: Stage) {
+  const { m, head, hw } = g, r = 0.05 * hw, def = m.def('Tusk', solidCounts(horn(r, 0.24 * hw), m.params, { ring: 5 }), 'light', { before: ['A tusk, from its point.', LIGHT] }), names = both(m, 'tusk', def);
+  const round = m.slope(head, -22), deg = 27, [l, q] = m.pair(head, round, deg * RAD), over = m.open(names[0], def, head, round, l, { ways: ['forwards'] });
+  explain(m, `Tusks: sew them to Rnds ${over.from} to ${over.to} of the head, one on either side of the trunk.`);
+  m.open(names[1], def, head, round, q, { ways: ['forwards'] });
+}
+
+/* ------------------------------------------------------------------ ears */
+
+export function ears(g: Stage) {
+  const { d, L, m, head, hw } = g;
+  if (d.ears === 'none') return;
+  const P = m.params, k = d.proportions.ears, long = L.earL * hw * k, wide = L.earW * hw * k;
+  const make = (counts: number[], role: Parameters<typeof m.def>[2], what: string) => { const def = m.def('Ear', counts, role, { flat: true, before: [what, FLAT] }), [l, r] = both(m, 'ear', def); return { def, l, r, edge: (def.rings[counts.length - 1].count / 2) * m.w }; };
+  if (d.ears === 'floppy') {
+    const e = make(flatCounts(long, (t) => wide * (t < 0.35 ? Math.sin((t / 0.35) * 0.5 * Math.PI) ** 0.6 : 1 - 0.42 * ((t - 0.35) / 0.65)), P), 'dark', 'An ear, from its rounded tip up.');
+    const r = m.slope(head, L.earUp), span = spanOf(m, head, e.def), a = along(m, head, r, 88 * RAD, span);
+    m.flat(e.l, head, [r, a.left[0]], [r, a.left[1]], { ways: ['down'] }, `Ears: sew the edge of each ear shut along Rnd ${r} of the head, over ${span} stitches at the side, so that it hangs down. ${a.apart} stitches lie between the ears at the front.`);
+    m.flat(e.r, head, [r, a.right[0]], [r, a.right[1]], { ways: ['down'] });
+    return;
+  }
+  let e: ReturnType<typeof make>, cupped = true, deg = L.earUp, ways: Ways | undefined, angle = 92;
+  switch (d.ears) {
+    case 'round': e = make(flatCounts(long, discWidth(wide, long), P), 'main', 'An ear, from its top edge down.'); break;
+    case 'pointed': e = make(flatCounts(long, (t) => wide * t ** 0.92, P), d.species === 'fox' ? (i, n) => (i < n * 0.4 ? 'dark' : 'main') : 'main', 'An ear, from its point down.'); ways = ['up', 'out']; break;
+    case 'long': e = make(flatCounts(long, (t) => wide * (t < 0.6 ? Math.sin((t / 0.6) * 0.5 * Math.PI) ** 0.75 : 1 - 0.35 * ((t - 0.6) / 0.4) ** 1.3), P), 'main', 'An ear, from its tip down.'); ways = ['up']; angle = 96; break;
+    case 'big': e = make(flatCounts(long, discWidth(wide, long * 1.05), P), 'main', 'An ear, from its outer edge in.'); cupped = false; angle = 98; break;
+    default: e = make(flatCounts(long, (t) => wide * Math.sin(Math.PI * (0.06 + 0.86 * t)) ** 0.7, P), d.extras.includes('wool') ? 'dark' : 'main', 'An ear, from its tip in.'); ways = ['out']; angle = 88;
+  }
+  const [a, b] = m.span(head, deg, angle * RAD, e.edge * (cupped ? 0.88 : 1)), A = m.pair(head, a, angle * RAD), B = m.pair(head, b, angle * RAD), [lo, hi] = a < b ? [a, b] : [b, a];
+  m.flat(e.l, head, [a, A[0]], [b, B[0]], { cupped, ways }, `Ears: sew the edge of each ear shut over Rnds ${lo} to ${hi} at the side of the head, its upper end at Rnd ${a}${cupped ? ', in a slight curve so that the ear cups to the front' : ''}. Pin both and look from the front before you sew.`);
+  m.flat(e.r, head, [a, A[1]], [b, B[1]], { cupped, ways });
+  if (d.extras.includes('innerears')) {
+    const r = 0.29 * Math.min(wide, 1.3 * long), def = m.def('Inner ear', discCounts(r, P), 'light', { flat: true, before: ['The inside of an ear. Do not stuff it.'] }), names = both(m, 'inner ear', def);
+    // on the front layer, across from the start of the rounds
+    const n = e.def.rounds.length, round = Math.min(n - 1, Math.max(2, Math.round(n * 0.52)));
+    ([[names[0], e.l], [names[1], e.r]] as const).forEach(([part, ear], i) => { const s: Placed = m.site(ear, e.def, 1, Math.max(2, Math.round(n * 0.6))); m.say(`sew ${part} to ${ear}: laid flat, ${m.centred(s, round, m.mid(s, round))}.`, ...(i ? [] : [`Inner ears: lay them on the front of the ears, their middles at Rnd ${round}, and sew round their edges. Do this before you sew the ears on.`])); });
+  }
+}
+export { CLOSE };

@@ -7,7 +7,7 @@
  */
 import type { Diagnostic, DiagnosticCode, Severity, Terms } from '../graph/types';
 import type {
-  BorderAst, PieceDefAst, ProjectAst, ProjectSection,
+  BorderAst, PieceDefAst, PieceNameAst, ProjectAst, ProjectSection,
   BaseType, ChainItem, ColorItem, CountAnn, CountPart, CountUnit, CountsAs, Extent, GroupItem, HeaderAst, Item,
   LegItem, LoopModAst, PaletteEntry, PatternAst, Place, RepeatItem, RoundAst, RoundLabel, RoundRef, SkipItem, SkippedNote, Span, StitchItem, StitchSpec,
   Target, Times, Unit,
@@ -59,7 +59,7 @@ export function parse(text: string): ParseResult {
   // projects (spec/project.md 3): sections in file order; rounds belong to the current piece / border
   const sections: ProjectSection[] = [];
   let owner: PieceDefAst | BorderAst | undefined;
-  type StepLine = { kind: 'make' | 'seam' | 'assembly'; tokens: Token[]; span: Span; at: number; text: string; color?: { key: string; span: Span } };
+  type StepLine = { kind: 'make' | 'seam' | 'assembly' | 'sew' | 'hold' | 'detail'; names?: PieceNameAst[]; what?: string; tokens: Token[]; span: Span; at: number; text: string; color?: { key: string; span: Span } };
   let step: StepLine | undefined;
   const steps: StepLine[] = [];
   let project = false;
@@ -90,6 +90,10 @@ export function parse(text: string): ParseResult {
         const st = { kind: pl.kind, tokens: tokenize(line.slice(pl.restStart), lineNo, pl.restStart + 1, { keepArticles: true }), span: lineSpan, at: sections.length, text: line.slice(pl.restStart) } as StepLine;
         const pc = (pl as { color?: { key: string; start: number; end: number } }).color;
         if (pl.kind === 'seam' && pc) st.color = { key: pc.key, span: { line: lineNo, col: pc.start + 1, endLine: lineNo, endCol: pc.end + 1 } };
+        if (pl.kind === 'sew' || pl.kind === 'hold' || pl.kind === 'detail') {
+          st.names = pl.names.map((n) => ({ name: n.name, span: { line: lineNo, col: n.start + 1, endLine: lineNo, endCol: n.end + 1 } }));
+          st.what = pl.what;
+        }
         steps.push(st);
         step = st;
       }
@@ -297,6 +301,11 @@ export function parse(text: string): ParseResult {
           color = k ? { key: k, span: color.span } : undefined;
         }
         sec = sp.seam(st.span, color);
+      } else if (st.kind === 'sew') sec = sp.sew(st.span, st.names![0], st.names![1]);
+      else if (st.kind === 'hold') sec = sp.hold(st.span, st.names![0]);
+      else if (st.kind === 'detail') {
+        sec = sp.detail(st.span, st.what!, st.names![0]);
+        if (sec?.kind === 'detail' && sec.color) { const k = colorKey(sec.color.key, sec.color.span); if (k) sec.color.key = k; else delete sec.color; }
       } else sec = sp.assembly(st.span, st.text);
       if (sec) parsed.push({ at: st.at, sec });
     }
