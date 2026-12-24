@@ -13,6 +13,7 @@ import { ringsOf, spotAngle, spotPoint, type RoundRing } from '../project/sewing
 import type { Facing, Way } from '../graph/types';
 import { puffed } from '../sim/puff';
 import { GROWS, roundsOf } from './shape';
+import type { LeftOut } from './choices';
 import type { PieceDef, PieceRound, Role, SewLine } from './types';
 
 const TAU = 2 * Math.PI;
@@ -32,6 +33,8 @@ export class Maker {
   readonly defs: Def[] = [];
   readonly makes: { name: string; def: string }[] = [];
   readonly sewing: SewLine[] = [];
+  /** what found no room */
+  readonly notes: LeftOut[] = [];
   readonly w: number;
   readonly h: number;
   constructor(readonly params: ParamSet) { const s = stitchParam(params, 'sc'); this.w = s.width; this.h = s.height; }
@@ -43,6 +46,8 @@ export class Maker {
     this.defs.push(d);
     return d;
   }
+  /** How a part of these rounds comes out, before it is one of the pattern's. */
+  outline(name: string, counts: readonly number[], flat = false): Def['out'] { return this.formed(name, roundsOf(counts, () => 'main'), flat).out; }
   /** The rounds as they lie over each other, read off the compiled part, and how it comes out. */
   private formed(name: string, rounds: readonly PieceRound[], flat: boolean): Pick<Def, 'rings' | 'out'> {
     const text = `terms: US\nnotation: 2\n${rounds.map((r, k) => `Rnd ${k + 1}: ${r.text}. (${r.count})`).join('\n')}\n`, key = `${this.w} ${this.h} ${flat}\n${text}`;
@@ -51,7 +56,7 @@ export class Maker {
       const c = compilePattern(text), g = c.pattern?.graph;
       if (!g) throw new Error(`${name}: ${c.diagnostics.map((x) => x.message).join(' ')}`);
       const rings = ringsOf(g, { firstRound: 0, lastRound: g.rounds.length - 1 }, this.params);
-      if (KNOWN.size > 400) KNOWN.clear();
+      if (KNOWN.size > 2000) KNOWN.clear();
       KNOWN.set(key, R = { rings, out: flat ? rings.map((q) => ({ r: q.r, z: q.z })) : puffed(rings) });
     }
     return R;
@@ -148,13 +153,13 @@ export class Maker {
   }
   /** The angle from the front of a stitch, −180° to 180°. */
   angleOf(s: Site, round: number, st: number): number { const v = s.sense * (spotAngle(s.def.rings[round - 1], st) - s.zero); return v - TAU * Math.round(v / TAU); }
-  /** An edge `long` mm sewn on across the rounds at one angle, its middle nearest to `deg` above the middle of the part: upper round, lower round, stitches. */
-  across(s: Site, deg: number, angle: number, long: number): { a: number; b: number; left: [number, number]; right: [number, number] } {
-    let best = Infinity, out: { a: number; b: number; left: [number, number]; right: [number, number] } | undefined;
+  /** An edge `long` mm sewn on across the rounds at one angle, its middle nearest to `deg` above the middle of the part: upper round, lower round, stitches; `off`: how far from that length it comes out (mm). */
+  across(s: Site, deg: number, angle: number, long: number): { a: number; b: number; left: [number, number]; right: [number, number]; off: number } {
+    let best = Infinity, out: { a: number; b: number; left: [number, number]; right: [number, number]; off: number } | undefined;
     const upper = (x: number, y: number): [number, number] => (s.down ? [x, y] : [y, x]);
     for (let x = s.lo; x < s.hi; x++) for (let y = x + 1; y <= s.hi && y - x <= long / this.h + 2; y++) {
       const [a, b] = upper(x, y), l = this.slant(s, a, b, angle, long, [1, 1]), e = same(l.off / this.w + Math.abs((this.slopeOf(s, a) + this.slopeOf(s, b)) / 2 - deg) / 10);
-      if (e < best) { best = e; out = { a, b, left: l.left, right: l.right }; }
+      if (e < best) { best = e; out = { a, b, left: l.left, right: l.right, off: l.off }; }
     }
     return out!;
   }

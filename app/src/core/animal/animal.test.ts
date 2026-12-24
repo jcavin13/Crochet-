@@ -115,13 +115,14 @@ describe('every animal as it comes', () => {
   it('is the same every time', () => { for (const s of SPECIES) expect(planAnimal(animal(s)).text).toBe(PLANS.get(s)!.text); });
 });
 
-it('the same animal in every browser: sines, powers and logarithms that differ in the last digit change nothing', async () => {
+for (const full of [false, true]) it(`the same animal in every browser: sines, powers and logarithms that differ in the last digit change nothing (${full ? 'smaller, with a full face' : 'as it comes'})`, async () => {
   // (as for the lace balls, core/ball/generate.test.ts; the modules anew each time, for they remember the parts they have worked out)
   const names = ['sin', 'cos', 'tan', 'asin', 'acos', 'atan2', 'exp', 'log', 'cbrt', 'hypot', 'pow'] as const, real = Object.fromEntries(names.map((n) => [n, Math[n]])) as Record<string, (...x: number[]) => number>;
   const work = async () => {
     vi.resetModules();
     const A = await import('.'), M = await import('./maker'), { paramSetById: set } = await import('../params');
-    const plans = A.SPECIES.flatMap((s) => [1, 0.7].map((f) => { const d = A.animal(s), p = A.planAnimal({ ...d, sizeCm: d.sizeCm * f }); return [p.text, p.heightCm]; }));
+    // … as they come, or with a full face, whose parts look for their places by distances on the head
+    const plans = A.SPECIES.map((s) => { const d = A.animal(s), more = full ? A.offersOf(d).extras.filter((x) => ['cheeks', 'whiskers', s === 'bear' || s === 'dog' ? 'eyepatches' : 'horns'].includes(x)) : [], p = A.planAnimal({ ...d, sizeCm: d.sizeCm * (full ? 0.7 : 1), extras: [...new Set([...d.extras, ...more])] }); return [p.text, p.heightCm]; });
     // the outline each part is planned with comes from a solver, which would make a tenth of a per cent of a last digit: to the last digit
     const m = new M.Maker(set('dk-3_4.0mm')!), outline = PLANS.get('bear')!.defs.filter((d) => !d.flat).map((d) => m.def(d.name, d.rounds.map((r) => r.count), 'main', { before: [] }).out);
     return { plans, outline };
@@ -134,7 +135,7 @@ it('the same animal in every browser: sines, powers and logarithms that differ i
     }
   } finally { for (const n of names) (Math as unknown as Record<string, unknown>)[n] = real[n]; vi.resetModules(); }
   expect(changed).toBeGreaterThan(1000);
-}, 60000);
+});
 
 describe('a design changed', () => {
   const plain = (d: AnimalDesign, what: string) => { const p = planAnimal(d), c = compilePattern(p.text); expect(c.diagnostics.map((x) => `${what}: ${x.code} ${x.message}`)).toEqual([]); expect(Math.abs(p.heightCm / d.sizeCm - 1), `${what}: ${p.heightCm} for ${d.sizeCm}`).toBeLessThan(0.055); return p; };
@@ -152,7 +153,7 @@ describe('a design changed', () => {
     for (const posture of ['sitting', 'standing', 'fours'] as const) go({ posture });
     // where parts were once in each other's way
     for (const [s, over] of [['mouse', { extras: ['horns'] }], ['elephant', { extras: ['horns', 'tusks'] }], ['dragon', { extras: ['eyebumps'] }], ['bear', { posture: 'standing', extras: ['wings'], tail: 'thin' }], ['frog', { ears: 'big', muzzle: 'beak' }]] as [Species, Partial<AnimalDesign>][]) plain(animal(s, over), `${s} ${JSON.stringify(over)}`);
-  }, 20000);
+  });
   it('a part taken from another animal has the size it has there', () => {
     const b = animal('bear'), rounds = (d: AnimalDesign, name: string) => planAnimal(d).defs.find((x) => x.name === name)!.rounds.length;
     expect(rounds({ ...b, ears: 'long' }, 'Ear')).toBeGreaterThan(2 * rounds(b, 'Ear'));
@@ -175,11 +176,11 @@ describe('a design changed', () => {
       expect(pairs.length).toBeGreaterThan(2);
       for (const x of pairs) { const l = of(`Left ${x}`), r = of(`Right ${x}`); for (const [a, b] of [[l.hi[0], -r.lo[0]], [l.lo[0], -r.hi[0]], [l.lo[1], r.lo[1]], [l.hi[1], r.hi[1]], [l.lo[2], r.lo[2]], [l.hi[2], r.hi[2]]]) expect(Math.abs(a - b), `${d.species} ${x}`).toBeLessThan(8); }
     }
-  }, 60000);
+  });
   it('the inside of an ear lies in its middle', () => {
     const { of } = boxes(animal('mouse'));
     for (const side of ['Left', 'Right']) { const ear = of(`${side} ear`).mid, disc = of(`${side} inner ear`).mid; expect(Math.hypot(ear[0] - disc[0], ear[2] - disc[2]), side).toBeLessThan(2); expect(disc[1], 'in front').toBeLessThan(ear[1]); }
-  }, 60000);
+  });
   it('large eyes and a large muzzle do not lie in each other: the eyes make room', () => {
     for (const [s, muzzle, eyes] of [['dragon', 1.15, 1.3], ['dragon', 1.35, 1.35], ['dog', 1.35, 1.35], ['bear', 1.35, 1.35]] as [Species, number, number][]) {
       const b = animal(s), { graph: g } = compiled(planAnimal({ ...b, proportions: { ...b.proportions, muzzle, eyes } }).text), net = buildNetwork(g, paramsFor({ graph: g, meta: { params: 'dk-3_4.0mm' } } as never), simConfig);
@@ -188,7 +189,7 @@ describe('a design changed', () => {
       expect(eye.length).toBe(2);
       for (const e of eye) for (let r = M.firstRound; r <= M.lastRound; r++) for (let i = g.rounds[r].first; i <= g.rounds[r].last; i++) expect(Math.hypot(X[3 * i] - e.at[0], X[3 * i + 1] - e.at[1], X[3 * i + 2] - e.at[2]) - e.r, `${s} ${muzzle} ${eyes}`).toBeGreaterThan(-1.5);
     }
-  }, 60000);
+  });
   it('the inside of an ear lies within the ear, for every ear that shows one', () => {
     for (const s of ['bear', 'bunny', 'cat', 'fox', 'mouse', 'elephant'] as Species[]) for (const ears of ['round', 'pointed', 'long', 'big', 'side'] as const) for (const size of [0.8, 1, 1.3]) {
       const b = animal(s, { ears }), p = planAnimal({ ...b, extras: [...new Set([...b.extras, 'innerears' as const])], proportions: { ...b.proportions, ears: size } });
@@ -213,7 +214,7 @@ describe('a design changed', () => {
       expect(c.diagnostics.map((x) => x.message), `${d.species} ${d.posture} ${d.ears} ${d.muzzle} ${d.arms} ${d.legs} ${d.tail} ${d.extras.join('+')}`).toEqual([]);
       expect(Math.abs(p.heightCm / d.sizeCm - 1)).toBeLessThan(0.06);
     }
-  }, 40000);
+  });
   it('follows its proportions', () => {
     const b = animal('bear'), most = (d: AnimalDesign, name: string) => Math.max(...planAnimal(d).defs.find((x) => x.name === name)!.rounds.map((r) => r.count));
     expect(most({ ...b, proportions: { ...b.proportions, head: 1.3 } }, 'Head')).toBeGreaterThan(most(b, 'Head'));
@@ -308,6 +309,6 @@ describe('in the Stuffed view', () => {
       // the face looks at the viewer
       const eyes = r.toy!.details.find((x) => x.kind === 'eye')!;
       for (const l of eyes.lines) expect(l[0].out[1]).toBeLessThan(-0.45);
-    }, 30000);
+    });
   }
 });

@@ -9,6 +9,7 @@ import { useCopy } from '@/store';
 import { Button, Icon, SegmentedControl, Select, Slider, Tabs, Toggle } from '@/ui';
 import { change, cleanName, gaugeDraft, gauged, heightsOf, length, PART, resize, setShown, type AnimalsState, type GaugeDraft } from './state';
 import { ARM_WORDS, EAR_WORDS, EXTRA_WORDS, LEG_WORDS, MUZZLE_WORDS, partWord, POSTURE_WORDS, SAFETY, share, STITCHED, TAIL_WORDS, usesOf } from './words';
+import { keyOf } from './work';
 
 export interface ControlsProps {
   state: AnimalsState;
@@ -36,8 +37,9 @@ export function Controls(p: ControlsProps) {
 
 /** What this choice leaves out, or changes, in plain words. */
 function Said({ plan, by, design }: { plan: AnimalPlan | null; by: Choice; design: AnimalDesign }) {
-  // (too few stitches is known only once the animal has been worked out)
-  const list = by === 'size' ? (plan && plan.design.sizeCm === design.sizeCm && plan.design.yarnId === design.yarnId ? plan.notes.filter((n) => n.by === 'size') : []) : settled(design).left.filter((n) => n.by === by);
+  // (too few stitches, and no room on the face, are known only once the animal has been worked out)
+  const first = settled(design).left.filter((n) => n.by === by), here = plan && (by === 'size' ? plan.design.sizeCm === design.sizeCm && plan.design.yarnId === design.yarnId : keyOf(plan.design) === keyOf(settled(design).design));
+  const list = [...first, ...(here ? plan.notes.filter((n) => n.by === by && !first.some((f) => f.why === n.why)) : [])];
   return <div className="an-said" role="status">{list.length > 0 && <><Icon name="info" size={16} /><ul>{list.map((n) => <li key={n.why}>{n.why}</li>)}</ul></>}</div>;
 }
 

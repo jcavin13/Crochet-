@@ -143,11 +143,14 @@ function Stage({ state, shown }: { state: AnimalsState; shown: Shown }) {
 /** What it is, in a few words, and the way to the pattern. */
 function About({ state, shown, ready, onUndo, onPattern }: { state: AnimalsState; shown: Shown; ready: boolean; onUndo?: () => void; onPattern: (t: ResultTab) => void }) {
   const { made, error } = shown, plan = made?.plan, u = state.units, d = state.design, how = stands(d), needs = useMemo(() => (plan ? needsOf(plan) : null), [plan]);
+  // what found no room on the face: any slider can bring that about, so it is said under the picture
+  const crowded = plan ? plan.notes.filter((n) => n.by === 'extras' && / no room for /.test(n.why)) : [];
   return (
     <section className="ui-card an-about" aria-label="Your animal in short" aria-busy={!ready || undefined}>
       <p className="ht-hat__name">{d.title.trim() || 'Your animal'}</p>
       {error ? <div className="an-error" role="alert"><p><Icon name="alert" size={16} /> <span><strong>This one cannot be made.</strong> {error}</span></p>{onUndo && <Button size="sm" onClick={onUndo}>Undo the last change</Button>}</div>
         : <p className="an-about__line" aria-live="polite">{plan ? <><strong>About {length(plan.heightCm, u)} tall</strong>{how && `, ${how}`}. {plan.makes.length} parts, {plan.stitches.toLocaleString('en')} stitches, {needs!.stuffingG} g of stuffing.</> : 'Working it out…'}</p>}
+      {ready && crowded.length > 0 && <div className="an-said"><Icon name="info" size={16} /><ul>{crowded.map((n) => <li key={n.why}>{n.why}</li>)}</ul></div>}
       <p className="ht-note" role="status">{shown.unchanged && !error ? 'That change is smaller than one stitch or round, so the pattern stays the same.' : <>Estimated from {plan?.measured ? 'your gauge' : 'usual stitch sizes'}. Drag the picture to turn it, pinch or scroll to come closer.</>}</p>
       <div className="ht-btns"><Button variant="primary" size="sm" icon="pattern" onClick={() => onPattern('pattern')}>See the pattern</Button><Button size="sm" icon="library" onClick={() => onPattern('needs')}>What you need</Button></div>
       {state.seed !== undefined && <SeedNote seed={state.seed} what="Surprise" className="an-seed" />}

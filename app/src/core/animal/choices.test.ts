@@ -1,7 +1,7 @@
 /** What an animal can have, what gives way, "Surprise me", the shopping list and the colour sets. */
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
-import { animal, choose, EXTRAS, needsOf, offersOf, planAnimal, randomAnimal, refusal, ROLE_KEY, setsOf, settled, SPECIES, type AnimalDesign, type Choice, type Species } from '.';
+import { animal, choose, EXTRAS, needsOf, offersOf, planAnimal, randomAnimal, refusal, ROLE_KEY, setsOf, settled, SPECIES, type AnimalDesign, type Choice, type Extra, type Species } from '.';
 
 /** The pattern without its colours and the words about how it stands. */
 const work = (d: AnimalDesign) => planAnimal(d).text.split('\n').filter((l) => !/^(colors|notes|title):/.test(l)).join('\n');
@@ -30,7 +30,7 @@ describe('what is offered', () => {
     for (const k of o.sizes) expect(work({ ...d, proportions: { ...d.proportions, [k]: k === 'eyes' ? 1.6 : 1.35 } }), `${s} ${k}`).not.toBe(base);
     if (o.feet) expect(work({ ...d, feet: 'round' })).not.toBe(work({ ...d, feet: 'flat' }));
     if (o.onePiece) expect(work({ ...d, onePiece: !d.onePiece })).not.toBe(base);
-  }, 30000);
+  });
 
   it('nothing is offered that the animal cannot have', () => {
     for (const s of ['turtle', 'octopus', 'whale'] as const) { const o = offersOf(animal(s)); expect(o.postures).toEqual([]); expect(o.ears).toEqual([]); expect(o.muzzles).toEqual([]); expect(o.onePiece).toBe(false); }
@@ -106,13 +106,13 @@ describe('colour sets', () => {
         if (drawn) expect(gap(x.colours.thread.hex, on.hex), `${s} ${x.id}`).toBeGreaterThan(0.45);
       }
     }
-  }, 30000);
+  });
 });
 
 describe('Surprise me', () => {
   const seeds = Array.from({ length: 120 }, (_, k) => k + 1);
-  it('the same number, the same animal; every draw compiles, at its size, with nothing in the way of anything else', () => {
-    for (const s of seeds) {
+  for (const part of [0, 1, 2, 3]) it(`the same number, the same animal; every draw compiles, at its size, with nothing in the way of anything else (${30 * part + 1} to ${30 * part + 30})`, () => {
+    for (const s of seeds.slice(30 * part, 30 * part + 30)) {
       const d = randomAnimal(s), p = planAnimal(d), c = compilePattern(p.text);
       expect(randomAnimal(s)).toEqual(d);
       expect(c.diagnostics.map((x) => x.message), `${s} ${d.species}`).toEqual([]);
@@ -120,7 +120,12 @@ describe('Surprise me', () => {
       for (const n of p.notes) expect(n.by, `${s}: ${n.why}`).toBe('posture');
       for (const x of d.extras) expect(offersOf(d).extras, `${s} ${d.species}`).toContain(x);
     }
-  }, 60000);
+  });
+  it('gives no animal what belongs to another: wings, horns and spikes to the dragon, bobbles to the sheep, tusks to the elephant; all of them can be chosen by hand', () => {
+    const OF: Partial<Record<Extra, readonly Species[]>> = { wings: ['dragon'], horns: ['dragon'], spikes: ['dragon'], wool: ['sheep'], tusks: ['elephant'], spout: ['whale'], eyebumps: ['frog'], eyepatches: ['penguin'], whiskers: ['cat', 'mouse', 'bunny'] };
+    for (let k = 1; k <= 3000; k++) { const d = randomAnimal(k); for (const x of d.extras) if (OF[x]) expect(OF[x], `${k}: ${d.species} with ${x}`).toContain(d.species); if (d.species === 'dragon') expect(d.extras, String(k)).toEqual(expect.arrayContaining(['wings', 'horns'])); }
+    for (const x of ['wings', 'horns', 'spikes', 'wool'] as Extra[]) expect(offersOf(animal('fox')).extras).toContain(x);
+  });
   it('draws every animal, several ways of holding itself, and not always the animal as it comes', () => {
     const all = Array.from({ length: 400 }, (_, k) => randomAnimal(k + 1));
     expect(new Set(all.map((d) => d.species)).size).toBe(SPECIES.length);

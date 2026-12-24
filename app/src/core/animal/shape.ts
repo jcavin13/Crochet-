@@ -42,14 +42,19 @@ export interface SolidOptions {
   ring?: number;
 }
 
+/** Counts worked out before: an animal is built several times until it is as tall as asked, and most changes leave most parts as they are. */
+const COUNTS = new Map<string, readonly number[]>();
 /** Counts of a solid part, from its profile stuffed (mm, first point where the work starts). */
 export function solidCounts(points: ProfilePoint[], params: ParamSet, o: SolidOptions = {}): number[] {
-  const { width: w } = stitchParam(params, 'sc'), P: Profile = { points: points.map((p) => ({ ...p, r: same(p.r / GROWS), z: same(p.z / GROWS) })) };
+  const { width: w, height: h } = stitchParam(params, 'sc'), P: Profile = { points: points.map((p) => ({ ...p, r: same(p.r / GROWS), z: same(p.z / GROWS) })) };
   const widest = (TAU * Math.max(...P.points.map((p) => p.r))) / w, repeat = widest >= 21 ? 6 : widest >= 13.5 ? 3 : widest >= 8 ? 2 : 1;
   const ring = o.ring ?? (widest < 5.5 ? Math.max(5, Math.round(widest)) : RING);
   // a tail as thin as that stays as it began
   if (widest < 5.5 && !o.end) return Array(Math.max(2, Math.round((P.points[P.points.length - 1].z - P.points[0].z) / stitchParam(params, 'sc').height))).fill(ring);
-  const counts = revolve({ profile: P, params, repeat, startCount: ring, crispCorners: false, sectionComments: false, endMax: 6 }).rounds.map((r) => r.count);
+  const key = `${params.id} ${w} ${h} ${repeat} ${ring} ${P.points.map((p) => `${p.r},${p.z}${p.corner ? '!' : ''}`).join(' ')}`;
+  let known = COUNTS.get(key);
+  if (!known) { if (COUNTS.size > 2000) COUNTS.clear(); COUNTS.set(key, known = revolve({ profile: P, params, repeat, startCount: ring, crispCorners: false, sectionComments: false, endMax: 6 }).rounds.map((r) => r.count)); }
+  const counts = [...known];
   if (o.end) meet(counts, o.end);
   return counts;
 }

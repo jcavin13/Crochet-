@@ -22,12 +22,12 @@ describe('an animal worked out', () => {
     expect(first.shape!.report.toy!.details.map((x) => x.kind)).toContain('eye'); expect(first.problems).toEqual([]);
     // other yarn: the same rounds take another shape
     expect((await come({ ...d, yarnId: 'worsted-4_5.0mm', sizeCm: 14 })).shaped).toBeGreaterThan(3);
-  }, 30000);
-  it('can be sent from the worker to the page', async () => { const m = await come(animal('whale', { sizeCm: 6 })); expect(structuredClone(m).shape!.positions.length).toBe(m.shape!.positions.length); }, 20000);
+  });
+  it('can be sent from the worker to the page', async () => { const m = await come(animal('whale', { sizeCm: 6 })); expect(structuredClone(m).shape!.positions.length).toBe(m.shape!.positions.length); });
   it('tells its pattern first; one with too many stitches has only that', async () => {
     const early: Made[] = [], a = await make(small(), on, (m) => early.push(m)); expect(early).toHaveLength(1); expect(early[0].shape).toBeNull(); expect(early[0].plan.text).toBe(a!.ok ? a!.made.plan.text : '');
     const big = await come(animal('bear', { sizeCm: 45, yarnId: 'fingering-1_2.75mm' })); expect(big.plan.stitches).toBeGreaterThan(TOO_MANY); expect(big.shape).toBeNull(); expect(big.problems).toEqual([]);
-  }, 30000);
+  });
   it('says in words what cannot be made', async () => { expect(await make(animal('bear', { sizeCm: 2 }), on)).toEqual({ ok: false, message: 'Enter a height between 5 and 80 cm.' }); });
 });
 
@@ -39,13 +39,13 @@ describe('one after the other', () => {
     await until(() => got.some((r) => r.id === 9));
     const whole = got.filter((r) => !r.early).map((r) => r.id); expect(whole).toEqual([2, 9]);
     expect(got.filter((r) => r.early).every((r) => r.id !== 9)).toBe(true);
-  }, 30000);
+  });
   it('without workers it is done on the page itself; a worker that breaks says so and the next is done there', async () => {
     const here = workshop(() => null), a = await here.make(animal('turtle', { sizeCm: 6 })); expect(a.ok).toBe(true); here.close();
     let w: { onerror: ((e: unknown) => void) | null; onmessage: unknown; postMessage(): void; terminate(): void } | null = null;
     const broken = workshop(() => (w = { onerror: null, onmessage: null, postMessage() {}, terminate() {} }) as unknown as Worker), p = broken.make(animal('bear'));
     w!.onerror!({}); expect(await p).toMatchObject({ ok: false }); expect((await broken.make(animal('turtle', { sizeCm: 6 }))).ok).toBe(true); broken.close();
-  }, 30000);
+  });
 });
 
 describe('what an animal is known by', () => {
