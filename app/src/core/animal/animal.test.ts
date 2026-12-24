@@ -159,6 +159,27 @@ describe('a design changed', () => {
     expect(rounds({ ...b, tail: 'long' }, 'Tail')).toBeGreaterThan(3 * rounds(b, 'Tail'));
     expect(rounds({ ...b, muzzle: 'trunk' }, 'Trunk')).toBeGreaterThan(2 * rounds(b, 'Muzzle'));
   });
+  /** Every part's box on the finished animal: middle, lowest and highest corner (mm). */
+  const boxes = (d: AnimalDesign) => {
+    const { graph: g } = compiled(planAnimal(d).text), net = buildNetwork(g, paramsFor({ graph: g, meta: { params: 'dk-3_4.0mm' } } as never), simConfig), job = setupToy(net, simConfig, { stretch: 0.08 }, setupStuffing);
+    job.run(Infinity);
+    const X = job.positions(), of = (name: string) => {
+      const P = g.pieces!.find((x) => x.name === name)!, ids = g.rounds.slice(P.firstRound, P.lastRound + 1).flatMap((r) => Array.from({ length: r.last - r.first + 1 }, (_, k) => r.first + k)), on = (k: number) => ids.map((q) => X[3 * q + k]);
+      return { lo: [0, 1, 2].map((k) => Math.min(...on(k))), hi: [0, 1, 2].map((k) => Math.max(...on(k))), mid: [0, 1, 2].map((k) => on(k).reduce((a, b) => a + b, 0) / ids.length) };
+    };
+    return { of, names: g.pieces!.map((x) => x.name) };
+  };
+  it('the two of a pair stand alike in 3D, large pointed ears too', () => {
+    for (const d of [animal('cat', { sizeCm: 27, proportions: { ...animal('cat').proportions, ears: 1.25 } }), animal('fox', { proportions: { ...animal('fox').proportions, ears: 1.35 } }), animal('mouse')]) {
+      const { of, names } = boxes(d), pairs = names.filter((x) => x.startsWith('Left ')).map((x) => x.slice(5));
+      expect(pairs.length).toBeGreaterThan(2);
+      for (const x of pairs) { const l = of(`Left ${x}`), r = of(`Right ${x}`); for (const [a, b] of [[l.hi[0], -r.lo[0]], [l.lo[0], -r.hi[0]], [l.lo[1], r.lo[1]], [l.hi[1], r.hi[1]], [l.lo[2], r.lo[2]], [l.hi[2], r.hi[2]]]) expect(Math.abs(a - b), `${d.species} ${x}`).toBeLessThan(8); }
+    }
+  }, 60000);
+  it('the inside of an ear lies in its middle', () => {
+    const { of } = boxes(animal('mouse'));
+    for (const side of ['Left', 'Right']) { const ear = of(`${side} ear`).mid, disc = of(`${side} inner ear`).mid; expect(Math.hypot(ear[0] - disc[0], ear[2] - disc[2]), side).toBeLessThan(2); expect(disc[1], 'in front').toBeLessThan(ear[1]); }
+  }, 60000);
   it('large eyes and a large muzzle do not lie in each other: the eyes make room', () => {
     for (const [s, muzzle, eyes] of [['dragon', 1.15, 1.3], ['dragon', 1.35, 1.35], ['dog', 1.35, 1.35], ['bear', 1.35, 1.35]] as [Species, number, number][]) {
       const b = animal(s), { graph: g } = compiled(planAnimal({ ...b, proportions: { ...b.proportions, muzzle, eyes } }).text), net = buildNetwork(g, paramsFor({ graph: g, meta: { params: 'dk-3_4.0mm' } } as never), simConfig);

@@ -204,7 +204,7 @@ export function ears(g: Stage) {
     const room = (c: number) => Math.min(up[n - 1] - up[c], ...rings.map((q, i) => Math.sqrt((q.count * q.w / 4) ** 2 + (up[i] - up[c]) ** 2)));
     const usual = Math.min(n - 1, Math.max(2, Math.round(n * 0.52))), at = d.ears === 'pointed' ? rings.reduce((b, _, c) => (room(c) > room(b) + 1e-6 ? c : b), 1) : usual - 1, round = at + 1;
     const r = Math.min(0.29 * Math.min(wide, 1.3 * long), 0.8 * room(at)), def = m.def('Inner ear', discCounts(r, P), 'light', { flat: true, before: ['The inside of an ear. Do not stuff it.'] }), names = both(m, 'inner ear', def);
-    ([[names[0], e.l], [names[1], e.r]] as const).forEach(([part, ear], i) => { const s: Placed = m.site(ear, e.def, 1, Math.max(2, Math.round(n * 0.6))); m.say(`sew ${part} to ${ear}: laid flat, ${m.centred(s, round, m.mid(s, round))}.`, ...(i ? [] : [`Inner ears: lay them on the front of the ears, their middles at Rnd ${round}, and sew round their edges. Do this before you sew the ears on.`])); });
+    ([[names[0], e.l], [names[1], e.r]] as const).forEach(([part, ear], i) => { const s = m.layer(ear, e.def); m.say(`sew ${part} to ${ear}: laid flat, ${m.centred(s, round, m.mid(s, round))}.`, ...(i ? [] : [`Inner ears: lay them on the front of the ears, their middles at Rnd ${round}, and sew round their edges. Do this before you sew the ears on.`])); });
   }
 }
 export { CLOSE };

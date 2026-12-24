@@ -70,6 +70,11 @@ export class Maker {
     const s: Site = { name, def, sense, zero: spotAngle(R, half), k: def.flat ? 1 : GROWS, lo: part.lo ?? 1, hi: part.hi ?? def.rounds.length, down: !!part.down };
     return { ...s, spot: this.spotOn(s, round, norm(half, R.count)) };
   }
+  /** The front layer of a part pressed flat: the first stitch of its widest round lies in the middle of the back, as in the Stuffed view (`pressed` in sim/toy.ts). */
+  layer(name: string, def: Def): Site {
+    const R = def.rings.reduce((b, q) => (q.count > b.count ? q : b)), s = this.site(name, def, 1, 1);
+    return { ...s, zero: spotAngle(R, 0.5 + R.count / 2) };
+  }
   /** Stitch at an angle from the front, not rounded. */
   st(s: Site, round: number, angle: number): number { const R = s.def.rings[round - 1]; return norm(same(1 + ((s.zero + s.sense * angle - R.turn) * R.count) / TAU), R.count); }
   /** The front middle of a round, to half a stitch. */

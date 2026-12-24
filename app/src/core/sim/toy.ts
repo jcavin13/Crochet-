@@ -326,8 +326,9 @@ function placeFlat(net: Network, p: SewnPart, S: Shape, Q: Placed, firstOf: numb
     let b = last.b + sign * Math.min(step * tight, Math.max(-step * tight, ask - last.b));
     if (ask > 0) for (let tries = 0; tries < 60; tries++) {
       const next = add(last.p, dirAt(b), step), off = Math.min(...[-1, -0.5, 0, 0.5, 1].map((s) => clear(Q, add(next, xw, s * W))));
-      if (off >= 0.75 * S.w || y < 1.2 * S.h) break;
-      b -= 0.04; resting = true;
+      // (straight out is as far off as turning gets it: a wide part whose lower corners touch beside its own edge stays as it is)
+      if (off >= 0.75 * S.w || y < 1.2 * S.h || b <= 0) break;
+      b = Math.max(0, b - 0.04); resting = true;
     }
     line.push({ p: add(last.p, dirAt(b), step), b });
   }
