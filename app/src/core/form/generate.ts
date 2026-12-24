@@ -8,7 +8,7 @@
 import { BallError, type BallColor } from '../ball/types';
 import { prng } from '../generate/random';
 import { edgesFor, leastIn, MEASURES, sizeFor, takesSecond, VARIANTS, withForm } from './choices';
-import { planForm, sketchForm } from './plan';
+import { planForm, planIfGood, sketchForm } from './plan';
 import { suitedTo } from './suited';
 import { FormError, type Edge, type FormDesign, type FormIdea, type FormPlan, type Shape } from './types';
 
@@ -74,7 +74,7 @@ export function randomForm(seed: number, keep: FormKeep): FormPlan {
     const d = drawForm(r, seed, keep);
     try {
       if (formFaults(sketchForm(d)).length && tries < 13) continue;
-      const plan = planForm(d), faults = formFaults(plan).length;
+      const plan = tries < 12 ? planIfGood(d, 5) : planForm(d), faults = formFaults(plan).length;
       if (!faults) return plan;
       if (!least || faults < least.faults) least = { plan, faults };
     } catch (e) { if (!(e instanceof FormError || e instanceof BallError)) throw e; }

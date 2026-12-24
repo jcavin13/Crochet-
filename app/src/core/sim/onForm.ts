@@ -1,5 +1,5 @@
 /**
- * "On a form": stiffened lace on the cone, bell, egg or jar it is dried on (physics.md §7.7). The view of a ball (onBall.ts) for any round
+ * "On a form": stiffened lace on the cone, bell, egg or jar it is dried on (physics.md §7.8). The view of a ball (onBall.ts) for any round
  * body whose width at every distance along it is known (core/form/shape.ts). A viewer-level state like the others: `simulate()`, the free,
  * blocked, table and stuffed states, the ball and the verdicts never use it.
  *

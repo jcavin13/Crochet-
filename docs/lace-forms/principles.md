@@ -32,7 +32,7 @@ missing. More than 3 % off is said in words.
 
 As a ball is: `build.ts` lays each round on the form with the same pencil, told how wide the form is at every distance along it; the ideas of the balls that go from a pole to the middle are used as they
 are, with the foot of the form for the middle; `ideas.ts` has those that suit these shapes. `plan.ts` takes the drafts that look best, tries each on its form
-(`core/sim/onForm.ts`, `spec/physics.md` 7.7) and keeps the first at the size asked for with no round too narrow or too full and no place pulled much harder than the rest.
+(`core/sim/onForm.ts`, `spec/physics.md` 7.8) and keeps the first at the size asked for with no round too narrow or too full and no place pulled much harder than the rest.
 The rounds are nudged longer or shorter until the last one lies at the foot without being dragged there.
 
 - **Loops passed over are named** (`sk next ch-2 sp`), as in the balls; the text is checked by a reader of its own that follows it with a hook (`core/ball/follow.ts`).
@@ -47,8 +47,27 @@ How the form is made, with its measures; how the lace is wetted, drawn on, pinne
 - a **lantern cover** is for an LED light inside the glass only, never over or beside a flame, in the notes and again at the end;
 - everything else is no toy and not within reach of children under 3.
 
-## 4. What is not there yet
+## 4. The page (`app/src/features/ornaments/`, Design, Lace ornaments)
 
-- A page. The core has no choices list and no "Surprise me"; sizes other than those of the designs work, but are not all tried.
+One page for the lace balls and the six other shapes, with the choice of shape at its top. The balls keep their address (`#/balls`), their state, their frozen
+texts and "Surprise me" version 1; every other shape has an address (`#/ornaments/tree`) and a state of its own. `#/ornaments` leads to the shape looked at last.
+
+- **Sizes are asked for the way a maker has them** (`MEASURES` in `choices.ts`): height and width of the cone; the ball that is there; the length of the egg; round the jar and the
+  height to cover. The rest follows (`sizeFor`): a bell is 1.64 times as wide and 1.56 times as high as its ball, an egg three quarters as wide as long, an angel's head a fifth of its height.
+- **What is offered** (`suited.ts`) was found by working every idea out on every shape with every number of repeats, some 700 times. What does not go in one size is greyed out once the page has
+  had time to try it.
+- **The quick drawing** (`drawing.ts`) is there within a second; the pattern is ready when the design has been tried on its form, one to fifteen seconds later, with a count and a Stop.
+- **The card at true size** (`sheets.ts`): laid out within 186 by 254 mm, which both A4 and Letter have inside margins of 12 mm, so nobody has to say which paper is in the printer. A larger card is
+  made of alike pieces, one to a sheet, each with its flap; short lines on both edges meet when it is glued. Two bars, 5 cm and 2 inches, show whether the printer has kept the size. For a ball or an egg
+  there is a ring to push it through. Measured in PDFs made by Chromium for both papers: see the test and `docs/overnight/NOTES.md`.
+
+**Tests.** The texts of all designs are recorded in `app/src/core/form/recorded/`: not presets, only what they came out as last. Seven quick designs are worked out again and compared whenever the tests run,
+all of them with `FORMS=all`; `RECORD=1` writes them anew.
+
+## 5. What is not there yet
+
+- "Surprise me" is version 0: the same number draws the same design within one build only. At the release it becomes version 1 with golden hashes, and the
+  designs are frozen as presets. Until then nothing is promised about either.
+- Sleeves, arms or a face for the angel: each is one more form and one more thing to sew on.
 - Sewing wings and halo on as joins (`spec/project.md` on the branch `animals`): the angel has its pieces by name, so only the lines `make ...` change.
 - Jars that narrow at the top, square lanterns, hearts and other flat hangings.

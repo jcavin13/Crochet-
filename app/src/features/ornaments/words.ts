@@ -22,7 +22,7 @@ export const ideaWord = (i: FormIdea): string => IDEA_WORDS[i];
 export const EDGE_WORDS: Readonly<Record<Edge, string>> = { plain: 'Plain', loops: 'Loops', scallops: 'Scallops', points: 'Points', picots: 'Picots', fans: 'Open fans', flounce: 'A last flounce' };
 
 /** Colours for the form in the picture: those of the balloons, and card as it is. */
-export const PAINTS: readonly Balloon[] = [{ name: 'Blue-grey', hex: '#7f93a3' }, { name: 'Card', hex: '#d9cdb6' }, ...BALLOONS.filter((b) => b.name !== 'Pearl' && b.name !== 'Blue')];
+export const PAINTS: readonly Balloon[] = [{ name: 'Blue-grey', hex: '#7f93a3' }, { name: 'Card', hex: '#d9cdb6' }, ...['Dark blue', 'Dark green', 'Red', 'Wine', 'Purple', 'Dusty rose'].map((n) => BALLOONS.find((b) => b.name === n)!)];
 const paint = (name: string) => PAINTS.find((p) => p.name === name)!.hex;
 /** A colour that the thread stands out from; `pick` chooses among those that do. */
 export function paintFor(d: Pick<FormDesign, 'color' | 'second' | 'shape'>, pick?: number): string {

@@ -12,7 +12,7 @@ import { BallError, type BallDesign, type Ink } from '../ball/types';
 import { both, ch, chs, each, inRing, inSp, inSt, of, PUFF, range, skSt, st, tidy, weave, type Edge as Side, type Sides } from '../ball/weave';
 import type { Op } from '../generate/types';
 import { paramSetById } from '../params';
-import type { FormBuild } from './build';
+import { roundKey, type FormBuild } from './build';
 import type { FormDesign, FormIdea } from './types';
 
 /** How an idea is worked: where the lace begins is a ring, or the first round of a sleeve is there already. */
@@ -70,7 +70,8 @@ const lengths: readonly { talls: number; hem: Low }[] = [0, 1, 2].flatMap((talls
  * Rows of fans like the boughs of a fir, each fan on the sc between two of the row above. Where the form has grown wide enough, the fans
  * of one row are caught down in two places each, and from then on there are twice as many. `form` 1: rows take turns in two colours.
  */
-const boughs = (d: FormDesign, w: Where): Draft[] => [22, 25, 28].flatMap((wide) => [1.04, 1.1, 1.16].flatMap((ease) => [2.5, 4.5].map((until): Draft => ({ make: (b) => {
+const boughs = (d: FormDesign, w: Where): Draft[] => [22, 25, 28].flatMap((wide) => [1.04, 1.1, 1.16].flatMap((ease) => [2.5, 4.5].map((until): Draft => ({ make: (b_) => {
+  const b = b_ as FormBuild;
   if (!w.sleeve) b.centre(1);
   let m = 0, low = false;
   for (let k = 0; k < 60 && b.left > until; k++) {
@@ -90,7 +91,8 @@ const boughs = (d: FormDesign, w: Where): Draft[] => [22, 25, 28].flatMap((wide)
       const two = split ? [skSt(1), inSt(st('sc')), ...link, ...(h > 2 ? [skSt(h - 2)] : []), inSt(...fan), ...link, ...(h > 2 ? [skSt(h - 2)] : []), inSt(st('sc')), ...link, skSt(1)] : [...(h ? [skSt(h)] : []), inSt(st('sc')), ...link, ...(h ? [skSt(h)] : [])];
       tried.push(range(1, m).flatMap(() => (s[0].e.kind === 'st' && s[0].e.type === 'sc' ? [inSt(...fan), ...link, ...two] : [...two, inSt(...fan), ...link]))); extra.push(0.02 * a + (f === 1 ? 0.2 : 0) + (open ? 0.03 : 0) + (split && f > 5 ? 0.3 : 0));
     }
-    b.least(tried, (t) => misfit(t, ease) + 4 * t.crowd, (q) => extra[q]);
+    // (fans side by side without a chain between them do not give: a twentieth too wide is as much as they take)
+    b.least(tried, (t) => misfit(t, ease) + 4 * t.crowd + 12 * Math.max(0, t.spots.reduce((s, x) => s + (x.e.kind === 'st' ? x.w : 0), 0) / t.arc - 1.05), (q) => extra[q] + (b.avoid.has(roundKey(b.rounds.length, tidy(tried[q]))) ? 0.4 : 0));
     if (split) { m *= 2; low = true; }
   }
   if (d.second) b.tint((k) => k > 2 && k % 3 === 0);

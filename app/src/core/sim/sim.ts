@@ -87,7 +87,7 @@ export interface CreateSimOptions {
    * for a piece that is no ball (`ballOf` tells beforehand).
    */
   ball?: BallOptions;
-  /** Put stiffened lace on the forms its pattern names (onForm.ts, physics.md §7.7), in the same way. */
+  /** Put stiffened lace on the forms its pattern names (onForm.ts, physics.md §7.8), in the same way. */
   form?: FormOptions;
 }
 

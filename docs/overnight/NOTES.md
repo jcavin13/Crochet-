@@ -23,3 +23,13 @@ Pictures: `docs/lace-forms/designs.jpg`.
 - **Little town** has a house and a fir by turns, three of each round a jar. A belt of stars and one of tulips can be made as well and are not among the designs: at this size one has to be told what they are. Other choice: a larger jar with room for larger pictures.
 - **Nothing here is dried on a balloon**, so no pattern has the balloon warning. If you want eggs on a balloon, it comes back.
 
+The page (Design, Lace ornaments):
+- **One page with the lace balls.** The choice of shape stands at the top of both; the balls keep their address, state, links and "Surprise me". Other choice: a page of its own, and two entries in the menu that look alike.
+- **The form in the picture has a colour** that goes with the thread, one of its own for each design, and it can be changed or taken away. The quiet blue-grey of the first pictures is still one of the choices. Other choice: always blue-grey, which is calmer and duller.
+- **A slim icicle, "Needle icicle", stands first**, 14 mm at the top with a plain end; the wide ones with their edges stay beside it (`forms/page/icicles.jpg`). Other choice: only slim ones. Points at the top of a slim one were tried: a round is pulled tight under them, and it looks like a small crown.
+- **No sleeves for the angel.** Each sleeve is a small cone with a card, a drying and a sewing of its own, so three forms in place of one. It is not a small thing. Other choice: flat sleeves made and sewn on like the wings (not tried).
+- **A card larger than a sheet is made of alike pieces**, each cut out whole with its own flap, not of tiles that have to be taped together first. Other choice: tiles with marks, as sewing patterns have them; more cutting and a less exact edge.
+- **One layout for A4 and Letter**, inside what both can print. Other choice: ask which paper; one more question that is easily answered wrong.
+- **Sizes start from what is there**: the ball for a bell, the length of the egg, the measure round the jar. The rest follows and is said. Other choice: every measure free, and most combinations impossible.
+- **"Surprise me" stays on the shape that is open.** Other choice: any shape; one asks for a bell and gets an egg.
+- **The number of a surprise is not yet a promise** (version 0). It becomes one at the release, when the designs are frozen too.

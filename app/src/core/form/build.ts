@@ -18,6 +18,8 @@ export class FormBuild extends Build {
   top = 0;
   /** Rounds (from 1) whose front loops stay free, for a flounce each. */
   tiers: number[] = [];
+  /** Rounds that did not lie well in a draft before this one, by `roundKey`. */
+  avoid: ReadonlySet<string> = new Set();
   /** Kept free above the foot, for a last round of loops. */
   spare = 0;
   override get left() { return this.end - this.s - this.spare; }
@@ -27,6 +29,8 @@ export class FormBuild extends Build {
   /** 0 where the idea begins, 0.5 at the foot of the form: as on the half of a ball. */
   override lat(s = this.s) { return (0.5 * (s - this.top)) / (this.end - this.top); }
 }
+/** A round at its place: the first is 0. */
+export const roundKey = (at: number, ops: readonly Op[]): string => `${at} ${JSON.stringify(ops.filter((o) => o.k !== 'skipSp'))}`;
 /** The ops of a repeat with every loop named that is passed over on the way to a stitch: `sk next ch-2 sp`. */
 export function named(ops: Op[], below: Tier): Op[] {
   const s = below.spots, out: Op[] = []; let i = 0, new_ = false;

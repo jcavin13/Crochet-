@@ -2,7 +2,7 @@
  * Forms that stiffened lace is dried on: round bodies, given by how wide they are at every distance along their surface from
  * the place where the lace begins. Millimetres. What a pattern says about its form is the header `form:` (spec/notation.md 1).
  * The curves are tables of rounded numbers, read with sums and products only, so that lace lies on them the same in every browser
- * (spec/physics.md 7.6 and 7.7). Pure; no DOM.
+ * (spec/physics.md 7.6 and 7.8). Pure; no DOM.
  */
 
 /** cone: a paper cone, its tip cut off; bell: a ball pushed up into such a cone; egg: one end of an egg, up to where it is widest; jar: straight sides; doll: a small ball for a head, set on the cut tip of a cone; flat: nothing to lie on but the table. */

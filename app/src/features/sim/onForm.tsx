@@ -1,4 +1,4 @@
-// The "On a form" view's words and controls (core/sim/onForm.ts; physics.md §7.7): which form fits, how the lace lies on it, and why a pattern is not shown this way.
+// The "On a form" view's words and controls (core/sim/onForm.ts; physics.md §7.8): which form fits, how the lace lies on it, and why a pattern is not shown this way.
 import type { Graph, Pattern } from '@/core/graph';
 import { parseForms, type FormSpec } from '@/core/form/shape';
 import type { ParamSet } from '@/core/params';

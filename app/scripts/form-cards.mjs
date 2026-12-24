@@ -39,6 +39,7 @@ try {
       }, [png, SIZE]);
       writeFileSync(`${OUT}/${id}.webp`, Buffer.from(webp, 'base64'));
       seen[id] = await page.locator('.lb-stage').getAttribute('data-ball');
+      writeFileSync(`${OUT}/shown.json`, `${JSON.stringify(Object.fromEntries(Object.entries(seen).sort()), null, 2)}\n`);
       console.log(id, Math.round((webp.length * 3) / 4 / 1024), 'KB', seen[id]);
     }
   }

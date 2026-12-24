@@ -5,10 +5,10 @@ yarn: thread-10
 hook: 1.5mm
 params: thread-10_1.5mm
 colors: A White #f6f3ec; B Old gold #cfa445
-form: Body: doll, 25.4 mm ball, 81.4 mm wide, 127.1 mm high, to Rnd 42; Left wing: flat; Right wing: flat; Halo: flat
+form: Body: doll, 25 mm ball, 80.1 mm wide, 125.2 mm high, to Rnd 42; Left wing: flat; Right wing: flat; Halo: flat
 source: generated (stiffened lace designer)
 license: CC0-1.0
-notes: A stiffened lace angel, 12.7 cm high, the skirt 8.1 cm wide at its foot. Head and skirt are one piece, worked from the top down; two wings and a halo are sewn on. 6 repeats round. About 75 m of thread (an estimate), 1 m of it in colour B. Stitch sizes are estimates too: what counts is that the lace lies taut on its form. Not a toy.
+notes: A stiffened lace angel, 12.5 cm high, the skirt 8 cm wide at its foot. Head and skirt are one piece, worked from the top down; two wings and a halo are sewn on. 6 repeats round. About 70 m of thread (an estimate), 1 m of it in colour B. Stitch sizes are estimates too: what counts is that the lace lies taut on its form. Not a toy.
 
 # Right side facing you all the time; do not turn.
 piece Body:
@@ -18,9 +18,10 @@ Rnd 3: ch 1, sc in same st, 2 sc in next st, *sc in next st, 2 sc in next st* x5
 Rnd 4: ch 1, sc in same st, 2 sc in next st, sc in next st, *sc in next st, 2 sc in next st, sc in next st* x5, join. (24)
 Rnd 5: ch 1, sc in same st, sc in next 3 sts, *sc in next 4 sts* x5, join. (24)
 Rnd 6: ch 1, sc in same st, sc in next 2 sts, 2 sc in next st, *sc in next 3 sts, 2 sc in next st* x5, join. (30)
-Rnds 7-11: ch 1, sc in same st, sc in next 4 sts, *sc in next 5 sts* x5, join. (30)
+Rnds 7-10: ch 1, sc in same st, sc in next 4 sts, *sc in next 5 sts* x5, join. (30)
 # Put the ball into the head now, before it closes round it.
-Rnd 12: ch 1, sc in same st, sc2tog, sc in next 2 sts, *sc in next st, sc2tog, sc in next 2 sts* x5, join. (24)
+Rnd 11: ch 1, sc in same st, sc in next 2 sts, sc2tog, *sc in next 3 sts, sc2tog* x5, join. (24)
+Rnd 12: ch 1, sc in same st, sc in next 3 sts, *sc in next 4 sts* x5, join. (24)
 Rnd 13: ch 1, sc in same st, sc in next st, sc2tog, *sc in next 2 sts, sc2tog* x5, join. (18)
 Rnd 14: ch 1, sc in same st, sc in next 2 sts, *sc in next 3 sts* x5, join. (18)
 Rnd 15: ch 1, sc in same st, ch 1, dc in next st, ch 1, sk next st, *sc in next st, ch 1, dc in next st, ch 1, sk next st* x5, join. (12 sts, 12 ch-1 sps)
@@ -30,26 +31,26 @@ Rnd 18: ch 3 (counts as dc), 2 dc in same st, ch 1, sk next ch-1 sp, sk next st,
 Rnd 19: sl st in next st, ch 1, sc in same st, sk next st, sk next ch-1 sp, 5 dc in next st, sk next ch-1 sp, *sk next st, sc in next st, sk next st, sk next ch-1 sp, 5 dc in next st, sk next ch-1 sp* x5, sk next st, join. (36 sts)
 Rnd 20: ch 3 (counts as dc), 2 dc in same st, ch 2, sk next 2 sts, sc in next st, ch 2, sk next 2 sts, *3 dc in next st, ch 2, sk next 2 sts, sc in next st, ch 2, sk next 2 sts* x5, join. (24 sts, 12 ch-2 sps)
 Rnd 21: sl st in next st, ch 1, sc in same st, ch 1, sk next st, sk next ch-2 sp, 5 dc in next st, ch 1, sk next ch-2 sp, *sk next st, sc in next st, ch 1, sk next st, sk next ch-2 sp, 5 dc in next st, ch 1, sk next ch-2 sp* x5, sk next st, join. (36 sts, 12 ch-1 sps)
-Rnd 22: ch 3 (counts as dc), 4 dc in same st, ch 1, sk next ch-1 sp, sk next 2 sts, sc in next st, ch 1, sk next 2 sts, sk next ch-1 sp, *5 dc in next st, ch 1, sk next ch-1 sp, sk next 2 sts, sc in next st, ch 1, sk next 2 sts, sk next ch-1 sp* x5, join. (36 sts, 12 ch-1 sps)
-Rnd 23: sl st in next 2 sts, ch 1, sc in same st, ch 2, sk next 2 sts, sk next ch-1 sp, 5 dc in next st, ch 2, sk next ch-1 sp, *sk next 2 sts, sc in next st, ch 2, sk next 2 sts, sk next ch-1 sp, 5 dc in next st, ch 2, sk next ch-1 sp* x5, sk next st, join. (36 sts, 12 ch-2 sps)
+Rnd 22: ch 3 (counts as dc), 2 dc in same st, ch 3, sk next ch-1 sp, sk next 2 sts, sc in next st, ch 3, sk next 2 sts, sk next ch-1 sp, *3 dc in next st, ch 3, sk next ch-1 sp, sk next 2 sts, sc in next st, ch 3, sk next 2 sts, sk next ch-1 sp* x5, join. (24 sts, 12 ch-3 sps)
+Rnd 23: sl st in next st, ch 1, sc in same st, ch 2, sk next st, sk next ch-3 sp, 5 dc in next st, ch 2, sk next ch-3 sp, *sk next st, sc in next st, ch 2, sk next st, sk next ch-3 sp, 5 dc in next st, ch 2, sk next ch-3 sp* x5, sk next st, join. (36 sts, 12 ch-2 sps)
 Rnd 24: ch 3 (counts as dc), 4 dc in same st, ch 2, sk next ch-2 sp, sk next 2 sts, sc in next st, ch 2, sk next 2 sts, sk next ch-2 sp, *5 dc in next st, ch 2, sk next ch-2 sp, sk next 2 sts, sc in next st, ch 2, sk next 2 sts, sk next ch-2 sp* x5, join. (36 sts, 12 ch-2 sps)
 Rnd 25: sl st in next 2 sts, ch 1, sc in same st, ch 3, sk next 2 sts, sk next ch-2 sp, 5 dc in next st, ch 3, sk next ch-2 sp, *sk next 2 sts, sc in next st, ch 3, sk next 2 sts, sk next ch-2 sp, 5 dc in next st, ch 3, sk next ch-2 sp* x5, sk next st, join. (36 sts, 12 ch-3 sps)
 Rnd 26: ch 3 (counts as dc), 4 dc in same st, ch 3, sk next ch-3 sp, sk next 2 sts, sc in next st, ch 3, sk next 2 sts, sk next ch-3 sp, *5 dc in next st, ch 3, sk next ch-3 sp, sk next 2 sts, sc in next st, ch 3, sk next 2 sts, sk next ch-3 sp* x5, join. (36 sts, 12 ch-3 sps)
 Rnd 27: sl st in next 2 sts, ch 1, sc in same st, ch 1, sk next 2 sts, sk next ch-3 sp, 9 tr in next st, ch 1, sk next ch-3 sp, *sk next 2 sts, sc in next st, ch 1, sk next 2 sts, sk next ch-3 sp, 9 tr in next st, ch 1, sk next ch-3 sp* x5, sk next st, join. (60 sts, 12 ch-1 sps)
 Rnd 28: ch 4 (counts as tr), 8 tr in same st, ch 2, sk next ch-1 sp, sk next 4 sts, sc in next st, ch 2, sk next 4 sts, sk next ch-1 sp, *9 tr in next st, ch 2, sk next ch-1 sp, sk next 4 sts, sc in next st, ch 2, sk next 4 sts, sk next ch-1 sp* x5, join. (60 sts, 12 ch-2 sps)
-Rnd 29: sl st in next 4 sts, ch 1, sc in same st, ch 3, sk next 4 sts, sk next ch-2 sp, 9 tr in next st, ch 3, sk next ch-2 sp, *sk next 4 sts, sc in next st, ch 3, sk next 4 sts, sk next ch-2 sp, 9 tr in next st, ch 3, sk next ch-2 sp* x5, sk next st, join. (60 sts, 12 ch-3 sps)
-Rnd 30: ch 3 (counts as dc), 4 dc in same st, sk next ch-3 sp, sk next st, sc in next st, sk next 2 sts, 5 dc in next st, sk next 2 sts, sc in next st, sk next st, sk next ch-3 sp, *5 dc in next st, sk next ch-3 sp, sk next st, sc in next st, sk next 2 sts, 5 dc in next st, sk next 2 sts, sc in next st, sk next st, sk next ch-3 sp* x5, join. (72 sts)
-Rnd 31: sl st in next 2 sts, ch 1, sc in same st, ch 2, sk next 2 sts, 3 dc in next st, ch 2, *sk next 2 sts, sc in next st, ch 2, sk next 2 sts, 3 dc in next st, ch 2* x11, sk next st, join. (48 sts, 24 ch-2 sps)
-Rnd 32: ch 3 (counts as dc), 4 dc in same st, ch 1, sk next ch-2 sp, sk next st, sc in next st, ch 1, sk next st, sk next ch-2 sp, *5 dc in next st, ch 1, sk next ch-2 sp, sk next st, sc in next st, ch 1, sk next st, sk next ch-2 sp* x11, join. (72 sts, 24 ch-1 sps)
+Rnd 29: sl st in next 4 sts, ch 1, sc in same st, ch 2, sk next 4 sts, sk next ch-2 sp, 9 tr in next st, ch 2, sk next ch-2 sp, *sk next 4 sts, sc in next st, ch 2, sk next 4 sts, sk next ch-2 sp, 9 tr in next st, ch 2, sk next ch-2 sp* x5, sk next st, join. (60 sts, 12 ch-2 sps)
+Rnd 30: ch 4 (counts as tr), 8 tr in same st, ch 3, sk next ch-2 sp, sk next 4 sts, sc in next st, ch 3, sk next 4 sts, sk next ch-2 sp, *9 tr in next st, ch 3, sk next ch-2 sp, sk next 4 sts, sc in next st, ch 3, sk next 4 sts, sk next ch-2 sp* x5, join. (60 sts, 12 ch-3 sps)
+Rnd 31: sl st in next 4 sts, ch 1, sc in same st, ch 3, sk next 4 sts, sk next ch-3 sp, 9 tr in next st, ch 3, sk next ch-3 sp, *sk next 4 sts, sc in next st, ch 3, sk next 4 sts, sk next ch-3 sp, 9 tr in next st, ch 3, sk next ch-3 sp* x5, sk next st, join. (60 sts, 12 ch-3 sps)
+Rnd 32: ch 3 (counts as dc), 4 dc in same st, ch 1, sk next ch-3 sp, sk next st, sc in next st, ch 1, sk next 2 sts, 5 dc in next st, ch 1, sk next 2 sts, sc in next st, ch 1, sk next st, sk next ch-3 sp, *5 dc in next st, ch 1, sk next ch-3 sp, sk next st, sc in next st, ch 1, sk next 2 sts, 5 dc in next st, ch 1, sk next 2 sts, sc in next st, ch 1, sk next st, sk next ch-3 sp* x5, join. (72 sts, 24 ch-1 sps)
 Rnd 33: sl st in next 2 sts, ch 1, sc in same st, ch 1, sk next 2 sts, sk next ch-1 sp, 5 dc in next st, ch 1, sk next ch-1 sp, *sk next 2 sts, sc in next st, ch 1, sk next 2 sts, sk next ch-1 sp, 5 dc in next st, ch 1, sk next ch-1 sp* x11, sk next st, join. (72 sts, 24 ch-1 sps)
-Rnd 34: ch 3 (counts as dc), 4 dc in same st, ch 1, sk next ch-1 sp, sk next 2 sts, sc in next st, ch 1, sk next 2 sts, sk next ch-1 sp, *5 dc in next st, ch 1, sk next ch-1 sp, sk next 2 sts, sc in next st, ch 1, sk next 2 sts, sk next ch-1 sp* x11, join. (72 sts, 24 ch-1 sps)
-Rnd 35: sl st in next 2 sts, ch 1, sc in same st, ch 2, sk next 2 sts, sk next ch-1 sp, 5 dc in next st, ch 2, sk next ch-1 sp, *sk next 2 sts, sc in next st, ch 2, sk next 2 sts, sk next ch-1 sp, 5 dc in next st, ch 2, sk next ch-1 sp* x11, sk next st, join. (72 sts, 24 ch-2 sps)
+Rnd 34: ch 3 (counts as dc), 2 dc in same st, ch 3, sk next ch-1 sp, sk next 2 sts, sc in next st, ch 3, sk next 2 sts, sk next ch-1 sp, *3 dc in next st, ch 3, sk next ch-1 sp, sk next 2 sts, sc in next st, ch 3, sk next 2 sts, sk next ch-1 sp* x11, join. (48 sts, 24 ch-3 sps)
+Rnd 35: sl st in next st, ch 1, sc in same st, ch 2, sk next st, sk next ch-3 sp, 5 dc in next st, ch 2, sk next ch-3 sp, *sk next st, sc in next st, ch 2, sk next st, sk next ch-3 sp, 5 dc in next st, ch 2, sk next ch-3 sp* x11, sk next st, join. (72 sts, 24 ch-2 sps)
 Rnd 36: ch 3 (counts as dc), 4 dc in same st, ch 2, sk next ch-2 sp, sk next 2 sts, sc in next st, ch 2, sk next 2 sts, sk next ch-2 sp, *5 dc in next st, ch 2, sk next ch-2 sp, sk next 2 sts, sc in next st, ch 2, sk next 2 sts, sk next ch-2 sp* x11, join. (72 sts, 24 ch-2 sps)
 Rnd 37: sl st in next 2 sts, ch 1, sc in same st, ch 2, sk next 2 sts, sk next ch-2 sp, 5 dc in next st, ch 2, sk next ch-2 sp, *sk next 2 sts, sc in next st, ch 2, sk next 2 sts, sk next ch-2 sp, 5 dc in next st, ch 2, sk next ch-2 sp* x11, sk next st, join. (72 sts, 24 ch-2 sps)
 Rnd 38: ch 3 (counts as dc), 4 dc in same st, ch 2, sk next ch-2 sp, sk next 2 sts, sc in next st, ch 2, sk next 2 sts, sk next ch-2 sp, *5 dc in next st, ch 2, sk next ch-2 sp, sk next 2 sts, sc in next st, ch 2, sk next 2 sts, sk next ch-2 sp* x11, join. (72 sts, 24 ch-2 sps)
-Rnd 39: sl st in next 2 sts, ch 1, sc in same st, sk next 2 sts, sk next ch-2 sp, 9 tr in next st, sk next ch-2 sp, *sk next 2 sts, sc in next st, sk next 2 sts, sk next ch-2 sp, 9 tr in next st, sk next ch-2 sp* x11, sk next st, join. (120 sts)
-Rnd 40: ch 4 (counts as tr), 8 tr in same st, sk next 4 sts, sc in next st, sk next 4 sts, *9 tr in next st, sk next 4 sts, sc in next st, sk next 4 sts* x11, join. (120 sts)
-Rnd 41: sl st in next 4 sts, ch 1, sc in same st, ch 3, sk next 4 sts, 5 dc in next st, ch 3, *sk next 4 sts, sc in next st, ch 3, sk next 4 sts, 5 dc in next st, ch 3* x11, sk next st, join. (72 sts, 24 ch-3 sps)
+Rnd 39: sl st in next 2 sts, ch 1, sc in same st, ch 3, sk next 2 sts, sk next ch-2 sp, 5 dc in next st, ch 3, sk next ch-2 sp, *sk next 2 sts, sc in next st, ch 3, sk next 2 sts, sk next ch-2 sp, 5 dc in next st, ch 3, sk next ch-2 sp* x11, sk next st, join. (72 sts, 24 ch-3 sps)
+Rnd 40: ch 3 (counts as dc), 4 dc in same st, ch 3, sk next ch-3 sp, sk next 2 sts, sc in next st, ch 3, sk next 2 sts, sk next ch-3 sp, *5 dc in next st, ch 3, sk next ch-3 sp, sk next 2 sts, sc in next st, ch 3, sk next 2 sts, sk next ch-3 sp* x11, join. (72 sts, 24 ch-3 sps)
+Rnd 41: sl st in next 2 sts, ch 1, sc in same st, ch 3, sk next 2 sts, sk next ch-3 sp, 5 dc in next st, ch 3, sk next ch-3 sp, *sk next 2 sts, sc in next st, ch 3, sk next 2 sts, sk next ch-3 sp, 5 dc in next st, ch 3, sk next ch-3 sp* x11, sk next st, join. (72 sts, 24 ch-3 sps)
 Rnd 42: ch 3 (counts as dc), 4 dc in same st, ch 3, sk next ch-3 sp, sk next 2 sts, sc in next st, ch 3, sk next 2 sts, sk next ch-3 sp, *5 dc in next st, ch 3, sk next ch-3 sp, sk next 2 sts, sc in next st, ch 3, sk next 2 sts, sk next ch-3 sp* x11, join, fasten off. (72 sts, 24 ch-3 sps)
 
 # Two wings, alike, worked in rows: turn after every row.
@@ -71,7 +72,7 @@ make Right wing: Wing.
 make Halo: Halo.
 
 # Weave the ends in.
-# The form: a paper cone for the skirt. Draw two arcs from one point on thin card, 20 and 139 mm from it, and cut out 113 degrees of the ring between them and 10 mm more along one side for the glue. The cone is then 10 mm longer than the lace, to hold it by: draw a line round it 10 mm above its foot. Glue it and cover it with cling film. The head has a ball 2.5 cm across in it, of cotton wool or wood, which stays there.
+# The form: a paper cone for the skirt. Draw two arcs from one point on thin card, 20 and 137 mm from it, and cut out 113 degrees of the ring between them and 10 mm more along one side for the glue. The cone is then 10 mm longer than the lace, to hold it by: draw a line round it 10 mm above its foot. Glue it and cover it with cling film. The head has a ball 2.5 cm across in it, of cotton wool or wood, which stays there.
 # Stiffening: 1. Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips. 2. Slip the skirt over the form from above, up to the neck. 3. Draw it down until it lies taut all round, its rounds level, and pin Rnd 42 to the line above the foot of the form. Pin the wings and the halo out flat beside it. 4. Let it dry for a day. 5. Take the pins out, loosen the skirt with a blunt needle and lift the angel off upwards. The cone comes out below; the ball stays in the head. 6. Sew the wings side by side to the back of the neck, their beginnings together, and the halo to the back of the head with two or three stitches.
 # The angel stands by itself, or on the tip of a tree.
 # A small ornament, with parts that can come off: not a toy, and not within reach of children under 3.

@@ -955,7 +955,9 @@ spoilt on purpose are named.
 **Limits.** The shape shown is on the balloon. Whether the ball keeps it once the balloon is gone depends on the stiffener, which is not in this, nor is the
 rubber giving way. How a thread stretches is not measured (swatch task 16). The height of the poles, where many threads lie over one another, is not modelled.
 
-### 7.7 On a form (viewer only, TypeScript only)
+### 7.8 On a form (viewer only, TypeScript only)
+
+(7.7 is kept free for pieces sewn together.)
 
 Stiffened lace on the cone, bell, egg or jar it is dried on (`onForm.ts`; the shapes: `core/form/shape.ts`; the header `form:`, notation.md 1). What 7.6 does
 for a ball, for any round body. Not used by `simulate()`, the other states or any verdict; no spring constant changes; `onBall.ts` is not touched, and balls
@@ -979,6 +981,9 @@ are held there, as by pins; on a jar nothing is held, and the lace is shown stan
 at the foot; 50 degrees at most. An edge of loops alone goes on as the form does, one that does not grow hangs straight down, a narrower one is drawn in. An edge cannot lie turned up
 over the form: there a narrow one would be just as much at ease, and a person would turn it down. **Flounces**, rounds worked into an earlier round, get a surface each that leaves the form where that round
 has come to lie, 65 degrees at most; the step of the thread from the round before to a flounce begun elsewhere is not a link here.
+
+**For the designer** a draft is settled with the faster loop of 7.6 (`fastpass.ts`): the same numbers to the last bit (all designs come to the same texts), in about half the time. It gives a draft up after 12 million
+steps times stitches, where a good one comes to rest within 1 to 7 million. The picture on the designer's page needs only the size that fits, not the range of sizes (`quick`).
 
 **The ring of a sleeve** is chained loosely, as the pattern says: its chains count as long as the stitches worked into them are wide.
 

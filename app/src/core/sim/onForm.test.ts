@@ -1,4 +1,4 @@
-// Lace on a form (onForm.ts; physics.md §7.7).
+// Lace on a form (onForm.ts; physics.md §7.8).
 import { describe, expect, it } from 'vitest';
 import { outline, parseForms, Profile, scaled, type FormSpec } from '../form/shape';
 import { compilePattern } from '../notation';

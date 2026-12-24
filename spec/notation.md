@@ -42,7 +42,7 @@ Rnd 3: *sc, inc* x6. (18)
 * **The form lace is stiffened on** (informational, 2026-12-24). `form: cone, 80 mm wide, 125 mm high,
   3 mm tip, to Rnd 25` names the round body that the finished lace is drawn over and dried on. It is
   kept in `meta.extra.form` and changes nothing in the graph; the 3D view "On a form" reads it
-  (`spec/physics.md` 7.7). Sizes are in mm, in any order after the kind:
+  (`spec/physics.md` 7.8). Sizes are in mm, in any order after the kind:
 
   | kind | needs | may have |
   |---|---|---|
