@@ -13,7 +13,10 @@ export function eyes(g: Stage, s: Site, round: number, angle: number, mm: number
   m.say(`eyes on ${s.name}: ${howEyes(g, mm)}between Rnds ${round} and ${round + 1}, either side of sts ${a}-${b}.`,
     d.eyes === 'stitched' ? `Eyes: embroider two dots of about ${mm} mm, ${n} stitches apart at the front.`
       : `Eyes: ${mm} mm safety eyes between Rnds ${round} and ${round + 1} of the ${piece}, ${n} stitches apart at the front. Put them in before you stuff the ${piece}.`);
+  if (d.eyes === 'safety') early(s.def, round + 3, `Safety eyes go in now, before any stuffing: ${mm} mm, between Rnds ${round} and ${round + 1}, ${n} stitches apart, opposite the start of the rounds.`);
 }
+/** A word before a round, for what has to be done while the piece is still open. */
+function early(def: Def, round: number, text: string) { const at = Math.min(def.rounds.length, round); ((def.notes ??= {})[at] ??= []).unshift(text); }
 
 export function face(g: Stage) {
   const { d, L, m, head, H } = g, mm = eyeSize(L.eye * H * d.proportions.eyes);
@@ -170,7 +173,7 @@ export function ears(g: Stage) {
     default: e = make(flatCounts(long, (t) => wide * Math.sin(Math.PI * (0.06 + 0.86 * t)) ** 0.7, P), d.extras.includes('wool') ? 'dark' : 'main', 'An ear, from its tip in.'); ways = ['out']; angle = 88;
   }
   const { a, b, left, right } = m.across(head, deg, angle * RAD, e.edge * (cupped ? 0.88 : 1)), [lo, hi] = a < b ? [a, b] : [b, a];
-  m.flat(e.l, head, [a, left[0]], [b, left[1]], { cupped, ways }, `Ears: sew the edge of each ear shut over Rnds ${lo} to ${hi} at the side of the head, its upper end at Rnd ${a}${cupped ? ', in a slight curve so that the ear cups to the front' : ''}. Pin both and look from the front before you sew.`);
+  m.flat(e.l, head, [a, left[0]], [b, left[1]], { cupped, ways }, `Ears: sew the edge of each ear shut over Rnds ${lo} to ${hi} ${m.slopeOf(head, a) > 72 ? 'on top' : 'at the side'} of the head, its upper end at Rnd ${a}${cupped ? ', in a slight curve so that the ear cups to the front' : ''}. The upper ends are about ${(2 * m.at(head, a).r / 10).toFixed(1)} cm apart, straight across. Pin both and look from the front before you sew.`);
   m.flat(e.r, head, [a, right[0]], [b, right[1]], { cupped, ways });
   if (d.extras.includes('innerears')) {
     const r = 0.29 * Math.min(wide, 1.3 * long), def = m.def('Inner ear', discCounts(r, P), 'light', { flat: true, before: ['The inside of an ear. Do not stuff it.'] }), names = both(m, 'inner ear', def);

@@ -45,7 +45,9 @@ export interface SolidOptions {
 export function solidCounts(points: ProfilePoint[], params: ParamSet, o: SolidOptions = {}): number[] {
   const { width: w } = stitchParam(params, 'sc'), P: Profile = { points: points.map((p) => ({ ...p, r: p.r / GROWS, z: p.z / GROWS })) };
   const widest = (TAU * Math.max(...P.points.map((p) => p.r))) / w, repeat = widest >= 21 ? 6 : widest >= 13.5 ? 3 : widest >= 8 ? 2 : 1;
-  const ring = o.ring ?? (widest < 5.5 ? Math.max(4, Math.round(widest)) : RING);
+  const ring = o.ring ?? (widest < 5.5 ? Math.max(5, Math.round(widest)) : RING);
+  // a tail as thin as that stays as it began
+  if (widest < 5.5 && !o.end) return Array(Math.max(2, Math.round((P.points[P.points.length - 1].z - P.points[0].z) / stitchParam(params, 'sc').height))).fill(ring);
   const counts = revolve({ profile: P, params, repeat, startCount: ring, crispCorners: false, sectionComments: false, endMax: 6 }).rounds.map((r) => r.count);
   if (o.end) meet(counts, o.end);
   return counts;

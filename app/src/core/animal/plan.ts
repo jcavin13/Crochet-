@@ -57,6 +57,9 @@ function build(d: AnimalDesign, params: ParamSet, H: number): Built {
   return d.posture === 'fours' ? fours(d, L, m, H) : d.posture === 'arms' ? octopus(d, L, m, H) : d.posture === 'low' ? (d.species === 'turtle' ? turtle : whale)(d, L, m, H) : upright(d, L, m, H);
 }
 
+/** What the first sewing line means. */
+const held = (how: string, body: Placed) => `Hold the body ${how}, the start of the rounds at the back. Mark ${body.spot}, the middle of its front.`;
+
 /** The count of an open round of radius r (stuffed, mm), a multiple of six. */
 const countAt = (r: number, params: ParamSet) => Math.max(12, 6 * Math.round((2 * Math.PI * r) / GROWS / stitchParam(params, 'sc').width / 6));
 /** An egg that comes out `tall` mm high although its neck is cut off. */
@@ -73,14 +76,14 @@ function upright(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
     const def = m.def('Body', counts, 'main', { before: ['Body and head in one piece, from the seat up.', FIRM], notes: { [n + 1]: ['The head begins here.'], [counts.length - 2]: ['Stuff the neck and the head now, before the opening gets too small.'] }, after: [CLOSE] });
     body = m.site(m.make('Body', def), def, -1, Math.round(n * 0.45), { hi: n });
     head = { ...body, lo: n, hi: counts.length };
-    m.say(`hold Body: Rnd 1 at the bottom, ${at(body.spot, 'front')}.`);
+    m.say(`hold Body: Rnd 1 at the bottom, ${at(body.spot, 'front')}.`, held('standing on its first round', body));
     tall = m.height(def);
   } else {
     const hd = m.def('Head', headCounts, 'main', { before: ['The head, from the top down to the neck.', FIRM] }), bd = m.def('Body', bodyCounts, 'main', { before: ['The body, from the seat up to the neck.', `${FIRM} Pack the neck well, or the head will nod.`], wool: wool(d) });
     m.make('Head', hd); m.make('Body', bd);
     body = m.site('Body', bd, -1, Math.round(bodyCounts.length * 0.45));
     head = m.site('Head', hd, 1, Math.max(3, Math.round(headCounts.length * 0.55)), { down: true });
-    m.say(`hold Body: Rnd 1 at the bottom, ${at(body.spot, 'front')}.`);
+    m.say(`hold Body: Rnd 1 at the bottom, ${at(body.spot, 'front')}.`, held('standing on its first round', body));
     m.say(`sew Head to Body: edge to edge, ${at(head.spot, 'front')}.`, `Head: hold the two open edges together, the starts of the rounds at the back, and sew them stitch to stitch (${neck} stitches). Add stuffing to the neck before you close the last gap.`);
     tall = m.height(hd) + m.height(bd);
   }
@@ -101,7 +104,7 @@ function fours(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
   const cap = Math.round(headCounts.length * 0.42), hd = m.def('Head', headCounts, woolly ? (k) => (k < cap ? 'main' : 'dark') : 'main', { before: ['The head, from the top down to the neck.', FIRM], ...(woolly ? { wool: (k: number) => k % 2 === 1 && k < cap } : {}) });
   m.make('Body', bd); m.make('Head', hd);
   const body = m.site('Body', bd, -1, Math.round(n / 2)), head = m.site('Head', hd, 1, Math.max(3, Math.round(headCounts.length * 0.55)), { down: true });
-  m.say(`hold Body: Rnd 1 at the front, ${at(body.spot, 'top')}.`);
+  m.say(`hold Body: Rnd 1 at the front, ${at(body.spot, 'top')}.`, `Hold the body lying down, its first round to the front and the start of the rounds underneath. Mark ${body.spot}, the middle of its back.`);
   const on = m.share(body, 0.27), over = m.open('Head', hd, body, on, m.mid(body, on), { ways: ['up'], turn: at(head.spot, 'front') });
   explain(m, `Head: sew its open edge over Rnds ${over.from} to ${over.to} on top of the body, near its front end. Stuff the neck well before you close the last gap.`);
   const g: Stage = { d, L, m, H, hw, head, body };
@@ -130,7 +133,7 @@ function octopus(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
   const def = m.def('Body', counts, 'main', { before: ['Head and body, from the top down.', FIRM], notes: { [n - 2]: ['Fill it now, before the opening gets too small.'] }, after: [CLOSE] });
   m.make('Body', def);
   const body = m.site('Body', def, 1, Math.round(n * 0.55), { down: true }), g: Stage = { d, L, m, H, hw: w, head: body, body };
-  m.say(`hold Body: Rnd 1 at the top, ${at(body.spot, 'front')}.`);
+  m.say(`hold Body: Rnd 1 at the top, ${at(body.spot, 'front')}.`, held('with its first round on top', body));
   face(g);
   const r = (L.legW * H) / 2, arm = m.def('Arm', solidCounts([{ r: 0, z: 0 }, { r: 0.5 * r, z: 0.06 * L.legL * H }, { r: 0.72 * r, z: 0.4 * L.legL * H * p.legs }, { r, z: L.legL * H * p.legs }], P), 'main', { before: ['An arm, from its tip.', LIGHT] });
   const round = m.roundAt(body, 1.15 * m.radius(arm)), ring = body.def.rings[round - 1].count;
@@ -146,7 +149,7 @@ function lowBody(d: AnimalDesign, m: Maker, w: number, tall: number, low: number
   const counts = solidCounts(eggDown(w / 2, tall, 0, low), m.params), n = counts.length, def = m.def('Body', counts, (k) => (k < n * under ? top : 'light'), { before: ['The body, from the middle of the back down.', FIRM], notes: { [n - 2]: ['Fill it now, before the opening gets too small. Press the underside flat.'] }, after: [CLOSE] });
   m.make('Body', def);
   const body = m.site('Body', def, 1, Math.max(3, Math.round(n * 0.5)), { down: true });
-  m.say(`hold Body: Rnd 1 at the top, ${at(body.spot, 'front')}.`);
+  m.say(`hold Body: Rnd 1 at the top, ${at(body.spot, 'front')}.`, held('with its first round on top', body));
   return body;
 }
 

@@ -41,7 +41,8 @@ export function animalText(p: AnimalPlan): string {
   }
   lines.push('');
   for (const x of p.makes) lines.push(`make ${x.name}: ${x.def}.`);
-  lines.push('', '# Sewing up. The start of every round lies at the back, where the small step of the spiral does not show. Count the stitches of a round from there.');
+  lines.push('', `# Sewing up. The start of the rounds lies ${d.posture === 'fours' ? 'at the back of the head and underneath the body' : 'at the back'}, where the small step of the spiral does not show; the ${d.posture === 'fours' ? 'front of the head and the middle of the back lie' : 'front lies'} opposite.`,
+    '# In a spiral the start wanders to one side as you go up, by how much depends on your hand. So lay a thread up that middle line first, and set the parts from it by the rounds and the distances given here. The stitch numbers are for a spiral that wanders very little.');
   if (p.sewing.some((s) => s.text.startsWith('eye'))) lines.push(d.eyes === 'stitched'
     ? '# Embroidered eyes: right for a child under 3.'
     : '# Safety eyes are not for children under 3: they can come off and be swallowed. Embroider the eyes for them.');
