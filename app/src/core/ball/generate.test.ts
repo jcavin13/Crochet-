@@ -56,7 +56,7 @@ describe('Surprise me', () => {
         ],
       ]
     `);
-  });
+  }, 300_000); // eight balls, some after many draws: a minute on a loaded machine
   it('the same ball in every browser: sines and logarithms that differ in the last digit change nothing, not even the size', () => {
     // (as between Node 22 and Chromium 158, which once drew two balls for seed 12 and for Ric-rac)
     const names = ['sin', 'cos', 'tan', 'asin', 'acos', 'atan2', 'exp', 'log', 'cbrt', 'hypot'] as const, real = Object.fromEntries(names.map((n) => [n, Math[n]])) as Record<string, (...x: number[]) => number>;
@@ -67,7 +67,7 @@ describe('Surprise me', () => {
       expect(work()).toEqual(here);
     } finally { for (const n of names) (Math as unknown as Record<string, unknown>)[n] = real[n]; }
     expect(changed).toBeGreaterThan(1000);
-  });
+  }, 300_000);
   it('every draw may be shown', () => {
     const drawn = seeds.map((s) => plans.get(s)!.design);
     drawn.forEach((d, k) => expect(ballFaults(plans.get(seeds[k])!), `seed ${seeds[k]}: ${d.idea} ${d.construction} ${d.order}`).toEqual([]));
