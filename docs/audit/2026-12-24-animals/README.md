@@ -22,10 +22,10 @@ Scripts run from `app/` with `APP=$PWD npx tsx --tsconfig tsconfig.json ../docs/
 
 * **Nothing that existed changes.** 1345 texts keep their graph and their messages (`app/scripts/notation-identity.ts`); 145 patterns keep every number; six pages keep every pixel and word;
   243 presets match their frozen text. With the compiler from before, 0 of 23,080 texts with a new line in them compiled.
-* **Compiles.** 288 combinations of animal, size and yarn: no message, but for two that are refused on purpose (under 5 cm). 857 designs with one choice changed: none. 600 random mixtures with proportions
-  from 0.75 to 1.35: one (a back wing over a thick tail), and the pattern says so.
+* **Compiles.** 288 combinations of animal, size and yarn: no message, but for two that are refused on purpose (under 5 cm). 857 designs with one choice changed: none. 1000 random mixtures with proportions
+  from 0.75 to 1.35: one, a back wing over a thick tail, and the pattern says so.
 * **Size.** The head's top is within 4 % of the height asked in all 34 cases solved. No stitch of one piece lies inside another.
-* **Broken on purpose.** All 21 faults put into the code were noticed. Three were missed at first and got tests of their own (an edge that does not lie on its surface, a part that does not rest, a patch that sinks in).
+* **Broken on purpose.** All 22 faults put into the code were noticed. Three were missed at first and got tests of their own (an edge that does not lie on its surface, a part that does not rest, a patch that sinks in).
 * **Read as a crocheter** (bear, sheep, penguin): two faults no check had seen. The penguin's safety eyes go through the patches and the body, and the body was closed before the pattern came to them; the pattern now
   stops for them while the head is open, and a test looks for that in every animal. "11 stitches lie between the arms" counted one too many.
 

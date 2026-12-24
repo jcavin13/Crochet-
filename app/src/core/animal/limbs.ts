@@ -42,7 +42,7 @@ export function uprightLegs(g: Stage): number {
   const def = m.def(feet ? 'Foot' : 'Leg', solidCounts(feet ? limb(r * 1.15, r * 0.9, long, 0.4) : stand ? limb(r * 1.12, r, long, 0.2) : limb(r * 1.18, r, long, 0.28), m.params), feet ? 'accent' : pawed(g, 0.4), { before: [feet ? 'A foot, from the toes back.' : 'A leg, from the foot up.', feet ? LIGHT : stand ? FIRM : `${FIRM} Leave the last two rounds nearly empty.`] }), names = both(m, feet ? 'foot' : 'leg', def);
   const rr = m.radius(def), round = stand ? m.slope(body, -58) : level(m, body, def), deg = stand ? 90 : feet ? 30 : 40, ways: Ways = [stand ? 'down' : 'forwards'], [l, q] = m.pair(body, round, deg * RAD), over = m.open(names[0], def, body, round, l, { ways });
   const n = m.apart(body, round, deg * RAD, rr), where = `sew the open edges to Rnds ${over.from} to ${over.to} of the body, ${n} stitches apart at the front`;
-  explain(m, feet ? `Feet: ${where}, so that they lie on the table and point forwards.` : stand ? `Legs: ${where}, straight below the body. Check that the animal stands before you sew.` : `Legs: ${where}, so that they lie on the table and the animal sits.`);
+  explain(m, feet ? `Feet: ${where}, so that they lie on the table and point forwards.` : stand ? `Legs: ${where}, straight below the body. Pin them and try it first: two soft legs seldom hold up a big head, so it may need something to lean on.` : `Legs: ${where}, so that they lie on the table and the animal sits.`);
   m.open(names[1], def, body, round, q, { ways });
   return Math.min(0, m.extent(def, m.up(body, round), m.faces(body, round, rr), stand ? -90 : 0).low);
 }
