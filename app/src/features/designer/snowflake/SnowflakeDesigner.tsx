@@ -128,7 +128,7 @@ export default function SnowflakeDesigner({ state, setState: store, kindSwitch }
     drawing.current?.stop();
     setWanted(seed);
     drawing.current = runJob(pool, { kind: 'snowflake', seed, wish: constraints, paramsId: state.paramsId }, {
-      done: (s) => { drawing.current = null; setWanted(null); patch({ seed, spec: s }); },
+      done: (s) => { drawing.current = null; setWanted(null); setState({ ...state, seed, spec: s }, true); },
       error: (m) => {
         console.error('[snowflake] surprise failed', m);
         drawing.current = null; setWanted(null);

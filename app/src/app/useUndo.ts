@@ -16,15 +16,15 @@ export const stepOn = <S>(h: Steps<S>, now: S): { h: Steps<S>; to: S } | null =>
  * `set` in the place of `setState`; `quiet(a, b)` names changes that are not steps (a list that is opened).
  * Whatever else changes the state (another tab, a link) is simply the state from then on.
  */
-export function useUndo<S>(state: S, setState: (s: S) => void, quiet: (a: S, b: S) => boolean = () => false): { set: (next: S) => void; undo?: () => void; redo?: () => void } {
+export function useUndo<S>(state: S, setState: (s: S) => void, quiet: (a: S, b: S) => boolean = () => false): { /** `alone`: a step of its own however quickly it follows the last one ("Surprise me" pressed twice) */ set: (next: S, alone?: boolean) => void; undo?: () => void; redo?: () => void } {
   const [h, setH] = useState<Steps<S>>({ past: [], future: [] });
   const now = useRef(state), steps = useRef(h), at = useRef(-Infinity), keep = useRef({ setState, quiet });
   now.current = state; steps.current = h; keep.current = { setState, quiet };
   const go = useCallback((s: S, to: Steps<S>) => { steps.current = to; now.current = s; setH(to); keep.current.setState(s); }, []);
-  const set = useCallback((next: S) => {
+  const set = useCallback((next: S, alone?: boolean) => {
     const from = now.current;
     if (keep.current.quiet(from, next) || JSON.stringify(from) === JSON.stringify(next)) { now.current = next; keep.current.setState(next); return; }
-    const t = Date.now(), together = t - at.current < TOGETHER_MS; at.current = t;
+    const t = Date.now(), together = !alone && t - at.current < TOGETHER_MS; at.current = alone ? -Infinity : t;
     go(next, stepped(steps.current, from, together));
   }, [go]);
   const undo = useCallback(() => { const r = stepBack(steps.current, now.current); at.current = -Infinity; if (r) go(r.to, r.h); }, [go]);
