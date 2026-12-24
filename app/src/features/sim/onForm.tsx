@@ -77,7 +77,7 @@ export function FormCard({ report, graph, shown, onShown }: { report?: FormRepor
       {report && <p className="small" data-testid="sim-form-size"><strong>{formSize(report)}</strong> Estimated: how your thread stretches is not measured.</p>}
       {report && formNotes(report, graph).map((n) => <p key={n} className="small">{n}</p>)}
       <p className="small muted">
-        That is the size at which the stitches are stretched by about 2 % on average, with the last round on the form held at its foot. Whether the lace
+        That is the size at which the stitches are stretched by about 2 % on average{report?.parts.some((p) => p.named.kind === 'jar') ? '' : ', with the last round on the form held at its foot'}. Whether the lace
         keeps its shape without the form depends on the stiffener, which is not part of this.
       </p>
     </Card>

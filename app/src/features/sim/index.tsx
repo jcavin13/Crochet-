@@ -318,7 +318,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               <li>{mode === 'ball'
                 ? 'No gravity and no self-collision. The balloon only holds the stitches out: they slide over it freely, and neither starch nor the rubber giving way is part of it.'
                 : mode === 'form'
-                ? 'No gravity and no self-collision. The lace slides over its form freely, its last round there is held at the foot, and starch is not part of it. The edge past the foot is not held up by anything.'
+                ? 'No gravity and no self-collision. The lace slides over its form freely; only its last round there is held, at the foot, and on a jar not even that. Starch is not part of it. The edge past the foot is not held up by anything.'
                 : mode === 'stuffed'
                 ? 'No gravity and no self-collision. The filling pushes evenly, like air: it does not clump, and it cannot be packed tighter in one place.'
                 : 'No gravity, no stuffing, and no self-collision: strong ruffles may pass through themselves, and closed shapes relax like an empty bag.'}</li>
