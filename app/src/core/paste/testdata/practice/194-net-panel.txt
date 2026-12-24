@@ -1,0 +1,11 @@
+kind: scarves in rows
+---- pasted
+Net bag panel
+Ch 26
+Row 1: sc in 6th ch from hook, *ch 5, sk 3 ch, sc in next ch* across, turn
+Row 2: ch 5, sc in first ch-5 loop, *ch 5, sc in next loop* across, turn
+Rows 3-10: rep row 2
+---- means
+notation: 2
+Row 1: ch 26, sc in 6th ch from hook (skipped ch form a ch-5 sp), *ch 5, sk 3 ch, sc in next ch* x5.
+Rows 2-10: ch 5 (loop), sc in next ch-5 sp, *ch 5, sc in next ch-5 sp* x5.

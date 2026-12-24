@@ -35,12 +35,14 @@ function voice(r: Rnd): Voice {
 
 export interface Messed { text: string; terms: Terms }
 
-export function mess(strict: string, seed: number): Messed {
+/** bare: no counts at all, and plain lists said without a star: "sc 2, inc around" */
+export function mess(strict: string, seed: number, how: { bare?: boolean } = {}): Messed {
   const r = random(seed);
   const v = voice(r);
+  if (how.bare) v.count = 0;
   const { ast } = parse(strict);
   if (ast.project) throw new NoLooseWords('a project');
-  const m = new Messer(v, r, ast.rounds);
+  const m = new Messer(v, r, ast.rounds, how.bare);
   const lines: string[] = [];
   const title = ast.headers.find((h) => h.key === 'title')?.value.replace(/[:=]/g, ' ') ?? 'A pattern';
   lines.push(title);
@@ -60,7 +62,7 @@ class Messer {
   private inside = false;
   /** starting chains that mean the same all through the text may be told once */
   private steady = new Set<number>();
-  constructor(private v: Voice, private r: Rnd, private rounds: RoundAst[]) {
+  constructor(private v: Voice, private r: Rnd, private rounds: RoundAst[], private bare = false) {
     const seen = new Map<number, string>();
     const odd = new Set<number>();
     const look = (items: Item[]) => { for (const i of items) { if (i.kind === 'chain') { const s = JSON.stringify(i.countsAs ?? null); if (seen.has(i.n) && seen.get(i.n) !== s) odd.add(i.n); seen.set(i.n, s); } else if (i.kind === 'group' || i.kind === 'repeat') look(i.items); } };
@@ -331,11 +333,16 @@ class Messer {
   private repeat(body: string, n: number | undefined, inner: boolean, all: Item[], i: number): string {
     const { v } = this;
     const atEnd = all.slice(i + 1).every((x) => x.kind === 'join' || x.kind === 'fasten' || x.kind === 'turn');
+    // "sc 2, inc around"
+    if (this.bare && !inner && atEnd && i === all.findIndex((x) => x.kind !== 'chain') && !/[*([]|\bch\b|\bsk/.test(body) && /\b(?:inc|dec|invdec|tog)\b|\dtog\b/.test(body)) {
+      const e = v.around === 'to end' ? 'to end' : v.around;
+      return pick(this.r, `${body} ${e}`, `${body} ${e}`, `${body}, ${e}`, `${body}, rep ${e}`, `${body}, repeat`, `${body} around`);
+    }
     if (inner || /\*/.test(body)) {
       if (n === undefined) return `(${body}) around`;
       return pick(this.r, `[${body}] ${n} times`, `(${body}) ${n} times`, `(${body}) x${n}`);
     }
-    if (n === undefined || (atEnd && this.r() < 0.35 && n > 1)) return pick(this.r, `*${body}; repeat from * ${v.around}`, `*${body}* ${v.around === 'to end' ? 'to end' : 'around'}`, `*${body}, rep from * ${v.around}`);
+    if (n === undefined || (atEnd && this.r() < 0.35 && n > 1 && !(this.bare && / ring\b/.test(body)))) return pick(this.r, `*${body}; repeat from * ${v.around}`, `*${body}* ${v.around === 'to end' ? 'to end' : 'around'}`, `*${body}, rep from * ${v.around}`);
     switch (v.rep) {
       case 0: case 1: return `*${body}* ${n} times`;
       case 2: return `*${body}; rep from * ${n - 1} more time${n === 2 ? '' : 's'}`;

@@ -1,0 +1,31 @@
+kind: amigurumi
+---- pasted
+Penguin body
+worked in a spiral, don't join
+
+1) 6 sc in magic circle
+2) inc in every st
+3) (sc, inc) all round
+4) sc in 2, inc in next, all round
+5) sc in 3, inc in next, all round
+6 - 12) sc in every st
+13) sc in 3, dec, all round
+14) sc in every st
+15) sc in 2, dec, all round
+stuff it
+16) sc, dec, all round
+17) dec all round
+cut a tail and close the hole
+---- means
+notation: 2
+Rnd 1: mr, 6 sc in ring. (6)
+Rnd 2: 2 sc in each st around. (12)
+Rnd 3: *sc, inc* x6. (18)
+Rnd 4: *2 sc, inc* x6. (24)
+Rnd 5: *3 sc, inc* x6. (30)
+Rnds 6-12: sc in each st around. (30)
+Rnd 13: *3 sc, dec* x6. (24)
+Rnd 14: sc in each st around. (24)
+Rnd 15: *2 sc, dec* x6. (18)
+Rnd 16: *sc, dec* x6. (12)
+Rnd 17: dec x6. (6)

@@ -1,0 +1,20 @@
+kind: UK terms
+---- pasted
+Easter egg cosy (UK)
+Rnd 1: 6dc into adjustable ring =6
+Rnd 2: 2dc into each st =12
+Rnd 3: *1dc, 2dc into next st* to end =18
+Rnd 4: *2dc, 2dc into next st* to end =24
+Rnds 5-9: 1dc into each st =24
+Rnd 10: *2dc, dc2tog* to end =18
+Rnd 11: 1dc into each st, ss, fasten off =18
+---- means
+notation: 2
+terms: UK
+Rnd 1: mr, 6 dc in ring. (6)
+Rnd 2: 2 dc in each st around. (12)
+Rnd 3: *dc in next st, 2 dc in next st* x6. (18)
+Rnd 4: *dc in next 2 sts, 2 dc in next st* x6. (24)
+Rnds 5-9: dc in each st around. (24)
+Rnd 10: *dc in next 2 sts, dc2tog* x6. (18)
+Rnd 11: dc in each st around, join. (18) Fasten off.

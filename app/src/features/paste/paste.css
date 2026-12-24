@@ -15,6 +15,13 @@
 /* the bar: how much was read, and the way on */
 .pa-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s-2) var(--s-4); padding: var(--s-3) var(--s-4); margin-bottom: var(--s-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-1); }
 .pa-bar.is-done { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+/* how far the numbers of the pattern confirm the reading */
+.pa-check { display: flex; gap: var(--s-2); align-items: flex-start; margin: 0 0 var(--s-4); padding: 0 var(--s-4); font-size: var(--text-sm); line-height: 1.5; color: var(--ink-2); max-width: 82ch; }
+.pa-check svg { flex: none; margin-top: 2px; color: var(--ink-3); }
+.pa-check strong { color: var(--ink); font-weight: 650; }
+.pa-check.is-all svg { color: var(--ok); }
+.pa-check.is-none { max-width: none; padding: var(--s-3) var(--s-4); border-radius: var(--radius-lg); background: var(--warning-soft); color: var(--ink); }
+.pa-check.is-none svg { color: var(--warning); }
 .pa-bar__what { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
 .pa-bar__what strong { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 600; margin-right: var(--s-1); }
 .pa-bar__do { display: flex; gap: var(--s-2); align-items: center; }
@@ -34,6 +41,7 @@
 .pa-terms { margin-bottom: var(--s-2); }
 .pa-settled { margin: 0; padding-left: 1.1em; display: grid; gap: var(--s-2); }
 .pa-settled strong { font-weight: 600; }
+.pa-side__title--next { margin-top: var(--s-4); }
 .pa-own { margin: 0; padding: 0 var(--s-2); }
 
 /* one question at a time */
@@ -69,7 +77,9 @@
 .pa-mark__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pa-is p { margin: 0; }
 .pa-is__round strong { font-weight: 700; margin-right: 2px; }
-.pa-count { display: inline-block; margin-left: var(--s-2); padding: 1px 8px; border-radius: 99px; background: var(--bg-sunk); color: var(--ink-2); font-size: var(--text-xs); font-weight: 650; white-space: nowrap; }
+.pa-count { display: inline-flex; align-items: center; gap: 4px; vertical-align: baseline; margin-left: var(--s-2); padding: 1px 8px; border-radius: 99px; border: 1px dashed var(--border-strong, var(--border)); color: var(--ink-2); font-size: var(--text-xs); font-weight: 650; white-space: nowrap; }
+.pa-count.is-same { border: 1px solid transparent; background: var(--ok-soft); color: var(--ink); }
+.pa-count.is-same svg { color: var(--ok); }
 .pa-is__part, .pa-is__title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-lg); line-height: 1.25; }
 .pa-is__make, .pa-is__note, .pa-is__none, .pa-more { color: var(--ink-3); }
 .pa-is__note { font-style: italic; }

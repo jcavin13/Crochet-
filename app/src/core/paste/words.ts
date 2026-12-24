@@ -319,6 +319,8 @@ export function join(toks: Tok[]): Tok[] {
     }
     out.push(t[i]);
   }
+  // "double every st", "double every 2nd st": an increase, not a stitch
+  for (let i = 0; i < out.length - 1; i++) if (out[i].k !== 'p' && /^(?:double|doubling)$/i.test(out[i].raw) && isW(out[i + 1], 'each') && (!out[i + 2] || isW(out[i + 2], 'st', 'one', 'other') || out[i + 2].k === 'ord' || out[i + 2].k === 'p')) out[i] = { ...out[i], k: 'inc', v: 'inc' };
   t = old(out);
   // "5 stitches of double crochet"
   t = t.filter((x, i) => !(isW(x, 'st') && t[i - 1]?.k === 'num' && isW(t[i + 1], 'of') && t[i + 2]?.k === 'stitch') && !(isW(x, 'of') && isW(t[i - 1], 'st') && t[i - 2]?.k === 'num' && t[i + 1]?.k === 'stitch'));

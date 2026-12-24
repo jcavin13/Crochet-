@@ -3,7 +3,7 @@ right  02-ami-ball                    8/8 rounds, 0 questions
 right  03-granny-first                2/2 rounds, 0 questions
 right  04-scarf-easy                  3/3 rounds, 0 questions
 right  05-uk-flower                   2/2 rounds, 0 questions
-right  06-doily-mesh                  2/2 rounds, 1 question
+right  06-doily-mesh                  2/2 rounds, 0 questions
 right  07-coaster-hdc-spiral          5/5 rounds, 0 questions
 right  08-coaster-words               4/4 rounds, 0 questions
 right  09-coaster-more-times          5/5 rounds, 0 questions
@@ -12,10 +12,10 @@ right  100-cowl-rounds                6/6 rounds, 0 questions
 right  101-doily-pine-start           5/5 rounds, 0 questions
 right  102-key-cozy                   5/5 rounds, 0 questions
 right  103-spiral-dc-inc              4/4 rounds, 1 question
-right  104-cactus-pot                 11/11 rounds, 0 questions
+right  104-cactus-pot                 12/12 rounds, 0 questions
 right  105-shell-dishcloth            2/2 rounds, 0 questions
 right  106-cloud-cushion              10/10 rounds, 0 questions
-right  107-mitten-body                5/5 rounds, 0 questions
+right  107-mitten-body                6/6 rounds, 0 questions
 right  108-uk-square-tr               3/3 rounds, 1 question
 right  109-mushroom                   12/12 rounds, 0 questions
 right  11-granny-noch1                2/2 rounds, 0 questions
@@ -71,12 +71,44 @@ right  167-hat-ear-flap-simple        6/6 rounds, 0 questions
 right  169-coaster-hidden-counts      6/6 rounds, 0 questions
 right  17-ami-even                    9/9 rounds, 0 questions
 right  170-baby-bib                   4/4 rounds, 1 question
-right  171-snowflake-tiny             3/3 rounds, 1 question
+right  171-snowflake-tiny             3/3 rounds, 0 questions
 right  174-pot-scrubber-dense         6/6 rounds, 0 questions
 right  175-lego-brick-words           3/3 rounds, 0 questions
+right  176-penguin-body               11/11 rounds, 0 questions
+right  177-quick-cowl-uk              3/3 rounds, 1 question
+right  178-scrubby-notes              4/4 rounds, 1 question
+right  179-wrist-warmers              3/3 rounds, 0 questions
 right  18-ami-colour-change           8/8 rounds, 0 questions
+right  180-granny-in-prose            3/3 rounds, 3 questions
+right  181-newborn-hat-dc             6/6 rounds, 0 questions
+right  182-star-coaster-points        3/3 rounds, 0 questions
+right  183-phone-sock                 3/3 rounds, 0 questions
+right  184-neck-scarf-uk              3/3 rounds, 0 questions
+right  185-mushroom                   12/12 rounds, 0 questions
+right  186-ripple-no-counts           3/3 rounds, 0 questions
+right  187-donut                      8/8 rounds, 0 questions
+right  188-openwork-runner            3/3 rounds, 0 questions
+right  189-egg-cosy-uk                7/7 rounds, 0 questions
 right  19-scarf-dc                    3/3 rounds, 0 questions
+right  190-picot-strip                2/2 rounds, 0 questions
+right  191-square-base-hdc            3/3 rounds, 0 questions
+right  192-forget-me-not              2/2 rounds, 1 question
+right  193-table-of-rounds            8/8 rounds, 0 questions
+right  194-net-panel                  3/3 rounds, 1 question
+right  195-acorn-prose                11/11 rounds, 0 questions
+right  196-bunny-tail                 6/6 rounds, 0 questions
+right  197-dish-mat-alternate         5/5 rounds, 0 questions
+right  198-headband-moss-uk           3/3 rounds, 0 questions
+right  199-cactus                     11/11 rounds, 0 questions
 right  20-scarf-vstitch               3/3 rounds, 0 questions
+right  200-tiny-heart-star            2/2 rounds, 0 questions
+right  201-kids-mitten                6/6 rounds, 0 questions
+right  202-corner-square-dc           4/4 rounds, 0 questions
+right  203-bookworm                   1/1 rounds, 1 question
+right  204-pin-cushion-blo            8/8 rounds, 0 questions
+right  205-lace-edging-rows           4/4 rounds, 0 questions
+right  206-cone-hat-elf               8/8 rounds, 0 questions
+right  207-triangle-increase-one-side 5/5 rounds, 2 questions
 right  21-dishcloth-moss              3/3 rounds, 0 questions
 right  22-blanket-rows-rep-block      6/6 rounds, 1 question
 right  23-hat-messy                   7/7 rounds, 0 questions
@@ -132,7 +164,7 @@ right  72-rib-cuff                    3/3 rounds, 0 questions
 right  73-star-flower                 2/2 rounds, 0 questions
 said   74-lace-strip                  3/3 rounds, 2 questions
 right  75-doily-uk-old                4/4 rounds, 0 questions
-right  76-square-3sc-corners          3/3 rounds, 0 questions
+right  76-square-3sc-corners          3/3 rounds, 1 question
 right  77-cat-ears-flat               6/6 rounds, 0 questions
 right  78-bobble-cloth                3/3 rounds, 0 questions
 right  79-ami-dec-every               8/8 rounds, 0 questions
@@ -140,10 +172,10 @@ right  80-mesh-bag                    6/6 rounds, 0 questions
 right  81-baby-square-fpdc            1/3 rounds, 0 questions
 right  82-wave-colours                4/4 rounds, 0 questions
 right  83-bell-shell-edging           2/2 rounds, 0 questions
-right  84-snow-star                   3/3 rounds, 2 questions
+right  84-snow-star                   3/3 rounds, 1 question
 right  85-oval-bath-toy               4/4 rounds, 0 questions
 right  86-numbered-prose              3/3 rounds, 0 questions
-right  87-pumpkin                     10/10 rounds, 0 questions
+right  87-pumpkin                     11/11 rounds, 0 questions
 right  88-facecloth-uk                4/4 rounds, 0 questions
 right  89-sunburst-3colour            3/3 rounds, 0 questions
 right  90-bookmark-rows               5/5 rounds, 0 questions
@@ -156,4 +188,5 @@ said   96-snake                       0/2 rounds, 0 questions (nothing compiles)
 right  97-lace-edge-uk                3/3 rounds, 0 questions
 right  98-round-rug                   4/4 rounds, 0 questions
 right  99-star-stitchless             4/4 rounds, 0 questions
-{"right":152,"said":3,"asked":3} rounds read 714/720
+those without a number to check against: {"right":42,"said":3,"asked":3}
+{"right":184,"said":3,"asked":3} rounds read 881/887

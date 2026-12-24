@@ -1,0 +1,12 @@
+kind: baskets
+---- pasted
+Square base
+(ch 2 never counts as a stitch)
+Rnd 1 - Ch 2, 12 hdc in MR, sl st to first hdc (12)
+Rnd 2 - Ch 2, 3 hdc in same st as join, hdc in next 2 sts, *3 hdc in next st, hdc in next 2 sts; repeat from * 2 more times, sl st to join (20)
+Rnd 3 - Ch 2, hdc in same st, *3 hdc in next st (corner), hdc in next 4 sts; repeat from * 2 more times, 3 hdc in next st, hdc in next 3 sts, sl st to join (28)
+---- means
+notation: 2
+Rnd 1: mr, ch 2 (does not count as st), 12 hdc in ring, join. (12)
+Rnd 2: ch 2 (does not count as st), 3 hdc in same st, hdc in next 2 sts, *3 hdc in next st, hdc in next 2 sts* x3, join. (20)
+Rnd 3: ch 2 (does not count as st), hdc in same st, *3 hdc in next st, hdc in next 4 sts* x3, 3 hdc in next st, hdc in next 3 sts, join. (28)
