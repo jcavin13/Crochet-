@@ -9,6 +9,7 @@ import { compilePattern } from '../notation';
 import { cleanText } from './clean';
 import { colourAt } from './colours';
 import { unusedNumbers, unusedStitch } from './audit';
+import { flow, inRing } from './flow';
 import { takeSize } from './sizes';
 import { agrees, madeIn, parseCount, takeCount, thingsMissing, uneven, writeCount, type Count } from './count';
 import { type Facts, gatherFacts, named, unalias } from './facts';
@@ -267,19 +268,21 @@ class Reader {
   private free(b: Extract<Block, { t: 'free' }>, works: Work[], add: (w: Work) => void, notes: { text: string; line: number; more?: number[] }[], sofar: Work[], lastNo: () => number, /** numbered rounds follow */ ahead = false): void {
     const t = join(b.toks);
     const numbered = sofar.filter((w) => w.kind !== 'start');
-    const rounds = numbered.length ? undefined : this.roundsIn(b);
-    if (rounds) {
+    const list = this.roundsIn(b, this.countAfter(sofar));
+    if (list) {
       let no = lastNo();
-      for (const r of rounds) {
+      for (const r of list.rounds) {
         const w = this.work(r.toks, undefined, r.lines), even = this.evenRounds(join(r.toks));
         const before = works[works.length - 1];
         if (even && before) {
           const st = this.mainOf(before.items), join0 = before.items.find((x) => x.i === 'join');
-          w.items = [{ i: 'st', st, where: { p: 'each', unit: { u: 'st' }, ext: {} }, at: w.at }, ...(join0 ? [join0] : []), ...w.items.filter((x) => x.i === 'fo')]; delete w.unused; delete w.other;
+          w.items = [...w.items.filter((x) => x.i === 'color'), { i: 'st', st, where: { p: 'each', unit: { u: 'st' }, ext: {} }, at: w.at }, ...(join0 ? [join0] : []), ...w.items.filter((x) => x.i === 'fo')]; delete w.unused; delete w.other;
         }
         const n = r.times ?? even ?? 1;
-        add({ ...w, kind: 'round', from: no + 1, to: no + n }); no += n;
+        add({ ...w, kind: list.rows ? 'row' : 'round', from: no + 1, to: no + n }); no += n;
+        if (r.after) this.free({ t: 'free', toks: r.after, lines: [...new Set(r.after.map((x) => x.line))] }, works, add, notes, [...sofar, ...works.filter((x) => !sofar.includes(x))], lastNo);
       }
+      if (list.rest) this.free({ t: 'free', toks: list.rest, lines: [...new Set(list.rest.map((x) => x.line))] }, works, add, notes, [...sofar, ...works.filter((w) => !sofar.includes(w))], lastNo);
       return;
     }
     // "Repeat Rows 2 and 3 until …", "Rep Row 2 48 more times", "Repeat rows 3-4 six more times. (16 rows)"
@@ -322,6 +325,14 @@ class Reader {
     }
     // "Work even for 5 rounds"
     const even = this.evenRounds(t);
+    // (behind rounds that have no number either: they are in the order of the text)
+    const loose = !numbered.length ? sofar.filter((w) => w.items.some((x) => ['st', 'inc', 'tog', 'rep'].includes(x.i))).at(-1) : undefined;
+    if (even && loose) {
+      const w = this.work(b.toks, undefined, b.lines), join0 = loose.items.find((x) => x.i === 'join');
+      const items: Item[] = [{ i: 'st', st: this.mainOf(loose.items), where: { p: 'each', unit: { u: 'st' }, ext: {} }, at: w.at }, ...(join0 ? [join0] : [])];
+      for (let k = 0; k < even; k++) add({ ...w, id: this.ids++, kind: 'start', items, lines: [...b.lines] });
+      return;
+    }
     if (even && numbered.length) {
       const n = lastNo();
       const last = numbered[numbered.length - 1];
@@ -336,7 +347,9 @@ class Reader {
     }
     // "Sc around for 2 rounds", "sc in each st for the next 4 rows": as many of them
     let times = 1;
-    const f = t.findIndex((x, k) => isW(x, 'for') && t.slice(k + 1, k + 5).some((y, q, a) => y.k === 'num' && (isW(a[q + 1], 'rnd', 'row') || (isW(a[q + 1], 'more') && isW(t[k + 1 + q + 2], 'rnd', 'row')))));
+    const some = this.roundsOf(t);
+    if (some && some.n >= 1 && some.n <= 400) { b = { ...b, toks: some.toks }; times = some.n; }
+    const f = some ? -1 : t.findIndex((x, k) => isW(x, 'for') && t.slice(k + 1, k + 5).some((y, q, a) => y.k === 'num' && (isW(a[q + 1], 'rnd', 'row') || (isW(a[q + 1], 'more') && isW(t[k + 1 + q + 2], 'rnd', 'row')))));
     if (f > 0 && t.slice(0, f).some((x) => x.k === 'stitch' || x.k === 'inc' || x.k === 'tog')) {
       const e = t.findIndex((x, k) => k > f && isW(x, 'rnd', 'row'));
       const n = t.slice(f, e).find((x) => x.k === 'num')!.n!;
@@ -363,7 +376,7 @@ class Reader {
         const c = real.find((x) => x.i === 'color');
         if (c && real.length === 1) { this.nextColour = { key: (c as Extract<Item, { i: 'color' }>).key, line: b.lines[0] }; prev.lines.push(...b.lines); return; }
         // "Rnds 2-10: … / Sl st in next st and fasten off.": that is done once, at the end of the last one
-        if (prev.to > prev.from && real.some((x) => x.i !== 'fo' && x.i !== 'color')) {
+        if (prev.to > prev.from && (real.some((x) => x.i !== 'fo' && x.i !== 'color') || w.items.some((x) => x.i === 'note'))) {
           const last: Work = { ...prev, id: this.ids++, from: prev.to, items: [...prev.items, ...w.items], lines: [...b.lines], before: [] };
           prev.to--; delete prev.other; works.push(last); return;
         }
@@ -457,9 +470,11 @@ class Reader {
 
   /**
    * Rounds told one after the other without a number: "Magic ring of 6 sc. Increase in every stitch. *1 sc, 1 inc* to
-   * the end." or a line for each of them. Only when every sentence is a whole round or belongs to the one before it.
+   * the end." or a line for each of them. A line, or a sentence, is a round when it uses up exactly the round below
+   * (`below` stitches, as far as that is known), or says "around"; two that only do so together are one broken line.
+   * `rest`: from "repeat row 2 until …" on. Undefined when that cannot be told of every line.
    */
-  private roundsIn(b: Extract<Block, { t: 'free' }>): { toks: Tok[]; lines: number[]; times?: number }[] | undefined {
+  private roundsIn(b: Extract<Block, { t: 'free' }>, known: number | undefined): { rounds: { toks: Tok[]; lines: number[]; times?: number; after?: Tok[] }[]; rows: boolean; rest?: Tok[] } | undefined {
     const segs: Tok[][] = [[]];
     let deep = 0;
     b.toks.forEach((x, k) => {
@@ -470,37 +485,92 @@ class Reader {
       if (x.v === '(' || x.v === '[') deep++; else if (x.v === ')' || x.v === ']') deep = Math.max(0, deep - 1);
       else if (x.v === '.' && deep === 0) segs.push([]);
     });
-    if (segs.length < 3) return undefined;
+    if (segs.filter((s) => s.some((x) => x.k !== 'p')).length < 2) return undefined;
     const whole = (its: Item[]): boolean => {
       const first = its.findIndex((x) => x.i === 'mr' || x.i === 'close');
       if (first >= 0) return its.slice(first + 1).some((x) => x.i === 'st' || x.i === 'rep' || x.i === 'group') || its.some((x) => 'where' in x && x.where?.p === 'ring');
       return its.some((x) => ('where' in x && !!x.where && ((x.where.p === 'each' && !x.where.ext.last) || (x.where.p === 'ring' && !!x.where.make))) || (x.i === 'rep' && (!!x.times.ext || !!x.times.open || (x.times.n ?? 0) >= 3)));
     };
-    const out: { toks: Tok[]; items: Item[]; times?: number }[] = [];
-    let ahead: Tok[] = [];
-    for (const s of segs) {
+    const idle = (its: Item[]) => its.every((x) => ['join', 'turn', 'fo', 'stay', 'note'].includes(x.i) || (x.i === 'st' && x.st === 'slst') || (x.i === 'ch' && its.some((y) => y.i === 'turn')));
+    /** the words of one of them, without "Next round:" */
+    const bare = (s: Tok[]) => {
       const j = join(s);
-      // "One round sc in the back loops only", "2 rounds of sc"
-      const of = j[0]?.k === 'num' && isW(j[1], 'rnd') ? (isW(j[2], 'of') ? 3 : 2) : 0;
-      if (of && j[of]?.k === 'stitch' && !this.evenRounds(j)) {
-        const z = j[j.length - 1], stop = z.k === 'p' ? j.slice(0, -1) : j;
-        const toks = [...stop.slice(of), ...(stop.some((x) => isW(x, 'around', 'each')) ? [] : [{ ...stop[stop.length - 1], k: 'word' as const, v: 'around', raw: 'around', tight: false }])];
-        out.push({ toks: [...ahead, ...toks], items: this.items(toks), times: j[0].n! }); ahead = []; continue;
-      }
-      // "Next round:" says nothing more
       while (j.length && (isW(j[0], 'next', 'then', 'now', 'rnd', 'round', 'one', 'work') || isP(j[0], ':') || isP(j[0], ','))) { if (this.evenRounds(j) || j[0].k === 'num') break; j.shift(); }
-      const toks = s.filter((x) => !j.length || (x.line - 1) * 1e5 + x.start >= (j[0].line - 1) * 1e5 + j[0].start);
+      return j;
+    };
+    const out: { toks: Tok[]; items: Item[]; times?: number; /** done once, when the last of them is worked */ after?: Tok[]; many?: boolean }[] = [];
+    let ahead: Tok[] = [], below = known, rest: Tok[] | undefined, unclear: { s: Tok[]; first: Tok[] } | undefined;
+    for (let q = 0; q < segs.length; q++) {
+      const s = segs[q], j0 = join(s);
+      // "One round sc in the back loops only", "2 rounds of sc"
+      const some = this.roundsOf(j0);
+      if (some) { out.push({ toks: [...ahead, ...some.toks], items: this.items(some.toks), times: some.n, many: true }); ahead = []; continue; }
+      const j = bare(s);
       if (!j.length) continue;
-      const items = this.items(j).filter((x) => x.i !== 'told');
+      if (out.length && this.repeatOf(j, 999)) { rest = segs.slice(q).flat(); break; }
+      const toks = s.filter((x) => (x.line - 1) * 1e5 + x.start >= (j[0].line - 1) * 1e5 + j[0].start);
+      const items = this.work(toks, undefined, []).items.filter((x) => x.i !== 'told');
       const real = items.filter((x) => x.i !== 'note');
-      if (this.evenRounds(j) || whole(items)) { out.push({ toks: [...ahead, ...toks], items }); ahead = []; continue; }
+      if (this.evenRounds(j)) { out.push({ toks: [...ahead, ...toks], items, many: true }); ahead = []; continue; }
       const p = out[out.length - 1];
-      if (real.every((x) => ['join', 'turn', 'fo', 'stay'].includes(x.i) || (x.i === 'st' && x.st === 'slst'))) { if (p) p.toks.push(...toks); else ahead.push(...toks); continue; }
+      if (idle(real)) { if (p?.many) (p.after ??= []).push(...toks); else if (p) p.toks.push(...toks); else ahead.push(...toks); continue; }
       if (real.every((x) => ['ch', 'mr', 'color', 'close', 'join'].includes(x.i))) { ahead.push(...toks); continue; }
-      return undefined;
+      const ring = real.some((x) => x.i === 'mr' || x.i === 'close' || ('where' in x && x.where?.p === 'ring')) || (!p && join(ahead).some((x) => isW(x, 'mr')));
+      const f = !ring && below !== undefined ? flow(real, below) : undefined;
+      // (a chain of two or more at the start may be the first stitch)
+      const up = real[0].i === 'ch' && real[0].n > 1 ? 1 : 0;
+      const full = f && (f.all || f.uses === below || (up > 0 && f.uses === below! - 1));
+      if (f && !full && f.uses < below!) {
+        // a round over two lines: only together do they come round
+        let sum = f.uses, made = f.makes, e = q;
+        while (sum < below! && e + 1 < segs.length) {
+          const g = flow(this.work(segs[e + 1], undefined, []).items, below! - sum);
+          if (!g || (g.uses === 0 && g.makes === 0)) break;
+          e++; sum += g.uses; made += g.makes;
+        }
+        if (sum === below) { const all = segs.slice(q, e + 1).flat(); out.push({ toks: [...ahead, ...all], items: this.work(all, undefined, []).items }); ahead = []; below = made; q = e; continue; }
+      }
+      if (!f && !whole(real) && !(ring && real.some((x) => x.i === 'st'))) return undefined;
+      // into a ring go as many as one likes: "MR, 6 sc" and "6 sc" could be twelve in the ring
+      if (f && full && f.plain && !f.all && out.length === 1 && !unclear && inRing(out[0].items) !== undefined) unclear = { s: toks, first: out[0].toks };
+      out.push({ toks: [...ahead, ...toks], items }); ahead = [];
+      below = ring ? inRing([{ i: 'mr', at: items[0].at }, ...real.filter((x) => x.i !== 'mr' && x.i !== 'close' && !(x.i === 'ch' && real.some((y) => y.i === 'close')))]) : f ? f.makes + (up && f.uses === below! - 1 ? 1 : 0) : undefined;
     }
-    if (out.length < 2 || ahead.length || !has(out[0].items, (x) => x.i === 'mr' || x.i === 'close' || ('where' in x && x.where?.p === 'ring'))) return undefined;
-    return out.map((x) => ({ toks: x.toks, lines: [...new Set(x.toks.map((y) => y.line))], ...(x.times ? { times: x.times } : {}) }));
+    const rows = has(out[0]?.items ?? [], (x) => 'where' in x && x.where?.p === 'hook');
+    const starts = rows || known !== undefined || has(out[0]?.items ?? [], (x) => x.i === 'mr' || x.i === 'close' || ('where' in x && x.where?.p === 'ring')) || (out[0]?.toks.some((x) => /^(?:mr|magic|circle|ring)$/i.test(x.raw)) ?? false);
+    if ((out.length < 2 && !(rest && out.length)) || ahead.length || !starts) return undefined;
+    if (unclear) {
+      const at = { line: unclear.s[0].line, start: unclear.s[0].start, end: unclear.s[unclear.s.length - 1].line === unclear.s[0].line ? unclear.s[unclear.s.length - 1].end : unclear.s[0].end };
+      const id = `lines:${at.line}`, given = this.answers[id];
+      this.questions.set(id, {
+        id, kind: 'start', at, quote: this.said(unclear.s), ask: 'Is each of these lines a round of its own?',
+        options: [{ id: 'each', label: 'Yes, every line is a round' }, { id: 'one', label: `No, “${this.said(unclear.first)}” and “${this.said(unclear.s)}” are one round` }],
+        taken: given === 'one' ? 'one' : 'each', why: given ? 'your answer' : 'every line uses up exactly the round before it', answered: given !== undefined,
+      });
+      if (given === 'one') { out[0].toks.push(...out[1].toks); out.splice(1, 1); }
+    }
+    return { rounds: out.map((x) => ({ toks: x.toks, lines: [...new Set(x.toks.map((y) => y.line))], ...(x.times ? { times: x.times } : {}), ...(x.after ? { after: x.after } : {}) })), rows, ...(rest ? { rest } : {}) };
+  }
+
+  /** The stitches of the last round written so far, when plain arithmetic can tell. */
+  private countAfter(works: Work[]): number | undefined {
+    let n: number | undefined;
+    for (const w of works) {
+      const said = w.count?.parts.length === 1 && w.count.parts[0].unit === 'st' ? w.count.parts[0].n : undefined;
+      if (said !== undefined) { n = said; continue; }
+      if (w.items.some((x) => x.i === 'mr' || x.i === 'close' || ('where' in x && x.where?.p === 'ring'))) { n = inRing(w.items.some((x) => x.i === 'mr' || x.i === 'close') ? w.items : [{ i: 'mr', at: w.at }, ...w.items]); continue; }
+      if (!w.items.some((x) => ['st', 'inc', 'tog', 'rep', 'group', 'special'].includes(x.i))) continue;
+      for (let k = w.from; k <= Math.max(w.from, w.to) && n !== undefined; k++) { const f = flow(w.items, n); n = f && (f.all || f.uses === n) ? f.makes : undefined; if (f?.plain) break; }
+    }
+    return n;
+  }
+
+  /** "2 rounds of sc", "One round sc in the back loops only": the words for one of them, and how many */
+  private roundsOf(j: Tok[]): { toks: Tok[]; n: number } | undefined {
+    const of = j[0]?.k === 'num' && isW(j[1], 'rnd', 'row') ? (isW(j[2], 'of') ? 3 : 2) : 0;
+    if (!of || j[of]?.k !== 'stitch' || this.evenRounds(j)) return undefined;
+    const z = j[j.length - 1], stop = z.k === 'p' ? j.slice(0, -1) : j;
+    return { n: j[0].n!, toks: [...stop.slice(of), ...(stop.some((x) => isW(x, 'around', 'each')) ? [] : [{ ...stop[stop.length - 1], k: 'word' as const, v: 'around', raw: 'around', tight: false }])] };
   }
 
   private evenRounds(t: Tok[]): number | undefined {

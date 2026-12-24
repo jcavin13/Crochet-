@@ -312,7 +312,9 @@ export function findTerms(lines: CleanLine[], s: Sorted): TermsFinding {
     if (x.k === 'ord' && isW(w[i + 1], 'ch') && w.slice(i + 1, i + 4).some((y) => isW(y, 'hook'))) {
       const st = [...w.slice(Math.max(0, i - 5), i)].reverse().find((y) => y.k === 'stitch' && y.v !== 'slst');
       if (st?.v === 'dc' && x.n! >= 4) once('dc4', () => vote('US', 4, `dc in ${x.raw} ch from hook`));
-      if (st?.v === 'dc' && x.n === 2) once('dc2', () => vote('UK', 4, `dc in ${x.raw} ch from hook`));
+      // ("ch 2, 11 dc in 2nd ch from hook" is a ring, in either language)
+      const many = w.slice(Math.max(0, i - 5), i).some((y) => y.k === 'num' && y.n! >= 5);
+      if (st?.v === 'dc' && x.n === 2 && !many) once('dc2', () => vote('UK', 4, `dc in ${x.raw} ch from hook`));
       if (st?.v === 'tr' && x.n === 4) once('tr4', () => vote('UK', 4, `tr in ${x.raw} ch from hook`));
       if (st?.v === 'tr' && x.n! >= 5) once('tr5', () => vote('US', 3, `tr in ${x.raw} ch from hook`));
     }

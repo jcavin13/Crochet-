@@ -194,6 +194,42 @@ export class Phrases {
 
   // --- one instruction -----------------------------------------------------------------------
 
+  /**
+   * "double every 2nd st", "inc in every 3rd stitch", "2 sc in every 4th st", "decrease every 4th and 5th st": plain
+   * stitches up to that one. "Decrease every 4th st" says one stitch of the two and is left alone.
+   */
+  private everyNth(): Item[] | undefined {
+    const from = this.i, t = this.t;
+    let j = from;
+    const a = t[j], main = this.ctx.main ?? 'sc';
+    let turn: Item | undefined, less = false, joined = false;
+    if (a.k === 'num' && a.n === 1 && t[j + 1]?.k === 'inc') j++;
+    if (t[j].k === 'inc') { less = t[j].v === 'dec'; turn = { i: 'inc', dir: t[j].v as 'inc' | 'dec', ...(t[j].base ? { base: t[j].base } : {}), at: this.span(from) }; j++; }
+    else if (t[j].k === 'tog' && t[j].n === 2) { less = true; turn = { i: 'tog', st: t[j].v, legs: 2, at: this.span(from) }; j++; }
+    else if (a.k === 'num' && a.n === 2 && t[j + 1]?.k === 'stitch' && t[j + 1].v === main && main === (t[j + 1].v === 'dc' ? 'dc' : 'sc') && !t[j + 1].post) { turn = { i: 'inc', dir: 'inc', base: t[j + 1].v, at: this.span(from) }; j += 2; }
+    else if (isW(a, 'crochet', 'work', 'knit', 'take') || (a.k === 'stitch' && a.v === main && !a.post)) { less = joined = true; turn = { i: 'inc', dir: 'dec', at: this.span(from) }; j++; }
+    // (the word "crochet" has been passed over)
+    else if (isW(a, 'each') && j > 0 && isW(t[j - 1], 'crochet', 'work', 'knit', 'take')) { less = joined = true; turn = { i: 'inc', dir: 'dec', at: this.span(from) }; }
+    if (!turn) return undefined;
+    if (isW(t[j], 'in', 'on')) j++;
+    if (isW(t[j], 'the')) j++;
+    if (!isW(t[j], 'each')) return undefined;
+    j++;
+    let n: number | undefined, two: number | undefined;
+    if (isW(t[j], 'other') && !less) { n = 2; j++; } else if (t[j]?.k === 'ord') { n = t[j].n!; j++; }
+    if (n === undefined || n < 2 || n > 60) return undefined;
+    if (isW(t[j], 'st')) j++;
+    if (isW(t[j], 'and') && t[j + 1]?.k === 'ord') { two = t[j + 1].n!; j += 2; if (isW(t[j], 'st')) j++; }
+    if (t[j]?.k === 'stitch' && t[j].v !== 'slst' && !(t[j + 1]?.k === 'num')) { j++; if (isW(t[j], 'st')) j++; }
+    if (isW(t[j], 'tog')) { if (!less) return undefined; j++; } else if (joined) return undefined;
+    // "every 3rd round" is another thing, and one number alone leaves open which two are taken together
+    if (isW(t[j], 'rnd', 'row') || (less ? two !== n + 1 : two !== undefined)) return undefined;
+    this.i = j;
+    const plain = n - 1;
+    const ext = this.extent() ?? {};
+    return [{ i: 'rep', items: [{ i: 'st', st: main, where: { p: 'next', n: plain, unit: { u: 'any' } }, at: this.span(from) }, turn], times: { ext }, whole: true, nth: [n, ...(two !== undefined ? [two] : []), ...(turn.i === 'inc' && turn.base ? [2] : [])], at: this.span(from) }];
+  }
+
   private item(end: number, before: Item[]): Item[] | undefined {
     const from = this.i;
     while (this.c && this.c.k !== 'p' && FILL.has(this.c.v) && this.c.k === 'word' && this.i + 1 < end) this.i++;
@@ -206,6 +242,8 @@ export class Phrases {
       return undefined;
     }
     const w = c.v;
+    const nth = this.everyNth();
+    if (nth) return nth;
 
     // "6 times (1 dc, 3 ch) into the ring"
     if (c.k === 'num' && isW(this.peek(), 'times') && (isP(this.peek(2), '(') || isP(this.peek(2), '['))) {
@@ -1123,7 +1161,11 @@ export class Phrases {
       if (!u) { if (this.eat('place', 'spot', 'one', 'location')) { /* */ } }
       if (isW(this.c, 'as', 'where')) {
         this.i++; this.eatThe();
-        this.eat('beg', 'prev', 'last'); if (this.c?.k === 'ord') this.i++;
+        this.eat('beg', 'prev', 'last');
+        const one = this.c?.k === 'ord' && this.c.n === 1;
+        if (this.c?.k === 'ord') this.i++;
+        // "2 sc in same ch as first st", at the end of a round: back where it began
+        if (one && (isW(this.c, 'st') || (this.c?.k === 'stitch' && this.c.v !== 'slst'))) { this.i++; this.eat('st'); return { p: 'same', first: true }; }
         if (this.c?.k === 'stitch') this.i++;
         else if (this.eat('join', 'ch', 'begch', 'tch', 'base', 'before')) { if (this.t[this.i]?.k === 'num') this.i++; if (isW(this.c, 'st')) this.i++; if (isW(this.c, 'with')) { this.i++; this.eatThe(); if (this.t[this.i]?.k === 'stitch') this.i++; } }
       }

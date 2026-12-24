@@ -246,6 +246,83 @@ describe('one wording at a time', () => {
   });
 });
 
+describe('rounds without any label, one to a line', () => {
+  const counts = (t: string, answers = {}) => { const r = readPattern(t, { answers }); return r.text.split('\n').flatMap((l) => { const m = /^Rnds? (\d+)(?:-(\d+))?.*?\((\d+)\)/.exec(l); return m ? Array.from({ length: +(m[2] ?? m[1]) - +m[1] + 1 }, () => +m[3]) : []; }); };
+  it('under a heading, with notes in between and "N rounds even"', () => {
+    const t = 'Little bear\nHEAD (brown)\nMR with 6 sc\ninc x 6\n(1 sc, inc) x 6\n(2 sc, inc) x 6\n6 rounds even\nplace the eyes between rounds 6 and 7\n(2 sc, dec) x 6\nstuff\n(1 sc, dec) x 6\ndec x 6\nFO\n\nEAR (brown, make 2)\nMR with 6 sc\ninc x 6\n2 rnds even\nsl st, FO';
+    expect(counts(t)).toEqual([6, 12, 18, 24, 24, 24, 24, 24, 24, 24, 18, 12, 6, 6, 12, 12, 12]);
+    const r = readPattern(t);
+    expect(r.read).toBe(r.total);
+    expect(r.checks).toMatchObject({ yes: 0, no: 0 });
+    expect(r.questions).toHaveLength(0);
+    expect(r.text).toMatch(/Rnd 4: sc in each st around, join\. \(12\) Fasten off\./);
+    // blank lines between them change nothing
+    expect(counts(t.replace(/\n+/g, '\n\n'))).toEqual(counts(t));
+  });
+  for (const w of ['3 rounds even', '3 rnds even', 'sc even for 3 rounds', 'work even for 3 rounds', '3 rounds of sc', '3 rounds straight']) it(w, () => { expect(counts(`Toy\nMR, 6 sc\ninc x 6\n${w}\ndec x 6`)).toEqual([6, 12, 12, 12, 12, 6]); });
+  it('two lines that only together come round are one round; lines that could be one with the ring are asked about', () => {
+    expect(counts('Toy\nMR with 6 sc\ninc x 6\n(1 sc, inc) x 3\n(1 sc, inc) x 3\n18 sc')).toEqual([6, 12, 18, 18]);
+    const snake = 'Snake\nMR 6 sc\n6 sc\n6 sc\ninc x 6';
+    const q = readPattern(snake).questions.find((x) => /^lines:/.test(x.id))!;
+    expect(q).toMatchObject({ ask: 'Is each of these lines a round of its own?', taken: 'each', answered: false });
+    expect(counts(snake)).toEqual([6, 6, 6, 12]);
+    expect(counts(snake, { [q.id]: 'one' })[0]).toBe(12);
+  });
+  it('a line that does not fit is not made to fit', () => {
+    const r = readPattern('Toy\nMR with 6 sc\ninc x 6\n(3 sc, inc) x 6\n30 sc');
+    expect(r.lines.find((l) => l.line === 4)!.status).toBe('not understood');
+  });
+  it('a colour on a line of its own', () => {
+    expect(rounds('Bee\nYellow: MR, 6 sc\ninc x 6\nblack\nsc in each st\nyellow\n2 rounds even').map((l) => /\((\w)\)/.exec(l)?.[1])).toEqual(['A', undefined, 'B', 'A']);
+  });
+  it('rows as well', () => {
+    const r = readPattern('washcloth\nch 21\nsc in 2nd ch from hook and in each ch across, turn\nch 1, sc in each st across, turn\nrepeat last row until square');
+    expect(r.read).toBe(r.total);
+    expect(r.questions.map((q) => q.kind)).toEqual(['rows']);
+  });
+});
+
+describe('the start behind other words', () => {
+  for (const [t, first] of [
+    ['Market bag base. Ch 4, join with sl st into a ring.\nRnd 1: ch 3, 11 dc in ring, join (12)', 'Foundation: ch 4, join to form ring.'],
+    ['Sleepy mouse, magic ring, 6 sc.\nRnd 2: inc around (12)', 'Rnd 1: mr, 6 sc in ring. (6)'],
+    ['My favourite dishcloth for the kitchen. Ch 22.\nRow 1: sc in 2nd ch from hook and in each ch across (21)', 'Foundation: ch 22.'],
+    ['Lampshade - magic ring 6 sc\nRnd 2: inc around (12)', 'Rnd 1: mr, 6 sc in ring. (6)'],
+    ['Bobble hat, ch 2, 11 dc in 2nd ch from hook, join\nRnd 2: ch 2, 2 dc in each st, join', 'Rnd 1: ch 2, 11 dc in 2nd ch from hook, join. (11)'],
+  ] as const) it(t.split('\n')[0], () => { const r = readPattern(t); expect(rounds(t)[0]).toBe(first); expect(r.read).toBe(r.total); expect(r.title).toBe(t.split(/[.,]| - /)[0]); });
+  it('an explanation of a stitch, an abbreviation or an "if" is no start', () => {
+    for (const t of ['Shell: ch 3, 4 dc in same st.', 'Note: ch 3, turn at the end of each row.', 'If you like it bigger, ch 30, join.']) expect(rounds(`Mat\n${t}\nCh 13.\nRow 1: sc in 2nd ch from hook and across (12)`), t).toEqual(['Foundation: ch 13.', 'Row 1: sc in 2nd ch from hook, sc in each ch across. (12)']);
+  });
+  it('a second piece begun the same way', () => {
+    expect(readPattern('Basket\nBase. Ch 5, join.\nRnd 1: 10 sc in ring, join\nHandle. Ch 12.\nRow 1: sc in 2nd ch from hook and across').parts).toHaveLength(2);
+  });
+});
+
+describe('every second, every third', () => {
+  const S = 'Rnd 1: 6 sc in MR\nRnd 2: double every st\n';
+  const at = (t: string) => rounds(t).at(-1);
+  for (const w of ['double every 2nd st', 'increase every 2nd st', 'inc in every second stitch', 'double every other st', '2 sc in every 2nd st']) it(w, () => { expect(at(`${S}Rnd 3: ${w}`)).toBe('Rnd 3: *sc in next st, inc* x6. (18)'); });
+  it('decreases need both stitches', () => {
+    const up = `${S}Rnd 3: double every 2nd st\nRnd 4: double every 3rd st\n`;
+    for (const w of ['decrease every 3rd and 4th st', 'dec every 3rd and 4th stitch', 'crochet every 3rd and 4th st together']) expect(at(`${up}Rnd 5: ${w}`), w).toBe('Rnd 5: *sc in next 2 sts, dec* x6. (18)');
+    // one number leaves open which two are meant
+    expect(readPattern(`${up}Rnd 5: decrease every 4th st`).read).toBe(4);
+  });
+});
+
+describe('small things of the first row', () => {
+  it('"2 sc in same ch as first st" ends an oval in the chain it began in', () => {
+    const r = readPattern('Ch 9\nRnd 1: sc in 2nd ch from hook, sc in next 6 ch, 3 sc in last ch, working on other side of ch sc in next 6 ch, 2 sc in same ch as first st (18)');
+    expect(r.text).toContain('sc in next 6 ch, 2 sc in next ch. (18)');
+    expect(r.text).not.toMatch(/Not understood/);
+  });
+  it('the first hole of a net: the row says what the skipped chains are', () => {
+    const net = (ord: number, ch: number) => readPattern(`Ch 32\nRow 1: dc in ${ord}th ch from hook, *ch ${ch}, skip ${ch} ch, dc in next ch; rep from * across.`).text;
+    expect(net(6, 1)).toContain('dc in 6th ch from hook (skipped ch count as dc, ch 1), ');
+    expect(net(8, 2)).toContain('dc in 8th ch from hook (skipped ch count as dc, ch 2), ');
+  });
+});
+
 describe('two instructions in one line', () => {
   it('"Row 2: … Repeat row 2 until …" is a row and how often', () => {
     for (const t of ['Ch 21. Row 1: Dc in 4th ch from hook, dc across. Row 2: Ch 3, turn, dc across. Repeat row 2 until 150 cm. Fasten off.', 'ch 26\n1. sc in 2nd ch from hook and every ch\n2. ch 1, turn, sc in every st\nrepeat row 2 until square']) {

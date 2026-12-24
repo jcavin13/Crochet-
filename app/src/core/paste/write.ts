@@ -493,7 +493,7 @@ export class Writer {
         const worked = this.s.at - 1;
         this.list = Array.from({ length: Math.max(0, worked) }, () => ({ k: 'ch' as const }));
         this.list = this.list.slice(0, Math.max(0, worked - this.firstChain));
-        this.s.at = 0; this.s.local = 0;
+        this.s.at = 0; this.s.local = 0; this.side = true;
         return ['working along the other side of the chain'];
       }
       case 'from': this.fromHook = it.n; return [];
@@ -551,6 +551,8 @@ export class Writer {
     return [this.startChain(it, rest)];
   }
   private startLoop = false;
+  /** the round goes back along the other side of its chain */
+  private side = false;
   /** a repeat has been worked once: from now on its places have to be what they say */
   private settled = false;
 
@@ -612,7 +614,7 @@ export class Writer {
       // (worked into the ring beside tall stitches it is one of them, never a loop hanging in the air)
       const loop = !(this.c.below.ring && type !== 'sc');
       const p = this.c.pick({
-        key: `chain:${word}:${n}`, kind: 'chain', at: it.at, sure: type === 'sc', prefer: type === 'sc' ? 2 : rest[0]?.i === 'skip' ? 1 : 0, why: type === 'sc' ? `a ${word} needs only 1 chain, so this one is a loop` : `a chain at the start usually stands for the first ${word}`,
+        key: `chain:${word}:${n}`, kind: 'chain', at: it.at, sure: type === 'sc', prefer: type === 'sc' ? (has(rest, (x) => x.i === 'ch') ? 2 : 1) : rest[0]?.i === 'skip' ? 1 : 0, why: type === 'sc' ? `a ${word} needs only 1 chain, so this one is a loop` : `a chain at the start usually stands for the first ${word}`,
         ask: `What is the chain of ${n} at the start?`,
         options: [{ id: 'counts', label: `The first ${word}` }, ...(type === 'sc' ? [] : [{ id: 'extra', label: `The first ${word} and a chain of ${n - t}` }]), { id: 'no', label: 'Only the way up; it does not count' }, ...(loop ? [{ id: 'loop', label: 'A chain loop like the others in the round' }] : [])],
       });
@@ -773,6 +775,12 @@ export class Writer {
         if (!w.make && !this.madeRing() && !this.c.below.ring && !this.c.below.list.length && s.made === (n ?? 1) && s.run === 0) { this.remarks.push('The pattern does not say how the ring is made; a magic ring is taken.'); this.c.below.ring = true; return ['mr', t]; } return w.make && !this.madeRing() ? ['mr', t] : [t]; }
       case 'hook': return this.hook(name, n, w.n, made);
       case 'same': {
+        // "2 sc in same ch as first st" at the end: the chain, or the stitch, the round began in
+        if (w.first && !ringy && s.made > 0 && s.inside === 0) {
+          const ends = this.list.slice(s.at);
+          if (this.side && ends.length === 1 && ends[0].k === 'ch') return this.nextN(name, n ?? 1, 1, { u: 'ch' }, lp, slip);
+          if (!this.side && this.c.below.joined && !s.hookLeft && !ends.some((x) => x.k === 'st')) return this.backTo(name, n, 'first st', lp, made);
+        }
         if (ringy) { made(n ?? 1); return [`${c}${name} in ring`]; }
         if (!s.used) {
           if (this.c.below.joined) { this.onHook(); made(n ?? 1); return [`${c}${name} ${inLoop} same st`]; }
@@ -1157,6 +1165,14 @@ export class Writer {
 
   /** said behind the stitch: "(3 skipped chains count as a dc)" */
   private told: Counts | undefined;
+  /** the chain and the skipped chains of the repeat, when the `spare` chains at the start are just as many */
+  private firstHole(spare: number): { ch: number; under: number } | undefined {
+    const rep = this.all.find((x) => x.i === 'rep');
+    if (!rep || rep.i !== 'rep') return undefined;
+    const v = rep.items.filter((x) => x.i !== 'note'), [a, b, c] = v;
+    if (v.length !== 3 || a.i !== 'ch' || b.i !== 'skip' || b.unit.u === 'sp' || c.i !== 'st') return undefined;
+    return a.n + b.n === spare ? { ch: a.n, under: b.n } : undefined;
+  }
 
   /** Do the chains skipped at the start stand for a stitch? */
   private skipped(name: string, ord: number): string {
@@ -1179,16 +1195,19 @@ export class Writer {
     if (type === 'sc' || ord - 1 < t) return '';
     const told = this.told;
     this.told = undefined;
+    // a net: "dc in 6th ch from hook, *ch 1, skip 1 ch, dc in next ch*": the dc, its chain, and the chains passed over below them
+    const net = told ? undefined : this.firstHole(ord - 1 - t);
     const p = told ? (told.no ? 'no' : 'counts') : this.c.pick({
       key: `skipped:${word}`, kind: 'chain', at: this.here, sure: false, prefer: 0, why: `skipped chains as high as a ${word} usually stand for the first one`,
       ask: `Do the ${ord - 1} chains skipped at the start count as a ${word}?`,
-      options: [{ id: 'counts', label: `Yes, they stand for the first ${word}` }, { id: 'no', label: 'No, they are only the way up' }, ...(ord - 1 > t + 1 ? [{ id: 'loop', label: 'They make a loop to work into' }] : [])],
+      options: [{ id: 'counts', label: net ? `Yes, they stand for the first ${word} and its chain of ${net.ch}, with ${net.under} left below` : `Yes, they stand for the first ${word}` }, { id: 'no', label: 'No, they are only the way up' }, ...(ord - 1 > t + 1 ? [{ id: 'loop', label: 'They make a loop to work into' }] : [])],
     });
     if (p === 'loop') { this.merge = true; return ` (skipped ch form a ch-${ord - 1} sp)`; }
     if (p !== 'counts') return '';
     this.merge = true;
     this.s.made++;
     // "dc in 8th ch from hook (counts as dc, ch 2 …)"
+    if (net) return ` (skipped ch count as ${word}, ch ${net.ch})`;
     if (told?.ch && told.ch < ord - 1) return ` (skipped ch count as ${word}, ch ${told.ch})`;
     return ` (skipped ch count as ${word})`;
   }

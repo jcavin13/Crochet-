@@ -210,7 +210,7 @@ const balance = (t: Tok[]) => { let d = 0, stars = 0; for (const [k, x] of t.ent
 /** a repeat whose end is still to come: "*…" without "* " or "repeat from *" behind it */
 const openStar = (t: Tok[]) => { const { d, stars } = balance(t); if (d > 0) return true; if (stars === 0) return false; const rep = t.some((x, i) => isW(x, 'rep') && t.slice(i).some((y) => isP(y, '*'))); return rep ? stars === 1 : stars % 2 === 1; };
 
-const NOTEY = /^(?:stuff|insert|sew|weave|attach|place (?:the |a |safety |your )?(?:eyes?|marker|stitch marker)|add (?:the |some |safety |your )?(?:eyes?|stuffing|safety|filling)|put (?:the |in |your )?(?:eyes?|safety)|start (?:to )?stuff|begin (?:to )?stuff|continue (?:to )?stuff|now stuff|embroider|glue|leave|flatten|move|use a|mark|tip|note|hint|pull|steam|block|thread|pinch|fold|don't stuff|do not stuff|tighten|close (?:the|up)|if you|you (?:can|should|will|may|now)|i |we |this |these |happy |enjoy|thank|have fun|congrat|that's|your )/i;
+const NOTEY = /^(?:stuff|insert|sew|weave|attach|place (?:the |a |safety |your )?(?:eyes?|marker|stitch marker)|add (?:the |some |safety |your )?(?:eyes?|stuffing|safety|filling)|put (?:the |in |your )?(?:eyes?|safety)|start (?:to )?stuff|begin (?:to )?stuff|continue (?:to )?stuff|now stuff|embroider|glue|flatten|use a|(?:leav|mov|mark|not|pull|steam|block|thread|pinch|fold)(?:e|ing)?\b|tips?\b|notes?\b|hints?\b|don't stuff|do not stuff|tighten|close (?:the|up)|if you|you (?:can|should|will|may|now)|i |we |this |these |happy |enjoy|thank|have fun|congrat|that's|your )/i;
 
 export function sortLines(lines: CleanLine[]): Sorted {
   const why = new Map<number, string>();
@@ -315,12 +315,40 @@ export function sortLines(lines: CleanLine[]): Sorted {
       else if (!title) { title = run[0].replace(/[\s.–]+$/, '').trim(); titleLine = l.line; titles.add(title.toLowerCase()); }
       l = { ...l, text: l.text.slice(run[0].length), map: l.map.slice(run[0].length) }; bare = l.text;
     }
+    // "Market bag base. Ch 4, join into a ring.", "Sleepy mouse, magic ring, 6 sc.": the start behind other words
+    // "Handle. Ch 12.", "Lid - magic ring, 6 sc": the next piece
+    const other = hasWork(part) && !open ? startBehind(l) : hasWork(part) && /^\W*[A-Z]/.test(l.text) ? startBehind(l) : undefined;
+    if (other) {
+      const name = l.text.slice(0, other.head).replace(/^[\s*_#=~–"-]+/, '').trim();
+      if (/^[A-Z][\w' -]{2,28}(?:\s*\([^)]*\))?$/.test(name) && name.split(/\s+/).length <= 4 && !NAMELESS.test(name) && !NOTEY.test(name) && !ONWARD.test(name) && !labelAt(l, 0, next)) {
+        pending = { text: name.replace(/\s*\(.*$/, ''), line: l.line, make: makeOf(name) ?? 1, head: /\(/.test(name) ? tokenize(l, l.text.indexOf('('), l.text.indexOf(')') + 1).slice(1) : [] };
+        settle(undefined); section = undefined;
+        l = { ...l, text: ' '.repeat(other.at) + l.text.slice(other.at) }; bare = l.text.trim();
+      }
+    }
+    const cut = hasWork(part) || (section && section !== 'materials' && section !== 'gauge') ? undefined : startBehind(l);
+    if (cut) {
+      const head = l.text.slice(0, cut.head).replace(/^[\s*_#=~–"-]+/, '').trim();
+      if (!title && head.split(/\s+/).length <= 9) { title = head.replace(/^(["'])(.*)\1$/, '$2').replace(/"/g, ''); titleLine = l.line; titles.add(head.toLowerCase()); }
+      else { part ??= newPart('', 1, []); part.blocks.push({ t: 'note', text: head, line: l.line }); }
+      l = { ...l, text: ' '.repeat(cut.at) + l.text.slice(cut.at) }; bare = l.text.trim(); section = undefined;
+    }
     const toks = tokenize(l);
     if (!toks.length) return;
     const text = l.text;
     const words = join(toks);
     const st = words.filter(stitchy).length;
     const only = bare.replace(/\s+/g, ' ');
+
+    // "Red", "yellow yarn" on a line of its own among lines without numbers: that colour from here on
+    if ((title || hasWork(part)) && !pending && section !== 'materials' && colourOnly(only.replace(/[.:]$/, '')) && !lines.slice(i + 1).some((x, k, a) => x.text.trim() && a.slice(0, k).every((y) => !y.text.trim()) && labelAt(x, 0, 1))) {
+      const say: Tok[] = [{ ...toks[0], k: 'word', v: 'with', raw: 'with', end: toks[0].start }, ...toks];
+      section = undefined;
+      if (open && open.t === 'free' && hasWork(part)) { open.toks.push(...say); if (!open.lines.includes(l.line)) open.lines.push(l.line); return; }
+      if (!part) settle(undefined);
+      const b: Block & { t: 'free' } = { t: 'free', toks: say, lines: [l.line] };
+      part!.blocks.push(b); open = b; return;
+    }
 
     // a side note over two lines: "Put the eyes five stitches / apart."
     if (lastNote && lastNote.line === l.line - 1 && !blankSince && st === 0 && /^[a-z(]/.test(only) && !/[.!?:]$/.test(lastNote.block.text) && !startsWork(toks)) {
@@ -398,6 +426,11 @@ export function sortLines(lines: CleanLine[]): Sorted {
     }
     if (PLAIN_HEAD.test(before ? l.text.trim() : only)) { section = undefined; why.set(l.line, 'a heading'); open = undefined; return; }
 
+    // "6 rounds even", "3 rnds straight" on a line of its own
+    if (hasWork(part) && section !== 'finishing' && /^\W*(?:\d+|[a-z]+)\s+(?:more\s+)?(?:rounds?|rnds?|rows?)\s+(?:even|straight|plain|without|of\s+(?:sc|hdc|dc|tr|htr|single|double|half|treble))\b/i.test(only)) {
+      const b: Block & { t: 'free' } = { t: 'free', toks, lines: [l.line] };
+      part!.blocks.push(b); open = b; return;
+    }
     // the title: the first line that is no instruction
     const heading = headingOf(l, only, toks);
     if (!title && !pending && !hasWork(part) && !parts.length && !words.some((x, k) => isW(x, 'mr') && words[k + 1]?.k === 'num') && !/^(?:\W*(?:foundation|start|begin|make|work|with|a)\b[^.]{0,20})?\bch(?:ain)?s?\b[^.]*\bmultiples?\s+of\b/i.test(only) && !(heading && heading.make > 1 && partAhead(i)) && (st === 0 || !instructs(words)) && only.length <= 110 && !(/[:=]/.test(only.slice(0, -1)) && st > 0) && !before) {
@@ -514,6 +547,26 @@ function headingOf(l: CleanLine, only: string, toks: Tok[]): { name: string; mak
 }
 
 /** A first line that is work, not a title: "Ch 4, …", "6 sc in MR", "Make a magic ring", "With color A, ch 5". */
+/** Where the work starts in a line that begins with other words: a ring, or a chain of two or more. */
+function startBehind(l: CleanLine): { head: number; at: number } | undefined {
+  if (instructs(join(tokenize(l)))) return undefined;
+  for (const m of l.text.matchAll(/(?:[.!?:;,]|\s[–-])\s+/g)) {
+    const head = l.text.slice(0, m.index).trim(), at = m.index + m[0].length;
+    if (!/[a-z]{2}/i.test(head)) continue;
+    const before = join(tokenize(l, 0, m.index));
+    // ("Bobble hat" is a name; "Bobble:" and "Shell:" explain a stitch)
+    const names = before.every((x) => x.k === 'special' || x.k === 'p' || isW(x, 'st'));
+    // ("Yellow: magic ring …": the colour belongs to the work)
+    if (names || colourOnly(head) || before.some((x) => x.k !== 'special' && stitchy(x)) || (NOTEY.test(head) && !/^(?:i|we|this|these)\b/i.test(head)) || SECTION.some(([re]) => re.test(head)) || /^(?:if|or|next|then|repeat|rep|colou?r|abbrev|special|alternativ)|\b(?:tip|gauge|turning|throughout|means|stands? for|instead|or|counts?)\b|=/i.test(head)) return undefined;
+    const r = join(tokenize(l, at)), a = r[0], b = r[1];
+    if (/^,/.test(m[0]) && (head.split(/\s+/).length > 6 || /\d/.test(head))) continue;
+    const ring = isW(a, 'mr') && (!b || b.k === 'p' || b.k === 'num' || isW(b, 'and', 'with', 'of'));
+    const chain = instructs(r) && ((isW(a, 'ch') && b?.k === 'num' && b.n! > 1) || (a?.k === 'num' && a.n! > 1 && isW(b, 'ch')) || isW(a, 'make', 'start', 'beg', 'with', 'using', 'begin') || (a?.k === 'num' && b?.k === 'stitch'));
+    if (ring || chain) return { head: m.index, at };
+  }
+  return undefined;
+}
+
 /** in front of a colon, but no part of the piece */
 const NAMELESS = /^(?:foundation|start|starting|begin|beginning|to (?:begin|start)|base|ring|set|setup|set-up|rounds?|rnds?|rows?|note|next|first|then|step|pattern|instructions?|directions?|colou?r|with|using|repeat|rep|join|fasten|finish|(?:beg(?:inning)?\s+)?(?:picot|shell|v-?\s?st(?:itch)?|cluster|cl|bobble|popcorn|puff|fan|group|corner|spike|knot|crab|dec(?:rease)?|inc(?:rease)?|abbreviations?|special)s?)\b/i;
 const colourOnly = (s: string): boolean => { const w = s.toLowerCase().replace(/\b(?:yarn|colou?r)\b/g, '').trim().split(/\s+/); return w.length <= 2 && Object.hasOwn(COLOURS, w[w.length - 1]); };

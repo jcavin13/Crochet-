@@ -26,7 +26,7 @@ export type Where =
   /** `bare`: "in the corner space", without the word next */
   | { p: 'next'; n: number; unit: Unit; each?: boolean; ref?: number; bare?: boolean; /** "in the second st" */ ord?: number; /** "into successive loops": one in each */ run?: true }
   | { p: 'each'; unit: Unit; ext: Extent; ref?: number }
-  | { p: 'same' }
+  | { p: 'same'; /** "in same ch as first st": where the round began */ first?: true }
   | { p: 'first'; n: number; unit: Unit }
   | { p: 'last'; n: number; unit: Unit }
   | { p: 'ring'; make?: boolean }
@@ -70,6 +70,8 @@ export type Item = Base & (
     alt?: Item[];
     /** "sc 2, inc" and nothing about how often */
     unsaid?: true;
+    /** the numbers of "every 4th and 5th st" */
+    nth?: number[];
   }
   | { i: 'skip'; n: number; unit: Unit; first?: boolean }
   /** `sure`: said to be the join of the round ("sl st to join", "join"); else a slip stitch that may be */
