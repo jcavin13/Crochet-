@@ -13,7 +13,7 @@ export interface Laid { /** the same key: the same stitches, whatever their colo
 type Inks = { mark: string; color: { name: string; hex: string } }[];
 
 /** What the lace lies on, as SimView takes it: a balloon, or the form of another shape. */
-export interface Lying { view: { ball: true; balloon: string } | { form: true; formColor: string | false }; settled: (s: SimStatus) => boolean }
+export interface Lying { view: { ball: true; balloon: string } | { form: true; formQuick: true; formColor: string | false }; settled: (s: SimStatus) => boolean }
 export default function OnBall({ balloon, ...rest }: { laid: Laid; balloon: string; /** the threads, by their letters in the pattern */ inks: Inks; /** the ball with this key is drawn */ onSettled?: (key: string) => void }) {
   return <Layers {...rest} on={{ view: { ball: true, balloon }, settled: (s) => !!s.ball }} />;
 }

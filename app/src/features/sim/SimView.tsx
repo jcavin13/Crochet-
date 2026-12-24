@@ -133,6 +133,8 @@ export interface SimViewProps {
   balloon?: string | false;
   /** On a form (a viewer option, core/sim/onForm.ts): stiffened lace on the forms its pattern names. */
   form?: boolean;
+  /** With `form`: only the picture, not how much smaller or larger the form may be, which takes several times as long. */
+  formQuick?: boolean;
   /** With `form`: the form's colour, or false for the lace alone. */
   formColor?: string | false;
   /** The person asks for an open piece to be shown sewn onto something flat (needed with `stuff`). */
@@ -253,7 +255,7 @@ export function SimView(props: SimViewProps) {
   const [runAnyway, setRunAnyway] = useState(() => allowedLarge.has(pattern.graph));
   const held = nStitches > SIM_AUTO_MAX_NODES && !runAnyway && !allowedLarge.has(pattern.graph);
   const allowLarge = () => { allowedLarge.add(pattern.graph); setRunAnyway(true); };
-  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, stuff: stuff && { ...stuffOptions(stuff), ...(props.brim ? { brim: props.brim } : {}) }, ball: onBall ? ballOptions(params) : undefined, form: onForm ? forms ?? { forms: [] } : undefined, enabled: !held });
+  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, stuff: stuff && { ...stuffOptions(stuff), ...(props.brim ? { brim: props.brim } : {}) }, ball: onBall ? ballOptions(params) : undefined, form: onForm ? { ...(forms ?? { forms: [] }), ...(props.formQuick ? { quick: true } : {}) } : undefined, enabled: !held });
   const closed = useMemo(() => (stuff && network ? closedParts(network, stuff.sewn, simConfig, props.brim) : null), [!!stuff, stuff?.sewn, network, props.brim]); // eslint-disable-line react-hooks/exhaustive-deps
   const filling = useMemo(() => (closed?.ok ? closed.surfaces.map((c) => c.surface) : null), [closed]);
   const round = useMemo(() => (network ? ballOf(network) : null), [network]);

@@ -41,7 +41,7 @@ export const VARIANTS: Readonly<Partial<Record<FormIdea, readonly string[]>>> = 
 };
 /** Edges a shape can have. An egg's halves end in the loops that the ribbon goes through. */
 export const EDGES_OF: Readonly<Record<Shape, readonly Edge[]>> = {
-  tree: ['plain', 'loops', 'scallops', 'points', 'picots', 'fans'], bell: ['scallops', 'points', 'picots', 'fans', 'plain'], egg: ['loops'], icicle: ['points', 'plain', 'scallops', 'picots'], lantern: ['scallops', 'points', 'picots', 'fans', 'loops', 'plain'], angel: ['points', 'scallops', 'picots', 'fans', 'plain'],
+  tree: ['plain', 'loops', 'scallops', 'points', 'picots', 'fans'], bell: ['scallops', 'points', 'picots', 'fans', 'plain'], egg: ['loops'], icicle: ['points', 'plain', 'scallops', 'picots'], lantern: ['scallops', 'points', 'picots', 'fans', 'loops', 'plain'], angel: ['points', 'scallops', 'picots', 'fans', 'loops', 'plain'],
 };
 /** Ideas with something to work in a second colour. An angel's second colour is its halo's. */
 const TWO: readonly FormIdea[] = ['boughs', 'web', 'garland', 'tiers', 'twist', 'scales', 'berries'];

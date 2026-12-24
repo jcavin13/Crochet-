@@ -1,0 +1,72 @@
+title: Pleated angel
+terms: US
+notation: 2
+yarn: thread-10
+hook: 1.5mm
+params: thread-10_1.5mm
+colors: A White #f6f3ec; B Old gold #cfa445
+form: Body: doll, 23.8 mm ball, 77.4 mm wide, 119.1 mm high, to Rnd 35; Left wing: flat; Right wing: flat; Halo: flat
+source: generated (stiffened lace designer)
+license: CC0-1.0
+notes: A stiffened lace angel, 11.9 cm high, the skirt 7.7 cm wide at its foot. Head and skirt are one piece, worked from the top down; two wings and a halo are sewn on. 6 repeats round. About 55 m of thread (an estimate), 1 m of it in colour B. Stitch sizes are estimates too: what counts is that the lace lies taut on its form. Not a toy.
+
+# Right side facing you all the time; do not turn.
+piece Body:
+Rnd 1 (A): mr, ch 1, 6 sc in ring, join. (6)
+Rnd 2: ch 1, 2 sc in same st, *2 sc in next st* x5, join. (12)
+Rnd 3: ch 1, sc in same st, 2 sc in next st, *sc in next st, 2 sc in next st* x5, join. (18)
+Rnd 4: ch 1, sc in same st, 2 sc in next st, sc in next st, *sc in next st, 2 sc in next st, sc in next st* x5, join. (24)
+Rnd 5: ch 1, sc in same st, sc in next 3 sts, *sc in next 4 sts* x5, join. (24)
+Rnd 6: ch 1, sc in same st, sc in next 2 sts, 2 sc in next st, *sc in next 3 sts, 2 sc in next st* x5, join. (30)
+Rnds 7-10: ch 1, sc in same st, sc in next 4 sts, *sc in next 5 sts* x5, join. (30)
+# Put the ball into the head now, before it closes round it.
+Rnd 11: ch 1, sc in same st, sc in next 2 sts, sc2tog, *sc in next 3 sts, sc2tog* x5, join. (24)
+Rnd 12: ch 1, sc in same st, sc in next 3 sts, *sc in next 4 sts* x5, join. (24)
+Rnd 13: ch 1, sc in same st, sc in next st, sc2tog, *sc in next 2 sts, sc2tog* x5, join. (18)
+Rnd 14: ch 3 (counts as dc), ch 3, sk next 2 sts, *dc in next st, ch 3, sk next 2 sts* x5, join. (6 dc, 6 ch-3 sps)
+Rnd 15: ch 3 (counts as dc), ch 4, sk next ch-3 sp, *dc in next st, ch 4, sk next ch-3 sp* x5, join. (6 dc, 6 ch-4 sps)
+Rnd 16: ch 3 (counts as dc), ch 5, sk next ch-4 sp, *dc in next st, ch 5, sk next ch-4 sp* x5, join. (6 dc, 6 ch-5 sps)
+Rnd 17: ch 3 (counts as dc), ch 6, sk next ch-5 sp, *dc in next st, ch 6, sk next ch-5 sp* x5, join. (6 dc, 6 ch-6 sps)
+Rnd 18: ch 3 (counts as dc), 2 dc in same st, ch 4, sk next ch-6 sp, *3 dc in next st, ch 4, sk next ch-6 sp* x5, join. (18 dc, 6 ch-4 sps)
+Rnd 19: ch 3 (counts as dc), dc in next 2 sts, ch 5, sk next ch-4 sp, *dc in next 3 sts, ch 5, sk next ch-4 sp* x5, join. (18 dc, 6 ch-5 sps)
+Rnd 20: ch 3 (counts as dc), dc in next 2 sts, ch 3, dc in next ch-5 sp, ch 3, *dc in next 3 sts, ch 3, dc in next ch-5 sp, ch 3* x5, join. (24 dc, 12 ch-3 sps)
+Rnd 21: ch 4 (counts as tr), tr in next 2 sts, ch 3, sk next ch-3 sp, tr in next st, ch 3, sk next ch-3 sp, *tr in next 3 sts, ch 3, sk next ch-3 sp, tr in next st, ch 3, sk next ch-3 sp* x5, join. (24 tr, 12 ch-3 sps)
+Rnd 22: ch 3 (counts as dc), dc in next 2 sts, ch 4, sk next ch-3 sp, puff in next st, ch 4, sk next ch-3 sp, *dc in next 3 sts, ch 4, sk next ch-3 sp, puff in next st, ch 4, sk next ch-3 sp* x5, join. (24 sts, 6 puff, 12 ch-4 sps)
+Rnd 23: ch 3 (counts as dc), dc in same st, dc in next st, 2 dc in next st, ch 3, sk next ch-4 sp, dc in next st, ch 3, sk next ch-4 sp, *2 dc in next st, dc in next st, 2 dc in next st, ch 3, sk next ch-4 sp, dc in next st, ch 3, sk next ch-4 sp* x5, join. (36 dc, 12 ch-3 sps)
+Rnd 24: ch 3 (counts as dc), dc in next 4 sts, ch 3, sk next ch-3 sp, dc in next st, ch 3, sk next ch-3 sp, *dc in next 5 sts, ch 3, sk next ch-3 sp, dc in next st, ch 3, sk next ch-3 sp* x5, join. (36 dc, 12 ch-3 sps)
+Rnd 25: ch 3 (counts as dc), dc in next 4 sts, ch 4, sk next ch-3 sp, dc in next st, ch 4, sk next ch-3 sp, *dc in next 5 sts, ch 4, sk next ch-3 sp, dc in next st, ch 4, sk next ch-3 sp* x5, join. (36 dc, 12 ch-4 sps)
+Rnd 26: ch 3 (counts as dc), dc in next 4 sts, ch 4, sk next ch-4 sp, puff in next st, ch 4, sk next ch-4 sp, *dc in next 5 sts, ch 4, sk next ch-4 sp, puff in next st, ch 4, sk next ch-4 sp* x5, join. (36 sts, 6 puff, 12 ch-4 sps)
+Rnd 27: ch 3 (counts as dc), dc in next 4 sts, ch 5, sk next ch-4 sp, dc in next st, ch 5, sk next ch-4 sp, *dc in next 5 sts, ch 5, sk next ch-4 sp, dc in next st, ch 5, sk next ch-4 sp* x5, join. (36 dc, 12 ch-5 sps)
+Rnd 28: ch 3 (counts as dc), dc in next 4 sts, ch 5, sk next ch-5 sp, dc in next st, ch 5, sk next ch-5 sp, *dc in next 5 sts, ch 5, sk next ch-5 sp, dc in next st, ch 5, sk next ch-5 sp* x5, join. (36 dc, 12 ch-5 sps)
+Rnd 29: ch 3 (counts as dc), dc in next 4 sts, ch 6, sk next ch-5 sp, dc in next st, ch 6, sk next ch-5 sp, *dc in next 5 sts, ch 6, sk next ch-5 sp, dc in next st, ch 6, sk next ch-5 sp* x5, join. (36 dc, 12 ch-6 sps)
+Rnd 30: ch 3 (counts as dc), dc in same st, dc in next 3 sts, 2 dc in next st, ch 5, sk next ch-6 sp, puff in next st, ch 5, sk next ch-6 sp, *2 dc in next st, dc in next 3 sts, 2 dc in next st, ch 5, sk next ch-6 sp, puff in next st, ch 5, sk next ch-6 sp* x5, join. (48 sts, 6 puff, 12 ch-5 sps)
+Rnds 31-32: ch 3 (counts as dc), dc in next 6 sts, ch 5, sk next ch-5 sp, dc in next st, ch 5, sk next ch-5 sp, *dc in next 7 sts, ch 5, sk next ch-5 sp, dc in next st, ch 5, sk next ch-5 sp* x5, join. (48 dc, 12 ch-5 sps)
+Rnd 33: ch 3 (counts as dc), dc in next 6 sts, ch 6, sk next ch-5 sp, dc in next st, ch 6, sk next ch-5 sp, *dc in next 7 sts, ch 6, sk next ch-5 sp, dc in next st, ch 6, sk next ch-5 sp* x5, join. (48 dc, 12 ch-6 sps)
+Rnd 34: ch 3 (counts as dc), dc in next 6 sts, ch 6, sk next ch-6 sp, puff in next st, ch 6, sk next ch-6 sp, *dc in next 7 sts, ch 6, sk next ch-6 sp, puff in next st, ch 6, sk next ch-6 sp* x5, join. (48 sts, 6 puff, 12 ch-6 sps)
+Rnd 35: ch 2, hdc in same st, hdc in next 6 sts, 4 hdc in next ch-6 sp, hdc in next st, 5 hdc in next ch-6 sp, *hdc in next 7 sts, 4 hdc in next ch-6 sp, hdc in next st, 5 hdc in next ch-6 sp* x5, join. (102)
+Rnd 36: ch 1, sc in same st, ch 5, sk next 3 sts, sc in next st, ch 7, sk next 4 sts, sc in next st, ch 5, sk next 3 sts, sc in next st, ch 5, sk next 3 sts, *sc in next st, ch 5, sk next 3 sts, sc in next st, ch 7, sk next 4 sts, sc in next st, ch 5, sk next 3 sts, sc in next st, ch 5, sk next 3 sts* x5, join. (24 sc, 18 ch-5 sps, 6 ch-7 sps)
+Rnd 37: sl st in next ch-5 sp, ch 1, (sc, hdc, 2 dc, picot, 2 dc, hdc, sc) in same sp, (sc, hdc, 4 dc, picot, 4 dc, hdc, sc) in next ch-7 sp, (sc, hdc, 2 dc, picot, 2 dc, hdc, sc) in next ch-5 sp, (sc, hdc, 2 dc, picot, 2 dc, hdc, sc) in next ch-5 sp, *(sc, hdc, 2 dc, picot, 2 dc, hdc, sc) in next ch-5 sp, (sc, hdc, 4 dc, picot, 4 dc, hdc, sc) in next ch-7 sp, (sc, hdc, 2 dc, picot, 2 dc, hdc, sc) in next ch-5 sp, (sc, hdc, 2 dc, picot, 2 dc, hdc, sc) in next ch-5 sp* x5, join, fasten off. (216 sts, 24 picot)
+
+# Two wings, alike, worked in rows: turn after every row.
+piece Wing:
+Row 1 (A): mr, ch 3 (counts as dc), 4 dc in ring, turn. (5)
+Row 2: ch 4 (counts as dc, ch 1), dc in next st, *ch 1, dc in next st* x3, turn. (5 dc, 4 ch-1 sps)
+Row 3: ch 3 (counts as dc), *dc in next ch-1 sp, dc in next st* x4, turn. (9)
+Row 4: ch 4 (counts as dc, ch 1), dc in next st, *ch 1, dc in next st* x7, turn. (9 dc, 8 ch-1 sps)
+Row 5: ch 5 (counts as dc, ch 2), dc in next st, *ch 2, dc in next st* x7, turn. (9 dc, 8 ch-2 sps)
+Row 6: ch 6 (counts as dc, ch 3), dc in next st, *ch 3, dc in next st* x7, turn. (9 dc, 8 ch-3 sps)
+Row 7: ch 1, *(sc, hdc, dc, picot, dc, hdc, sc) in next ch-3 sp* x8, sl st in next st, fasten off. (48 sts, 8 picot)
+
+piece Halo:
+Rnd 1 (B): ch 24, join to form ring, ch 1, 34 sc in ring, join, fasten off. (34)
+
+make Body: Body.
+make Left wing: Wing.
+make Right wing: Wing.
+make Halo: Halo.
+
+# Weave the ends in.
+# The form: a paper cone for the skirt. Draw two arcs from one point on thin card, 19 and 131 mm from it, and cut out 115 degrees of the ring between them and 10 mm more along one side for the glue. The cone is then 10 mm longer than the lace, to hold it by: draw a line round it 10 mm above its foot. Glue it and cover it with cling film. The head has a ball 2.4 cm across in it, of cotton wool or wood, which stays there.
+# Stiffening: 1. Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips. 2. Slip the skirt over the form from above, up to the neck. 3. Draw it down until it lies taut all round, its rounds level, and pin Rnd 35 to the line above the foot of the form. Pull the edge out, a pin in every point. Pin the wings and the halo out flat beside it. 4. Let it dry for a day. 5. Take the pins out, loosen the skirt with a blunt needle and lift the angel off upwards. The cone comes out below; the ball stays in the head. 6. Sew the wings side by side to the back of the neck, their beginnings together, and the halo to the back of the head with two or three stitches.
+# The angel stands by itself, or on the tip of a tree.
+# A small ornament, with parts that can come off: not a toy, and not within reach of children under 3.

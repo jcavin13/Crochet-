@@ -17,7 +17,7 @@ const PLAIN = { name: 'White', hex: '#ffffff' };
 /** Compiled once for a design, whatever its name and colours. */
 export const laidOf = (p: FormPlan): Laid | null => { const { seed: _s, ...d } = p.design, c = compilePattern(dressed(p, { ...d, title: 'Lace', color: PLAIN, ...(d.second ? { second: PLAIN } : {}) }).text); return c.pattern ? { key: keyOf(p.design), pattern: c.pattern, params: p.params } : null; };
 /** Tells one ornament from another by its rounds, for the pictures of the designs (scripts/form-cards.mjs). */
-export const markOf = (p: FormPlan): string => hash64(p.text.split('\n').filter((l) => /^(Rnd|Rnds|Row) /.test(l)).join('\n'));
+export const markOf = (p: Pick<FormPlan, 'text'>): string => hash64(p.text.split('\n').filter((l) => /^(Rnd|Rnds|Row) /.test(l)).join('\n'));
 export const inksOf = (d: FormDesign) => [{ mark: 'A', color: d.color }, ...(d.second ? [{ mark: 'B', color: d.second }] : [])];
 
 export function Stage({ shown, tried, design, paint, units, onStop }: { shown: Shown; /** the last one that has been on its form */ tried: FormPlan | null; design: FormDesign; paint: string; units: Units; onStop?: () => void }) {
