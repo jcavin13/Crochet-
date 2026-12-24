@@ -28,7 +28,7 @@ import { EndWords, NowWords } from './along/Words';
 import { ALONG_IS_NEW } from '@/app/newFeatures';
 import { NewBadge } from '@/app/NewBadge';
 import './along/along.css';
-import { countBy, isRow } from './by';
+import { countBy, isRow, jumpTo } from './by';
 import { CtrIcon } from './icons';
 import type { ParamSet } from '@/core/params';
 import { formatLength, formatMass, formatRange, nodeLengths, remainingFromLengths, resolveYarn } from '@/core/yarn';
@@ -395,7 +395,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const speaks = speechSupported();
 
   const menuItems = [
-    { label: pieces ? 'Jump to piece or round…' : 'Jump to round…', icon: 'grid' as const, onSelect: () => setRoundsOpen(true) },
+    { label: pieces ? 'Jump to piece or round…' : `${jumpTo(graph)}…`, icon: 'grid' as const, onSelect: () => setRoundsOpen(true) },
     { label: 'Undo the last change', icon: 'undo' as const, disabled: !p?.history.length, onSelect: doUndo },
     { label: note ? `Edit note for ${graph.rounds[curRound]?.label}` : `Add a note to ${graph.rounds[curRound]?.label}`, icon: 'edit' as const, onSelect: () => setNoteOpen(true) },
     'separator' as const,
@@ -574,7 +574,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
         </aside>
       )}
 
-      <Dialog open={roundsOpen} onClose={() => setRoundsOpen(false)} title="Jump to round" sheet>
+      <Dialog open={roundsOpen} onClose={() => setRoundsOpen(false)} title={jumpTo(graph)} sheet>
         <ul className="ctr-rounds">
           {graph.rounds.map((Rr, r) => {
             const done = Rr.last >= 0 && nodeIndex > Rr.last;

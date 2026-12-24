@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { compilePattern } from '@/core/notation';
 import { planShawl, STYLES } from '@/core/shawl';
-import { countBy, isRow } from './by';
+import { countBy, isRow, jumpTo } from './by';
 import CounterPage from './index';
 
 vi.stubGlobal('Path2D', class { constructor(public d?: string) {} });
@@ -25,6 +25,10 @@ describe('what one tap counts', () => {
   it('several pieces: each has its own word', () => {
     const kind = (k: string, piece: number) => ({ kind: k, piece }), g = { rounds: [kind('round', 0), kind('foundation', 1), kind('row', 1), kind('foundation', 2), kind('round', 2)] } as unknown as Parameters<typeof isRow>[0];
     expect(g.rounds.map((_, r) => isRow(g, r))).toEqual([false, true, true, false, false]);
+  });
+  it('the list of the whole pattern: rows, rounds, or both', () => {
+    expect(jumpTo(read('spec/fixtures/simple_doily.cro'))).toBe('Jump to round'); expect(jumpTo(read('data/presets/blanket/granny-stripe-baby.cro'))).toBe('Jump to row or round');
+    expect(jumpTo(planShawl({ ...STYLES.find((s) => s.id === 'night-train')!, cm: 90 }).pattern.graph)).toBe('Jump to row');
   });
   it('on the page', () => {
     const page = (id: string) => renderToStaticMarkup(<MemoryRouter initialEntries={[`/counter/${encodeURIComponent(id)}`]}><Routes><Route path="/counter/:id?" element={<CounterPage />} /></Routes></MemoryRouter>);
