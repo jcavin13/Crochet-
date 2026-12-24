@@ -53,8 +53,9 @@ export function solidCounts(points: ProfilePoint[], params: ParamSet, o: SolidOp
 
 /** Brings the last rounds to a count, at most six stitches a round. */
 function meet(counts: number[], end: number) {
-  // a round or two that went past it are dropped
-  while (counts.length > 3 && Math.sign(counts[counts.length - 2] - end) === Math.sign(end - counts[counts.length - 1]) && counts[counts.length - 1] !== end) counts.pop();
+  // rounds that went past it are dropped: back to it, or to the last one before it
+  const near = [1, 2, 3].find((k) => counts[counts.length - 1 - k] === end || (counts[counts.length - 1 - k] - end) * (counts[counts.length - k] - end) < 0);
+  if (counts[counts.length - 1] !== end && near && counts.length > near + 3) counts.length -= near;
   while (counts[counts.length - 1] !== end) {
     const last = counts[counts.length - 1], step = Math.min(6, Math.abs(end - last)), next = end > last ? Math.min(2 * last, last + step) : Math.max(Math.ceil(last / 2), last - step);
     if (counts.length > 2 && counts[counts.length - 2] === last && Math.abs(end - last) <= 6) counts[counts.length - 1] = next; else counts.push(next);

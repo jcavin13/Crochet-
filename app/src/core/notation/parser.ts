@@ -63,6 +63,8 @@ export function parse(text: string): ParseResult {
   let step: StepLine | undefined;
   const steps: StepLine[] = [];
   let project = false;
+  /** lines whose text names pieces: one may be called `A` */
+  const named = (kind: StepLine['kind']) => kind === 'make' || kind === 'seam' || kind === 'assembly';
 
   lines.forEach((rawLine, li) => {
     const lineNo = li + 1;
@@ -87,7 +89,7 @@ export function parse(text: string): ParseResult {
         owner = b;
       } else {
         owner = undefined;
-        const st = { kind: pl.kind, tokens: tokenize(line.slice(pl.restStart), lineNo, pl.restStart + 1, { keepArticles: true }), span: lineSpan, at: sections.length, text: line.slice(pl.restStart) } as StepLine;
+        const st = { kind: pl.kind, tokens: tokenize(line.slice(pl.restStart), lineNo, pl.restStart + 1, { keepArticles: named(pl.kind) }), span: lineSpan, at: sections.length, text: line.slice(pl.restStart) } as StepLine;
         const pc = (pl as { color?: { key: string; start: number; end: number } }).color;
         if (pl.kind === 'seam' && pc) st.color = { key: pc.key, span: { line: lineNo, col: pc.start + 1, endLine: lineNo, endCol: pc.end + 1 } };
         if (pl.kind === 'sew' || pl.kind === 'hold' || pl.kind === 'detail') {
@@ -144,7 +146,7 @@ export function parse(text: string): ParseResult {
       return;
     }
     if (step) {
-      step.tokens.push(...tokenize(line, lineNo, 1, { keepArticles: true }));
+      step.tokens.push(...tokenize(line, lineNo, 1, { keepArticles: named(step.kind) }));
       step.text += ' ' + line.trim();
       step.span = { ...step.span, endLine: lineNo, endCol: line.trimEnd().length + 1 };
       return;

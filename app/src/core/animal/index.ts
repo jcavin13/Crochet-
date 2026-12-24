@@ -6,5 +6,5 @@
  */
 export * from './types';
 export { animal, LOOKS, ROLE_KEY, type Look } from './looks';
-export { planAnimal } from './plan';
+export { planAnimal, settled } from './plan';
 export { animalText } from './text';

@@ -1,0 +1,177 @@
+/** The animals: every pattern compiles clean, comes out as tall as asked, and says where every part goes, the same on both sides. */
+import { describe, expect, it } from 'vitest';
+import { compilePattern } from '../notation';
+import { paramsFor, simConfig } from '../params';
+import { buildNetwork } from '../sim/network';
+import { setupStuffing } from '../sim/stuff';
+import { setupToy } from '../sim/toy';
+import { ARMS, EARS, EXTRAS, LEGS, MUZZLES, SPECIES, TAILS, AnimalError, animal, planAnimal, type AnimalDesign, type Species } from '.';
+import { puffed } from './puff';
+import { discCounts, flatCounts, pointCounts, solidCounts, eggDown } from './shape';
+import { ringsOf } from '../project/sewing';
+
+const LOW: readonly Species[] = ['turtle', 'whale', 'octopus'];
+const PLANS = new Map(SPECIES.map((s) => [s, planAnimal(animal(s))]));
+const compiled = (text: string) => { const c = compilePattern(text); expect(c.diagnostics.map((d) => `${d.code} line ${d.line}: ${d.message}`)).toEqual([]); return c.pattern!; };
+
+describe('every animal as it comes', () => {
+  for (const s of SPECIES) {
+    it(`${s}: compiles without a word, with the counts it was planned with`, () => {
+      const p = PLANS.get(s)!, g = compiled(p.text).graph;
+      expect(g.pieces!.map((x) => [x.name, x.def])).toEqual(p.makes.map((x) => [x.name, x.def]));
+      for (const P of g.pieces!) expect(g.rounds.slice(P.firstRound, P.lastRound + 1).map((r) => r.stitchCount), P.name).toEqual(p.defs.find((d) => d.name === P.def)!.rounds.map((r) => r.count));
+      expect(g.nodes.filter((n) => n.type !== 'ch').length).toBe(p.stitches);
+    });
+    it(`${s}: every piece is sewn on once, but the one that is held`, () => {
+      const p = PLANS.get(s)!, w = compiled(p.text).graph.sewing!;
+      expect(w.hold!.piece).toBeGreaterThanOrEqual(0);
+      expect([...w.parts.map((x) => x.piece), w.hold!.piece].sort((a, b) => a - b)).toEqual(p.makes.map((_, k) => k));
+      expect(w.details.some((d) => d.kind === 'eye')).toBe(true);
+      expect(p.heightCm / p.design.sizeCm).toBeGreaterThan(0.95);
+      expect(p.heightCm / p.design.sizeCm).toBeLessThan(1.05);
+      expect(p.warnings).toEqual([]);
+    });
+  }
+
+  it('can be crocheted: at most double, at least half, from round to round, and starts with 4 to 8 stitches', () => {
+    for (const p of PLANS.values()) for (const d of p.defs) {
+      const c = d.rounds.map((r) => r.count);
+      expect(c[0], `${p.design.species} ${d.name}`).toBeGreaterThanOrEqual(4);
+      expect(c[0]).toBeLessThanOrEqual(8);
+      c.slice(1).forEach((n, k) => { expect(n, `${p.design.species} ${d.name} Rnd ${k + 2}`).toBeLessThanOrEqual(2 * c[k]); expect(2 * n).toBeGreaterThanOrEqual(c[k]); });
+    }
+  });
+
+  it('left and right are the same number of stitches from the front', () => {
+    for (const [s, p] of PLANS) {
+      const g = compiled(p.text).graph, w = g.sewing!, name = (id: number) => g.pieces![id].name;
+      for (const a of w.parts.filter((x) => name(x.piece).startsWith('Left '))) {
+        const b = w.parts.find((x) => name(x.piece) === name(a.piece).replace('Left', 'Right'))!;
+        expect(b, `${s} ${name(a.piece)}`).toBeDefined();
+        expect(b.how).toBe(a.how); expect(b.ways).toEqual(a.ways); expect(b.rounds).toEqual(a.rounds); expect(b.turn?.side).toBe(a.turn?.side);
+        // on the same round of the same piece, or on two pieces of one kind
+        if (a.to !== b.to) { expect(name(b.to)).toBe(name(a.to).replace('Left', 'Right')); continue; }
+        for (const k of ['at', 'from', 'until'] as const) if (a[k]) {
+          expect(b[k]!.round).toBe(a[k]!.round);
+          // their middle is the front of that round, half a round from where the rounds begin (within the drift of the spiral)
+          const n = g.rounds[a[k]!.round].stitchCount, mid = (((a[k]!.st + b[k]!.st) / 2 - 1) % (n / 2)) / n;
+          expect(Math.min(mid, 0.5 - mid), `${s} ${name(a.piece)} ${k}`).toBeLessThan(0.09);
+        }
+      }
+    }
+  });
+
+  it('says what a person must know before sewing', () => {
+    for (const [s, p] of PLANS) {
+      expect(p.text, s).toContain('# Safety eyes are not for children under 3');
+      expect(p.text).toMatch(/Gauge 20 sts x 21\.1 rounds = 10 cm in sc before stuffing \(estimated, make a swatch\)/);
+      expect(p.text).toContain("Left and right are the animal's own.");
+      for (const d of p.defs) expect(d.before.join(' '), `${s} ${d.name}`).toMatch(/[Ss]tuff|empty/);
+      // one line of words for each kind of part; the right one of a pair needs none
+      p.sewing.forEach((l) => { if (l.text.startsWith('sew ') && !/sew (Right|Left back leg|Right|Arm [2-8]|Spike [2-9])/.test(l.text)) expect(l.say?.length ?? 0, `${s}: ${l.text}`).toBeGreaterThan(0); });
+      expect(p.text).not.toMatch(/undefined|NaN|Infinity/);
+      expect(p.text).not.toContain('—');
+    }
+    const soft = planAnimal(animal('bear', { eyes: 'stitched' })).text;
+    expect(soft).toContain('# Embroidered eyes: right for a child under 3.');
+    expect(soft).toMatch(/eyes on Head: \d+ mm, stitched in K, between Rnds/);
+    expect(soft).not.toContain('Safety eyes');
+  });
+
+  it('is the same every time', () => { for (const s of SPECIES) expect(planAnimal(animal(s)).text).toBe(PLANS.get(s)!.text); });
+});
+
+describe('a design changed', () => {
+  const plain = (d: AnimalDesign, what: string) => { const p = planAnimal(d), c = compilePattern(p.text); expect(c.diagnostics.map((x) => `${what}: ${x.code} ${x.message}`)).toEqual([]); expect(Math.abs(p.heightCm / d.sizeCm - 1), `${what}: ${p.heightCm} for ${d.sizeCm}`).toBeLessThan(0.055); return p; };
+  it('comes out as tall as asked, in any yarn', () => {
+    for (const s of ['bear', 'sheep', 'turtle', 'octopus', 'penguin'] as const) for (const yarnId of ['worsted-4_5.0mm', 'fingering-1_2.75mm']) for (const f of [0.8, 1.6]) { const d = animal(s, { yarnId }); plain({ ...d, sizeCm: +(d.sizeCm * f).toFixed(1) }, `${s} ${yarnId} x ${f}`); }
+  });
+  it('takes every choice', () => {
+    const b = animal('bear'), go = (over: Partial<AnimalDesign>) => plain({ ...b, ...over }, JSON.stringify(over));
+    for (const ears of EARS) go({ ears });
+    for (const muzzle of MUZZLES) go({ muzzle });
+    for (const arms of ARMS) go({ arms });
+    for (const legs of LEGS) go({ legs });
+    for (const tail of TAILS) go({ tail });
+    for (const e of EXTRAS) go({ extras: [e] });
+    for (const posture of ['sitting', 'standing', 'fours'] as const) go({ posture });
+  });
+  it('follows its proportions', () => {
+    const b = animal('bear'), most = (d: AnimalDesign, name: string) => Math.max(...planAnimal(d).defs.find((x) => x.name === name)!.rounds.map((r) => r.count));
+    expect(most({ ...b, proportions: { ...b.proportions, head: 1.3 } }, 'Head')).toBeGreaterThan(most(b, 'Head'));
+    expect(most({ ...b, proportions: { ...b.proportions, body: 1.3 } }, 'Body')).toBeGreaterThan(most(b, 'Body'));
+    const rounds = (d: AnimalDesign, name: string) => planAnimal(d).defs.find((x) => x.name === name)!.rounds.length;
+    expect(rounds({ ...b, proportions: { ...b.proportions, arms: 1.5 } }, 'Arm')).toBeGreaterThan(rounds(b, 'Arm') + 3);
+  });
+  it('can have head and body in one piece', () => {
+    const p = plain(animal('bear', { onePiece: true }), 'one piece');
+    expect(p.defs.map((d) => d.name)).not.toContain('Head');
+    expect(p.text).toContain('# The head begins here.');
+    expect(p.sewing.some((l) => l.text.startsWith('sew Left ear to Body: flat'))).toBe(true);
+  });
+  it('leaves out what cannot be together, and says so', () => {
+    const p = planAnimal(animal('bear', { extras: ['tusks'] }));
+    expect(p.warnings.join()).toContain('Tusks go beside a trunk');
+    expect(p.text).not.toContain('Tusk');
+    expect(() => planAnimal(animal('bear', { sizeCm: 200 }))).toThrow(AnimalError);
+    expect(() => planAnimal(animal('bear', { posture: 'low' }))).toThrow(/made close to the ground/);
+    expect(() => planAnimal(animal('whale', { posture: 'sitting' }))).toThrow(/does not sit or stand/);
+  });
+  it('works from the person’s own gauge', () => {
+    const p = plain(animal('bear', { gauge: { stitches: 24, rows: 26 } }), 'gauge');
+    expect(p.text).toContain('Gauge 24 sts x 26 rounds = 10 cm in sc before stuffing (your own)');
+    expect(p.stitches).toBeGreaterThan(PLANS.get('bear')!.stitches * 1.2);
+  });
+});
+
+describe('shapes', () => {
+  const params = paramsFor(undefined);
+  it('a pressed ear is as wide as asked: half its stitches', () => {
+    const c = flatCounts(50, () => 39, params);
+    expect(c).toHaveLength(8);
+    expect(c.slice(-3)).toEqual([12, 12, 12]);
+    expect(pointCounts(50, 39, params)[0]).toBe(4);
+    const p = pointCounts(50, 39, params);
+    p.slice(1).forEach((n, k) => expect(n).toBeGreaterThanOrEqual(p[k]));
+    expect(discCounts(25, params)).toEqual([6, 12, 18, 24]);
+  });
+  it('a head ends in the neck asked for', () => { for (const end of [12, 18, 24, 30]) { const c = solidCounts(eggDown(50, 95, (end * 6.5 * 1.08) / (2 * Math.PI)), params, { end }); expect(c[c.length - 1]).toBe(end); expect(Math.min(...c.slice(8))).toBeGreaterThanOrEqual(end); } });
+  it('the quick outline is the solved shape, to a few millimetres', () => {
+    for (const [s, name] of [['bear', 'Head'], ['frog', 'Head'], ['whale', 'Body'], ['bear', 'Leg']] as const) {
+      const p = PLANS.get(s)!, d = p.defs.find((x) => x.name === name)!, text = `notation: 2\nparams: dk-3_4.0mm\n${d.rounds.map((r, k) => `Rnd ${k + 1}: ${r.text}. (${r.count})`).join('\n')}\n`;
+      const g = compilePattern(text).pattern!.graph, q = puffed(ringsOf(g, { firstRound: 0, lastRound: g.rounds.length - 1 }, p.params)), j = setupStuffing(buildNetwork(g, p.params, simConfig), simConfig, { stretch: 0.08, sewn: true, mu: 0 });
+      j.run(Infinity);
+      const r = j.report(), z = q.map((v) => v.z);
+      expect(Math.abs(Math.max(...z) - Math.min(0, ...z) - r.height), `${s} ${name} height`).toBeLessThan(5);
+      expect(Math.abs(2 * Math.max(...q.map((v) => v.r)) - r.width), `${s} ${name} width`).toBeLessThan(3);
+    }
+  });
+});
+
+describe('in the Stuffed view', () => {
+  for (const [s, over] of [['bear', {}], ['pig', {}], ['bunny', { sizeCm: 14 }], ['whale', {}], ['cat', { posture: 'fours', sizeCm: 16 }]] as [Species, Partial<AnimalDesign>][]) {
+    it(`${s} ${over.posture ?? ''}: as tall as asked, on its feet, no part inside another, both sides alike`, () => {
+      const d = animal(s, over), g = compiled(planAnimal(d).text).graph, net = buildNetwork(g, paramsFor({ meta: { title: '', params: d.yarnId } } as never), simConfig), j = setupToy(net, simConfig, { stretch: 0.08 }, setupStuffing);
+      j.run(Infinity);
+      const X = j.positions(), r = j.report(), P = g.pieces!, low = (q: (typeof P)[number]) => { let m = Infinity; for (let i = q.firstNode; i <= q.lastNode; i++) m = Math.min(m, X[3 * i + 2]); return m; };
+      expect(r.leftOut).toEqual([]);
+      expect(r.crossings).toBe(0);
+      expect(r.toy!.buried).toEqual([]);
+      const top = Math.max(...P.filter((q) => q.name === 'Head' || (LOW.includes(s) && q.name === 'Body')).map((q) => { let m = 0; for (let i = q.firstNode; i <= q.lastNode; i++) m = Math.max(m, X[3 * i + 2]); return m; }));
+      expect(Math.abs(top / 10 / d.sizeCm - 1)).toBeLessThan(0.07);
+      // sitting: seat and legs on the table; on four legs: all four feet
+      const feet = P.filter((q) => /leg$/.test(q.name)).map(low);
+      for (const f of feet) expect(f).toBeLessThan(4);
+      if (d.posture === 'sitting') expect(low(P.find((q) => q.name === 'Body')!)).toBeLessThan(9);
+      const mid = (q: (typeof P)[number]) => { const m = [0, 0, 0]; for (let i = q.firstNode; i <= q.lastNode; i++) for (let k = 0; k < 3; k++) m[k] += X[3 * i + k] / (q.lastNode - q.firstNode + 1); return m; };
+      for (const q of P) if (q.name.startsWith('Left ')) {
+        const a = mid(q), b = mid(P.find((x) => x.name === q.name.replace('Left', 'Right'))!);
+        expect(Math.hypot(a[0] + b[0], a[1] - b[1], a[2] - b[2]), q.name).toBeLessThan(7);
+        expect(a[0]).toBeGreaterThan(b[0]);
+      }
+      // the face looks at the viewer
+      const eyes = r.toy!.details.find((x) => x.kind === 'eye')!;
+      for (const l of eyes.lines) expect(l[0].out[1]).toBeLessThan(-0.45);
+    }, 30000);
+  }
+});

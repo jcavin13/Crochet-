@@ -11,9 +11,24 @@ import { Maker } from './maker';
 import { bodyUp, eggDown, flatCounts, GROWS, limb, solidCounts } from './shape';
 import { at, CLOSE, explain, FIRM, FLAT, LIGHT, RAD, whole, type Placed, type Stage } from './stage';
 import { animalText } from './text';
-import { AnimalError, type AnimalDesign, type AnimalPlan, type Role } from './types';
+import { AnimalError, type AnimalDesign, type AnimalPlan, type Extra, type Role } from './types';
 
-export function planAnimal(d: AnimalDesign): AnimalPlan {
+/** Leaves out what cannot be there together with something else, and says so. */
+export function settled(d: AnimalDesign): { design: AnimalDesign; left: string[] } {
+  const left: string[] = [], out = { ...d, extras: [...d.extras] }, drop = (x: Extra, why: string) => { if (out.extras.includes(x)) { out.extras = out.extras.filter((e) => e !== x); left.push(why); } };
+  const own = d.posture === 'low' || d.posture === 'arms';
+  if (own !== ['turtle', 'whale', 'octopus'].includes(d.species)) throw new AnimalError(own ? 'Only a turtle, a whale or an octopus is made close to the ground.' : `A ${d.species} is made close to the ground; it does not sit or stand.`);
+  if (d.muzzle !== 'trunk' && d.muzzle !== 'none') drop('tusks', 'Tusks go beside a trunk, so they are left out.');
+  if (d.ears === 'none') drop('innerears', 'There are no ears to line.');
+  if (d.ears === 'floppy') drop('innerears', 'The inside of ears that hang down does not show, so it is left out.');
+  if (d.extras.includes('eyebumps')) drop('eyepatches', 'The eyes sit on bumps, so there are no patches round them.');
+  if (d.posture === 'fours') { drop('belly', 'The belly of an animal on four legs does not show, so its patch is left out.'); drop('wings', 'Wings are made for animals that sit or stand.'); drop('spikes', 'Spikes are made for animals that sit or stand.'); }
+  if (out.onePiece && !(d.posture === 'sitting' || d.posture === 'standing')) out.onePiece = false;
+  return { design: out, left };
+}
+
+export function planAnimal(asked: AnimalDesign): AnimalPlan {
+  const { design: d, left } = settled(asked);
   const base = paramSetById(d.yarnId);
   if (!base) throw new AnimalError('Choose a yarn first.');
   if (d.gauge && !(d.gauge.stitches > 0 && d.gauge.rows > 0)) throw new AnimalError('Enter stitches and rounds in 10 cm, both above zero.');
@@ -26,7 +41,7 @@ export function planAnimal(d: AnimalDesign): AnimalPlan {
     built = build(d, params, H);
     if (Math.abs(built.tall - want) < Math.abs(best.tall - want)) best = built;
   }
-  const { m, tall } = best, warnings: string[] = [], count = new Map(m.defs.map((x) => [x.name, x.rounds.reduce((s, r) => s + r.count, 0)])), widest = Math.max(...m.defs.flatMap((x) => x.rounds.map((r) => r.count)));
+  const { m, tall } = best, warnings = [...left], count = new Map(m.defs.map((x) => [x.name, x.rounds.reduce((s, r) => s + r.count, 0)])), widest = Math.max(...m.defs.flatMap((x) => x.rounds.map((r) => r.count)));
   if (widest < 30) warnings.push('At this size the animal has few stitches, so small parts lose their shape. A thinner yarn or a larger animal shows more.');
   const plan: AnimalPlan = {
     design: d, params, gauge: d.gauge ?? gaugeFromParams(base, 'sc'), measured: !!d.gauge, defs: m.defs, makes: m.makes, sewing: m.sewing,
@@ -70,8 +85,11 @@ function upright(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
     tall = m.height(hd) + m.height(bd);
   }
   const g: Stage = { d, L, m, H, hw, head, body };
-  face(g); ears(g); arms(g); uprightLegs(g); belly(g); backParts(g); tail(g);
-  return { m, tall: tall + legs };
+  face(g); ears(g); arms(g);
+  const legLow = uprightLegs(g);
+  belly(g);
+  backParts(g, tail(g));
+  return { m, tall: tall - Math.min(0, legLow) };
 }
 
 /** An animal on four legs: the body lies, worked from the chest to the back end; the head is sewn on top of its front. */
@@ -91,14 +109,19 @@ function fours(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
 
   const r = (L.legW * H) / 2, leg = m.def('Leg', solidCounts(limb(r * 1.1, r, L.legL * H * p.legs, 0.24), P), woolly ? 'dark' : d.species === 'fox' ? (i, k) => (i < k * 0.45 ? 'dark' : 'main') : 'main', { before: ['A leg, from the foot up.', FIRM] });
   const names = ['Left front leg', 'Right front leg', 'Left back leg', 'Right back leg'].map((x) => m.make(x, leg)), deg = 148 * RAD;
-  [m.share(body, 0.24), m.share(body, 0.78)].forEach((round, k) => {
+  // front and back pair where the body is equally thick, or the animal leans
+  const front = m.share(body, 0.24), wide = m.at(body, front).r;
+  let rear = m.share(body, 0.78);
+  for (let q = m.share(body, 0.66); q <= m.share(body, 0.88); q++) if (Math.abs(m.at(body, q).r - wide) < Math.abs(m.at(body, rear).r - wide) - 0.3) rear = q;
+  [front, rear].forEach((round, k) => {
     const [l, q] = m.pair(body, round, deg), o = m.open(names[2 * k], leg, body, round, l, { ways: ['down'] }), below = Math.round(((Math.PI - deg) * body.def.rings[round - 1].count) / Math.PI - (2 * m.radius(leg)) / (m.w * GROWS));
     explain(m, `${k ? 'Back' : 'Front'} legs: sew the open edges to Rnds ${o.from} to ${o.to} of the body, ${Math.max(0, below)} stitches apart underneath. ${k ? 'Check that all four feet stand on the table before you sew.' : 'They point straight down.'}`);
     m.open(names[2 * k + 1], leg, body, round, q, { ways: ['down'] });
   });
   tail(g);
-  const mid = m.at(body, m.share(body, 0.24)).r;
-  return { m, tall: m.height(leg) + mid * Math.cos(Math.PI - deg) * 0.96 + m.at(body, on).r + m.height(hd) - 0.25 * m.radius(hd) };
+  // heights over the middle of the body: the feet, and the top of the head, whose neck sinks a little over the round back
+  const low = m.extent(leg, m.at(body, front).r * Math.cos(deg), 90 - deg / RAD, -90).low, back = m.at(body, on), sink = m.radius(hd) ** 2 / (4 * back.r);
+  return { m, tall: back.r - sink + m.height(hd) - low };
 }
 
 /** Eight arms round the foot of a ball. */
@@ -110,12 +133,12 @@ function octopus(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
   m.say(`hold Body: Rnd 1 at the top, ${at(body.spot, 'front')}.`);
   face(g);
   const r = (L.legW * H) / 2, arm = m.def('Arm', solidCounts([{ r: 0, z: 0 }, { r: 0.5 * r, z: 0.06 * L.legL * H }, { r: 0.72 * r, z: 0.4 * L.legL * H * p.legs }, { r, z: L.legL * H * p.legs }], P), 'main', { before: ['An arm, from its tip.', LIGHT] });
-  const round = m.roundAt(body, 1.05 * m.radius(arm)), ring = body.def.rings[round - 1].count;
+  const round = m.roundAt(body, 1.15 * m.radius(arm)), ring = body.def.rings[round - 1].count;
   for (let k = 0; k < 8; k++) {
     const name = m.make(`Arm ${k + 1}`, arm), o = m.open(name, arm, body, round, whole(m, body, round, ((k + 0.5) * Math.PI) / 4), { ways: ['out'] });
     if (!k) explain(m, `Arms: sew the open edges of all eight to Rnds ${o.from} to ${o.to} of the body, ${+(ring / 8).toFixed(1)} stitches from the middle of one to the middle of the next, starting either side of the front.`);
   }
-  return { m, tall: m.height(def) };
+  return { m, tall: m.height(def) - Math.min(0, m.extent(arm, m.up(body, round), m.faces(body, round, m.radius(arm)), 0).low) };
 }
 
 /** A round body close to the ground, worked from the top down, its underside in another colour. */
@@ -133,7 +156,7 @@ function whale(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
   if (d.tail !== 'none') {
     const long = L.tailL * H * p.tail, r = (L.tailW * H) / 2, tl = m.def('Tail', solidCounts([{ r: 0, z: 0 }, { r: 0.3 * r, z: 0.03 * long }, { r: 0.42 * r, z: 0.3 * long }, { r: 0.68 * r, z: 0.7 * long }, { r, z: long }], P), 'main', { before: ['The tail, from its narrow end.', FIRM] });
     m.make('Tail', tl);
-    const round = m.slope(body, 4), n = body.def.rings[round - 1].count, st = ((m.mid(body, round) - 1 + n / 2) % n) + 1, s = m.site('Tail', tl, -1, 3), o = m.open('Tail', tl, body, round, st, { ways: ['out', 'up'], turn: at(s.spot, 'top') });
+    const round = m.slope(body, 4), n = body.def.rings[round - 1].count, st = ((m.mid(body, round) - 1 + n / 2) % n) + 1, s = m.site('Tail', tl, 1, 3), o = m.open('Tail', tl, body, round, st, { ways: ['out', 'up'], turn: at(s.spot, 'top') });
     explain(m, `Tail: sew the open edge to Rnds ${o.from} to ${o.to} of the body, in the middle of the back, so that it rises to its end.`);
     if (d.tail === 'fluke') {
       const fl = 0.42 * H * p.tail, wide = 0.26 * H * p.tail, f = m.def('Fluke', flatCounts(fl, (t) => wide * (t < 0.6 ? Math.sin((t / 0.6) * 0.5 * Math.PI) ** 0.85 : 1 - 0.5 * ((t - 0.6) / 0.4)), P), 'main', { flat: true, before: ['One half of the tail fin, from its tip in.', FLAT] });
@@ -163,5 +186,5 @@ function turtle(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
     m.open(names[1], leg, body, lr, q, { ways: ['out', 'down'] });
   });
   tail(g);
-  return { m, tall: m.height(body.def) + 0.25 * H * p.legs * 0.6 };
+  return { m, tall: m.height(body.def) - Math.min(0, m.extent(leg, m.up(body, lr), m.faces(body, lr, m.radius(leg)), -45).low) };
 }

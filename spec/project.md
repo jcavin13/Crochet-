@@ -26,6 +26,7 @@ or space of an earlier piece.
           shape?: { n, rect?, from?, part? },  // the definition's declared outline (from: global round index; part: half / quarter)
           joins?: PieceJoin[],          // the side pairs this piece joins (below)
           worksInto?: { piece, round }[] }  // rounds of earlier pieces its stitches are worked into (round: global index; notation.md 3.13)
+  // graph.sewing? (absent unless the text has a sew / hold / eyes on … line): 3.y below
   PieceJoin { piece, side, to, toSide, method, point?, toPoint?, pointAt?, toPointAt?, blo?, easing?, at?, index?, toIndex? }
             // side `side` of piece `piece` is joined to side `toSide` of piece `to`; method:
             // "as you go" | "sc seam" | "sl st seam" | "whip stitch" | "mattress"
@@ -286,6 +287,56 @@ per piece, but it does not count as one that "writes its own joins": made with `
 its joins out with `along side … of …`). `validateGraph` checks that each `worksInto` entry names a
 piece made before it and a round of that piece (`G_PIECE`).
 
+### 3.y Sewing pieces on: stuffed animals (2026-12-24)
+
+Finished pieces worked in rounds are sewn together into one object. Every piece that is sewn on has one line; the piece the
+others are sewn to is held:
+
+```
+hold Body: Rnd 1 at the bottom, st 28 of Rnd 11 at the front.
+sew Head to Body: edge to edge, st 34 of Rnd 14 at the front.
+sew Muzzle to Head: over Rnds 14-21, centred on st 32 of Rnd 17, st 8 of Rnd 3 at the top.
+sew Left ear to Head: flat, from st 15 of Rnd 3 to st 41 of Rnd 9, cupped, pointing up.
+sew Left arm to Body: edge shut, from st 14 of Rnd 22 to st 9 of Rnd 20, pointing down and forwards.
+sew Belly to Body: laid flat, centred between sts 28 and 29 of Rnd 12.
+eyes on Head: 10 mm, between Rnds 13 and 14, either side of sts 28-36.
+nose on Muzzle: in K, filled, from st 5 of Rnd 2 to st 9 of Rnd 2 to st 1 of Rnd 1.
+mouth on Muzzle: in K, from st 1 of Rnd 1 to st 1 of Rnd 3 and from st 5 of Rnd 4 to st 1 of Rnd 3 to st 17 of Rnd 4.
+```
+
+* **They make no stitch.** Counts, chart, 2D layout and the free, blocked and table states are those of the pieces alone.
+  `graph.sewing` carries the lines, resolved: `{ hold?, parts, details }` (`types.ts`, `pattern.schema.json`).
+* **A place** is a stitch top: `st 12 of Rnd 7` counts the stitches of that round from its start. `between sts 12 and 13` is the
+  gap (12.5 in the graph); `between sts 36 and 1` the one where a round of 36 begins.
+* **How the edge is sewn.** `over Rnds a-b, centred on …`: the open last round is spread on the other piece as a ring. `flat`:
+  the piece is pressed flat, both layers, and its last round sewn shut along the line between two places. `edge shut`: the same
+  edge on a piece that is stuffed. `edge to edge`: last round to last round (a neck). `all round Rnd n`: round a whole round.
+  `laid flat`: a flat piece lies on the other one and is sewn round its edge. `cupped`: the two ends lie nearer together
+  than the edge is wide, so it curves open to the front.
+* **Which way it points.** Without `pointing`, straight out. `up`, `down`, `forwards`, `backwards` are those of the object as it is
+  held; `out` is level, away from the piece it is sewn to. Two words are halfway between.
+* **Held.** `hold` says where Rnd 1 of the piece lies and which stitch faces the front (or the top); without it, Rnd 1 is at the bottom
+  and the start of the rounds at the back. `st 34 of Rnd 14 at the front` on a `sew` line turns the piece that is sewn on.
+  Left and right in a name are only names.
+* **Eyes and embroidery.** `eyes`: safety eyes of that size, or dots `stitched in K`. Lines run straight from place to place;
+  `filled` is satin stitch from the first edge to the rest of the outline. Counts and yarn leave them out.
+* **Order.** Lines may stand in any order after the pieces they name are defined; they are read once all pieces are made. Which piece hangs on
+  which decides the order in space, not the order of the lines.
+* **Every such line was an error before** (2026-12-24): the words before the colon have a space between them, so no line is a header
+  (`sew:` alone still is one, an unknown one), and a colon is nothing a round, a make line or a seam line can go on with.
+  23 080 texts with such a line put into them were all errors for the compiler before, and the compiled form of 1345 built-in texts is unchanged
+  (`docs/audit/2026-12-24-animals/`).
+* **US and UK terms**: the lines name no stitch, so they read the same in both.
+* **Yarn**: whip stitch, 3 × the length of every edge that is sewn (`estimateYarn` → `seams`). **Counter**: a piece says what it is sewn to, and
+  after the last stitch the sewing lines are listed.
+* **Diagnostics.** `E_SEW_PLACE`: a round or stitch the piece does not have, the middle outside the rounds named, a piece sewn twice, to itself or
+  in a ring, `hold` for a piece that is itself sewn on. `W_SEW_FIT`: the edge and the place it is sewn to differ (a ring by more
+  than about half of its width, a shut edge by more than a fifth and more than a stitch, `edge to edge` by more than a quarter of the
+  stitches); the message gives both sizes. `W_SEW_OVERLAP`: two parts sewn to the same place. The sizes are those of a rough form (`core/project/sewing.ts`): every round a
+  circle as wide as its count, turned to lie over the stitches it is worked into.
+* **Limits**: only pieces worked in rounds are placed in 3D; one edge per piece; nothing is sewn between two other parts. The app's own animals:
+  `core/animal`.
+
 ## 4. Join methods (rules that expand to graph nodes)
 
 | Method | What is made | Rule |
@@ -387,5 +438,5 @@ long continuous seams (all horizontal, then all vertical).
 ## 6. Out of scope for v0.1
 
 Joining in the middle of a piece (only last rounds and whole sides), three-dimensional
-assemblies (bags, garments, amigurumi limbs), partial-side joins, joining while working rows
+assemblies other than parts sewn on (3.y: no bags, no garments), partial-side joins, joining while working rows
 other than the last, and continuous-yarn JAYG that travels between motifs without fastening off.

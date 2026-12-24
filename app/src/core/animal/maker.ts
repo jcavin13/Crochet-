@@ -8,13 +8,15 @@
 import { compilePattern } from '../notation';
 import type { ParamSet } from '../params';
 import { stitchParam } from '../params';
-import { ringsOf, spotAngle, type RoundRing } from '../project/sewing';
+import { ringsOf, spotAngle, spotPoint, type RoundRing } from '../project/sewing';
 import type { Facing, Way } from '../graph/types';
+import { puffed } from './puff';
 import { GROWS, roundsOf } from './shape';
 import type { PieceDef, PieceRound, Role, SewLine } from './types';
 
 const TAU = 2 * Math.PI;
-export interface Def extends PieceDef { rings: RoundRing[] }
+/** `out`: radius and height of every round as the part comes out, stuffed or flat (mm). */
+export interface Def extends PieceDef { rings: RoundRing[]; out: { r: number; z: number }[] }
 
 /**
  * A piece as it stands. `sense`: 1 when its stitches run from the front to the animal's left. `lo` to `hi`: the rounds that
@@ -23,7 +25,7 @@ export interface Def extends PieceDef { rings: RoundRing[] }
 export interface Site { name: string; def: Def; zero: number; sense: 1 | -1; k: number; lo: number; hi: number; down: boolean }
 
 /** parts worked out before (the same rounds at the same gauge) */
-const RINGS = new Map<string, RoundRing[]>();
+const KNOWN = new Map<string, Pick<Def, 'rings' | 'out'>>();
 
 export class Maker {
   readonly defs: Def[] = [];
@@ -36,19 +38,20 @@ export class Maker {
   /** A definition from its counts. */
   def(name: string, counts: readonly number[], role: Role | ((k: number, n: number) => Role), o: { before?: string[]; notes?: Record<number, string[]>; flat?: boolean; after?: string[]; wool?: (k: number) => boolean } = {}): Def {
     const rounds: PieceRound[] = roundsOf(counts, typeof role === 'string' ? () => role : (k) => role(k, counts.length), o.wool);
-    const d: Def = { name, rounds, before: o.before ?? [], ...(o.notes ? { notes: o.notes } : {}), flat: !!o.flat, ...(o.after ? { after: o.after } : {}), rings: this.rings(name, rounds) };
+    const d: Def = { name, rounds, before: o.before ?? [], ...(o.notes ? { notes: o.notes } : {}), flat: !!o.flat, ...(o.after ? { after: o.after } : {}), ...this.formed(name, rounds, !!o.flat) };
     this.defs.push(d);
     return d;
   }
-  /** The rounds as they lie over each other, read off the compiled part. */
-  private rings(name: string, rounds: readonly PieceRound[]): RoundRing[] {
-    const text = `terms: US\nnotation: 2\n${rounds.map((r, k) => `Rnd ${k + 1}: ${r.text}. (${r.count})`).join('\n')}\n`, key = `${this.w} ${this.h}\n${text}`;
-    let R = RINGS.get(key);
+  /** The rounds as they lie over each other, read off the compiled part, and how it comes out. */
+  private formed(name: string, rounds: readonly PieceRound[], flat: boolean): Pick<Def, 'rings' | 'out'> {
+    const text = `terms: US\nnotation: 2\n${rounds.map((r, k) => `Rnd ${k + 1}: ${r.text}. (${r.count})`).join('\n')}\n`, key = `${this.w} ${this.h} ${flat}\n${text}`;
+    let R = KNOWN.get(key);
     if (!R) {
       const c = compilePattern(text), g = c.pattern?.graph;
       if (!g) throw new Error(`${name}: ${c.diagnostics.map((x) => x.message).join(' ')}`);
-      if (RINGS.size > 400) RINGS.clear();
-      RINGS.set(key, R = ringsOf(g, { firstRound: 0, lastRound: g.rounds.length - 1 }, this.params));
+      const rings = ringsOf(g, { firstRound: 0, lastRound: g.rounds.length - 1 }, this.params);
+      if (KNOWN.size > 400) KNOWN.clear();
+      KNOWN.set(key, R = { rings, out: flat ? rings.map((q) => ({ r: q.r, z: q.z })) : puffed(rings) });
     }
     return R;
   }
@@ -56,8 +59,9 @@ export class Maker {
   say(text: string, ...say: string[]) { this.sewing.push({ text, ...(say.length ? { say } : {}) }); }
 
   /** Sizes of a part as it is worked (`flat` ones do not grow with stuffing). */
-  radius(def: Def, round = def.rounds.length): number { return def.rings[round - 1].r * (def.flat ? 1 : GROWS); }
-  height(def: Def): number { return def.rings[def.rings.length - 1].z * (def.flat ? 1 : GROWS) + (def.flat ? 0 : 0.9 * this.h); }
+  radius(def: Def, round = def.rounds.length): number { return def.out[round - 1].r; }
+  /** … from its lowest stitch to its highest, with the yarn's own thickness */
+  height(def: Def): number { const z = def.out.map((q) => q.z); return Math.max(...z) - Math.min(0, ...z) + 0.5 * this.w; }
 
   /** A piece that others are sewn to; its front is chosen at `round`, opposite the start of the rounds there. */
   site(name: string, def: Def, sense: 1 | -1, round: number, part: { lo?: number; hi?: number; down?: boolean } = {}): Site & { spot: string } {
@@ -82,7 +86,7 @@ export class Maker {
   centred(s: Site, round: number, st: number): string { const t = this.spotOn(s, round, st); return t.startsWith('b') ? `centred ${t}` : `centred on ${t}`; }
 
   /** How wide (mm) and how high from Rnd 1 a round stands. */
-  at(s: Site, round: number): { r: number; z: number } { const R = s.def.rings[round - 1]; return { r: R.r * s.k, z: R.z * s.k }; }
+  at(s: Site, round: number): { r: number; z: number } { return s.def.out[round - 1]; }
   last(s: Site): number { return s.def.rounds.length; }
   /** Height of a round over the lowest one of its part (mm). */
   up(s: Site, round: number): number { const z = this.at(s, round).z; return s.down ? this.at(s, s.hi).z - z : z - (s.lo > 1 ? this.at(s, s.lo).z : 0); }
@@ -119,15 +123,58 @@ export class Maker {
   }
   /** Point of a place in the piece's own frame: along the axis from Rnd 1, to its front, to the animal's left. */
   point(s: Site, round: number, angle: number): [number, number, number] { const p = this.at(s, round); return [p.z, p.r * Math.cos(angle), p.r * Math.sin(angle)]; }
-  /** Two rounds of the part between which a line at one angle is `long` mm, its middle nearest to `deg` above the middle: upper, lower. */
-  span(s: Site, deg: number, angle: number, long: number): [number, number] {
-    let best: [number, number] = [s.lo, s.hi], score = Infinity;
-    for (let a = s.lo; a < s.hi; a++) for (let b = a + 1; b <= s.hi; b++) {
-      const p = this.point(s, a, angle), q = this.point(s, b, angle), far = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-      const e = Math.abs(far - long) / this.h + Math.abs((this.slopeOf(s, a) + this.slopeOf(s, b)) / 2 - deg) / 12;
-      if (e < score) { score = e; best = [a, b]; }
+  /**
+   * A line `long` mm from round a to round b, its middle at `angle`: the two places on the animal's left and on its right,
+   * whole stitches. `off`: how far (mm) the worse of the two sides is from that length. `spread`: how many stitches the ends
+   * may move to either side.
+   */
+  slant(s: Site, a: number, b: number, angle: number, long: number, spread = [Math.ceil((1.2 * long) / this.w) + 1, 0]): { left: [number, number]; right: [number, number]; from: number; off: number } {
+    let best = Infinity, out = { left: [1, 1] as [number, number], right: [1, 1] as [number, number], from: angle, off: Infinity };
+    const na = s.def.rings[a - 1].count, nb = s.def.rings[b - 1].count, place = (r: number, st: number) => this.point(s, r, this.angleOf(s, r, st)), rest = (r: number, st: number) => spotPoint(s.def.rings, 1, { round: r, st }).map((v) => v * s.k);
+    for (let i = -spread[1]; i <= spread[0]; i++) for (let j = -spread[1]; j <= spread[0]; j++) {
+      const A = this.pair(s, a, angle - (i * TAU) / na / 2), B = this.pair(s, b, angle + (j * TAU) / nb / 2);
+      // (as the piece comes out, and as the pattern is checked when it is read)
+      const off = Math.max(...[0, 1].flatMap((k) => [place, rest].map((f) => { const p = f(a, A[k]), q = f(b, B[k]); return Math.abs(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) - long); })));
+      const e = off / this.w + 0.3 * Math.abs(i - j) + (spread[1] ? 0.3 * (Math.abs(i) + Math.abs(j)) : 0);
+      if (e < best) { best = e; out = { left: [A[0], B[0]], right: [A[1], B[1]], from: Math.abs(this.angleOf(s, a, A[0])), off }; }
     }
-    return s.down ? best : [best[1], best[0]];
+    return out;
+  }
+  /** The angle from the front of a stitch, −180° to 180°. */
+  angleOf(s: Site, round: number, st: number): number { const v = s.sense * (spotAngle(s.def.rings[round - 1], st) - s.zero); return v - TAU * Math.round(v / TAU); }
+  /** An edge `long` mm sewn on across the rounds at one angle, its middle nearest to `deg` above the middle of the part: upper round, lower round, stitches. */
+  across(s: Site, deg: number, angle: number, long: number): { a: number; b: number; left: [number, number]; right: [number, number] } {
+    let best = Infinity, out: { a: number; b: number; left: [number, number]; right: [number, number] } | undefined;
+    const upper = (x: number, y: number): [number, number] => (s.down ? [x, y] : [y, x]);
+    for (let x = s.lo; x < s.hi; x++) for (let y = x + 1; y <= s.hi && y - x <= long / this.h + 2; y++) {
+      const [a, b] = upper(x, y), l = this.slant(s, a, b, angle, long, [1, 1]), e = l.off / this.w + Math.abs((this.slopeOf(s, a) + this.slopeOf(s, b)) / 2 - deg) / 10;
+      if (e < best) { best = e; out = { a, b, left: l.left, right: l.right }; }
+    }
+    return out!;
+  }
+  /** How steeply the surface faces up round a place, taken over what a part of radius `r` covers (degrees; 0: level, −90: straight down). */
+  faces(s: Site, round: number, r = 0): number {
+    const R = Math.max(1.2 * r, 2 * this.w), c = { r: this.at(s, round).r, u: this.up(s, round) };
+    let out = 0, up = 0;
+    for (let k = s.lo; k < s.hi; k++) {
+      const a = { r: this.at(s, k).r, u: this.up(s, k) }, b = { r: this.at(s, k + 1).r, u: this.up(s, k + 1) }, q = 1 - (((a.r + b.r) / 2 - c.r) ** 2 + ((a.u + b.u) / 2 - c.u) ** 2) / (R * R), d = b.u < a.u ? -1 : 1;
+      // (the outward normal of the band between two rounds, as wide as it is round the axis)
+      if (q > 0) { const f = (q * (a.r + b.r)) / 2; out += f * d * (b.u - a.u); up -= f * d * (b.r - a.r); }
+    }
+    return (Math.atan2(up, out) * 180) / Math.PI;
+  }
+  /** The lowest and the highest point of a part that leaves a place at height `z` facing `from` degrees up and turns to `to` (as core/sim/toy.ts sets it). */
+  extent(def: Def, z: number, from: number, to: number): { low: number; high: number } {
+    const O = def.out, n = O.length, long = O[n - 1].z + 0.5 * this.w, r0 = O[n - 1].r, b = ((to - from) * Math.PI) / 180, T = Math.min(0.95 * long, Math.max(2.4 * Math.abs(b) * r0, long > 5 * r0 ? 0.7 * long : 0));
+    let low = Infinity, high = -Infinity, h = z, k = n - 1;
+    const steps = 60, dt = long / steps;
+    for (let i = 0; i <= steps; i++) {
+      const t = i * dt, u = T > 0 ? Math.min(1, t / T) : 1, a = (from * Math.PI) / 180 + b * u * u * (3 - 2 * u);
+      while (k > 0 && O[n - 1].z - O[k].z < t) k--;
+      const r = Math.cos(a) * (i === steps ? 0 : O[k].r);
+      low = Math.min(low, h - r); high = Math.max(high, h + r); h += Math.sin(a) * dt;
+    }
+    return { low, high };
   }
   /** Stitches between the edges of two parts as wide as `def`, sewn either side of the front of a round. */
   apart(s: Site, round: number, angle: number, r: number): number { const n = s.def.rings[round - 1].count, [a, b] = this.pair(s, round, angle), d = Math.min(Math.abs(a - b), n - Math.abs(a - b)); return Math.max(0, Math.round(d - (2 * r) / (this.w * s.k))); }

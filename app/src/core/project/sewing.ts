@@ -18,6 +18,8 @@ const TAU = 2 * Math.PI;
 export interface RoundRing { count: number; r: number; z: number; turn: number; w: number; h: number }
 export type P3 = [number, number, number];
 const LEAN = 1.1;
+/** A stuffed piece is about this much larger than its stitches at rest (the Stuffed view: 3 to 8 %). */
+const FULL = 1.05;
 
 /** The counted stitches of a round, in working order. */
 export const roundStitches = (g: Graph, round: number): number[] => {
@@ -136,11 +138,12 @@ function check(parts: SewnPart[], g: Graph, rings: (id: number) => RoundRing[], 
     const who = `${pieces[p.piece].name} to ${pieces[p.to].name}`, spot = (s: Spot) => spotPoint(T, first, s);
     if (p.how === 'open') {
       const wide = 2 * edge.r, deep = T.slice(p.rounds![0] - first, p.rounds![1] - first + 1).reduce((t, R) => t + R.h, 0);
-      if (off(deep / wide, OPEN_FIT)) warn(p, 'W_SEW_FIT', `${who}: the open edge is ${cm(wide)} across, but Rnds ${lab(p.rounds![0])}-${lab(p.rounds![1])} are ${cm(deep)}. About ${Math.max(1, Math.round(wide / T[p.at!.round - first].h))} rounds would fit.`);
+      if (off(deep / wide, OPEN_FIT) && Math.abs(deep - wide) > 1.3 * edge.h) warn(p, 'W_SEW_FIT', `${who}: the open edge is ${cm(wide)} across, but Rnds ${lab(p.rounds![0])}-${lab(p.rounds![1])} are ${cm(deep)}. About ${Math.max(1, Math.round(wide / T[p.at!.round - first].h))} rounds would fit.`);
       place.push({ p, at: [spot(p.at!)], reach: edge.r });
     } else if (p.how === 'flat' || p.how === 'shut') {
-      const wide = (edge.count * edge.w) / 2, line = lineOn(T, first, p.from!, p.until!), long = line.reduce((s, q, k) => s + (k ? far(q, line[k - 1]) : 0), 0);
-      if (off(long / wide, p.cupped ? CUPPED_FIT : FLAT_FIT)) warn(p, 'W_SEW_FIT', `${who}: the edge is ${cm(wide)} wide when flat, but the two ends are ${cm(long)} apart.`);
+      const wide = (edge.count * edge.w) / 2, line = lineOn(T, first, p.from!, p.until!), long = FULL * far(line[0], line[line.length - 1]);
+      // (whole stitches: a stitch more or less can always be eased in)
+      if (off(long / wide, p.cupped ? CUPPED_FIT : FLAT_FIT) && Math.abs(long - wide) > 1.2 * edge.w) warn(p, 'W_SEW_FIT', `${who}: the edge is ${cm(wide)} wide when flat, but the two ends are ${cm(long)} apart.`);
       place.push({ p, at: line, reach: 0.4 * edge.w });
     } else if (p.how === 'round') {
       const on = T[p.rounds![0] - first];

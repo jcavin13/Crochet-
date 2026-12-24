@@ -948,3 +948,36 @@ spoilt on purpose are named.
 
 **Limits.** The shape shown is on the balloon. Whether the ball keeps it once the balloon is gone depends on the stiffener, which is not in this, nor is the
 rubber giving way. How a thread stretches is not measured (swatch task 16). The height of the poles, where many threads lie over one another, is not modelled.
+
+### 7.7 Pieces sewn together (viewer only, TypeScript only)
+
+The Stuffed view of a pattern with sewing lines (`toy.ts`; spec/project.md 3.y). Everything is read from `graph.sewing`; `simulate()`, the free, blocked, table and
+ball states and the verdicts never use it, and a pattern without such lines is shown as before.
+
+**Each piece by itself.** A stuffed piece is filled as in §7.5, its open end closed by a flat lid, always evenly (µ = 0): the packed filling holds a piece to its own
+form, and the form of counts that go up by six, then none, then six is much too squat (a head with a neck came out a fifth too low). A piece sewn on `flat` is not solved. It is a sheet
+folded at both sides: every stitch lies as far from the first ring as it was worked, each round an arc round the ring, half in front and half
+behind, 0.3 stitch widths either side of the middle. A piece `laid flat` keeps its rounds as circles. Pieces of one definition are shaped once.
+
+**Placing**, the piece it is sewn to first. The surface normal at the seam is the mean over the triangles within about the part's own radius.
+* *Open edge.* The part's axis lies along the normal. Each stitch of its last round moves along the normal until it lies 0.3 stitch widths off the surface; the mean of these moves
+  shifts the whole part, the rest fades out over 2 radii.
+* *Pointing.* The middle line leaves the surface along the normal and turns smoothly to the direction asked for within 2·θ·ρ (θ the angle, ρ the radius at the seam, so that the inner side of the bend is not
+  squeezed); a part more than five radii long turns over 0.7 of its length. If a stitch away from the seam came nearer to the piece it is sewn to than half a
+  stitch, the part turns only as far as it can: it rests there (`resting`).
+* *Shut edge.* Near the seam the tube's section goes over into a flat edge half its stitches wide, and it turns within 1.6 rounds, like a hinge. When it hangs, its inner side goes straight down from the seam.
+* *Flat.* The sheet stands on the line between its two ends and turns only round that line. Pointing down it goes on step by step, half a stitch clear of the surface: it hangs over what
+  is below. Cupped, it is bent round its middle line until its ends lie where the pattern says.
+* *Edge to edge.* Along the axis of the other piece; the two last rounds are brought to the same ring, fading over five rounds.
+* *Laid flat.* Every stitch as far along the surface from the middle as it is from the first ring.
+
+The object then stands on its lowest stitch and opens from the front.
+
+**Checks** (`toy.test.ts`): every edge lies on its surface, neither floating nor buried; left and right mirror each other to within a stitch (a spiral climbs half a round from one side to
+the other); parts of one definition have the same shape; `buried` lists any stitch of one piece inside another, away from its seam (none in the sixteen animals); lengths in a bent part change
+by less than a tenth on average.
+
+**Assumed, not calculated**: the bend at the seam and its length, that a part keeps its shape while it is sewn on, the thickness of a pressed part, the hinge of a shut edge. No weight: an
+arm rests on the body only because it is told to point down. The seam does not pull the two surfaces in, and parts do not push each other aside. The gaps between
+the stitches are drawn in the yarn's colour, not as stuffing: such pieces are worked tighter than the stitch sizes of the yarn sets say.
+

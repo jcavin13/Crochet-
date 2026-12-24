@@ -148,19 +148,19 @@ function land(Q: Placed, p: V, n: V): number | null {
   return best;
 }
 const faceOf = (T: Float64Array, t: number): V => cross([T[t + 3] - T[t], T[t + 4] - T[t + 1], T[t + 5] - T[t + 2]], [T[t + 6] - T[t], T[t + 7] - T[t + 1], T[t + 8] - T[t + 2]]);
-/** The way the triangle whose middle lies nearest to p faces. */
-function nearestFace(T: Float64Array, p: V): V {
+/** The triangle whose middle lies nearest to p. */
+function nearest(T: Float64Array, p: V): number {
   let best = Infinity, at = 0;
   for (let t = 0; t < T.length; t += 9) {
     const q = ((T[t] + T[t + 3] + T[t + 6]) / 3 - p[0]) ** 2 + ((T[t + 1] + T[t + 4] + T[t + 7]) / 3 - p[1]) ** 2 + ((T[t + 2] + T[t + 5] + T[t + 8]) / 3 - p[2]) ** 2;
     if (q < best) { best = q; at = t; }
   }
-  return unit(faceOf(T, at));
+  return at;
 }
 /** Which way the surface faces round p: the triangles within `r`, each by its area. */
 function facing(Q: Placed, p: V, r: number): V {
   // of a pressed part, the layer nearest to p
-  const layer = Q.shape.kind === 'flat' ? nearestFace(Q.T, p) : null;
+  const layer = Q.shape.kind === 'flat' ? faceOf(Q.T, nearest(Q.T, p)) : null;
   const T = Q.T, near = (R: number): V => {
     let n: V = [0, 0, 0];
     for (let t = 0; t < T.length; t += 9) {
@@ -173,9 +173,10 @@ function facing(Q: Placed, p: V, r: number): V {
   };
   for (let R = r; ; R *= 1.6) { const n = near(R); if (len(n) > 1e-6 || R > 1000) return unit(n); }
 }
-/** Signed distance to a straight piece, outside positive; far outside when it is bent. */
+/** Signed distance to a stuffed piece, outside positive: to its outline, or to the nearest triangle of one that is bent. */
 function clear(Q: Placed, p: V): number {
-  if (!Q.straight) return Infinity;
+  if (Q.shape.kind !== 'stuffed') return Infinity;
+  if (!Q.straight) { const t = nearest(Q.T, p), n = unit(faceOf(Q.T, t)); return dot(sub(p, mean([0, 3, 6].map((k): V => [Q.T[t + k], Q.T[t + k + 1], Q.T[t + k + 2]]))), n); }
   const { o, a, line } = Q.straight, v = sub(p, o), z = dot(v, a);
   return outlineDistance(line, len(add(v, a, -z)), z).d;
 }
@@ -238,7 +239,7 @@ function twist(net: Network, p: SewnPart, S: Shape, first: number, f: Frame, ben
 function placeOpen(net: Network, p: SewnPart, S: Shape, Q: Placed, first: number, firstOf: number): { X: Float64Array; bent: boolean; resting: boolean } {
   const c = placedSpot(net, Q, firstOf, p.at!), n = facing(Q, c, Math.max(S.rimR * 1.2, 2 * S.w)), way = wayOf(p.ways, n), { bend: ask, q } = angleTo(n, way);
   const f: Frame = { o: c, n, q, k: cross(n, q) }, top = S.Z[S.Z.length - 1], long = top + 0.5 * S.w;
-  const over = (b: number) => Math.min(0.95 * long, Math.max(2 * b * S.rimR, long > 5 * S.rimR ? 0.7 * long : 0));
+  const over = (b: number) => Math.min(0.95 * long, Math.max(2.4 * b * S.rimR, long > 5 * S.rimR ? 0.7 * long : 0));
   const N = S.X.length / 3, X = new Float64Array(S.X.length);
   // where the edge lands, by the angle round it
   const lay = (bend: number) => {
@@ -361,19 +362,21 @@ function placeShut(net: Network, p: SewnPart, S: Shape, Q: Placed, firstOf: numb
     // the first stitch lies on the side of the body; round the part from there
     const tri = Math.abs(a) <= Math.PI / 2 ? a / (Math.PI / 2) : Math.sign(a) * (2 - Math.abs(a) / (Math.PI / 2));
     const flat = [(Math.PI / 2) * r * tri, -Math.sign(Math.cos(a)) * HALF_THICK * S.w * Math.min(1, 3 * (1 - Math.abs(tri)))];
-    return { x: (1 - g) * r * Math.sin(a) + g * flat[0], y: -(1 - g) * r * Math.cos(a) + g * flat[1] };
+    return { x: (1 - g) * r * Math.sin(a) + g * flat[0], y: -(1 - g) * r * Math.cos(a) + g * flat[1], out: (1 - g) * r };
   };
   // (d × f = −k at every bend, with f the part's outer side: the way it faces once it hangs)
   const side: V = [-k[0], -k[1], -k[2]], sec = Array.from({ length: N }, (_, i) => section(at(S.X, i)));
   const L = landing(Q, n, S.rim.map((i) => ({ x: sec[i].x, p: add(c, side, sec[i].x) })));
   const lay = (bend: number) => {
+    // a part that hangs has its inner side straight down from the seam, and all of its thickness outside that
+    const hang = Math.min(1, bend / (0.5 * Math.PI));
     for (let i = 0; i < N; i++) {
       const t = top - S.X[3 * i + 2], M = middle({ ...f, o: add(c, n, L.mid + LIFT * S.w) }, bend, over, t), out: V = [-M.q[0], -M.q[1], -M.q[2]];
-      const z = add(add(add(M.p, side, sec[i].x), out, sec[i].y), M.d, (L.at(sec[i].x) - L.mid) * fade(t, Math.max(4 * S.h, soft)));
+      const z = add(add(add(M.p, side, sec[i].x), out, sec[i].y + hang * sec[i].out), M.d, (L.at(sec[i].x) - L.mid) * fade(t, Math.max(4 * S.h, soft)));
       X[3 * i] = z[0]; X[3 * i + 1] = z[1]; X[3 * i + 2] = z[2];
     }
   };
-  const free = () => { for (let i = 0; i < N; i++) if (top - S.X[3 * i + 2] > 1.5 * S.h && clear(Q, at(X, i)) < 0.5 * S.w) return false; return true; };
+  const free = () => { for (let i = 0; i < N; i++) if (top - S.X[3 * i + 2] > 1.5 * S.h && clear(Q, at(X, i)) < 0.5 * LIFT * S.w) return false; return true; };
   lay(ask);
   if (ask <= 0 || free()) return { X, resting: false };
   let lo = 0, hi = ask;
@@ -440,7 +443,9 @@ export function setupToy(net: Network, cfg: SimConfig, o: StuffOptions, stuff: (
     if (shapes.has(key) || jobs.has(key)) continue;
     if (kind === 'laid') shapes.set(key, disc(N, params, N.graph.rounds.map((_, q) => roundStitches(N.graph, q)).filter((ids) => ids.length)));
     else if (kind === 'flat') shapes.set(key, pressed(N, params, (r as { surface: ClosedSurface }).surface));
-    else { const job = stuff(N, cfg, { stretch: o.stretch, sewn: true, mu: o.mu }); jobs.set(key, { job, surface: job.surfaces[0], net: N }); }
+    // evenly filled, like air (mu 0). Packed fibre would hold each part to its own form, and the form of counts that go up by six,
+    // then none, then six is much too squat: a head with a neck came out a fifth lower than its rounds are long
+    else { const job = stuff(N, cfg, { stretch: o.stretch, sewn: true, mu: o.mu ?? 0 }); jobs.set(key, { job, surface: job.surfaces[0], net: N }); }
   }
   const list = [...jobs.values()], gathered = new Set<number>();
   let whole: { X: Float64Array; report: ToyReport } | null = null, done = 0;
