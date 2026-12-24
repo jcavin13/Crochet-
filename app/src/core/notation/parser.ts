@@ -12,6 +12,7 @@ import type {
   LegItem, LoopModAst, PaletteEntry, PatternAst, Place, RepeatItem, RoundAst, RoundLabel, RoundRef, SkipItem, SkippedNote, Span, StitchItem, StitchSpec,
   Target, Times, Unit,
 } from './ast';
+import { parseForms } from '../form/shape';
 import { colorLabel, COLOR_KEY_RE, paletteKey, parsePalette, parseShape, parseShapeFrom } from './headers';
 import { matchHeader, matchLabel, stripComment, tokenize, type Token } from './lexer';
 import { baseFromWord, tchHeight, unknownStitchHint } from './vocab';
@@ -209,6 +210,8 @@ export function parse(text: string): ParseResult {
     } else if (h.key === 'symmetry') {
       // the symmetry a design declares (notation.md 1): kept in meta.extra, read by the symmetry check
       if (!/^[CD]\d+\b/.test(h.value.trim())) add('warning', 'W_UNKNOWN_HEADER', `symmetry: must name a group, as in "symmetry: D8" (rotation and mirror) or "symmetry: C8 (rotation only)", but found "${h.value}" — kept in meta.extra.`, h.span);
+    } else if (h.key === 'form' && parseForms(h.value)) {
+      // the form that stiffened lace is dried on (notation.md 1): kept in meta.extra, read by the 3D view
     } else if (!KNOWN_HEADERS.has(h.key)) {
       add('warning', 'W_UNKNOWN_HEADER',
         `unknown header "${h.key}" — kept in meta.extra. Known headers: ${[...KNOWN_HEADERS].filter((k) => k !== 'notation').join(', ')}.`, h.span);

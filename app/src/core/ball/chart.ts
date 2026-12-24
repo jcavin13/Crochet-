@@ -44,7 +44,7 @@ export class Chart {
    */
   constructor(readonly b: Build, readonly lines: readonly Line[], readonly ease = 1.06, readonly clear = 3.6, readonly sharp = true) {}
   private get wide() { return this.b.g.params.stitches.dc.width; }
-  private look(s: number, arc: number): RowAt { return { k: this.k, s, lat: s / (Math.PI * this.b.g.R), room: arc / this.wide }; }
+  private look(s: number, arc: number): RowAt { return { k: this.k, s, lat: this.b.lat(s), room: arc / this.wide }; }
   private reach(tall: High | 'puff') { const s = this.b.s + this.b.g.params.stitches[tall].height; return { s, arc: arcAt(this.b.g, Math.min(s, this.b.end)) }; }
 
   /** The stitches of a round in working order, from the place where the round below begins. */
