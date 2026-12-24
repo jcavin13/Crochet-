@@ -13,6 +13,8 @@ const ALL = ['bear', 'bunny', 'cat', 'dog', 'fox', 'pig', 'mouse', 'elephant', '
       page.on('pageerror', (e) => say(`PAGE ERROR ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error') say(`CONSOLE ${m.text().slice(0, 200)}`); });
       const t00 = Date.now(); await page.goto(`${url}#/animals?animal=${id}`); await page.waitForSelector('.an-stage[data-mark]', { timeout: 120000 }); rows.push([id, 'first', Date.now() - t00].join('\t'));
       const settle = async (what, before, t0) => {
+        // FAST: every choice clicked, the page looked at after each; the picture waited for at the end of a tab only
+        if (process.env.FAST) { await page.waitForTimeout(180); rows.push([id, what, 0].join('\t')); } else
         await page.waitForFunction((m) => { const s = document.querySelector('.an-stage'); return s.dataset.state === 'ready' && s.dataset.mark !== m; }, before, { timeout: 60000 }).then(() => rows.push([id, what, Date.now() - t0].join('\t')), async () => { const s = await page.evaluate(() => ({ ...document.querySelector('.an-stage').dataset })); say(`no new picture after ${what}: ${JSON.stringify(s)}`); });
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); if (wide > 0) say(`${what}: ${wide} px sideways`);
         const bad = await page.locator('.an-results .ui-badge--error').count(); if (bad) say(`${what}: ${await page.locator('.an-results .ui-badge--error').first().innerText()}`);
@@ -34,6 +36,7 @@ const ALL = ['bear', 'bunny', 'cat', 'dog', 'fox', 'pig', 'mouse', 'elephant', '
         const sl = await page.locator('.an-panel input[type="range"]').count();
         for (let k = 0; k < sl; k++) { const el = page.locator('.an-panel input[type="range"]').nth(k), m = await mark(), t0 = Date.now(), name = await el.evaluate((e) => document.querySelector(`label[for="${e.id}"]`)?.textContent ?? ''); await el.focus(); for (let q = 0; q < 4; q++) await page.keyboard.press('ArrowRight'); await settle(`${tab}/${name.slice(0, 24)} +20 %`, m, t0); }
       }
+      if (process.env.FAST) await page.waitForFunction(() => document.querySelector('.an-stage').dataset.state === 'ready', undefined, { timeout: 90000 }).catch(() => say('never ready again'));
       await page.getByRole('tab', { name: 'Colours', exact: true }).click();
       for (let k = 0; k < 4; k++) await page.locator('.an-set').nth(k).click();
       await page.getByRole('tab', { name: 'Size', exact: true }).click();

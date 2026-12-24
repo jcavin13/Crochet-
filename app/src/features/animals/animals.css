@@ -111,6 +111,9 @@
 .an-needs svg { margin-top: 2px; color: var(--ink-2); }
 .an-needs .an-ink { justify-content: center; margin-top: 4px; }
 
+/* A choice that is scrolled to (by the keyboard, a screen reader) stops between the picture with its tabs and the bar at the bottom, not behind them. */
+@media (max-width: 999px) { .an-panel :is(button, input, select, label, summary) { scroll-margin: calc(var(--an-under) + 64px) 0 calc(var(--tabbar-h) + var(--safe-bottom, 0px) + var(--s-3)); } }
+
 .an-card:focus-visible, .an-chip:focus-visible, .an-set:focus-visible, .an-round:focus-visible { outline: none; box-shadow: var(--focus); }
 
 @media (min-width: 1000px) {
