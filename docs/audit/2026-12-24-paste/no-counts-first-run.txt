@@ -1,0 +1,4 @@
+# messer.mts 2 2000 --bare, before anything was mended for patterns without counts
+567 texts read; right 471 (357 without a question), asked 14, said so 76, WRONG WITHOUT ASKING 6; rounds read 4091/4567
+# balls.mts 400 1 --lines, first run
+400 shapes without a count or a round number: right 340 (239 without a question), asked 16, said so 30, WRONG WITHOUT ASKING 14

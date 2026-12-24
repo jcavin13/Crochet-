@@ -58,6 +58,17 @@ behind it at all ("R4: sc 2, inc"), which is always asked. Other evidence that n
 parts of a round are mostly alike ("ch 3, 5 dc in next sp, *6 dc in next sp* x3" makes four parts of six
 only if the chain counts); a loop or stitches left over at the end; a repeat that is cut short.
 
+### When the rounds have no labels
+
+"MR with 6 sc / inc x 6 / (1 sc, inc) x 6 / 6 rounds even": one round to a line. Plain arithmetic
+(`flow.ts`) counts how many stitches of the round below each line uses up. A line that uses up exactly
+that many, or says "around", is a round; two lines that only do so together are one broken line; a line
+that does neither is not made to fit. In a ring any number fits, so "MR 6 sc" and "6 sc" below it could
+be one round: that is asked. "6 rounds even", "sc even for 3 rounds", "3 rounds of sc" are that many
+rounds; a colour on a line of its own holds from there on.
+
+### What is shown as confirmed
+
 The page shows the difference: a number that the pattern gives too has a tick, one that only the
 reading makes has a dashed edge, and one line at the top says how many rounds have nothing to check
 against. A pattern without any number says so before anything else, and nothing on its page is green.
@@ -75,13 +86,16 @@ pattern or asked about; `*…* rep from *`, `[ ] 6 times`, `6 times ( )`, `x6`, 
 nested; "around", "to last 3 sts", "ending with …"; joins of all kinds; spirals; colours; several
 parts with "make 2", also named in front of their work ("Centre: …", "Nut (tan): …"); "repeat Row 2 until 60 cm", "Rows 3-6
 until you have 30 rows", "until you have 10 sts" (worked out row by row), "the last 2 rows"; "Ch a multiple of 6 + 1"; borders
-round a piece worked in rows; rounds told in sentences or one to a line without numbers, from the ring on.
+round a piece worked in rows; rounds told in sentences or one to a line without numbers;
+"double every 2nd st", "decrease every 4th and 5th st"; a start behind other words ("Market bag base. Ch 4, join …").
 
 ## What it cannot read yet
 
 - Several rounds in one sentence without a full stop or a label between them ("mr 6, inc x6 (12), (sc, inc) x6 (18)"; "in round 2, work …").
 - "In every corner 3 dc, ch 2, 3 dc with a ch 1 in between": shapes told rather than worked.
 - Corner to corner, chainless foundations, short rows, joining motifs as you go, stitches into rounds further down than plain "of Rnd 3".
+- "Decrease every 4th stitch": it leaves open which two are taken together ("every 4th and 5th" is read).
+- "Body: same as head": kept as a note.
 - "Continue increasing in this way": it needs the rounds written out.
 - Sewing and assembly are kept as notes; the parts are not joined to each other.
 - Pieces of more than 50,000 stitches (the app's own limit): as many rows as fit are shown, and it says so.
