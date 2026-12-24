@@ -43,5 +43,6 @@
   .dh-how { font-size: var(--text-sm); }
   .dh-how > summary { padding-block: 4px; line-height: 1.4; }
   .dh-tool { padding: 0 10px; }
-  .dh-undo { margin-left: auto; }
+  .dh-undo { margin-left: auto; gap: 2px; }
 }
+@media (max-width: 380px) { .dh-tools { gap: 6px; } .dh-tool { padding: 0 8px; gap: 4px; } .dh-undo { gap: 0; } }
