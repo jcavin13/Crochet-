@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramsFor } from '../params';
-import { verdictReliability } from '../../features/sim/explain';
+import { pinsSentence, verdictReliability } from '../../features/sim/explain';
 import { blockFlat } from './blockflat';
 import { embeddingIssues, referenceEmbedding, selectPins } from './embedding';
 import { buildNetwork, countsAsStitch, type Network } from './network';
@@ -131,6 +131,7 @@ describe('pinned out', () => {
     expect(b.notJudged.length).toBeGreaterThan(5);
     // … and the view says it, too, not "can't judge this piece"
     expect(b.byLength).toBe(true);
+    expect(pinsSentence(b, { rows: true } as Parameters<typeof pinsSentence>[1])).toBe(`${b.pins.length - 22} pins along the lower edge, the wings alike, and a wire through the 22 row ends of the long edge.`);
     const none = { ...b, rounds: b.rounds.map((r) => ({ ...r, judged: false })) };
     expect(verdictReliability(none)).toBeNull();
     expect(verdictReliability({ ...none, byLength: undefined })?.why).toBe('unjudged');

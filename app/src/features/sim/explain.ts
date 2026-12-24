@@ -135,7 +135,9 @@ export function modeText(mode: SimMode, k: PieceKind, hollow = false): string {
 }
 
 /** Where the blocked piece is pinned, in the piece's words ("8 pins round the edge" for rows). */
-export function pinsSentence(f: Pick<FlatBlockSummary, 'pins' | 'repeats' | 'valleys' | 'symmetric'>, k: PieceKind): string {
+export function pinsSentence(f: Pick<FlatBlockSummary, 'pins' | 'repeats' | 'valleys' | 'symmetric' | 'wire'>, k: PieceKind): string {
+  // a shawl (physics.md 7.9)
+  if (f.wire) return `${f.pins.length - f.wire} pins along the lower edge, the wings alike, and a wire through the ${f.wire} row ends of the long edge.`;
   const sym = f.symmetric ? ', placed symmetrically' : '';
   if (k.rows) return `${f.pins.length} pins round the edge${sym}.`;
   const where = f.repeats

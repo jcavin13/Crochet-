@@ -122,6 +122,8 @@ export interface FlatBlockSummary {
   notJudged: NotJudged[];
   /** (7.9) a shawl: its rows are judged by how long they are for their place, those in `notJudged` too */
   byLength?: true;
+  /** (7.9) a shawl: how many of `pins`, the last ones, are row ends on the wire along the long edge */
+  wire?: number;
 }
 
 /**
@@ -502,7 +504,7 @@ function flatSummary(net: Network, f: FlatBlockResult): BlockSummary {
     pinCount: f.pins.length, pinNodes: f.pins.map((p) => p.node),
     flat: {
       verdict: f.verdict, reason: f.reason, message: f.message, needed: f.needed, neededRound: f.neededRound, s: f.s, natural: f.natural, naturalBound: f.naturalBound, rounds: f.rounds,
-      pins: f.pins, pinMode: f.pinMode, sewnEnds: f.sewnEnds, repeats: f.repeats, symmetric: f.symmetric, valleys: f.valleys, solves: f.solves.length, ms: f.ms, disagrees: f.disagrees, convergence: f.convergence, shownS: f.shownS, notJudged: f.notJudged, ...(f.byLength ? { byLength: f.byLength } : {}),
+      pins: f.pins, pinMode: f.pinMode, sewnEnds: f.sewnEnds, repeats: f.repeats, symmetric: f.symmetric, valleys: f.valleys, solves: f.solves.length, ms: f.ms, disagrees: f.disagrees, convergence: f.convergence, shownS: f.shownS, notJudged: f.notJudged, ...(f.byLength ? { byLength: f.byLength } : {}), ...(f.wire ? { wire: f.wire } : {}),
     },
   };
 }
