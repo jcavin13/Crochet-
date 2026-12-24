@@ -318,7 +318,7 @@ mouth on Muzzle: in K, from st 1 of Rnd 1 to st 1 of Rnd 3 and from st 5 of Rnd 
 * **Held.** `hold` says where Rnd 1 of the piece lies and which stitch faces the front (or the top); without it, Rnd 1 is at the bottom
   and the start of the rounds at the back. `st 34 of Rnd 14 at the front` on a `sew` line turns the piece that is sewn on.
   Left and right in a name are only names.
-* **Eyes and embroidery.** `eyes`: safety eyes of that size, or dots `stitched in K`. Lines run straight from place to place;
+* **Eyes and embroidery.** `eyes`: safety eyes of that size, or dots `stitched in K`. A line between two or three places runs straight, one through four or more is a curve;
   `filled` is satin stitch from the first edge to the rest of the outline. Counts and yarn leave them out.
 * **Order.** Lines may stand in any order after the pieces they name are defined; they are read once all pieces are made. Which piece hangs on
   which decides the order in space, not the order of the lines.
