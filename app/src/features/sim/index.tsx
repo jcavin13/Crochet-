@@ -2,6 +2,7 @@
 // and compare the simulated shape with the analytic flatness check.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { NoPatternYet } from '@/app/NoPatternYet';
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
 import type { Pattern } from '@/core/graph';
 import { analyzeFlatness, plainFlatness, verdictLabel, type RoundClass } from '@/core/flatness';
@@ -14,7 +15,7 @@ import { SimView, usePalette, type ColorBy, type SimStatus } from './SimView';
 import { BlockExplain, BlockVerdict } from './BlockVerdict';
 import { ClosedAssembly } from './ClosedAssembly';
 import {
-  APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, BLOCKED_SHAPE_NOTE, checkAgrees, checkName, closedShapeNote, explainDisagreement, flatIntended, modeText, pieceKind,
+  APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, BLOCKED_SHAPE_NOTE, checkAgrees, checkName, closedShapeNote, explainDisagreement, flatIntended, modeText, MODE_SHORT, pieceKind,
   joinCount, regionsSentence, shapeMeasures, shapeRowLabel, sizeWords, unitWord, verdictReliability, type PieceKind, type SimMode,
 } from './explain';
 import { chartStepLabel } from '@/features/chart/stepLabel';
@@ -34,14 +35,15 @@ export default function SimPage() {
   const params = useParams();
   const navigate = useNavigate();
   useEffect(() => {
-    if (!params.id && cur.id && cur.status === 'ready') navigate(patternHref('sim', cur.id), { replace: true });
-  }, [params.id, cur.id, cur.status, navigate]);
+    if (!params.id && cur.chosen && cur.id && cur.status === 'ready') navigate(patternHref('sim', cur.id), { replace: true });
+  }, [params.id, cur.id, cur.chosen, cur.status, navigate]);
 
+  if (!cur.chosen) return <NoPatternYet />;
   if (cur.status === 'loading') return <div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div>;
   if (cur.status === 'missing' || !cur.record) {
     return (
       <Page>
-        <EmptyState title="Pattern not found" actions={<Link className={buttonClass()} to="/library">Open the library</Link>}>
+        <EmptyState title="Pattern not found" actions={<Link className={buttonClass()} to="/library">My patterns</Link>}>
           It may have been deleted, or it lives in another browser.
         </EmptyState>
       </Page>
@@ -50,7 +52,7 @@ export default function SimPage() {
   if (!cur.pattern) {
     return (
       <Page wide className="sim-page">
-        <PageHeader kicker="3D view" title={cur.record.title} actions={<PatternPicker value={cur.id} />} />
+        <PageHeader title={cur.record.title} actions={<PatternPicker value={cur.id} />} />
         <EmptyState
           title={cur.pending ? 'Checking the pattern…' : 'This pattern has errors'}
           actions={<Link className={buttonClass('primary')} to={patternHref('editor', cur.id!)}>Fix it in the Editor</Link>}
@@ -143,7 +145,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
 
   return (
     <Page wide className="sim-page">
-      <PageHeader kicker="3D view" title={title} actions={<PatternPicker value={id} />} />
+      <PageHeader title={title} actions={<PatternPicker value={id} />} />
       <div className="sim-layout">
         <div className="sim-main">
           <div className="sim-toolbar">
@@ -154,6 +156,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             <span className="spacer" />
             <IconButton icon="cube" label="Reset view" onClick={() => setResetKey((k) => k + 1)} />
           </div>
+          <p className="sim-mode-short small" data-testid="sim-mode-short">{MODE_SHORT[mode]}{mode === 'blocked' && <> <Link to="/help/notation?at=blocked">More</Link></>}</p>
           <SimView pattern={pattern} params={params} uptoRound={round} blocked={blocked} colorBy={prefs.colorBy === 'piece' && !isProject ? 'round' : prefs.colorBy}
             onStatus={onStatus} resetViewKey={resetKey} table={table} stuff={mode === 'stuffed' ? stuff : undefined} onStuff={setStuff} ball={mode === 'ball'} balloon={balloon ? undefined : false} form={mode === 'form'} formColor={form ? undefined : false} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />
           <p className="sim-mode-note small muted" data-testid="sim-mode-note">{modeText(mode, kind, status?.hollow)}</p>

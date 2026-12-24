@@ -259,6 +259,6 @@ describe('a part that is begun from its outline', () => {
       expect(b.converged()).toBe(true); expect((b.filling as { iterations: number }).iterations).toBeLessThan(0.35 * (a.filling as { iterations: number }).iterations);
       expect(b.report().stretch).toBeCloseTo(0.08, 3);
     }
-  }, 30000);
+  });
 });
 

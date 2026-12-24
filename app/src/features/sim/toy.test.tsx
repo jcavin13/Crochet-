@@ -58,5 +58,5 @@ describe('one animal after another in the same picture', () => {
       const here = put(pool, marks), fresh = put(new Map(), marks);
       here.forEach((b, k) => { expect(b.min.distanceTo(fresh[k].min), marks[k].key).toBeLessThan(1e-6); expect(b.max.distanceTo(fresh[k].max), marks[k].key).toBeLessThan(1e-6); });
     }
-  }, 60000);
+  });
 });

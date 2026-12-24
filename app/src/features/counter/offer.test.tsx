@@ -34,7 +34,7 @@ describe('K1: the Counter tab offers the pattern you were on', () => {
     const html = landing({ fromPattern: ID });
     expect(html).toContain('data-testid="ctr-offer"');
     expect(html).toContain(`Count this pattern: ${title}`);
-    expect(html.indexOf('ctr-offer')).toBeLessThan(html.indexOf('Continue where you left off'));
+    expect(html.indexOf('ctr-offer')).toBeLessThan(html.indexOf('Start counting a pattern'));
     expect(landing()).not.toContain('ctr-offer');
     expect(landing({ fromPattern: 'fixture:no_such_pattern' })).not.toContain('ctr-offer');
   });

@@ -1,11 +1,12 @@
 /** The choices of the lace ball page: how it is made, the idea, size, thread and balloon. Everything offered is read from the ideas' data. */
 import type { ReactNode } from 'react';
-import { ballThreads, CONSTRUCTIONS, formsOf, ideasOf, leastOf, mostOf, ordersOf, PICOTS, SIZES, SIZE_STEP, withChoice, type BallDesign, type Construction, type Idea } from '@/core/ball';
+import { ballThreads, CONSTRUCTIONS, formsOf, ideasOf, leastOf, mostOf, ordersOf, PICOTS, SIZES, SIZE_STEP, withChoice, type BallDesign, type Idea } from '@/core/ball';
 import { Picks } from '@/features/hats/parts';
 import { Button, SegmentedControl, Select, Slider, Toggle } from '@/ui';
 import { change, cleanName, type BallsState } from './state';
+import { WayPicks } from './Ways';
 import { takes, THREADS, type ThreadChoice } from './threads';
-import { across, BALLOONS, contrast, ideaWord, secondFor, THREAD_COLORS, WAY_WORDS } from './words';
+import { across, BALLOONS, contrast, ideaWord, secondFor, THREAD_COLORS } from './words';
 
 export interface ControlsProps {
   state: BallsState;
@@ -29,8 +30,7 @@ function Look({ state, commit, barred }: ControlsProps) {
   return (
     <Section id="look" title="How it looks">
       <div className="ui-field"><span className="ui-field__label">Made as</span>
-        <SegmentedControl<Construction> className="ht-seg" label="Made as" value={d.construction} onChange={(construction) => commit(change(state, { construction }))} options={CONSTRUCTIONS.map((value) => ({ value, label: WAY_WORDS[value].label, title: WAY_WORDS[value].blurb }))} />
-        <span className="ui-field__hint">{WAY_WORDS[d.construction].blurb}</span></div>
+        <WayPicks value={d.construction} onChange={(construction) => commit(change(state, { construction }))} /></div>
       <div className="ui-field"><span className="ui-field__label">Idea</span>
         <Picks<Idea> label="Idea" className="lb-chips" value={d.idea} onChange={(idea) => commit(change(state, { idea }))} options={ideasOf(d.construction).map((value) => ({ value, label: ideaWord(value), name: ideaWord(value), className: 'lb-chip', why: why({ idea: value }, value === d.idea) }))} />
         {more > 0 && <span className="ui-field__hint">{more} more {more === 1 ? 'idea is' : 'ideas are'} made another way: change “Made as” to see {more === 1 ? 'it' : 'them'}.</span>}</div>

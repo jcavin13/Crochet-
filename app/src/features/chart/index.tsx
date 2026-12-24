@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { NoPatternYet } from '@/app/NoPatternYet';
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
 import { TILES_NOTE, analyzeFlatness, plainFlatness, verdictLabel } from '@/core/flatness';
 import type { ParamSet } from '@/core/params';
@@ -50,14 +51,15 @@ function PatternChartPage() {
   const params = useParams();
   const navigate = useNavigate();
   useEffect(() => {
-    if (!params.id && cur.id && cur.status === 'ready') navigate(patternHref('chart', cur.id), { replace: true });
-  }, [params.id, cur.id, cur.status, navigate]);
+    if (!params.id && cur.chosen && cur.id && cur.status === 'ready') navigate(patternHref('chart', cur.id), { replace: true });
+  }, [params.id, cur.id, cur.chosen, cur.status, navigate]);
 
+  if (!cur.chosen) return <NoPatternYet />;
   if (cur.status === 'loading') return <div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div>;
   if (cur.status === 'missing' || !cur.record) {
     return (
       <Page>
-        <EmptyState title="Pattern not found" actions={<Link className={buttonClass()} to="/library">Open the library</Link>}>
+        <EmptyState title="Pattern not found" actions={<Link className={buttonClass()} to="/library">My patterns</Link>}>
           It may have been deleted, or it lives in another browser.
         </EmptyState>
       </Page>
@@ -66,7 +68,7 @@ function PatternChartPage() {
   if (!cur.pattern) {
     return (
       <Page wide className="ch-page">
-        <PageHeader kicker="Chart" title={cur.record.title} actions={<PatternPicker value={cur.id} />} />
+        <PageHeader title={cur.record.title} actions={<PatternPicker value={cur.id} />} />
         <EmptyState
           title={cur.pending ? 'Checking the pattern…' : 'This pattern has errors'}
           actions={<Link className={buttonClass('primary')} to={patternHref('editor', cur.id!)}>Fix it in the Editor</Link>}
@@ -79,7 +81,7 @@ function PatternChartPage() {
   if (cur.pattern.graph.nodes.length > MAX_CHART_NODES) {
     return (
       <Page wide className="ch-page">
-        <PageHeader kicker="Chart" title={cur.record.title} actions={<PatternPicker value={cur.id} />} />
+        <PageHeader title={cur.record.title} actions={<PatternPicker value={cur.id} />} />
         <ChartTooBig nodes={cur.pattern.graph.nodes.length} />
       </Page>
     );
@@ -191,11 +193,11 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
   return (
     <Page wide className={`ch-page${prefs.print ? ' is-print' : ''}`}>
       <PageHeader
-        kicker="Chart"
         title={title}
         actions={id ? (
           <div className="row">
             <Link className={buttonClass('default', 'sm')} to={patternHref('counter', id)}><Icon name="counter" size={18} />Counter</Link>
+            <Button size="sm" icon="pattern" onClick={print} disabled={hidden}>Print the chart</Button>
           </div>
         ) : (
           <div className="row">

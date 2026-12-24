@@ -1,14 +1,11 @@
 /** The animal page (#/animals): pick an animal, change it, see it stuffed in 3D beside the choices, and leave with the pattern. */
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { GeneratorCall } from '@/app/frozen/key';
-import { navByKey } from '@/app/nav';
-import { LabelWithNew } from '@/app/NewBadge';
-import { animalInTerms, needsOf, type Species } from '@/core/animal';
+import { DesignerHeader } from '@/app/DesignerHeader';
+import { animalInTerms, LOOKS, needsOf, type Species } from '@/core/animal';
 import { SeedNote } from '@/features/designer/contract';
 import { useSaveOpen } from '@/features/designer/DoilyDesigner';
-import { DesignerHeader, QuickButton } from '@/features/designer/Header';
 import { historyOf, record, redo, undo, type History } from '@/features/designer/history';
-import { RedoIcon, UndoIcon } from '@/features/designer/icons';
 import { Button, Icon, Page } from '@/ui';
 import { Controls } from './Controls';
 import { pictureOf } from './pictures';
@@ -75,7 +72,6 @@ export function AnimalPage({ state, commit, look, shown, lucky, undo: onUndo, re
   const now = useRef({ state, open, commit }); now.current = { state, open, commit };
   const onTitle = useCallback((t: string) => now.current.commit(change(now.current.state, { title: cleanTitle(t) }), 'title'), []), onTerms = useCallback((terms: 'US' | 'UK') => now.current.commit({ ...now.current.state, terms }), []), onOpen = useCallback((f: string) => now.current.open(f), []);
   const show = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  const { label, isNew } = navByKey.animals, title = <LabelWithNew label={label} isNew={isNew} />;
   const how = <>
     <p>Pick an animal. Every part is worked in rounds, stuffed and sewn on; the page works out the rounds for the height and yarn you choose, and where each part goes.</p>
     <p>What you see in 3D is this pattern: every stitch of every part, stuffed firmly and set where the pattern says. The shape is worked out, not measured, so yours may lean or curve a little differently.</p>
@@ -88,22 +84,17 @@ export function AnimalPage({ state, commit, look, shown, lucky, undo: onUndo, re
   if (state.view === 'start') return (
     <Page wide className="dz-page ht-page an-page">
       <div ref={top} className="an-top" />
-      <DesignerHeader title={title} actions={null} kind={null} how={how} />
-      <Start now={state.begun ? state.design.species : undefined} onPick={choose} onSurprise={lucky.onNext} onBack={state.begun ? () => look('make') : undefined} />
+      <DesignerHeader page="animals" how={how} surprise={{ onClick: lucky.onNext }} />
+      <Start now={state.begun ? state.design.species : undefined} onPick={choose} onBack={state.begun ? () => look('make') : undefined} />
     </Page>
   );
   return (
     <Page wide className="dz-page ht-page an-page">
       <div ref={top} className="an-top" />
-      <DesignerHeader title={title} kind={null} actions={<fieldset className="an-actions" disabled={!ready} aria-label="Save and open">{actions}</fieldset>} how={how}
-        tools={<>
-          <QuickButton icon="grid" onClick={() => look('start')}>Another animal</QuickButton>
-          <div className="dz-undo" role="group" aria-label="Undo and redo">
-            <button type="button" className="dz-iconbtn" aria-label="Undo" title="Undo" disabled={!onUndo} onClick={onUndo}><UndoIcon /></button>
-            <button type="button" className="dz-iconbtn" aria-label="Redo" title="Redo" disabled={!onRedo} onClick={onRedo}><RedoIcon /></button>
-          </div>
-          <SurpriseBar state={state} lucky={lucky} onState={commit} />
-        </>} />
+      <DesignerHeader page="animals" kind={LOOKS[state.design.species].title.toLowerCase()} actions={<fieldset className="an-actions" disabled={!ready} aria-label="Save and open">{actions}</fieldset>} how={how}
+        start={{ label: 'Another animal', short: 'Animals', onClick: () => look('start') }} surprise={{ onClick: lucky.onNext }} history={{ undo: onUndo, redo: onRedo }}>
+        <SurpriseBar state={state} lucky={lucky} onState={commit} />
+      </DesignerHeader>
       <div className="an-main">
         <div className="an-show" ref={stage}><Stage state={state} shown={shown} /></div>
         <Controls state={state} plan={shown.current ? made?.plan ?? null : null} commit={commit} />
@@ -143,11 +134,14 @@ function Stage({ state, shown }: { state: AnimalsState; shown: Shown }) {
 /** What it is, in a few words, and the way to the pattern. */
 function About({ state, shown, ready, onUndo, onPattern }: { state: AnimalsState; shown: Shown; ready: boolean; onUndo?: () => void; onPattern: (t: ResultTab) => void }) {
   const { made, error } = shown, plan = made?.plan, u = state.units, d = state.design, how = stands(d), needs = useMemo(() => (plan ? needsOf(plan) : null), [plan]);
+  // what found no room on the face: any slider can bring that about, so it is said under the picture
+  const crowded = plan ? plan.notes.filter((n) => n.by === 'extras' && / no room for /.test(n.why)) : [];
   return (
     <section className="ui-card an-about" aria-label="Your animal in short" aria-busy={!ready || undefined}>
       <p className="ht-hat__name">{d.title.trim() || 'Your animal'}</p>
       {error ? <div className="an-error" role="alert"><p><Icon name="alert" size={16} /> <span><strong>This one cannot be made.</strong> {error}</span></p>{onUndo && <Button size="sm" onClick={onUndo}>Undo the last change</Button>}</div>
         : <p className="an-about__line" aria-live="polite">{plan ? <><strong>About {length(plan.heightCm, u)} tall</strong>{how && `, ${how}`}. {plan.makes.length} parts, {plan.stitches.toLocaleString('en')} stitches, {needs!.stuffingG} g of stuffing.</> : 'Working it out…'}</p>}
+      {ready && crowded.length > 0 && <div className="an-said"><Icon name="info" size={16} /><ul>{crowded.map((n) => <li key={n.why}>{n.why}</li>)}</ul></div>}
       <p className="ht-note" role="status">{shown.unchanged && !error ? 'That change is smaller than one stitch or round, so the pattern stays the same.' : <>Estimated from {plan?.measured ? 'your gauge' : 'usual stitch sizes'}. Drag the picture to turn it, pinch or scroll to come closer.</>}</p>
       <div className="ht-btns"><Button variant="primary" size="sm" icon="pattern" onClick={() => onPattern('pattern')}>See the pattern</Button><Button size="sm" icon="library" onClick={() => onPattern('needs')}>What you need</Button></div>
       {state.seed !== undefined && <SeedNote seed={state.seed} what="Surprise" className="an-seed" />}

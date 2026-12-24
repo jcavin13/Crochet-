@@ -1,4 +1,4 @@
-// The Design tab: shape, presets and "surprise me"; the layer builder (rounds centre outward with
+// The Design tab: shape, premade designs and "surprise me" (their buttons are in the page's header); the layer builder (rounds centre outward with
 // thumbnails, plain-words numbers, flatness, colour, running size; add / insert / duplicate /
 // remove / reorder / lock; undo / redo; the corner-group alternatives with one-tap fixes; "add a
 // round" suggestions and "the next 3 rounds"); size & edge (target across, stitches per side,
@@ -23,7 +23,9 @@ import { FrozenNote } from '@/features/designer/contract';
 import type { GeneratorCall } from '@/app/frozen/key';
 import type { FrozenChoice } from '@/app/frozen/frozen';
 import { historyOf, record, redo, sync, undo, type History } from '@/features/designer/history';
-import { RedoIcon, UndoIcon, LockIcon } from '@/features/designer/icons';
+import { LockIcon } from '@/features/designer/icons';
+import { START_WORDS } from '@/app/DesignerHeader';
+import type { MotifHeadButtons } from '..';
 import { useMotifs } from '../useMotifs';
 import { TryJoin } from './TryJoin';
 import { CornerThumb, MotifArt, Peek, ShapeGlyph } from './MotifArt';
@@ -39,7 +41,11 @@ const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
 const pct = (x: number) => (Math.round(Math.abs(x) * 100) === 0 ? '±0 %' : `${x >= 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)} %`);
 const SHAPE_LABEL: Record<MotifShapeKind, string> = { triangle: 'Triangle', square: 'Square', pentagon: 'Pentagon', hexagon: 'Hexagon', octagon: 'Octagon', circle: 'Circle' };
 
+const tidy = (s: MotifSpec) => JSON.stringify(cleanSpec(s));
+
 export interface DesignTabProps {
+  /** the page's header, with this tab's buttons on it */
+  head: (b: MotifHeadButtons) => ReactNode;
   state: MotifUiState;
   setState: (s: MotifUiState | ((p: MotifUiState) => MotifUiState)) => void;
   hydrated: boolean;
@@ -55,7 +61,7 @@ export interface DesignTabProps {
   onBackToLayout: () => void;
 }
 
-export function DesignTab({ state, setState, design, call, frozen, stale, params, onUseInLayout, onBackToLayout }: DesignTabProps) {
+export function DesignTab({ head, state, setState, design, call, frozen, stale, params, onUseInLayout, onBackToLayout }: DesignTabProps) {
   const copy = useCopy();
   const [pane, setPane] = useState('design');
   const [selected, setSelected] = useState<number | null>(null);
@@ -69,7 +75,8 @@ export function DesignTab({ state, setState, design, call, frozen, stale, params
   /** A design change: recorded for undo. */
   const commit = useCallback((next: MotifSpec, extra: Partial<MotifUiState> = {}) => {
     const s = stateRef.current;
-    setHist((h) => record(sync(h, s.spec), next));
+    // (what comes back from the page's state has been tidied: that is no change of the design, and must not become a step of its own)
+    setHist((h) => record(tidy(h.present) === tidy(s.spec) ? h : sync(h, s.spec), next));
     setState({ ...s, presetId: undefined, targetNote: undefined, ...extra, spec: next });
   }, [setState]);
   const setLayers = (layers: MotifLayer[]) => commit({ ...spec, layers });
@@ -142,35 +149,21 @@ export function DesignTab({ state, setState, design, call, frozen, stale, params
         <Button size="sm" variant="primary" onClick={toPreview}>Preview</Button>
       </div>
 
-      <div className="mo-head" role="toolbar" aria-label="Motif">
-        <button type="button" className="mo-head__btn" onClick={() => setSheet('shape')} aria-haspopup="dialog">
+      {/* the shape, and yarn and hook: every size follows from them, so they have a line at the top (M7) */}
+      <div className="mo-yarnrow">
+        <button type="button" className="mo-head__btn" onClick={() => setSheet('shape')} aria-haspopup="dialog" aria-label={`Shape: ${SHAPE_LABEL[spec.shape]}. Change it`}>
           <ShapeGlyph shape={spec.shape} size={22} /><span>{SHAPE_LABEL[spec.shape]}</span><span aria-hidden="true" className="mo-head__caret">▾</span>
         </button>
-        <button type="button" className="mo-head__btn" onClick={() => setSheet('presets')} aria-haspopup="dialog">
-          <Icon name="library" size={18} /><span>Presets</span>
-        </button>
-        <button type="button" className="mo-head__btn mo-head__btn--accent" onClick={surprise} title={`A new ${SHAPE_LABEL[spec.shape].toLowerCase()} from a random variation (this version of the app: save it to keep it) — every round still solved to lie flat`}>
-          <Icon name="sparkle" size={18} /><span>Surprise</span><span className="mo-wide"> me</span>
-        </button>
-      </div>
-
-      {/* yarn and hook: every size follows from it, so it has its own line at the top (M7) */}
-      <label className="mo-yarnrow">
-        <span className="mo-yarnrow__label"><Icon name="hook" size={18} /><span>Yarn<span className="mo-wide"> &amp; hook</span></span></span>
-        <select className="ui-select mo-yarnrow__select" value={state.paramsId} onChange={(e) => setState((s) => ({ ...s, paramsId: e.target.value }))}>
+        <label className="mo-yarnrow__label" htmlFor="mo-yarn"><Icon name="hook" size={18} /><span className="mo-wide">Yarn &amp; hook</span><span className="visually-hidden">Yarn and hook</span></label>
+        <select id="mo-yarn" className="ui-select mo-yarnrow__select" value={state.paramsId} onChange={(e) => setState((s) => ({ ...s, paramsId: e.target.value }))}>
           {paramsFile.sets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
         </select>
-      </label>
+      </div>
 
       <Card className="dz-card mo-rounds-card">
         <div className="dz-card__head">
           <span className="dz-label">Rounds</span>
           <span className="small muted mo-rounds-hint">centre out · tap a round for its settings</span>
-          <span className="spacer" />
-          <div className="dz-undo" role="group" aria-label="History">
-            <button type="button" className="dz-iconbtn" onClick={doUndo} disabled={!hist.past.length} aria-label="Undo" title="Undo (Ctrl+Z)"><UndoIcon /></button>
-            <button type="button" className="dz-iconbtn" onClick={doRedo} disabled={!hist.future.length} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><RedoIcon /></button>
-          </div>
         </div>
         <LayerList design={design} spec={spec} params={params} palette={palette} selected={selected} onSelect={setSelected} onLayers={setLayers} />
         <AddRounds spec={spec} params={params} onAdd={(s) => { setLayers(insertLayer(spec.layers, s.at, s.add)); setSelected(s.at + s.add.length - 1); }} />
@@ -188,29 +181,6 @@ export function DesignTab({ state, setState, design, call, frozen, stale, params
         <Colours spec={spec} design={design} onChange={(next) => commit(next)} />
       </Fold>
 
-      <Dialog open={sheet === 'shape'} onClose={() => setSheet(null)} title="Shape" sheet className="mo-sheet">
-        <div className="mo-shapes" role="radiogroup" aria-label="Shape">
-          {MOTIF_SHAPES.map((sh) => (
-            <button key={sh} type="button" role="radio" aria-checked={spec.shape === sh} className="mo-shape" onClick={() => { if (sh !== spec.shape) { commit(changeShape(spec, sh)); setSelected(null); } setSheet(null); }}>
-              <ShapeGlyph shape={sh} />
-              <span>{SHAPE_LABEL[sh]}</span>
-            </button>
-          ))}
-        </div>
-        {n > 0 && (
-          <div className="mo-repeats small">
-            <span className="muted">Centre repeats</span>
-            {compatibleRepeats(n, spec.repeats ?? 8).slice(0, 5).sort((a, b) => a - b).map((m) => (
-              <button key={m} type="button" className="dz-toggle" aria-pressed={plan.m === m} onClick={() => commit({ ...spec, repeats: m })}>{m}</button>
-            ))}
-            <span className="muted">a multiple of {n}, so the centre shares out over the sides</span>
-          </div>
-        )}
-        <p className="small muted">Changing the shape keeps your rounds where they fit and re-solves them for the new corners.</p>
-      </Dialog>
-      <Dialog open={sheet === 'presets'} onClose={() => setSheet(null)} title="Presets — traditional motifs to start from" sheet className="mo-sheet">
-        <PresetGallery open={sheet === 'presets'} current={state.presetId} params={params} onPick={(id) => { const p = MOTIF_PRESETS.find((x) => x.id === id)!; commit(p.spec, { presetId: id, editingId: undefined }); setSelected(null); setSheet(null); }} />
-      </Dialog>
     </div>
   );
 
@@ -301,10 +271,40 @@ export function DesignTab({ state, setState, design, call, frozen, stale, params
   );
 
   return (
-    <SplitPane
-      label="Motif designer" className="dz-split mo-split" columns="minmax(340px, 480px) minmax(0, 1fr)" active={pane} onActiveChange={setPane}
-      panes={[{ id: 'design', label: 'Rounds', content: controls }, { id: 'result', label: 'Preview & pattern', content: results }]}
-    />
+    <>
+      {head({
+        start: { onClick: () => setSheet('presets') },
+        surprise: { onClick: surprise, title: `A new ${SHAPE_LABEL[spec.shape].toLowerCase()} from a random variation (this version of the app: save it to keep it), every round still worked out to lie flat` },
+        history: { undo: hist.past.length ? doUndo : undefined, redo: hist.future.length ? doRedo : undefined },
+      })}
+      <SplitPane
+        label="Motif designer" className="dz-split mo-split" columns="minmax(340px, 480px) minmax(0, 1fr)" active={pane} onActiveChange={setPane}
+        panes={[{ id: 'design', label: 'Rounds', content: controls }, { id: 'result', label: 'Preview & pattern', content: results }]}
+      />
+      <Dialog open={sheet === 'shape'} onClose={() => setSheet(null)} title="Shape" sheet className="mo-sheet">
+        <div className="mo-shapes" role="radiogroup" aria-label="Shape">
+          {MOTIF_SHAPES.map((sh) => (
+            <button key={sh} type="button" role="radio" aria-checked={spec.shape === sh} className="mo-shape" onClick={() => { if (sh !== spec.shape) { commit(changeShape(spec, sh)); setSelected(null); } setSheet(null); }}>
+              <ShapeGlyph shape={sh} />
+              <span>{SHAPE_LABEL[sh]}</span>
+            </button>
+          ))}
+        </div>
+        {n > 0 && (
+          <div className="mo-repeats small">
+            <span className="muted">Centre repeats</span>
+            {compatibleRepeats(n, spec.repeats ?? 8).slice(0, 5).sort((a, b) => a - b).map((m) => (
+              <button key={m} type="button" className="dz-toggle" aria-pressed={plan.m === m} onClick={() => commit({ ...spec, repeats: m })}>{m}</button>
+            ))}
+            <span className="muted">a multiple of {n}, so the centre shares out over the sides</span>
+          </div>
+        )}
+        <p className="small muted">Changing the shape keeps your rounds where they fit and re-solves them for the new corners.</p>
+      </Dialog>
+      <Dialog open={sheet === 'presets'} onClose={() => setSheet(null)} title={START_WORDS} sheet className="mo-sheet">
+        <PresetGallery open={sheet === 'presets'} current={state.presetId} params={params} onPick={(id) => { const p = MOTIF_PRESETS.find((x) => x.id === id)!; commit(p.spec, { presetId: id, editingId: undefined }); setSelected(null); setSheet(null); }} />
+      </Dialog>
+    </>
   );
 }
 

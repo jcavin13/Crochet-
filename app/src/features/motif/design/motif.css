@@ -67,7 +67,7 @@
 .mo-mine__item[data-current="true"] { border-color: var(--accent); }
 .mo-mine__open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s-2); background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
 
-/* ---- compact top: sticky mini preview (phones), shape / presets / surprise toolbar ---- */
+/* ---- compact top: sticky mini preview (phones), shape and yarn ---- */
 .mo-controls { gap: var(--s-3); }
 .mo-mini { display: none; }
 @media (max-width: 899px) {
@@ -86,23 +86,17 @@
 }
 @media (max-width: 759px) {
   .mo-mini { top: calc(var(--topbar-h) + var(--safe-top)); border-top-left-radius: 0; border-top-right-radius: 0; box-shadow: 0 -10px 0 var(--bg), 0 4px 10px rgb(0 0 0 / 0.08); }
-  /* the page header is long on a phone: keep the title, drop the blurb */
-  .mo-page .ui-pagehead__desc { display: none; }
-  .mo-page .ui-pagehead { margin-bottom: var(--s-1); }
-  .mo-page .ui-pagehead__title { font-size: var(--text-2xl, 1.75rem); }
+  .mo-page .dh { margin-bottom: 0; }
   .mo-tabs { margin-bottom: var(--s-2); }
   .mo-split .ui-split__tabs .ui-tabs__tab, .mo-split .ui-split__tabs [role="tab"] { min-height: var(--tap); padding-top: 0; padding-bottom: 0; }
 }
-.mo-head { display: flex; align-items: center; gap: var(--s-1); flex-wrap: wrap; }
 .mo-head__btn {
   display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-3);
   border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer;
 }
 .mo-head__btn:hover { border-color: var(--accent); }
-.mo-head__btn--accent { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.mo-head__btn--accent:hover { filter: brightness(1.06); }
 .mo-head__caret { color: var(--ink-3); font-size: 0.9em; }
-@media (max-width: 420px) { .mo-head__btn { padding: 0 var(--s-2); } .mo-head .dz-undo { margin-left: auto; } }
+@media (max-width: 420px) { .mo-head__btn { padding: 0 var(--s-2); } }
 .mo-sheet .mo-shapes { margin-bottom: var(--s-3); }
 .mo-sheet .mo-presets { margin-top: 0; }
 .mo-sheet { width: min(720px, 100vw); }
@@ -163,7 +157,8 @@
 .dz-results > .ui-button { justify-self: start; }
 
 /* ---- M7: yarn & hook on its own line under the toolbar; Size / Edge / Colours fold to one line */
-.mo-yarnrow { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.mo-yarnrow { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.mo-yarnrow > .mo-head__btn { flex: none; border-radius: var(--radius); }
 .mo-yarnrow__label { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); }
 .mo-yarnrow__label svg { color: var(--accent); }
 .mo-yarnrow__select { flex: 1 1 auto; min-width: 0; min-height: var(--tap); }

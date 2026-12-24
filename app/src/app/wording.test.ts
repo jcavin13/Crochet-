@@ -22,6 +22,8 @@ describe('header lines in plain words', () => {
   it('yarn, hook, source and licence', () => {
     expect(plainYarn('worsted-4')).toBe('Worsted (weight 4)');
     expect(plainYarn('thread-10')).toBe('Crochet cotton no. 10');
+    // the names the designers write
+    expect(plainYarn('medium-4')).toBe('Worsted (weight 4)'); expect(plainYarn('light-3')).toBe('DK (weight 3)');
     expect(plainYarn('not stated')).toBeUndefined();
     expect(plainHook('5.0mm')).toBe('5.0 mm hook');
     expect(plainYarnHook({ yarn: 'dk-3', hook: '4.0mm' })).toBe('DK (weight 3), 4.0 mm hook');
