@@ -330,6 +330,12 @@ function finishing(p: HatPlan): string[] {
   return out;
 }
 
+/** The round that a set-on brim (bucket, sun) begins with, counted from 0; undefined for an edge that goes straight on down. */
+export function brimRound(p: HatPlan): number | undefined {
+  const k = isSetOn(p.design.brim) ? p.rounds.findIndex((r) => r.part === 'brim') : -1;
+  return k > 0 ? k : undefined;
+}
+
 export function hatText(p: HatPlan): string {
   const d = p.design, lines: string[] = [], keys = d.colors.length > 0;
   const g = `${r1(p.gauge.stitches)} sts x ${r1(p.gauge.rows)} rounds = 10 cm in ${d.stitch}`;

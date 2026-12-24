@@ -32,10 +32,12 @@ wrapper (`FilledOut.tsx`), with a dark inside in place of the cream stuffing (`i
 
 - It works for all seven styles in ten sizes and three stitches (210 hats) and for the first 60 surprises.
 - Folded ribs and rolled edges are shown before they are folded or rolled.
-- **A brim comes out too steep.** The filling pushes it down and in: the edge of a bucket hat is 2 to 8 % narrower than
-  its stitch counts make it, that of a sun hat 7 to 14 %, and in sc it ripples. The page says so and points to the
-  drawing. A better picture needs a filling that ends at the band, with the brim outside it as a hung part, as the
-  Stuffed view now does for skirts; that is a change to the solver's input, not made here.
+- **A brim that stands out hangs on the band** (since 2026-12-23, `core/sim/brim.ts`, `docs/audit/2026-12-23-hat-brims/`). The
+  filling ends at the band, and the brim goes on from it under its own springs. `brimRound(plan)` says where it begins. Its edge is within
+  1.1 % of its stitch counts; filled like the crown it was 2 to 14 % too narrow. Every round of it is kept
+  round: whether a real brim droops or ripples depends on weight and firmness, which are not measured, and the page says so.
+- **The drawing shows a brim flatter than its stitches make it.** It takes the counts round by round, a staircase of flat and upright
+  rounds. In 3D, as in an even cone of the same counts, a bucket brim drops 34 to 51 mm on hats from toddler up, where the drawing has 19 to 31.
 - "Free" and "On a table" are poor for hats: the fabric is limp, so it dents, and it lies crown down.
 
 **Would "On a head" work?** Yes for close hats, with limits.
