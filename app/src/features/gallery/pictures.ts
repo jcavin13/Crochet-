@@ -1,0 +1,14 @@
+/**
+ * The pictures of what one can make (app/makes.ts), all of them the app's own: those of the lace balls, the ornaments and the animals from
+ * their designers, the others made by scripts/design-cards.mjs. Each is loaded when its card comes into sight.
+ */
+import { pictureOf as animal } from '@/features/animals/pictures';
+import { pictureOf as ball } from '@/features/balls/pictures';
+import { pictureOf as form } from '@/features/ornaments/pictures';
+
+const OWN = import.meta.glob<string>('./pictures/*.webp', { eager: true, query: '?url', import: 'default' });
+
+export function pictureFor(pic: string): string | undefined {
+  const [from, id] = pic.split(':');
+  return from === 'own' ? OWN[`./pictures/${id}.webp`] : from === 'ball' ? ball(id) : from === 'form' ? form(id) : animal(id as Parameters<typeof animal>[0]);
+}

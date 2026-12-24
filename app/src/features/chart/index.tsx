@@ -59,7 +59,7 @@ function PatternChartPage() {
   if (cur.status === 'missing' || !cur.record) {
     return (
       <Page>
-        <EmptyState title="Pattern not found" actions={<Link className={buttonClass()} to="/library">Open the library</Link>}>
+        <EmptyState title="Pattern not found" actions={<Link className={buttonClass()} to="/library">My patterns</Link>}>
           It may have been deleted, or it lives in another browser.
         </EmptyState>
       </Page>

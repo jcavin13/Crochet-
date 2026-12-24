@@ -7,9 +7,9 @@ import { Page, PageHeader, buttonClass } from '@/ui';
 import './about.css';
 
 const TOC: [string, string][] = [
-  ['start', 'A first pattern'], ['top', 'The lines at the top'], ['rounds', 'Rounds and rows'], ['stitches', 'Stitch names'],
+  ['words', 'Words and where things are'], ['start', 'How to write a pattern'], ['top', 'The lines at the top'], ['rounds', 'Rounds and rows'], ['stitches', 'Stitch names'],
   ['places', 'Where a stitch goes'], ['repeats', 'Repeats'], ['spaces', 'Chain spaces and rings'], ['counts', 'Stitch counts'],
-  ['colours', 'Colours'], ['sewing', 'Sewing parts on'], ['lace', 'Knots, cords and joins'], ['checks', 'What the checks mean'], ['words', 'Words and where things are'],
+  ['colours', 'Colours'], ['sewing', 'Sewing parts on'], ['lace', 'Knots, cords and joins'], ['checks', 'What the checks mean'],
 ];
 
 /** Words of crochet and of this app that people ask about, and where a few buttons are. */
@@ -33,14 +33,19 @@ export default function NotationGuide() {
   return (
     <Page>
       <PageHeader
-        title="How to write a pattern"
-        description="Patterns here are written the way printed patterns are, one round per line. The app reads every stitch, checks the counts, and draws the chart and the 3D preview from the same text."
+        title="Help and words"
+        description="What the words mean, where things are, and how patterns are written in this app."
         actions={<Link className={buttonClass('primary')} to="/editor">Open the Editor</Link>}
       />
       <div className="guide">
         <ul className="guide-toc">{TOC.map(([id, t]) => <li key={id}><a href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); }}>{t}</a></li>)}</ul>
 
-        <h2 id="start">A first pattern</h2>
+        <h2 id="words">Words and where things are</h2>
+        <dl className="guide-words">
+          {WORDS.map(([id, word, what]) => <div key={id} id={id} data-asked={at === id || undefined}><dt>{word}</dt><dd>{what}</dd></div>)}
+        </dl>
+        <h2 id="start">How to write a pattern</h2>
+        <p>Patterns here are written the way printed patterns are, one round per line. The app reads every stitch, checks the counts, and draws the chart and the 3D preview from the same text.</p>
         <pre>{`title: My flat circle
 terms: US
 yarn: worsted
@@ -195,10 +200,6 @@ Rnd 3: ch 1, working over cord, sc in each st around, drop cord, join. (12)`}</p
           <li><strong>Warnings</strong> are things worth a look, such as stitches left unworked at the end of a round.</li>
           <li><strong>Flat, cups, ruffles</strong> come from comparing each round's length with the room it has, using typical stitch sizes. They are estimates, not measurements: lace in particular often lies flat only after blocking. A swatch in your own yarn is the real test.</li>
         </ul>
-        <h2 id="words">Words and where things are</h2>
-        <dl className="guide-words">
-          {WORDS.map(([id, word, what]) => <div key={id} id={id} data-asked={at === id || undefined}><dt>{word}</dt><dd>{what}</dd></div>)}
-        </dl>
         <p className="muted small">This guide covers the everyday parts. The full rules, including joined motifs and borders, are in the notation specification in the app's source code.</p>
       </div>
     </Page>

@@ -1,19 +1,20 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Badge, Button, ConfirmDialog, Dialog, EmptyState, Icon, Input, Menu, Page, PageHeader, Section, ShapeBadge } from '@/ui';
-import { builtins, isVintage, vintageSpan, type BuiltinRecord } from '@/app/builtins';
+import { builtins, isVintage, vintage, vintageSpan, type BuiltinRecord } from '@/app/builtins';
 import { patternHref, useAllPatterns } from '@/app/hooks';
 import { navByKey } from '@/app/nav';
 import { LabelWithNew } from '@/app/NewBadge';
 import { BALLS_IS_NEW, PIXEL_IS_NEW, ORNAMENTS_ARE_NEW } from '@/app/newFeatures';
-import { PatternGlyph } from '@/app/PatternGlyph';
-import { exportPattern, importPatterns } from '@/app/patternActions';
+import { exportPattern } from '@/app/patternActions';
 import { deletePattern, toastWhenSaved } from '@/app/savedToast';
 import { DamagedItems } from '@/app/DamagedItems';
 import { TITLE_MAX, renamePatternText } from '@/app/renamePattern';
 import { NewPatternDialog } from '@/features/editor/NewPatternDialog';
 import { useLibrary } from '@/store/library';
 import type { PatternRecord } from '@/store/types';
+import { PatternPic } from '@/features/gallery/PatternPic';
+import { pictureFor } from '@/features/gallery/pictures';
 import { YarnHint } from './YarnHint';
 import { sameTitleMarks } from './titles';
 import './library.css';
@@ -34,10 +35,15 @@ const fmtDate = (t: number) => {
     : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
 };
 
+/** How many examples stand here until all of them are asked for. */
+const FEW = 6;
+
 export default function LibraryPage() {
   const { mine, hydrated } = useAllPatterns();
   const [q, setQ] = useState('');
-  const [only, setOnly] = useState<'all' | 'vintage'>(() => (new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('only') === 'vintage' ? 'vintage' : 'all'));
+  // (?only=vintage: an older address of the vintage ones in this list; ?show=examples: from Home, straight to the examples)
+  const [params] = useSearchParams(), vintageOnly = params.get('only') === 'vintage', [all, setAll] = useState(params.get('show') === 'examples'), examplesAt = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (params.get('show') === 'examples') examplesAt.current?.scrollIntoView({ block: 'start' }); }, [params]);
   const [newOpen, setNewOpen] = useState(false);
   const [toDelete, setToDelete] = useState<PatternRecord | null>(null);
   const [toRename, setToRename] = useState<PatternRecord | null>(null);
@@ -46,39 +52,31 @@ export default function LibraryPage() {
   const mineShown = useMemo(() => mine.filter((r) => matches(r, q)), [mine, q]);
   // (H4) my patterns that share a title are marked (2), (3)… by when they were added
   const marks = useMemo(() => sameTitleMarks(mine), [mine]);
-  const builtinShown = useMemo(() => builtins.filter((r) => matches(r, q) && (only === 'all' || isVintage(r))), [q, only]);
-
-  const onImport = async () => {
-    const ids = await importPatterns();
-    if (ids.length === 1) navigate(patternHref('editor', ids[0]));
-  };
+  // the examples; the vintage ones have a page of their own and join in when something is searched for
+  const examples = useMemo(() => builtins.filter((r) => matches(r, q) && isVintage(r) === vintageOnly), [q, vintageOnly]);
+  const old = useMemo(() => (q && !vintageOnly ? builtins.filter((r) => isVintage(r) && matches(r, q)) : []), [q, vintageOnly]);
+  const examplesShown = all || q || vintageOnly ? examples : examples.slice(0, FEW);
 
   return (
     <Page>
       <PageHeader
-        title="Library"
-        description="Your patterns are saved in this browser on this device. Download one to keep a copy, or back up everything in Settings."
-        actions={<>
-          <Button icon="upload" onClick={onImport}>Import</Button>
-          <Button variant="primary" icon="plus" onClick={() => setNewOpen(true)}>New pattern</Button>
-        </>}
+        title="My patterns"
+        description="They are saved in this browser, on this device. Download one to keep a copy, or back up everything in Settings."
+        actions={<Button variant="primary" icon="plus" onClick={() => setNewOpen(true)}>New pattern</Button>}
       />
 
       <div className="lib-search">
         <Icon name="search" />
-        <Input type="search" placeholder="Search titles and notation…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search patterns" />
+        <Input type="search" placeholder="Search mine, the examples and the vintage ones…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search patterns" />
       </div>
 
-      <Section title={<>My patterns <span className="ui-count">{mine.length}</span></>}>
+      <Section title={<>Saved <span className="ui-count">{mine.length}</span></>}>
         {!hydrated ? (
           <p className="muted">Loading…</p>
         ) : mine.length === 0 ? (
           <div className="lib-empty">
-            <EmptyState
-              title="No patterns of your own yet"
-              actions={<><Button variant="primary" icon="plus" onClick={() => setNewOpen(true)}>Start a pattern</Button><Button icon="upload" onClick={onImport}>Import a .cro file</Button></>}
-            >
-              Start from a template, import a <code>.cro</code> or <code>.crochet.json</code> file, or open an example below and start typing.
+            <EmptyState title="No patterns of your own yet" actions={<Button variant="primary" icon="plus" onClick={() => setNewOpen(true)}>New pattern</Button>}>
+              Design one, paste one in, write one or open a file. What you make is kept here.
             </EmptyState>
           </div>
         ) : mineShown.length === 0 ? (
@@ -94,19 +92,28 @@ export default function LibraryPage() {
 
       <DamagedItems />
 
-      <div className="lib-filter" role="group" aria-label="Show">
-        <button type="button" className="lib-chip" aria-pressed={only === 'all'} onClick={() => setOnly('all')}>All examples</button>
-        <button type="button" className="lib-chip" aria-pressed={only === 'vintage'} onClick={() => setOnly('vintage')}>Vintage {vintageSpan} <span className="ui-count">{builtins.filter(isVintage).length}</span></button>
-        <Link to="/vintage" className="lib-filter__link">Vintage patterns, with their original text <Icon name="chevron-right" size={14} /></Link>
-      </div>
+      {!vintageOnly && !q && vintage.length > 0 && (
+        <Link to="/vintage" className="lib-vintage">
+          <img src={pictureFor('own:vintage')} alt="" width={88} height={88} loading="lazy" decoding="async" />
+          <span><b>Vintage patterns</b><span>{vintage.length} doilies, rosettes and stars from books of {vintageSpan}, with their original text</span></span>
+          <Icon name="chevron-right" size={18} />
+        </Link>
+      )}
 
-      <Section title={<>{only === 'vintage' ? 'Vintage patterns' : 'Example patterns'} <span className="ui-count">{builtinShown.length}</span></>}>
-        {builtinShown.length === 0 ? <p className="muted">No match for “{q}”.</p> : (
+      <div ref={examplesAt} className="lib-at" />
+      <Section title={<>{vintageOnly ? 'Vintage patterns' : 'Examples'} <span className="ui-count">{examples.length}</span></>}>
+        {examples.length === 0 ? <p className="muted">No match for “{q}”.</p> : (
           <ul className="lib-list">
-            {builtinShown.map((r) => <Row key={r.id} r={r} />)}
+            {examplesShown.map((r) => <Row key={r.id} r={r} />)}
           </ul>
         )}
+        {examplesShown.length < examples.length && <p className="lib-more"><Button onClick={() => setAll(true)}>Show all {examples.length} examples</Button></p>}
       </Section>
+      {old.length > 0 && (
+        <Section title={<>Vintage patterns <span className="ui-count">{old.length}</span></>}>
+          <ul className="lib-list">{old.map((r) => <Row key={r.id} r={r} />)}</ul>
+        </Section>
+      )}
 
       <NewPatternDialog open={newOpen} onClose={() => setNewOpen(false)} />
       <RenameDialog rec={toRename} onClose={() => setToRename(null)} />
@@ -168,7 +175,7 @@ function Row({ r, mark, onDelete, onRename }: { r: PatternRecord | BuiltinRecord
   return (
     <li className="lib-row">
       <Link to={patternHref('editor', r.id)} className="lib-row__main">
-        <span className="lib-row__glyph"><PatternGlyph text={r.text} pattern={r.graph} size={48} /></span>
+        <span className="lib-row__glyph"><PatternPic r={r} size={64} /></span>
         <span className="lib-row__text">
           <span className="lib-row__title">{r.title}{mark && <span className="lib-row__mark" title="Another of your patterns has this title; this one was added later"> {mark}</span>}</span>
           <span className="lib-row__meta">
@@ -190,7 +197,7 @@ function Row({ r, mark, onDelete, onRename }: { r: PatternRecord | BuiltinRecord
             { label: 'Open in 3D', icon: 'cube', onSelect: () => navigate(patternHref('sim', r.id)) },
             { label: 'Open in Counter', icon: 'counter', onSelect: () => navigate(patternHref('counter', r.id)) },
             ...(r.design?.settings?.designer === 'pixel'
-              ? [{ label: <LabelWithNew label="Open in Pixel grid" isNew={PIXEL_IS_NEW} />, icon: 'pixel' as const, onSelect: () => navigate(`/pixel?saved=${encodeURIComponent(r.id)}`) }]
+              ? [{ label: <LabelWithNew label={`Open in ${navByKey.pixel.label}`} isNew={PIXEL_IS_NEW} />, icon: 'pixel' as const, onSelect: () => navigate(`/pixel?saved=${encodeURIComponent(r.id)}`) }]
               : []),
             ...(r.design?.generator === 'ball'
               ? [{ label: <LabelWithNew label="Open in Lace balls" isNew={BALLS_IS_NEW} />, icon: 'ball' as const, onSelect: () => navigate(`/balls?saved=${encodeURIComponent(r.id)}`) }]

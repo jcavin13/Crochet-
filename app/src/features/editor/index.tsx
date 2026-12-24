@@ -70,7 +70,7 @@ export default function EditorPage() {
       <Page>
         <EmptyState
           title="Pattern not found"
-          actions={<><Link className={buttonClass()} to="/library">Open the library</Link><Button variant="primary" icon="plus" onClick={() => setNewOpen(true)}>New pattern</Button></>}
+          actions={<><Link className={buttonClass()} to="/library">My patterns</Link><Button variant="primary" icon="plus" onClick={() => setNewOpen(true)}>New pattern</Button></>}
         >
           It may have been deleted, or it lives in another browser. Patterns are stored on the device where you made them.
         </EmptyState>

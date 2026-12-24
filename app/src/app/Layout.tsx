@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { BrandMark, Icon, IconButton, Toaster } from '@/ui';
 import { useSettings, type ThemePref } from '@/store/settings';
 import { LabelWithNew } from './NewBadge';
 import { Notices } from './Notices';
 import { NAV, PATTERN_VIEWS, TABS, activePage, pageTitle, type MainTab } from './nav';
-import { patternHref, safeDecode } from './hooks';
+import { patternHref, safeDecode, usePatternRecord } from './hooks';
 
 const nextTheme: Record<ThemePref, ThemePref> = { system: 'light', light: 'dark', dark: 'system' };
 const themeIcon = { system: 'auto', light: 'sun', dark: 'moon' } as const;
@@ -17,11 +17,11 @@ export function ThemeButton() {
   return <IconButton icon={themeIcon[theme]} label={`${themeLabel[theme]} (tap to change)`} onClick={() => set({ theme: nextTheme[theme] })} />;
 }
 
-function Brand({ compact }: { compact?: boolean }) {
+function Brand() {
   return (
     <Link to="/" className="shell-brand" aria-label="Crochet Tools — home">
       <span className="shell-brand__mark"><BrandMark size={30} /></span>
-      {!compact && <span className="shell-brand__name">Crochet Tools</span>}
+      <span className="shell-brand__name">Crochet Tools</span>
     </Link>
   );
 }
@@ -78,13 +78,10 @@ export function Layout({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation();
   const page = activePage(pathname, search);
   const tab = page?.tab;
-  const onPattern = tab === 'pattern';
-  // the Pattern tab returns to the pattern view you were last on (with its pattern)
-  const lastPatternPath = useRef('/editor');
-  useEffect(() => { if (onPattern) lastPatternPath.current = pathname + search; }, [onPattern, pathname, search]);
-  const tabHref = (t: MainTab) => (t.key === 'pattern' ? (onPattern ? pathname + search : lastPatternPath.current) : t.path);
+  // a pattern that is open, in one of its three views (the Patterns tab itself always leads to the list)
+  const onPattern = !!page && PATTERN_VIEWS.includes(page);
   // (K1) the Counter tab, tapped on a pattern, offers that pattern on the counter's landing page
-  const workspaceId = useWorkspaceId(pathname);
+  const workspaceId = useWorkspaceId(pathname), openPattern = usePatternRecord(workspaceId);
   const tabState = (t: MainTab) => counterTabState(t.key, onPattern, workspaceId);
   const title = pageTitle(pathname, search), titleSeen = useTitleInSight(pathname);
 
@@ -98,15 +95,17 @@ export function Layout({ children }: { children: ReactNode }) {
         <nav className="shell-side__nav" aria-label="Main">
           {TABS.map((t) => (
             <div key={t.key} className="shell-side__group">
-              <Link to={tabHref(t)} state={tabState(t)} className="shell-side__link" aria-current={tab === t.key ? (page?.path === t.path && !page.sub ? 'page' : 'true') : undefined}>
+              <Link to={t.path} state={tabState(t)} className="shell-side__link" aria-current={tab === t.key ? (page?.path === t.path && !page.sub ? 'page' : 'true') : undefined}>
                 <Icon name={t.icon} size={20} />
                 <span>{t.label}</span>
               </Link>
-              {tab === t.key && t.key !== 'pattern' && NAV.some((n) => n.tab === t.key && n.sub) && (
+              {tab === t.key && NAV.some((n) => n.tab === t.key && n.sub) && (
                 <div className="shell-side__sub">
-                  {NAV.filter((n) => n.tab === t.key && n.sub).map((n) => (
+                  {NAV.filter((n) => n.tab === t.key && n.sub && !PATTERN_VIEWS.includes(n)).map((n) => (
                     <Link key={n.key} to={n.path} className="shell-side__sublink" aria-current={page?.key === n.key ? 'page' : undefined}><LabelWithNew label={n.label} isNew={n.isNew} dot /></Link>
                   ))}
+                  {/* the pattern that is open, by its name */}
+                  {t.key === 'pattern' && openPattern && <Link to={patternHref('editor', openPattern.id)} className="shell-side__sublink shell-side__open" title={openPattern.title} aria-current={onPattern ? 'page' : undefined}><Icon name="pattern" size={15} /><span>{openPattern.title}</span></Link>}
                 </div>
               )}
             </div>
@@ -117,7 +116,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
       {/* phone top bar: on a pattern page it carries the Editor | Chart | 3D switch */}
       <header className="shell-top">
-        <Brand compact={onPattern} />
+        {onPattern ? <Link to="/library" className="ui-iconbtn shell-top__back" aria-label="Back to my patterns" title="Back to my patterns"><Icon name="chevron-left" size={22} /></Link> : <Brand />}
         {onPattern
           ? <PatternViews pathname={pathname} className="shell-views shell-views--top" />
           : <span className="shell-top__title" data-seen={titleSeen || undefined} aria-hidden="true">{title}</span>}
@@ -133,7 +132,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* phone tab bar */}
       <nav className="shell-tabs" aria-label="Main">
         {TABS.map((t) => (
-          <Link key={t.key} to={tabHref(t)} state={tabState(t)} className="shell-tabs__tab" aria-current={tab === t.key ? 'page' : undefined}>
+          <Link key={t.key} to={t.path} state={tabState(t)} className="shell-tabs__tab" aria-current={tab === t.key ? 'page' : undefined}>
             <Icon name={t.icon} size={22} />
             <span>{t.label}</span>
           </Link>

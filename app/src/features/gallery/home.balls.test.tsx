@@ -16,10 +16,10 @@ describe('lace balls on Home', () => {
     const heads = [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((m) => text(m[1]).trim()), at = heads.indexOf('Lace balls New'); expect(heads.slice(at - 1, at + 2)).toEqual(['Example patterns', 'Lace balls New', 'Vintage patterns']);
     expect(text(section)).toContain('Lace balls New'); expect(text(section)).toContain(`All ${BALL_STYLES.length}`); expect(section).toMatch(/href="\/balls"/);
   });
-  it('six cards that open their design, with a picture that loads when it is seen, how it is made, size and thread', () => {
+  it('six cards that open their design, with a picture that loads when it is seen, how it is made and its size', () => {
     const links = [...section.matchAll(/href="(\/balls\?design=([^"]+))"/g)]; expect(links).toHaveLength(6);
     for (const [, url, id] of links) { const s = BALL_STYLES.find((x) => x.id === id)!; expect(resolveRoute(url).page).toBe('balls'); expect(text(section)).toContain(s.label); }
-    expect((section.match(/<img[^>]*loading="lazy"/g) ?? []).length).toBe(6); expect(text(section)).toMatch(/Two halves 9 cm \(3\.5 in\) across Crochet cotton no\. 10/); expect(text(section)).toContain('One spiral');
+    expect((section.match(/<img[^>]*loading="lazy"/g) ?? []).length).toBe(6); expect(text(section)).toMatch(/Two halves 9 cm \(3\.5 in\) across/); expect(text(section)).toContain('One spiral');
   });
   it('the six look different: every idea once, every construction, several colours', () => {
     const six = showcase(6); expect(new Set(six.map((s) => s.design.idea)).size).toBe(6); expect(new Set(six.map((s) => s.design.construction)).size).toBe(3); expect(new Set(six.map((s) => s.design.color.hex)).size).toBeGreaterThan(2);

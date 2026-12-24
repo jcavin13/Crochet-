@@ -7,14 +7,14 @@ import { NAV, TABS, activePage, activeTab, pageTitle, type TabKey } from './nav'
 type Row = [old: string, page: PageKey, url: string, tab: TabKey | undefined];
 
 const OLD_ROUTES: Row[] = [
-  // Home and its pages
   ['/', 'home', '/', 'home'],
-  ['/library', 'library', '/library', 'home'],
-  ['/library?only=vintage', 'library', '/library?only=vintage', 'home'],
-  ['/paste', 'paste', '/paste', 'home'],
-  ['/vintage', 'vintage', '/vintage', 'home'],
-  ['/vintage/vintage-beeton-doyley-gap-wheel-28', 'vintage', '/vintage/vintage-beeton-doyley-gap-wheel-28', 'home'],
-  ['/techniques', 'techniques', '/techniques', 'home'],
+  // Patterns: mine, the vintage ones, and the ways to bring one in
+  ['/library', 'library', '/library', 'pattern'],
+  ['/library?only=vintage', 'library', '/library?only=vintage', 'pattern'],
+  ['/paste', 'paste', '/paste', 'pattern'],
+  ['/vintage', 'vintage', '/vintage', 'pattern'],
+  ['/vintage/vintage-beeton-doyley-gap-wheel-28', 'vintage', '/vintage/vintage-beeton-doyley-gap-wheel-28', 'pattern'],
+  ['/techniques', 'techniques', '/techniques', 'pattern'],
   // the pattern views: one workspace, three addresses that keep working as before
   ['/editor', 'editor', '/editor', 'pattern'],
   ['/editor/fixture%3Asimple_doily', 'editor', '/editor/fixture%3Asimple_doily', 'pattern'],
@@ -71,12 +71,12 @@ const NEW_ROUTES: Row[] = [
   ['/balls?design=first-frost', 'balls', '/balls?design=first-frost', 'design'],
   ['/design', 'design', '/design', 'design'],
   ['/settings', 'settings', '/settings', 'settings'],
-  ['/help/notation', 'help', '/help/notation', 'home'],
-  ['/help', 'help', '/help/notation', 'home'],
+  ['/help/notation', 'help', '/help/notation', 'settings'],
+  ['/help', 'help', '/help/notation', 'settings'],
   ['/pattern', 'editor', '/editor', 'pattern'],
   ['/pattern/fixture%3Asimple_doily', 'editor', '/editor/fixture%3Asimple_doily', 'pattern'],
   // share links that carry the pattern text (decision 65)
-  ['/shared?p=zS0jNyVcozy8tSlEozsxLsVYoLSjJzM9TSEksSVQozshMzs7MS1dIzs8rKUrNSy7JLEotzi9KKVFIzi8pSk0uyS9KLUqtBAA', 'shared', '/shared?p=zS0jNyVcozy8tSlEozsxLsVYoLSjJzM9TSEksSVQozshMzs7MS1dIzs8rKUrNSy7JLEotzi9KKVFIzi8pSk0uyS9KLUqtBAA', 'home'],
+  ['/shared?p=zS0jNyVcozy8tSlEozsxLsVYoLSjJzM9TSEksSVQozshMzs7MS1dIzs8rKUrNSy7JLEotzi9KKVFIzi8pSk0uyS9KLUqtBAA', 'shared', '/shared?p=zS0jNyVcozy8tSlEozsxLsVYoLSjJzM9TSEksSVQozshMzs7MS1dIzs8rKUrNSy7JLEotzi9KKVFIzi8pSk0uyS9KLUqtBAA', 'pattern'],
 ];
 
 describe('every old route still lands', () => {
@@ -129,6 +129,6 @@ describe('navigation model', () => {
     expect(pageTitle('/designer', '?kind=mandala')).toBe('Round lace: mandala');
     expect(pageTitle('/designer', '?kind=doily')).toBe('Round lace: doily');
     expect(pageTitle('/designer', '')).toBe('Round lace');
-    expect(pageTitle('/motifs', '?tab=layout')).toBe('Motifs');
+    expect(pageTitle('/motifs', '?tab=layout')).toBe('Squares');
   });
 });
