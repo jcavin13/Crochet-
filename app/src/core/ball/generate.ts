@@ -14,9 +14,10 @@ const COLORS: readonly BallColor[] = [
   { name: 'White', hex: '#f6f3ec' }, { name: 'White', hex: '#f6f3ec' }, { name: 'Ecru', hex: '#eadfc6' }, { name: 'Holly red', hex: '#a83232' }, { name: 'Old gold', hex: '#cfa445' },
   { name: 'Ice blue', hex: '#a9c3d6' }, { name: 'Pine', hex: '#3f6a55' }, { name: 'Silver grey', hex: '#c3c5c8' }, { name: 'Plum', hex: '#7b4a68' },
 ];
-/** Two colours that can be told apart across a room: a light one and a dark one. */
-const LIGHT = ['White', 'Ecru', 'Ice blue', 'Old gold'], DARK = ['Holly red', 'Pine', 'Plum'];
-const second = (r: Rand, first: BallColor): BallColor => { const light = LIGHT.includes(first.name) || !DARK.includes(first.name); return pick(r, COLORS.filter((c, i) => (light ? DARK : LIGHT).includes(c.name) && COLORS.findIndex((x) => x.name === c.name) === i)); };
+/** How light a colour is, 0 to 255. */
+const light = (c: BallColor) => { const [r, g, b] = [1, 3, 5].map((k) => parseInt(c.hex.slice(k, k + 2), 16)); return 0.3 * r + 0.6 * g + 0.1 * b; };
+/** A second colour that can be told from the first across a room. */
+const second = (r: Rand, first: BallColor): BallColor => pick(r, COLORS.filter((c, k) => Math.abs(light(c) - light(first)) > 60 && COLORS.findIndex((x) => x.name === c.name) === k));
 const NAMES: Readonly<Record<Idea, readonly string[]>> = {
   star: ['Pole star', 'Frost flower', 'Clear night', 'Snow light'], leaves: ['Lantern', 'Orange peel', 'Hot-air balloon', 'Melon'], pineapple: ['Pineapple glass', 'Hothouse', 'Sugar pine'],
   swirl: ['Eddy', 'Weathervane', 'Slow wind', 'Whirl'], fans: ['Feather', 'Fern', 'Shell walk', 'Plume'], puffs: ['Mistletoe', 'Snowberry', 'Hoar frost', 'Bead net'],
@@ -42,7 +43,7 @@ function orders(idea: Idea, cm: number): readonly (readonly [number, number])[] 
     wheel: [6, 7, 8, 9, 10], scales: [6, 7, 10, 11, 12], net: [15, 16, 17, 18, 19, 20], ribbon: RIBBON_TURNS,
     // the spokes 12 to 17 mm apart, and pictures as large as there is room for
     web: cm < 7.5 ? [6, 7, 8] : cm < 9 ? [8, 9, 10] : [9, 10, 11], lotus: cm < 8 ? [6] : [6, 7, 8], argyle: cm < 7.5 ? [6] : [6, 7, 8], chequers: cm < 7.5 ? [6] : [6, 7, 8], belt: cm < 9 ? [6] : [6, 7],
-    firs: cm < 7.5 ? [6, 7] : [7, 8, 9], icicles: cm < 7.5 ? [6, 7] : [6, 7, 8], stripes: cm < 7.5 ? [6] : [6, 7, 8], berries: [6, 7, 8, 9, 10], ropes: cm < 7.5 ? [6, 7, 8] : [6, 7, 8, 9, 10],
+    firs: cm < 7.5 ? [6, 7] : [7, 8, 9], icicles: cm < 7.5 ? [6, 7] : [6, 7, 8], stripes: cm < 7.5 ? [6] : [6, 7, 8], berries: [6, 7, 8, 9, 10], ropes: cm < 8 ? [6, 7, 8] : cm < 9 ? [7, 8, 9] : [8, 9, 10],
   };
   return all[idea].map((n) => [n, idea !== 'net' && idea !== 'ribbon' && n % 2 ? 0.35 : 1] as const);
 }

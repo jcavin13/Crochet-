@@ -43,7 +43,7 @@ export function ropes(d: BallDesign): Draft[] {
       if (m === 1 && b.lat() < 0.5 && room > wide * (w + c1)) { b.best(range(1, 5), (c) => [inSt(of(PUFF)), ...(n > 1 ? [skSt(n - 1)] : []), ch(c), inSp(L[0], of(PUFF)), ch(c)], ease); m = 2; continue; }
       if (m === 2 && b.lat() > 0.5 && room < wide * (w + c1)) { b.best(range(1, 7), (c) => [inSt(of(PUFF)), ch(c), ...(n > 1 ? [skSt(n - 1)] : []), skSp(L[0]), skSt(n), skSp(L[1])], ease); m = 1; continue; }
       const two = room / m > 2 * w + c1, on = way > 0 ? { start: two || n > 1 ? 1 - n : 0, end: two ? 1 : 0 } : { start: two ? 1 : 0, end: two || n > 1 ? 1 - n : 0 };
-      b.best(range(1, 9), (c) => weave(t, { blocks: range(1, m).map(() => (n === 1 && !two ? both(0) : on)), net: 'hold', loop: c, side: c, tall: 'puff' }), ease);
+      b.best(range(1, 13), (c) => weave(t, { blocks: range(1, m).map(() => (n === 1 && !two ? both(0) : on)), net: 'hold', loop: c, side: c, tall: 'puff' }), ease);
     }
     const L = lens(b), n = b.tier.spots.length - L.length;
     if (m !== 1 || n > 2) throw new BallError('The other pole does not close.');

@@ -2,6 +2,7 @@
  * The second set of ideas, first part: figures on a web (chart.ts). A web of thin spokes, flowers and diamonds set in it, pictures in
  * a belt, firs, icicles, a chessboard. Every form and every picture was drawn for this designer.
  */
+import { paramSetById } from '../params';
 import { Build, range } from './build';
 import { block, Chart, span, type Line, type RowAt } from './chart';
 import type { Draft } from './ideas';
@@ -9,6 +10,8 @@ import { BallError, type BallDesign } from './types';
 
 /** Uprights stand at least so many stitches apart where a new one comes in between. */
 const ALONE = 3.2;
+/** A repeat so many stitches wide has loops of more than nine chains between two uprights: then there are four. */
+const FAR = 14.4;
 /** An upright that is there wherever a repeat is at least so many stitches wide. */
 const post = (x: number, room: number, bead?: Line['bead']): Line => ({ x, at: (r) => (r.room >= room ? [0] : []), ...(bead ? { bead } : {}) });
 const spoke: Line = { x: 0, at: () => [0] };
@@ -43,7 +46,7 @@ export function web(d: BallDesign): Draft[] {
 export function lotus(d: BallDesign): Draft[] {
   const out: Draft[] = [], slim = d.form === 1;
   for (const most of slim ? [0.5, 0.58] : [0.72, 0.8]) for (const tip of slim ? [0.72, 0.78] : [0.62, 0.65, 0.7]) for (const talls of [0, 1, 2]) for (const ease of [1.04, 1.1]) out.push({ make: (b) => {
-    // widest a third of the way down, then to a point
+    // widest a third of the way down, then to a point; the other flower's tips begin where the first petals are widest
     const petal = (l: number, room: number) => (l > tip ? 1 : room * most * Math.min(0.55 + 1.5 * l, (tip - l) / (tip - 0.3)));
     whole(b, [{ x: 0, at: (r) => span(petal(r.lat, r.room)) }, { x: 0.5, at: (r) => (r.lat < 0.28 || r.room < 2 * ALONE ? [] : span(petal(1 - r.lat, r.room))) }], { ease, talls });
   } });
@@ -83,14 +86,14 @@ export function chequers(_d: BallDesign): Draft[] {
 
 /** Firs all round: shells one below the other, wider and wider, each in the middle of the one above; their feet in lines of snow. */
 export function firs(d: BallDesign): Draft[] {
-  const out: Draft[] = [];
+  const out: Draft[] = [], { dc } = paramSetById(d.threadId)!.stitches;
   for (const top of [0.12, 0.16, 0.2, 0.24]) for (const high of range(6, 13)) for (const wide of [5, 7, 9]) for (const trunk of [1, 2]) for (const snow of [1, 2]) for (const talls of [0, 1]) for (const ease of [1.04, 1.1]) out.push({
     // (a fir a little more than half as wide as it is high)
-    cost: 4 * Math.abs((0.85 * 2.4 * wide) / (5 * high) - 0.5) - 0.1 * wide, make: (b) => {
+    cost: 4 * Math.abs((0.85 * dc.width * wide) / (1.1 * dc.height * high) - 0.5) - 0.1 * wide, make: (b) => {
     if (b.arc(b.end / 2) / b.g.params.stitches.dc.width < wide + (wide < 7 ? 1.7 : 3)) throw new BallError('No firs fit here.');
     // the boughs: 3 dc at the top, `wide` at the foot
     const bough = (q: number) => span(q >= high ? 1 : 3 + ((wide - 3) * q) / (high - 1) + 0.7); let from = -1;
-    const c = new Chart(b, [spoke, { x: 0.5, shell: true, at: (r) => { if (from < 0 && r.lat > top) from = r.k; return from < 0 ? (r.room > 2 * ALONE ? [0] : []) : bough(r.k - from); } }, post(0.25, 14.4), post(0.75, 14.4)], ease);
+    const c = new Chart(b, [spoke, { x: 0.5, shell: true, at: (r) => { if (from < 0 && r.lat > top) from = r.k; return from < 0 ? (r.room > 2 * ALONE ? [0] : []) : bough(r.k - from); } }, post(0.25, FAR), post(0.75, FAR)], ease);
     c.start('tr');
     for (let k = 1; k < 60 && (from < 0 || k < from + high + trunk); k++) c.next(from >= 0 && k < from + high && bough(k - from).length > 6 ? 'tr' : 'dc');
     const ground = b.rounds.length;
@@ -150,17 +153,17 @@ const stitchesOf = (row: string): number[] => { const h = (row.length - 1) / 2; 
 
 /** A belt of pictures round the middle, between two hoops; webs to the poles. */
 export function belt(d: BallDesign): Draft[] {
-  const out: Draft[] = [];
-  for (const pic of PICTURES[d.form ?? 0]) for (const before of range(3, 11)) for (const after of range(3, 11)) for (const air of [0, 1]) for (const talls of [0, 1, 2]) for (const ease of [1.04, 1.1]) {
+  // stitches there are for one repeat round the middle
+  const out: Draft[] = [], place = (Math.PI * 10 * d.diameterCm) / 1.04 / d.order / paramSetById(d.threadId)!.stitches.dc.width;
+  for (const pic of PICTURES[d.form ?? 0]) for (const before of range(3, 17)) for (const after of range(3, 17)) for (const air of [0, 1]) for (const talls of [0, 1, 2]) for (const ease of [1.04, 1.1]) {
     if (Math.abs(before - after) > 2) continue;
     // a picture that fills about two thirds of its place stands clear of the next one
-    const place = (Math.PI * 10 * d.diameterCm) / 1.04 / d.order / 2.4;
     out.push({ cost: 0.1 * Math.abs(before - after) + 0.05 * air + 2 * Math.abs(pic[0].length / place - 0.7), make: (b) => {
       const h = b.g.params.stitches, rows = before + after + pic.length + 2 * air + 2, off = ((rows * h.dc.height + talls * (h.tr.height - h.dc.height) + 1.5) / b.end) - 1;
       if (Math.abs(off) > 0.045) throw new BallError('No belt fits here.');
       const room = b.arc(b.end / 2) / h.dc.width, from = before + 1 + air, to = from + pic.length;
       if (room < pic[0].length + 1.8 || room > pic[0].length + 12) throw new BallError('No picture fits here.');
-      const c = new Chart(b, [spoke, { x: 0.5, at: (r) => (r.k >= from && r.k < to ? stitchesOf(pic[r.k - from]) : r.room >= 2 * ALONE ? [0] : []) }, post(0.25, 14.4), post(0.75, 14.4)], ease);
+      const c = new Chart(b, [spoke, { x: 0.5, at: (r) => (r.k >= from && r.k < to ? stitchesOf(pic[r.k - from]) : r.room >= 2 * ALONE ? [0] : []) }, post(0.25, FAR), post(0.75, FAR)], ease);
       c.start(talls ? 'tr' : 'dc');
       for (let k = 1; k < rows; k++) if (k === before || k === rows - after) c.hoop(); else c.next(talls > 1 && k === rows - 1 ? 'tr' : 'dc');
       c.shut();

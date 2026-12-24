@@ -5,7 +5,7 @@
  *   sketchBall(design)        → the same with the pencil only: quick, its size good to about 5 %
  *   BALL_STYLES               starting points, one design each
  *   randomBall(seed, keep)    "Surprise me" (not frozen yet); randomPlan: the same, worked out already
- *   WAYS, FORMS, PICOTS       what goes with which idea
+ *   WAYS, FORMS, PICOTS, TWO_COLOURS   what goes with which idea
  */
 export * from './types';
 export { planBall, sketchBall, SIZES, tautOver } from './plan';

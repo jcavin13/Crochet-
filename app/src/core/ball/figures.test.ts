@@ -280,13 +280,15 @@ describe('surprise me, with the second set', () => {
     for (const d of drawn) {
       if (d.idea === 'stripes') expect(d.second, `seed ${d.seed}`).toBeDefined();
       if (!TWO_COLOURS.includes(d.idea)) expect(d.second, `seed ${d.seed}`).toBeUndefined();
-      if (d.second) expect(Math.abs(light(d.second.hex) - light(d.color.hex)), `${d.color.name} and ${d.second.name}`).toBeGreaterThan(40);
+      if (d.second) expect(Math.abs(light(d.second.hex) - light(d.color.hex)), `${d.color.name} and ${d.second.name}`).toBeGreaterThan(60);
     }
     const others = drawn.filter((d) => d.idea !== 'stripes' && TWO_COLOURS.includes(d.idea)), two = others.filter((d) => d.second).length;
     expect(two).toBeGreaterThan(0.2 * others.length); expect(two).toBeLessThan(0.7 * others.length);
   });
   it('keeps a second colour that is settled', () => {
     expect(drawBall(randomOf(4), 4, { idea: 'stripes', second: RED }).second).toEqual(RED);
+    // and draws a light one to a dark one the person has chosen
+    for (let k = 1; k < 20; k++) expect(['White', 'Ecru', 'Ice blue', 'Old gold', 'Silver grey', 'Pine', 'Plum', 'Holly red'].indexOf(drawBall(randomOf(k), k, { idea: 'stripes', color: { name: 'Night', hex: '#101020' } }).second!.name)).toBeGreaterThanOrEqual(0);
   });
   it('what cannot be is said, not drawn badly', () => {
     expect(() => planBall({ ...base, idea: 'web', construction: 'spiral', order: 16 })).toThrow(BallError);
