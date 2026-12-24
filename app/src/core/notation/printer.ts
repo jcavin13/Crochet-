@@ -152,7 +152,7 @@ class Printer {
         return s;
       }
       case 'skip':
-        return `${skipWord(this.terms)} ${it.other ? 'other side of ' : ''}${it.n} ${this.unit(it.unit, it.n)}${it.round?.kind === 'of' ? ` of ${it.round.row ? 'Row' : 'Rnd'} ${it.round.n}` : ''}`;
+        return `${skipWord(this.terms)} ${it.other ? 'other side of ' : ''}${it.n} ${this.unit(it.unit, it.n)}${it.round?.kind === 'of' ? ` of ${it.round.row ? 'Row' : 'Rnd'} ${it.round.n}${it.round.piece ? ` of ${it.round.piece.name}` : ''}` : ''}`;
       case 'join':
         // a drop-loop join (notation.md 3.15)
         if (it.drop === 'drop' && it.target) return `drop loop ${this.target(it.target)}`;

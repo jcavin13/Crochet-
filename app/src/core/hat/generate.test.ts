@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
-import { colorGap, hatFaults, HAT_GENERATOR_VERSION, HAT_PALETTES, headSize, planHat, randomHat, type HatDesign, type HatKeep } from './index';
+import { colorGap, flapsBarred, hatFaults, HAT_GENERATOR_VERSION, HAT_PALETTES, headSize, planHat, randomHat, type HatDesign, type HatKeep } from './index';
 
 /** FNV-1a (32 bit), as in the pixel generator's tests. */
 function fnv1a(s: string): string {
@@ -8,14 +8,13 @@ function fnv1a(s: string): string {
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return (h >>> 0).toString(16).padStart(8, '0');
 }
-const textOf = (seed: number, keep?: HatKeep) => planHat(randomHat(seed, keep)).text;
+const textOf = (seed: number, keep?: HatKeep, version?: 1 | 2) => planHat(randomHat(seed, keep, version)).text;
 const SEEDS = Array.from({ length: 60 }, (_, k) => k + 1);
 
 describe('"Surprise me"', () => {
-  it('same seed, same text, for ever: 24 golden hashes within HAT_GENERATOR_VERSION = 1', () => {
-    expect(HAT_GENERATOR_VERSION).toBe(1);
+  it('version 1: same seed, same text, for ever: 24 golden hashes', () => {
     const kept: HatKeep[] = [{ size: 'adult-m', yarnId: 'worsted-4_5.0mm' }, { size: 'baby', yarnId: 'dk-3_4.0mm' }, { headCm: 57.5, stitch: 'hdc', gauge: { stitches: 15, rows: 12 } }];
-    const actual = { free: SEEDS.slice(0, 12).map((s) => fnv1a(textOf(s))), kept: kept.map((k) => [1, 2, 3, 4].map((s) => fnv1a(textOf(s, k)))) };
+    const actual = { free: SEEDS.slice(0, 12).map((s) => fnv1a(textOf(s, {}, 1))), kept: kept.map((k) => [1, 2, 3, 4].map((s) => fnv1a(textOf(s, k, 1)))) };
     expect(actual).toMatchInlineSnapshot(`
       {
         "free": [
@@ -54,6 +53,44 @@ describe('"Surprise me"', () => {
         ],
       }
     `);
+  });
+  it('version 2: same seed, same text, for ever: golden hashes of the first 12, and of hats with earflaps', () => {
+    expect(HAT_GENERATOR_VERSION).toBe(2);
+    const flapped = SEEDS.filter((s) => randomHat(s).flaps);
+    expect({ free: SEEDS.slice(0, 12).map((s) => fnv1a(textOf(s))), flapped: flapped.map((s) => `${s} ${fnv1a(textOf(s))}`) }).toMatchInlineSnapshot(`
+      {
+        "flapped": [
+          "6 59cb3765",
+          "17 e7d63c5d",
+          "21 fc4f3e7e",
+          "26 29383647",
+        ],
+        "free": [
+          "fee7b096",
+          "90c34b2f",
+          "26c5518b",
+          "a5ab9773",
+          "580e2e5c",
+          "59cb3765",
+          "00d55196",
+          "3e64cf71",
+          "4e35af14",
+          "da01d8b5",
+          "67be35a0",
+          "da8e6097",
+        ],
+      }
+    `);
+  });
+  it('version 2 is version 1 with earflaps on some hats that can have them, never with ties', () => {
+    let n = 0;
+    for (const seed of Array.from({ length: 200 }, (_, k) => k + 1)) {
+      const a = randomHat(seed, {}, 1), b = randomHat(seed), { flaps, title, ...rest } = b, { title: was, ...old } = a;
+      expect(rest).toEqual(old); expect(flaps?.ties).toBeUndefined();
+      if (flaps) { n++; expect(flapsBarred(b.brim)).toBeNull(); expect(title).toBe(`${was.split(' ')[0]} earflap hat`); } else expect(title).toBe(was);
+    }
+    expect(n).toBeGreaterThan(12); expect(n).toBeLessThan(40);
+    for (const seed of SEEDS.slice(0, 30)) expect(planHat(randomHat(seed, { size: 'baby' })).text).not.toMatch(/^piece .* tie/m);
   });
   it('60 seeds: every one compiles, fits its size and has none of the faults', () => {
     for (const seed of SEEDS) {
