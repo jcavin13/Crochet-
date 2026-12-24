@@ -38,8 +38,10 @@ From `app/`: `npx tsx ../docs/audit/2026-12-24-lace-ball/measure.ts [ids | seeds
 | Winding ribbon | one spiral | 8.5 | 8.6 (+1.1 %) | 8.3 to 9.0 | 2476 | 35 | 14.9 % |
 
 - No round of the eleven is named as too narrow or too full.
-- "Surprise me", seeds 1 to 40 in a row: -2.6 to +2.5 % against the size asked, no round named.
-- GRID
+- "Surprise me", seeds 1 to 40 in a row: -2.6 to +3.4 % against the size asked (39 of 40 within 3 %), no round named.
+- Every idea, way and form in three sizes and two or three numbers of repeats, 234 balls that nobody picked: 5 cannot be made and say so, 12 miss
+  the size by more than 3 % (-7.8 to +6.7 %), 60 have a round that lies too tight or too full, and the pattern warns of it. Most are 12 repeats, or close
+  fans over a small ball.
 - The size written in a pattern is the view's own, so the two always agree. That says nothing about real thread.
 - A round lies within 0.7 mm (median) of where the pencil put it; 95 % within 2.4 mm, the most 3.2 mm.
 - Single links are stretched up to 30 %: starting chains, and stitches at the very poles.

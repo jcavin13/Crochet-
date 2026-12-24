@@ -62,23 +62,30 @@ export function ballFaults(p: BallPlan): string[] {
   return out;
 }
 
+/** The seed's own row of random numbers. */
+export const randomOf = (seed: number): Rand => prng((Math.imul(seed >>> 0, 0x9e3779b1) ^ 0xba11) >>> 0);
+/** One draw, not looked at yet. */
+export function drawBall(r: Rand, seed: number, keep: BallKeep = {}): BallDesign {
+  const cm = keep.diameterCm ?? 6 + 0.5 * Math.floor(9 * r());
+  const way: Construction = keep.construction ?? (keep.idea ? pick(r, WAYS[keep.idea]) : weighted(r, [['halves', 4], ['one-piece', 3], ['spiral', 1.6]] as const));
+  const ideas = (Object.keys(WAYS) as Idea[]).filter((i) => WAYS[i].includes(way) && (i !== 'pineapple' || cm >= 9)).map((i) => [i, LIKED[i]] as const);
+  const idea = keep.idea ?? weighted(r, ideas), spiral = way === 'spiral';
+  const kept = keep.order !== undefined && (spiral ? keep.order >= LOOPS_IN_TURN.least : keep.order <= 12) && (idea !== 'ribbon' || RIBBON_TURNS.includes(keep.order));
+  const order = kept ? keep.order! : weighted(r, orders(idea, cm)), forms = FORMS[idea]?.length ?? 1, form = Math.floor(r() * forms), picots = PICOTS.includes(idea) && r() < 0.35;
+  return {
+    title: pick(r, NAMES[idea]), threadId: keep.threadId ?? 'thread-10_1.5mm', ...(keep.hookMm ? { hookMm: keep.hookMm } : {}), diameterCm: cm, order, construction: way, idea,
+    ...(form ? { form } : {}), ...(picots ? { picots } : {}), color: keep.color ?? pick(r, COLORS), seed,
+  };
+}
+
 /** A design from a seed. `keep`: what the person has settled. */
 export const randomBall = (seed: number, keep: BallKeep = {}): BallDesign => randomPlan(seed, keep).design;
 /** The same, worked out and tried on its balloon already (`planBall` of the design gives the same again). */
 export function randomPlan(seed: number, keep: BallKeep = {}): BallPlan {
-  const r = prng((Math.imul(seed >>> 0, 0x9e3779b1) ^ 0xba11) >>> 0);
+  const r = randomOf(seed);
   let least: { plan: BallPlan; faults: number } | undefined;
   for (let tries = 0; tries < 14; tries++) {
-    const cm = keep.diameterCm ?? 6 + 0.5 * Math.floor(9 * r());
-    const way: Construction = keep.construction ?? (keep.idea ? pick(r, WAYS[keep.idea]) : weighted(r, [['halves', 4], ['one-piece', 3], ['spiral', 1.6]] as const));
-    const ideas = (Object.keys(WAYS) as Idea[]).filter((i) => WAYS[i].includes(way) && (i !== 'pineapple' || cm >= 9)).map((i) => [i, LIKED[i]] as const);
-    const idea = keep.idea ?? weighted(r, ideas), spiral = way === 'spiral';
-    const kept = keep.order !== undefined && (spiral ? keep.order >= LOOPS_IN_TURN.least : keep.order <= 12) && (idea !== 'ribbon' || RIBBON_TURNS.includes(keep.order));
-    const order = kept ? keep.order! : weighted(r, orders(idea, cm)), forms = FORMS[idea]?.length ?? 1, form = Math.floor(r() * forms), picots = PICOTS.includes(idea) && r() < 0.35;
-    const design: BallDesign = {
-      title: pick(r, NAMES[idea]), threadId: keep.threadId ?? 'thread-10_1.5mm', ...(keep.hookMm ? { hookMm: keep.hookMm } : {}), diameterCm: cm, order, construction: way, idea,
-      ...(form ? { form } : {}), ...(picots ? { picots } : {}), color: keep.color ?? pick(r, COLORS), seed,
-    };
+    const design = drawBall(r, seed, keep);
     try {
       // with the pencil first; then on the balloon
       if (ballFaults(sketchBall(design)).some((x) => x !== 'size') && tries < 11) continue;

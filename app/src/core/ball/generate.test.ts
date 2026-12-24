@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ballFaults, BALL_STYLES, planBall, randomBall, randomPlan, sketchBall, type BallPlan } from './index';
+import { drawBall, randomOf } from './generate';
+import { ballFaults, BALL_STYLES, IDEAS, planBall, randomBall, randomPlan, sketchBall, WAYS, type BallPlan } from './index';
 
 describe('Surprise me', () => {
   const seeds = Array.from({ length: 10 }, (_, k) => k + 1), plans = new Map(seeds.map((s) => [s, randomPlan(s)]));
@@ -12,7 +13,12 @@ describe('Surprise me', () => {
     const drawn = seeds.map((s) => plans.get(s)!.design);
     drawn.forEach((d, k) => expect(ballFaults(plans.get(seeds[k])!), `seed ${seeds[k]}: ${d.idea} ${d.construction} ${d.order}`).toEqual([]));
     expect(new Set(drawn.map((d) => d.idea)).size).toBeGreaterThanOrEqual(5);
-    expect(new Set(drawn.map((d) => d.construction)).size).toBe(3);
+  });
+  it('draws every construction and every idea, each only the way it can be made', () => {
+    const drawn = Array.from({ length: 200 }, (_, k) => drawBall(randomOf(k + 1), k + 1)), share = (c: string) => drawn.filter((d) => d.construction === c).length / drawn.length;
+    for (const c of ['halves', 'one-piece', 'spiral']) expect(share(c), c).toBeGreaterThan(0.1);
+    expect(new Set(drawn.map((d) => d.idea))).toEqual(new Set(IDEAS));
+    for (const d of drawn) expect(WAYS[d.idea], `${d.idea} ${d.construction}`).toContain(d.construction);
   });
   it('keeps what the person has settled', () => {
     for (const s of [2]) {
