@@ -1,5 +1,4 @@
 /** Flat / Round at the top of the pixel editor, with the way back to a picture a switch replaced. */
-import type { ReactNode } from 'react';
 import type { ParamSet } from '@/core/params';
 import { gridTechnique, type GridShape, type PixelGrid, type PixelTechnique } from '@/core/pixel';
 import { Button, SegmentedControl, toast } from '@/ui';
@@ -22,13 +21,11 @@ export const TECHNIQUES_BY_SHAPE: Record<GridShape, { id: PixelTechnique; label:
   ],
 };
 
-export function ShapeSwitch({ state, params, commitGrid, patchState, children }: {
+export function ShapeSwitch({ state, params, commitGrid, patchState }: {
   state: PixelEditorState;
   params: ParamSet;
   commitGrid: (grid: PixelGrid, patch?: Partial<PixelEditorState>) => void;
   patchState: (patch: Partial<PixelEditorState>) => void;
-  /** At the end of the row: undo and redo, which also step back over a switch. */
-  children?: ReactNode;
 }) {
   const { shape } = state.grid;
   const technique = TECHNIQUES_BY_SHAPE[shape].find((t) => t.id === gridTechnique(state.grid));
@@ -58,7 +55,6 @@ export function ShapeSwitch({ state, params, commitGrid, patchState, children }:
           ]}
         />
         <span className="px-shape__tech small muted">{technique?.label}</span>
-        {children}
       </div>
       {earlier && (
         <div className="px-earlier" role="status">

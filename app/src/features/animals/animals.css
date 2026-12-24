@@ -130,7 +130,7 @@
   .an-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
   .an-card__name { font-size: var(--text-md); }
   .an-lucky__keep { flex-basis: 100%; }
-  .an-lucky[data-fresh] .an-lucky__keep { display: none; }
+  .an-lucky[data-fresh] { display: none; }
   .an-tabs .ui-tabs__tab { padding-inline: 6px; font-size: var(--text-sm); }
 }
 @media (pointer: coarse) {

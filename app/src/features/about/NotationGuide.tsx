@@ -1,6 +1,7 @@
 // "How to write a pattern" (#/help/notation): the notation explained for crocheters, with examples.
-// A short, plain version of the full grammar (spec/notation.md in the source repository).
-import { Link } from 'react-router-dom';
+// A short, plain version of the full grammar (spec/notation.md in the source repository). ?at=<id> opens it at a heading or a word.
+import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, type ReactNode } from 'react';
 import { navByKey } from '@/app/nav';
 import { Page, PageHeader, buttonClass } from '@/ui';
 import './about.css';
@@ -8,10 +9,27 @@ import './about.css';
 const TOC: [string, string][] = [
   ['start', 'A first pattern'], ['top', 'The lines at the top'], ['rounds', 'Rounds and rows'], ['stitches', 'Stitch names'],
   ['places', 'Where a stitch goes'], ['repeats', 'Repeats'], ['spaces', 'Chain spaces and rings'], ['counts', 'Stitch counts'],
-  ['colours', 'Colours'], ['sewing', 'Sewing parts on'], ['lace', 'Knots, cords and joins'], ['checks', 'What the checks mean'],
+  ['colours', 'Colours'], ['sewing', 'Sewing parts on'], ['lace', 'Knots, cords and joins'], ['checks', 'What the checks mean'], ['words', 'Words and where things are'],
+];
+
+/** Words of crochet and of this app that people ask about, and where a few buttons are. */
+const WORDS: [string, string, ReactNode][] = [
+  ['blocked', 'Blocked, blocking', <>The finished piece is wetted, pinned out to its shape and left to dry. Lace opens up, and edges that curled lie flat. In 3D, “Blocked” shows the piece pinned out like that; “On a table” shows it as it comes off the hook. Things that have to stand by themselves are stiffened as well: wetted with starch or fabric stiffener in place of water.</>],
+  ['gauge', 'Gauge (tension)', <>How many stitches and rows of yours make 10 cm. It decides the size of everything. The app uses usual stitch sizes until you enter your own from a swatch.</>],
+  ['flat', 'Flat, cups, ruffles', <>A round with too few stitches for its size draws the piece into a cup; one with too many makes it wave.</>],
+  ['fold', '8-fold, 16-fold', <>How often the pattern repeats round the centre. An 8-fold doily is the same eight times.</>],
+  ['motif', 'Motif', <>One small piece, such as a granny square or a hexagon, of which many are joined.</>],
+  ['filet', 'Filet', <>A net of open and filled squares; the filled ones make the picture.</>],
+  ['ways', 'Two halves, end to end, one spiral', <>Three ways to make a lace ball. Two halves: two equal bowls, joined round the middle in the last round. End to end: one piece, begun at one end and closed at the other. One spiral: the same, but round and round without a join.</>],
+  ['terms', 'US and UK stitch names', <>The same word means two stitches: a UK double crochet (dc) is a US single crochet (sc). The US / UK switch at the top of the <Link to="/editor">Editor</Link> rewrites a pattern; <Link to="/settings">Settings</Link> decides which names the app itself uses.</>],
+  ['print', 'Printing', <>Open the pattern. In the Editor, “Print the pattern” is in the menu with the three dots; in the Chart, “Print the chart” is at the top. Most designers have a Print button beside their pattern too.</>],
+  ['3d', '3D', <>Open the pattern and choose 3D at the top, beside Editor and Chart.</>],
+  ['new', 'New', <>A part of the app that has been checked by the app itself but not yet tried in yarn. Sizes there are estimates.</>],
 ];
 
 export default function NotationGuide() {
+  const [params] = useSearchParams(), at = params.get('at');
+  useEffect(() => { if (at) document.getElementById(at)?.scrollIntoView({ block: 'start' }); }, [at]);
   return (
     <Page>
       <PageHeader
@@ -177,6 +195,10 @@ Rnd 3: ch 1, working over cord, sc in each st around, drop cord, join. (12)`}</p
           <li><strong>Warnings</strong> are things worth a look, such as stitches left unworked at the end of a round.</li>
           <li><strong>Flat, cups, ruffles</strong> come from comparing each round's length with the room it has, using typical stitch sizes. They are estimates, not measurements: lace in particular often lies flat only after blocking. A swatch in your own yarn is the real test.</li>
         </ul>
+        <h2 id="words">Words and where things are</h2>
+        <dl className="guide-words">
+          {WORDS.map(([id, word, what]) => <div key={id} id={id} data-asked={at === id || undefined}><dt>{word}</dt><dd>{what}</dd></div>)}
+        </dl>
         <p className="muted small">This guide covers the everyday parts. The full rules, including joined motifs and borders, are in the notation specification in the app's source code.</p>
       </div>
     </Page>

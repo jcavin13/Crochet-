@@ -139,6 +139,12 @@ export function modeText(mode: SimMode, k: PieceKind, hollow = false): string {
   return `Free: ${grown} and let go in space, with nothing to hold it — a tendency, not a verdict; ${why}.`;
 }
 
+/** The choice in a few words, always in view under it; the whole story (`modeText`) is below the picture. */
+export const MODE_SHORT: Readonly<Record<SimMode, string>> = {
+  blocked: 'Blocked: wetted, pinned out flat and dried.', table: 'On a table: as it comes off the hook, laid down.', free: 'Free: let go in the air, with nothing to hold it.',
+  stuffed: 'Stuffed: filled, as a toy.', ball: 'On a ball: stiffened over a balloon.', form: 'On a form: stiffened over a cone, an egg or a jar.',
+};
+
 /** Where the blocked piece is pinned, in the piece's words ("8 pins round the edge" for rows). */
 export function pinsSentence(f: Pick<FlatBlockSummary, 'pins' | 'repeats' | 'valleys' | 'symmetric' | 'wire'>, k: PieceKind): string {
   // a shawl (physics.md 7.9)

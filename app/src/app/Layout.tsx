@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { BrandMark, Icon, IconButton, Toaster } from '@/ui';
 import { useSettings, type ThemePref } from '@/store/settings';
@@ -58,6 +58,23 @@ function PatternViews({ pathname, className }: { pathname: string; className: st
   );
 }
 
+/** Whether the page's own title is in sight below the phone's top bar: then the bar need not say it as well. */
+function useTitleInSight(where: string): boolean {
+  const [seen, setSeen] = useState(true);
+  useEffect(() => {
+    let frame = 0, wait: ReturnType<typeof setTimeout> | undefined;
+    // (a page that is still loading has no title yet: the bar waits a moment before it speaks for it)
+    const look = () => { frame = 0; clearTimeout(wait); const h = document.querySelector('#main h1'); if (h) setSeen(h.getBoundingClientRect().bottom > 56); else wait = setTimeout(() => setSeen(false), 900); };
+    const soon = () => { frame ||= requestAnimationFrame(look); };
+    // (pages load one after another and change under the same address)
+    const seenBy = new MutationObserver(soon), main = document.getElementById('main');
+    if (main) seenBy.observe(main, { childList: true, subtree: true });
+    window.addEventListener('scroll', soon, { passive: true }); window.addEventListener('resize', soon); soon();
+    return () => { cancelAnimationFrame(frame); clearTimeout(wait); seenBy.disconnect(); window.removeEventListener('scroll', soon); window.removeEventListener('resize', soon); };
+  }, [where]);
+  return seen;
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation();
   const page = activePage(pathname, search);
@@ -70,7 +87,7 @@ export function Layout({ children }: { children: ReactNode }) {
   // (K1) the Counter tab, tapped on a pattern, offers that pattern on the counter's landing page
   const workspaceId = useWorkspaceId(pathname);
   const tabState = (t: MainTab) => counterTabState(t.key, onPattern, workspaceId);
-  const title = pageTitle(pathname, search);
+  const title = pageTitle(pathname, search), titleSeen = useTitleInSight(pathname);
 
   return (
     <div className="shell" data-tab={tab ?? 'none'}>
@@ -104,7 +121,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <Brand compact={onPattern} />
         {onPattern
           ? <PatternViews pathname={pathname} className="shell-views shell-views--top" />
-          : <span className="shell-top__title">{title}</span>}
+          : <span className="shell-top__title" data-seen={titleSeen || undefined} aria-hidden="true">{title}</span>}
         <ThemeButton />
       </header>
 

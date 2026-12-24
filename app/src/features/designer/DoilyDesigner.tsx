@@ -15,17 +15,16 @@ import { SymmetryPanel } from '@/features/symmetry/SymmetryPanel';
 import { PRESETS, MOTIFS, ROUNDS_MAX, ROUNDS_MIN, compatibleOrders, type GenerateResult, type Height, type TargetShape } from '@/core/generate';
 import { doilyTemplateSvg } from '@/core/generate/snowflake';
 import { paramsFile } from '@/core/params';
-import { historyOf, record, redo, sync, undo, type History } from './history';
 import { LayerBuilder, RoundShapeBadge, paramSummary, pct } from './LayerBuilder';
 import { SuggestionsPanel } from './Suggestions';
 import { TemplateCard } from './TemplateCard';
-import { RedoIcon, UndoIcon } from './icons';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { useDesignYarn } from './yarn';
 import { afterPick, clampSym, doilySettings, initialState, ovalPick, presetPick, resolveUnlocked, shareCode, sizeCmOf, sizeSetsRounds, toLayers, type DesignerState, type Layer } from './state';
 import { DesignError } from './guard';
 import { isQuick, makeDoily, sizeMiss } from './make';
 import { Working, useMade } from './useMade';
+import { MiniChart } from './MiniChart';
 import { FrozenNote, SeedNote, copyShareLink, savedDesign } from './contract';
 import { useFrozenText } from '@/app/frozen/frozen';
 import doilyTexts from '@/app/frozen/texts/doily';
@@ -38,7 +37,9 @@ import { OFFERED_DOILY_RECIPES } from '@/core/generate/mandala/recipes4';
 import { OVAL_PRESETS } from '@/core/generate/oval';
 import { CATALOGUE3_PRESETS } from '@/core/generate/vintage/catalogue3-presets';
 import { OvalCard } from './OvalCard';
-import { DesignerHeader, QuickButton } from './Header';
+import { DesignerHeader, SaveOpen, START_WORDS } from '@/app/DesignerHeader';
+import { listOnly, useUndo } from '@/app/useUndo';
+import { kindLine } from './Header';
 import { GrowthPicker, MirrorToggle, OrderPicker } from './ZoneControls';
 import { TermsNote } from '@/app/TermsNote';
 
@@ -88,23 +89,14 @@ export function useSaveOpen(text: string, source?: DesignSource) {
     void toastWhenSaved(id, again ? 'Already in My patterns' : 'Saved to My patterns', { action: { label: 'Open', onClick: () => navigate(patternHref('editor', id)) } });
   };
   const open = (feature: string) => navigate(patternHref(feature, ensureSaved()));
-  const actions = (
-    <>
-      <Button variant="primary" icon="library" onClick={save} title="Save to my patterns"><span className="ui-wide-only">Save to my patterns</span><span className="ui-narrow-only">Save</span></Button>
-      <Menu
-        label="Open in…"
-        trigger={<Button icon="more" aria-label="Open in…" title="Open in…"><span className="ui-wide-only">Open in…</span></Button>}
-        items={[
-          { label: 'Editor', icon: 'edit', onSelect: () => open('editor') },
-          { label: 'Chart', icon: 'chart', onSelect: () => open('chart') },
-          { label: '3D view', icon: 'cube', onSelect: () => open('sim') },
-          { label: 'Counter', icon: 'counter', onSelect: () => open('counter') },
-          'separator',
-          { label: 'Copy share link', icon: 'copy', onSelect: () => copyShareLink(text) },
-        ]}
-      />
-    </>
-  );
+  const actions = <SaveOpen onSave={save} items={[
+    { label: 'Editor', icon: 'edit', onSelect: () => open('editor') },
+    { label: 'Chart', icon: 'chart', onSelect: () => open('chart') },
+    { label: '3D view', icon: 'cube', onSelect: () => open('sim') },
+    { label: 'Counter', icon: 'counter', onSelect: () => open('counter') },
+    'separator',
+    { label: 'Copy share link', icon: 'copy', onSelect: () => copyShareLink(text) },
+  ]} />;
   return { save, open, actions };
 }
 
@@ -112,39 +104,26 @@ export function copyText(text: string) {
   navigator.clipboard.writeText(text).then(() => toast('Notation copied'), () => toast('Copy failed — select the text and copy it by hand', { tone: 'error' }));
 }
 
-export function DoilyDesigner({ state, setState, kindSwitch }: { state: DesignerState; setState: (s: DesignerState) => void; kindSwitch: ReactNode }) {
+export function DoilyDesigner({ state, setState: store, kindSwitch }: { state: DesignerState; setState: (s: DesignerState) => void; kindSwitch: ReactNode }) {
   const copy = useCopy();
+  // every change on the page is a step for Undo, "Surprise me" and a premade design too
+  const { set: setState, undo: doUndo, redo: doRedo } = useUndo(state, store, listOnly);
   const [pane, setPane] = useState('design');
   const [selected, setSelected] = useState<number | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [scrub, setScrub] = useState<number | null>(null);
-  const [hist, setHist] = useState<History<Design>>(() => historyOf(designOf(state)));
   const stateRef = useRef(state);
   stateRef.current = state;
 
   const patch = (p: Partial<DesignerState>) => setState({ ...state, ...p });
   const patchRandom = (p: Partial<DesignerState['random']>) => patch({ random: { ...state.random, ...p } });
-  /** A preset picked: its layers recorded for undo, the rest of the page set with them. */
+  /** A premade design picked: its layers, and the rest of the page set with them. */
   const pick = ({ symmetry, rounds, ...extra }: ReturnType<typeof presetPick>) => commit({ symmetry, rounds }, extra);
-  /** A design change (symmetry or layers): recorded for undo. */
+  /** A design change (symmetry or layers). */
   const commit = useCallback((d: Partial<Design>, extra: Partial<DesignerState> = {}) => {
     const s = stateRef.current;
-    const next = { ...designOf(s), ...d };
-    setHist((h) => record(sync(h, designOf(s)), next));
-    setState({ ...s, ...extra, ...next });
+    setState({ ...s, ...extra, ...designOf(s), ...d });
   }, [setState]);
-  const doUndo = useCallback(() => setHist((h) => { const u = undo(h); if (u !== h) setState({ ...stateRef.current, ...u.present }); return u; }), [setState]);
-  const doRedo = useCallback(() => setHist((h) => { const u = redo(h); if (u !== h) setState({ ...stateRef.current, ...u.present }); return u; }), [setState]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) doRedo(); else doUndo(); }
-      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); doRedo(); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [doUndo, doRedo]);
 
   const cat = useCatalogue();
   const deferred = useDeferredValue(state);
@@ -205,8 +184,8 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         <DesignError
           message={made.error}
           onNewSeed={state.mode === 'random' ? () => patch({ random: { ...state.random, seed: state.random.seed + 1 } }) : undefined}
-          onUndo={hist.past.length ? doUndo : undefined}
-          onStartOver={() => { setHist(historyOf(designOf(initialState))); setState({ ...initialState, kind: state.kind }); }}
+          onUndo={doUndo}
+          onStartOver={() => setState({ ...initialState, kind: state.kind })}
         />
       )}
       <Working made={made} what="doily" />
@@ -256,11 +235,6 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <div className="dz-card__head">
             <span className="dz-label">Layers</span>
             <span className="small muted">centre out · tap one for its numbers</span>
-            <span className="spacer" />
-            <div className="dz-undo" role="group" aria-label="History">
-              <button type="button" className="dz-iconbtn" onClick={doUndo} disabled={!hist.past.length} aria-label="Undo" title="Undo (Ctrl+Z)"><UndoIcon /></button>
-              <button type="button" className="dz-iconbtn" onClick={doRedo} disabled={!hist.future.length} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><RedoIcon /></button>
-            </div>
           </div>
           <LayerBuilder
             layers={state.rounds} spec={spec} plan={plan} result={result} params={params} yarnPerRound={yarn.perRound} yarnUnits={yarn.units}
@@ -318,6 +292,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
 
       {state.mode === 'presets' && (
         <div className="dz-presets">
+          <h2 className="dz-presets__title">{START_WORDS}</h2>
           {PRESETS.map((p) => (
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
@@ -383,7 +358,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
               <span className="dz-preset__blurb">{copy(p.blurb)}</span>
             </button>
           ))}
-          <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link tap-text" onClick={() => patch({ mode: 'guided' })}>Build</button>, where every round can be changed.</p>
+          <p className="small muted">Picking a design loads it into <button type="button" className="dz-link tap-text" onClick={() => patch({ mode: 'guided' })}>Build</button>, where every round can be changed.</p>
           <VintagePresets
             cat={cat} presetId={state.presetId}
             onPick={(p) => pick(afterPick(p.id, p.recon))}
@@ -453,6 +428,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
       </Card>
 
       <div className="dz-jump">
+        {!made.standIn && <MiniChart text={shown.text} />}
         {summary}
         <Button variant="primary" onClick={() => { setPane('result'); window.scrollTo({ top: 0 }); }}>Chart <Icon name="chevron-right" size={18} /></Button>
       </div>
@@ -533,17 +509,14 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
   return (
     <Page wide className="dz-page">
       <DesignerHeader
-        title="Doily designer"
+        page="lace" kind="doily" line={kindLine('doily')} picker={kindSwitch}
         actions={!made.standIn && actions}
-        kind={kindSwitch}
-        tools={<>
-          <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>
-          <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new design: a random variation"
-            onClick={() => { patch({ mode: 'random', random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 9 } }); setPane('design'); }}>Surprise me</QuickButton>
-        </>}
+        start={{ pressed: state.mode === 'presets', onClick: () => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); } }}
+        surprise={{ pressed: state.mode === 'random', title: 'A new design: a random variation', onClick: () => setState({ ...state, mode: 'random', random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 9 } }, true) }}
+        history={{ undo: doUndo, redo: doRedo }}
         how={<>
           <p>Build a doily layer by layer from the centre out: pick a kind of round for each layer, or take one of the suggestions for what fits next. For every round the designer works out the chain lengths, stitch counts and increases so that it should lie flat, and shows the alternatives it considered.</p>
-          <p><strong>Presets</strong> start from a finished design; <strong>Surprise me</strong> makes a new one from a random variation number (a variation is the same only in this version of the app: save the pattern to keep it). Either can then be changed layer by layer.</p>
+          <p><strong>Start from a design</strong> opens the premade ones; <strong>Surprise me</strong> makes a new one from a random variation number (a variation is the same only in this version of the app: save the pattern to keep it). Either can then be changed layer by layer.</p>
           <p>Sizes come from typical stitch sizes for the yarn you choose, so they are estimates, not measurements. The result is an ordinary written pattern you can save, edit, chart and count.</p>
         </>}
       />
