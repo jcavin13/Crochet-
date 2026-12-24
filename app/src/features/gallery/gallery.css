@@ -3,10 +3,10 @@
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   align-items: center;
   gap: var(--s-5);
-  padding: var(--s-5) 0 var(--s-6);
+  padding: var(--s-4) 0 var(--s-5);
 }
 .gal-hero__kicker { font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin-bottom: var(--s-2); }
-.gal-hero__title { font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3rem); line-height: 1.08; margin-bottom: var(--s-4); }
+.gal-hero__title { font-size: clamp(1.9rem, 1.2rem + 2vw, 2.6rem); line-height: 1.08; margin-bottom: var(--s-4); }
 .gal-hero__lede { font-size: var(--text-lg); color: var(--ink-2); max-width: 54ch; margin-bottom: var(--s-5); }
 .gal-hero__art {
   justify-self: center;
@@ -89,11 +89,21 @@
 }
 
 /* ---- Design hub ---- */
-.hub-group { margin-top: var(--s-5); }
-.hub-group:first-of-type { margin-top: 0; }
-.hub-group__title { font-size: var(--text-sm); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 var(--s-2); font-family: var(--font-body); }
-.hub-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--s-3); }
-@media (max-width: 759px) { .hub-list { grid-template-columns: 1fr; gap: var(--s-2); } }
+/* groups lie side by side as far as they fit: a group is as wide as it has cards, so a group of one leaves no empty row */
+.hub-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5) var(--s-3); }
+.hub-group__title { font-size: var(--text-lg); margin: 0 0 var(--s-2); }
+.hub-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
+@media (min-width: 760px) {
+  .hub-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hub-group { grid-column: span var(--n); }
+  .hub-list { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: var(--s-3); }
+  .hub-list > .hub-card { display: flex; flex-direction: column; }
+  .hub-list .hub-card__main { flex: 1; align-items: flex-start; }
+  .hub-list .hub-card__chev { display: none; }
+}
+@media (min-width: 760px) and (max-width: 1099px) { .hub-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hub-group { grid-column: span min(var(--n), 2); } .hub-list { grid-template-columns: repeat(min(var(--n), 2), minmax(0, 1fr)); } }
+.hub-new { margin: var(--s-5) 0 0; font-size: var(--text-sm); color: var(--ink-2); }
+.hub-new .new-dot { margin: 0 4px 0 0; }
 .hub-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
 .hub-card__main { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); color: var(--ink); text-decoration: none; min-height: 64px; }
 .hub-card__main:hover { color: var(--ink); background: var(--surface-2); }
@@ -102,11 +112,9 @@
 .hub-card__blurb { font-size: var(--text-sm); color: var(--ink-2); }
 .hub-card__chev { color: var(--ink-3); flex: none; }
 .hub-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); }
-.hub-kind { display: flex; flex-direction: column; gap: 2px; padding: var(--s-2) var(--s-3); min-height: var(--tap); color: var(--ink); text-decoration: none; font-size: var(--text-xs); }
-.hub-kind strong { font-size: var(--text-sm); color: var(--accent); }
-.hub-kind span { color: var(--ink-3); }
+.hub-kind { display: grid; place-items: center; min-height: var(--tap); color: var(--accent); text-decoration: none; font-size: var(--text-sm); font-weight: 650; }
 .hub-kind + .hub-kind { border-left: 1px solid var(--border); }
-.hub-kind:hover { background: var(--surface-2); color: var(--ink); }
+.hub-kind:hover { background: var(--surface-2); color: var(--accent-hover); }
 
 .gal-damaged { display: flex; align-items: flex-start; gap: var(--s-2); margin: var(--s-3) 0 0; font-size: var(--text-sm); color: var(--ink-2); }
 .gal-damaged > svg { flex: none; color: var(--warning); margin-top: 2px; }
@@ -114,3 +122,5 @@
 /* lace balls: a picture of the ball in place of the rosette */
 .gal-ball { overflow: hidden; border-radius: var(--radius); }
 .gal-ball img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.gal-hero .find { margin-bottom: var(--s-3); }

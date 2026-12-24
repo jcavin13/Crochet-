@@ -1,11 +1,12 @@
-// Home: your patterns first, then the examples and the vintage collection, and short ways into the
-// designers. (The library page holds the full list with search; this page is the overview.)
+// Home: go on where you were and your own patterns first, then something new, then a few of the examples, lace balls and vintage
+// patterns. Short rows with a way to all of them: the library page holds the full list with search; this page is the overview.
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Card, Icon, Page, Section, ShapeBadge, buttonClass } from '@/ui';
 import { builtinById, corpus, fixtures, vintage, vintageSpan, type BuiltinRecord } from '@/app/builtins';
 import { patternHref, useAllPatterns } from '@/app/hooks';
-import { NAV } from '@/app/nav';
+import { Find } from '@/app/Find';
+import { DESIGNERS } from '@/app/nav';
 import { LabelWithNew } from '@/app/NewBadge';
 import { PatternGlyph } from '@/app/PatternGlyph';
 import { NewPatternDialog } from '@/features/editor/NewPatternDialog';
@@ -26,8 +27,8 @@ import { across, balloonOf, WAY_WORDS } from '@/features/balls/words';
 /** Six lace balls that look different from one another; those that have a picture first. */
 const BALLS = showcase(6, [...BALL_STYLES].sort((a, b) => Number(!pictureOf(a.id)) - Number(!pictureOf(b.id))));
 
-/** The designers, in the order the Design tab lists them (Edgings included). */
-const DESIGNERS = NAV.filter((n) => n.tab === 'design' && n.sub);
+/** A few examples that differ from one another; all of them are in the Library. */
+const SHOW = ['fixture:simple_doily', 'corpus:granny-square-motif', 'corpus:sunburst-dtr-doily-20', 'corpus:hexagon-motif-6', 'fixture:sc_sphere', 'corpus:bobble-flower-coaster-6'];
 
 export default function HomePage() {
   const { mine, hydrated } = useAllPatterns();
@@ -35,20 +36,20 @@ export default function HomePage() {
   const lastId = useSettings((s) => s.lastPatternId);
   const [newOpen, setNewOpen] = useState(false);
   const last = lastId ? builtinById[lastId] ?? mine.find((r) => r.id === lastId) : undefined;
-  const examples = corpus.filter((p) => !p.slug.startsWith('vintage-'));
+  const examples = SHOW.map((id) => builtinById[id]).filter(Boolean), all = fixtures.length + corpus.length - vintage.length;
   const marks = useMemo(() => sameTitleMarks(mine), [mine]);
   return (
     <Page className="gal">
       <section className="gal-hero">
         <div className="gal-hero__text">
-          <h1 className="gal-hero__title">Check every stitch before you pick up the hook.</h1>
+          <h1 className="gal-hero__title">What do you want to crochet?</h1>
           <p className="gal-hero__lede">
-            Write or design a crochet pattern and see it counted round by round, charted, and shaped in 3D.
-            Your patterns stay on this device.
+            Design a pattern or bring your own. Every stitch is counted, charted and shown in 3D before you start. Your patterns stay on this device.
           </p>
+          <Find />
           <div className="row">
             <Button variant="primary" icon="plus" onClick={() => setNewOpen(true)}>New pattern</Button>
-            <Link className={buttonClass()} to="/paste"><Icon name="paste" size={18} /><LabelWithNew label="Paste one in" isNew={PASTE_IS_NEW} /></Link>
+            <Link className={buttonClass()} to="/paste"><Icon name="paste" size={18} /><LabelWithNew label="Paste one in" isNew={PASTE_IS_NEW} dot /></Link>
             <Link className={buttonClass()} to="/design"><Icon name="sparkle" size={18} />Design one</Link>
           </div>
         </div>
@@ -60,23 +61,12 @@ export default function HomePage() {
         </Section>
       )}
 
-      <Section title="Design something new" actions={<Link className="gal-more" to="/design">All designers <Icon name="chevron-right" size={16} /></Link>}>
-        <div className="gal-make">
-          {DESIGNERS.map((d) => (
-            <Link key={d.key} to={d.path} className="gal-make__item">
-              <span className="gal-make__icon"><Icon name={d.icon} size={22} /></span>
-              <span><LabelWithNew label={d.label} isNew={d.isNew} /></span>
-            </Link>
-          ))}
-        </div>
-      </Section>
-
       <Section title={<>My patterns <span className="ui-count">{mine.length}</span></>} actions={<Link className="gal-more" to="/library">Library <Icon name="chevron-right" size={16} /></Link>}>
         {!hydrated ? <p className="muted">Loading…</p> : mine.length === 0 ? (
           <Card className="gal-empty">
             <p className="muted" style={{ margin: 0 }}>
               Nothing of your own yet. Start a <button type="button" className="gal-linkbtn tap-text" onClick={() => setNewOpen(true)}>new pattern</button>,
-              {' '}<Link to="/design">design one</Link>, or open an example below and start typing to make your own copy.
+              {' '}<Link to="/design">design one</Link>, or open an example and start typing to make your own copy.
             </p>
           </Card>
         ) : (
@@ -89,9 +79,20 @@ export default function HomePage() {
         )}
       </Section>
 
-      <Section title="Example patterns" actions={<span className="muted small">Open one and start typing to make it yours.</span>}>
+      <Section title="Design something new" actions={<Link className="gal-more" to="/design">All designers <Icon name="chevron-right" size={16} /></Link>}>
+        <div className="gal-make">
+          {DESIGNERS.map((d) => (
+            <Link key={d.key} to={d.path} className="gal-make__item">
+              <span className="gal-make__icon"><Icon name={d.icon} size={22} /></span>
+              <span><LabelWithNew label={d.label} isNew={d.isNew} dot /></span>
+            </Link>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Example patterns" actions={<Link className="gal-more" to="/library">All {all} <Icon name="chevron-right" size={16} /></Link>}>
+        <p className="muted small gal-vintage-note">Open one and start typing to make it yours.</p>
         <div className="gal-patterns">
-          {fixtures.map((p) => <PatternCard key={p.id} p={p} />)}
           {examples.map((p) => <PatternCard key={p.id} p={p} />)}
         </div>
       </Section>
@@ -110,7 +111,7 @@ export default function HomePage() {
             {' '}<Link to="/techniques">The techniques they use</Link>.
           </p>
           <div className="gal-patterns">
-            {vintage.slice(0, 6).map((p) => <PatternCard key={p.id} p={p} vintageLink />)}
+            {vintage.slice(0, 3).map((p) => <PatternCard key={p.id} p={p} vintageLink />)}
           </div>
         </Section>
       )}

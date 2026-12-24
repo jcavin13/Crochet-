@@ -96,7 +96,9 @@
   .shell-views--desk { display: none; }
   .shell-views--top { flex: 1; min-width: 0; padding: 2px; }
   .shell-views--top .shell-views__tab { min-height: var(--tap); padding: 0 var(--s-2); }
-  .shell-top__title { flex: 1; text-align: right; font-size: var(--text-sm); font-weight: 600; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .shell-top__title { flex: 1; text-align: right; font-size: var(--text-sm); font-weight: 600; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity var(--dur) var(--ease); }
+  /* the page says its name itself; the bar takes over when that has been scrolled away */
+  .shell-top__title[data-seen] { opacity: 0; }
   .shell-main { padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom)); padding-left: var(--safe-left); padding-right: var(--safe-right); }
 
   .shell-tabs {
@@ -158,6 +160,9 @@
 /* "New" badge after a navigation label (src/app/NewBadge.tsx) */
 .ui-badge.new-badge { height: 18px; padding: 0 6px; margin-left: 6px; font-size: 11px; vertical-align: middle; }
 
+/* the quiet form, in lists: a dot (the word is there for screen readers and on hover) */
+.new-dot { display: inline-block; width: 7px; height: 7px; margin-left: 1px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+
 /* ---- a designer's written pattern: header lines behind "Pattern details" ---- */
 .written-details { margin: 0 0 var(--s-2); font-size: var(--text-sm); }
 .written-details > summary { display: flex; align-items: center; min-height: var(--tap); cursor: pointer; font-weight: 600; color: var(--ink-2); }
@@ -198,3 +203,12 @@
 .damaged__item + .damaged__item { border-top: 1px solid var(--border); }
 .damaged__text { flex: 1 1 12rem; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .damaged__actions { display: flex; gap: var(--s-2); }
+
+/* ---- no pattern open yet (src/app/NoPatternYet.tsx) ---- */
+.np-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+.np-list li + li { border-top: 1px solid var(--border); }
+.np-row { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-3); min-height: 64px; color: var(--ink); text-decoration: none; }
+.np-row:hover { background: var(--surface-2); color: var(--ink); }
+.np-row__pic { flex: none; color: var(--accent); }
+.np-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.np-row > svg { flex: none; color: var(--ink-3); }
