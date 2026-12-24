@@ -45,8 +45,7 @@ export function ahead(m: Means): Ahead {
   const drop = () => { now?.giveUp(); now = null; };
   const look = () => {
     if (now && now.kept !== kept) drop();
-    // (not while the ball on the page is still being made, that one comes first; and not for a page nobody looks at)
-    if (!idle || now || m.hidden()) return;
+    // (one; not while the ball on the page is still being made, that one comes first; and not for a page nobody looks at)
     void m.sparing().then((spare) => { if (!idle || now || m.hidden()) return; if (spare) spared = true; else begin(); m.changed(); });
   };
   return {
