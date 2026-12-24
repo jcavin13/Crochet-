@@ -96,7 +96,8 @@ export function roundText(ops: Op[], order: number, below: Op[] | null): { text:
       parts.push(`sl st in next ch-${len} sp`, ...opening(o.items, 'same sp'));
     } else {
       passed = ++run; slip(run);
-      if (o.k === 'tog') parts.push(`ch ${TURN[o.s]} (counts as leg)`, `${o.s}${o.legs - 1}tog`);
+      // (the chain stands for the first leg, but a stitch of one leg is no stitch taken together)
+      if (o.k === 'tog') parts.push(...(o.legs === 2 ? [`ch ${TURN[o.s] - 1}`, `${o.s}2tog (in same st, in next st)`] : [`ch ${TURN[o.s]} (counts as leg)`, `${o.s}${o.legs - 1}tog`]));
       else if (o.k === 'each') { parts.push(...opening([{ k: 'st', s: o.s, n: 1 }], 'same st')); if (o.count > 1) rest.unshift({ ...o, count: o.count - 1 }); }
       else parts.push(...opening((o as Extract<Op, { k: 'into' }>).items, 'same st'));
     }

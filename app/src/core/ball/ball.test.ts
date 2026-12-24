@@ -173,11 +173,12 @@ describe('any size, idea and way', () => {
 
 describe('the written pattern', () => {
   it('has the size, the loop, the starching and the balloon warning, whatever the way', () => {
-    for (const id of ['first-frost', 'paper-lantern', 'one-thread']) {
-      const p = planBall(ballStyle(id)!.design), cm = Math.round(p.finishedCm * 10) / 10;
+    for (const { design } of BALL_STYLES) {
+      const p = planBall(design), cm = Math.round(p.finishedCm * 10) / 10;
       expect(p.text).toMatch(/^# Hanging loop: .*ch 40/m);
       expect(p.text).toContain(`at about ${cm} cm across`);
       for (const step of [/stiffener/, /empty round balloon through one of the holes/, /Blow it up slowly/, /to dry/, /let the air out/]) expect(p.text).toMatch(step);
+      expect(p.text).not.toMatch(/1tog|1-dc cl|x1\b|undefined|NaN/);
       expect(p.text.match(/^# Balloons are dangerous.*under 8.*$/gm)).toHaveLength(1);
       expect(p.text).toContain('Not a toy.');
       expect(p.threadM).toBeGreaterThan(10);
