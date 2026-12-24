@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { BALL_STYLES, BALLOON_WARNING, ballStyle, inTerms, planBall, sketchBall, withChoice, type BallDesign, type BallPlan } from '@/core/ball';
 import { compilePattern } from '@/core/notation';
-import { BallPage, callOf, type BallPageProps } from './BallDesigner';
+import { BallPage, callOf, whatChanges, type BallPageProps } from './BallDesigner';
 import { pictured, pictureOf } from './pictures';
 import { PrintSheet } from './Results';
 import { difference, laidOf, markOf } from './Stage';
@@ -28,6 +28,12 @@ describe('the lace ball page', () => {
       expect(t, s.id).toContain(`${p.stitches} stitches`); expect(t, s.id).toMatch(/About \d+ m \(\d+ yd\) of thread/); expect(t, s.id).toContain('Estimated.'); expect(t, s.id).toContain('how far your thread stretches is not measured');
       expect(t, s.id).toContain('Checked: every round counts out'); expect(t, s.id).toContain('Rnd 1 (A): mr'); expect(t, s.id).toContain('When the crochet is done'); expect(t, s.id).toContain('Wet the lace with fabric stiffener');
       expect(t, s.id).toContain(BALLOON_WARNING); expect(t, s.id).not.toMatch(/undefined|NaN|\bnull\b/);
+    }
+  });
+  it('the balloon warning stands in a box of its own above the pattern, whatever the ball, its state and the terms', () => {
+    const box = (html: string) => { const at = html.indexOf('class="lb-warning"'), end = html.indexOf('</p>', at); return { at, words: at < 0 ? '' : text(html.slice(at, end)) }; };
+    for (const html of [page(S0, { plan: plan(first) }), page({ ...S0, terms: 'UK' }, { plan: plan(first) }), page(S0, { plan: sketchBall(S0.design), stage: 'sketch', busy: true }), page(S0, { plan: plan(first), stage: 'last', error: 'No.' })]) {
+      const b = box(html); expect(b.words).toContain(BALLOON_WARNING); expect(b.at).toBeLessThan(html.indexOf('Rnd 1 (A)'));
     }
   });
   it('"Surprise me" is the first thing to press, stands beside the ball too, and says what it keeps; there is a way back', () => {
@@ -61,6 +67,11 @@ describe('the lace ball page', () => {
     expect(text(page(s, { plan: bad, near: null }))).toContain('No ball that lies well was found near this one');
     // unusual, but nothing wrong: a note, not an alarm
     const seven = { ...plan(first), warnings: ['7 repeats are unusual: count the first rounds with care.'] }; expect(text(page(S0, { plan: seven }))).toContain('7 repeats are unusual'); expect(page(S0, { plan: seven })).not.toContain('lb-notes--bad');
+  });
+  it('taking the nearest ball changes what is different and settles nothing else', () => {
+    const from = change(S0, { order: 12 }), to = withChoice(from.design, { order: 8 }); expect(whatChanges(from.design, to)).toEqual({ order: 8 });
+    const s = change(from, whatChanges(from.design, to)); expect(s.design).toMatchObject({ order: 8, diameterCm: S0.design.diameterCm }); expect(s.mine).toEqual({ order: true });
+    expect(whatChanges({ ...to, form: 1 }, { ...to, diameterCm: 8 })).toEqual({ diameterCm: 8, form: 0 });
   });
   it('a ball that cannot be made: why, the way back, and the last ball still there', () => {
     const html = page(S0, { plan: plan(first), stage: 'last', error: 'This ball cannot be worked out in this size.', near: 'looking' }, { undo: () => {} }), t = text(html);

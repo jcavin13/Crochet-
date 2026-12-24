@@ -25,6 +25,7 @@ describe('lace balls on Home', () => {
     const six = showcase(6); expect(new Set(six.map((s) => s.design.idea)).size).toBe(6); expect(new Set(six.map((s) => s.design.construction)).size).toBe(3); expect(new Set(six.map((s) => s.design.color.hex)).size).toBeGreaterThan(2);
     // one of them dropped, or many more designs: still six, still different
     for (const gone of six) { const left = showcase(6, BALL_STYLES.filter((s) => s !== gone)); expect(left).toHaveLength(6); expect(left).not.toContain(gone); expect(new Set(left.map((s) => s.design.idea)).size).toBe(6); }
+    const twin: BallStyle = { ...six[0], id: 'another-star' }, rest = showcase(6, [twin, ...BALL_STYLES.filter((s) => s !== six[2])]); expect(rest).toHaveLength(6); expect(rest).not.toContain(twin);
     const one: BallStyle = BALL_STYLES[0]; expect(showcase(6, [one])).toEqual([one]);
   });
   it('Home does not load the designer: only the designs, their words and the addresses of the pictures', () => {

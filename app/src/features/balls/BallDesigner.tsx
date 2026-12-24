@@ -63,6 +63,9 @@ export function BallDesigner({ state, setState, before }: { state: BallsState; s
     undo={hist.past.length ? back : undefined} redo={hist.future.length ? again : undefined} />;
 }
 
+/** Size, repeats and variant of the nearest ball, those that are different: the rest is not the person's choice. */
+export const whatChanges = (a: BallDesign, b: BallDesign): Partial<BallDesign> => ({ ...(a.diameterCm === b.diameterCm ? {} : { diameterCm: b.diameterCm }), ...(a.order === b.order ? {} : { order: b.order }), ...((a.form ?? 0) === (b.form ?? 0) ? {} : { form: b.form ?? 0 }) });
+
 export interface BallPageProps {
   state: BallsState; commit: (s: BallsState, key?: string) => void; ball: Shown & { near: Near | undefined }; barred: (d: BallDesign) => boolean; idle: boolean; lucky: Lucky; undo?: () => void; redo?: () => void;
 }
@@ -99,7 +102,7 @@ export function BallPage({ state, commit, ball, barred, idle, lucky, undo: onUnd
           <div className="ui-card lb-about">
             <p className="ht-hat__name">{design.title}</p>
             <Facts shown={ball} units={state.units}><SurpriseButtons lucky={lucky} /></Facts>
-            <Notes shown={ball} near={ball.near} design={design} units={state.units} onTake={(d) => commit(change(state, { diameterCm: d.diameterCm, order: d.order, form: d.form ?? 0 }))} />
+            <Notes shown={ball} near={ball.near} design={design} units={state.units} onTake={(d) => commit(change(state, whatChanges(state.design, d)))} />
             {ball.error && onUndo && <Button size="sm" onClick={onUndo}>Undo the last change</Button>}
           </div>
         </div>

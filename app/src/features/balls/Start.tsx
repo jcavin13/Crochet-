@@ -51,11 +51,11 @@ export function SurpriseBar({ state, lucky, onState, children }: { state: BallsS
     <section className="lb-lucky" aria-label="Surprise me">
       <SurpriseButtons lucky={lucky} big />
       <div className="lb-lucky__row">
-        <p className="lb-lucky__what">{kept.length ? 'Draws everything but what you have chosen yourself:' : 'A new ball at every press. Whatever you choose yourself below is kept.'}</p>
+        {/* (one line for the other in the same place, so that nothing below moves when the first one is drawn) */}
+        {state.seed !== undefined ? <SeedNote seed={state.seed} className="lb-lucky__what" /> : <p className="lb-lucky__what">{kept.length ? 'Draws everything but what you have chosen yourself:' : 'A new ball at every press. Whatever you choose yourself below is kept.'}</p>}
         {children}
       </div>
-      {kept.length > 0 && <ul className="lb-kept" aria-label="Kept by Surprise me">{kept.map((k) => <li key={k}><button type="button" className="lb-chip" aria-label={`${keptWord(state, k)}: kept. Let Surprise me change it`} onClick={() => onState(settle(state, k, false))}>{keptWord(state, k)} <span aria-hidden="true">×</span></button></li>)}</ul>}
-      {state.seed !== undefined && <SeedNote seed={state.seed} className="lb-seed" />}
+      {kept.length > 0 && <ul className="lb-kept" aria-label="Kept by Surprise me">{state.seed !== undefined && <li aria-hidden="true" className="lb-kept__word">Kept:</li>}{kept.map((k) => <li key={k}><button type="button" className="lb-chip" aria-label={`${keptWord(state, k)}: kept. Let Surprise me change it`} onClick={() => onState(settle(state, k, false))}>{keptWord(state, k)} <span aria-hidden="true">×</span></button></li>)}</ul>}
     </section>
   );
 }

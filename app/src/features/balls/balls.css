@@ -9,9 +9,10 @@
 .lb-lucky__btns { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .lb-lucky__btns .ui-btn { justify-content: center; padding-inline: var(--s-3); }
 .lb-lucky__btns .ui-btn:first-child { min-width: 9.2em; }
-.lb-lucky__what { margin: 0; font-size: var(--text-sm); color: var(--ink); flex: 1; min-width: 0; line-height: 1.4; }
+.lb-lucky .lb-lucky__what { margin: 0; font-size: var(--text-sm); color: var(--ink); flex: 1; min-width: 0; line-height: 1.4; min-height: 2.8em; display: flex; align-items: center; }
+@media (max-width: 759px) { .lb-lucky .lb-lucky__what { min-height: 4.2em; } }
 .lb-kept { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
-.lb-seed { flex: 1 1 100%; margin: 0; }
+.lb-kept__word { align-self: center; font-size: var(--text-sm); }
 
 /* chips: filters, ideas, variants, repeats */
 .lb-filter, .lb-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
