@@ -1,5 +1,6 @@
 // The app's own 3D page showing patterns on a ball: from the side, from the first pole, at the join, with and without the balloon, and the time
 // from opening the page to the finished picture. Needs a build. node page.cjs <folder of .cro files> <out folder> name ...
+// (name@rrggbb: with a balloon of that colour. The page has no choice of colours yet, so the one it always takes is changed on its way to the browser.)
 const { chromium } = require(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -13,8 +14,9 @@ const VIEWS = (process.env.VIEWS ?? 'side:0:24:1,pole:0:84:1,join:0:2:1,bare:0:2
   for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 200)); }
   const br = await chromium.launch();
   try {
-    for (const name of names) {
-      const ctx = await br.newContext({ viewport: { width: 1000, height: 1000 }, serviceWorkers: 'block' }), page = await ctx.newPage();
+    for (const [name, colour] of names.map((n) => n.split('@'))) {
+      const ctx = await br.newContext({ viewport: { width: Number(process.env.WIDTH ?? 1000), height: 1000 }, serviceWorkers: 'block' }), page = await ctx.newPage();
+      if (colour) await page.route('**/*.js', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replaceAll('#b3908a', `#${colour}`) }); });
       page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
       await page.goto(`${url}#/editor`, { waitUntil: 'networkidle' });
       await page.getByRole('button', { name: 'Pattern actions' }).click();

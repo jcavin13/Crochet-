@@ -10,7 +10,7 @@
  *   OUT=dir …                                                          also writes the patterns
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { BALL_STYLES, FORMS, IDEAS, planBall, randomBall, WAYS, type BallDesign, type BallPlan } from '../../../app/src/core/ball';
+import { BALL_STYLES, FORMS, IDEAS, planBall, randomPlan, WAYS, type BallDesign, type BallPlan } from '../../../app/src/core/ball';
 import { ballOf, setupBall, type BallReport } from '../../../app/src/core/sim/onBall';
 import { compiled, netOf, simConfig, yarnThickness } from '../2026-12-24-on-a-ball/lib';
 
@@ -23,8 +23,9 @@ export function onBalloon(p: BallPlan): BallReport | string {
 }
 const pct = (x: number, d = 1) => (100 * x).toFixed(d);
 export const off = (p: BallPlan, r: BallReport) => r.diameter / 10 / p.finishedCm - 1;
-function show(id: string, d: BallDesign, long: boolean): { off: number; faults: number } | null {
-  let p: BallPlan; try { p = planBall(d); } catch (e) { console.log(`${id.padEnd(17)} not made: ${(e as Error).message.slice(0, 90)}`); return null; }
+function show(id: string, of: BallDesign | (() => BallPlan), long: boolean): { off: number; faults: number } | null {
+  let p: BallPlan; try { p = typeof of === 'function' ? of() : planBall(of); } catch (e) { console.log(`${id.padEnd(17)} not made: ${(e as Error).message.slice(0, 90)}`); return null; }
+  const d = p.design;
   if (process.env.OUT) { mkdirSync(process.env.OUT, { recursive: true }); writeFileSync(`${process.env.OUT}/${id}.cro`, p.text); }
   const r = onBalloon(p), name = (k: number) => (d.construction === 'halves' && k >= p.rounds.length ? `${k - p.rounds.length + 1}b` : `${k + 1}`);
   if (typeof r === 'string') { console.log(`${id.padEnd(17)} ${r}`); return { off: NaN, faults: 1 }; }
@@ -35,7 +36,7 @@ function show(id: string, d: BallDesign, long: boolean): { off: number; faults: 
 }
 if (/measure\.ts$/.test(process.argv[1] ?? '')) {
   const [what, a, z] = process.argv.slice(2), all: ({ off: number; faults: number } | null)[] = [];
-  if (what === 'seeds') for (let k = +a; k <= +z; k++) { const d = randomBall(k); all.push(show(`${k} ${d.idea} ${d.order}${d.form ? `/${d.form}` : ''}`, d, false)); }
+  if (what === 'seeds') for (let k = +a; k <= +z; k++) { const p = randomPlan(k), d = p.design; all.push(show(`${k} ${d.idea} ${d.order}${d.form ? `/${d.form}` : ''}`, () => p, false)); }
   else if (what === 'all') { for (const idea of IDEAS) if (!a || a === idea) for (const construction of WAYS[idea]) for (let form = 0; form < (FORMS[idea]?.length ?? 1); form++) for (const diameterCm of [6.5, 8, 9.5]) for (const order of idea === 'ribbon' ? [15, 17] : idea === 'net' ? [16, 19] : [6, 8, 12]) all.push(show(`${idea} ${order}/${form}`, { ...BALL_STYLES[0].design, idea, construction, form, diameterCm, order }, false)); }
   else for (const s of BALL_STYLES) if (!what || process.argv.slice(2).includes(s.id)) all.push(show(s.id, s.design, !!what));
   const ok = all.filter((x) => x !== null), sizes = ok.map((x) => x.off).filter((x) => !Number.isNaN(x));

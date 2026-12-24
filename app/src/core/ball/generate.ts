@@ -62,9 +62,11 @@ export function ballFaults(p: BallPlan): string[] {
 }
 
 /** A design from a seed. `keep`: what the person has settled. */
-export function randomBall(seed: number, keep: BallKeep = {}): BallDesign {
+export const randomBall = (seed: number, keep: BallKeep = {}): BallDesign => randomPlan(seed, keep).design;
+/** The same, worked out and tried on its balloon already (`planBall` of the design gives the same again). */
+export function randomPlan(seed: number, keep: BallKeep = {}): BallPlan {
   const r = prng((Math.imul(seed >>> 0, 0x9e3779b1) ^ 0xba11) >>> 0);
-  let least: { design: BallDesign; faults: number } | undefined;
+  let least: { plan: BallPlan; faults: number } | undefined;
   for (let tries = 0; tries < 14; tries++) {
     const cm = keep.diameterCm ?? 6 + 0.5 * Math.floor(9 * r());
     const way: Construction = keep.construction ?? (keep.idea ? pick(r, WAYS[keep.idea]) : weighted(r, [['halves', 4], ['one-piece', 3], ['spiral', 1.6]] as const));
@@ -78,12 +80,12 @@ export function randomBall(seed: number, keep: BallKeep = {}): BallDesign {
     };
     try {
       // with the pencil first; then on the balloon
-      let faults = ballFaults(sketchBall(design)).filter((x) => x !== 'size').length;
-      if (!faults) faults = ballFaults(planBall(design)).length;
-      if (!faults) return design;
-      if (!least || faults < least.faults) least = { design, faults };
+      if (ballFaults(sketchBall(design)).some((x) => x !== 'size') && tries < 11) continue;
+      const plan = planBall(design), faults = ballFaults(plan).length;
+      if (!faults) return plan;
+      if (!least || faults < least.faults) least = { plan, faults };
     } catch (e) { if (!(e instanceof BallError)) throw e; }
   }
   if (!least) throw new BallError('No ball could be made with these choices. Try another size, thread or construction.');
-  return least.design;
+  return least.plan;
 }

@@ -24,7 +24,7 @@ export const PICOTS: readonly Idea[] = ['star', 'puffs'];
 /** The forms of an idea (`form`), in the words of the page. */
 export const FORMS: Readonly<Partial<Record<Idea, readonly string[]>>> = {
   leaves: ['Even bands', 'Bands that swell in the middle'], swirl: ['A net between the bands', 'Bars between the bands'], fans: ['Close shells', 'Open shells'],
-  puffs: ['Puffs', 'Clusters'], wheel: ['Straight spokes', 'Slanting spokes'], scales: ['Close fans', 'Airy fans'], ribbon: ['Groups of three', 'Shells of five'],
+  puffs: ['Puffs', 'Clusters'], wheel: ['Straight spokes', 'Spokes in pairs', 'Spokes in threes'], scales: ['Close fans', 'Airy fans'], ribbon: ['Groups of three', 'Shells of five'],
 };
 
 export interface BallColor { name: string; hex: string }

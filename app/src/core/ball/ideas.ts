@@ -181,7 +181,9 @@ function scales(d: BallDesign): Draft[] {
       b.centre(m);
       while (b.s < start) {
         const ls = lens(b);
-        b.best([[1, 0], [1, 1], [1, 2], [2, 0], [2, 1]] as const, ([n, c]) => (ls.length ? ls : range(1, m).map(() => 0)).flatMap((l) => { const it = n === 2 ? [st('dc'), chs(1), st('dc')] : [st('dc')]; return [l ? inSp(l, ...it) : inSt(...it), ...(c ? [ch(c)] : [])]; }), 1.08);
+        // pairs of dc where they fit: a pole of few stitches is pulled long by the close fans round the middle
+        const ways = [[1, 0], [1, 1], [1, 2], [2, 0], [2, 1]] as const;
+        b.least(ways.map(([n, c]) => (ls.length ? ls : range(1, m).map(() => 0)).flatMap((l) => { const it = n === 2 ? [st('dc'), chs(1), st('dc')] : [st('dc')]; return [l ? inSp(l, ...it) : inSt(...it), ...(c ? [ch(c)] : [])]; })), (t) => misfit(t, 1.1), (k) => (ways[k][0] === 1 ? 0.25 : 0));
       }
       // fans over the sc, an sc in the middle of every fan; the first time, on the stitches there are, turn about
       let first = true;
@@ -201,7 +203,21 @@ function scales(d: BallDesign): Draft[] {
       }
       if (first) throw new BallError('No fans fit here.');
       if (whole) { drawUp(b); return; }
-      lastLoops(b, (c) => row(1, false, c).map((o) => (o.k === 'into' ? inSt(st('sc')) : o)));
+      // the last loops are the only part of a close half that gives, so there are as many as fit: evenly round each fan and the sc beside it
+      const all = spots(b), sts = all.map((x, i) => ({ x, i })).filter(({ x }) => x.e.kind === 'st'), N = sts.length / m, made: Op[][] = [], long: number[] = [];
+      const tall = sts.findIndex(({ x }) => x.e.kind === 'st' && x.e.type !== 'sc'), mid = tall + (N - 1 - 1) / 2;
+      for (const c of [3, 5, 7]) for (const q of [2, 3, 4, 5, 6]) {
+        const at = new Set<number>();
+        for (let u = 0; u < m; u++) for (let j = 0; j < q; j++) { const k = Math.min(j, q - j), w = Math.round((k * N) / q); at.add(((mid + u * N + (k === j ? w : -w)) % sts.length + sts.length) % sts.length); }
+        if (at.size !== q * m || (q % 2 === 0 && N % 2)) { made.push([]); long.push(c); continue; }
+        const ops: Op[] = []; let run = 0;
+        sts.forEach((_, i) => { if (!at.has(i)) { run++; return; } if (run) ops.push(skSt(run)); run = 0; ops.push(inSt(st('sc')), ch(c)); });
+        if (run) ops.push(skSt(run));
+        made.push(ops); long.push(c);
+      }
+      const want = b.ease(1.35);
+      b.least(made.map((x) => (x.length ? x : null)), (t) => misfit(t, want), (k) => 0.05 * (long[k] - 3));
+      if (b.s > b.end * 1.01 || b.s < b.end * 0.8) throw new BallError('The last round is too far from the equator.');
     } });
   }
   return out;
@@ -279,23 +295,23 @@ function puffs(d: BallDesign): Draft[] {
 type Tall = 'dc' | 'tr' | 'dtr';
 /** Rings of long spokes between hoops of sc. */
 function wheel(d: BallDesign): Draft[] {
-  const out: Draft[] = [], pairs = d.form === 1, some: readonly Tall[] = ['dc', 'tr', 'dtr'];
+  const out: Draft[] = [], legs = 1 + (d.form ?? 0), pairs = legs > 1, some: readonly Tall[] = ['dc', 'tr', 'dtr'];
   const seqs = some.flatMap((a) => some.flatMap((b) => some.flatMap((c) => [[a, b, c], ...some.map((e) => [a, b, c, e]), ...(d.diameterCm > 8 ? [[a, b, c, 'tr', 'dtr'], [a, b, c, 'dtr', 'dtr'], [a, b, c, 'dtr', 'tr']] : [])] as Tall[][])));
   for (const seq of seqs) for (const nets of [0, 1]) for (const gap of [5, 6, 8]) {
-    out.push({ cost: 0.05 * nets + 0.05 * seq.filter((x) => x === 'dc').length, make: (b) => {
+    out.push({ cost: 0.05 * nets + 0.05 * seq.filter((x) => x === 'dc').length + 0.12 * (gap - 5), make: (b) => {
       b.best([1, 2].flatMap((n) => (['dc', 'tr'] as const).map((t) => [n, t] as const)), ([n, t]) => [inRing(st(t, n))], 1.03);
-      // one stitch carries the first pair of spokes: the mirror goes through it
+      // one stitch carries the first spokes that slant, two or three from one place: the mirror goes through it
       const mirror = pairs ? 2 * spots(b)[spots(b).length - 1].x : 1;
       seq.forEach((h, k) => {
-        // spokes on the stitches, alone or in pairs, far enough apart to be seen
+        // spokes on the stitches, alone or in twos and threes, far enough apart to be seen
         const row = spots(b), n = row.length, reach = b.g.params.stitches[h].height, tried: [number, number][] = [];
-        for (const q of range(1, n)) for (const c of range(1, 5)) { const w = b.arc(b.s + reach) / q; if (pairs ? w > 1.3 * gap && w < 2.4 * gap : w > 0.55 * gap && w < 1.4 * gap) tried.push([q, c]); }
+        for (const q of range(1, n)) for (const c of range(1, 5)) { const w = b.arc(b.s + reach) / q; if (pairs ? w > (0.5 + 0.4 * legs) * gap && w < (1.2 + 0.6 * legs) * gap : w > 0.55 * gap && w < 1.4 * gap) tried.push([q, c]); }
         b.best(tried, ([q, c]) => {
           // evenly round the repeat, and the same on both sides of its mirror
           const ops: Op[] = [], twin = (i: number) => nearest(b.tier, mirror - row[i].x), own = new Set<number>(); let at = 0;
           for (let j = 0; j < Math.ceil(q / 2); j++) { const i = nearest(b.tier, mirror / 2 + (j + 0.5) / q); own.add(i).add(twin(i)); }
           if (own.size !== q) throw new Error('no such place'); // two spokes on one stitch
-          for (const i of [...own].sort((x, y) => x - y)) { if (i > at) ops.push(skSt(i - at)); ops.push(...(pairs ? [inSt(st(h), chs(c), st(h)), ch(1)] : [inSt(st(h)), ch(c)])); at = i + 1; }
+          for (const i of [...own].sort((x, y) => x - y)) { if (i > at) ops.push(skSt(i - at)); ops.push(...(pairs ? [inSt(...range(1, legs).flatMap((i) => (i > 1 ? [chs(c), st(h)] : [st(h)]))), ch(1)] : [inSt(st(h)), ch(c)])); at = i + 1; }
           if (n > at) ops.push(skSt(n - at));
           return ops;
         }, 1.06);
@@ -303,7 +319,7 @@ function wheel(d: BallDesign): Draft[] {
         const over = spots(b);
         if (k < seq.length - 1 || nets) b.best(range(1, 5), (c) => over.map((x) => (x.e.kind === 'sp' ? inSp(x.e.len, st('sc', x.e.len > 1 ? c : 1)) : inSt(st('sc')))), 1.05);
       });
-      // pairs of spokes: the loops hang in the middles of the pairs only
+      // slanting spokes: the loops hang between the spokes of one place only
       const row = spots(b), mids = pairs && row.some((x) => x.e.kind === 'sp' && x.e.len > 1);
       lastLoops(b, mids ? (c) => row.flatMap((x) => (x.e.kind !== 'sp' ? [] : x.e.len === 1 ? [] : [inSp(x.e.len, st('sc')), ch(c)])) : undefined);
     } });
