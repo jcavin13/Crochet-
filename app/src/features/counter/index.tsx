@@ -40,7 +40,7 @@ export function counterOffer(id: string, title: string, index: CounterIndex): { 
 }
 
 function Landing() {
-  const [index, , hydrated] = usePersistentState<CounterIndex>(INDEX_KEY, {});
+  const [index] = usePersistentState<CounterIndex>(INDEX_KEY, {});
   const { mine, hydrated: libHydrated } = useAllPatterns();
   const [forget, setForget] = useState<string | null>(null);
   const exists = (id: string) => !!builtinById[id] || !libHydrated || mine.some((r) => r.id === id);
@@ -68,14 +68,9 @@ function Landing() {
   return (
     <Page>
       <PageHeader
-        kicker="Counter"
-        title="Row & stitch counter"
+        title="Counter"
         description="Follows the pattern stitch by stitch: what to make next, what it goes into, and how many you should have at the end of each round. Saved on this device; works offline."
       />
-      <p className="al-intro" data-testid="along-intro">
-        <Icon name="hook" size={22} />
-        <span><b>Crochet along</b>{ALONG_IS_NEW && <> <NewBadge /></>} Beside the words you see your piece itself, as a chart or in 3D: what you have made, the stitch you are on, where the hook goes in, and what comes next.</span>
-      </p>
       {offer && (
         <Section title="The pattern you were on">
           <Link to={patternHref('counter', offer.id)} className="ctr-offer" data-testid="ctr-offer">
@@ -84,13 +79,12 @@ function Landing() {
           </Link>
         </Section>
       )}
-      <Section title="Continue where you left off">
-        {!hydrated ? <p className="ctr-muted">Loading…</p> : inProgress.length ? (
-          <ul className="ctr-conts">{inProgress.map(row)}</ul>
-        ) : (
-          <p className="ctr-muted">Nothing in progress yet. Pick a pattern below to start counting.</p>
-        )}
-      </Section>
+      {/* what one is in the middle of comes first, and takes no room when there is nothing */}
+      {inProgress.length > 0 && <Section title="Go on where you stopped"><ul className="ctr-conts">{inProgress.map(row)}</ul></Section>}
+      <p className="al-intro" data-testid="along-intro">
+        <Icon name="hook" size={22} />
+        <span><b>Crochet along</b>{ALONG_IS_NEW && <> <NewBadge /></>} Beside the words you see your piece itself, as a chart or in 3D: what you have made, the stitch you are on, where the hook goes in, and what comes next.</span>
+      </p>
       <Section title="Start counting a pattern">
         <div className="ctr-start">
           <PatternPicker label="Pattern" feature="counter" />

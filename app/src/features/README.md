@@ -8,22 +8,22 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 
 | Tab | Route | Folder | Page |
 |---|---|---|---|
-| Home | `#/` | `gallery/` | Home: carry on, design something new, my and example patterns |
-| Home | `#/library` | `library/` | My patterns |
-| Home | `#/vintage/:slug?`, `#/techniques` | `gallery/vintage/` | Vintage patterns and their techniques |
-| Home | `#/help/notation` (`#/help` redirects) | `about/NotationGuide.tsx` | How to write a pattern |
-| Home | `#/shared?p=…` | `shared/` | A pattern shared as a link: the link carries the text itself (`store/share.ts`, decision 67) |
-| Home | `#/paste` | `paste/` | Paste in a pattern written in ordinary words (`core/paste`, `docs/paste.md`); `?pattern=<id>` shows the words a saved pattern was read from |
-| Design | `#/design` | `gallery/DesignHub.tsx` | Design hub: one card per designer |
+| Home | `#/` | `gallery/` | Home: go on where one stopped, my patterns, what one can make in pictures (`app/makes.ts`, `MakeCards.tsx`), ways to bring a pattern, short rows of examples, lace balls and vintage patterns |
+| Patterns | `#/library` | `library/` | My patterns, the examples, the way to the vintage ones; the tab always leads here |
+| Patterns | `#/vintage/:slug?`, `#/techniques` | `gallery/vintage/` | Vintage patterns and their techniques |
+| Settings | `#/help/notation` (`#/help` redirects) | `about/NotationGuide.tsx` | Help and words, how to write a pattern; `?at=<word>` |
+| Patterns | `#/shared?p=…` | `shared/` | A pattern shared as a link: the link carries the text itself (`store/share.ts`, decision 67) |
+| Patterns | `#/paste` | `paste/` | Paste in a pattern written in ordinary words (`core/paste`, `docs/paste.md`); `?pattern=<id>` shows the words a saved pattern was read from |
+| Design | `#/design` | `gallery/DesignHub.tsx` | Everything one can make, in pictures, in the groups of `app/makes.ts`; pictures: `scripts/design-cards.mjs` |
 | Design | `#/designer?kind=doily\|snowflake\|mandala` | `designer/` | Round lace designers (one route, told apart by `kind`) |
 | Design | `#/motifs`, `#/blanket`, `#/edging`, `#/amigurumi` | `motif/`, `blanket/`, `edging/`, `amigurumi/` | Other designers |
 | Design | `#/balls` | `balls/` | Lace balls (`core/ball`): works in Web Workers (`work.ts`, `useBall.ts`; the next surprise ahead of time: `ahead.ts`), shows the quick drawing (`drawing.ts`) at once and then the "On a ball" view; `?design=<id>` opens a design, `?saved=<id>` a saved ball |
 | Design | `#/ornaments/:shape?` | `ornaments/` | The other lace ornaments, on a cone, a bell, an egg or a jar (`core/form`), one page with the lace balls: the choice of shape (`ShapeBar.tsx`) stands on both. Built as `balls/` is, whose styles, "Surprise me" and 3D layers it shares; the worker's room (`room.ts`) serves both. `FormSheets.tsx` prints the card of a cone at true size; `?design=<id>`, `?saved=<id>` as for the balls |
 | Design | `#/animals` | `animals/` | Stuffed animals (`core/animal`): plans, checks and shapes in a Web Worker (`work.ts`, `useAnimal.ts`), every part remembered by its rounds; one 3D picture for the whole visit (`AnimalView.tsx`, `Scene3D` `keepView`); `?animal=<name>` starts with one, `?saved=<id>` opens a saved one again. Pictures: `scripts/animal-cards.mjs` |
 | Design | `#/hats` | `hats/` | Hats from the crown down (`core/hat`); its own side drawing (`drawing.ts`) shows folded ribs, rolled edges, stripes and textures |
-| Pattern | `#/editor/:id?` (`#/pattern/:id?` redirects) | `editor/` | Workspace view "Editor" |
-| Pattern | `#/chart/:id?` | `chart/` | Workspace view "Chart" |
-| Pattern | `#/sim/:id?` | `sim/` | Workspace view "3D"; draws as yarn (`yarnFrames` → `yarnPaths` → `yarnScene`) or as a stitch map (`look.ts`) |
+| Patterns | `#/editor/:id?` (`#/pattern/:id?` redirects) | `editor/` | Workspace view "Editor" |
+| Patterns | `#/chart/:id?` | `chart/` | Workspace view "Chart" |
+| Patterns | `#/sim/:id?` | `sim/` | Workspace view "3D"; draws as yarn (`yarnFrames` → `yarnPaths` → `yarnScene`) or as a stitch map (`look.ts`) |
 | Counter | `#/counter/:id?` | `counter/` | Counter and crochet along: the words, and beside them the chart or the piece in 3D as far as it is made (`counter/along/`, `core/along`, docs/crochet_along.md) |
 | Settings | `#/settings` (`#/about` redirects) | `about/` | Settings, My yarns, privacy, about |
 
@@ -34,7 +34,8 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
   Start from a design, Surprise me, Undo, Redo; Save and Open in (`SaveOpen`) stand beside the title. `designerHeader.test.tsx` checks that a new
   designer uses it. Premade designs are called "Start from a design" everywhere (`START_WORDS`).
 - `useUndo(state, setState)` (`src/app/useUndo.ts`) gives a page whose design is one value undo and redo, buttons and keys.
-- `DESIGN_GROUPS` in `nav.ts` is the one list of designers for the menu, Home and the Design page, by what people make.
+- `app/makes.ts` is the one list of things to make, by what people call them: the Design page shows all of it, Home the first eight, and
+  the menu has the designers behind them in the same order (`find.test.ts`).
 - `src/app/find.ts` is the search on Home and the Design page: words people use, and where they lead. A new designer adds its own; the
   test asks for every designer, animal, hat, ornament and kind of lace. Links it uses: `#/hats?style=<id>`, `#/blanket?made=rect|round|motif`,
   `#/pixel?shape=flat|round`, `#/animals?animal=<name>`, `#/help/notation?at=<word>`.

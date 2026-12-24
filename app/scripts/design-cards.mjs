@@ -27,8 +27,8 @@ const DRAWN = {
   'hat-baby': { at: 'hats?style=baby', el: '.ht-hat svg', ground: '#dfe6e2', pad: 0.14 },
   blanket: { at: 'blanket?demo=granny-stripe-baby', el: '.bk-hero__svg', ground: '#f4ecdd', pad: 0.03, wait: 6000 },
   squares: { at: 'blanket?demo=motifs', el: '.bk-hero__svg', ground: '#f4ecdd', pad: 0.03, wait: 6000 },
-  'pixel-flat': { at: 'pixel', start: ['Flat', 'Mountain and Sun Tapestry Panel'], el: '.px-yarn canvas, .px-yarnview canvas, canvas', ground: '#f4ecdd', pad: 0.04, wait: 3500 },
-  'pixel-round': { at: 'pixel?shape=round', start: ['Round', 'Back-Loop Round Pinwheel Mat'], el: 'canvas', ground: '#f4ecdd', pad: 0.04, wait: 3500 },
+  'pixel-flat': { at: 'pixel', start: ['Flat', 'Mountain and Sun Tapestry Panel'], el: 'canvas', ground: '#f8f5ea', pad: 0.04, wait: 3500 },
+  'pixel-round': { at: 'pixel?shape=round', start: ['Round', 'Back-Loop Round Pinwheel Mat'], el: 'canvas', ground: '#f8f5ea', pad: 0.04, wait: 3500 },
 };
 
 const only = process.argv.slice(2), srv = spawn(process.execPath, [`${APP}/node_modules/vite/bin/vite.js`, 'preview', '--port', String(port), '--strictPort', '--host', '127.0.0.1', '--bypass-lock', ...(process.env.DIST ? ['--outDir', process.env.DIST] : [])], { cwd: APP, stdio: 'ignore' });
