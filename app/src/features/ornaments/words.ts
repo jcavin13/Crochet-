@@ -26,7 +26,8 @@ export const PAINTS: readonly Balloon[] = [{ name: 'Blue-grey', hex: '#7f93a3' }
 const paint = (name: string) => PAINTS.find((p) => p.name === name)!.hex;
 /** A colour that the thread stands out from; `pick` chooses among those that do. */
 export function paintFor(d: Pick<FormDesign, 'color' | 'second' | 'shape'>, pick?: number): string {
-  const ok = PAINTS.filter((p) => contrast(p.hex, d.color.hex) >= 1.9 && unlike(p.hex, d.color.hex) && (!d.second || d.shape === 'angel' || (contrast(p.hex, d.second.hex) >= 1.25 && unlike(p.hex, d.second.hex)))), strong = ok.filter((p) => contrast(p.hex, d.color.hex) >= 3.5);
+  // (an icicle over a warm colour does not look like ice)
+  const ok = PAINTS.filter((p) => (d.shape !== 'icicle' || /blue/i.test(p.name) || p.name === 'Purple') && contrast(p.hex, d.color.hex) >= 1.9 && unlike(p.hex, d.color.hex) && (!d.second || d.shape === 'angel' || (contrast(p.hex, d.second.hex) >= 1.25 && unlike(p.hex, d.second.hex)))), strong = ok.filter((p) => contrast(p.hex, d.color.hex) >= 3.5);
   if (pick !== undefined && strong.length) return strong[pick % strong.length].hex;
   return (ok[0] ?? [...PAINTS].sort((a, b) => contrast(b.hex, d.color.hex) - contrast(a.hex, d.color.hex))[0]).hex;
 }
