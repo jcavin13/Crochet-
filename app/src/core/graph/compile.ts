@@ -152,6 +152,8 @@ interface EarlierCursor {
   chainCursor?: ChainCursor;
   /** the list runs against that round's working order (an odd number of turns since) */
   turned: boolean;
+  /** `corresponding …` (3.13): a stitch has been worked into that round, so a skip passes places for good */
+  begun?: boolean;
 }
 
 /** What a repeat body consumes: a unit, in the round just finished or (ref) in an earlier one. */
@@ -2287,6 +2289,7 @@ class Compiler {
     const cross = ref.kind === 'of' && !!ref.piece;
     if (idx === c.index - 1 && !c.inEarlier && t.place.kind !== 'first' && !cross) return this.resolve(plain, into);
     const k = t.place.kind === 'next' && t.place.corresponding ? this.correspondingCursor(idx, ref, t.place.unit, t.span) : this.earlierCursor(idx, cross);
+    if (c.corresponding?.get(idx) === k) k.begun = true;
     const from = into.length;
     const r = this.withCursor(k, () => this.resolve(plain, into));
     if (cross && this.ctx) { const set = this.ctx.crossAnchors ??= new Set(); for (let j = from; j < into.length; j++) set.add(anchorId(into[j])); }
@@ -3006,7 +3009,10 @@ class Compiler {
     // finished is the ordinary cursor
     const idx = it.round?.kind === 'of' ? this.roundOf(it.round, it.span) : c.index - 1;
     if (it.corresponding && it.round) {
-      this.withCursor(this.correspondingCursor(idx, it.round, it.unit, it.span), () => { this.take(it.unit, it.span, false); });
+      const k = this.correspondingCursor(idx, it.round, it.unit, it.span);
+      this.withCursor(k, () => { for (let j = 0; j < it.n; j++) this.take(it.unit, it.span, false); });
+      // before the first stitch into that round a skip only says where to begin: what it passes comes last
+      if (!k.begun) { k.targets = [...k.targets.slice(k.cursor), ...k.targets.slice(0, k.cursor)]; k.cursor = 0; k.used = []; }
       c.usedEarlier = true;
       return;
     }

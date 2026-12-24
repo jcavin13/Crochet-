@@ -153,7 +153,7 @@ class Printer {
       }
       case 'skip':
         // "sk corresponding ch-7 sp of Rnd 11 of First half" (notation.md 3.13)
-        if (it.corresponding && it.round?.kind === 'of') return `${skipWord(this.terms)} corresponding ${this.unit(it.unit, 1)}${this.ofRound(it.round)}`;
+        if (it.corresponding && it.round?.kind === 'of') return `${skipWord(this.terms)} ${it.n === 1 ? '' : `${it.n} `}corresponding ${this.unit(it.unit, it.n)}${this.ofRound(it.round)}`;
         return `${skipWord(this.terms)} ${it.other ? 'other side of ' : ''}${it.n} ${this.unit(it.unit, it.n)}${it.round?.kind === 'of' ? ` of ${it.round.row ? 'Row' : 'Rnd'} ${it.round.n}` : ''}`;
       case 'join':
         // a drop-loop join (notation.md 3.15)

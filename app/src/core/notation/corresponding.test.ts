@@ -55,9 +55,14 @@ describe('corresponding … of Rnd N of a piece', () => {
     expect(met(compiled(every))).toEqual([1, 7, 5, 3].map((k) => `sp ${k}`));
     const over = compiled(joined(`sl st working over corresponding ch-7 sp ${OF}`));
     expect(met(over)).toEqual([1, 8, 7, 6, 5, 4, 3, 2].map((k) => `sp ${k}`));
-    // a skip first: the count starts there
+    // a skip before the first stitch only says where to begin: what it passes comes last
+    const round = two(`sk 2 corresponding ch-7 sps ${OF}, sl st in next ch-3 sp, ch 1, sc in same sp, ch 3, sl st in corresponding ch-7 sp ${OF}, ch 3, *sc in next ch-3 sp, ch 3, sl st in corresponding ch-7 sp ${OF}, ch 3* x7, join.`);
+    expect(met(compiled(round))).toEqual([7, 6, 5, 4, 3, 2, 1, 8].map((k) => `sp ${k}`));
+    // later ones are passed for good
+    expect(errors(every.replace('sc in next ch-3 sp, ch 7, join', `sc in next ch-3 sp, *sl st in corresponding ch-7 sp ${OF}, ch 1* x2, ch 5, join`)).join()).toMatch(/^E_NO_SPACE .*has none left/);
     const skip = two(`sk corresponding ch-7 sp ${OF}, sl st in next ch-3 sp, ch 1, sc in same sp, ch 3, sl st in corresponding ch-7 sp ${OF}, ch 3, *sc in next ch-3 sp, ch 3* x7, join.`);
     expect(met(compiled(skip))).toEqual(['sp 8']);
+    expect(met(compiled(skip.replace('sk corresponding ch-7 sp', 'sk 3 corresponding ch-7 sps')))).toEqual(['sp 6']);
   });
 
   it('records a stitch worked into the other piece, exactly as `next` does', () => {
@@ -104,5 +109,6 @@ describe('corresponding … of Rnd N of a piece', () => {
     const sk = two(`sk corresponding dc ${OF}, sl st in next ch-3 sp, join.`);
     expect(print(parse(sk).ast)).toContain('sk corresponding dc of Rnd 3 of First half');
     expect(print(parse(sk).ast, { terms: 'UK' })).toContain('miss corresponding tr of Rnd 3 of First half');
+    expect(print(parse(sk.replace('sk corresponding dc', 'sk 2 corresponding ch-7 sps')).ast)).toContain('sk 2 corresponding ch-7 sps of Rnd 3 of First half');
   });
 });

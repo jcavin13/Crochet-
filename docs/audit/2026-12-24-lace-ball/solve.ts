@@ -1,46 +1,152 @@
-import { TEXT } from './ball';
+/**
+ * A lace ball settled on a balloon: every stitch stays on a sphere of a given size and the app's usual springs come to
+ * rest. Finds the balloon at which the lace is taut, the most stretched link, and the stretch by latitude.
+ *
+ * From `app/`:
+ *   npx tsx ../docs/audit/2026-12-24-lace-ball/solve.ts            every design of core/ball: a table
+ *   npx tsx ../docs/audit/2026-12-24-lace-ball/solve.ts <id> …     those designs, with the stretch by latitude
+ *   npx tsx ../docs/audit/2026-12-24-lace-ball/solve.ts seeds 1 20 "Surprise me" seeds 1 to 20
+ *   npx tsx ../docs/audit/2026-12-24-lace-ball/solve.ts tryout     the first try-out (ball.ts)
+ *   SAVE=dir …                                                     also writes <id>.json (radius and positions) for pictures
+ *
+ * What it does not know: stitch sizes are nominal; the thread does not slip, touch itself or stiffen; the balloon is a
+ * true sphere. A one-piece ball is drawn together at the end by springs that the pattern's graph does not have.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { compilePattern } from '../../../app/src/core/notation';
-import { buildNetwork } from '../../../app/src/core/sim/network';
+import { buildNetwork, COURSE, WALE, type Network } from '../../../app/src/core/sim/network';
 import { Lbfgs, springEnergy, type SpringSet } from '../../../app/src/core/sim/lbfgs';
-import { paramsFor } from '../../../app/src/core/params';
-import { writeFileSync } from 'node:fs';
-const pat = compilePattern(TEXT).pattern!, net = buildNetwork(pat, paramsFor(pat)), g = net.graph, N = net.nParticles;
-/** Start: colatitude from the rounds' heights, azimuth from what each stitch is worked into. */
-export function start(R: number): Float64Array {
-  const az = new Float64Array(N).fill(NaN), X = new Float64Array(3 * N), mean = (v: number[]) => { let c = 0, s = 0; for (const a of v) { c += Math.cos(a); s += Math.sin(a); } return Math.atan2(s, c); };
-  const last = g.pieces![0].lastRound - g.pieces![0].firstRound, colat = new Float64Array(N);
-  for (const P of g.pieces!) {
-    const rs = []; for (let r = P.firstRound; r <= P.lastRound; r++) rs.push(r);
-    for (const r of rs) {
-      const k = r - P.firstRound, ids: number[] = []; for (let i = P.firstNode; i <= P.lastNode; i++) if (g.nodes[i].round === r) ids.push(i);
-      const th = ((k + 1) / (last + 1)) * (Math.PI / 2) * 0.99;
-      const own = ids.map((i) => { const a = net.anchors[i].filter((q) => q < N && !(P.id === 1 && q <= g.pieces![0].lastNode) && !Number.isNaN(az[q])); return a.length && g.nodes[i].type !== 'ch' ? mean([...a].map((q) => az[q])) : NaN; });
-      if (k === 0) ids.forEach((i, j) => { az[i] = (2 * Math.PI * j) / ids.length; });
+import { paramsFor, stitchParam } from '../../../app/src/core/params';
+import { stitchCounting, type Pattern } from '../../../app/src/core/graph';
+
+const TAU = 2 * Math.PI;
+/** The mean stretch at which the lace is called taut. */
+export const TAUT = 0.02;
+
+export interface Ball { pattern: Pattern; net: Network; halves: boolean; /** stitches of the last round of a one-piece ball, drawn together at the end */ drawn: number[] }
+
+export function prepare(text: string): Ball {
+  const c = compilePattern(text), bad = c.diagnostics.filter((d) => d.severity !== 'info');
+  if (!c.pattern || bad.length) throw new Error(bad.map((d) => `${d.code} ${d.piece ?? ''} ${d.message}`).join('\n'));
+  const net = buildNetwork(c.pattern, paramsFor(c.pattern)), g = net.graph, halves = (g.pieces?.length ?? 1) === 2, last = g.rounds[g.rounds.length - 1];
+  return { pattern: c.pattern, net, halves, drawn: halves ? [] : g.nodes.slice(last.first, last.last + 1).filter(stitchCounting).map((n) => n.id) };
+}
+
+const meanAngle = (v: number[]) => { let c = 0, s = 0; for (const a of v) { c += Math.cos(a); s += Math.sin(a); } return Math.atan2(s, c); };
+
+/** Start: distance from the pole from the heights of the rounds, azimuth from what each stitch is worked into. */
+export function start(b: Ball, R: number): Float64Array {
+  const { net } = b, g = net.graph, N = net.nParticles, P = paramsFor(b.pattern);
+  const az = new Float64Array(N).fill(NaN), colat = new Float64Array(N).fill(0.004), X = new Float64Array(3 * N);
+  const pieces = g.pieces ?? [{ firstRound: 0, lastRound: g.rounds.length - 1, firstNode: 0, lastNode: g.nodes.length - 1 }];
+  pieces.forEach((Q, half) => {
+    const rs: number[] = []; for (let r = Q.firstRound; r <= Q.lastRound; r++) rs.push(r);
+    const nodes = rs.map((r) => g.nodes.slice(g.rounds[r].first, g.rounds[r].last + 1));
+    // a round of loops reaches about as far as a tall stitch
+    const tall = nodes.map((ns) => { const h = ns.filter(stitchCounting).map((n) => stitchParam(P, (n.countsAs ?? n.type) as never).height); return Math.max(...h) + (ns.some((n) => n.type === 'ch' && n.role !== 'tch') && Math.max(...h) < 3 ? 2 : 0); });
+    const total = tall.reduce((x, y) => x + y, 0) + (b.halves ? 1 : 1.5); let sum = 0;
+    rs.forEach((r, k) => {
+      sum += tall[k];
+      const th = (sum / total) * (b.halves ? Math.PI / 2 : Math.PI), ids = nodes[k].map((n) => n.id);
+      if (k === 0) ids.forEach((i, j) => { az[i] = (TAU * j) / ids.length; });
       else {
+        const own = ids.map((i) => { const a = net.anchors[i].filter((q) => q < g.nodes.length && q >= Q.firstNode && !Number.isNaN(az[q])); return a.length && (g.nodes[i].type !== 'ch' || g.nodes[i].countsAs) ? meanAngle(a.map((q) => az[q])) : NaN; });
         // unwrap in working order, fill the chains between, spread what shares a place
-        const T = 2 * Math.PI, u: number[] = []; let prev = NaN;
-        own.forEach((a, j) => { if (Number.isNaN(a)) { u[j] = NaN; return; } if (Number.isNaN(prev)) prev = a; let b = a; while (b < prev - Math.PI) b += T; while (b > prev + Math.PI) b -= T; b = Math.max(b, prev); u[j] = b; prev = b; });
+        const u: number[] = []; let prev = NaN;
+        own.forEach((a, j) => { if (Number.isNaN(a)) { u[j] = NaN; return; } if (Number.isNaN(prev)) prev = a; let v = a; while (v < prev - Math.PI) v += TAU; while (v > prev + Math.PI) v -= TAU; v = Math.max(v, prev); u[j] = v; prev = v; });
         const known = u.map((v, j) => [v, j] as const).filter(([v]) => !Number.isNaN(v)), first = known[0], end = known[known.length - 1];
-        for (let j = 0; j < u.length; j++) if (Number.isNaN(u[j])) { const b = known.find(([, q]) => q > j) ?? ([first[0] + T, first[1] + u.length] as const), a = [...known].reverse().find(([, q]) => q < j) ?? ([end[0] - T, end[1] - u.length] as const); u[j] = a[0] + ((b[0] - a[0]) * (j - a[1])) / (b[1] - a[1]); }
-        // even it out a little so that nothing coincides
+        for (let j = 0; j < u.length; j++) if (Number.isNaN(u[j])) {
+          const q = known.find(([, k2]) => k2 > j) ?? ([first[0] + TAU, first[1] + u.length] as const), a = [...known].reverse().find(([, k2]) => k2 < j) ?? ([end[0] - TAU, end[1] - u.length] as const);
+          u[j] = a[0] + ((q[0] - a[0]) * (j - a[1])) / (q[1] - a[1]);
+        }
         for (let it = 0; it < 6; it++) { const v = u.slice(); for (let j = 1; j + 1 < u.length; j++) u[j] = (v[j - 1] + 2 * v[j] + v[j + 1]) / 4; }
         ids.forEach((i, j) => { az[i] = u[j]; });
       }
-      for (const i of ids) colat[i] = P.id === 0 ? th : Math.PI - th;
+      for (const i of ids) colat[i] = half === 0 ? th : Math.PI - th;
+    });
+    if (half === 1) {
+      // both right sides are outside, so the second half runs the other way round; turned until its joins meet the first
+      const off: number[] = [];
+      for (let i = Q.firstNode; i <= Q.lastNode; i++) for (const q of net.anchors[i]) if (q < Q.firstNode) off.push(az[q] + az[i]);
+      const t = meanAngle(off);
+      for (let i = Q.firstNode; i <= Q.lastNode; i++) az[i] = t - az[i];
     }
-  }
-  for (const [p, s] of net.virtualSpace) { const r = g.spaces[s].round; colat[p] = r <= g.pieces![0].lastRound ? 0.004 : Math.PI - 0.004; az[p] = 0; }
+  });
+  for (const [p, s] of net.virtualSpace) { const south = b.halves && g.spaces[s].round > pieces[0].lastRound; colat[p] = south ? Math.PI - 0.004 : 0.004; az[p] = 0; }
   for (let i = 0; i < N; i++) { const t = colat[i], a = az[i]; X[3 * i] = R * Math.sin(t) * Math.cos(a); X[3 * i + 1] = R * Math.sin(t) * Math.sin(a); X[3 * i + 2] = R * Math.cos(t); }
   return X;
 }
-const S: SpringSet = { n: N, m: net.m, I: net.I, J: net.J, L: net.L, kL: Float64Array.from(net.k, (k, q) => k / net.L[q]), slack: net.slack };
-/** settle on a ball of radius R: every particle stays on it */
-export function settle(R: number, X0: Float64Array) {
-  const x = new Float64Array(3 * N), gx = new Float64Array(3 * N), y0 = X0.map((v) => v / Math.hypot(1) / R);
-  const lay = (y: ArrayLike<number>) => { for (let i = 0; i < N; i++) { const l = Math.hypot(y[3 * i], y[3 * i + 1], y[3 * i + 2]); for (let d = 0; d < 3; d++) x[3 * i + d] = (R * y[3 * i + d]) / l; } return x; };
-  const o = new Lbfgs((y, gy) => { const E = springEnergy(S, lay(y), gx); for (let i = 0; i < N; i++) { const l = Math.hypot(y[3 * i], y[3 * i + 1], y[3 * i + 2]); let a = 0; for (let d = 0; d < 3; d++) a += (gx[3 * i + d] * y[3 * i + d]) / l; for (let d = 0; d < 3; d++) gy[3 * i + d] = (R / l) * (gx[3 * i + d] - (a * y[3 * i + d]) / l); } return E; }, y0, { gtol: 1e-3, maxIter: 6000 });
-  const st = o.run(Infinity); lay(o.x);
-  let e = 0, l = 0, worst = 0; for (let q = 0; q < net.m; q++) if (!net.slack[q]) { const a = 3 * net.I[q], b = 3 * net.J[q], d = Math.hypot(x[a] - x[b], x[a + 1] - x[b + 1], x[a + 2] - x[b + 2]); e += d - net.L[q]; l += net.L[q]; worst = Math.max(worst, d / net.L[q] - 1); }
-  return { X: Float64Array.from(x), E: o.f, st, it: o.iter, mean: e / l, worst };
+
+export interface Settled { R: number; X: Float64Array; steps: number; status: string; mean: number; worst: number; worstAt: string; /** per 15° from the pole (both halves together): mean and largest stretch */ zones: { from: number; mean: number; worst: number; links: number }[] }
+
+/** Settle on a ball of radius R (the thread's middle): every particle stays on it. */
+export function settle(b: Ball, R: number, X0?: Float64Array): Settled {
+  const { net } = b, g = net.graph, N = net.nParticles, E = b.drawn.length, M = N + (E ? 1 : 0), m = net.m + E;
+  const cat = (a: ArrayLike<number>, f: (k: number) => number) => Float64Array.from({ length: m }, (_, q) => (q < net.m ? a[q] : f(q - net.m)));
+  const S: SpringSet = {
+    n: M, m, I: Int32Array.from(cat(net.I, (k) => b.drawn[k])), J: Int32Array.from(cat(net.J, () => N)),
+    L: cat(net.L, () => Math.max(0.6, (E * 1.1) / TAU)), kL: cat(Float64Array.from(net.k, (k, q) => k / net.L[q]), () => 2), slack: Uint8Array.from(cat(net.slack, () => 1)),
+  };
+  const X1 = new Float64Array(3 * M); X1.set((X0 ?? start(b, R)).subarray(0, 3 * N)); if (E) X1[3 * N + 2] = -R;
+  const x = new Float64Array(3 * M), gx = new Float64Array(3 * M), y0 = X1.map((v) => v / R);
+  const lay = (y: ArrayLike<number>) => { for (let i = 0; i < M; i++) { const l = Math.hypot(y[3 * i], y[3 * i + 1], y[3 * i + 2]); for (let d = 0; d < 3; d++) x[3 * i + d] = (R * y[3 * i + d]) / l; } return x; };
+  const o = new Lbfgs((y, gy) => {
+    const e = springEnergy(S, lay(y), gx);
+    for (let i = 0; i < M; i++) { const l = Math.hypot(y[3 * i], y[3 * i + 1], y[3 * i + 2]); let a = 0; for (let d = 0; d < 3; d++) a += (gx[3 * i + d] * y[3 * i + d]) / l; for (let d = 0; d < 3; d++) gy[3 * i + d] = (R / l) * (gx[3 * i + d] - (a * y[3 * i + d]) / l); }
+    return e;
+  }, y0, { gtol: 2e-3, maxIter: 2500 });
+  const status = o.run(Infinity); lay(o.x);
+  // the thread itself: links along a round and up a stitch (not the helper springs); a loose chain counts as not stretched
+  let e = 0, l = 0, worst = -1, at = 0; const zones = Array.from({ length: 6 }, (_, k) => ({ from: 15 * k, e: 0, l: 0, worst: 0, links: 0 }));
+  const len = (q: number) => { const a = 3 * net.I[q], c = 3 * net.J[q]; return Math.hypot(x[a] - x[c], x[a + 1] - x[c + 1], x[a + 2] - x[c + 2]); };
+  for (let q = 0; q < net.m; q++) {
+    if (net.kind[q] !== COURSE && net.kind[q] !== WALE) continue;
+    const d0 = len(q) - net.L[q], d = net.slack[q] ? Math.max(0, d0) : d0, z = (x[3 * net.I[q] + 2] + x[3 * net.J[q] + 2]) / 2;
+    const Z = zones[Math.min(5, Math.floor(Math.acos(Math.min(1, Math.abs(z) / R)) / (Math.PI / 12)))];
+    e += d; l += net.L[q]; Z.e += d; Z.l += net.L[q]; Z.links++; Z.worst = Math.max(Z.worst, d / net.L[q]);
+    if (d / net.L[q] > worst) { worst = d / net.L[q]; at = q; }
+  }
+  const name = (i: number) => (i < g.nodes.length ? `${g.nodes[i].type} ${g.rounds[g.nodes[i].round].label}` : 'ring');
+  return {
+    R, X: Float64Array.from(x.subarray(0, 3 * N)), steps: o.iter, status, mean: e / l, worst,
+    worstAt: `${name(net.I[at])} to ${name(net.J[at])}, ${Math.round((180 / Math.PI) * Math.acos(Math.max(-1, Math.min(1, x[3 * net.I[at] + 2] / R))))} deg`,
+    zones: zones.filter((z) => z.links).map((z) => ({ from: z.from, mean: z.e / z.l, worst: z.worst, links: z.links })),
+  };
 }
-if (process.argv[2] === 'save') { const R = +process.argv[3], r = settle(R, start(R)); console.log(R, r.E, r.mean, r.worst); writeFileSync('ball.json', JSON.stringify({ R, X: Array.from(r.X, (v) => +v.toFixed(3)) })); }
+
+/** The ball radius at which the mean stretch is `want`, from a first guess, to about 0.3 %. */
+export function taut(b: Ball, guess: number, want = TAUT): Settled {
+  // (a loose ball may fold over at a pole: begin with one that is a little too big, and never go on from a fold)
+  const folded = (s: Settled) => { const r = reach(b, s); return r.some((x, k) => k > 0 && r[k - 1] - x > 4 && b.net.graph.rounds[k].piece === b.net.graph.rounds[k - 1].piece); };
+  let lo: Settled | undefined, hi: Settled | undefined, R = 1.1 * guess, best!: Settled;
+  for (let k = 0; k < 12; k++) {
+    const near = lo && hi ? (Math.abs(lo.R - R) < Math.abs(hi.R - R) ? lo : hi) : lo ?? hi;
+    best = settle(b, R, near && !folded(near) ? Float64Array.from(near.X, (v) => (v * R) / near.R) : undefined);
+    if (Math.abs(best.mean - want) < 0.0008) break;
+    if (best.mean < want) lo = best; else hi = best;
+    if (lo && hi && hi.R / lo.R < 1.002) break;
+    R = lo && hi ? lo.R + (hi.R - lo.R) * Math.min(0.85, Math.max(0.15, (want - lo.mean) / (hi.mean - lo.mean))) : lo ? R * (1 + Math.max(0.012, 0.8 * (want - lo.mean))) : R * (1 - Math.max(0.012, 0.8 * (best.mean - want)));
+  }
+  return best;
+}
+
+/** How far each round lies from the pole it was begun at, mm along the ball (mean of its stitches). */
+export function reach(b: Ball, s: Settled): number[] {
+  const g = b.net.graph, two = b.halves ? g.pieces![1].firstRound : Infinity;
+  return g.rounds.map((r, k) => { const ns = g.nodes.slice(r.first, r.last + 1).filter(stitchCounting); return ns.reduce((t, n) => { const c = Math.acos(Math.max(-1, Math.min(1, s.X[3 * n.id + 2] / s.R))); return t + s.R * (k >= two ? Math.PI - c : c); }, 0) / ns.length; });
+}
+
+/**
+ * How crooked the ball hangs, degrees: the first rounds of the two halves (or of the two poles of a one-piece ball that
+ * mirrors itself) turned against each other, within a repeat. `order`: repeats round the ball.
+ */
+export function crooked(b: Ball, s: Settled, order: number): number {
+  const g = b.net.graph, at = (r: number) => { let c = 0, q = 0; for (const n of g.nodes.slice(g.rounds[r].first, g.rounds[r].last + 1)) if (stitchCounting(n)) { const a = 2 * order * Math.atan2(s.X[3 * n.id + 1], s.X[3 * n.id]); c += Math.cos(a); q += Math.sin(a); } return Math.atan2(q, c) / (2 * order); };
+  const step = Math.PI / order, d = at(2) - at(b.halves ? g.pieces![1].firstRound + 2 : g.rounds.length - 3), m = d - step * Math.round(d / step);
+  return Math.abs((180 / Math.PI) * m);
+}
+
+export function save(dir: string, id: string, b: Ball, s: Settled, text: string) {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(`${dir}/${id}.json`, JSON.stringify({ R: +s.R.toFixed(3), X: Array.from(s.X, (v) => +v.toFixed(3)), text }));
+}

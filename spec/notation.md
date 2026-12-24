@@ -130,7 +130,7 @@ chain       = "ch" , INT , [ countsas ] ;
 countsas    = "(" , "counts" , "as" , [ "first" ] , stname , [ ( "," | "+" | "and" ) , "ch" , INT ] , ")"
             | "(" , "does" , "not" , "count" , "as" , [ "a" ] , ( "st" | "stitch" ) , ")"
             | "(" , "counts" , "as" , [ "1" | "one" | "first" ] , "leg" , ")" ;      (* beginning cluster, 3.4 *)
-skip        = ( "sk" | "skip" | "miss" ) , corresponding | ( "sk" | "skip" | "miss" ) , [ sideof ] , ( INT , [ unit ] | [ "next" ] , [ INT ] , unit ) , [ roundref ] ;   (* 3.13; INT ≥ 1: "sk 0" is E_SYNTAX *)
+skip        = ( "sk" | "skip" | "miss" ) , [ INT ] , corresponding | ( "sk" | "skip" | "miss" ) , [ sideof ] , ( INT , [ unit ] | [ "next" ] , [ INT ] , unit ) , [ roundref ] ;   (* 3.13; INT ≥ 1: "sk 0" is E_SYNTAX *)
 join        = "join" , [ "with" , "sl st" ] , [ target ]
             | "join" , "with" , "drop" , ( "loop" | "lp" ) , [ ( "through" | "in" | "into" | "to" | "on" ) , place ]   (* 3.15 *)
             | ( "join" | "sl st in first ch" ) , ( "to form" | "into" | "to make" ) , [ "a" ] , "ring"
@@ -1042,7 +1042,10 @@ says so with the word crocheters use:
   the last ch-7 sp, the second last, and so on. The place may change on the way (`corresponding sc`
   after `corresponding ch-7 sp` is the sc before that loop);
 * it is a cursor of its own: neither the round's ordinary cursor nor that of `next … of Rnd N of
-  <piece>` moves. `sk corresponding ch-7 sp of Rnd 11 of First half` passes one over;
+  <piece>` moves. `sk corresponding ch-7 sp of Rnd 11 of First half` passes one over, `sk 2
+  corresponding ch-7 sps of …` two. A skip made before the first stitch into that round only says
+  where to begin, and what it passes comes last (the two pieces are turned against each other until
+  their patterns meet); a later one passes the places for good;
 * after one time round nothing is left (`E_NO_SPACE` / `E_NO_TARGET`: "Rnd 11 of First half has none
   left").
 

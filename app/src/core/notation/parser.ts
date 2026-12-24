@@ -1142,10 +1142,13 @@ class RoundParser {
     let sawSomething = false;
     // "sk other side of next ch of Rnd 4" (notation.md 3.13)
     const other = this.tryOtherSide();
-    // "sk corresponding ch-7 sp of Rnd 11 of First half" (notation.md 3.13)
-    if (!other && this.isWord(this.peek(), 'corresponding')) {
+    // "sk corresponding ch-7 sp of Rnd 11 of First half", "sk 2 corresponding ch-7 sps of …" (notation.md 3.13)
+    const many = !other && this.isInt(this.peek()) && this.isWord(this.peek(1), 'corresponding');
+    if (many || (!other && this.isWord(this.peek(), 'corresponding'))) {
+      if (many) { n = this.peek()!.value!; this.i++; }
+      if (n < 1) this.fail('a number of at least 1 after "sk" ("sk 0" skips nothing: leave it out)');
       this.i++;
-      const item: SkipItem = { kind: 'skip', n: 1, unit: this.correspondingUnit(), corresponding: true, span: this.spanFrom(start) };
+      const item: SkipItem = { kind: 'skip', n, unit: this.correspondingUnit(), corresponding: true, span: this.spanFrom(start) };
       const ref = this.tryRoundRef();
       if (ref?.kind === 'of') { this.tryPieceOfRound(ref, start); item.round = ref; }
       item.span = this.spanFrom(start);
