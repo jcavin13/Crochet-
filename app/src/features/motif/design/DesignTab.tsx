@@ -41,6 +41,8 @@ const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
 const pct = (x: number) => (Math.round(Math.abs(x) * 100) === 0 ? '±0 %' : `${x >= 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)} %`);
 const SHAPE_LABEL: Record<MotifShapeKind, string> = { triangle: 'Triangle', square: 'Square', pentagon: 'Pentagon', hexagon: 'Hexagon', octagon: 'Octagon', circle: 'Circle' };
 
+const tidy = (s: MotifSpec) => JSON.stringify(cleanSpec(s));
+
 export interface DesignTabProps {
   /** the page's header, with this tab's buttons on it */
   head: (b: MotifHeadButtons) => ReactNode;
@@ -73,7 +75,8 @@ export function DesignTab({ head, state, setState, design, call, frozen, stale, 
   /** A design change: recorded for undo. */
   const commit = useCallback((next: MotifSpec, extra: Partial<MotifUiState> = {}) => {
     const s = stateRef.current;
-    setHist((h) => record(sync(h, s.spec), next));
+    // (what comes back from the page's state has been tidied: that is no change of the design, and must not become a step of its own)
+    setHist((h) => record(tidy(h.present) === tidy(s.spec) ? h : sync(h, s.spec), next));
     setState({ ...s, presetId: undefined, targetNote: undefined, ...extra, spec: next });
   }, [setState]);
   const setLayers = (layers: MotifLayer[]) => commit({ ...spec, layers });

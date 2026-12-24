@@ -16,7 +16,7 @@ import './designerHeader.css';
 /** The one name for the premade designs, on the button and above the cards. */
 export const START_WORDS = 'Start from a design';
 /** What the "New" mark says, at the end of every "How this works" that has one. */
-export const NEW_WORDS = 'New: checked by the app, not yet tried in yarn by anybody we know of.';
+export const NEW_WORDS = 'New: checked by the app, not yet tried in yarn.';
 
 export interface DesignerHeaderProps {
   /** which designer, by its key in nav.ts */

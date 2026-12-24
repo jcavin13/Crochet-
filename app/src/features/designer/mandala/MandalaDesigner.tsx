@@ -7,7 +7,7 @@ import { inkOn } from './ink';
 import { WrittenText } from '@/app/WrittenText';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Badge, Button, Card, Icon, IconButton, Input, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
+  Badge, Button, Card, Icon, IconButton, Input, Page, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
 } from '@/ui';
 import { ChartView } from '@/features/chart/ChartView';
 import { SymmetryPanel, groupWords } from '@/features/symmetry/SymmetryPanel';
