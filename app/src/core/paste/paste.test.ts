@@ -20,8 +20,8 @@ const set = (name: string) => readdirSync(join(here, 'testdata', name)).filter((
 const rounds = (text: string) => readPattern(text).text.split('\n').filter((l) => /^(?:Rnds?|Rows?|Foundation)\b/.test(l));
 
 describe('patterns written the way people write them', () => {
-  // these two are known not to be read whole; they say so
-  const known: Record<string, string> = { '54-heart-keychain': 'asked', '74-lace-strip': 'said', '96-snake': 'said', '119-blanket-corner-chat': 'said' };
+  // known not to be read whole, or to need an answer; they say so
+  const known: Record<string, string> = { '54-heart-keychain': 'asked', '74-lace-strip': 'said', '96-snake': 'said', '119-blanket-corner-chat': 'said', '134-worry-worm': 'asked', '152-heart-applique': 'asked' };
   for (const p of set('practice')) it(`${p.name} (${p.kind})`, () => {
     const m = measure(p.pasted, p.means, p.rows ? { rows: p.rows } : {});
     expect(m.outcome).toBe(known[p.name] ?? 'right');

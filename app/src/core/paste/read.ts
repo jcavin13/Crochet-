@@ -37,6 +37,8 @@ interface Work {
   /** written words, for the comment when it cannot be read */
   said: string;
   at: Place;
+  /** the colour named on the label of a round that is "as Row 2" */
+  hue?: Item;
   /** notes that stand before it */
   before: { text: string; line: number; more?: number[] }[];
   /** the same with the count at its end read as work, when it may be either */
@@ -136,7 +138,7 @@ class Reader {
     // "Foundation:", "To begin:", "Border:" in front of the instructions
     let lead: string | undefined;
     let coloured: Item[] = [];
-    if (!label) { const c = t.findIndex((x) => isP(x, ':')); if (c > 0 && c <= 10 && !join(t.slice(0, c)).some(stitchy)) { const pre = this.items(t.slice(0, c)).filter((x) => x.i === 'color'); if (pre.length) coloured = pre; else if (!t.slice(0, c).every((x) => x.k === 'word' && LEAD.has(x.v))) lead = this.said(t.slice(0, c)); t = t.slice(c + 1); } }
+    if (!label) { const c = t.findIndex((x) => isP(x, ':')); if (c > 0 && c <= 10 && !join(t.slice(0, c)).some((x, k, a) => stitchy(x) && !(isW(x, 'ch') && a[k + 1]?.k !== 'num' && a[k - 1]?.k !== 'num'))) { const pre = this.items(t.slice(0, c)).filter((x) => x.i === 'color'); if (pre.length) coloured = pre; else if (!t.slice(0, c).every((x) => x.k === 'word' && LEAD.has(x.v))) lead = this.said(t.slice(0, c)); t = t.slice(c + 1); } }
     const plainToks = t;
     const got = takeCount(join(t));
     if (got.count) { count = got.count; t = got.toks; } else if (fromLabel) count = fromLabel;
@@ -393,6 +395,9 @@ class Reader {
   private link(works: Work[], carry: Work[]): Work[] {
     const numbered = [...carry, ...works].filter((w) => w.kind !== 'start');
     for (const w of works) {
+      // "Row 3 (B): as Row 2"
+      const hue = w.items[0]?.i === 'color' && w.items[1]?.i === 'like' ? w.items[0] : undefined;
+      if (hue) { w.hue = hue; w.items = w.items.slice(1); }
       if (w.items.length && w.items[0].i === 'like') {
         const L = w.items[0];
         const src = numbered.filter((x) => x !== w && !(x.items[0]?.i === 'like' && x.items[0] === L));
@@ -401,6 +406,7 @@ class Reader {
         if (block.length === 1) { w.items = [...block[0].items.filter((x) => x.i !== 'fo'), ...w.items.slice(1).filter((x) => x.i !== 'unknown')]; if (w.items.slice(1).some((x) => x.i === 'unknown') || has(w.items, (x) => x.i === 'unknown')) { /* stays */ } }
       }
     }
+    for (const w of works) if (w.hue && w.items[0]?.i !== 'like') w.items = [w.hue, ...w.items.filter((x) => x.i !== 'color')];
     // "Rows 4-9: Repeat Rows 2 and 3": one work for each row
     const out: Work[] = [];
     for (const w of works) {
@@ -425,7 +431,8 @@ class Reader {
       const t = w.toks;
       if (has(w.items, (x) => x.i === 'mr' || x.i === 'close' || ('where' in x && x.where?.p === 'ring'))) round += 4;
       if (w.items.some((x) => x.i === 'join')) round += 2;
-      if (t.some((x) => isW(x, 'around'))) round += 1;
+      // "2 sc in each around" is said of a round, whatever its label is; "around next st" and "around the four sides" are not
+      if (t.some((x, k) => isW(x, 'around') && !isW(t[k + 1], 'next', 'the', 'post', 'st', 'all', 'each', 'both', 'same') && t[k + 1]?.k !== 'stitch' && t[k + 1]?.k !== 'num')) round += t.some((x) => isW(x, 'turn', 'across')) ? 1 : 2;
       if (t.some((x) => isW(x, 'turn'))) row += 1.5;
       if (t.some((x) => isW(x, 'across'))) row += 1;
       if (t.some((x, k) => isW(x, 'top') && isW(t[k - 1], 'the') && isW(t[k - 2], 'along', 'across'))) row += 3;

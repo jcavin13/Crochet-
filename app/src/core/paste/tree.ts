@@ -39,7 +39,7 @@ export type Where =
 
 export type Loop = 'flo' | 'blo';
 
-export interface Counts { as?: string; ch?: number; no?: boolean }
+export interface Counts { as?: string; ch?: number; no?: boolean; /** the chain is one leg of the cluster behind it */ leg?: true }
 
 export interface Times {
   /** a number: `n` in all */

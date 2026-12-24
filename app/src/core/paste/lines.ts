@@ -384,7 +384,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
     }
     const begins = blankSince && !(def && isDefinition(toks)) && startsWork(toks) && words[0] && (isW(words[0], 'ch', 'mr', 'with', 'using', 'make', 'beg') || (words[0].k === 'num' && isW(words[1], 'ch')));
     if ((section === 'abbreviations' || section === 'special') && !begins) { facts.push({ toks, line: l.line, section }); why.set(l.line, 'an explanation of the stitches'); return; }
-    if (def && !hasWork(part) && !(toks[0].k === 'num') && isDefinition(toks)) { facts.push({ toks, line: l.line, section: section ?? 'special' }); why.set(l.line, 'an explanation of the stitches'); return; }
+    if (def && (!hasWork(part) || /^\W*(?:picot|shell|v-?st(?:itch)?|cluster|bobble|popcorn|puff)s?(?:\s+st(?:itch)?)?\s*(?:=|:|\s[–-]\s)/i.test(only)) && !(toks[0].k === 'num') && isDefinition(toks)) { facts.push({ toks, line: l.line, section: section ?? 'special' }); why.set(l.line, 'an explanation of the stitches'); return; }
 
     // instructions without a number
     if (st > 0 && !NOTEY.test(only) && startsWork(toks)) {

@@ -518,6 +518,7 @@ export class Writer {
     const word = this.nextStitch(rest);
     const type = word ? usType(word, terms) : undefined;
     const n = it.n;
+    if (it.counts?.leg) { this.s.made++; return `ch ${n} (counts as leg)`; }
     const counts = (as: string, ch: number): string => {
       this.base();
       this.s.made++; this.s.chainBase = true;
@@ -1279,6 +1280,10 @@ export class Writer {
     const size = d ? this.sizeOf(d.items) : 5;
     let i = this.s.at;
     const runAt = (a: number) => { const e = this.list[a]; if (e?.k !== 'st') return 0; let b = a; while (b + 1 < this.end && this.list[b + 1].k === 'st' && (this.list[b + 1] as { key: string }).key === e.key) b++; return b - a + 1; };
+    // "sk 2, sc in 3rd dc of shell": the skipped ones are the first two of that shell
+    const here = this.list[i];
+    let back = 0; while (here?.k === 'st' && this.s.used && i - back - 1 >= 0 && this.list[i - back - 1].k === 'st' && (this.list[i - back - 1] as { key: string }).key === (here as { key: string }).key) back++;
+    if (typeof unit.part === 'number' && back > 0 && back === unit.part - 1 && back + runAt(i) === size) return this.nextN(name, per, 1, { u: 'st' }, lp, slip);
     while (i < this.end) { const m = runAt(i); if (m === size) break; i += Math.max(1, m); }
     if (i >= this.end) throw new Out('there is no shell left in the round below');
     const which = typeof unit.part === 'number' ? unit.part : Math.ceil(size / 2);
@@ -1487,7 +1492,11 @@ export class Writer {
     // "around to last dc, ch 3, join": nothing behind it works that last one, so it belongs to the repeat
     const want = t.ext?.last && (t.ext.last.n > 1 || rest.some((x) => ['st', 'tog', 'inc', 'special', 'group', 'rep', 'skip'].includes(x.i) && !(x.i === 'skip' && x.unit.u === 'sp'))) ? t.ext.last.n : undefined;
     // "ending with X": behind the last whole repeat, or in the place of its last stitch, or already said
-    const ends: Item[][] = it.ending?.length ? [it.ending, [...this.butLast(body), ...it.ending], []] : [[]];
+    // (already said only when the repeat itself ends with the same: "…, sc in next st; rep from *, ending with sc in last st")
+    const like = (x: Item | undefined): string => (!x ? '' : x.i === 'st' ? `${x.st}${x.n ?? 1}` : x.i === 'group' ? `(${x.items.map(like).join()})` : x.i === 'tog' ? `${x.st}${x.legs}t` : x.i === 'special' ? x.name : x.i);
+    const lastOf = (v: Item[]) => v.filter((x) => x.i !== 'note' && x.i !== 'ch').at(-1);
+    const told = !!it.ending?.length && like(lastOf(body)) === like(lastOf(it.ending)) && it.ending.filter((x) => x.i !== 'note').length <= 1;
+    const ends: Item[][] = it.ending?.length ? [it.ending, [...this.butLast(body), ...it.ending], ...(told ? [[]] : [])] : [[]];
     let best: { k: number; left: number; ending: Item[] } | undefined;
     for (let k = tries.length - 1; k >= 0 && tries.length - k <= 14; k--) {
       const T = tries[k];

@@ -366,6 +366,9 @@ export class Phrases {
     }
 
     const st = this.stitch(from, end);
+    // "ch 32, sc in 2nd ch": counted from the hook
+    const f0 = st?.[0], b0 = before[before.length - 1];
+    if (f0 && f0.i === 'st' && f0.st !== 'slst' && f0.where?.p === 'tch' && (f0.where.ord ?? 0) >= 2 && b0?.i === 'ch' && !b0.counts && b0.n > f0.where.ord! + 1 && before.every((x) => x.i === 'ch' || x.i === 'color' || x.i === 'note')) f0.where = { p: 'hook', n: f0.where.ord! };
     if (st) return st;
     this.i = from;
     return undefined;
@@ -529,6 +532,7 @@ export class Phrases {
       if (isW(this.c, 'in') && isW(this.peek(), 'each') && got) break;
       if (this.eat('all')) { if (isW(this.c, 'the') && isW(this.peek(), 'way')) this.i += 2; if (isW(this.c, 'around', 'across', 'rnd', 'along')) { this.i++; got = true; continue; } this.i = s; break; }
       if (isW(this.c, 'the') && isW(this.peek(), 'way')) { this.i += 2; continue; }
+      if (this.i > 0 && isW(this.c, 'after', 'thereafter', 'afterwards') && (!this.peek() || this.peek()!.k === 'p')) { this.i++; got = true; continue; } // "in every ch after"
       if (isW(this.c, 'along', 'across') && isW(this.peek(), 'the') && isW(this.peek(2), 'top')) { this.i += 3; this.eat('edge', 'side', 'row'); this.eat('only'); got = true; continue; }
       if (this.eat('around', 'across')) { got = true; if (isW(this.c, 'the', 'this', 'entire', 'whole', 'outer', 'outside', 'edge', 'edges')) { while (isW(this.c, 'the', 'this', 'entire', 'whole', 'outer', 'outside', 'of')) this.i++; this.eat('rnd', 'row', 'ring', 'circle', 'work', 'piece', 'ch', 'square', 'blanket', 'edge', 'edges', 'motif', 'shape', 'hat', 'rectangle', 'scarf', 'potholder', 'cloth', 'dishcloth', 'coaster', 'side', 'sides'); } else if (isW(this.c, 'row', 'rnd') && !this.numberFollows()) this.i++; continue; }
       if (isW(this.c, 'in', 'of', 'for', 'along') && (isW(this.peek(), 'rnd', 'row') || (isW(this.peek(), 'the', 'this') && isW(this.peek(2), 'rnd', 'row')))) { this.i += isW(this.peek(), 'the', 'this') ? 3 : 2; got = true; continue; }
@@ -563,6 +567,10 @@ export class Phrases {
     // "dc (US sc)", "(single crochet for Americans)": the other language
     if (inner.length <= 7 && inner.some((x) => /^(?:us|usa|uk|american|americans|america|british|britain|aus)$/i.test(x.raw)) && inner.some((x) => x.k === 'stitch')) { this.i = close + 1; return []; }
     // "(counts as dc)", "(does not count as a st)", "(= 1 dc)"
+    // "3 ch, tr2tog in same st (counts as first Cl)": the chain is the first leg of it
+    if (prev && prev.i === 'tog' && before[before.length - 2]?.i === 'ch' && inner.some((x) => isW(x, 'counts', 'count')) && inner.some((x) => x.k === 'special')) {
+      (before[before.length - 2] as Extract<Item, { i: 'ch' }>).counts = { leg: true }; this.i = close + 1; return [];
+    }
     const counts = readCounts(inner);
     if (counts) {
       if (prev && (prev.i === 'st' || prev.i === 'group') && prev.where?.p === 'hook') { prev.skipped = counts; this.i = close + 1; return []; }
