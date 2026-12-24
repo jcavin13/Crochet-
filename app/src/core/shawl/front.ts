@@ -147,7 +147,8 @@ export function workFront(shape: 'half circle' | 'crescent', bands: readonly Ban
         // (as many as the middle of the stretch until the next such row needs: too few and the rows draw the start together)
         const on = r < 6 ? 1 : 0.5 * (period === 1 ? Math.min(4, band.rows - q) + ahead : band.rows), c = clothOf(band, q), H = rise(c, !!band.net) + sag(c, 4);
         const lack = round ? Math.round((EASE * Math.PI * (d + on * H)) / unitWidth(c, !!band.net) - (below.half ? S + 1 : S)) : Math.round(owed + ((S + 1) * on * H) / (R0 + d)), room = S - twice.length;
-        const places = (round ? spread : parted)(Math.max(0, Math.min(lack, room)), room, twice.length);
+        // (in a crescent the first unit of a row is told by itself, doubled or not; the count begins after it)
+        const places = round ? spread(Math.max(0, Math.min(lack, room)), room) : parted(Math.max(0, Math.min(lack, room - 1)), room - 1 + twice.length, 1);
         twice.push(...places);
         if (!round) owed -= places.length;
       }

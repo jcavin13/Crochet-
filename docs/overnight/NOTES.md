@@ -18,11 +18,13 @@ Each line: what was decided, why, and what the other choice would have been.
 - **Pineapples only in half circles.** In a crescent the rows grow too little for them. Other choice: small ones in a crescent.
 - **Stripes only for clusters and bands**; figures have one colour. Changing colour within a row is not lace work. The border may have the second colour.
 - **Long edge of tr in a triangle, dtr in a crescent, dc in a half circle:** as long as the edge needs to be for every row (a triangle's rows meet it at a slant, a crescent's reach out), so it does not pull in. Other choice: dc everywhere, as many patterns have it, and hope for the blocking.
-- **Four borders:** shells with a picot, open fans, leaf points, picot loops. The leaf points are the showiest and pull the hardest (firm pinning, 10 to 14 %, in ten of the 23 fillings); picot loops need about a hundred pins, or a wire.
-- **Large hooks:** lace 3.5 mm, fingering 4 mm. The stitch sizes for these two are my estimate and new in the list of yarns. Other choice: the usual smaller hooks; then the lace is closed.
+- **Four borders:** shells with a picot, open fans, leaf points, picot loops. The leaf points are the showiest and pull the hardest (firm pinning, 10 to 14 %, with about half of the fillings); picot loops need about a hundred pins, or a wire.
+- **Large hooks:** lace 3.5 mm, fingering 4 mm. The stitch sizes for these two are an estimate; they are kept apart from the app's list of yarns, so that no other page offers them. Other choice: the usual smaller hooks; then the lace is closed.
 - **Sizes:** small, medium, large are 115, 150, 180 cm from tip to tip (half circles 100, 130, 155; crescents 120, 155, 185).
 - **Names** are weather, places and small everyday things: Bramble, Willow path, Low tide, Market day, Frost stars, Pineapple moon, Tree rings, Lantern row, Fishing boats, Dune grass, Thin moon, Night train.
-- **To be decided by the owner:** in a pattern for a crescent the wings are drawn out by two groups in the first space of four rows in six. That is even enough to look right and easy to remember, but the rule could be simpler (every row) with a flatter curve.
+- **Every crescent bends alike:** tips about 15 % of the width higher than the neck, and a neck that stands 2 to 4 cm above the edge on either side of it (the first rows; blocking takes it out only in part). Other choice: a flatter one, more like a scarf, or a deeper one that closes round the shoulders.
+- **A crescent's increases stand the same number of groups apart in a row**, so that each row has one repeat to remember. They sit a little nearer the middle than if they were spread evenly. Its wings are drawn out by two groups in the first space of four rows in six; that is even enough to look right, though every row would be simpler.
+- **Yarn colours for surprises** stand out from the page in light and dark mode: no white, no cream, no black. Other choice: allow them and darken the page behind.
 
 
 ## For the design audit
