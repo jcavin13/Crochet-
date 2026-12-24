@@ -11,6 +11,10 @@ export const inSt = (...items: Item[]): Op => ({ k: 'into', place: { to: 'st' },
 export const inSp = (len: number, ...items: Item[]): Op => ({ k: 'into', place: { to: 'sp', len }, items });
 export const inRing = (...items: Item[]): Op => ({ k: 'into', place: { to: 'ring' }, items });
 export const each = (t: 'sc' | 'hdc' | 'dc' | 'tr', count: number): Op => ({ k: 'each', s: { t }, count });
+/** `dc2tog`: so many stitches of the round below taken together. (The doily designer's ops name dc and tr only; the writer takes any.) */
+export const tog = (s: 'sc' | 'hdc' | 'dc' | 'tr', legs: number): Op => ({ k: 'tog', s: s as 'dc', legs });
+/** An sc of the net, with a picot on it or without. */
+export const knob = (picot: boolean): Item[] => (picot ? [st('sc'), { k: 'picot', n: 3 }] : [st('sc')]);
 export const skSt = (n: number): Op => ({ k: 'skipSt', n });
 export const skSp = (len: number): Op => ({ k: 'skipSp', len });
 export const cluster = (legs = 3, base: 'dc' | 'tr' = 'dc'): Stitch => ({ t: 'cl', base, legs });
@@ -32,11 +36,13 @@ export interface Weave {
   /** For each block of the repeat, in the order of their first stitches. */
   blocks?: readonly Block[];
   net?: Net;
-  /** Loops, counted along the repeat, that get a block of so many dc in place of an sc. */
-  seed?: Readonly<Record<number, number>>;
+  /** A loop or an sc of the net (its place in the repeat) that a new block of so many dc is begun in. */
+  seed?: { at: number; n: number };
   /** Chains of a loop, and of a loop beside a block. */
   loop: number; side: number;
   tall?: 'dc' | 'tr';
+  /** A little picot on every sc of the net. */
+  picot?: boolean;
 }
 
 export const isBlock = (t: Tier, i: number) => { const e = t.spots[i].e; return e.kind === 'st' && e.type !== 'sc'; };
@@ -69,9 +75,9 @@ export function weave(t: Tier, w: Weave): Op[] {
   interface Group { ops: Op[]; block: number; gap: boolean; end?: boolean }
   const out: Group[] = [], skip: Op[] = [];
   const add = (block: number, ...ops: Op[]) => { const before = skip.splice(0); out.push({ ops: [...before, ...ops], block, gap: before.length > 0 }); };
-  let loops = 0;
   for (let i = 0; i < N; i++) {
     const e = t.spots[i].e;
+    if (w.seed?.at === i) { add(1000 + i, e.kind === 'st' ? inSt(st(tall, w.seed.n)) : inSp(e.len, st(tall, w.seed.n))); continue; }
     if (e.kind === 'st' && id[i] < 0) { if (net === 'hold') add(-1, inSt(st('sc'))); continue; }
     if (e.kind === 'st') {
       const a = act(id[i]), f = ahead(i), b = behind(i);
@@ -82,13 +88,12 @@ export function weave(t: Tier, w: Weave): Op[] {
     }
     // a loop: the stitches or loops on either side say what happens to it
     const L = id[(i + N - 1) % N], R = id[(i + 1) % N], A = L >= 0 ? act(L) : null, B = R >= 0 ? act(R) : null;
-    const l = A && A !== 'cap' && typeof A.end === 'number' ? Math.max(0, A.end) : 0, r = B && B !== 'cap' && typeof B.start === 'number' ? Math.max(0, B.start) : 0, seed = w.seed?.[loops++];
-    if (seed) add(1000 + i, inSp(e.len, st(tall, seed)));
-    else if (l && r) { add(L, inSp(e.len, st(tall, l), chs(w.loop), st(tall, r))); out[out.length - 1].block = -2 - i; }
+    const l = A && A !== 'cap' && typeof A.end === 'number' ? Math.max(0, A.end) : 0, r = B && B !== 'cap' && typeof B.start === 'number' ? Math.max(0, B.start) : 0;
+    if (l && r) { add(L, inSp(e.len, st(tall, l), chs(w.loop), st(tall, r))); out[out.length - 1].block = -2 - i; }
     else if (l) { add(L, inSp(e.len, st(tall, l))); out[out.length - 1].end = true; }
     else if (r) add(R, inSp(e.len, st(tall, r)));
     else if (net === 'hold' || (net === 'shrink' && ((A && A !== 'cap') || (B && B !== 'cap')))) skip.push(skSp(e.len));
-    else add(-1, inSp(e.len, st('sc')));
+    else add(-1, inSp(e.len, ...knob(!!w.picot)));
   }
   const ops: Op[] = [];
   out.forEach((g, k) => {
@@ -119,8 +124,8 @@ export interface Fit<T> { ops: Op[]; tier: Tier; choice: T; ratio: number }
 export function fit<T>(g: Stage, below: Tier | null, choices: readonly T[], make: (c: T) => Op[], want = 1.08, tight = 0.87): Fit<T> | null {
   let best: Fit<T> | null = null, least = Infinity;
   for (const c of choices) {
-    const ops = make(c); let tier: Tier;
-    try { tier = lay(g, below, ops); } catch { continue; }
+    let ops: Op[], tier: Tier;
+    try { ops = make(c); tier = lay(g, below, ops); } catch { continue; }
     const ratio = tier.width / tier.arc, off = Math.abs(ratio - want) + (ratio < tight ? 1 : 0);
     if (off < least - 1e-9) { least = off; best = { ops, tier, choice: c, ratio }; }
   }

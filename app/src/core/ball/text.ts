@@ -2,6 +2,8 @@
 import { countAnnotation, sectorEntries, stitchName } from '../generate/emit';
 import type { Entry, Item, Op, Stitch } from '../generate/types';
 import { paramSetById } from '../params';
+import { apart, mirrorOf } from './model';
+import { bandEvery, short } from './spiral';
 import type { BallPlan, BallRound } from './types';
 
 const nth = (n: number) => ['', '', '2nd ', '3rd '][n] ?? `${n}th `;
@@ -90,6 +92,17 @@ export function roundText(ops: Op[], order: number, below: Op[] | null): { text:
   }
   return { text: [...parts, 'join'].join(', '), counted: countAnnotation(e, order, 'US', picots(ops)), count: e.filter((x) => x.kind === 'st').length * order };
 }
+/** A turn of a spiral and its count: a stitch, then the chains after it, all the way round. */
+export function turnText(ops: Op[]): { text: string; counted: string; count: number } {
+  const e = sectorEntries(ops), count = e.filter((x) => x.kind === 'st').length, steps: string[] = [];
+  for (let k = 0; k < ops.length; k++) {
+    const o = ops[k];
+    if (o.k === 'into' && o.place.to === 'ring') return { text: `mr, ${group(o.items, 'ring')}`, counted: `(${count})`, count };
+    const t = o.k === 'into' && o.place.to === 'sp' ? group(o.items, 'next loop') : opText(o), n = ops[k + 1];
+    if (n?.k === 'ch') { steps.push(`${t}, ${opText(n)}`); k++; } else steps.push(t);
+  }
+  return { text: short(steps), counted: `(${count}${e.some((x) => x.kind === 'sp') ? ' sts' : ''})`, count };
+}
 const picots = (ops: Op[]) => ops.reduce((n, o) => n + (o.k === 'picot' ? 1 : o.k === 'into' ? o.items.filter((x) => x.k === 'picot').length : 0), 0);
 
 /** The second half's last round: every loop is caught into the loop of the first half that lies against it. */
@@ -103,9 +116,8 @@ export function joining(text: string, len: number, round: number, pass: number):
  * block to block. The second half's loop at x lies against the first half's loop at the mirrored place.
  */
 export function loopsToPass(p: Pick<BallPlan, 'rounds'>): number {
-  const xs = p.rounds[p.rounds.length - 1].tier.spots.filter((x) => x.e.kind === 'sp').map((x) => x.x), first = p.rounds[0].tier.spots.filter((x) => x.e.kind === 'st');
-  const axis = (2 * first.reduce((s, x) => s + x.x, 0)) / first.length, off = (a: number) => Math.abs(a - Math.round(a));
-  let j = 0; xs.forEach((x, k) => { if (off(x - axis + xs[0]) < off(xs[j] - axis + xs[0]) - 1e-9) j = k; });
+  const xs = p.rounds[p.rounds.length - 1].tier.spots.filter((x) => x.e.kind === 'sp').map((x) => x.x), twin = mirrorOf(p.rounds.map((r) => r.tier)) - xs[0];
+  let j = 0; xs.forEach((x, k) => { if (apart(x, twin) < apart(xs[j], twin) - 1e-9) j = k; });
   return (xs.length - j) % xs.length;
 }
 
@@ -113,12 +125,12 @@ export function loopsToPass(p: Pick<BallPlan, 'rounds'>): number {
 export const joinLength = (last: BallRound): number => Math.max(...last.tier.spots.map((x) => (x.e.kind === 'sp' ? x.e.len : 0)));
 
 export function ballText(p: BallPlan): string {
-  const d = p.design, whole = d.construction === 'one-piece', lines: string[] = [], size = r1(p.finishedCm);
+  const d = p.design, whole = d.construction !== 'halves', spiral = d.construction === 'spiral', lines: string[] = [], size = r1(p.finishedCm);
   const head: [string, string][] = [
     ['title', d.title], ['terms', 'US'], ['notation', '2'], ['yarn', p.params.yarn_weight], ['hook', `${d.hookMm ?? p.params.hook_mm}mm`],
     ...(paramSetById(p.params.id) ? [['params', p.params.id] as [string, string]] : []),
     ['colors', `A ${d.color.name} ${d.color.hex}`], ['source', 'generated (lace ball designer)'], ['license', 'CC0-1.0'],
-    ['notes', `A stiffened lace ball, about ${size} cm across, for hanging up. ${d.order} repeats round. ${whole ? 'Worked in one piece from one pole to the other.' : 'Two halves; the second is joined to the first in its last round.'} About ${Math.ceil(p.threadM)} m of thread (an estimate). Stitch sizes are estimates too: what counts is that the balloon is blown up until the lace is taut. Not a toy.`],
+    ['notes', `A stiffened lace ball, about ${size} cm across, for hanging up. ${spiral ? `Worked in one unbroken spiral from one pole to the other, ${d.order} loops to a turn.` : `${d.order} repeats round. ${whole ? 'Worked in one piece from one pole to the other.' : 'Two halves; the second is joined to the first in its last round.'}`} About ${Math.ceil(p.threadM)} m of thread (an estimate). Stitch sizes are estimates too: what counts is that the balloon is blown up until the lace is taut. Not a toy.`],
   ];
   for (const [k, v] of head) lines.push(`${k}: ${v}`);
   const pass = whole ? 0 : loopsToPass(p);
@@ -128,7 +140,10 @@ export function ballText(p: BallPlan): string {
     const counted = join && last ? `(${r.count} ${r.counted.match(/^\(\d+ ([a-z]+)/)?.[1] ?? 'sts'})` : r.counted;
     return `Rnd ${r.n}${k ? "" : " (A)"}: ${t}${last ? ', fasten off' : ''}. ${counted}`;
   });
-  if (whole) lines.push('', ...rounds(false));
+  if (spiral) {
+    lines.push('', '# Work round and round without joining. The numbers only count the turns; keep a marker in the first stitch.',
+      ...(d.idea === 'ribbon' ? [`# The groups of dc come again after every ${bandEvery(d.order)} loops. That does not fit into a turn of ${d.order}, so each turn they stand one loop to the side, and the band winds round the ball.`] : ['# The loops grow a little at a time, and never all at the marker: that is why no turn shows.']), ...rounds(false));
+  } else if (whole) lines.push('', '# Right side facing you all the time; do not turn.', ...rounds(false));
   else {
     lines.push('', '# Right side facing you all the time; do not turn.', 'piece First half:', ...rounds(false), '',
       `# The second half is the same but for its last round, which joins it on. Hold the two halves with their wrong sides together, so that both right sides are outside. The first half is then met backwards: the first join goes into ${pass ? `the ${nth(pass)}last loop` : 'the first loop'} of its last round, the next one into the loop before that, and so on back round.${pass ? ' That way the two patterns meet.' : ''}`,
@@ -141,7 +156,7 @@ export function ballText(p: BallPlan): string {
 
 /** What to do with the lace when the last round is done. */
 export function finishing(p: BallPlan): string[] {
-  const size = r1(p.finishedCm), whole = p.design.construction === 'one-piece';
+  const size = r1(p.finishedCm), whole = p.design.construction !== 'halves';
   return [
     ...(whole ? ['Cut the thread, draw it through the tops of the last round and pull them together. Weave the end in.'] : ['Weave the ends in. Close the two rings in the middle with their starting ends.']),
     'Hanging loop: join the thread to a stitch of Rnd 1, ch 40, sl st in the same stitch, fasten off.',

@@ -35,7 +35,7 @@ export const loopCost = (c: number, ideal: number) => 0.12 * Math.abs(Math.log(c
 
 export class Build {
   rounds: Laid[] = [];
-  constructor(readonly g: Stage, readonly whole: boolean) {}
+  constructor(readonly g: Stage, readonly whole: boolean, /** picots on the plain rounds of the net */ readonly picots = false) {}
   get below(): Tier | null { return this.rounds[this.rounds.length - 1]?.tier ?? null; }
   get tier(): Tier { return this.below!; }
   get s() { return this.below?.s ?? 0; }
@@ -83,9 +83,9 @@ export class Build {
   }
 
   /** Every block and loop alike; the chains are chosen for the room there is. */
-  plain(block: Block, net: Net = 'grow', want = this.ease(), seed?: Readonly<Record<number, number>>) {
+  plain(block: Block, net: Net = 'grow', want = this.ease(), seed?: { at: number; n: number }) {
     const blocks = this.blocks.map(() => block);
-    this.best(LOOPS, ([loop, side]) => weave(this.tier, { blocks, net, loop, side, ...(seed ? { seed } : {}) }), want);
+    this.best(LOOPS, ([loop, side]) => weave(this.tier, { blocks, net, loop, side, ...(seed ? { seed } : {}), ...(this.picots && block === 'cap' ? { picot: true } : {}) }), want);
   }
   /** Rounds of plain loops. */
   net(rounds: number, want?: number) { for (let k = 0; k < rounds; k++) this.plain('cap', 'grow', want); }

@@ -23,13 +23,16 @@ const TAU = 2 * Math.PI;
 /** The mean stretch at which the lace is called taut. */
 export const TAUT = 0.02;
 
-export interface Ball { pattern: Pattern; net: Network; halves: boolean; /** stitches of the last round of a one-piece ball, drawn together at the end */ drawn: number[] }
+export interface Ball { pattern: Pattern; net: Network; halves: boolean; /** stitches of the last round of a one-piece ball, drawn together at the end */ drawn: number[]; /** the step from one turn of a spiral to the next: its last node and the first of the next turn */ steps: [number, number, number][] }
 
 export function prepare(text: string): Ball {
   const c = compilePattern(text), bad = c.diagnostics.filter((d) => d.severity !== 'info');
   if (!c.pattern || bad.length) throw new Error(bad.map((d) => `${d.code} ${d.piece ?? ''} ${d.message}`).join('\n'));
   const net = buildNetwork(c.pattern, paramsFor(c.pattern)), g = net.graph, halves = (g.pieces?.length ?? 1) === 2, last = g.rounds[g.rounds.length - 1];
-  return { pattern: c.pattern, net, halves, drawn: halves ? [] : g.nodes.slice(last.first, last.last + 1).filter(stitchCounting).map((n) => n.id) };
+  // a spiral has no joins: the thread runs on from the last node of a turn to the first of the next (a spring the app's network does not have yet)
+  const P = paramsFor(c.pattern), wide = (i: number) => stitchParam(P, g.nodes[i].type).width;
+  const steps = halves ? [] : g.rounds.slice(1).flatMap((r, k): [number, number, number][] => (g.rounds[k].joined || g.rounds[k].turned ? [] : [[g.rounds[k].last, r.first, (wide(g.rounds[k].last) + wide(r.first)) / 2]]));
+  return { pattern: c.pattern, net, halves, steps, drawn: halves ? [] : g.nodes.slice(last.first, last.last + 1).filter(stitchCounting).map((n) => n.id) };
 }
 
 const meanAngle = (v: number[]) => { let c = 0, s = 0; for (const a of v) { c += Math.cos(a); s += Math.sin(a); } return Math.atan2(s, c); };
@@ -47,6 +50,7 @@ export function start(b: Ball, R: number): Float64Array {
     const total = tall.reduce((x, y) => x + y, 0) + (b.halves ? 1 : 1.5); let sum = 0;
     rs.forEach((r, k) => {
       sum += tall[k];
+      const spiral = b.steps.length > 0, screw = (j: number, n: number) => (spiral && k > 0 ? Math.max(0.02, Math.min(Math.PI - 0.02, th + ((j / n - 0.5) * tall[k] * Math.PI) / total)) : th);
       const th = (sum / total) * (b.halves ? Math.PI / 2 : Math.PI), ids = nodes[k].map((n) => n.id);
       if (k === 0) ids.forEach((i, j) => { az[i] = (TAU * j) / ids.length; });
       else {
@@ -62,7 +66,7 @@ export function start(b: Ball, R: number): Float64Array {
         for (let it = 0; it < 6; it++) { const v = u.slice(); for (let j = 1; j + 1 < u.length; j++) u[j] = (v[j - 1] + 2 * v[j] + v[j + 1]) / 4; }
         ids.forEach((i, j) => { az[i] = u[j]; });
       }
-      for (const i of ids) colat[i] = half === 0 ? th : Math.PI - th;
+      ids.forEach((i, j) => { colat[i] = half === 0 ? screw(j, ids.length) : Math.PI - th; });
     });
     if (half === 1) {
       // both right sides are outside, so the second half runs the other way round; turned until its joins meet the first
@@ -81,11 +85,11 @@ export interface Settled { R: number; X: Float64Array; steps: number; status: st
 
 /** Settle on a ball of radius R (the thread's middle): every particle stays on it. */
 export function settle(b: Ball, R: number, X0?: Float64Array): Settled {
-  const { net } = b, g = net.graph, N = net.nParticles, E = b.drawn.length, M = N + (E ? 1 : 0), m = net.m + E;
+  const { net } = b, g = net.graph, N = net.nParticles, F = b.steps.length, E = b.drawn.length, M = N + (E ? 1 : 0), m = net.m + E + F;
   const cat = (a: ArrayLike<number>, f: (k: number) => number) => Float64Array.from({ length: m }, (_, q) => (q < net.m ? a[q] : f(q - net.m)));
   const S: SpringSet = {
-    n: M, m, I: Int32Array.from(cat(net.I, (k) => b.drawn[k])), J: Int32Array.from(cat(net.J, () => N)),
-    L: cat(net.L, () => Math.max(0.6, (E * 1.1) / TAU)), kL: cat(Float64Array.from(net.k, (k, q) => k / net.L[q]), () => 2), slack: Uint8Array.from(cat(net.slack, () => 1)),
+    n: M, m, I: Int32Array.from(cat(net.I, (k) => (k < E ? b.drawn[k] : b.steps[k - E][0]))), J: Int32Array.from(cat(net.J, (k) => (k < E ? N : b.steps[k - E][1]))),
+    L: cat(net.L, (k) => (k < E ? Math.max(0.6, (E * 1.1) / TAU) : b.steps[k - E][2])), kL: cat(Float64Array.from(net.k, (k, q) => k / net.L[q]), (k) => (k < E ? 2 : 0.6 / b.steps[k - E][2])), slack: Uint8Array.from(cat(net.slack, () => 1)),
   };
   const X1 = new Float64Array(3 * M); X1.set((X0 ?? start(b, R)).subarray(0, 3 * N)); if (E) X1[3 * N + 2] = -R;
   const x = new Float64Array(3 * M), gx = new Float64Array(3 * M), y0 = X1.map((v) => v / R);

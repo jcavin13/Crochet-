@@ -45,6 +45,24 @@ export function dip(length: number, room: number, k: number): number {
   return Math.sqrt(Math.max(0, ((length - foot) / 2) ** 2 - ((room - foot) / 2) ** 2));
 }
 
+/** How far apart two places of a repeat are, round the repeat: 0 to 0.5. */
+export const apart = (a: number, b: number) => Math.abs(a - b - Math.round(a - b));
+/** The place of a tier nearest to x. */
+export const nearest = (t: Tier, x: number, ok: (p: Spot) => boolean = () => true): number => { let at = -1; t.spots.forEach((p, i) => { if (ok(p) && (at < 0 || apart(p.x, x) < apart(t.spots[at].x, x) - 1e-9)) at = i; }); return at; };
+/**
+ * The mirror of a design: a stitch at x has its twin at the returned number less x. Found by trying: the one that lays
+ * every round best onto itself.
+ */
+export function mirrorOf(tiers: readonly Tier[]): number {
+  let best = 0, least = Infinity;
+  for (let k = 0; k < 48; k++) {
+    const m = k / 48; let off = 0;
+    for (const t of tiers) { const own = t.spots.filter((p) => p.e.kind === 'st'); for (const p of own) off += own.reduce((d, q) => (q.e.kind === 'st' && p.e.kind === 'st' && q.e.type === p.e.type ? Math.min(d, apart(q.x, m - p.x)) : d), 0.5) / own.length; }
+    if (off < least - 1e-9) { least = off; best = m; }
+  }
+  return best;
+}
+
 /** One repeat of `ops` worked into the tier below (null: into the ring). Throws when the places run out. */
 export function lay(g: Stage, below: Tier | null, ops: Op[]): Tier {
   const spots: Spot[] = [];
@@ -70,7 +88,11 @@ export function lay(g: Stage, below: Tier | null, ops: Op[]): Tier {
       else if (p.to === 'st') { const q = below!.spots[seek((e) => e.kind === 'st')]; foot = q.s; fx = q.x; }
       else if (p.to === 'sp') { const i = seek((e) => e.kind === 'sp' && e.len === p.len), x = below!.spots[i], n = count(o.items); last = { n, i }; fx = x.x; foot = x.s + dip(x.w, roomOf(below!, x), n); }
       else if (p.to !== 'same' || !last && !below) throw new Error('not a place of a ball');
+      const from = spots.length;
       items(o.items, foot);
+      // stitches in one place spread out side by side
+      const own = spots.slice(from), all = own.reduce((x, y) => x + y.w, 0), arc = arcAt(g, Math.max(foot, ...own.map((y) => (Number.isNaN(y.s) ? 0 : y.s))));
+      let along = -all / 2; for (const y of own) { y.x = fx + (along + y.w / 2) / arc; along += y.w; }
       const sts = o.items.flatMap((x) => (x.k === 'st' ? [x] : [])), n = count(o.items);
       if (n > 1 && p.to !== 'ring') {
         const wide = o.items.reduce((x, y) => x + (y.k === 'st' ? y.n * widthOf(g, y.s) : y.k === 'ch' ? y.n * chain(g) : 0), 0);
@@ -81,8 +103,10 @@ export function lay(g: Stage, below: Tier | null, ops: Op[]): Tier {
   }
   // a chain hangs from the stitches on either side of it, across the start of the repeat too
   const n = spots.length;
-  spots.forEach((p, i) => { if (p.e.kind === 'sp') { let a = i, b = i; do a = (a + n - 1) % n; while (spots[a].e.kind === 'sp' && a !== i); do b = (b + 1) % n; while (spots[b].e.kind === 'sp' && b !== i); p.s = (spots[a].s + spots[b].s) / 2; const A = spots[a].x - (a > i ? 1 : 0), B = spots[b].x + (b < i ? 1 : 0); p.x = (A + B) / 2; } });
+  spots.forEach((p, i) => { if (p.e.kind === 'sp' && Number.isNaN(p.s)) { let a = i, b = i; do a = (a + n - 1) % n; while (spots[a].e.kind === 'sp' && a !== i); do b = (b + 1) % n; while (spots[b].e.kind === 'sp' && b !== i); p.s = (spots[a].s + spots[b].s) / 2; const A = spots[a].x - (a > i ? 1 : 0), B = spots[b].x + (b < i ? 1 : 0); p.x = (A + B) / 2; } });
   if (!below) spots.forEach((p, i) => { p.x = (i + 0.5) / n; });
+  // close stitches all round lie evenly, wherever their feet are
+  else if (spots.every((p) => p.e.kind === 'st')) { const from = spots.reduce((x, p, i) => x + p.x - i / n, 0) / n; spots.forEach((p, i) => { p.x = from + i / n; }); }
   const sts = spots.filter((p) => p.e.kind === 'st'), s = sts.reduce((x, p) => x + p.s, 0) / Math.max(1, sts.length);
   return { spots, s, width: spots.reduce((x, p) => x + p.w, 0), arc: arcAt(g, s), crowd };
 }

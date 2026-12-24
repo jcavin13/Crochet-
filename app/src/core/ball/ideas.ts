@@ -1,8 +1,9 @@
 /** The ideas a ball can carry through, each worked from the pole out. Every form is an original combination. */
-import type { Op } from '../generate/types';
+import type { Item, Op } from '../generate/types';
 import { Build, both, loopCost, range, uneven } from './build';
+import { nearest } from './model';
 import { BallError, type BallDesign } from './types';
-import { ch, chs, cluster, each, inSp, inSt, of, PUFF, shapeOf, skSp, skSt, st, weave, type Block, type Sides } from './weave';
+import { ch, chs, cluster, each, inSp, inSt, knob, of, PUFF, shapeOf, skSp, skSt, st, tog, weave, type Block, type Sides } from './weave';
 
 /** One way to work a design out. The plan takes the one that comes nearest the size asked, least `cost` first. */
 export interface Draft { make: (b: Build) => void; cost?: number }
@@ -13,17 +14,19 @@ const lens = (b: Build) => spots(b).flatMap((x) => (x.e.kind === 'sp' ? [x.e.len
 /* ------------------------------------------------------------------ ends */
 
 /** The last round of a half: loops with an odd number of chains, so that they can be joined in the middle. */
-function lastLoops(b: Build, make: (c: number) => Op[] = (c) => anchored(b, c)) {
-  b.best([3, 5, 7, 9], make, b.ease(1.2));
+function lastLoops(b: Build, make?: (c: number) => Op[]) {
+  if (make) b.best([3, 5, 7, 9], make, b.ease(1.2));
+  // where the loops alone would be too tight, the middles of the shells carry some too
+  else b.best([false, true].flatMap((more) => [3, 5, 7, 9].map((c) => ({ c, more }))), ({ c, more }) => anchored(b, c, more), b.ease(1.2));
   if (b.s > b.end * 1.01 || b.s < b.end * 0.8) throw new BallError('The last round is too far from the equator.');
 }
 /** An sc in every loop, and in stitches of long blocks as far apart as the loops are. */
-function anchored(b: Build, c: number): Op[] {
+function anchored(b: Build, c: number, more: boolean): Op[] {
   const t = b.tier, { blocks } = shapeOf(t), wide = b.g.params.stitches.dc.width, long = c * b.g.params.stitches.ch.width;
-  if (!blocks.some((n) => n * wide > 0.95 * long)) return weave(t, { blocks: blocks.map((): Block => 'cap'), loop: c, side: c });
+  if (!(more && blocks.some((n) => n > 2)) && !blocks.some((n) => n * wide > 0.95 * long)) return weave(t, { blocks: blocks.map((): Block => 'cap'), loop: c, side: c });
   const out: Op[] = []; let run = 0;
   const flush = () => {
-    const n = Math.max(run * wide > 0.95 * long ? 1 : 0, Math.round((run * wide) / (long / 1.15 + wide)) - 1); let at = 0;
+    const n = Math.max(run * wide > 0.95 * long || (more && run > 2) ? 1 : 0, Math.round((run * wide) / (long / 1.15 + wide)) - 1); let at = 0;
     for (let k = 1; k <= n; k++) { const i = Math.round((k * run) / (n + 1) - 0.5); if (i > at) out.push(skSt(i - at)); out.push(inSt(st('sc')), ch(c)); at = i + 1; }
     if (run > at) out.push(skSt(run - at));
     run = 0;
@@ -37,7 +40,7 @@ function anchored(b: Build, c: number): Op[] {
 function drawUp(b: Build) {
   const n = spots(b).filter((x) => x.e.kind === 'st').length;
   if (n > 4 || b.loops > 1) throw new BallError('The other pole does not close.');
-  b.put(n === 1 ? lens(b).length ? [each('dc', 1), skSp(lens(b)[0])] : [each('dc', 1)] : [{ k: 'tog', s: 'dc', legs: n }]);
+  b.put(n === 1 ? lens(b).length ? [each('dc', 1), skSp(lens(b)[0])] : [each('dc', 1)] : [tog('dc', n)]);
   if (Math.abs(b.left - 1.5) > 5) throw new BallError('The other pole is not met.');
 }
 
@@ -63,9 +66,11 @@ function starPole(b: Build, most: number) {
   while (b.blocks[0] < most) b.plain(both('widen'), 'hold', 1.05);
   while (b.blocks[0] > 2) b.plain(both(-1), 'grow', b.ease(1.14));
 }
-/** Blocks in the loops opposite the last points. */
+/** A block of three dc at x: 0.5 is over the star's points, 0 between them. In a loop, or in the sc if one stands there. */
+const begin = (b: Build, x: number) => ({ at: nearest(b.tier, x), n: 3 });
+/** Blocks between the star's points. */
 function opposite(b: Build, widest: number, tip: number) {
-  b.plain('cap', 'grow', b.ease(1.14), { [Math.floor(b.loops / 2)]: 3 });
+  b.plain('cap', 'grow', b.ease(1.14), begin(b, 0));
   while (b.blocks[0] + 4 <= widest && b.loops > 2) b.plain(both(2), 'grow', b.ease(1.14));
   while (b.blocks[0] > tip) b.plain(both(-1), 'grow', b.ease(1.14));
 }
@@ -75,7 +80,7 @@ function twoStars(): Draft[] {
   for (const most of [4, 6, 8]) for (const wide of [7, 11, 15]) for (const tip of [3, 5]) for (const before of [0, 1, 2]) for (const after of [0, 1, 2]) for (const last of [1, 3]) {
     out.push({ cost: 0.1 * (before + after) + 0.15 * Math.abs(before - after), make: (b) => {
       starPole(b, most); b.net(before); opposite(b, wide, tip); b.net(after);
-      b.plain('cap', 'grow', b.ease(1.14), { [Math.floor(b.loops / 2)]: 3 });
+      b.plain('cap', 'grow', b.ease(1.14), begin(b, 0.5));
       while (b.loops > 1) b.plain(both(1), 'grow', b.ease(1.14));
       while (b.blocks[0] > last + 2) b.plain(both(-1), 'hold', 1.05);
       b.plain(both(b.blocks[0] > 3 ? -1 : 0), 'hold', 1.05);
@@ -100,7 +105,7 @@ const EVEN: readonly Sides[] = [both(-1), both(0), both('widen'), both(1), both(
 /** Bands from pole to pole: one block to a repeat, a net between. */
 function leaves(d: BallDesign): Draft[] {
   const out: Draft[] = [], whole = d.construction === 'one-piece';
-  for (const base of [0.4, 0.46, 0.52, 0.58]) for (const ease of [1.1, 1.16, 1.22]) for (const loop of [3, 5]) for (const per of [1, 2]) for (const until of whole ? [0] : [5, 7, 9, 11]) {
+  for (const base of whole ? [0.42, 0.48, 0.54] : [0.44, 0.52]) for (const ease of [1.1, 1.18]) for (const loop of [3, 5]) for (const per of [1, 2]) for (const until of whole ? [0] : [5, 7, 9, 11]) {
     const share = (lat: number) => (d.form === 1 ? base * (0.6 + 0.6 * Math.sin(Math.PI * lat)) : base);
     out.push({ make: (b) => { b.centre(per); b.plain(both(0), 'hold', 1.05); flow(b, { share, moves: EVEN, ease, loop, until }); if (whole) drawUp(b); else lastLoops(b); } });
   }
@@ -114,7 +119,7 @@ const LEAN: readonly Sides[] = [{ start: -1, end: 1 }, { start: -1, end: 2 }, { 
 function swirl(d: BallDesign): Draft[] {
   const out: Draft[] = [], whole = d.construction === 'one-piece';
   for (const share of [0.38, 0.45, 0.52]) for (const ease of [1.1, 1.16, 1.22]) for (const loop of [3, 5]) for (const per of [1, 2]) for (const until of whole ? [0] : [5, 7, 9, 11]) {
-    out.push({ make: (b) => {
+    out.push({ cost: 2 * Math.abs(share - 0.45), make: (b) => {
       b.centre(per); b.plain(both(0), 'hold', 1.05);
       while (b.blocks[0] < 3) b.plain(both('widen'), 'hold', 1.05);
       if (d.form !== 1) b.plain({ start: -1, end: 0 }, 'grow', 1.1);
@@ -206,19 +211,18 @@ function pineapple(d: BallDesign): Draft[] {
   const out: Draft[] = [];
   const shell = (k: number, m = 1) => [st('dc', k), chs(m), st('dc', k)];
   for (const most of [2, 4, 6]) for (const nets of [0, 1, 2]) for (const f of range(5, 9)) for (const split of [2, 3, 4, 9]) for (const after of [0, 1, 2]) {
-    out.push({ cost: 0.04 * Math.abs(f - 7) + 0.12 * after + 0.12 * nets + (split === 9 ? 0.3 : 0), make: (b) => {
+    out.push({ cost: 0.06 * Math.abs(f - 7) + 0.5 * after + 0.4 * nets + (split === 9 ? 0 : 0.1), make: (b) => {
       starPole(b, most); b.net(1 + nets);
       const M = b.loops, row = spots(b), len = (i: number) => (row[i].e as { len: number }).len;
       if (M < 2) throw new BallError('No pineapple fits here.');
       const fan = [st(f > 5 ? 'tr' : 'dc', f)];
-      // the shell goes over the star's point (the last loop), the pineapple opposite, into a loop or a stitch
-      const mid = M % 2 ? row.map((x, i) => ({ x, i })).filter(({ x }) => x.e.kind === 'st')[(M - 1) / 2].i : row.map((x, i) => ({ x, i })).filter(({ x }) => x.e.kind === 'sp')[M / 2 - 1].i;
+      // the shell goes over the star's point, the pineapple between two points; each into a loop, or into the sc if one stands there
+      const mid = nearest(b.tier, 0), over = nearest(b.tier, 0.5), into = (i: number, ...it: Item[]) => (row[i].e.kind === 'sp' ? inSp(len(i), ...it) : inSt(...it));
+      if (mid >= over) throw new BallError('No pineapple fits here.');
       let bar = b.best(range(1, 7), (c) => {
         const ops: Op[] = [];
-        for (let i = 0; i < mid; i++) if (row[i].e.kind === 'sp') ops.push(skSp(len(i)));
-        ops.push(row[mid].e.kind === 'sp' ? inSp(len(mid), ...fan) : inSt(...fan), ch(c));
-        for (let i = mid + 1; i < row.length - 1; i++) if (row[i].e.kind === 'sp') ops.push(skSp(len(i)));
-        ops.push(inSp(len(row.length - 1), ...shell(2)), ch(c));
+        const pass = (from: number, to: number) => { for (let i = from; i < to; i++) ops.push(row[i].e.kind === 'sp' ? skSp(len(i)) : skSt(1)); };
+        pass(0, mid); ops.push(into(mid, ...fan), ch(c)); pass(mid + 1, over); ops.push(into(over, ...shell(2)), ch(c)); pass(over + 1, row.length);
         return ops;
       }, b.ease(1.16), 0.8);
       // the fan opened out: a chain between every two stitches
@@ -228,10 +232,10 @@ function pineapple(d: BallDesign): Draft[] {
         const tried: Op[][] = [], next: [number, number, number][] = [], extra: number[] = [], over = mesh, sh = shells, g0 = gap, b0 = bar;
         for (const c of [2, 3, 4, 5, 6, 7, 8, 9]) for (const g of sh === 1 ? [0] : [1, 2, 3, 5]) for (const k of [2, 3]) {
           const two = sh === 1 && round === split;
-          const column: Op[] = two ? [inSp(1, ...shell(2)), { k: 'into', place: { to: 'same' }, items: [chs(1), ...shell(2)] }]
+          const column: Op[] = two ? [inSp(1, ...shell(2), chs(1), st('dc', 2))]
             : sh === 1 ? [inSp(1, ...shell(k))] : [inSp(1, ...shell(k)), ch(g), ...(g0 === 1 ? [skSp(1)] : []), inSp(1, ...shell(k))];
           tried.push([...range(1, p).flatMap((i) => [...(i > 1 ? [ch(3)] : []), inSp(over, st('sc'))]), ch(c), ...(b0 === 1 || b0 === over ? [skSp(b0)] : []), ...column, ch(c), ...(b0 === 1 || b0 === over ? [skSp(b0)] : [])]);
-          next.push([c, two ? 2 : sh, two ? 1 : g]); extra.push(0.05 * Math.abs(Math.log(c / 4)) + 0.05 * (k - 2) + 0.04 * Math.abs(g - 2));
+          next.push([c, two ? 2 : sh, two ? 0 : g]); extra.push(0.05 * Math.abs(Math.log(c / 4)) + 0.05 * (k - 2) + 0.04 * Math.abs(g - 2));
         }
         const want = b.ease(1.16), at = b.least(tried, (t) => { const r = t.width / t.arc; return 9 * (r - want) ** 2 + (r < 0.87 ? 3 : 0) + uneven(t); }, (k) => extra[k]);
         [bar, shells, gap] = next[at]; mesh = 3;
@@ -255,7 +259,7 @@ function puffs(d: BallDesign): Draft[] {
       for (let k = 0; k < rounds; k++) {
         const set = k % 2 === first;
         if (k === split) b.best(range(1, 7), (c) => lens(b).flatMap((l) => [inSp(l, of(knot), chs(3), of(knot)), ch(c)]), b.ease(ease));
-        else b.best([1, 2, 3, 5, 7], (c) => lens(b).flatMap((l) => [inSp(l, set && k !== split + 1 && k !== split - 1 ? of(knot) : st('sc')), ch(c)]), b.ease(ease));
+        else b.best([1, 2, 3, 5, 7], (c) => lens(b).flatMap((l) => [inSp(l, ...(set && k !== split + 1 && k !== split - 1 ? [of(knot)] : knob(b.picots))), ch(c)]), b.ease(ease));
       }
       lastLoops(b);
     } });
@@ -273,13 +277,18 @@ function wheel(d: BallDesign): Draft[] {
   for (const seq of seqs) for (const nets of [0, 1]) for (const gap of [6, 8]) {
     out.push({ cost: 0.05 * nets + 0.05 * seq.filter((x) => x === 'dc').length, make: (b) => {
       b.centre(2);
+      // one stitch carries the first pair of spokes: the mirror goes through it
+      const mirror = pairs ? 2 * spots(b)[1].x : 1;
       seq.forEach((h, k) => {
         // spokes on the stitches, alone or in pairs, far enough apart to be seen
         const row = spots(b), n = row.length, reach = b.g.params.stitches[h].height, tried: [number, number][] = [];
         for (const q of range(1, n)) for (const c of range(1, 5)) { const w = b.arc(b.s + reach) / q; if (pairs ? w > 1.3 * gap && w < 2.4 * gap : w > 0.55 * gap && w < 1.4 * gap) tried.push([q, c]); }
         b.best(tried, ([q, c]) => {
-          const ops: Op[] = []; let at = 0;
-          for (let j = 0; j < q; j++) { const i = Math.floor(((j + 0.5) * n) / q); if (i > at) ops.push(skSt(i - at)); ops.push(...(pairs ? [inSt(st(h), chs(c), st(h)), ch(1)] : [inSt(st(h)), ch(c)])); at = i + 1; }
+          // evenly round the repeat, and the same on both sides of its mirror
+          const ops: Op[] = [], twin = (i: number) => nearest(b.tier, mirror - row[i].x), own = new Set<number>(); let at = 0;
+          for (let j = 0; j < Math.ceil(q / 2); j++) { const i = nearest(b.tier, mirror / 2 + (j + 0.5) / q); own.add(i).add(twin(i)); }
+          if (own.size !== q) throw new Error('no such place'); // two spokes on one stitch
+          for (const i of [...own].sort((x, y) => x - y)) { if (i > at) ops.push(skSt(i - at)); ops.push(...(pairs ? [inSt(st(h), chs(c), st(h)), ch(1)] : [inSt(st(h)), ch(c)])); at = i + 1; }
           if (n > at) ops.push(skSt(n - at));
           return ops;
         }, 1.06);
@@ -303,6 +312,7 @@ export function drafts(d: BallDesign): Draft[] {
     case 'pineapple': return pineapple(d);
     case 'puffs': return puffs(d);
     case 'wheel': return wheel(d);
+    default: return []; // the ideas of a spiral are worked out turn by turn (spiral.ts)
   }
 }
 export { skSp };
