@@ -212,7 +212,8 @@ export const BALLOON_WARNING = 'Balloons are dangerous for small children: a bal
 
 /**
  * The written pattern in UK terms. The printer leaves notes (`#`) out, and here they carry the starching steps and the balloon
- * warning: they stay where they are, their stitch names changed too.
+ * warning: they stay where they are, their stitch names changed too. (`rewrite` in core/notation does this for any text, but puts
+ * an empty line between the two `make` lines; this keeps the lines of the pattern exactly as `planBall` wrote them.)
  */
 export function inTerms(text: string, terms: 'US' | 'UK'): string {
   if (terms === 'US') return text;

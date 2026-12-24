@@ -78,7 +78,8 @@ Selection: the user's setting (About & settings) unless it is `'auto'`; then the
 - **Pattern text is shown as written**, in the terms of its own `terms:` line (US when there is
   none). The app never rewrites stored text to match the setting. The Editor's "Written in" switch
   is the one place that rewrites a pattern in the other terms, on request, through the printer
-  (lossless: refused when the stitches would change), and it does not change the setting.
+  (lossless: refused when the stitches would change; comments stay where they are, word for word,
+  `core/notation/rewrite.ts`), and it does not change the setting.
 - **Everything the app writes itself follows Settings → Stitch terms**: chart legend and stitch
   tips (and the SVG/PNG export), counter steps, round lines and counts, designer summaries and
   preset descriptions, stitch names in labels and tooltips. App copy is written in US terms and
