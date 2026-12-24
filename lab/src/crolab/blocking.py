@@ -1333,7 +1333,7 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
             message = "Blocks flat."
     # (audit 2026-12-08) the rounds the verdict could not judge, named in the message; none judged: no verdict
     not_judged, any_judged = [], False
-    fit = row_fit(net.shawl) if shawl and upto_round is None else []
+    fit = row_fit(net.shawl, upto_round) if shawl else []
     for r, R in enumerate(g.rounds):
         if R["first"] < 0 or (upto_round is not None and r > upto_round):
             continue

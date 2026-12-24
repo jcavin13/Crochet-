@@ -117,6 +117,13 @@ describe('pinned out', () => {
     const tight = blockFlat(net(solid(12)));
     expect(tight).toMatchObject({ verdict: 'will not block flat', reason: 'cup' });
   }, 60_000);
+  it('the same as the app asks for it, with the last row it shows: the whole shawl, or the rows made so far', () => {
+    const five = net(granny(16).replace(/3 dc in next sp/g, '5 dc in next sp')), last = five.graph.rounds.length - 1;
+    expect(blockFlat(five, { uptoRound: last })).toMatchObject({ verdict: 'will not block flat', reason: 'ruffle', byLength: true });
+    expect(blockFlat(five, { uptoRound: 9 })).toMatchObject({ verdict: 'will not block flat', reason: 'ruffle' });
+    // (too few rows to tell)
+    expect(blockFlat(five, { uptoRound: 5 }).byLength).toBeUndefined();
+  }, 60_000);
   it('a shawl of nothing but clusters gets a verdict, and the message does not list every row', () => {
     const b = blockFlat(net(granny(12)));
     expect(b.verdict).toBe('blocks flat');

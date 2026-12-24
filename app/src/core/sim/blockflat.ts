@@ -1332,7 +1332,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       } else { verdict = 'blocks flat'; reason = ''; message = 'Blocks flat.'; }
     }
     // (audit 2026-12-08) the rounds the verdict could not judge, named in the message; none judged at all: no verdict
-    const notJudged: NotJudged[] = [], fit = net.shawl && opts.uptoRound === undefined ? rowFit(net.shawl) : [];
+    const notJudged: NotJudged[] = [], fit = net.shawl ? rowFit(net.shawl, opts.uptoRound) : [];
     let anyJudged = false;
     g.rounds.forEach((R, r) => {
       if (R.first < 0 || (opts.uptoRound !== undefined && r > opts.uptoRound)) return;

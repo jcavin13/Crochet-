@@ -383,9 +383,10 @@ def _draw(out: Shawl, g, w, h, counting, anchors, rows: Rows, turn) -> None:
         D = d
 
 
-def row_fit(s: Shawl) -> list[float]:
-    """The mean of `pull` over every four rows of the body that follow each other, from the fifth row on."""
-    n = _body(len(s.d))
+def row_fit(s: Shawl, last: int | None = None) -> list[float]:
+    """The mean of `pull` over every four rows of the body that follow each other, from the fifth row on
+    (no further than row `last`, when only so much is made)."""
+    n = _body(len(s.d)) if last is None else min(_body(len(s.d)), last + 1)
     return [float(np.mean(s.pull[r:r + 4])) for r in range(4, n - 3)]
 
 

@@ -295,11 +295,11 @@ export function shawlLayout(inp: ShawlInput): Shawl | null {
 
 /**
  * How well the rows fit their places: the mean of `pull` over every four rows of the body that follow each other, from the fifth
- * row on (`[k]`: rows k + 4 to k + 7). Below 1 they are too full, above it they have to stretch. Four, because the rows of a half circle are a
+ * row on (`[k]`: rows k + 4 to k + 7; no further than row `last`, when only so much is made). Below 1 they are too full, above it they have to stretch. Four, because the rows of a half circle are a
  * little full and a little short in turn.
  */
-export function rowFit(s: Shawl): number[] {
-  const n = body(s.d.length), out: number[] = [];
+export function rowFit(s: Shawl, last = Infinity): number[] {
+  const n = Math.min(body(s.d.length), last + 1), out: number[] = [];
   for (let r = 4; r + 3 < n; r++) out.push((s.pull[r] + s.pull[r + 1] + s.pull[r + 2] + s.pull[r + 3]) / 4);
   return out;
 }
