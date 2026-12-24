@@ -67,7 +67,7 @@ export default function LibraryPage() {
 
       <div className="lib-search">
         <Icon name="search" />
-        <Input type="search" placeholder="Search mine, the examples and the vintage ones…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search patterns" />
+        <Input type="search" placeholder="Search all patterns…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search patterns" />
       </div>
 
       <Section title={<>Saved <span className="ui-count">{mine.length}</span></>}>
