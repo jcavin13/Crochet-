@@ -10,7 +10,7 @@ export type Unit =
   /** a stitch; `name` when the pattern names it: "in next dc" */
   | { u: 'st'; name?: string }
   /** a chain space or loop; `len` when named: "ch-2 sp"; `mid`: its centre; `nth`: its nth chain */
-  | { u: 'sp'; len?: number; mid?: boolean; nth?: number; /** said as "loop": in old patterns the top of a stitch */ loop?: true }
+  | { u: 'sp'; len?: number; mid?: boolean; nth?: number; /** said as "loop": in old patterns the top of a stitch */ loop?: true; /** said as "gap" */ gap?: true }
   | { u: 'ch' }
   | { u: 'corner' }
   | { u: 'row' }

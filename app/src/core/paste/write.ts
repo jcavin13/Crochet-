@@ -639,6 +639,8 @@ export class Writer {
     const s = this.s;
     if (it.first && !s.used && this.c.below.joined) return []; // the stitch the hook is on; the next one is the next one
     if (it.first && s.chainBase && it.n === 1) return []; // the chain stands on it
+    // "skip the first chain, then sc in every chain"
+    if (it.first && it.unit.u === 'ch' && !s.used && s.run === 0 && this.list.length > it.n + 1 && this.list.every((x) => x.k === 'ch')) { this.fromHook = it.n + 1; return []; }
     const e = this.entry();
     let k: 'st' | 'sp' | 'ch' = it.unit.u === 'sp' ? 'sp' : it.unit.u === 'ch' ? 'ch' : it.unit.u === 'corner' ? 'sp' : it.unit.u === 'st' ? 'st' : this.implied();
     if (s.local > 0 && k !== 'sp') { s.local -= it.n; return [`${this.sk()} next ${it.n === 1 ? '' : `${it.n} `}ch`]; }
@@ -969,6 +971,12 @@ export class Writer {
       made((n ?? 1) * (m - s.at)); s.at = m; s.used = true;
       const what = kind === 'row' ? 'row end' : kind;
       return [`${n && n > 1 ? `${n} ` : ''}${name} ${loop} each ${what} across${m < this.end ? ' to corner' : ''}`];
+    }
+    // "2 tr in each gap": between the stitches of a round without chain spaces
+    if (unit.u === 'sp' && unit.gap && !ext.last && !this.list.some((x) => x.k === 'sp') && this.list.length > 1) {
+      const out: string[] = [];
+      for (let guard = 0; guard < 2000; guard++) { const from = this.snap(), lst = this.list; try { if (this.left('st') < (this.c.row ? 2 : 1)) break; out.push(this.between(name, n, { p: 'between' }, made).join(', ')); } catch (e) { if (!(e instanceof Out)) throw e; this.s = from; this.list = lst; break; } }
+      if (out.length) return this.squeeze(out);
     }
     if (unit.u === 'row') { made(1); s.used = true; return [`${n && n > 1 ? `${n} ` : ''}${name} in each row end across`]; }
     const per = n ?? 1;

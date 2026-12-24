@@ -352,7 +352,8 @@ class Reader {
     while (isW(t[i], 'the', 'last', 'these', 'this', 'that', 'previous', 'pattern', 'of', 'for')) i++;
     let from: number | undefined, to: number | undefined;
     const back = t.slice(lead, i).some((x) => isW(x, 'last', 'these', 'this', 'that', 'previous', 'pattern'));
-    if (back && done > 0 && isW(t[i], 'rnd', 'row') && (t[i + 1]?.k !== 'num' || isW(t[i + 2], 'times', 'more', 'x'))) { from = to = done; i++; } // "the last row", "the pattern row"
+    if (t[i]?.k === 'ord' && isW(t[i + 1], 'rnd', 'row') && t[i].n! <= done) { from = to = t[i].n!; i += 2; } // "the second row"
+    else if (back && done > 0 && isW(t[i], 'rnd', 'row') && (t[i + 1]?.k !== 'num' || isW(t[i + 2], 'times', 'more', 'x'))) { from = to = done; i++; } // "the last row", "the pattern row"
     else if (back && done > 0 && t[i]?.k === 'num' && isW(t[i + 1], 'rnd', 'row') && t[i].n! <= done && t[i].n! >= 1) { from = done - t[i].n! + 1; to = done; i += 2; } // "the last 2 rows"
     else if (isW(t[i], 'rnd', 'row', 'r')) {
       i++;

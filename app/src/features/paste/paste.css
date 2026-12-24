@@ -96,7 +96,7 @@
 }
 @media (max-width: 759px) {
   .pa-start { grid-template-columns: minmax(0, 1fr); }
-  .pa-in__text { min-height: 38vh; }
+  .pa-in__text { min-height: 26vh; }
   .pa-side { grid-template-columns: minmax(0, 1fr); }
   .pa-bar { top: var(--topbar-h); margin-inline: calc(-1 * var(--s-1)); padding: var(--s-2) var(--s-3); }
   .pa-bar__what strong { font-size: var(--text-lg); }

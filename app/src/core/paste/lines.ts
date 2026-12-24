@@ -286,6 +286,9 @@ export function sortLines(lines: CleanLine[]): Sorted {
 
   /** A line, or the start of one, that has no round number. */
   function loose(l: CleanLine, bare: string, i: number, before: boolean): void {
+    // "Make a slip knot. Chain 16.", "Start with a slip knot and ch 4"
+    const knot = /^\W*(?:(?:make|start with|begin with|tie)\s+)?(?:a\s+)?slip\s?knot(?:\s+(?:on|onto)\s+(?:your|the)\s+hook)?\s*(?:[.,;:]|\band\b)?\s*(?:then\s+)?(?=\S)/i.exec(l.text);
+    if (knot && instructs(join(tokenize(l, knot[0].length)))) { l = { ...l, text: l.text.slice(knot[0].length), map: l.map.slice(knot[0].length) }; bare = l.text; }
     // "No. 10.–Make a chain of 8 stitches, and unite it.": the name of the pattern and its beginning in one line
     const run = /^\W*(?:(?:pattern\s+)?no\.?\s*\d+\w?|fig(?:ure)?s?\.?\s*\d+)[^–\d]{0,40}?\s*–\s*(?=\S)/i.exec(l.text);
     if (run && instructs(join(tokenize(l, run[0].length)))) {

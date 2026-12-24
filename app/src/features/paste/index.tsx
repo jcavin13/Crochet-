@@ -83,7 +83,7 @@ function Start({ state, setState, onRead, onTake }: { state: PasteState; setStat
           {ready && <Button variant="ghost" icon="trash" onClick={() => setState(EMPTY)}>Clear</Button>}
           <input ref={file} type="file" accept=".txt,text/plain" hidden aria-label="Open a text file" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} />
         </div>
-        <p className="muted small pa-in__small">It is read here on your device and sent nowhere; the words are kept only with the pattern you make from them. A pattern you bought is for your own use.</p>
+        <p className="muted small pa-in__small">It is read here on your device and sent nowhere. The words stay on this device, with the pattern you make from them. A pattern you bought is for your own use.</p>
       </Card>
       <div className="pa-try">
         <h2 className="pa-try__title">Nothing at hand? Try one of these</h2>

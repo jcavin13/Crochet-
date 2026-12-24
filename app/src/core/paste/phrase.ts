@@ -218,6 +218,9 @@ export class Phrases {
       const tail = this.i;
       // "and weave in ends", "leaving a long tail": part of the same thing
       while (this.i < end && !(this.c!.k === 'p' && ['.', ';', '*', '('].includes(this.c!.v)) && !stitchy(this.c!) && !this.ctx.colour(this.t, this.i)) this.i++;
+      // "fasten off yellow."
+      const hue = this.i < end ? this.ctx.colour(this.t, this.i) : undefined;
+      if (hue && (this.i + hue.len >= end || this.t[this.i + hue.len].k === 'p')) this.i += hue.len;
       const items: Item[] = [{ i: 'fo', at: this.span(from) }];
       const words = this.t.slice(tail, this.i).filter((x) => x.k !== 'p');
       if (words.some((x) => /tail|cm|inch|sew/.test(x.v))) items.push({ i: 'note', text: this.text(from, this.i), at: this.span(from) });
@@ -546,7 +549,7 @@ export class Phrases {
     for (let guard = 0; guard < 6; guard++) {
       const s = this.i;
       if (isW(this.c, 'in') && isW(this.peek(), 'each') && got) break;
-      if (this.eat('all')) { if (isW(this.c, 'the') && isW(this.peek(), 'way')) this.i += 2; if (isW(this.c, 'around', 'across', 'rnd', 'along')) { this.i++; got = true; continue; } this.i = s; break; }
+      if (this.eat('all')) { if (isW(this.c, 'the') && isW(this.peek(), 'way')) this.i += 2; if (isW(this.c, 'around', 'across', 'rnd', 'along', 'round')) { this.i++; got = true; continue; } this.i = s; break; }
       if (isW(this.c, 'the') && isW(this.peek(), 'way')) { this.i += 2; continue; }
       if (this.i > 0 && isW(this.c, 'after', 'thereafter', 'afterwards') && (!this.peek() || this.peek()!.k === 'p')) { this.i++; got = true; continue; } // "in every ch after"
       if (isW(this.c, 'along', 'across') && isW(this.peek(), 'the') && isW(this.peek(2), 'top')) { this.i += 3; this.eat('edge', 'side', 'row'); this.eat('only'); got = true; continue; }
@@ -835,6 +838,7 @@ export class Phrases {
       this.i++;
       if (n === undefined) { if (this.c?.k === 'num') { n = this.c.n!; this.i++; } else if (this.c && this.c.k !== 'p' && !isW(this.c, 'and', 'turn', 'then', 'join')) { const of = isW(this.c, 'of'); if (isW(this.c, 'a', 'of', 'loosely')) { this.i++; } if (of && (this.t[this.i] as Tok | undefined)?.k === 'num' && isW(this.peek(), 'st', 'ch')) this.t[this.i + 1] = { ...this.t[this.i + 1], k: 'p', v: ',' }; if (this.t[this.i]?.k === 'num') { n = this.t[this.i].n!; this.i++; } else return undefined; } else n = 1; }
       this.eat('loosely');
+      if (isW(this.c, 'st') && (!this.peek() || this.peek()!.k === 'p')) this.i++; // "chain 16 stitches"
       // "ch 20 + 1 for turning"
       if (this.c?.raw === '+' && this.peek()?.k === 'num' && !isW(this.peek(2), 'st') && this.peek(2)?.k !== 'stitch') { n += this.peek()!.n!; this.i += 2; if (this.eat('for')) { this.eatThe(); this.eat('tch'); this.eat('turning', 'turn'); this.eat('ch'); } else this.eat('tch'); }
       const it: Item = { i: 'ch', n, at: this.span(from) };
@@ -1216,7 +1220,7 @@ export class Phrases {
     if (!c || c.k === 'p') return undefined;
     if (isW(c, 'corner')) { this.i++; if (this.eat('ch')) { if (this.c?.k === 'num') this.i++; } this.eat('sp', 'st', 'lp'); if (this.t[this.i]?.k === 'stitch' && (!this.peek() || this.peek()!.k === 'p')) this.i++; return { u: 'corner' }; }
     if (isW(c, 'st')) { this.i++; return { u: 'st' }; }
-    if (isW(c, 'sp', 'lp')) { this.i++; return c.v === 'lp' ? { u: 'sp', loop: true } : { u: 'sp' }; }
+    if (isW(c, 'sp', 'lp')) { this.i++; return c.v === 'lp' ? { u: 'sp', loop: true } : /^gaps?$/i.test(c.raw) ? { u: 'sp', gap: true } : { u: 'sp' }; }
     if (isW(c, 'v') || isW(c, "v's")) { this.i++; return { u: 'special', name: 'vst' }; }
     if (isW(c, 'row') && isW(this.peek(), 'end', 'ends')) { this.i += 2; return { u: 'row' }; }
     if (isW(c, 'end', 'ends') && isW(this.peek(), 'of') && isW(this.peek(2), 'row')) { this.i += 3; return { u: 'row' }; }

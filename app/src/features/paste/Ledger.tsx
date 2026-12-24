@@ -63,7 +63,7 @@ function LedgerRow({ r, out, result, nth, on, onQuestion, onRewrite }: {
           </>
         ) : shown.length === 0 ? (
           <p className="pa-is__none">{r.status === 'left out' ? `Left out: ${r.why ?? 'nothing to work in it'}` : r.why ? r.why.charAt(0).toUpperCase() + r.why.slice(1) : 'Read together with the lines around it'}</p>
-        ) : shown.map((x) => <ReadBit key={x.n} x={x} />)}
+        ) : r.status === 'note' && shown.length === 1 && same(shown[0].text, words) ? <p className="pa-is__none">Kept as a note</p> : shown.map((x) => <ReadBit key={x.n} x={x} />)}
         {warn.map((m, i) => <p key={`w${i}`} className="pa-warn"><Icon name="alert" size={14} /><span>{m.text}</span></p>)}
         {more.map((m, i) => <p key={`m${i}`} className="pa-more">{m.text}</p>)}
         {open.map((q) => <button key={q.id} type="button" className="pa-ask tap-text" onClick={() => onQuestion(q.id)}><Icon name="help" size={14} />Question {nth.get(q.id)}: {q.ask}</button>)}
@@ -71,6 +71,9 @@ function LedgerRow({ r, out, result, nth, on, onQuestion, onRewrite }: {
     </div>
   );
 }
+
+/** the same words, but for signs and spaces */
+const same = (a: string, b: string) => a.replace(/[^\p{L}\p{N}]+/gu, '') === b.replace(/[^\p{L}\p{N}]+/gu, '');
 
 function ReadBit({ x }: { x: ReadLine }) {
   if (x.kind === 'head') return <p className="pa-is__title">{x.text}</p>;
