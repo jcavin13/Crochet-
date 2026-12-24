@@ -2,6 +2,7 @@
 import { discCounts, discWidth, dome, eggDown, flatCounts, horn, pointCounts, solidCounts } from './shape';
 import type { Def, Site } from './maker';
 import { along, at, both, CLOSE, explain, FIRM, FLAT, LIGHT, moved, RAD, spanOf, whole, type Placed, type Stage, type Ways } from './stage';
+import { same } from '../sim/detmath';
 import type { Role } from './types';
 
 export const eyeSize = (mm: number) => Math.max(5, Math.min(24, Math.round(mm)));
@@ -147,7 +148,7 @@ function horns(g: Stage) {
 }
 function tusks(g: Stage) {
   const { m, head, L, hw } = g, r = 0.05 * hw, def = m.def('Tusk', solidCounts(horn(r, 0.33 * hw), m.params, { ring: 5 }), 'light', { before: ['A tusk, from its point.', LIGHT] }), names = both(m, 'tusk', def);
-  const round = m.slope(head, -22), beside = Math.asin(Math.min(0.8, L.muzzleW * g.d.proportions.muzzle)) / RAD + 11, deg = Math.max(27, g.d.muzzle === 'trunk' ? beside : 0), [l, q] = m.pair(head, round, deg * RAD), over = m.open(names[0], def, head, round, l, { ways: ['forwards'] });
+  const round = m.slope(head, -22), beside = same(Math.asin(Math.min(0.8, L.muzzleW * g.d.proportions.muzzle)) / RAD) + 11, deg = Math.max(27, g.d.muzzle === 'trunk' ? beside : 0), [l, q] = m.pair(head, round, deg * RAD), over = m.open(names[0], def, head, round, l, { ways: ['forwards'] });
   explain(m, `Tusks: sew them to Rnds ${over.from} to ${over.to} of the head, one on either side of the trunk.`);
   m.open(names[1], def, head, round, q, { ways: ['forwards'] });
 }

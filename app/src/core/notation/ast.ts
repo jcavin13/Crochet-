@@ -576,8 +576,8 @@ export interface SewAst {
   to: PieceNameAst;
   how: 'open' | 'flat' | 'shut' | 'round' | 'laid';
   /** `over Rnds 14-17` / `all round Rnd 24`; absent with `edge to edge` */
-  rounds?: [number, number];
-  roundsSpan?: Span;
+  over?: [number, number];
+  overSpan?: Span;
   at?: SpotAst;
   from?: SpotAst;
   until?: SpotAst;

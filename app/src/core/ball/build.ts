@@ -2,9 +2,9 @@
 import type { Op } from '../generate/types';
 import { arcAt, lay, misfit, type Stage, type Tier } from './model';
 import { both, chs, fit, inRing, isBlock, range, shapeOf, st, weave, type Block, type Net, type Sides } from './weave';
-import { BallError, type Zone } from './types';
+import { BallError, type Ink, type Zone } from './types';
 
-export interface Laid { ops: Op[]; tier: Tier; zone: Zone }
+export interface Laid { ops: Op[]; tier: Tier; zone: Zone; ink?: Ink }
 
 /** What a round of blocks and loops should come to. */
 export interface Aim {
@@ -12,6 +12,8 @@ export interface Aim {
   share: number;
   /** What may happen to the block. */
   moves: readonly Sides[];
+  /** What each of the moves costs, beside how well it lies. */
+  dear?: readonly number[];
   nets?: readonly Net[];
   /** Width laid straight, against the room there is. */
   want?: number;
@@ -38,6 +40,8 @@ export type Memory = Map<string, { laid: Laid; key: number } | Error>;
 
 export class Build {
   rounds: Laid[] = [];
+  /** Rounds in the second colour, once the ball is worked out. */
+  tint(second: (k: number, all: number) => boolean) { this.rounds = this.rounds.map((r, k) => ({ ...r, ink: second(k, this.rounds.length) ? 'B' : 'A' })); }
   /** Number of the rounds made so far, the same for the same rounds. */
   private key = 0;
   constructor(readonly g: Stage, readonly whole: boolean, /** picots on the plain rounds of the net */ readonly picots = false, private readonly memory: Memory = new Map()) {}
@@ -113,15 +117,15 @@ export class Build {
   /** The round that comes nearest the aim, of all moves of the block, nets and chain lengths. */
   toward(a: Aim) { this.once(`toward ${JSON.stringify(a)}`, () => this.towardNow(a)); }
   private towardNow(a: Aim) {
-    const want = a.want ?? this.ease(), ideal = a.loop ?? 5, tried: { ops: Op[] | null; c: number; s: number }[] = [];
-    for (const m of a.moves) for (const net of a.nets ?? (['grow', 'hold', 'shrink'] as const)) for (const [c, side] of LOOPS) {
+    const want = a.want ?? this.ease(), ideal = a.loop ?? 5, tried: { ops: Op[] | null; c: number; s: number; dear: number }[] = [];
+    a.moves.forEach((m, k) => { for (const net of a.nets ?? (['grow', 'hold', 'shrink'] as const)) for (const [c, side] of LOOPS) {
       let ops: Op[] | null = null; try { ops = weave(this.tier, { blocks: [m], net, loop: c, side }); } catch { /* not with this block */ }
-      tried.push({ ops, c, s: side });
-    }
+      tried.push({ ops, c, s: side, dear: a.dear?.[k] ?? 0 });
+    } });
     this.least(tried.map((x) => x.ops), (t) => {
       const solid = t.spots.reduce((n, x, i) => n + (isBlock(t, i) ? x.w : 0), 0) / t.arc;
       return solid ? misfit(t, want) + 5 * (solid - a.share) ** 2 + uneven(t) : Infinity;
-    }, (k) => (loopCost(tried[k].c, ideal) + loopCost(tried[k].s, ideal)) / 2);
+    }, (k) => tried[k].dear + (loopCost(tried[k].c, ideal) + loopCost(tried[k].s, ideal)) / 2);
   }
 }
 export { both, range };

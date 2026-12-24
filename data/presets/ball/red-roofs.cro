@@ -1,0 +1,45 @@
+title: Red roofs
+terms: US
+notation: 2
+yarn: thread-10
+hook: 1.5mm
+params: thread-10_1.5mm
+colors: A White #f6f3ec; B Holly red #a83232
+source: generated (lace ball designer)
+license: CC0-1.0
+notes: A stiffened lace ball, about 8 cm across, for hanging up. 10 repeats round. Worked in one piece from one end of the ball to the other. About 68 m of thread (an estimate), 34 m of it in colour B. Stitch sizes are estimates too: what counts is that the balloon is blown up until the lace is taut. Not a toy.
+
+# Right side facing you all the time; do not turn.
+# Two colours: (A) or (B) after the number of a round is the thread it is worked with, and so are the rounds after it up to the next letter. Close the join with the new thread; where the round begins with slip stitches you can join it where they end instead. Let the other one wait inside and take it up again when its turn comes, or cut it where it would run past more than three rounds.
+Rnd 1 (A): mr, ch 4 (counts as tr), ch 1, (tr, ch 1) in ring x9, join. (10 tr, 10 ch-1 sps)
+Rnd 2 (B): sl st in next ch-1 sp, ch 3 (counts as dc), ch 1, dc in same sp, ch 1, *(dc, ch 1, dc) in next ch-1 sp, ch 1* x9, join. (20 dc, 20 ch-1 sps)
+Rnd 3 (A): sl st in next ch-1 sp, ch 3 (counts as dc), ch 2, *dc in next ch-1 sp, ch 2* x19, join. (20 dc, 20 ch-2 sps)
+Rnd 4 (B): sl st in next ch-2 sp, ch 3 (counts as dc), ch 1, dc in same sp, ch 1, *(dc, ch 1, dc) in next ch-2 sp, ch 1* x19, join. (40 dc, 40 ch-1 sps)
+Rnd 5 (A): sl st in next st, ch 1, sc in same st, ch 1, sk next st, 5 dc in next st, ch 1, *sk next st, sc in next st, ch 1, sk next st, 5 dc in next st, ch 1* x9, sk next st, join. (60 sts, 20 ch-1 sps)
+Rnd 6 (B): ch 4 (counts as tr), 6 tr in same st, sk next 2 sts, sc in next st, sk next 2 sts, *7 tr in next st, sk next 2 sts, sc in next st, sk next 2 sts* x9, join. (80 sts)
+Rnd 7 (A): sl st in next 3 sts, ch 1, sc in same st, ch 1, sk next 3 sts, 7 tr in next st, ch 1, *sk next 3 sts, sc in next st, ch 1, sk next 3 sts, 7 tr in next st, ch 1* x9, sk next st, join. (80 sts, 20 ch-1 sps)
+Rnd 8 (B): ch 3 (counts as dc), 4 dc in same st, ch 3, sk next 3 sts, sc in next st, ch 3, sk next 3 sts, *5 dc in next st, ch 3, sk next 3 sts, sc in next st, ch 3, sk next 3 sts* x9, join. (60 sts, 20 ch-3 sps)
+Rnd 9 (A): sl st in next 2 sts, ch 1, sc in same st, ch 2, sk next 2 sts, 7 tr in next st, ch 2, *sk next 2 sts, sc in next st, ch 2, sk next 2 sts, 7 tr in next st, ch 2* x9, sk next st, join. (80 sts, 20 ch-2 sps)
+Rnd 10 (B): ch 4 (counts as tr), 6 tr in same st, ch 2, sk next 3 sts, sc in next st, ch 2, sk next 3 sts, *7 tr in next st, ch 2, sk next 3 sts, sc in next st, ch 2, sk next 3 sts* x9, join. (80 sts, 20 ch-2 sps)
+Rnd 11 (A): sl st in next 3 sts, ch 1, sc in same st, ch 3, sk next 3 sts, 7 tr in next st, ch 3, *sk next 3 sts, sc in next st, ch 3, sk next 3 sts, 7 tr in next st, ch 3* x9, sk next st, join. (80 sts, 20 ch-3 sps)
+Rnd 12 (B): ch 4 (counts as tr), 6 tr in same st, ch 3, sk next 3 sts, sc in next st, ch 3, sk next 3 sts, *7 tr in next st, ch 3, sk next 3 sts, sc in next st, ch 3, sk next 3 sts* x9, join. (80 sts, 20 ch-3 sps)
+Rnd 13 (A): sl st in next 3 sts, ch 1, sc in same st, ch 3, sk next 3 sts, 7 tr in next st, ch 3, *sk next 3 sts, sc in next st, ch 3, sk next 3 sts, 7 tr in next st, ch 3* x9, sk next st, join. (80 sts, 20 ch-3 sps)
+Rnd 14 (B): ch 4 (counts as tr), 6 tr in same st, ch 3, sk next 3 sts, sc in next st, ch 3, sk next 3 sts, *7 tr in next st, ch 3, sk next 3 sts, sc in next st, ch 3, sk next 3 sts* x9, join. (80 sts, 20 ch-3 sps)
+Rnd 15 (A): sl st in next 3 sts, ch 1, sc in same st, ch 2, sk next 3 sts, 7 tr in next st, ch 2, *sk next 3 sts, sc in next st, ch 2, sk next 3 sts, 7 tr in next st, ch 2* x9, sk next st, join. (80 sts, 20 ch-2 sps)
+Rnd 16 (B): ch 4 (counts as tr), 6 tr in same st, ch 2, sk next 3 sts, sc in next st, ch 2, sk next 3 sts, *7 tr in next st, ch 2, sk next 3 sts, sc in next st, ch 2, sk next 3 sts* x9, join. (80 sts, 20 ch-2 sps)
+Rnd 17 (A): sl st in next 3 sts, ch 1, sc in same st, ch 3, sk next 3 sts, 5 dc in next st, ch 3, *sk next 3 sts, sc in next st, ch 3, sk next 3 sts, 5 dc in next st, ch 3* x9, sk next st, join. (60 sts, 20 ch-3 sps)
+Rnd 18 (B): ch 4 (counts as tr), 6 tr in same st, ch 1, sk next 2 sts, sc in next st, ch 1, sk next 2 sts, *7 tr in next st, ch 1, sk next 2 sts, sc in next st, ch 1, sk next 2 sts* x9, join. (80 sts, 20 ch-1 sps)
+Rnd 19 (A): sl st in next 3 sts, ch 1, sc in same st, ch 2, sk next 3 sts, 5 dc in next st, ch 2, *sk next 3 sts, sc in next st, ch 2, sk next 3 sts, 5 dc in next st, ch 2* x9, sk next st, join. (60 sts, 20 ch-2 sps)
+Rnd 20 (B): ch 3 (counts as dc), 2 dc in same st, ch 3, sk next 2 sts, sc in next st, ch 3, sk next 2 sts, *3 dc in next st, ch 3, sk next 2 sts, sc in next st, ch 3, sk next 2 sts* x9, join. (40 sts, 20 ch-3 sps)
+Rnd 21 (A): sl st in next st, ch 1, sc in same st, ch 1, sk next st, 5 dc in next st, ch 1, *sk next st, sc in next st, ch 1, sk next st, 5 dc in next st, ch 1* x9, sk next st, join. (60 sts, 20 ch-1 sps)
+Rnd 22 (B): ch 3 (counts as dc), 4 dc in same st, sk next 2 sts, sc in next st, sk next 2 sts, *5 dc in next st, sk next 2 sts, sc in next st, sk next 2 sts* x9, join. (60 sts)
+Rnd 23 (A): sl st in next 2 sts, ch 1, sc in same st, ch 1, sk next 2 sts, 3 dc in next st, ch 1, *sk next 2 sts, sc in next st, ch 1, sk next 2 sts, 3 dc in next st, ch 1* x9, sk next st, join. (40 sts, 20 ch-1 sps)
+Rnd 24 (B): ch 3 (counts as dc), 2 dc in same st, sk next st, sc in next st, sk next st, *3 dc in next st, sk next st, sc in next st, sk next st* x9, join. (40 sts)
+Rnd 25 (A): sl st in next st, ch 1, sc in same st, ch 1, sk next st, dc in next st, ch 1, *sk next st, sc in next st, ch 1, sk next st, dc in next st, ch 1* x9, sk next st, join. (20 sts, 20 ch-1 sps)
+Rnd 26 (B): ch 3 (counts as dc), sc in next st, *dc in next st, sc in next st* x9, join. (20 sts)
+Rnd 27 (A): ch 2, dc2tog (in same st, in next st), *dc2tog* x9, join, fasten off. (10)
+
+# Cut the thread, draw it through the tops of the last round and pull them together. Weave the end in.
+# Hanging loop: join the thread to a stitch of Rnd 1, ch 40, sl st in the same stitch, fasten off.
+# Stiffening: 1. Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips. 2. Push an empty round balloon through one of the holes, with its neck outside. 3. Blow it up slowly until the lace is taut all round, at about 8 cm across (not beyond 8.9 cm), and tie it. 4. Pull the pattern straight, both ends of the ball in line, and hang the ball up to dry for a day. 5. When the lace is hard, loosen the balloon from it all round with a blunt needle or a finger, prick it beside the knot, let the air out slowly and draw it out through the hole.
+# Balloons are dangerous for small children: a balloon that is not blown up, or a piece of a burst one, can choke a child under 8. Blow it up yourself, keep balloons away from children, and throw every piece away at once.

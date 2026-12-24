@@ -3,7 +3,7 @@
  *
  * Canonical form: one line per round, items separated by ", ", a final "." and the count
  * annotation; counts always as prefixes ("6 inc", never "inc x6"); repeats always as
- * "*…* xN" / "*…* around". Comments are not preserved.
+ * "*…* xN" / "*…* around". Comments are not in the AST: `rewrite` (rewrite.ts) puts them back.
  *
  * Round-trip property (tested): parse(print(parse(x))) compiles to the same graph as x.
  */
@@ -19,42 +19,64 @@ export interface PrintOptions {
   terms?: Terms;
 }
 
+/** One line of the canonical text (a round with "Fasten off." below it: two), and the source lines it was read from. */
+export interface Part {
+  text: string;
+  /** an empty line goes before it */
+  gap?: boolean;
+  /** absent: not in the source (the `terms:` line that the printer puts in) */
+  from?: number;
+  to?: number;
+  round?: RoundAst;
+}
+
 export function print(ast: PatternAst, opts: PrintOptions = {}): string {
-  const terms = opts.terms ?? ast.terms;
+  const { heads, body } = partsOf(ast, opts.terms ?? ast.terms), lines = heads.map((p) => p.text);
+  if (lines.length) lines.push('');
+  for (const p of body) {
+    if (p.gap && lines.length && lines[lines.length - 1] !== '') lines.push('');
+    lines.push(p.text);
+  }
+  return lines.join('\n') + '\n';
+}
+
+/** The canonical lines, one by one: the header, then the rounds and the lines of a project. */
+export function partsOf(ast: PatternAst, terms: Terms): { heads: Part[]; body: Part[] } {
   const P = new Printer(terms);
-  const lines: string[] = [];
+  const heads: Part[] = [], body: Part[] = [];
+  const at = (s: { line: number; endLine: number }) => ({ from: s.line, to: s.endLine });
+  const round = (r: RoundAst): Part => ({ text: P.round(r), from: r.span.line, to: Math.max(r.span.endLine, r.fastenAfter?.line ?? 0), round: r });
   let sawTerms = false;
   for (const h of ast.headers) {
     if (h.key === 'terms') {
       if (sawTerms) continue;
       sawTerms = true;
-      lines.push(`terms: ${terms}`);
+      heads.push({ text: `terms: ${terms}`, ...at(h.span) });
     } else if (h.key === 'join' && ast.project) {
       const m = parseJoinMethod(h.value, ast.terms);
-      lines.push(`join: ${m ? joinMethodText(m, terms) : h.value}`);
+      heads.push({ text: `join: ${m ? joinMethodText(m, terms) : h.value}`, ...at(h.span) });
     } else {
-      lines.push(`${h.key}: ${h.value}`);
+      heads.push({ text: `${h.key}: ${h.value}`, ...at(h.span) });
     }
   }
   if (!sawTerms && terms !== 'US') {
-    const at = lines.findIndex((l) => l.startsWith('title:'));
-    lines.splice(at + 1, 0, `terms: ${terms}`);
+    const title = heads.findIndex((l) => l.text.startsWith('title:'));
+    heads.splice(title + 1, 0, { text: `terms: ${terms}` });
   }
-  if (lines.length) lines.push('');
-  for (const r of ast.rounds) lines.push(P.round(r));
+  for (const r of ast.rounds) body.push(round(r));
   if (ast.project) {
     const same = terms === ast.terms;
     for (const sec of ast.project.sections) {
-      if (lines.length && lines[lines.length - 1] !== '') lines.push('');
+      const line = (text: string) => body.push({ text, gap: true, ...at(sec.span) });
       switch (sec.kind) {
         case 'piece':
-          lines.push(`piece ${sec.name}:`);
-          for (const h of sec.headers) lines.push(`${h.key}: ${h.value}`);
-          for (const r of sec.rounds) lines.push(P.round(r));
+          line(`piece ${sec.name}:`);
+          for (const h of sec.headers) body.push({ text: `${h.key}: ${h.value}`, ...at(h.span) });
+          for (const r of sec.rounds) body.push(round(r));
           break;
         case 'border':
-          lines.push(`border${sec.color ? ` (${sec.color.key})` : ''}:`);
-          for (const r of sec.rounds) lines.push(P.round(r));
+          line(`border${sec.color ? ` (${sec.color.key})` : ''}:`);
+          for (const r of sec.rounds) body.push(round(r));
           break;
         case 'make': {
           let s = `make ${sec.count !== undefined ? `${sec.count} ` : ''}${sec.name}: ${sec.def}`;
@@ -63,7 +85,7 @@ export function print(ast: PatternAst, opts: PrintOptions = {}): string {
             s += ', joining ' + sec.joins.map((j) => `${j.unit ?? (j.point ? 'point' : 'side')} ${j.side} to ${j.unit ?? (j.to.point ? 'point' : 'side')} ${j.to.side} of ${j.to.piece}${j.at ? ` at ${j.at}` : ''}`).join(' and ');
           }
           if (sec.easing) s += ', easing';
-          lines.push(`${s}.`);
+          line(`${s}.`);
           break;
         }
         case 'seam': {
@@ -71,23 +93,28 @@ export function print(ast: PatternAst, opts: PrintOptions = {}): string {
           if (sec.method) s += `, with ${joinMethodText(sec.method, terms)}`;
           if (sec.blo) s += ', blo';
           if (sec.easing) s += ', easing';
-          lines.push(`${s}.`);
+          line(`${s}.`);
           break;
         }
         case 'assembly':
-          lines.push(`assembly: ${same ? sec.text : assemblyText(sec, terms)}.`);
+          line(`assembly: ${same ? sec.text : assemblyText(sec, terms)}.`);
           break;
         case 'sew': case 'hold': case 'detail': {
           // sewing up stands together, without a line between
           const k = ast.project.sections.indexOf(sec), before = ast.project.sections[k - 1]?.kind;
-          if (before === 'sew' || before === 'hold' || before === 'detail') lines.pop();
-          lines.push(sewingText(sec));
+          body.push({ text: sewingText(sec), gap: !(before === 'sew' || before === 'hold' || before === 'detail'), ...at(sec.span) });
           break;
         }
       }
     }
   }
-  return lines.join('\n') + '\n';
+  return { heads, body };
+}
+
+/** One round, its steps one by one: `label:`, each step without its comma, and the count. For a round that keeps notes between its steps. */
+export function roundPieces(r: RoundAst, terms: Terms): { label: string; steps: string[]; count?: string } {
+  const P = new Printer(terms);
+  return { label: `${P.label(r)}:`, steps: r.items.map((i) => P.item(i)), ...(r.count ? { count: P.count(r.count) } : {}) };
 }
 
 const spotText = (s: SpotAst) => {
@@ -100,9 +127,9 @@ export function sewingText(s: SewAst | HoldAst | DetailAst): string {
   if (s.kind === 'hold') return `hold ${s.piece.name}: Rnd 1 at the ${s.first}${s.turn ? `, ${turnText(s.turn)}` : ''}.`;
   if (s.kind === 'sew') {
     const centred = () => { const t = spotText(s.at!); return t.startsWith('between') ? `centred ${t}` : `centred on ${t}`; };
-    const [a, b] = s.rounds ?? [0, 0];
+    const [a, b] = s.over ?? [0, 0];
     const where = s.how === 'flat' || s.how === 'shut' ? `${s.how === 'flat' ? 'flat' : 'edge shut'}, from ${spotText(s.from!)} to ${spotText(s.until!)}` : s.how === 'laid' ? `laid flat, ${centred()}`
-      : s.how === 'round' ? (s.rounds ? `all round Rnd ${a}` : 'edge to edge') : `over ${a === b ? `Rnd ${a}` : `Rnds ${a}-${b}`}, ${centred()}`;
+      : s.how === 'round' ? (s.over ? `all round Rnd ${a}` : 'edge to edge') : `over ${a === b ? `Rnd ${a}` : `Rnds ${a}-${b}`}, ${centred()}`;
     return `sew ${s.piece.name} to ${s.to.name}: ${[where, ...(s.cupped ? ['cupped'] : []), ...(s.ways ? [`pointing ${s.ways.join(' and ')}`] : []), ...(s.turn ? [turnText(s.turn)] : [])].join(', ')}.`;
   }
   const line = (l: DetailAst['lines'][number]) => l.map((x) => (x === 'ring' ? 'the ring' : spotText(x))).join(' to ');
@@ -136,7 +163,7 @@ class Printer {
     return `skipped ch count as ${this.n(k.type)}${k.extraCh ? `, ch ${k.extraCh}` : k.space ? ', sp' : ''}`;
   }
 
-  round(r: RoundAst): string {
+  label(r: RoundAst): string {
     const L = r.label;
     let label: string;
     if (L.kind === 'foundation') label = 'Foundation';
@@ -145,7 +172,11 @@ class Printer {
     if (L.color) label += L.color.form === 'in' ? ` in ${L.color.key}` : ` (${L.color.key})`;
     // "Rnd 5 (over cord):" (notation.md 3.17)
     if (L.over) label += ` (over ${L.over.word})`;
-    let s = `${label}: ${this.items(r.items)}.`;
+    return label;
+  }
+
+  round(r: RoundAst): string {
+    let s = `${this.label(r)}: ${this.items(r.items)}.`;
     if (r.count) s += ` ${this.count(r.count)}`;
     // "Rnds 2-3: …" then "Fasten off." on its own line: after the range's last round only
     if (r.fastenAfter) s += '\nFasten off.';

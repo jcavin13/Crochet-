@@ -8,6 +8,7 @@
 import { compilePattern } from '../notation';
 import type { ParamSet } from '../params';
 import { stitchParam } from '../params';
+import { same } from '../sim/detmath';
 import { ringsOf, spotAngle, spotPoint, type RoundRing } from '../project/sewing';
 import type { Facing, Way } from '../graph/types';
 import { puffed } from './puff';
@@ -70,7 +71,7 @@ export class Maker {
     return { ...s, spot: this.spotOn(s, round, norm(half, R.count)) };
   }
   /** Stitch at an angle from the front, not rounded. */
-  st(s: Site, round: number, angle: number): number { const R = s.def.rings[round - 1]; return norm(1 + ((s.zero + s.sense * angle - R.turn) * R.count) / TAU, R.count); }
+  st(s: Site, round: number, angle: number): number { const R = s.def.rings[round - 1]; return norm(same(1 + ((s.zero + s.sense * angle - R.turn) * R.count) / TAU), R.count); }
   /** The front middle of a round, to half a stitch. */
   mid(s: Site, round: number): number { return norm(Math.round(2 * this.st(s, round, 0)) / 2, s.def.rings[round - 1].count); }
   /** Two whole stitches, as far to the left as to the right of the front: [the animal's left, its right]. `half`: gaps between stitches. */
@@ -96,7 +97,7 @@ export class Maker {
   /** The round a share of the way along the axis from Rnd 1 (a piece that lies). */
   share(s: Site, u: number): number { const all = this.at(s, this.last(s)).z; let b = 1; for (let r = 2; r <= this.last(s); r++) if (Math.abs(this.at(s, r).z - u * all) < Math.abs(this.at(s, b).z - u * all)) b = r; return b; }
   /** Degrees above the middle of the part at which a round is seen from there. */
-  slopeOf(s: Site, round: number): number { return (Math.atan2(this.up(s, round) - 0.5 * this.tall(s), this.at(s, round).r) * 180) / Math.PI; }
+  slopeOf(s: Site, round: number): number { return same((Math.atan2(this.up(s, round) - 0.5 * this.tall(s), this.at(s, round).r) * 180) / Math.PI); }
   slope(s: Site, deg: number): number { let b = s.lo; for (let r = s.lo; r <= s.hi; r++) if (Math.abs(this.slopeOf(s, r) - deg) < Math.abs(this.slopeOf(s, b) - deg)) b = r; return b; }
   /** The rounds a ring `r` mm in radius covers when it is centred on `round`. */
   over(s: Site, round: number, r: number): [number, number] {
@@ -135,7 +136,7 @@ export class Maker {
       const A = this.pair(s, a, angle - (i * TAU) / na / 2), B = this.pair(s, b, angle + (j * TAU) / nb / 2);
       // (as the piece comes out, and as the pattern is checked when it is read)
       const off = Math.max(...[0, 1].flatMap((k) => [place, rest].map((f) => { const p = f(a, A[k]), q = f(b, B[k]); return Math.abs(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) - long); })));
-      const e = off / this.w + 0.3 * Math.abs(i - j) + (spread[1] ? 0.3 * (Math.abs(i) + Math.abs(j)) : 0);
+      const e = same(off / this.w + 0.3 * Math.abs(i - j) + (spread[1] ? 0.3 * (Math.abs(i) + Math.abs(j)) : 0));
       if (e < best) { best = e; out = { left: [A[0], B[0]], right: [A[1], B[1]], from: Math.abs(this.angleOf(s, a, A[0])), off }; }
     }
     return out;
@@ -147,7 +148,7 @@ export class Maker {
     let best = Infinity, out: { a: number; b: number; left: [number, number]; right: [number, number] } | undefined;
     const upper = (x: number, y: number): [number, number] => (s.down ? [x, y] : [y, x]);
     for (let x = s.lo; x < s.hi; x++) for (let y = x + 1; y <= s.hi && y - x <= long / this.h + 2; y++) {
-      const [a, b] = upper(x, y), l = this.slant(s, a, b, angle, long, [1, 1]), e = l.off / this.w + Math.abs((this.slopeOf(s, a) + this.slopeOf(s, b)) / 2 - deg) / 10;
+      const [a, b] = upper(x, y), l = this.slant(s, a, b, angle, long, [1, 1]), e = same(l.off / this.w + Math.abs((this.slopeOf(s, a) + this.slopeOf(s, b)) / 2 - deg) / 10);
       if (e < best) { best = e; out = { a, b, left: l.left, right: l.right }; }
     }
     return out!;
@@ -161,7 +162,7 @@ export class Maker {
       // (the outward normal of the band between two rounds, as wide as it is round the axis)
       if (q > 0) { const f = (q * (a.r + b.r)) / 2; out += f * d * (b.u - a.u); up -= f * d * (b.r - a.r); }
     }
-    return (Math.atan2(up, out) * 180) / Math.PI;
+    return same((Math.atan2(up, out) * 180) / Math.PI);
   }
   /** The lowest and the highest point of a part that leaves a place at height `z` facing `from` degrees up and turns to `to` (as core/sim/toy.ts sets it). */
   extent(def: Def, z: number, from: number, to: number): { low: number; high: number } {
@@ -174,7 +175,7 @@ export class Maker {
       const r = Math.cos(a) * (i === steps ? 0 : O[k].r);
       low = Math.min(low, h - r); high = Math.max(high, h + r); h += Math.sin(a) * dt;
     }
-    return { low, high };
+    return { low: same(low), high: same(high) };
   }
   /** Stitches left free between two parts of radius r sewn either side of the front of a round; r 0: between two edges that end in a stitch each. */
   apart(s: Site, round: number, angle: number, r: number): number { const n = s.def.rings[round - 1].count, [a, b] = this.pair(s, round, angle), d = Math.min(Math.abs(a - b), n - Math.abs(a - b)); return Math.max(0, Math.round(d - (r ? (2 * r) / (this.w * s.k) : 1))); }

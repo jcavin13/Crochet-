@@ -5,6 +5,7 @@
 import { compressUnits, revolve, spreadEvenly, type Profile, type ProfilePoint } from '../amigurumi';
 import type { ParamSet } from '../params';
 import { stitchParam } from '../params';
+import { same } from '../sim/detmath';
 import { STUFFED_STRETCH } from '../sim/stuff';
 import type { PieceRound, Role } from './types';
 
@@ -43,7 +44,7 @@ export interface SolidOptions {
 
 /** Counts of a solid part, from its profile stuffed (mm, first point where the work starts). */
 export function solidCounts(points: ProfilePoint[], params: ParamSet, o: SolidOptions = {}): number[] {
-  const { width: w } = stitchParam(params, 'sc'), P: Profile = { points: points.map((p) => ({ ...p, r: p.r / GROWS, z: p.z / GROWS })) };
+  const { width: w } = stitchParam(params, 'sc'), P: Profile = { points: points.map((p) => ({ ...p, r: same(p.r / GROWS), z: same(p.z / GROWS) })) };
   const widest = (TAU * Math.max(...P.points.map((p) => p.r))) / w, repeat = widest >= 21 ? 6 : widest >= 13.5 ? 3 : widest >= 8 ? 2 : 1;
   const ring = o.ring ?? (widest < 5.5 ? Math.max(5, Math.round(widest)) : RING);
   // a tail as thin as that stays as it began
@@ -71,7 +72,7 @@ function meet(counts: number[], end: number) {
 export function flatCounts(long: number, width: (t: number) => number, params: ParamSet, edge?: number): number[] {
   const { width: w, height: h } = stitchParam(params, 'sc'), n = Math.max(2, Math.round(long / h)), out: number[] = [];
   for (let k = 1; k <= n; k++) {
-    const want = Math.max(2, Math.round(width(k / n) / w)) * 2, last = out[k - 2];
+    const want = Math.max(2, Math.round(same(width(k / n) / w))) * 2, last = out[k - 2];
     out.push(k === 1 ? Math.max(4, Math.min(8, want)) : Math.max(Math.ceil(last / 2), Math.min(2 * last, last + 8, want)));
     // an even count on both sides
     if (out[k - 1] % 2) out[k - 1]++;

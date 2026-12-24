@@ -7,10 +7,15 @@
  */
 import { stitchParam, type SimConfig } from '../params';
 import { GATHER_MAX } from './closedSurface';
-import { dcos, dsin, npMean } from './detmath';
+import { dcos, dsin, npMean, same } from './detmath';
 import { referenceEmbedding } from './embedding';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { BEND_COURSE, COURSE, countsAsStitch, roundNodeIds, WALE, type Network } from './network';
+
+// What goes into the solver is rounded (`same`): it makes a tenth of a per cent of a last digit, and so another size in the pattern, or another
+// draft chosen by the lace ball designer. The solver itself only adds, multiplies and takes roots, so a ball comes out the same everywhere.
+/** The direction of a point, the point rounded first: opposite the start, a hair above or below decides between half a turn one way or the other. */
+const bearing = (y: number, x: number) => same(Math.atan2(same(y), same(x)));
 
 /** One half of a ball, or the whole of it: a piece worked in rounds out from a pole. */
 export interface BallPart { piece: number; first: number; last: number; /** round 1 at the lower pole */ south: boolean; /** its right side lies inside */ insideOut: boolean }
@@ -89,7 +94,7 @@ export function fromPole(net: Network, p: BallPart, ids: Int32Array): Float64Arr
 export function ballStart(net: Network, cfg: SimConfig, ball: Ball): Float64Array {
   const Y = new Float64Array(3 * net.nParticles).fill(NaN), angle = new Float64Array(net.nParticles).fill(NaN), put = (i: number, down: number, round: number) => { Y[3 * i] = dsin(down) * dcos(round); Y[3 * i + 1] = dsin(down) * dsin(round); Y[3 * i + 2] = dcos(down); };
   for (const p of ball.parts) {
-    const { own, to } = ownOf(net, p), E = referenceEmbedding(own, own.graph.rounds.length - 1, cfg), d = fromPole(net, p, to), lie = (k: number) => Math.atan2(E.P[2 * k + 1] - E.centre[1], E.P[2 * k] - E.centre[0]);
+    const { own, to } = ownOf(net, p), E = referenceEmbedding(own, own.graph.rounds.length - 1, cfg), d = fromPole(net, p, to), lie = (k: number) => bearing(E.P[2 * k + 1] - E.centre[1], E.P[2 * k] - E.centre[0]);
     const back = new Map(Array.from(to, (q, k) => [q, k])), rim = roundNodeIds(net.graph, p.last).filter((i) => countsAsStitch(net.graph.nodes[i]));
     const long = ball.kind === 'halves' ? 2 * npMean(rim.map((i) => d[i])) : npMean(rim.map((i) => d[i])) + rim.reduce((s, i) => s + net.width[i], 0) / (2 * Math.PI);
     // the second half: turned over, and round until its joins lie on the loops they are worked into
@@ -100,7 +105,7 @@ export function ballStart(net: Network, cfg: SimConfig, ball: Ball): Float64Arra
         let c = 0, s = 0;
         for (const i of ball.joins) for (const a of net.anchors[i]) if (!Number.isNaN(angle[a])) { const t = angle[a] - w * lie(back.get(i)!); c += dcos(t); s += dsin(t); }
         const l = Math.sqrt(c * c + s * s);
-        if (l > best) { best = l; way = w; off = Math.atan2(s, c); }
+        if (l > best) { best = l; way = w; off = bearing(s, c); }
       }
       p.insideOut = way > 0;
     }
@@ -159,7 +164,7 @@ export function spiralSteps(net: Network, first = 0, last = net.graph.rounds.len
 
 /** The lace as it is put on: a spiral's turns run on (`spiralSteps`), and a last round of a few stitches is drawn shut with the thread's end (as in the Stuffed view), its stitches one thread apart. */
 function laceOf(net: Network, ball: Ball): { net: Network; shut: number } {
-  const L = Float64Array.from(net.L), last = ball.parts[0].last, st = roundNodeIds(net.graph, last).filter((i) => countsAsStitch(net.graph.nodes[i])), shut = ball.kind === 'whole' && st.length <= GATHER_MAX;
+  const L = Float64Array.from(net.L, same), last = ball.parts[0].last, st = roundNodeIds(net.graph, last).filter((i) => countsAsStitch(net.graph.nodes[i])), shut = ball.kind === 'whole' && st.length <= GATHER_MAX;
   for (const p of ball.parts) for (const [q, l] of spiralSteps(net, p.first, p.last)) L[q] = l;
   if (shut) {
     const yarn = stitchParam(net.params, 'sc').width / 3;
@@ -205,6 +210,8 @@ const TAUT = (cfg: SimConfig) => cfg.blocking.taut_strain;
 const FIRST = 0.25;
 /** At the size suggested, a round stretched this many times the mean is too narrow for its place; one squeezed along itself as much as the rest is stretched is too full. */
 const NARROW = 3, FULL = -1;
+/** … and by this much more: settled from starts a hair apart, a round's stretch comes out up to 0.15 of a per cent apart. What is within that of a limit is not named. */
+const SCATTER = 0.0015;
 /** Rounds with less of the lace than this are not judged: a few stitches round a pole, which draw together anyhow. */
 const COUNTS = 0.02;
 
@@ -217,6 +224,8 @@ export interface BallReport {
   pull: Pull;
   /** rounds (indices) too narrow, and too full, for where they lie on a ball */
   narrow: number[]; full: number[];
+  /** rounds at one of these limits: beyond it, but by no more than the settling scatters (not named; the lace ball designer looks for something better) */
+  atLimit?: number[];
   /** the second half shows its wrong side */
   insideOut: boolean;
   solves: number; iterations: number;
@@ -241,9 +250,9 @@ export function setupBall(whole: Network, cfg: SimConfig, o: BallOptions = {}) {
    */
   const next = (value: (p: Pull) => number, aim: number) => {
     const at = tries.map((t) => ({ u: Math.log(t.R), v: value(t.pull) - aim })), hi = at.filter((t) => t.v >= 0).sort((a, b) => a.u - b.u)[0], lo = at.filter((t) => t.v < 0 && (!hi || t.u < hi.u)).sort((a, b) => b.u - a.u)[0];
-    if (lo && hi) { const f = -lo.v / (hi.v - lo.v); return Math.exp(lo.u + Math.max(0.15, Math.min(0.85, f)) * (hi.u - lo.u)); }
+    if (lo && hi) { const f = -lo.v / (hi.v - lo.v); return same(Math.exp(lo.u + Math.max(0.15, Math.min(0.85, f)) * (hi.u - lo.u))); }
     const t = lo ?? hi;
-    return Math.exp(t.u + Math.max(-0.12, Math.min(0.12, -t.v / 0.6)) * 1.15);
+    return same(Math.exp(t.u + Math.max(-0.12, Math.min(0.12, -t.v / 0.6)) * 1.15));
   };
   const net1 = (p: Pull) => p.net;
   function done(X: Float64Array, y: Float64Array) {
@@ -271,9 +280,11 @@ export function setupBall(whole: Network, cfg: SimConfig, o: BallOptions = {}) {
   }
   function finish() {
     const b = best!, across = (r: number) => 2 * (r - half), mean = TAUT(cfg);
+    /** the rounds too narrow and too full, by more than `more` */
+    const beyond = (more: number) => [(r: BallRound) => Math.max(r.stretch, r.along ?? 0) > NARROW * Math.max(mean, b.pull.net) + more, (r: BallRound) => (r.along ?? 0) < FULL * mean - more].map((is) => judged(b.pull).filter(is).map((r) => r.round));
     result = {
       diameter: across(b.R), from: from ? across(from) : across(b.R), to: to === null ? null : across(to), thread: o.thread ?? 0, kind: ball.kind, pull: b.pull,
-      narrow: judged(b.pull).filter((r) => Math.max(r.stretch, r.along ?? 0) > NARROW * Math.max(mean, b.pull.net)).map((r) => r.round), full: judged(b.pull).filter((r) => (r.along ?? 0) < FULL * mean).map((r) => r.round),
+      narrow: beyond(SCATTER)[0], full: beyond(SCATTER)[1], atLimit: beyond(0).flat().filter((r) => !beyond(SCATTER).flat().includes(r)),
       insideOut: ball.parts.some((p) => p.insideOut), solves, iterations,
     };
   }

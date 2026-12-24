@@ -1,0 +1,41 @@
+title: One thread
+terms: US
+notation: 2
+yarn: thread-10
+hook: 1.5mm
+params: thread-10_1.5mm
+colors: A White #f6f3ec
+source: generated (lace ball designer)
+license: CC0-1.0
+notes: A stiffened lace ball, about 8 cm across, for hanging up. Worked in one unbroken spiral from one end of the ball to the other, 18 loops to a turn. About 21 m of thread (an estimate). Stitch sizes are estimates too: what counts is that the balloon is blown up until the lace is taut. Not a toy.
+
+# Work round and round without joining. The numbers only count the turns; keep a marker in the first stitch.
+# The loops grow a little at a time, and never all at the marker: that is why no turn shows.
+Rnd 1 (A): mr, (sc, hdc, 2 dc, 14 tr) in ring. (18)
+Rnd 2: *sc in next st, ch 1* x18. (18 sts)
+Rnd 3: *sc in next loop, ch 1* x18. (18 sts)
+Rnd 4: *sc in next loop, ch 1* x3, *sc in next loop, ch 2* x15. (18 sts)
+Rnd 5: *sc in next loop, ch 2* x4, *sc in next loop, ch 3* x14. (18 sts)
+Rnd 6: *sc in next loop, ch 3* x4, *sc in next loop, ch 4* x14. (18 sts)
+Rnd 7: *sc in next loop, ch 4* x3, *sc in next loop, ch 5* x15. (18 sts)
+Rnd 8: *sc in next loop, ch 5* x3, *sc in next loop, ch 6* x15. (18 sts)
+Rnd 9: *sc in next loop, ch 6* x3, *sc in next loop, ch 7* x15. (18 sts)
+Rnd 10: *sc in next loop, ch 7* x3, *sc in next loop, ch 8* x15. (18 sts)
+Rnd 11: *sc in next loop, ch 8* x5, *sc in next loop, ch 9* x13. (18 sts)
+Rnd 12: *sc in next loop, ch 9* x18. (18 sts)
+Rnd 13: *sc in next loop, ch 9* x18. (18 sts)
+Rnd 14: *sc in next loop, ch 9* x7, *sc in next loop, ch 8* x11. (18 sts)
+Rnd 15: *sc in next loop, ch 8* x9, *sc in next loop, ch 7* x9. (18 sts)
+Rnd 16: *sc in next loop, ch 7* x8, *sc in next loop, ch 6* x10. (18 sts)
+Rnd 17: *sc in next loop, ch 6* x5, *sc in next loop, ch 5* x13. (18 sts)
+Rnd 18: *sc in next loop, ch 5* x3, *sc in next loop, ch 4* x8, *sc in next loop, ch 3* x7. (18 sts)
+Rnd 19: *sc in next loop, ch 3* x7, *sc in next loop, ch 2* x11. (18 sts)
+Rnd 20: *sc in next loop, ch 2* x8, *sc in next loop, ch 1* x10. (18 sts)
+Rnd 21: *sc in next loop, ch 1* x18. (18 sts)
+Rnd 22: *sc in next loop* x18. (18)
+Rnd 23: *dc2tog* x7, hdc2tog, sc2tog, fasten off. (9)
+
+# Cut the thread, draw it through the tops of the last round and pull them together. Weave the end in.
+# Hanging loop: join the thread to a stitch of Rnd 1, ch 40, sl st in the same stitch, fasten off.
+# Stiffening: 1. Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips. 2. Push an empty round balloon through one of the holes, with its neck outside. 3. Blow it up slowly until the lace is taut all round, at about 8 cm across (not beyond 8.5 cm), and tie it. 4. Pull the pattern straight, both ends of the ball in line, and hang the ball up to dry for a day. 5. When the lace is hard, loosen the balloon from it all round with a blunt needle or a finger, prick it beside the knot, let the air out slowly and draw it out through the hole.
+# Balloons are dangerous for small children: a balloon that is not blown up, or a piece of a burst one, can choke a child under 8. Blow it up yourself, keep balloons away from children, and throw every piece away at once.

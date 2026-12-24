@@ -28,3 +28,9 @@ Pictures: `docs/audit/2026-12-24-animals/animals.jpg` (all sixteen) and `choices
 **Not decided, worth your eye:** whether the duck's and the penguin's feet should be flat; whether the dragon's wings should be larger; whether the
 whale needs a water spout; whether the sheep's face should be cream, brown (as now) or black.
 
+## Lace balls (new designs)
+- **Icicles is not among the premade designs.** It reads as ribs with drops more than as icicles. The idea stays as a choice on the page. Other choice: keep it as a card.
+- **Snowball stays** although it is close to Mistletoe: denser, and the puffs cover the whole ball. Other choice: only one of the two.
+- **Sampler:** the hearts read well close up; from a distance one sees a red belt. Kept for the belt.
+- **One-colour designs with large solid parts** (Harlequin, Water lilies, Chessboard) lose much without the balloon, because the far side shows through. Kept: at the tree one sees them against the dark. Other choice: offer them in two colours only.
+

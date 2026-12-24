@@ -254,6 +254,21 @@ export function needsFit(prev: { key: string; r: number; controls: boolean } | n
 export const cameraAt = (c: readonly [number, number, number], dist: number, elev: number, turn = 0): [number, number, number] =>
   [c[0] + dist * Math.cos(elev) * Math.sin(turn), c[1] + dist * Math.sin(elev), c[2] + dist * Math.cos(elev) * Math.cos(turn)];
 
+/** What is left of a turn that is applied in every frame at 60 frames a second: the picture glides to rest. */
+const GLIDE = 0.12;
+/**
+ * The same for a frame that took `dt` seconds. A slow device draws fewer frames: counted in frames, a drag would still be gliding
+ * seconds later. (More than a second is a pause, not a frame.) At 60 frames a second or more nothing changes.
+ */
+export const glideOf = (dt: number): number => 1 - (1 - GLIDE) ** (dt > 1 ? 1 : Math.max(1, dt * 60));
+
+/** Puts the camera at `at`, looking at `target`. What is left of a drag still gliding ends here, or it would carry the new view off. */
+export function aim(camera: THREE.PerspectiveCamera, controls: OrbitControlsImpl | null, at: readonly [number, number, number], target: readonly [number, number, number]): void {
+  if (controls?.enableDamping) { controls.enableDamping = false; controls.update(); controls.enableDamping = true; }
+  camera.position.set(...at);
+  if (controls) { controls.target.set(...target); controls.update(); } else camera.lookAt(...target);
+}
+
 function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation = 35, turn = 0, distance = 1 }: Pick<Scene3DProps, 'topology' | 'positions' | 'rotation' | 'fitKey' | 'autoFit' | 'elevation' | 'turn' | 'distance'>) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null;
@@ -280,13 +295,11 @@ function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation =
     const aspect = Math.max(0.3, Math.min(1, camera.aspect || 1));
     const dist = distance * ((b.r / Math.sin(fov / 2)) / aspect * 0.95 + b.r * 0.2);
     const elev = (elevation * Math.PI) / 180;
-    const target = new THREE.Vector3(...b.c);
-    camera.position.set(...cameraAt(b.c, dist, elev, (turn * Math.PI) / 180));
     camera.up.copy(UP);
     camera.near = Math.max(0.01, dist / 200);
     camera.far = dist * 20;
     camera.updateProjectionMatrix();
-    if (controls) { controls.target.copy(target); controls.update(); } else camera.lookAt(target);
+    aim(camera, controls, cameraAt(b.c, dist, elev, (turn * Math.PI) / 180), b.c);
     invalidate();
   }, [positions, rotation, fitKey, autoFit, elevation, turn, distance, topology, camera, controls, invalidate]);
   return null;
@@ -301,7 +314,7 @@ function Controls({ damping }: { damping: boolean }) {
   useEffect(() => {
     const c = new OrbitControlsImpl(camera, dom);
     c.enableDamping = damping;
-    c.dampingFactor = 0.12;
+    c.dampingFactor = GLIDE;
     c.rotateSpeed = 0.8;
     c.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
     const onChange = () => invalidate();
@@ -310,7 +323,7 @@ function Controls({ damping }: { damping: boolean }) {
     return () => { c.removeEventListener('change', onChange); c.dispose(); set({ controls: null }); };
   }, [camera, dom, damping, set, invalidate]);
   const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null;
-  useFrame(() => { if (controls?.enableDamping) controls.update(); });
+  useFrame((_, dt) => { if (controls?.enableDamping) { controls.dampingFactor = glideOf(dt); controls.update(); } });
   return null;
 }
 

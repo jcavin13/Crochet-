@@ -13,8 +13,9 @@ import { deletePattern, toastWhenSaved } from '@/app/savedToast';
 import { useLibrary } from '@/store/library';
 import { shownId, storeEdit, type Fork } from './fork';
 import { NotationEditor, type NotationEditorHandle } from './NotationEditor';
-import { migrateColorComments, parse, print } from '@/core/notation';
-import { compile, stripSrc, type Terms } from '@/core/graph';
+import { migrateColorComments } from '@/core/notation';
+import type { Terms } from '@/core/graph';
+import { convertNotationTerms } from './convertTerms';
 import { DiagnosticsList, RoundsTable, type Hint } from './Panels';
 import { FlatnessCard } from './FlatnessCard';
 import { useStitchParams } from '@/app';
@@ -201,7 +202,7 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
     requestAnimationFrame(() => editor.current?.jumpTo(d.line - off, d.col, d.endLine ? d.endLine - off : d.endLine, d.endCol));
   }, [folded, fold.offset]);
 
-  // US/UK: rewrite the notation in the other dialect (parse → print), keeping the compiled graph.
+  // US/UK: rewrite the notation in the other dialect (convertTerms.ts), keeping the compiled graph and every comment.
   const textTerms = useMemo<Terms>(() => (/^\s*terms\s*:\s*UK\b/im.test(headerBlock(cur.text)) ? 'UK' : 'US'), [cur.text]);
   // The terms rule (A3): this switch says which terms the text is written in and rewrites it (a
   // lossless parse → print, refused when the stitches would change). It does not change the
@@ -211,7 +212,7 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
     const res = convertNotationTerms(cur.text, v);
     if (!res.ok) { toast(res.reason, { tone: 'error' }); return; }
     onChange(res.text);
-    if (!cur.readOnly) toast(`Converted to ${v} terms${res.droppedComments ? ' (comments inside the rounds were removed)' : ''}.`);
+    if (!cur.readOnly) toast(`Converted to ${v} terms.`);
   };
 
   const save = () => {
@@ -393,31 +394,4 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
 function headerBlock(text: string): string {
   const m = /^\s*(Rnds?|Rounds?|R|Rows?|Foundation|Start|Setup)\b[^:\n]*:/im.exec(text);
   return m ? text.slice(0, m.index) : text;
-}
-
-/**
- * Rewrite notation in US or UK terms (parse → print), only when it parses without errors and the
- * result compiles to the same graph. Comment lines at the top are kept; the printer drops others.
- */
-function convertNotationTerms(text: string, terms: Terms): { ok: true; text: string; droppedComments: boolean } | { ok: false; reason: string } {
-  const p = parse(text);
-  const errs = p.diagnostics.filter((d) => d.severity === 'error');
-  if (errs.length) {
-    const d = errs[0];
-    return { ok: false, reason: `Can't switch to ${terms} terms while the notation has ${errs.length === 1 ? 'an error' : `${errs.length} errors`} (line ${d.line}: ${d.message.replace(/\.$/, '')}). Fix ${errs.length === 1 ? 'it' : 'them'} first.` };
-  }
-  let out = print(p.ast, { terms });
-  const before = compile(p.ast);
-  if (before.pattern) {
-    const after = compile(parse(out).ast);
-    if (!after.pattern || JSON.stringify(stripSrc(after.pattern).graph) !== JSON.stringify(stripSrc(before.pattern).graph)) {
-      return { ok: false, reason: `Can't switch to ${terms} terms: the converted text would not give the same stitches. The notation is unchanged.` };
-    }
-  }
-  const lines = text.split(/\r?\n/);
-  const lead: string[] = [];
-  for (const l of lines) { if (/^\s*#/.test(l)) lead.push(l); else if (l.trim()) break; }
-  const total = lines.filter((l) => /^\s*#/.test(l) || /\s#/.test(l)).length;
-  if (lead.length) out = `${lead.join('\n')}\n${out}`;
-  return { ok: true, text: out, droppedComments: total > lead.length };
 }

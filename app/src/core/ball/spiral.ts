@@ -8,7 +8,7 @@ import { Build } from './build';
 import { BallError, type BallDesign } from './types';
 import { ch, inRing, inSp, inSt, range, st, tog } from './weave';
 
-export interface SpiralDraft { make: (b: Build) => void; cost?: number }
+export interface SpiralDraft { make: (b: Build) => void | number; cost?: number }
 
 export const LOOPS_IN_TURN = { least: 14, most: 20 };
 /** Turns that hold two to four bands with one loop over: these wind well. */
@@ -31,8 +31,15 @@ export function closing(n: number): Op[] {
   return [...range(1, pairs - low).map(() => tog('dc', 2)), ...(low > 0 ? [tog('hdc', 2)] : []), ...(low > 1 ? [tog('sc', 2)] : []), ...(n % 2 ? [inSt(st('sc'))] : [])];
 }
 
+/**
+ * How many dc a group of the band has at a latitude (0 one pole, 1 the other), `most` in the middle. Near a pole there is no room
+ * for a full one: the band grows out of the net with 2 dc, then one more after the other, and ends the same way.
+ */
+export const groupAt = (lat: number, most: number): number => { const x = Math.min(lat, 1 - lat), n = 2 + Math.floor((x - BAND_FROM) / 0.05 + 1e-9); return x < BAND_FROM ? 0 : Math.min(most, n); };
+const BAND_FROM = 0.115;
+
 export function spirals(d: BallDesign): SpiralDraft[] {
-  const n = d.order, band = d.idea === 'ribbon', p = band ? bandEvery(n) : n, group = d.form === 1 ? 5 : 3, from = group > 3 ? 0.11 : 0.07;
+  const n = d.order, band = d.idea === 'ribbon', p = band ? bandEvery(n) : n, most = d.form === 1 ? 5 : 3;
   return range(0, 24).map((q) => ({ make: (b: Build) => {
     const ease = 1.08 + 0.018 * q, sc = b.g.params.stitches.sc.width, w = b.g.params.stitches.ch.width;
     b.put(opening(n));
@@ -44,12 +51,12 @@ export function spirals(d: BallDesign): SpiralDraft[] {
       for (let i = 0; i < n; i++, seen++) {
         // the way the thread has come in this turn
         const s = s0 + step * ((i + 0.5) / n + 0.5), room = b.arc(Math.min(s, b.end - 1)) / n, full = 1.02 + (ease - 1.02) * Math.min(1, 1.6 * Math.sin(Math.PI * b.lat(s)));
-        const set = band && seen % p === 0 && b.lat(s) > from && b.lat(s) < 1 - from, next = band && (seen + 1) % p === 0;
-        // with a band the chains change only where it comes, so that a group and the loops after it are all alike
+        const group = band ? groupAt(b.lat(s), most) : 0, set = group > 0 && seen % p === 0, next = band && (seen + 1) % p === 0;
+        // where there is a band the chains change only at its groups, so that a group and the loops after it are all alike
         const due = Math.max(1, Math.round((room * full - sc) / w));
         // longer and longer to the middle, then shorter and shorter, never back; and no change within three loops of the marker
-        if (!held) held = due; else if (band ? set : i > 2 && i < n - 3) held = b.lat(s) < 0.5 ? Math.max(held, due) : Math.min(held, due);
-        const c = Math.max(1, held - (set || next ? Math.round((((group - 1) * sc) / w) * 0.5) : 0));
+        if (!held) held = due; else if (group ? set : i > 2 && i < n - 3) held = b.lat(s) < 0.5 ? Math.max(held, due) : Math.min(held, due);
+        const c = Math.max(1, held - (group && (set || next) ? Math.round((((group - 1) * sc) / w) * 0.5) : 0));
         const it = set ? st('dc', group) : st('sc');
         ops.push(sps.length ? inSp(sps[i], it) : inSt(it), ch(c));
       }
@@ -59,7 +66,7 @@ export function spirals(d: BallDesign): SpiralDraft[] {
     const sps = b.tier.spots.flatMap((x) => (x.e.kind === 'sp' ? [x.e.len] : []));
     b.put(sps.map((l) => inSp(l, st('sc'))));
     b.put(closing(b.tier.spots.length));
-    if (Math.abs(b.left - 1.5) > 6) throw new BallError('The other pole is not met.');
+    if (Math.abs(b.left - 1.5) > 6) throw new BallError('The rounds do not come out at the far end.');
   } }));
 }
 

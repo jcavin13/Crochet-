@@ -1,5 +1,5 @@
 /** The animals: every pattern compiles clean, comes out as tall as asked, and says where every part goes, the same on both sides. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
 import { chartFaults, layoutChart } from '../chart';
@@ -114,6 +114,27 @@ describe('every animal as it comes', () => {
 
   it('is the same every time', () => { for (const s of SPECIES) expect(planAnimal(animal(s)).text).toBe(PLANS.get(s)!.text); });
 });
+
+it('the same animal in every browser: sines, powers and logarithms that differ in the last digit change nothing', async () => {
+  // (as for the lace balls, core/ball/generate.test.ts; the modules anew each time, for they remember the parts they have worked out)
+  const names = ['sin', 'cos', 'tan', 'asin', 'acos', 'atan2', 'exp', 'log', 'cbrt', 'hypot', 'pow'] as const, real = Object.fromEntries(names.map((n) => [n, Math[n]])) as Record<string, (...x: number[]) => number>;
+  const work = async () => {
+    vi.resetModules();
+    const A = await import('.'), M = await import('./maker'), { paramSetById: set } = await import('../params');
+    const plans = A.SPECIES.flatMap((s) => [1, 0.7].map((f) => { const d = A.animal(s), p = A.planAnimal({ ...d, sizeCm: d.sizeCm * f }); return [p.text, p.heightCm]; }));
+    // the outline each part is planned with comes from a solver, which would make a tenth of a per cent of a last digit: to the last digit
+    const m = new M.Maker(set('dk-3_4.0mm')!), outline = PLANS.get('bear')!.defs.filter((d) => !d.flat).map((d) => m.def(d.name, d.rounds.map((r) => r.count), 'main', { before: [] }).out);
+    return { plans, outline };
+  };
+  const here = await work(); let k = 0, changed = 0;
+  try {
+    for (const every of [3, 1]) {
+      for (const n of names) (Math as unknown as Record<string, unknown>)[n] = (...x: number[]) => { const v = real[n](...x); if (++k % every) return v; changed++; return v * (1 + (k % 2 ? 1 : -1) * 2 ** -52); };
+      expect(await work()).toEqual(here);
+    }
+  } finally { for (const n of names) (Math as unknown as Record<string, unknown>)[n] = real[n]; vi.resetModules(); }
+  expect(changed).toBeGreaterThan(1000);
+}, 60000);
 
 describe('a design changed', () => {
   const plain = (d: AnimalDesign, what: string) => { const p = planAnimal(d), c = compilePattern(p.text); expect(c.diagnostics.map((x) => `${what}: ${x.code} ${x.message}`)).toEqual([]); expect(Math.abs(p.heightCm / d.sizeCm - 1), `${what}: ${p.heightCm} for ${d.sizeCm}`).toBeLessThan(0.055); return p; };

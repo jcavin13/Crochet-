@@ -364,7 +364,7 @@ export class StepParser {
       if (this.word(t, 'over')) {
         this.i++;
         const s = this.i;
-        out.rounds = this.rnds(ex); out.roundsSpan = this.spanFrom(s);
+        out.over = this.rnds(ex); out.overSpan = this.spanFrom(s);
         centred();
       } else if (this.word(t, 'laid')) {
         this.i++;
@@ -382,7 +382,7 @@ export class StepParser {
       } else if (this.word(t, 'all') && this.word(this.peek(1), 'round', 'around')) {
         this.i += 2;
         const s = this.i, r = this.rnds(ex);
-        out.how = 'round'; out.rounds = [r[0], r[0]]; out.roundsSpan = this.spanFrom(s);
+        out.how = 'round'; out.over = [r[0], r[0]]; out.overSpan = this.spanFrom(s);
       } else if (this.word(t, 'edge') && this.word(this.peek(1), 'to') && this.word(this.peek(2), 'edge')) {
         this.i += 3;
         out.how = 'round';

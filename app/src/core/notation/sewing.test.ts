@@ -1,6 +1,8 @@
 /** Sewing lines (spec/project.md 3.y): what they mean, how they are written back, and what is said when one is wrong. */
 import { describe, expect, it } from 'vitest';
-import { compilePattern, parse, print, sewingText } from '.';
+import { animal, planAnimal } from '../animal';
+import { stripSrc } from '../graph';
+import { compilePattern, parse, print, rewrite, sewingText } from '.';
 import type { DetailAst, HoldAst, SewAst } from './ast';
 
 const PIECES = `title: T
@@ -51,8 +53,8 @@ describe('sewing lines', () => {
   });
 
   it('say what they say', () => {
-    expect(one(FORMS[0])).toMatchObject({ how: 'open', piece: { name: 'Left ear' }, to: { name: 'Body' }, rounds: [5, 9], at: { round: 7, st: 12 } });
-    expect(one(FORMS[1])).toMatchObject({ rounds: [5, 5], at: { st: 12.5 }, ways: ['down', 'forwards'], turn: { spot: { round: 2, st: 3 }, side: 'top' } });
+    expect(one(FORMS[0])).toMatchObject({ how: 'open', piece: { name: 'Left ear' }, to: { name: 'Body' }, over: [5, 9], at: { round: 7, st: 12 } });
+    expect(one(FORMS[1])).toMatchObject({ over: [5, 5], at: { st: 12.5 }, ways: ['down', 'forwards'], turn: { spot: { round: 2, st: 3 }, side: 'top' } });
     expect(one(FORMS[2])).toMatchObject({ how: 'flat', from: { round: 4, st: 1 }, until: { round: 7, st: 6 }, cupped: true, ways: ['up'] });
     // the gap where the round begins lies after its last stitch
     expect(one(FORMS[4])).toMatchObject({ how: 'round', turn: { spot: { round: 5, st: 18.5 } } });
@@ -88,5 +90,25 @@ describe('sewing lines', () => {
     // `sew:` and `eyes:` were unknown headers before, and still are
     for (const h of ['sew: Left ear to Body.', 'eyes: 9 mm']) expect(compilePattern(`${h}\n${PIECES}`).diagnostics.map((d) => d.code)).toContain('W_UNKNOWN_HEADER');
     expect(compilePattern(`${PIECES}# sew Left ear to Body: over Rnds 5-9.`).pattern!.graph.sewing).toBeUndefined();
+  });
+});
+
+describe('an animal switched between US and UK terms', () => {
+  it('keeps every note above the line it speaks of, sewing lines included, and comes back word for word', () => {
+    for (const s of ['bear', 'sheep'] as const) {
+      const us = planAnimal(animal(s)).text, uk = rewrite(us, { terms: 'UK' }), notes = (t: string) => t.split('\n').filter((l) => l.startsWith('#'));
+      expect(notes(uk)).toEqual(notes(us));
+      // (a sewing line names no stitch, so it reads the same; the note before it is the one that stood there)
+      const under = (t: string) => { const L = t.split('\n'); return L.flatMap((l, k) => (/^(sew|hold|eyes?|nose|mouth) /.test(l) ? [[L[k - 1], l]] : [])); };
+      expect(under(uk).length).toBeGreaterThan(8);
+      expect(under(uk)).toEqual(under(us));
+      expect(uk).toContain('terms: UK'); expect(uk).toMatch(/Rnd 3: \*dc, inc\* x6\. \(18\)/);
+      const back = rewrite(uk, { terms: 'US' });
+      expect(rewrite(back, { terms: 'UK' })).toBe(uk);
+      expect(stripSrc(compilePattern(back).pattern!).graph).toEqual(stripSrc(compilePattern(us).pattern!).graph);
+      expect(stripSrc(compilePattern(uk).pattern!).graph.sewing).toEqual(stripSrc(compilePattern(us).pattern!).graph.sewing);
+      // one block: no empty line between a sewing line and the next note
+      const L = uk.split('\n'), first = L.findIndex((l) => l.startsWith('hold ')); expect(L.slice(first).filter((l) => l === '').length).toBeLessThanOrEqual(1);
+    }
   });
 });

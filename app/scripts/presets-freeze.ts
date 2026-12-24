@@ -15,6 +15,9 @@
  *                                          a snapshot already frozen is never rewritten
  *   npm run presets:freeze -- --only doily one designer (with --check too)
  *
+ * A designer whose first presets are ready but not frozen yet (AWAITING in app/src/app/frozen/catalog.ts) is only named, until it is
+ * frozen by name with --only.
+ *
  * The check reads the snapshots and compiles them; it never re-runs a generator, so a new designer
  * version (generators v7) changes what a seed makes without touching any preset. A frozen preset is
  * text forever: to change one, add a preset under a new id.
@@ -22,7 +25,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DESIGNERS, presetCatalog, type Designer } from '../src/app/frozen/catalog';
+import { DESIGNERS, presetCatalog, waiting, type Designer } from '../src/app/frozen/catalog';
 import { runGenerator } from '../src/app/frozen/generators';
 import { presetKey } from '../src/app/frozen/key';
 import { sha16, stitchFingerprint, type CompiledRecord } from '../src/app/frozen/compiled';
@@ -49,7 +52,9 @@ const t0 = Date.now();
 const old: FrozenManifest = existsSync(MANIFEST_JSON) ? JSON.parse(readFileSync(MANIFEST_JSON, 'utf8')) : { version: MANIFEST_VERSION, about: '', presets: [] };
 const compiled: CompiledRecord = existsSync(COMPILED_JSON) ? JSON.parse(readFileSync(COMPILED_JSON, 'utf8')) : { about: '', presets: {} };
 const byFile = new Map(old.presets.map((e) => [e.file, e]));
-const catalog = presetCatalog(only);
+/** ready, not frozen, and not asked for by name */
+const later = DESIGNERS.filter((d) => waiting(d, old.presets) && (check || d !== only));
+const catalog = presetCatalog(only).filter((e) => !later.includes(e.designer));
 const files = new Set(catalog.map((e) => `${e.designer}/${e.file}.cro`));
 if (files.size !== catalog.length) problems.push('two presets of one designer map to the same file name');
 
@@ -108,7 +113,7 @@ if (!check && (!existsSync(COMPILED_JSON) || readFileSync(COMPILED_JSON, 'utf8')
 
 // 3. data/MANIFEST.csv: one row per file in data/presets/
 const csv = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-const NAMES: Record<string, string> = { doily: 'Doily designer', mandala: 'Mandala designer', snowflake: 'Snowflake designer', edging: 'Edging designer', motif: 'Motif designer', amigurumi: 'Amigurumi shape tab', blanket: 'Blanket studio' };
+const NAMES: Record<string, string> = { doily: 'Doily designer', mandala: 'Mandala designer', snowflake: 'Snowflake designer', edging: 'Edging designer', motif: 'Motif designer', amigurumi: 'Amigurumi shape tab', blanket: 'Blanket studio', ball: 'Lace ball designer' };
 const rowFor = (e: FrozenEntry) => [
   `data/presets/${e.file}`, `Frozen preset: ${e.label} (${NAMES[e.designer]})`, '', 'project', '2026', '', 'CC0-1.0', e.date ?? DATE,
   'frozen preset text (seed contract, decision 65): the app opens this preset from this file',
@@ -128,6 +133,7 @@ if (csvStale && !check) {
   wrote++;
 }
 
+for (const d of later) if (!only || only === d) console.log(`${d}: ${presetCatalog(d).length} presets are ready but not frozen yet (npm run presets:freeze -- --only ${d})`);
 const secs = ((Date.now() - t0) / 1000).toFixed(1);
 if (problems.length) {
   console.error(`presets:freeze${check ? ' --check' : ''}: ${problems.length} problem(s)\n  ${problems.join('\n  ')}`);

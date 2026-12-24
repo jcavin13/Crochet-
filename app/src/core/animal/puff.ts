@@ -5,10 +5,11 @@
  */
 import { simConfig } from '../params';
 import type { RoundRing } from '../project/sewing';
+import { same } from '../sim/detmath';
 import { Lbfgs } from '../sim/lbfgs';
 import { STUFFED_STRETCH } from '../sim/stuff';
 
-const TAU = 2 * Math.PI;
+const TAU = 2 * Math.PI, dist = (a: number, b: number) => Math.sqrt(a * a + b * b);
 /** Stiffness of the filling, and of the bend from one round to the next, against the springs: how it is solved, not where it ends. */
 const FILL = 0.02, BEND = 0.12;
 
@@ -31,7 +32,7 @@ export function puffed(rings: readonly RoundRing[]): { r: number; z: number }[] 
     }
     return V;
   };
-  const stretch = (x: ArrayLike<number>) => { let d = 0; for (let k = 0; k < K; k++) d += TAU * x[k] + N[k] * Math.hypot(x[k] - (k ? x[k - 1] : 0), x[K + k] - (k ? x[K + k - 1] : x[2 * K])); return d / rest - 1; };
+  const stretch = (x: ArrayLike<number>) => { let d = 0; for (let k = 0; k < K; k++) d += TAU * x[k] + N[k] * dist(x[k] - (k ? x[k - 1] : 0), x[K + k] - (k ? x[K + k - 1] : x[2 * K])); return d / rest - 1; };
   let x: Float64Array = x0, V0 = Math.max(1, volume(x0));
   const solve = () => {
     const o = new Lbfgs((y, g) => {
@@ -57,7 +58,7 @@ export function puffed(rings: readonly RoundRing[]): { r: number; z: number }[] 
     o.run(Infinity);
     x = o.x;
   };
-  for (let k = 0; k < 9; k++) { solve(); const s = stretch(x); if (Math.abs(s - STUFFED_STRETCH.firm) < 2e-3) break; V0 *= Math.exp(Math.max(-0.5, Math.min(0.5, 3 * (STUFFED_STRETCH.firm - s)))); }
+  for (let k = 0; k < 9; k++) { solve(); const s = stretch(x); if (Math.abs(s - STUFFED_STRETCH.firm) < 2e-3) break; V0 *= same(Math.exp(Math.max(-0.5, Math.min(0.5, 3 * (STUFFED_STRETCH.firm - s))))); }
   const base = x[2 * K];
   return rings.map((_, k) => ({ r: Math.max(0, x[k]), z: x[K + k] - base }));
 }

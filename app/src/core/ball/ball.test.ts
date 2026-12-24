@@ -26,7 +26,7 @@ const worn = (p: BallPlan) => {
   const pat = compiled(p), set = paramsFor(pat), job = setupBall(buildNetwork(pat.graph, set, simConfig), simConfig, { thread: diameterFor(categoryKey(set.yarn_weight)) });
   job.run();
   const r = job.report()!, own = (xs: number[]) => [...new Set(xs.map((k) => (k % p.rounds.length) + 1))].sort((a, b) => a - b);
-  return { cm: r.diameter / 10, narrow: own(r.narrow), full: own(r.full) };
+  return { cm: r.diameter / 10, narrow: own(r.narrow), full: own(r.full), at: job.positions(), pat };
 };
 const nodes = (g: Graph, r: number) => g.nodes.slice(g.rounds[r].first, g.rounds[r].last + 1);
 /** Width of a round laid straight, from the compiled stitches: every stitch and every chain of a loop. */
@@ -98,6 +98,28 @@ describe('two halves', () => {
   });
 });
 
+describe('a swirl', () => {
+  /**
+   * How steeply the bands wind on the settled ball, round by round, in degrees from the line pole to pole. A round of m bands alike
+   * has a phase, the angle of the sum of e^(i·m·azimuth) over its dc: divided by m it says where the bands stand.
+   */
+  const winding = (p: BallPlan) => {
+    const { at, pat } = worn(p), g = pat.graph, m = p.design.order;
+    const round = g.rounds.map((_, r) => { const dc = nodes(g, r).filter((n) => stitchCounting(n) && (n.countsAs ?? n.type) === 'dc').map((n) => { const [x, y, z] = [0, 1, 2].map((d) => at[3 * n.id + d]); return { az: Math.atan2(y, x), lat: Math.acos(z / Math.hypot(x, y, z)) }; }); return { phase: Math.atan2(dc.reduce((s, q) => s + Math.sin(m * q.az), 0), dc.reduce((s, q) => s + Math.cos(m * q.az), 0)), lat: dc.reduce((s, q) => s + q.lat, 0) / dc.length }; });
+    return round.slice(1).map((b, k) => { const a = round[k], d = b.phase - a.phase, turn = (d - 2 * Math.PI * Math.round(d / (2 * Math.PI))) / m, lat = (a.lat + b.lat) / 2; return { lat: (180 * lat) / Math.PI, deg: (180 * Math.atan2(turn * Math.sin(lat), b.lat - a.lat)) / Math.PI }; });
+  };
+  it('slow eddy: the bands slant one way from pole to pole, never standing still', () => {
+    const w = winding(styled('slow-eddy')).filter((x) => x.lat > 40 && x.lat < 150), way = Math.sign(w[3].deg);
+    expect(w.length).toBeGreaterThan(12);
+    for (const x of w) { expect(way * x.deg, `at ${x.lat.toFixed(0)} degrees`).toBeGreaterThan(33); expect(way * x.deg, `at ${x.lat.toFixed(0)} degrees`).toBeLessThan(65); }
+    // more net than band, or the slant is not seen
+    for (const r of styled('slow-eddy').rounds.slice(5, -5)) expect(r.tier.spots.reduce((n, x) => n + (x.e.kind === 'st' && x.e.type === 'dc' ? x.w : 0), 0) / r.tier.width, `round ${r.n}`).toBeLessThan(0.5);
+  });
+  it('bands that go straight up are told from it', () => {
+    for (const x of winding(styled('paper-lantern')).filter((q) => q.lat > 40 && q.lat < 150)) expect(Math.abs(x.deg)).toBeLessThan(25);
+  });
+});
+
 describe('one unbroken spiral', () => {
   const turns = (p: BallPlan) => p.rounds.map((r) => r.tier.spots.filter((x) => x.e.kind === 'sp').map((x) => (x.e as { len: number }).len));
   it('has no joins and no slip stitches, and says so', () => {
@@ -121,10 +143,16 @@ describe('one unbroken spiral', () => {
   it('a band comes one loop earlier every turn, right beside the group below', () => {
     for (const order of RIBBON_TURNS) for (const form of [0, 1]) {
       const p = sketchBall({ ...base, idea: 'ribbon', construction: 'spiral', order, form }), every = bandEvery(order), g = compiled(p).graph, tall = form ? 5 : 3;
-      const at = g.rounds.map((_, r) => { const seen = new Map<number, number>(); let i = -1; for (const n of nodes(g, r)) for (const a of n.into) if ('space' in a) { if (!seen.has(a.space)) seen.set(a.space, 0) && i++; seen.set(a.space, seen.get(a.space)! + 1); } return [...seen.values()].flatMap((n, k) => (n === tall ? [k] : [])); });
+      const size = g.rounds.map((_, r) => { const seen = new Map<number, number>(); for (const n of nodes(g, r)) for (const a of n.into) if ('space' in a) seen.set(a.space, (seen.get(a.space) ?? 0) + 1); return [...seen.values()]; }), name = `${order} ${form}`;
+      const at = size.map((x) => x.flatMap((n, k) => (n > 1 ? [k] : []))), has = at.flatMap((x, r) => (r > 0 && x.length ? [r] : [])), [first, last] = [has[0], has[has.length - 1]];
       let moved = 0;
-      for (let r = 3; r < at.length - 7; r++) for (const k of at[r]) if (k > 0) { expect(at[r + 1], `turn ${r + 1} of ${order}`).toContain(k - 1); moved++; }
+      for (let r = first; r < last - 1; r++) for (const k of at[r]) if (k > 0) { expect(at[r + 1], `turn ${r + 1} of ${name}`).toContain(k - 1); moved++; }
       expect(moved).toBeGreaterThan(20);
+      // it grows out of the net and runs out into it: 2 dc, one more after the other, full in the middle, and back
+      const along = size.slice(first, last + 1).flat().filter((n) => n > 1), top = along.indexOf(tall);
+      expect([along[0], Math.max(...along), along[along.length - 1]], name).toEqual([2, tall, 2]);
+      along.forEach((n, k) => { if (k) { const by = n - along[k - 1]; expect(k <= top ? by === 0 || by === 1 : by === 0 || by === -1, `${name} group ${k}: ${along[k - 1]} then ${n}`).toBe(true); } });
+      expect(p.text).toContain(`Groups of dc begin in Rnd ${first + 1}: 2 dc at first, later ${tall},`);
       expect(order % every).toBe(1);
     }
     expect(() => sketchBall({ ...base, idea: 'ribbon', construction: 'spiral', order: 18 })).toThrow(/winds well in turns of/);

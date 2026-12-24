@@ -2,7 +2,8 @@
  * Public API of the notation package: text ⇄ AST, and the one-call text → pattern convenience.
  *
  *   parse(text)                 → { ast, diagnostics }
- *   print(ast, { terms })       → canonical notation text (US or UK)
+ *   print(ast, { terms })       → canonical notation text (US or UK), without comments
+ *   rewrite(text, { terms })    → the same for a whole text, every comment where it was
  *   compilePattern(text)        → { pattern?, ast, diagnostics }   (pattern only if no errors)
  *   formatDiagnostic(d, file?)  → "file:line:col severity CODE message"
  */
@@ -21,6 +22,7 @@ export type { ColorMigration } from './migrate';
 export type { ParseResult } from './parser';
 export { print, sewingText } from './printer';
 export type { PrintOptions } from './printer';
+export { rewrite, type RewriteOptions } from './rewrite';
 export { tokenize } from './lexer';
 export type { Token } from './lexer';
 export { copyIn, termsLabel } from './copyTerms';

@@ -10,6 +10,7 @@
 import type { DiagnosticCode, Graph, Piece, Severity, Sewing, SewnDetail, SewnPart, Spot } from '../graph/types';
 import { nodeCounts } from '../graph/targets';
 import type { DetailAst, HoldAst, SewAst, Span, SpotAst } from '../notation/ast';
+import { same } from '../sim/detmath';
 import { stitchParam, type ParamSet } from '../params';
 
 const TAU = 2 * Math.PI;
@@ -44,7 +45,7 @@ export function ringsOf(g: Graph, P: Pick<Piece, 'firstRound' | 'lastRound'>, pa
     });
     // a spiral climbs one round in every turn and its stitches stand square on it, so each round falls back a little against
     // the one before, a narrow tube's most (LEAN: as in the filled shapes of the Stuffed view)
-    const lean = last && !g.rounds[r].joined && !g.rounds[r - 1].joined ? (LEAN * h * h) / (TAU * rr * rr) : 0, turn = (c || s ? Math.atan2(s, c) : last?.turn ?? 0) - lean;
+    const lean = last && !g.rounds[r].joined && !g.rounds[r - 1].joined ? (LEAN * h * h) / (TAU * rr * rr) : 0, turn = same((c || s ? Math.atan2(same(s), same(c)) : last?.turn ?? 0) - lean);
     ids.forEach((i, k) => at.set(i, turn + (TAU * k) / n));
     out.push({ count: n, r: rr, z: 0, turn, w, h });
   }
@@ -54,7 +55,7 @@ export function ringsOf(g: Graph, P: Pick<Piece, 'firstRound' | 'lastRound'>, pa
     for (let q = -2; q <= 2; q++) { const j = k + q, f = 3 - Math.abs(q); s += f * (j === -1 ? 0 : j < 0 ? -out[0].r : out[Math.min(j, out.length - 1)].r); W += f; }
     return s / W;
   });
-  out.forEach((R, k) => { if (k) R.z = out[k - 1].z + Math.sqrt(Math.max(0, R.h * R.h - (even[k] - even[k - 1]) ** 2)); });
+  out.forEach((R, k) => { if (k) R.z = out[k - 1].z + Math.sqrt(Math.max(0, R.h * R.h - (even[k] - even[k - 1]) * (even[k] - even[k - 1]))); });
   return out;
 }
 /** The angle of stitch `st` (1-based, may lie between two) of a round. */
@@ -107,8 +108,8 @@ export function resolveSewing(lines: (SewAst | HoldAst | DetailAst)[], g: Graph,
         if (sewnTo.has(id)) stop(`${who}: ${name(id)} is already sewn to ${name(sewnTo.get(id)!)}. A piece has one "sew" line.`, s.span, name(id));
         for (let q: number | undefined = to; q !== undefined; q = sewnTo.get(q)) if (q === id) stop(`${who}: ${name(to)} is itself sewn to ${name(id)}, so neither has a place. Leave out one of the two lines.`, s.span, name(id));
         const p: SewnPart = { piece: id, to, how: s.how };
-        if (s.how === 'round') p.rounds = s.rounds ? [roundIn(to, s.rounds[0], s.roundsSpan!, who), 0] : [pieces[to].lastRound, 0];
-        else if (s.rounds) p.rounds = [roundIn(to, s.rounds[0], s.roundsSpan!, who), roundIn(to, s.rounds[1], s.roundsSpan!, who)];
+        if (s.how === 'round') p.rounds = s.over ? [roundIn(to, s.over[0], s.overSpan!, who), 0] : [pieces[to].lastRound, 0];
+        else if (s.over) p.rounds = [roundIn(to, s.over[0], s.overSpan!, who), roundIn(to, s.over[1], s.overSpan!, who)];
         if (s.how === 'round') p.rounds![1] = p.rounds![0];
         if (s.at) p.at = spotIn(to, s.at, who);
         if (s.from) p.from = spotIn(to, s.from, who);
@@ -116,7 +117,7 @@ export function resolveSewing(lines: (SewAst | HoldAst | DetailAst)[], g: Graph,
         if (s.cupped) p.cupped = true;
         if (s.ways) p.ways = s.ways;
         if (s.turn) p.turn = { spot: spotIn(id, s.turn.spot, who), side: s.turn.side };
-        if (p.at && p.rounds && (p.at.round < p.rounds[0] - 1 || p.at.round > p.rounds[1])) stop(`${who}: the middle, Rnd ${s.at!.round}, does not lie in Rnds ${s.rounds![0]}-${s.rounds![1]}.`, s.at!.span, name(id));
+        if (p.at && p.rounds && (p.at.round < p.rounds[0] - 1 || p.at.round > p.rounds[1])) stop(`${who}: the middle, Rnd ${s.at!.round}, does not lie in Rnds ${s.over![0]}-${s.over![1]}.`, s.at!.span, name(id));
         sewnTo.set(id, to); spans.set(p, s); out.parts.push(p);
       }
     } catch (e) { if (!(e instanceof Wrong)) fail(e); }

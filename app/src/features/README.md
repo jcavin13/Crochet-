@@ -16,6 +16,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 | Design | `#/design` | `gallery/DesignHub.tsx` | Design hub: one card per designer |
 | Design | `#/designer?kind=doily\|snowflake\|mandala` | `designer/` | Round lace designers (one route, told apart by `kind`) |
 | Design | `#/motifs`, `#/blanket`, `#/edging`, `#/amigurumi` | `motif/`, `blanket/`, `edging/`, `amigurumi/` | Other designers |
+| Design | `#/balls` | `balls/` | Lace balls (`core/ball`): works in Web Workers (`work.ts`, `useBall.ts`), shows the quick drawing (`drawing.ts`) at once and then the "On a ball" view; `?design=<id>` opens a design, `?saved=<id>` a saved ball |
 | Design | `#/hats` | `hats/` | Hats from the crown down (`core/hat`); its own side drawing (`drawing.ts`) shows folded ribs, rolled edges, stripes and textures |
 | Pattern | `#/editor/:id?` (`#/pattern/:id?` redirects) | `editor/` | Workspace view "Editor" |
 | Pattern | `#/chart/:id?` | `chart/` | Workspace view "Chart" |
@@ -77,7 +78,8 @@ Selection: the user's setting (About & settings) unless it is `'auto'`; then the
 - **Pattern text is shown as written**, in the terms of its own `terms:` line (US when there is
   none). The app never rewrites stored text to match the setting. The Editor's "Written in" switch
   is the one place that rewrites a pattern in the other terms, on request, through the printer
-  (lossless: refused when the stitches would change), and it does not change the setting.
+  (lossless: refused when the stitches would change; comments stay where they are, word for word,
+  `core/notation/rewrite.ts`), and it does not change the setting.
 - **Everything the app writes itself follows Settings → Stitch terms**: chart legend and stitch
   tips (and the SVG/PNG export), counter steps, round lines and counts, designer summaries and
   preset descriptions, stitch names in labels and tooltips. App copy is written in US terms and
