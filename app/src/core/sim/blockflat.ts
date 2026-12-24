@@ -17,6 +17,8 @@ import { analyzeFlatness, midRingCovers } from '../flatness';
 import { blockingConfig, pinRound, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
 
 /** setupFlatBlock's error when the reference embedding leaves the piece undrawn or unpinned. */
+/** (7.9) the sizes a shawl is tried at, as shares of its drawing; how closely it is solved, and in how many steps its size is found */
+export const SHAWL_S_MIN = 0.9, SHAWL_S_MAX = 1.2, SHAWL_GTOL = 3e-4, SHAWL_STEPS = 4;
 export const NO_LAYOUT = 'blocking from the reference: the chart layout does not draw this piece (no verdict)';
 
 /**
@@ -907,6 +909,8 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   const inc = new Uint8Array(N);
   for (let p = 0; p < N; p++) inc[p] = Number.isNaN(emb.P[2 * p]) ? 0 : 1;
   const pins = selectPins(net, emb, mode, config);
+  // (7.9) a shawl has thousands of loops that hang free: it is solved to a tenth of a millimetre, in fewer steps
+  const gtol = pins.shawl ? SHAWL_GTOL : bc.gtol, steps = pins.shawl ? SHAWL_STEPS : bc.search_steps;
   const nodes = pins.nodes;
   // no verdict without a layout: a piece the reference embedding cannot draw (or pin) is not blocked
   let drawn = 0, stitches = 0;
@@ -1028,7 +1032,8 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // buckling or by the centre twisting round (a soft mode of a centre of chain loops), which the pull
   // reads as taut. The floor is the median over those pins of tip radius / pin radius (at most 1).
   const armFloor = armReachFloor(net, emb.P, c, nodes, T);
-  const tol = bc.compression_tol, wTol = bc.wave_tol, sLo = Math.max(bc.s_min * floor, armFloor), sHi = bc.s_max;
+  // (7.9) a shawl is drawn at the lengths of its own stitches: it is never taut much inside that
+  const tol = bc.compression_tol, wTol = bc.wave_tol, sLo = Math.max(bc.s_min * floor, armFloor, pins.shawl ? SHAWL_S_MIN : 0), sHi = pins.shawl ? SHAWL_S_MAX : bc.s_max;
   // fullness inside an edge the count rule calls flat is pressed out at the natural size, not pulled
   // out by stretching the whole piece (§7.3): within t2, a judged round other than the pinned one
   const absorbs = (r: SolveRec) => !!edge && !edge.full && r.compression[0] <= bc.t2 && r.compression[1] !== pr;
@@ -1036,7 +1041,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   let cur: { key: string; s: number; start: SolveRec | null; sStart: number; opt: Lbfgs | null; t: number; then: (r: SolveRec) => void } | null = null;
   let finished: FlatBlockResult | null = null;
   // the planned number of solves (for progress): 2 + search steps
-  const planned = 3 + 2 * bc.search_steps;
+  const planned = 3 + 2 * steps;
   // (2026-12-11) every solve made, by key: the search can ask for one twice (the natural size is the
   // reference size, then s_max from it again), and gets the same solve
   const made = new Map<string, FlatSolveRaw>();
@@ -1056,7 +1061,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     Y2.set(base);
     const x0 = new Float64Array(2 * free.length);
     free.forEach((p, q) => { x0[2 * q] = base[2 * p]; x0[2 * q + 1] = base[2 * p + 1]; });
-    return new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 40000, strict: true, maxLs: LINE_SEARCH_MAX });
+    return new Lbfgs(fg, x0, { gtol: gtol, maxIter: 40000, strict: true, maxLs: LINE_SEARCH_MAX });
   };
   const keyOf = (s: number, start: SolveRec | null, sStart: number) => solveKey(s, start ? start.key : 'ref', sStart);
   const request = (s: number, start: SolveRec | null, sStart: number): FlatSolveRequest => ({ key: keyOf(s, start, sStart), s, start: start ? start.Y : null, sStart });
@@ -1070,20 +1075,30 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     if (opts.pool) opts.pool.want(ahead.filter((r) => r.key !== key && !made.has(r.key)), key);
   };
   let pinArm = 0;
-  // (7.9) the pull is what the points of a shawl hold, not the wire along its long edge
-  const pull = pins.shawl ? nodes.slice(0, pins.shawl.points) : nodes;
-  pull.forEach((_, k) => { pinArm += Math.sqrt((A[2 * k] - c[0]) ** 2 + (A[2 * k + 1] - c[1]) ** 2); });
+  nodes.forEach((_, k) => { pinArm += Math.sqrt((A[2 * k] - c[0]) ** 2 + (A[2 * k + 1] - c[1]) ** 2); });
+  // (7.9) A shawl is taut when its yarn is: how far its courses and wales are stretched on the whole, slack loops and all, as the force of a
+  // chain stretched so. (The mean pull on a pin says little there: the points of a border stand far apart and pull at their own shells,
+  // and half the pins are on the wire.)
+  const shawlTension = (Y: Float64Array): number => {
+    let d = 0, L = 0;
+    for (const q of sel) {
+      const a = net.I[q], b = net.J[q];
+      if ((net.kind[q] !== WALE && net.kind[q] !== COURSE) || a >= net.nNodes || b >= net.nNodes) continue;
+      d += Math.sqrt((Y[2 * a] - Y[2 * b]) ** 2 + (Y[2 * a + 1] - Y[2 * b + 1]) ** 2); L += net.L[q];
+    }
+    return config.k_course * (net.params.stitches.ch?.stiffness ?? 1) * (d / L - 1);
+  };
   /** The solve the optimiser reached (fg's state is this solve's: no other evaluation since). */
   const rawOf = (opt: Lbfgs, t: number): FlatSolveRaw => {
     // the pins' pull: dE/ds = sum over pins of dE/dx_pin . (A - c) (A = T but for pins on one ring)
     fg(opt.x, new Float64Array(opt.x.length));
     let dEds = 0;
-    pull.forEach((i, k) => { dEds += G2[2 * i] * (A[2 * k] - c[0]) + G2[2 * i + 1] * (A[2 * k + 1] - c[1]); });
-    const force = pinArm > 0 ? dEds / pinArm : 0;
+    nodes.forEach((i, k) => { dEds += G2[2 * i] * (A[2 * k] - c[0]) + G2[2 * i + 1] * (A[2 * k + 1] - c[1]); });
     const Y = Float64Array.from(base);
     free.forEach((p, q) => { Y[2 * p] = opt.x[2 * q]; Y[2 * p + 1] = opt.x[2 * q + 1]; });
     stand(Y);
-    return { Y, iters: opt.iter, gnorm: opt.gnorm, status: opt.status, pull: force, ms: clock() - t };
+    const pull = pins.shawl ? shawlTension(Y) : pinArm > 0 ? dEds / pinArm : 0;
+    return { Y, iters: opt.iter, gnorm: opt.gnorm, status: opt.status, pull, ms: clock() - t };
   };
   const finishSolve = (raw: FlatSolveRaw) => {
     const { key, s, then } = cur!;
@@ -1094,7 +1109,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     // within 10 × gtol counts as converged, and says so (`loose`)
     const strictOk = raw.status === 'converged';
     const rec: SolveRec = {
-      key, s, Y, converged: strictOk || gnorm <= 10 * bc.gtol, loose: !strictOk && gnorm <= 10 * bc.gtol, gnorm, iters: raw.iters, ms: raw.ms,
+      key, s, Y, converged: strictOk || gnorm <= 10 * gtol, loose: !strictOk && gnorm <= 10 * gtol, gnorm, iters: raw.iters, ms: raw.ms,
       status: STATUS_WORD[raw.status],
       rounds, compression: worst(rounds, skip, -1, loopsR), stretch: worst(rounds, skip, 1), pull: raw.pull, wave: waveOf(Y, rounds),
     };
@@ -1132,8 +1147,8 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     };
     const rec = r1!;
     if (taut(rec)) {
-      startSolve(sLo, rec, 1, (rlo) => { if (taut(rlo)) { natural = rlo; then(); } else bisectNat(sLo, rec, bc.search_steps); },
-        keepHi(sLo, rec, bc.search_steps, afterNatural));
+      startSolve(sLo, rec, 1, (rlo) => { if (taut(rlo)) { natural = rlo; then(); } else bisectNat(sLo, rec, steps); },
+        keepHi(sLo, rec, steps, afterNatural));
     } else {
       startSolve(sHi, rec, 1, (rhi) => {
         if (!taut(rhi)) { natural = rec; then(); return; }   // never taut: the reference size
@@ -1144,7 +1159,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
           startSolve(mid, hi, hi.s, (rm) => { if (taut(rm)) up(lo, rm, left - 1); else up(mid, hi, left - 1); },
             keepHi(mid, hi, left - 1, afterNatural));
         };
-        up(1, rhi, bc.search_steps);
+        up(1, rhi, steps);
       }, afterNatural(rec));
     }
   };
@@ -1163,7 +1178,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       if (nat.compression[0] <= tol || absorbs(nat)) { best = nat; finalize(); return; }
       if (nat.s >= sHi) { best = null; atHi = nat; finalize(); return; }
       startSolve(sHi, nat, nat.s, (rhi) => {
-        if (rhi.compression[0] > tol) { best = null; atHi = rhi; finalize(); } else bisect(nat.s, rhi, bc.search_steps);
+        if (rhi.compression[0] > tol) { best = null; atHi = rhi; finalize(); } else bisect(nat.s, rhi, steps);
       });
     });
   });

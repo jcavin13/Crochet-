@@ -282,8 +282,9 @@ export function SimView(props: SimViewProps) {
   const [upright, setUpright] = useState<number[] | null>(null);
   useEffect(() => { setUpright(null); }, [network, baseRotation]);
   useEffect(() => {
-    if (turnedByRows(kind, !!stuff) && frame?.step.done && frame.step.shownRound === nRounds - 1) setUpright(uprightRows(pattern.graph.rounds, frame.positions, baseRotation));
-  }, [kind.rows, !!stuff, frame, nRounds, pattern.graph.rounds, baseRotation]); // eslint-disable-line react-hooks/exhaustive-deps
+    // (a shawl hangs from its long edge: that stays on top, physics.md 7.9)
+    if (turnedByRows(kind, !!stuff) && !network?.shawl && frame?.step.done && frame.step.shownRound === nRounds - 1) setUpright(uprightRows(pattern.graph.rounds, frame.positions, baseRotation));
+  }, [kind.rows, !!stuff, frame, nRounds, pattern.graph.rounds, baseRotation, network]); // eslint-disable-line react-hooks/exhaustive-deps
   const rotation = upright ?? baseRotation;
   // flat pieces (and blocked ones) are best seen from well above, 3D shapes from the side
   const [elevation, setElevation] = useState(55);

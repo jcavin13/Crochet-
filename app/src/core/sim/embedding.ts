@@ -1168,7 +1168,7 @@ export const PIN_MODES: PinMode[] = ['auto', 'points', 'valleys', 'every'];
 
 export interface Pins {
   /** (7.9) a shawl: its pins stand at `targets` as they are; the first `points` of them hold it out, the others are row ends on the wire along the long edge */
-  shawl?: { points: number; pointed: boolean };
+  shawl?: { points: number; pointed: boolean; each: number };
   nodes: number[];
   /** [2 · nodes.length] targets in the reference embedding (scale 1) */
   targets: Float64Array;
@@ -1554,8 +1554,8 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
     let last = net.graph.rounds.length - 1;
     while (last > 0 && Number.isNaN(emb.P[2 * net.graph.rounds[last].last])) last--;
     if (last > 0) {
-      const { nodes, targets, points, pointed } = shawlPins(net.shawl, { g: net.graph, w: net.width, h: net.height, counting: net.graph.nodes.map(countsAsStitch) }, last, cfg.pin_spacing);
-      return { nodes, targets, shawl: { points, pointed }, centre: emb.centre, repeats: 0, symmetric: true, valleys: false, boundary: nodes, groups: [[nodes, 0]] };
+      const { nodes, targets, points, pointed, each } = shawlPins(net.shawl, { g: net.graph, w: net.width, h: net.height, counting: net.graph.nodes.map(countsAsStitch) }, last, cfg.pin_spacing);
+      return { nodes, targets, shawl: { points, pointed, each }, centre: emb.centre, repeats: 0, symmetric: true, valleys: false, boundary: nodes, groups: [[nodes, 0]] };
     }
   }
   const spacing = cfg.pin_spacing, band = cfg.pin_point_band, smooth = cfg.smooth_relief, deep = cfg.deep_relief;
