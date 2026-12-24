@@ -3,8 +3,8 @@
 import { matchRoutes } from 'react-router-dom';
 
 export type PageKey =
-  | 'home' | 'library' | 'paste' | 'vintage' | 'techniques' | 'help'
-  | 'design' | 'lace' | 'motifs' | 'blanket' | 'edging' | 'amigurumi' | 'animals' | 'hats' | 'balls' | 'pixel'
+  | 'home' | 'library' | 'vintage' | 'techniques' | 'help'
+  | 'design' | 'lace' | 'motifs' | 'blanket' | 'edging' | 'amigurumi' | 'hats' | 'balls' | 'pixel'
   | 'editor' | 'chart' | 'sim' | 'counter' | 'settings' | 'shared' | 'notfound';
 
 export type RouteDef =
@@ -15,7 +15,6 @@ export type RouteDef =
 export const ROUTE_TABLE: RouteDef[] = [
   { path: '/', page: 'home' },
   { path: '/library', page: 'library' },
-  { path: '/paste', page: 'paste' },
   { path: '/vintage/:slug?', page: 'vintage' },
   { path: '/techniques', page: 'techniques' },
   { path: '/help/notation', page: 'help' },
@@ -26,7 +25,6 @@ export const ROUTE_TABLE: RouteDef[] = [
   { path: '/blanket', page: 'blanket' },
   { path: '/edging', page: 'edging' },
   { path: '/amigurumi', page: 'amigurumi' },
-  { path: '/animals', page: 'animals' },
   { path: '/hats', page: 'hats' },
   { path: '/balls', page: 'balls' },
   { path: '/pixel', page: 'pixel' },

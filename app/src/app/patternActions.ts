@@ -1,6 +1,5 @@
 // UI-level pattern actions shared by Editor and Library (file export/import with toasts).
 import { toast } from '@/ui';
-import { isPasted } from '@/core/paste/source';
 import { downloadFile, exportCro, exportGraphJson, parseImport, pickFiles } from '@/store/io';
 import { useLibrary } from '@/store/library';
 import { shareLink } from '@/store/share';
@@ -38,19 +37,8 @@ export async function importPatterns(): Promise<string[]> {
   return ids;
 }
 
-/**
- * Copy a link that carries the pattern text itself. A pattern that was pasted in may be one somebody
- * bought: before its text goes into a link, that is said, and the link is made only on a second tap.
- */
+/** Copy a link that carries the pattern text itself. */
 export function copyShareLink(text: string) {
-  if (isPasted(text)) {
-    toast('This pattern was pasted in. If you bought it, it is for your own use, so please do not pass it on. Is it yours to share?', { ms: 15000, action: { label: 'Yes, copy the link', onClick: () => copyLink(text) } });
-    return;
-  }
-  copyLink(text);
-}
-
-function copyLink(text: string) {
   shareLink(text)
     .then((link) => navigator.clipboard.writeText(link).then(() => link))
     .then((link) => toast(`Link copied (${link.length.toLocaleString()} characters). It carries the pattern itself, so it opens the same pattern in any version of the app.`, { ms: 6000 }),

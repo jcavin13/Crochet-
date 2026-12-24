@@ -246,8 +246,6 @@ now.
   increases on one side.
 - **Limbs and branching.** It cannot make a body with legs. That needs segmentation into pieces
   and join instructions, as AmiGo does (`docs/literature_review.md` §1.1).
-  *(Since 2026-12-24 the animal builder does, for animals put together from parts of its own: §11. A body
-  drawn in the Shape tab still has none.)*
 - **Increase placement that follows curvature.** Increases are spread evenly and staggered around
   each round, which is right for a surface of revolution. AmiGo places them non-uniformly by
   curvature on general meshes. That is roadmap Phase 4.
@@ -583,31 +581,3 @@ wrong:
    brim, and counts placed one round further on). The body's counts are unchanged.
 
 The realised drawing changed for every design (the fit), but no count or text depends on it.
-
-## 11. Animals: parts, and where to sew them (2026-12-24)
-
-`app/src/core/animal/`: `animal(species)` is a design, `planAnimal(design)` works it out into parts, sewing lines and text. The sewing lines are part of the notation
-(`spec/project.md` 3.y), and the Stuffed view puts the animal together from the text alone (`spec/physics.md` 7.7). Pictures and checks:
-`docs/audit/2026-12-24-animals/`.
-
-- **Counts.** Heads, bodies and limbs are surfaces of revolution (`revolve`, a multiple of 6 stitches where the part is 21 or more around, of 3 or 2 where it is thinner). Ears, wings and fins are
-  worked in the round and pressed flat. A round of such a sheet is an arc round the first ring, half on each side, so its count is twice the length of that arc inside the outline
-  (`flatCounts`; a round ear: `discWidth`). A ring of 4 is the sharpest tip.
-- **Size.** Counts rounded to six make steps, and stuffing puffs up flat parts, so adding round heights was up to 27 % off (the turtle). `puff.ts` blows up the outline alone, every round a
-  circle, with the springs and the filling of the Stuffed view: 1 to 5 ms a part, within 5 mm of the solved shape. The whole is scaled until the head's top is as high as asked. Over all animals, three
-  yarns and sizes from 12 to 30 cm the solved height is within 4 %.
-- **Where to sew.** A place is chosen as a direction from the middle of the head or body and read off as a round and a stitch. Which stitch lies where depends on how the rounds lie over each other:
-  `ringsOf` turns each round to fit the stitches it is worked into, and lets a spiral fall back a little every round. Its stitches stand square on a line that climbs one round in a turn, so a round of
-  radius r falls back by about 1.1·h²/2πr² (fitted to the solved shapes; an arm of 10 stitches turns 20° over its length, a body 3°).
-  In life a spiral wanders more, by an amount that depends on the hand. The pattern therefore says to mark the middle of the front.
-- **Pairs.** The front of a round is taken to half a stitch and both sides are the same number of stitches from it. What is left between left and right is under a stitch: a spiral is half a round higher on one side
-  than on the other.
-- **Not covered.** Parts with a bend of their own (short rows), a head that is not round, two colours in one round, wire, weight in the seat. Sizes stand and fall with the gauge, and the app's
-  stitch sizes are for ordinary fabric, not for the tight one a toy needs.
-- **What can be chosen** (`choices.ts`). `offersOf` lists what an animal can have as it stands now, `refusal` says why one of these cannot be had together with the rest, `settled` leaves out
-  what gives way and names the choice that caused it, `choose` changes one thing and what must follow. The page has no rules of its own. A test makes every choice offered and checks that the pattern changes.
-- **The same in every browser.** Sines, powers and logarithms may differ in their last digit; what is decided by them, or goes into the solver of `puff.ts`, is rounded first (`same`, `sim/detmath.ts`).
-- **Eyes make room.** Eyes and muzzle are chosen by themselves, so a large one of either can reach the other. `besideMuzzle` (`face.ts`) moves the eyes up or out by the smallest step that clears the
-  seam, and leaves them where they belong when there is room, as on every animal as it comes. On the solved animal the two are then at most about 1 mm into each other, which felt and yarn give.
-- **The front of a pressed ear** is counted from the start of its widest round (`layer` in `maker.ts`), the same as in the Stuffed view. Counted from another round it is up to one stitch off, and the disc inside the ear sits askew.
-

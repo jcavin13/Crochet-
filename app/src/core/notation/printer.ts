@@ -9,8 +9,7 @@
  */
 import type { Terms } from '../graph/types';
 import type {
-  DetailAst, HoldAst, SewAst, SpotAst, TurnAst,
-  CountAnn, CountPart, Extent, Item, PatternAst, Place, RoundAst, RoundRef, StitchSpec, Target, Times, Unit,
+  CountAnn, CountPart, Extent, Item, PatternAst, Place, RoundAst, RoundRef, StitchSpec, Stop, Target, Times, Unit,
 } from './ast';
 import { nameOf, skipWord } from './vocab';
 import { joinMethodText, parseJoinMethod } from './project';
@@ -99,12 +98,6 @@ export function partsOf(ast: PatternAst, terms: Terms): { heads: Part[]; body: P
         case 'assembly':
           line(`assembly: ${same ? sec.text : assemblyText(sec, terms)}.`);
           break;
-        case 'sew': case 'hold': case 'detail': {
-          // sewing up stands together, without a line between
-          const k = ast.project.sections.indexOf(sec), before = ast.project.sections[k - 1]?.kind;
-          body.push({ text: sewingText(sec), gap: !(before === 'sew' || before === 'hold' || before === 'detail'), ...at(sec.span) });
-          break;
-        }
       }
     }
   }
@@ -115,29 +108,6 @@ export function partsOf(ast: PatternAst, terms: Terms): { heads: Part[]; body: P
 export function roundPieces(r: RoundAst, terms: Terms): { label: string; steps: string[]; count?: string } {
   const P = new Printer(terms);
   return { label: `${P.label(r)}:`, steps: r.items.map((i) => P.item(i)), ...(r.count ? { count: P.count(r.count) } : {}) };
-}
-
-const spotText = (s: SpotAst) => {
-  const a = Math.floor(s.st);
-  return s.st === a ? `st ${a} of Rnd ${s.round}` : `between sts ${a} and ${s.wrap ? 1 : a + 1} of Rnd ${s.round}`;
-};
-const turnText = (t: TurnAst) => `${spotText(t.spot)} at the ${t.side}`;
-/** `sew …`, `hold …`, `eyes on …` (spec/project.md 3): the same in US and UK terms, since they name no stitch. */
-export function sewingText(s: SewAst | HoldAst | DetailAst): string {
-  if (s.kind === 'hold') return `hold ${s.piece.name}: Rnd 1 at the ${s.first}${s.turn ? `, ${turnText(s.turn)}` : ''}.`;
-  if (s.kind === 'sew') {
-    const centred = () => { const t = spotText(s.at!); return t.startsWith('between') ? `centred ${t}` : `centred on ${t}`; };
-    const [a, b] = s.over ?? [0, 0];
-    const where = s.how === 'flat' || s.how === 'shut' ? `${s.how === 'flat' ? 'flat' : 'edge shut'}, from ${spotText(s.from!)} to ${spotText(s.until!)}` : s.how === 'laid' ? `laid flat, ${centred()}`
-      : s.how === 'round' ? (s.over ? `all round Rnd ${a}` : 'edge to edge') : `over ${a === b ? `Rnd ${a}` : `Rnds ${a}-${b}`}, ${centred()}`;
-    return `sew ${s.piece.name} to ${s.to.name}: ${[where, ...(s.cupped ? ['cupped'] : []), ...(s.ways ? [`pointing ${s.ways.join(' and ')}`] : []), ...(s.turn ? [turnText(s.turn)] : [])].join(', ')}.`;
-  }
-  const line = (l: DetailAst['lines'][number]) => l.map((x) => (x === 'ring' ? 'the ring' : spotText(x))).join(' to ');
-  const head = `${s.what} on ${s.piece.name}: `;
-  if (s.look !== 'eye') return `${head}${[`in ${s.color?.key}`, ...(s.look === 'filled' ? ['filled'] : []), s.lines.map((l) => `from ${line(l)}`).join(' and ')].join(', ')}.`;
-  const [p, q] = s.lines.map((l) => l[0]);
-  const where = p === 'ring' ? 'in the ring' : s.between && q && q !== 'ring' ? `between Rnds ${p.round} and ${p.round + 1}, either side of sts ${p.st + 0.5}${q.st - 0.5 > p.st + 0.5 ? `-${q.st - 0.5}` : ''}` : `at ${s.lines.map(line).join(' and ')}`;
-  return `${head}${[`${s.mm} mm`, ...(s.stitched ? [`stitched in ${s.color?.key}`] : []), where].join(', ')}.`;
 }
 
 /** Canonical text of an assembly line (after "assembly: "). */
@@ -176,11 +146,16 @@ class Printer {
   }
 
   round(r: RoundAst): string {
-    let s = `${this.label(r)}: ${this.items(r.items)}.`;
+    let s = `${this.label(r)}: ${r.like ? this.like(r.like) : this.items(r.items)}.`;
     if (r.count) s += ` ${this.count(r.count)}`;
     // "Rnds 2-3: …" then "Fasten off." on its own line: after the range's last round only
     if (r.fastenAfter) s += '\nFasten off.';
     return s;
+  }
+
+  /** `repeat Rows 3-6 4 times` (notation.md 3.18) */
+  like(l: NonNullable<RoundAst['like']>): string {
+    return `repeat ${l.word} ${l.from}${l.to > l.from ? `-${l.to}` : ''}${l.times ? ` ${l.times.n} ${l.times.more ? 'more ' : ''}${l.times.n === 1 ? 'time' : 'times'}` : ''}`;
   }
 
   items(items: Item[]): string {
@@ -259,7 +234,12 @@ class Printer {
 
   times(t: Times): string {
     if (t.kind === 'n') return `x${t.n}`;
-    return extentText(t.kind);
+    return this.extent(t.kind, t.stop);
+  }
+
+  extent(e: Extent, stop?: Stop): string {
+    if (e === 'stop' && stop) return stop.kind === 'last' ? `to last ${stop.n === 1 ? 'st' : `${stop.n} sts`}` : `to next ${this.unit(stop.unit, 1)}`;
+    return extentText(e);
   }
 
   stitchName(s: StitchSpec): string {
@@ -324,7 +304,7 @@ class Printer {
     // `working over next ch-7 sp` (notation.md 3.17)
     const prep = t.around ? 'working over' : t.prep;
     if (r && p.kind === 'each' && p.extent) {
-      return `${prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${t.other ? 'other side of ' : ''}${ch}${this.place({ ...p, extent: undefined })}${of}${ref} ${extentText(p.extent)}`;
+      return `${prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${t.other ? 'other side of ' : ''}${ch}${this.place({ ...p, extent: undefined })}${of}${ref} ${this.extent(p.extent, p.stop)}`;
     }
     const side = t.other ? 'other side of ' : '';
     return `${prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${side}${ch}${this.place(t.place)}${of}${ref}`;
@@ -356,7 +336,7 @@ class Printer {
         let s = 'each ';
         if (p.n !== undefined) s += `of next ${p.n} `;
         s += this.unit(p.unit, 1);
-        if (p.extent) s += ` ${extentText(p.extent)}`;
+        if (p.extent) s += ` ${this.extent(p.extent, p.stop)}`;
         return s;
       }
       case 'fromHook':

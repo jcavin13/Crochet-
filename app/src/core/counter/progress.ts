@@ -149,30 +149,28 @@ export function migrateProgress(p: unknown): CounterProgress | null {
 export function next(p: CounterProgress, list: StepList, graph: Graph, now: number): CounterProgress {
   // a colour step to do (v2): confirming it is a step of its own; the pointer stays on the node
   if (colorStepAt(p, list)) return { ...p, colorDone: p.nodeIndex, history: [...p.history, stepIdOf(p)].slice(-HISTORY_LIMIT), updatedAt: now };
-  const step = list.steps[stepAt(list, p.nodeIndex)];
-  return step ? doneTo(p, graph, step.last + 1, now) : p;
-}
-
-/** Everything up to node `to` (exclusive) is made: moves the pointer and records when rounds and pieces were begun and finished. */
-export function doneTo(p: CounterProgress, graph: Graph, to: number, now: number): CounterProgress {
-  const from = p.nodeIndex;
-  const moved = moveTo(p, graph, to, now);
-  if (moved === p || moved.nodeIndex <= from) return moved;
-  const r = graph.nodes[from].round, R = graph.rounds[r];
+  const s = stepAt(list, p.nodeIndex);
+  const step = list.steps[s];
+  if (!step) return p;
+  const moved = moveTo(p, graph, step.last + 1, now);
+  if (moved === p) return p;
   const roundTimes = { ...p.roundTimes };
+  const r = step.round;
   if (roundTimes[r]?.start === undefined) roundTimes[r] = { ...roundTimes[r], start: now };
-  if (moved.nodeIndex > R.last) {
+  if (step.endsRound) {
     roundTimes[r] = { ...roundTimes[r], end: now };
     const nr = moved.nodeIndex < graph.nodes.length ? graph.nodes[moved.nodeIndex].round : undefined;
     if (nr !== undefined && roundTimes[nr]?.start === undefined) roundTimes[nr] = { ...roundTimes[nr], start: now };
   }
   // projects: piece started / finished
-  const P = graph.pieces?.[R.piece ?? -1];
-  if (!P) return { ...moved, roundTimes };
-  const pieceTimes = { ...(p.pieceTimes ?? {}) };
-  if (pieceTimes[P.name]?.start === undefined) pieceTimes[P.name] = { ...pieceTimes[P.name], start: now };
-  if (moved.nodeIndex > P.lastNode) pieceTimes[P.name] = { ...pieceTimes[P.name], end: now };
-  return { ...moved, roundTimes, pieceTimes };
+  const P = graph.pieces?.[graph.rounds[r]?.piece ?? -1];
+  if (P) {
+    const pieceTimes = { ...(p.pieceTimes ?? {}) };
+    if (pieceTimes[P.name]?.start === undefined) pieceTimes[P.name] = { ...pieceTimes[P.name], start: now };
+    if (step.last >= P.lastNode) pieceTimes[P.name] = { ...pieceTimes[P.name], end: now };
+    return { ...moved, roundTimes, pieceTimes };
+  }
+  return { ...moved, roundTimes };
 }
 
 /** Back one step (to the start of the current step if the pointer is mid-step). */

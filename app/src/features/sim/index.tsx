@@ -86,7 +86,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const intended = useMemo(() => flatIntended(pattern.graph, flat, params.id), [pattern.graph, flat, params.id]);
   // (A4, A6) rows or rounds, a 3D form or lace: the view's wording follows the piece
   const kind = useMemo(() => pieceKind(pattern.graph, flat, params.id), [pattern.graph, flat, params.id]);
-  const [mode, setMode] = useState<SimMode>(intended ? 'blocked' : pattern.graph.sewing ? 'stuffed' : 'free');
+  const [mode, setMode] = useState<SimMode>(intended ? 'blocked' : 'free');
   const blocked = mode === 'blocked';
   const table = mode === 'table';
   const [stuff, setStuff] = useState<StuffChoice>(STUFF0);

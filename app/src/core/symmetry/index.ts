@@ -83,8 +83,6 @@ export interface SymmetryReport {
    */
   pieces?: PieceSymmetryEntry[];
   assembly?: AssemblySymmetry;
-  /** The pieces are sewn together in space (a stuffed animal): there is no arrangement on the page to speak of. */
-  sewn?: true;
   /** The declared group (SymmetryOptions.intended) and how the stitches bear it out. */
   intended?: IntendedSymmetry;
 }
@@ -463,8 +461,7 @@ function analyzeProject(graph: Graph, opts: SymmetryOptions): SymmetryReport {
   const singles = new Map<Graph, SymmetryReport>();
   const one = (g: Graph) => { let r = singles.get(g); if (!r) { r = analyzeSingle(g, opts); singles.set(g, r); } return r; };
   const pieces = pieceSymmetries(graph, one);
-  // (parts sewn together in space have no arrangement on the page)
-  const assembly = graph.sewing ? undefined : analyzeArrangement(graph, opts.poses);
+  const assembly = analyzeArrangement(graph, opts.poses);
   const all = piecesOf(graph);
   // the pieces' own defects, once per definition, on its first copy (global ids)
   const defects: SymmetryDefect[] = [];
@@ -479,8 +476,7 @@ function analyzeProject(graph: Graph, opts: SymmetryOptions): SymmetryReport {
       defects: x.defects.map((d) => ({ ...d, round: v.rounds[d.round] ?? d.round, nodes: d.nodes.map((n) => v.nodes[n]), message: `${e.def}, ${d.message}` })),
     }));
     if (!rounds.length) rounds = mapped;
-    // (and an ear or an arm is worked in halves: "almost 3-fold" is no fault in it)
-    if (!graph.sewing) for (const x of mapped) defects.push(...x.defects);
+    for (const x of mapped) defects.push(...x.defects);
   }
   for (const d of assembly?.defects ?? []) {
     const P = all[d.piece];
@@ -496,7 +492,7 @@ function analyzeProject(graph: Graph, opts: SymmetryOptions): SymmetryReport {
     ...pieces.flatMap((e) => (e.variants ?? []).map((x) => `${all[x.piece].name} differs from the other copies of ${e.def}: ${x.group}.`)),
     ...defects.filter((d) => !assembly?.defects.some((a) => a.message === d.message)).map((d) => d.message),
   ];
-  return { order, mirror, group: `${mirror ? 'D' : 'C'}${order}`, rounds, defects, summary, applicable: true, pieces, ...(assembly ? { assembly } : {}), ...(graph.sewing ? { sewn: true as const } : {}) };
+  return { order, mirror, group: `${mirror ? 'D' : 'C'}${order}`, rounds, defects, summary, applicable: true, pieces, ...(assembly ? { assembly } : {}) };
 }
 
 function analyzeSingle(graph: Graph, opts: SymmetryOptions = {}): SymmetryReport {

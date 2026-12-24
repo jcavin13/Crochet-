@@ -235,67 +235,6 @@ export interface Graph {
    * lie in the same piece — use `yarnPrev(graph, id)` (core/project), never `id − 1`.
    */
   pieces?: Piece[];
-  /**
-   * Optional (spec/project.md 3, "Sewing pieces on"): how the finished pieces are sewn together into one
-   * object, how it is held, and its eyes, nose and mouth. Absent: nothing is sewn on (every pattern
-   * without a `sew` / `hold` / `eyes on …` line). It changes no stitch.
-   */
-  sewing?: Sewing;
-}
-
-/**
- * A place on a piece worked in rounds: the top of stitch `st` (1-based, among the counted stitches) of a
- * round (global index). `st` may lie between two stitches: 12.5 is the gap after stitch 12.
- */
-export interface Spot { round: number; st: number }
-
-/** A direction of the object as it is held: `out` is level, away from the piece it is sewn to. */
-export type Way = 'up' | 'down' | 'forwards' | 'backwards' | 'out';
-export type Facing = 'front' | 'back' | 'top' | 'bottom';
-
-/** `sew Left ear to Head: …` */
-export interface SewnPart {
-  piece: number;
-  to: number;
-  /**
-   * open: its open last round lies on the other piece as a ring, over `rounds`, its middle at `at`;
-   * flat: it is pressed flat and its last round sewn shut along the line from `from` to `until`;
-   * shut: it is stuffed, and its last round sewn shut along such a line (an arm that hangs);
-   * round: its last round all round the round `rounds[0]` of the other piece, edge to edge when that is its last;
-   * laid: the whole piece lies on the other one, its middle at `at`, sewn round its edge.
-   */
-  how: 'open' | 'flat' | 'shut' | 'round' | 'laid';
-  rounds?: [number, number];
-  at?: Spot;
-  from?: Spot;
-  until?: Spot;
-  /** flat: curved round its middle line, open to the front */
-  cupped?: true;
-  /** which way it points (absent: straight out from the place it is sewn to) */
-  ways?: Way[];
-  /** which stitch of the piece itself faces which way */
-  turn?: { spot: Spot; side: Facing };
-}
-
-/** `eyes on Head: …`, `nose on Muzzle: …` */
-export interface SewnDetail {
-  piece: number;
-  /** the word it was written with: "eyes", "nose", "mouth" … */
-  what: string;
-  /** eye: a safety eye (or an embroidered dot, `stitched`) of `mm` at every spot; line / filled: embroidery through the spots */
-  kind: 'eye' | 'line' | 'filled';
-  mm?: number;
-  stitched?: true;
-  color?: string;
-  /** one list per line; for eyes one spot each */
-  lines: (Spot | 'ring')[][];
-}
-
-export interface Sewing {
-  /** the piece the others are sewn to, and how the object is held */
-  hold?: { piece: number; first: Facing; turn?: { spot: Spot; side: Facing } };
-  parts: SewnPart[];
-  details: SewnDetail[];
 }
 
 /** What a piece is: a motif / panel, a separate-yarn seam joining two pieces, or a border round the assembly. */
@@ -467,12 +406,6 @@ export type DiagnosticCode =
   | 'W_PIECE_UNJOINED'
   /** spec/project.md: joins that form a loop the pieces cannot close geometrically (warning). */
   | 'W_JOIN_LOOP'
-  /** spec/project.md, "Sewing pieces on": a place to sew to that does not exist, or parts sewn to each other in a ring. */
-  | 'E_SEW_PLACE'
-  /** … an edge that does not fit the place it is sewn to (warning). */
-  | 'W_SEW_FIT'
-  /** … two parts sewn to the same place (warning). */
-  | 'W_SEW_OVERLAP'
   /** spec/project.md: a border (or a join) with no pieces to work round. */
   | 'E_NO_ASSEMBLY';
 

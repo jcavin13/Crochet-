@@ -12,7 +12,7 @@ const GROUPS: { title: string; keys: string[] }[] = [
   { title: 'Motifs and blankets', keys: ['motifs', 'blanket'] },
   { title: 'Picture grids', keys: ['pixel'] },
   { title: 'Edges', keys: ['edging'] },
-  { title: 'Stuffed shapes', keys: ['amigurumi', 'animals'] },
+  { title: 'Stuffed shapes', keys: ['amigurumi'] },
 ];
 
 export default function DesignHub() {

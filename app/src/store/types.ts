@@ -25,14 +25,7 @@ export type PatternRecord = {
    * text is the pattern; this is never used to reopen it (seed contract, decision 65).
    */
   design?: SavedDesign;
-  /**
-   * Pasted in (features/paste): the words it was read from and the answers given, kept beside the text
-   * so that the reading can be looked at again. Never shared: a share link carries only `text`.
-   */
-  pasted?: PastedFrom;
 };
-
-export type PastedFrom = { text: string; answers: Record<string, string> };
 
 export type SavedDesign = {
   /** core generator name (app/frozen/key.ts GeneratorName) */

@@ -1,5 +1,5 @@
 // Persistence keys and small records for the counter (IndexedDB via usePersistentState).
-import { loadPersistent, setPersistent, type Terms } from '@/store';
+import { loadPersistent, setPersistent } from '@/store';
 import type { Granularity } from '@/core/counter';
 
 export const progressKey = (id: string) => `counter:${id}`;
@@ -34,19 +34,7 @@ export interface CounterPrefs {
   chartOpen: boolean;
   /** default granularity for new patterns */
   granularity: Granularity;
-  // ---- crochet along (docs/crochet_along.md); absent in records written before it
-  /** what stands above the words: the chart, the piece in 3D, or nothing */
-  view?: AlongView;
-  /** which hand holds the hook: the picture is mirrored for the left */
-  hand?: 'right' | 'left';
-  /** read each step aloud */
-  speak?: boolean;
-  /** keep the screen on (`wake` is the older switch, which was off unless asked for) */
-  awake?: boolean;
-  /** stitch names, when the person chose other terms than the pattern's here */
-  terms?: Terms;
 }
-export type AlongView = 'chart' | '3d' | 'words';
 export const DEFAULT_PREFS: CounterPrefs = { haptics: true, sound: false, wake: false, chartOpen: false, granularity: 'group' };
 
 // Always read the stored index before updating it, so a write never clobbers other entries.

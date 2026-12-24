@@ -313,14 +313,6 @@ export function estimateYarn(pattern: Pattern, params: ParamSet, opts: YarnOptio
       byColorM[c] = (byColorM[c] ?? 0) + L;
     }
   }
-  // sewing the parts on (spec/project.md 3): whip stitch round each open edge, or along a shut one
-  let sewn = 0;
-  if (g.sewing && upto === g.rounds.length - 1) for (const s of g.sewing.parts) {
-    const edge = g.rounds[pieces![s.piece].lastRound], shut = s.how === 'flat' || s.how === 'shut';
-    sewn += (SEWN_FACTOR['whip stitch'] * edge.stitchCount * (params.stitches.sc?.width ?? 6)) / (shut ? 2 : 1) / 1000;
-  }
-  net += sewn; seams += sewn;
-  if (sewn && (opts.colorOfRound || fromGraph)) { const c = g.nodes.find((n) => n.color !== undefined)?.color ?? 'main'; byColorM[c] = (byColorM[c] ?? 0) + sewn; }
   let cum = 0;
   const perRound = Array.from(perRoundM, (m, r) => {
     cum += m;
@@ -339,7 +331,6 @@ export function estimateYarn(pattern: Pattern, params: ParamSet, opts: YarnOptio
   if (opts.colorOfRound || fromGraph) est.byColor = Object.fromEntries(Object.entries(byColorM).map(([c, m]) => [c, yarnAmount(m, yarn)]));
   if (pieces) {
     Object.assign(est, { byPiece, byDef, seams, border });
-    if (sewn) est.notes.push('Sewing the parts on is estimated as whip stitch: 3 × the length of every edge that is sewn. Stuffing, eyes and embroidery are not counted.');
     if (g.nodes.some((n) => n.tag === 'sewn')) est.notes.push('Sewn seams are estimated from their length (whip stitch 3 ×, mattress 2.5 × the seam length), not stitch by stitch.');
   }
   return est;

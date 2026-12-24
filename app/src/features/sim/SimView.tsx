@@ -227,11 +227,9 @@ export function SimView(props: SimViewProps) {
   const intended = useMemo(() => !!flatness && flatIntended(pattern.graph, flatness, params.id), [pattern.graph, flatness, params.id]);
   const kind = useMemo(() => pieceKind(pattern.graph, flatness, params.id), [pattern.graph, flatness, params.id]);
   const propMode: ViewMode | undefined = props.blocked !== undefined || props.table !== undefined ? (props.blocked ? 'blocked' : props.table ? 'table' : 'free') : undefined;
-  // (pieces sewn together into one object open stuffed)
-  const opensAs: ViewMode = propMode ?? (intended ? 'blocked' : pattern.graph.sewing ? 'stuffed' : 'free');
-  const [ownMode, setOwnMode] = useState<ViewMode>(opensAs);
+  const [ownMode, setOwnMode] = useState<ViewMode>(propMode ?? (intended ? 'blocked' : 'free'));
   useEffect(() => { setOwnRound(props.uptoRound ?? nRounds - 1); }, [props.uptoRound, nRounds]);
-  useEffect(() => { setOwnMode(opensAs); }, [opensAs]);
+  useEffect(() => { setOwnMode(propMode ?? (intended ? 'blocked' : 'free')); }, [propMode, intended]);
   const upto = Math.max(0, Math.min(nRounds - 1, controls ? ownRound : (props.uptoRound ?? nRounds - 1)));
   const blocked = controls ? ownMode === 'blocked' : !!props.blocked;
   const table = controls ? ownMode === 'table' : !!props.table;
@@ -253,7 +251,6 @@ export function SimView(props: SimViewProps) {
   // built-in controls: ball lace opens on a ball, unless the props or the person say otherwise
   const chosen = useRef(false);
   useEffect(() => { if (controls && round?.ok && propMode === undefined && !chosen.current) setOwnMode('ball'); }, [controls, round, propMode]);
-
   const topology = useMemo(() => (network ? buildTopology(network) : null), [network]);
   const palette = usePalette();
   const [glFailed, setGlFailed] = useState(false);
@@ -285,8 +282,9 @@ export function SimView(props: SimViewProps) {
   const [upright, setUpright] = useState<number[] | null>(null);
   useEffect(() => { setUpright(null); }, [network, baseRotation]);
   useEffect(() => {
-    if (turnedByRows(kind, !!stuff) && frame?.step.done && frame.step.shownRound === nRounds - 1) setUpright(uprightRows(pattern.graph.rounds, frame.positions, baseRotation));
-  }, [kind.rows, !!stuff, frame, nRounds, pattern.graph.rounds, baseRotation]); // eslint-disable-line react-hooks/exhaustive-deps
+    // (a shawl hangs from its long edge: that stays on top, physics.md 7.9)
+    if (turnedByRows(kind, !!stuff) && !network?.shawl && frame?.step.done && frame.step.shownRound === nRounds - 1) setUpright(uprightRows(pattern.graph.rounds, frame.positions, baseRotation));
+  }, [kind.rows, !!stuff, frame, nRounds, pattern.graph.rounds, baseRotation, network]); // eslint-disable-line react-hooks/exhaustive-deps
   const rotation = upright ?? baseRotation;
   // flat pieces (and blocked ones) are best seen from well above, 3D shapes from the side
   const [elevation, setElevation] = useState(55);
@@ -310,9 +308,6 @@ export function SimView(props: SimViewProps) {
     const rgb = new Map(pal.map((e) => [e.key, hexRgb(e.hex)] as const));
     return pattern.graph.nodes.map((n) => { const k = colorOf(pattern.graph, n.id); return k ? rgb.get(k) ?? null : null; });
   }, [colorBy, asYarn, pattern]);
-  // a stuffed animal's eyes and embroidery, once all of it is shown
-  const toy = stuff && frame?.step.done && frame.step.shownRound === nRounds - 1 ? frame.stuffed?.toy : undefined;
-  const details = useMemo(() => (toy?.details.length ? { list: toy.details, colours: new Map((pattern.meta.palette ?? []).flatMap((e) => (e.hex ? [[e.key, e.hex] as const] : []))) } : null), [toy, pattern.meta.palette]);
   const focusKey = focusNodes?.join(',') ?? '';
   const focus = useMemo(() => (focusKey ? new Set(focusKey.split(',').map(Number)) : undefined), [focusKey]);
   // a blocked layered piece: the tiers behind are drawn a little below the front one (display only);
@@ -373,7 +368,7 @@ export function SimView(props: SimViewProps) {
             <GlBoundary fallback={svg} onError={() => setGlFailed(true)}>
               <Suspense fallback={svg}>
                 <Scene3D topology={topology} look={look} network={network ?? undefined} settled={done} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode}
-                  fitKey={fitKey} autoFit elevation={elev} turn={props.turn} distance={standing === true ? 1.2 : stuff || onBall ? 1.12 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} inside={props.inside} balloon={balloon} details={details} tight={!!pattern.graph.sewing} />
+                  fitKey={fitKey} autoFit elevation={elev} turn={props.turn} distance={standing === true ? 1.2 : stuff || onBall ? 1.12 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} inside={props.inside} balloon={balloon} />
               </Suspense>
             </GlBoundary>
           ) : svg

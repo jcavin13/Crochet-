@@ -18,7 +18,7 @@ import { anchorId, type Entry } from '../graph/targets';
 import type {
   Diagnostic, DiagnosticCode, Graph, JoinMethod, Node, Pattern, Piece, PieceJoin, PiecePlace, Severity,
 } from '../graph/types';
-import type { AssemblyAst, BorderAst, DetailAst, HoldAst, Item, MakeAst, PatternAst, PieceDefAst, SeamAst, SewAst, Span } from '../notation/ast';
+import type { AssemblyAst, BorderAst, Item, MakeAst, PatternAst, PieceDefAst, SeamAst, Span } from '../notation/ast';
 import { parsePieceShape } from '../notation/parser';
 import { parseShapeFrom } from '../notation/headers';
 import { paletteKey } from '../notation/headers';
@@ -31,7 +31,6 @@ import { analyzeFlatness } from '../flatness';
 import { shapeWarning } from '../flatness/corners';
 import { buildPlan, isMismatch, jaygMatch, mismatchMessage, seamPairs, seamStitch, type PlannedJoin } from './joins';
 import { assemblyPerimeter } from './perimeter';
-import { resolveSewing } from './sewing';
 import { facing, facingWithPicots, sidesOf, sideWords, type PieceSides } from './sides';
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -141,7 +140,6 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
 
   // ---- what is made, in order
   const steps: Step[] = [];
-  const sewLines: (SewAst | HoldAst | DetailAst)[] = [];
   const placeLines: AssemblyAst[] = [];
   const hasMake = project.sections.some((s) => s.kind === 'make' || (s.kind === 'assembly' && s.form !== 'place'));
   /**
@@ -174,7 +172,6 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
       else for (let k = 1; k <= n; k++) steps.push({ kind: 'make', ast: sec, name: `${sec.name} ${k}` });
     } else if (sec.kind === 'seam') steps.push({ kind: 'seam', ast: sec });
     else if (sec.kind === 'border') steps.push({ kind: 'border', ast: sec });
-    else if (sec.kind === 'sew' || sec.kind === 'hold' || sec.kind === 'detail') sewLines.push(sec);
     else if (sec.form === 'place') placeLines.push(sec);
     else {
       const d = defs.get(norm(sec.def ?? ''));
@@ -586,23 +583,19 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
     for (const w of joinLoops(snapshot(), params)) add('warning', 'W_JOIN_LOOP', w.message, joinSpan.get(w.key) ?? { line: 1, col: 1, endLine: 1, endCol: 1 }, w.piece);
   }
 
-  // ---- pieces sewn to each other (sewing.ts): after all of them are made, in any order of the lines
-  const sewing = resolveSewing(sewLines, snapshot(), params, (name, span, who) => { const id = findPiece(name, span, who); if (pieces[id].role !== 'piece') throw new TargetError('E_UNKNOWN_PIECE', `${who}: ${pieces[id].name} is a ${pieces[id].role}, not a piece.`, span); return id; }, add, (e) => report(e));
-
   // ---- pieces joined to nothing
   const motifs = pieces.filter((p) => p.role === 'piece');
   if (motifs.length > 1) {
     const linked = new Set<number>();
     for (const p of pieces) for (const j of p.joins ?? []) { linked.add(j.piece); linked.add(j.to); }
     for (const p of pieces) for (const w of p.worksInto ?? []) { linked.add(p.id); linked.add(w.piece); }
-    for (const s of sewing?.parts ?? []) { linked.add(s.piece); linked.add(s.to); }
     const any = linked.size > 0;
     for (const p of motifs) {
       if (linked.has(p.id)) continue;
       const st = steps.find((s) => s.kind === 'make' && s.name === p.name) as { ast: MakeAst } | undefined;
       if (st?.ast.joins.length) continue; // its joins failed: already reported
       add(any ? 'warning' : 'info', 'W_PIECE_UNJOINED', any
-        ? sewing?.parts.length ? `${p.name} is not sewn to any other piece: add a line "sew ${p.name} to …".` : `${p.name} is not joined to any other piece — add "joining side N to side M of …" to its make line, or a "seam:" line.`
+        ? `${p.name} is not joined to any other piece — add "joining side N to side M of …" to its make line, or a "seam:" line.`
         : `${p.name}: the pieces are not joined to each other (separate pieces, e.g. a set of coasters).`, st ? st.ast.nameSpan : { line: 1, col: 1, endLine: 1, endCol: 1 }, p.name);
       if (!any) break;
     }
@@ -613,7 +606,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
     if (!pieces.length && !diagnostics.some((d) => d.severity === 'error')) add('error', 'E_NO_ASSEMBLY', 'the pattern defines pieces but makes none — add "make Motif 1: <piece>." lines or an "assembly:" line.', project.sections[0]?.span ?? { line: 1, col: 1, endLine: 1, endCol: 1 });
     return { diagnostics };
   }
-  const graph: Pattern['graph'] = { nodes: G.outNodes(), spaces: G.spaces, rounds: G.rounds, pieces, ...(sewing ? { sewing } : {}) };
+  const graph: Pattern['graph'] = { nodes: G.outNodes(), spaces: G.spaces, rounds: G.rounds, pieces };
   const meta = G.meta();
   const pattern: Pattern = opts.notation !== undefined
     ? { format: 'crochet-pattern', version: '0.1', meta, notation: opts.notation, graph }

@@ -538,9 +538,6 @@ export function ProjectChart(props: ProjectChartProps) {
           {(() => {
             const n = notes.find((x) => x.def === curPiece.def);
             const joins = curPiece.sides.filter((s) => s.joined).map((s) => `side ${s.index} → ${A.pieces[s.joined!.to]?.name} side ${s.joined!.toSide}`);
-            const sewn = graph.sewing?.parts.find((s) => s.piece === curPiece.id), disc = graph.sewing && curPiece.local?.closed?.disc;
-            const how = sewn ? `Sewn to ${A.pieces[sewn.to]?.name}.` : graph.sewing?.parts.some((s) => s.to === curPiece.id) ? 'The other parts are sewn to it.' : '';
-            if (graph.sewing) return <span>{how}{disc ? ` From ${graph.rounds[curPiece.firstRound + disc.from]?.label} on it gets narrower: those rounds are drawn on the right, from the outside in.` : ''}</span>;
             return <span>{n ? `${n.text}. ` : ''}{joins.length ? `Joined: ${joins.join('; ')}.` : 'Not joined.'}</span>;
           })()}
         </div>

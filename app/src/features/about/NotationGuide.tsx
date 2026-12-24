@@ -1,14 +1,13 @@
 // "How to write a pattern" (#/help/notation): the notation explained for crocheters, with examples.
 // A short, plain version of the full grammar (spec/notation.md in the source repository).
 import { Link } from 'react-router-dom';
-import { navByKey } from '@/app/nav';
 import { Page, PageHeader, buttonClass } from '@/ui';
 import './about.css';
 
 const TOC: [string, string][] = [
   ['start', 'A first pattern'], ['top', 'The lines at the top'], ['rounds', 'Rounds and rows'], ['stitches', 'Stitch names'],
   ['places', 'Where a stitch goes'], ['repeats', 'Repeats'], ['spaces', 'Chain spaces and rings'], ['counts', 'Stitch counts'],
-  ['colours', 'Colours'], ['sewing', 'Sewing parts on'], ['lace', 'Knots, cords and joins'], ['checks', 'What the checks mean'],
+  ['colours', 'Colours'], ['lace', 'Knots, cords and joins'], ['checks', 'What the checks mean'],
 ];
 
 export default function NotationGuide() {
@@ -101,49 +100,6 @@ Rnd 3: *sc, inc* x6. (18)`}</pre>
 
         <h2 id="colours">Colours</h2>
         <p>Name the colours at the top (<code>colors: A Cream; B Sage</code>), then write <code>Rnd 3 (B):</code> for a round worked in B, or <code>change to B</code> in the middle of a round. The chart, the counter and the yarn amounts follow the changes.</p>
-
-        <h2 id="sewing">Sewing parts on: stuffed animals</h2>
-        <p>A stuffed animal is several pieces worked in rounds and sewn together. After the pieces, one line for each part says where it goes, by the stitches of the piece it is sewn to. The 3D view puts the animal together from these lines, and the checks tell you when an edge does not fit its place or two parts meet. A line makes no stitch, so the counts stay as they are. The <Link to={navByKey.animals.path}>{navByKey.animals.label}</Link> page writes all of this for you.</p>
-        <ul>
-          <li><strong>Hold it.</strong> <code>hold Body: Rnd 1 at the bottom, st 19 of Rnd 9 at the front.</code> says how the piece stands that the others are sewn to.</li>
-          <li><strong>An open edge, stuffed.</strong> <code>sew Snout to Body: over Rnds 8-10, centred on st 19 of Rnd 9.</code></li>
-          <li><strong>Pressed flat, its edge sewn shut</strong> (ears, wings): <code>sew Left ear to Body: flat, from st 9 of Rnd 16 to st 22 of Rnd 13, pointing up.</code> For a stuffed part whose edge is sewn shut write <code>edge shut</code> in place of <code>flat</code>.</li>
-          <li><strong>Edge to edge</strong> (a head on a neck): <code>sew Head to Body: edge to edge.</code> <strong>Laid on flat</strong> (a patch): <code>sew Belly to Body: laid flat, centred on st 19 of Rnd 6.</code></li>
-          <li><strong>Which way it points:</strong> <code>pointing up</code>, <code>down</code>, <code>forwards</code>, <code>backwards</code> or <code>out</code>, or two of them with <code>and</code>.</li>
-          <li><strong>The face.</strong> <code>eyes on Body: 7 mm, between Rnds 11 and 12, either side of sts 16-22.</code> and <code>mouth on Snout: in K, from st 4 of Rnd 2 to st 6 of Rnd 2.</code> A colour letter names the thread; write <code>stitched in K</code> for eyes that are embroidered.</li>
-        </ul>
-        <pre>{`notation: 2
-colors: A Pink #f0b5b0; B Rose #df8b8a; K Black #2a2624
-piece Body:
-Rnd 1 (A): mr, 6 sc in ring. (6)
-Rnd 2: inc x6. (12)
-Rnd 3: *sc, inc* x6. (18)
-Rnd 4: *2 sc, inc* x6. (24)
-Rnd 5: *3 sc, inc* x6. (30)
-Rnd 6: *4 sc, inc* x6. (36)
-Rnds 7-12: sc in each st around. (36)
-Rnd 13: *4 sc, dec* x6. (30)
-Rnd 14: *3 sc, dec* x6. (24)
-Rnd 15: *2 sc, dec* x6. (18)
-Rnd 16: *sc, dec* x6. (12)
-Rnd 17: dec x6, fasten off. (6)
-piece Snout:
-Rnd 1 (B): mr, 6 sc in ring. (6)
-Rnd 2: inc x6. (12)
-Rnd 3: sc in each st around, fasten off. (12)
-piece Ear:
-Rnd 1 (A): mr, 4 sc in ring. (4)
-Rnd 2: *sc, inc* x2. (6)
-Rnd 3: *2 sc, inc* x2, fasten off. (8)
-make Body: Body.
-make Snout: Snout.
-make Left ear: Ear.
-make Right ear: Ear.
-hold Body: Rnd 1 at the bottom, st 19 of Rnd 9 at the front.
-sew Snout to Body: over Rnds 8-10, centred on st 19 of Rnd 9.
-eyes on Body: 7 mm, between Rnds 11 and 12, either side of sts 16-22.
-sew Left ear to Body: flat, from st 9 of Rnd 16 to st 22 of Rnd 13, pointing up.
-sew Right ear to Body: flat, from st 5 of Rnd 16 to st 10 of Rnd 13, pointing up.`}</pre>
 
         <h2 id="lace">Knots, cords and joins</h2>
         <p>A few things from Irish crochet and lace, each with an example you can paste into the Editor.</p>

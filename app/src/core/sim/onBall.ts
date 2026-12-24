@@ -7,14 +7,19 @@
  */
 import { stitchParam, type SimConfig } from '../params';
 import { GATHER_MAX } from './closedSurface';
-import { dsincos, npMean, same } from './detmath';
+import { dsincos, npMean } from './detmath';
 import { referenceEmbedding } from './embedding';
 import { vectors, type Vectors } from './fastpass';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { BEND_COURSE, COURSE, countsAsStitch, roundNodeIds, WALE, type Network } from './network';
 
-// What goes into the solver is rounded (`same`): it makes a tenth of a per cent of a last digit, and so another size in the pattern, or another
-// draft chosen by the lace ball designer. The solver itself only adds, multiplies and takes roots, so a ball comes out the same everywhere.
+/**
+ * Rounded to about a millionth (a power of two, so that no plain decimal lies on the edge). Sines, logarithms and the like may differ in
+ * their last digit from one browser to another, and the solver makes a tenth of a per cent of that: another size in the pattern, or another
+ * draft chosen by the lace ball designer. What goes into the solver is rounded, the solver itself only adds, multiplies and takes roots:
+ * so a ball comes out the same everywhere (seed contract, decision 65).
+ */
+const same = (v: number) => Math.round(v * 1048576) / 1048576 + 0;
 /** The direction of a point, the point rounded first: opposite the start, a hair above or below decides between half a turn one way or the other. */
 const bearing = (y: number, x: number) => same(Math.atan2(same(y), same(x)));
 

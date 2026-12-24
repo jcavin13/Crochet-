@@ -4,7 +4,7 @@
  * Stitch names are already translated to US terms in the AST (UK is a parse/print dialect), so the
  * compiler and the printer never look at dialect-specific spellings.
  */
-import type { Facing, JoinMethod, Terms, Way } from '../graph/types';
+import type { JoinMethod, Terms } from '../graph/types';
 
 export interface Span {
   line: number;
@@ -111,7 +111,7 @@ export type Place =
    */
   | { kind: 'next'; n?: number; unit: Unit; corresponding?: true }
   /** each [of next n] unit [around|across|to end|across to corner] */
-  | { kind: 'each'; n?: number; unit: Unit; extent?: Extent }
+  | { kind: 'each'; n?: number; unit: Unit; extent?: Extent; stop?: Stop }
   /**
    * Nth ch from hook. `skipped`: a note on the chains skipped at the hook end, written after it:
    *  - `(skipped ch count as dc, sp)` (notation.md 3.14): a counting turning chain (`type`), and
@@ -199,11 +199,17 @@ export interface Target {
  * corner` (= `to corner`, `to next corner`; notation.md 3.9). In a round that has corners,
  * `across` also stops at the next corner.
  */
-export type Extent = 'around' | 'across' | 'end' | 'corner';
+export type Extent = 'around' | 'across' | 'end' | 'corner' | 'stop';
+
+/**
+ * Where a repeat or an `each` place stops short of the end (extent `stop`, notation.md 3.18): right before the next
+ * place of that kind (`to next ch-2 sp`: the spine of a triangle), or before the last n stitches (`to last st`).
+ */
+export type Stop = { kind: 'before'; unit: Unit } | { kind: 'last'; n: number };
 
 export type Times =
   | { kind: 'n'; n: number }
-  | { kind: Extent };
+  | { kind: Extent; stop?: Stop };
 
 export interface StitchItem {
   kind: 'stitch';
@@ -434,6 +440,11 @@ export interface RoundAst {
    * fastened off after the label's LAST round (not after each round of the range).
    */
   fastenAfter?: Span;
+  /**
+   * `Rows 7-30: repeat Rows 3-6.` (notation.md 3.18): the label's rows are worked as those rows were, in turn from the
+   * first; `items` is empty. A count after it is the count of the label's last row. `times`: a stated number of times.
+   */
+  like?: { word: string; from: number; to: number; times?: { n: number; more?: true }; span: Span };
 }
 
 export interface HeaderAst {
@@ -564,48 +575,7 @@ export interface BorderAst {
   span: Span;
 }
 
-/** A place: `st 12 of Rnd 7`, `between sts 12 and 13 of Rnd 7` (st 12.5); `wrap`: between the last stitch and st 1. */
-export interface SpotAst { round: number; st: number; wrap?: true; span: Span }
-export interface PieceNameAst { name: string; span: Span }
-export interface TurnAst { spot: SpotAst; side: Facing }
-
-/** `sew Left ear to Head: flat, from st 9 of Rnd 4 to st 15 of Rnd 9, cupped, pointing up.` */
-export interface SewAst {
-  kind: 'sew';
-  piece: PieceNameAst;
-  to: PieceNameAst;
-  how: 'open' | 'flat' | 'shut' | 'round' | 'laid';
-  /** `over Rnds 14-17` / `all round Rnd 24`; absent with `edge to edge` */
-  over?: [number, number];
-  overSpan?: Span;
-  at?: SpotAst;
-  from?: SpotAst;
-  until?: SpotAst;
-  cupped?: true;
-  ways?: Way[];
-  turn?: TurnAst;
-  span: Span;
-}
-
-/** `hold Body: Rnd 1 at the bottom, st 18 of Rnd 14 at the front.` */
-export interface HoldAst { kind: 'hold'; piece: PieceNameAst; first: Facing; turn?: TurnAst; span: Span }
-
-/** `eyes on Head: …`, `nose on Muzzle: …` */
-export interface DetailAst {
-  kind: 'detail';
-  what: string;
-  piece: PieceNameAst;
-  look: 'eye' | 'line' | 'filled';
-  mm?: number;
-  stitched?: true;
-  color?: { key: string; span: Span };
-  lines: (SpotAst | 'ring')[][];
-  /** eyes: written `between Rnds 12 and 13, either side of sts 19-24` */
-  between?: true;
-  span: Span;
-}
-
-export type ProjectSection = PieceDefAst | MakeAst | SeamAst | AssemblyAst | BorderAst | SewAst | HoldAst | DetailAst;
+export type ProjectSection = PieceDefAst | MakeAst | SeamAst | AssemblyAst | BorderAst;
 
 export interface ProjectAst {
   /** every project line in file order */

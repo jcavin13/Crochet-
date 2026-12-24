@@ -1,4 +1,4 @@
-# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11, multi-piece patterns 3.12, earlier rounds, picots and single chains as targets 3.13, between two stitches and stitches of the same round 3.13, reverse sc and corner-to-corner tiles 3.14, drop-loop joins, knot and roll stitches, padding rings, short rows and row ends of one side 3.15, Clones knots, joins worked over a chain and rounds worked over a cord or ring 3.17)
+# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11, multi-piece patterns 3.12, earlier rounds, picots and single chains as targets 3.13, between two stitches and stitches of the same round 3.13, reverse sc and corner-to-corner tiles 3.14, drop-loop joins, knot and roll stitches, padding rings, short rows and row ends of one side 3.15, Clones knots, joins worked over a chain and rounds worked over a cord or ring 3.17, repeats that stop short of the end and rows that repeat earlier rows 3.18)
 
 This is the text notation the editor, corpus and fixtures use. It is deliberately close to how
 patterns are written in English (US terms by default) but is strict enough to compile
@@ -83,7 +83,9 @@ Rnd 3: *sc, inc* x6. (18)
 ```
 pattern     = { header } , round , { round } ;
 header      = KEY , ":" , TEXT , NEWLINE ;                 (* notation: 1 | 2 — 3.3.1 *)
-round       = label , ":" , sequence , [ count ] , [ SEP ] , [ fasten , [ SEP ] ] ;
+round       = label , ":" , ( sequence | likerows ) , [ count ] , [ SEP ] , [ fasten , [ SEP ] ] ;
+likerows    = ( "repeat" | "rep" ) , ( "Row" | "Rows" | "Rnd" | "Rnds" | "Round" | "Rounds" ) , INT , [ ( "-" | "to" | "and" ) , INT ] ,
+              [ "once" | "twice" | ( INT | NUMBERWORD ) , [ "more" ] , "times" ] ;               (* 3.18 *)
 label       = ( ( "Rnd" | "Round" | "R" | "Row" | "Rnds" | "Rounds" | "Rows" ) , INT , [ "-" , INT , [ "(" , ( "odd" | "even" ) , ")" ] ]
               | "Foundation" | "Start" | "Setup" ) , [ labelcolor ] , [ labelover ] ;   (* labelover: not on Foundation *)
 labelcolor  = "(" , KEY , ")" | "in" , KEY ;                                      (* 3.10 *)
@@ -109,7 +111,9 @@ repeat      = "*" , sequence , "*" , times                       (* *sc, inc* x6
             | "*" , sequence , SEP , "rep" , "from" , "*" , reptail ;  (* *sc, inc; rep from * around *)
 group       = ( "(" , sequence , ")" | "[" , sequence , "]" ) , [ target ] , [ times ] ;
 times       = ( "x" | "×" ) , INT | INT , "times" | extent ;
-extent      = "around" | "across" | "to" , "end" | [ "across" ] , "to" , [ "next" ] , "corner" ;   (* corner: 3.9 *)
+extent      = "around" | "across" | "to" , "end" | [ "across" ] , "to" , [ "next" ] , "corner"   (* corner: 3.9 *)
+            | [ "across" ] , "to" , "next" , unit                                 (* 3.18: up to that place, not into it *)
+            | [ "across" ] , "to" , "last" , [ INT ] , ( "st" | "sts" ) ;            (* 3.18: all but the last INT stitches *)
 reptail     = INT , "more" , "times"        (* total = INT + 1 *)
             | INT , "times"                 (* total = INT (not INT more): see 3.7 *)
             | extent ;
@@ -960,25 +964,6 @@ assembly    = "assembly" , ":" , ( ( "grid" | "honeycomb" ) , INT , "x" , INT | 
               [ "," , "joined as you go" | ";" , "seams" , METHOD , [ "(" , KEY , ")" ] , [ "blo" ] ]
             | "assembly" , ":" , "place" , NAME , "at" , NUM , "," , NUM , [ "," , NUM ] , { ";" , NAME , "at" , … } ;
 border      = "border" , [ "(" , KEY , ")" ] , ":" , NEWLINE , round , { round } ;
-(* sewing finished pieces together (spec/project.md 3): one line for each piece that is sewn on *)
-sew         = "sew" , NAME , "to" , NAME , ":" , where , { "," , ( "cupped" | pointing | turn ) } , [ "." ] ;
-where       = "over" , rnds , "," , centred                              (* its open edge lies on those rounds *)
-            | ( "flat" | "edge shut" ) , "," , "from" , spot , "to" , spot   (* its last round is sewn shut along a line *)
-            | "all round" , "Rnd" , INT | "edge to edge"
-            | "laid flat" , "," , centred ;
-centred     = "centred" , ( "on" , spot | gap ) ;
-spot        = "st" , INT , "of" , "Rnd" , INT | gap ;
-gap         = "between sts" , INT , "and" , INT , "of" , "Rnd" , INT ;
-rnds        = ( "Rnd" | "Rnds" ) , INT , [ "-" , INT ] ;
-pointing    = "pointing" , way , { "and" , way } ;        way = "up" | "down" | "forwards" | "backwards" | "out" ;
-turn        = spot , facing ;                             facing = "at the" , ( "front" | "back" | "top" | "bottom" ) ;
-hold        = "hold" , NAME , ":" , "Rnd 1" , facing , [ "," , turn ] , [ "." ] ;
-eyes        = ( "eyes" | "eye" ) , "on" , NAME , ":" , NUM , "mm" , "," , [ "stitched in" , KEY , "," ] ,
-              ( "between Rnds" , INT , "and" , INT , "," , "either side of sts" , INT , [ "-" , INT ]
-              | "at" , spot , { "and" , spot } | "in the ring" ) , [ "." ] ;
-embroidery  = EMB , "on" , NAME , ":" , "in" , KEY , "," , [ "filled" , "," ] , path , { "and" , path } , [ "." ] ;
-path        = "from" , spot , "to" , spot , { "to" , spot } ;
-EMB         = "nose" | "mouth" | "nostrils" | "whiskers" | "cheeks" | "eyebrows" | "eyebrow" | "embroidery" ;
 METHOD      = "as you go" | "sc seam" | "sl st seam" | "whip stitch" | "mattress" ;   (* UK: "dc seam", "ss seam" *)
 (* in rounds *)
 item       += "along" , ( "side" | "point" ) , INT , "of" , NAME ;
@@ -1550,6 +1535,51 @@ or `picot`.
   owners);
 * the Clones knot as a target (`sc in next clones knot`): not asked for by any pattern in hand.
 
+### 3.18 Repeats that stop short of the end, and rows that repeat earlier rows (extension to v0.1, 2026-12-24)
+
+Rows with an increase in the middle and at both ends (triangular shawls) need two things that were syntax errors before. No text
+that compiled before changes.
+
+**A stop.** After a repeat, a group or an `each` place, an extent may name the place *before* which the work stops:
+
+```
+Row 3: ch 5 (counts as tr, ch 1), *3 dc in next sp, ch 1* to next ch-2 sp, (3 dc, ch 2, 3 dc) in next ch-2 sp,
+       *ch 1, 3 dc in next sp* to end, ch 1, tr in top of tch. (20)
+Row 6: ch 3 (counts as dc), *sc in next dc, ch 1* to last 2 sts, …
+Row 7: ch 1, sc in each st to next ch-3 sp, …
+```
+
+* `to next U` (U: a chain space of a stated length or any, a stitch, a stitch by name, a picot): the first place of that kind
+  from where the hook stands. The repeat works nothing at it or after it, and nothing at all if it is the next place. None left:
+  `E_NO_SPACE` / `E_NO_TARGET`.
+* `to last st`, `to last N sts`: the first of the last N stitches of the row below; chain spaces are not counted, but a space that
+  lies after it is not worked into either. Fewer than N left: `E_NO_TARGET`.
+* `across` may stand before either. `to next corner` keeps its own meaning (3.9). A repeat that runs into the stop part way is
+  `E_REPEAT_UNEVEN`, as at the end of a row.
+
+**Rows that repeat earlier rows.** All that a label has may be `repeat` and earlier rows of the same kind:
+
+```
+Rows 7-22: repeat Rows 3-6 4 times. (128)
+Row 23: repeat Row 3. (134)
+Rows 24-25 (B): repeat Row 3. (146)
+Rnds 9-12: repeat Rnds 7 and 8 twice.
+```
+
+* The label's rows are worked as the rows named were written, in turn from the first of them. Without a number of times the block
+  is worked as often as the label is long, and may end part way through it; with one, block × times must be the label's number of
+  rows (`E_ROUND_NUMBER` otherwise). `N more times` means the same as `N times` here: the label says which rows they are.
+* The rows named must come before the label (`E_ROUND_NUMBER`), and may be such rows themselves. `Row N` is the last row of that
+  number before the label, so a piece whose numbers start again repeats its own.
+* The instructions are read again on the stitches the shawl has by then, so `to end` and `to next ch-2 sp` grow with it; a stated
+  number (`x4`) stays what it is.
+* A count after it is the count of the label's **last** row. Counts written on the rows named are not checked again.
+* A colour in the label goes for all its rows; without one each row has the colour of the row it repeats.
+* `(odd)` / `(even)` labels cannot repeat rows (`E_SYNTAX`). Nothing may follow but the count and `Fasten off`.
+
+In the syntax tree such a round has `like` (`from`, `to`, `times`) and no items; the graph is the same as if every row had been
+written out, and its source spans point at the row that was written.
+
 ## 4. Diagnostics
 
 Every diagnostic has `severity` (`error` | `warning` | `info`), `code`, `message`, and a source
@@ -1568,7 +1598,7 @@ Codes: `E_SYNTAX`, `E_UNKNOWN_STITCH`, `E_UNCLOSED_REPEAT`, `E_UNCLOSED_GROUP`, 
 `E_COUNT_MISMATCH`, `E_AFTER_FASTEN_OFF`, `E_UNKNOWN_COLOR` (3.10), `W_UNWORKED`, `W_UNKNOWN_HEADER`,
 `W_GROUP_NO_PLACE` (3.6), `W_COUNT_PLACE`, `W_SUFFIX_COUNT` (3.2), `W_COUNT_INCOMPLETE` (3.8),
 `E_JOIN_MISMATCH`, `E_UNKNOWN_PIECE`, `E_UNKNOWN_SIDE`, `E_SIDE_JOINED_TWICE`, `E_JOIN_ORDER`,
-`W_PIECE_UNJOINED`, `W_JOIN_LOOP`, `E_NO_ASSEMBLY`, `E_SEW_PLACE`, `W_SEW_FIT`, `W_SEW_OVERLAP` (3.12, spec/project.md),
+`W_PIECE_UNJOINED`, `W_JOIN_LOOP`, `E_NO_ASSEMBLY` (3.12, spec/project.md),
 `W_SHAPE` (3.11), `I_COUNT_UNVERIFIED`,
 `I_REDUNDANT_TURN`, `I_UNWORKED_TCH`. A pattern that grows past 50 000 nodes (e.g. a mistyped
 `ch 200000`) is `E_SYNTAX`: the largest crochet object on record has about 25 500 stitches, and a

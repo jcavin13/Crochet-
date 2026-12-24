@@ -1,8 +1,0 @@
-kind: doily
----- pasted
-R1 - ch6, sl st to form ring, ch 3, 23 dc in ring, sl st in 3rd ch.
-R2 - ch 5, *sk 1 st, dc in next, ch 2* around, join to 3rd ch of ch 5 (12 ch 2 spaces)
----- means
-notation: 2
-Rnd 1: ch 6, join to form ring, ch 3 (counts as dc), 23 dc in ring, join. (24)
-Rnd 2: ch 5 (counts as dc, ch 2), *sk next st, dc in next st, ch 2* x11, sk next st, join. (12 dc, 12 ch-2 sps)

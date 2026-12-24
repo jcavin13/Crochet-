@@ -5,8 +5,6 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { PatternPicker, builtinById, patternHref, useAllPatterns, usePatternRecord } from '@/app';
 import { deletePersistent, usePersistentState } from '@/store';
 import { ConfirmDialog, Icon, IconButton, Page, PageHeader, Section, buttonClass } from '@/ui';
-import { ALONG_IS_NEW } from '@/app/newFeatures';
-import { NewBadge } from '@/app/NewBadge';
 import { CounterScreen } from './CounterScreen';
 import { TallyScreen } from './Tally';
 import { CtrIcon } from './icons';
@@ -72,10 +70,6 @@ function Landing() {
         title="Row & stitch counter"
         description="Follows the pattern stitch by stitch: what to make next, what it goes into, and how many you should have at the end of each round. Saved on this device; works offline."
       />
-      <p className="al-intro" data-testid="along-intro">
-        <Icon name="hook" size={22} />
-        <span><b>Crochet along</b>{ALONG_IS_NEW && <> <NewBadge /></>} Beside the words you see your piece itself, as a chart or in 3D: what you have made, the stitch you are on, where the hook goes in, and what comes next.</span>
-      </p>
       {offer && (
         <Section title="The pattern you were on">
           <Link to={patternHref('counter', offer.id)} className="ctr-offer" data-testid="ctr-offer">

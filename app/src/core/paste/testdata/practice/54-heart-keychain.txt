@@ -1,8 +1,0 @@
-kind: flower
----- pasted
-quick heart
-
-in a magic ring: ch 3, 3 tr, 3 dc, ch 1, tr, ch 1, 3 dc, 3 tr, ch 3, sl st in ring. pull ring tight. fasten off
----- means
-notation: 2
-Rnd 1: mr, ch 3, 3 tr in ring, 3 dc in ring, ch 1, tr in ring, ch 1, 3 dc in ring, 3 tr in ring, ch 3, sl st in ring. Fasten off.

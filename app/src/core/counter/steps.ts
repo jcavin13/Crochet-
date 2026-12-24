@@ -15,7 +15,7 @@ import { anchorsOf, colorOf, describeNode, roundSummary, stitchCounting } from '
 import { isJoin, joinTargets } from '../project/pieces';
 import { pieceHeader, sameAsOf } from '../project/describe';
 import type { Graph, Node, Pattern, SrcSpan, Terms } from '../graph/types';
-import type { Item, PatternAst, RoundAst, Span, Target } from '../notation/ast';
+import type { Item, PatternAst, RoundAst, Span } from '../notation/ast';
 import { parse } from '../notation/parser';
 import { nameOf } from '../notation/vocab';
 import { roundRepeats, type RepeatPos } from './repeats';
@@ -130,12 +130,6 @@ interface Unit {
   leafOrder: Map<string, number>;
   /** for a unit that is the only item of a repeat body: nodes per occurrence (to split runs) */
   perOcc?: number;
-  /** nodes one step of this unit makes, when that is a fixed number (what its text says) */
-  one?: number;
-  /** a group with a repeat inside it: an occurrence ends after `one` nodes, not where its first stitch comes again */
-  nested?: boolean;
-  /** steps one occurrence of the item is cut into: "6 inc" 6, "(dc, ch 1) in each of next 7 sts" 7; undefined: until the next item */
-  parts?: number;
   /** the unit makes compound groups (inc/shell/V) one per step */
   splitGroups: boolean;
   /** "2 dc in each st around": one step per target */
@@ -147,7 +141,7 @@ interface Unit {
 
 const spanKey = (s: { line: number; col: number; endLine?: number; endCol?: number }) => `${s.line}:${s.col}-${s.endLine ?? s.line}:${s.endCol ?? s.col}`;
 
-const NO_NODES = new Set<Item['kind']>(['skip', 'turn', 'noTurn', 'ring', 'fasten', 'otherSide', 'cord', 'leave', 'along', 'color']);
+const NO_NODES = new Set<Item['kind']>(['skip', 'turn', 'noTurn', 'ring', 'fasten', 'otherSide', 'cord']);
 
 /** Step text of reverse sc (notation.md 3.14): which way to work. */
 export function reverseNote(terms: Terms): string {
@@ -163,15 +157,6 @@ export function reverseBanner(graph: Graph, r: number, terms: Terms): string | u
   return `${terms === 'US' ? 'Reverse sc' : 'Reverse dc'} (crab stitch): do not turn — work this ${kw} backwards, from left to right${below ? `, along ${below}` : ''} (right-handed; left-handed: right to left).`;
 }
 
-/** In how many places in a row a target puts its item: "in next 7 sts" 7; undefined: not a fixed number. */
-function placesOf(t: Target | undefined): number | undefined {
-  // "each ch of next ch-3 sp": as many as the space has chains
-  if (t?.chain === 'each') return undefined;
-  const p = t?.place;
-  if (p?.kind === 'each') return p.n;
-  return p?.kind === 'next' ? p.n ?? 1 : 1;
-}
-
 /** Nodes one occurrence of an item makes, when it is a fixed number. */
 function nodesPerOccurrence(it: Item): number | undefined {
   switch (it.kind) {
@@ -180,32 +165,21 @@ function nodesPerOccurrence(it: Item): number | undefined {
     case 'stitch': {
       if (it.target?.place.kind === 'each') return undefined;
       const per = it.spec.kind === 'inc' || it.spec.kind === 'clones' ? 2 : it.spec.kind === 'shell' ? it.spec.n : it.spec.kind === 'v' ? 3 : 1;
-      // one stitch over several places ("dc3tog in next 3 sts", "cl over next 3 sts"), else one in each
-      const places = it.legs || it.spec.kind === 'tog' || it.target?.prep === 'over' ? 1 : placesOf(it.target);
-      return places === undefined ? undefined : per * (it.count ?? 1) * (it.times ?? 1) * places;
+      return per * (it.count ?? 1) * (it.times ?? 1);
     }
     case 'group': {
       if (it.times && it.times.kind !== 'n') return undefined;
-      const inside = nodesInside(it.items), places = placesOf(it.target);
-      return inside === undefined || places === undefined ? undefined : inside * places * (it.times?.kind === 'n' ? it.times.n : 1);
-    }
-    case 'repeat': {
-      const inside = nodesInside(it.items);
-      return inside === undefined || it.times.kind !== 'n' ? undefined : inside * it.times.n;
+      let sum = 0;
+      for (const c of it.items) {
+        if (NO_NODES.has(c.kind)) continue;
+        const k = nodesPerOccurrence(c);
+        if (k === undefined) return undefined;
+        sum += k;
+      }
+      return sum * (it.times?.kind === 'n' ? it.times.n : 1);
     }
     default: return undefined;
   }
-}
-
-function nodesInside(items: Item[]): number | undefined {
-  let sum = 0;
-  for (const c of items) {
-    if (NO_NODES.has(c.kind)) continue;
-    const k = nodesPerOccurrence(c);
-    if (k === undefined) return undefined;
-    sum += k;
-  }
-  return sum;
 }
 
 function leafSpans(it: Item, out: Span[]): void {
@@ -213,103 +187,62 @@ function leafSpans(it: Item, out: Span[]): void {
   else out.push(it.span);
 }
 
-/** A group whose parts have places of their own: more than a handful of stitches into one place. */
-function isArm(g: Extract<Item, { kind: 'group' }>): boolean {
-  const n = placesOf(g.target);
-  return !g.times && n === 1 && g.items.length >= 5 && g.items.some((c) => c.kind === 'stitch' && !!c.target) && !g.items.some((c) => c.kind === 'group' || c.kind === 'repeat');
-}
-
-/** An item without stitches between two repeats ("*…* x6, sk 2 sts, *…* x6"): it belongs to the step between `after` and `before`. */
-interface Between { after?: Unit; before?: Unit; text: string }
-
-function indexUnits(ast: PatternAst, terms: Terms): { units: Map<string, Unit>; between: Between[] } {
+function indexUnits(ast: PatternAst, terms: Terms): { units: Map<string, Unit>; texts: Map<Unit, string> } {
   const units = new Map<string, Unit>();
-  const between: Between[] = [];
-  /** first and last unit of each item of a list (a repeat: of what is in it) */
-  type Ends = { first?: Unit; last?: Unit; own?: Unit };
-  const visit = (items: Item[], repeatSpan: Span | undefined, single: boolean): Ends => {
-    const made: (Ends | undefined)[] = [];
+  const texts = new Map<Unit, string>();
+  const visit = (items: Item[], repeatSpan: Span | undefined, single: boolean) => {
+    const made: (Unit | undefined)[] = [];
     for (const it of items) {
       if (it.kind === 'repeat' || (it.kind === 'group' && !it.target)) {
         const rs = it.kind === 'repeat' || it.times ? it.span : repeatSpan;
-        made.push(visit(it.items, rs, it.items.filter((c) => !NO_NODES.has(c.kind)).length === 1 && (it.kind === 'repeat' || !!it.times)));
+        visit(it.items, rs, it.items.filter((c) => !NO_NODES.has(c.kind)).length === 1 && (it.kind === 'repeat' || !!it.times));
+        made.push(undefined);
         continue;
       }
       if (NO_NODES.has(it.kind)) { made.push(undefined); continue; }
-      // a whole arm in one place ("(sc, ch 16, sl st in 4th ch from hook, …, sc) in next ch-2 sp"):
-      // its parts have places of their own, and nobody remembers forty stitches at once
-      if (it.kind === 'group' && it.target && isArm(it)) {
-        const at = it.target;
-        let first = true;
-        const parts = it.items.map((c): Item => {
-          if (c.kind !== 'stitch' || c.target || c.spec.kind === 'picot') return c;
-          const here: Target = first ? at : { ...at, place: at.place.kind === 'ring' ? at.place : { kind: 'same', unit: at.place.kind === 'next' || at.place.kind === 'same' || at.place.kind === 'first' || at.place.kind === 'last' ? at.place.unit : { kind: 'st' } } };
-          first = false;
-          return { ...c, target: here };
-        });
-        made.push(visit(parts, repeatSpan, false));
-        continue;
-      }
       const spans: Span[] = [];
       leafSpans(it, spans);
       const u: Unit = {
         key: spanKey(it.span), item: it, span: it.span, leafOrder: new Map(spans.map((s, i) => [spanKey(s), i])),
         perOcc: single ? nodesPerOccurrence(it) : undefined,
-        splitGroups: it.kind === 'stitch', each: false, repeatSpan, prefix: [], suffix: [], parts: 1,
+        splitGroups: it.kind === 'stitch', each: false, repeatSpan, prefix: [], suffix: [],
       };
       if (it.kind === 'stitch' && it.target?.place.kind === 'each') {
         u.each = true;
         u.perOcc = nodesPerOccurrence({ ...it, target: undefined, count: it.count ?? 1 });
-        u.one = u.perOcc;
-        u.parts = it.target.chain ? undefined : it.target.place.n;
-      } else if (it.kind === 'group') {
-        u.one = nodesInside(it.items);
-        u.nested = it.items.some((c) => c.kind === 'repeat' || (c.kind === 'group' && !!c.times));
-        const places = placesOf(it.target);
-        u.parts = places === undefined || (it.times && it.times.kind !== 'n') ? undefined : places * (it.times?.kind === 'n' ? it.times.n : 1);
-        if (single) u.perOcc = u.one;
-      } else {
-        u.one = nodesPerOccurrence(it);
       }
       for (const s of spans) units.set(spanKey(s), u);
-      made.push({ first: u, last: u, own: u });
+      made.push(u);
     }
-    const real = made.filter((m): m is Ends => !!m && !!m.first);
     // attach node-less items (sk, turn, mr, fasten off) to a neighbour
     items.forEach((it, i) => {
-      // (a change of colour is a step of its own, `colorChange`)
-      if (!NO_NODES.has(it.kind) || it.kind === 'color') return;
+      if (!NO_NODES.has(it.kind)) return;
       const txt = printItem(it, terms);
-      let a = i - 1, b = i + 1, recoloured = false;
-      while (a >= 0 && !made[a]) { if (items[a].kind === 'color') recoloured = true; a--; }
-      while (b < items.length && !made[b]) b++;
-      const prev = made[a], next = made[b];
+      const prev = made[i - 1];
+      const next = made[i + 1];
       // a ring, or taking up a cord (notation.md 3.17), goes with the stitches after it
-      const forward = it.kind === 'ring' || it.kind === 'along' || (it.kind === 'cord' && it.action === 'start');
-      if (prev?.own && !forward && !(recoloured && next)) prev.own.suffix.push(txt);
-      else if (next?.own) next.own.prefix.push(txt);
-      else if (prev?.own) prev.own.suffix.push(txt);
-      // next to a repeat: once, where the work passes from the one to the other
-      else if (prev?.last || next?.first) between.push({ after: prev?.last, before: next?.first, text: txt });
+      if (prev && it.kind !== 'ring' && !(it.kind === 'cord' && it.action === 'start')) prev.suffix.push(txt);
+      else if (next) next.prefix.push(txt);
+      else if (prev) prev.suffix.push(txt);
     });
-    return { first: real[0]?.first, last: real[real.length - 1]?.last };
   };
   for (const r of astRounds(ast)) visit(r.items, undefined, false);
-  return { units, between };
+  for (const u of new Set(units.values())) {
+    texts.set(u, [...u.prefix, printItem(u.item, terms), ...u.suffix].join(', '));
+  }
+  return { units, texts };
 }
 
-/** The item with its count dropped ("6 inc" → "inc") for a unit split into one step per group or per place. */
+/** The item with its count dropped ("6 inc" → "inc") for a unit split into one step per group. */
 function singleText(u: Unit, terms: Terms): string {
   const it = u.item;
-  const here = <P extends Target['place']>(place: P): Target['place'] => (place.kind === 'each' || (place.kind === 'next' && (place.n ?? 1) !== 1) ? { kind: 'next', unit: place.unit } : place);
-  if (it.kind === 'group') return printItem({ ...it, times: undefined, target: it.target && { ...it.target, place: here(it.target.place) } }, terms);
   if (it.kind !== 'stitch') return printItem(it, terms);
   if (u.each && it.target?.place.kind === 'each') {
     const place = it.target.place;
     const grouped = it.spec.kind === 'inc' || it.spec.kind === 'shell' || it.spec.kind === 'v';
     return printItem({ ...it, count: grouped ? undefined : it.count, times: undefined, target: { ...it.target, place: { kind: 'next', unit: place.unit } } }, terms);
   }
-  return printItem({ ...it, count: undefined, times: undefined, ...(it.target ? { target: { ...it.target, place: here(it.target.place) } } : {}) }, terms);
+  return printItem({ ...it, count: undefined, times: undefined }, terms);
 }
 
 /* ------------------------------------------------------------------- helpers */
@@ -377,7 +310,7 @@ export function buildSteps(pattern: Pattern, opts: StepOptions = {}): StepList {
   const unitOf = (n: Node): Unit | undefined => (idx && n.src ? idx.units.get(spanKey(n.src)) : undefined);
 
   // ---- ranges per granularity
-  const ranges: { first: number; last: number; unit?: Unit; split?: boolean; part?: number }[] = [];
+  const ranges: { first: number; last: number; unit?: Unit; split?: boolean }[] = [];
   for (const R of graph.rounds) {
     if (R.first < 0) continue;
     if (granularity === 'round') { ranges.push({ first: R.first, last: R.last }); continue; }
@@ -395,17 +328,16 @@ export function buildSteps(pattern: Pattern, opts: StepOptions = {}): StepList {
           if (unitOf(b) !== u) break;
           const prev = graph.nodes[j];
           if (u.splitGroups && (a.group || b.group) && (prev.group?.id !== b.group?.id)) { split = true; break; }
-          if (u.leafOrder.size > 1 && !(u.nested && u.one)) {
+          if (u.leafOrder.size > 1) {
             const lo = u.leafOrder.get(spanKey(b.src!)) ?? 0;
             const lp = u.leafOrder.get(spanKey(prev.src!)) ?? 0;
             if (lo < lp) break; // a new occurrence of the group starts
           }
           if (u.perOcc && occCount >= u.perOcc) break;
-          if (u.nested && u.one && occCount >= u.one) break;
           occCount++;
           j++;
         }
-        if ((u.splitGroups && a.group) || u.each || (u.item.kind === 'group' && u.parts !== 1)) split = true;
+        if ((u.splitGroups && a.group) || u.each) split = true;
       } else {
         // fallback: same src (if any) + same compound group; chain runs; else single node
         while (j + 1 <= R.last) {
@@ -427,19 +359,6 @@ export function buildSteps(pattern: Pattern, opts: StepOptions = {}): StepList {
       i = j + 1;
     }
   }
-  // which part of its item a step is, for one cut into several ("6 inc": six)
-  const partsOf = (u: Unit): number | undefined => {
-    const it = u.item;
-    if (u.each || it.kind !== 'stitch' || !(it.spec.kind === 'inc' || it.spec.kind === 'shell' || it.spec.kind === 'v')) return u.parts;
-    const places = placesOf(it.target);
-    return places === undefined ? undefined : (it.count ?? 1) * (it.times ?? 1) * places;
-  };
-  ranges.forEach((g, k) => {
-    if (!g.unit) return;
-    const p = ranges[k - 1], n = partsOf(g.unit);
-    const goesOn = p?.unit === g.unit && graph.nodes[p.last].round === graph.nodes[g.first].round;
-    g.part = goesOn && (n === undefined || p.part! + 1 < n) ? p.part! + 1 : 0;
-  });
 
   // ---- repeats per round
   const repeatByRound = graph.rounds.map((_, r) => roundRepeats(graph, r, terms));
@@ -449,25 +368,7 @@ export function buildSteps(pattern: Pattern, opts: StepOptions = {}): StepList {
   const stepOfNode = new Int32Array(N).fill(-1);
   let used = new Set<string>();
   let curRound = -1;
-  /** the text of a step that comes from one unit of the notation: what goes before it, the item, what goes after it */
-  const unitText = (k: number, ids: number[]): string => {
-    const rg = ranges[k], u = rg.unit!, p = ranges[k - 1], n = ranges[k + 1];
-    const round = graph.nodes[rg.first].round;
-    const prevU = p && graph.nodes[p.last].round === round ? p.unit : undefined, nextU = n && graph.nodes[n.first].round === round ? n.unit : undefined;
-    const starts = rg.part === 0, ends = !(n && nextU === u && n.part! > 0);
-    // what the item says it makes and what this step makes are the same, or the stitches speak for
-    // themselves (a corner taken apart by a join)
-    const agrees = u.one === undefined || rg.split || u.one === ids.length;
-    const body = !agrees ? graphStepText(graph, ids, terms, used) : rg.split ? singleText(u, terms) : printItem(u.item, terms);
-    const sameItem = prevU === u && p!.last + 1 === rg.first && !agrees, restOfItem = nextU === u && !agrees;
-    return [
-      ...(starts ? idx!.between.filter((b) => b.before === u && (b.after ? b.after === prevU && !(u === b.after && rg.part! > 0) : !prevU)).map((b) => b.text) : []),
-      ...(starts && !sameItem ? u.prefix : []), body, ...(ends && !restOfItem ? u.suffix : []),
-      ...(ends ? idx!.between.filter((b) => !b.before && b.after === u && !nextU).map((b) => b.text) : []),
-    ].join(', ');
-  };
-  for (let k = 0; k < ranges.length; k++) {
-    const rg = ranges[k];
+  for (const rg of ranges) {
     const n0 = graph.nodes[rg.first];
     const r = n0.round;
     if (r !== curRound) { used = new Set(); curRound = r; }
@@ -487,7 +388,7 @@ export function buildSteps(pattern: Pattern, opts: StepOptions = {}): StepList {
       src = n0.src ? { ...n0.src } : undefined;
       if (u?.repeatSpan) repeatSrc = toSrc(u.repeatSpan);
     } else if (rg.unit) {
-      text = unitText(k, ids);
+      text = rg.split ? singleText(rg.unit, terms) : idx!.texts.get(rg.unit)!;
       src = toSrc(rg.unit.span);
       if (rg.unit.repeatSpan) repeatSrc = toSrc(rg.unit.repeatSpan);
     } else {

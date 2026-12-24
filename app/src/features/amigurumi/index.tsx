@@ -1,8 +1,7 @@
 // Amigurumi page: shapes of revolution → patterns (Shape tab) and gauge maths (Gauge tab).
 // The active tab is in the URL (#/amigurumi?tab=gauge) so it can be linked.
-import { Link, useSearchParams } from 'react-router-dom';
-import { navByKey } from '@/app/nav';
-import { Icon, Page, PageHeader, Tabs } from '@/ui';
+import { useSearchParams } from 'react-router-dom';
+import { Page, PageHeader, Tabs } from '@/ui';
 import { ShapeTab } from './ShapeTab';
 import { GaugeTab } from './GaugeTab';
 import './amigurumi.css';
@@ -21,7 +20,6 @@ export default function AmigurumiPage() {
           ? 'Draw half the outline of a round shape; get stitch counts per round for your yarn and hook, with increases spread evenly.'
           : 'Your gauge and a measurement in; stitches, rows and ready-to-work patterns out.'}
       />
-      {tab === 'shape' && <p className="ami-whole"><Icon name={navByKey.animals.icon} size={18} /> <span>Want a whole animal, with a pattern for every part and where to sew it on? <Link to={navByKey.animals.path}>{navByKey.animals.label}</Link></span></p>}
       <Tabs<Tab>
         label="Amigurumi tools"
         className="ami-tabs"

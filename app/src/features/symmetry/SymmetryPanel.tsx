@@ -179,10 +179,10 @@ function ProjectSymmetry({ r, compact, className, onSelectNodes, showLabel }: {
   const colour = A && A.colorGroup !== A.group;
   const head = (
     <div className="sy-head">
-      {!r.sewn && <SymmetryGlyph order={r.order} mirror={r.mirror} size={compact ? 26 : 34} />}
+      <SymmetryGlyph order={r.order} mirror={r.mirror} size={compact ? 26 : 34} />
       <div className="sy-head__text">
         <Badge tone={r.defects.length ? 'warning' : r.order > 1 ? 'accent' : 'outline'} className="sy-badge">
-          {r.sewn ? 'Each part by itself' : <>Layout {A ? (colour ? `${groupWords(A.group)} · ${groupWords(A.colorGroup)} with colours` : groupWords(A.group)) : groupWords(r.group)}</>}
+          Layout {A ? (colour ? `${groupWords(A.group)} · ${groupWords(A.colorGroup)} with colours` : groupWords(A.group)) : groupWords(r.group)}
         </Badge>
         <span className="sy-head__line">{(r.pieces ?? []).map((e) => e.text).join(' · ')}</span>
       </div>

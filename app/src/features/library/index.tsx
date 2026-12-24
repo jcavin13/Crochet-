@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, ConfirmDialog, Dialog, EmptyState, Icon, Input, Menu, Page, PageHeader, Section, ShapeBadge } from '@/ui';
 import { builtins, isVintage, vintageSpan, type BuiltinRecord } from '@/app/builtins';
 import { patternHref, useAllPatterns } from '@/app/hooks';
-import { navByKey } from '@/app/nav';
 import { LabelWithNew } from '@/app/NewBadge';
 import { BALLS_IS_NEW, PIXEL_IS_NEW } from '@/app/newFeatures';
 import { PatternGlyph } from '@/app/PatternGlyph';
@@ -194,9 +193,6 @@ function Row({ r, mark, onDelete, onRename }: { r: PatternRecord | BuiltinRecord
               : []),
             ...(r.design?.generator === 'ball'
               ? [{ label: <LabelWithNew label="Open in Lace balls" isNew={BALLS_IS_NEW} />, icon: 'ball' as const, onSelect: () => navigate(`/balls?saved=${encodeURIComponent(r.id)}`) }]
-              : []),
-            ...(r.design?.generator === 'animal'
-              ? [{ label: <LabelWithNew label={`Open in ${navByKey.animals.label}`} isNew={navByKey.animals.isNew} />, icon: navByKey.animals.icon, onSelect: () => navigate(`${navByKey.animals.path}?saved=${encodeURIComponent(r.id)}`) }]
               : []),
             'separator',
             ...(onRename ? [{ label: 'Rename…', icon: 'edit' as const, onSelect: onRename }] : []),

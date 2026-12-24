@@ -39,7 +39,7 @@ export function printItem(item: Item, terms: Terms): string {
       return 'fasten off';
     case 'stitch':
       // "5 sc" reads as five sc in one place to many crocheters: say "sc in next 5 sts"
-      if ((item.count ?? 1) > 1 && !item.target && !item.times && (item.spec.kind === 'basic' || item.spec.kind === 'puff' || item.spec.kind === 'popcorn' || item.spec.kind === 'cluster')) {
+      if ((item.count ?? 1) > 1 && !item.target && !item.times && (item.spec.kind === 'basic' || item.spec.kind === 'tog' || item.spec.kind === 'puff' || item.spec.kind === 'popcorn' || item.spec.kind === 'cluster')) {
         return printItems([{ ...item, count: undefined, target: { prep: 'in', place: { kind: 'next', n: item.count, unit: { kind: 'st' } }, span: item.span } }], terms);
       }
       if (item.spec.kind === 'inc' && (item.count ?? 1) === 1 && !item.target && !item.times) {

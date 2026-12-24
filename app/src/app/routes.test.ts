@@ -11,7 +11,6 @@ const OLD_ROUTES: Row[] = [
   ['/', 'home', '/', 'home'],
   ['/library', 'library', '/library', 'home'],
   ['/library?only=vintage', 'library', '/library?only=vintage', 'home'],
-  ['/paste', 'paste', '/paste', 'home'],
   ['/vintage', 'vintage', '/vintage', 'home'],
   ['/vintage/vintage-beeton-doyley-gap-wheel-28', 'vintage', '/vintage/vintage-beeton-doyley-gap-wheel-28', 'home'],
   ['/techniques', 'techniques', '/techniques', 'home'],
@@ -63,9 +62,6 @@ const OLD_ROUTES: Row[] = [
 
 const NEW_ROUTES: Row[] = [
   ['/hats', 'hats', '/hats', 'design'],
-  ['/animals', 'animals', '/animals', 'design'],
-  ['/animals?animal=bear', 'animals', '/animals?animal=bear', 'design'],
-  ['/animals?saved=p-1', 'animals', '/animals?saved=p-1', 'design'],
   ['/balls', 'balls', '/balls', 'design'],
   ['/balls?saved=p-1', 'balls', '/balls?saved=p-1', 'design'],
   ['/balls?design=first-frost', 'balls', '/balls?design=first-frost', 'design'],

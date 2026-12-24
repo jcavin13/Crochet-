@@ -141,13 +141,6 @@ function pairwise(a: ArrayLike<number>, lo: number, n: number): number {
   return pairwise(a, lo, n2) + pairwise(a, lo + n2, n - n2);
 }
 
-/**
- * Rounded to about a millionth (a power of two, so that no plain decimal lies on the edge). Sines, powers and logarithms may differ in their
- * last digit from one browser to another; what is decided by them, or goes into a solver, is rounded first and so comes out the same
- * everywhere (seed contract, decision 65).
- */
-export const same = (v: number) => Math.round(v * 1048576) / 1048576 + 0;
-
 /** np.sum of a 1-D float64 array (exactly numpy's association). */
 export function npSum(a: ArrayLike<number>): number {
   return a.length ? pairwise(a, 0, a.length) : 0;

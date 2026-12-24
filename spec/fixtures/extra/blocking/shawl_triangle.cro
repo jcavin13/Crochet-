@@ -1,0 +1,18 @@
+title: shawl triangle
+terms: US
+notation: 2
+params: worsted-4_5.0mm
+source: original (lace shawl designer), a small one for physics.md 7.9
+license: CC0-1.0
+
+Row 1: mr, ch 5 (counts as tr, ch 1), (3 dc, ch 2, 3 dc) in ring, ch 1, tr in ring. (8)
+Row 2: ch 5 (counts as tr, ch 1), 3 dc in next sp, ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next sp, ch 1, tr in top of tch. (14)
+Row 3: ch 5 (counts as tr, ch 1), *3 dc in next sp, ch 1* to next ch-2 sp, (3 dc, ch 2, 3 dc) in next ch-2 sp, *ch 1, 3 dc in next sp* to end, ch 1, tr in top of tch. (20)
+Row 4: ch 7 (counts as tr, ch 3), *sc in next sp, ch 5* to next ch-2 sp, (sc, ch 4, sc) in next ch-2 sp, *ch 5, sc in next sp* to end, ch 3, tr in top of tch. (10)
+Row 5: ch 7 (counts as tr, ch 3), *sc in next sp, ch 5* to next ch-4 sp, (sc, ch 4, sc) in next ch-4 sp, *ch 5, sc in next sp* to end, ch 3, tr in top of tch. (12)
+Rows 6-7: repeat Row 5. (16)
+Row 8: ch 5 (counts as tr, ch 1), *3 dc in next sp, ch 1* to next ch-4 sp, (3 dc, ch 2, 3 dc) in next ch-4 sp, *ch 1, 3 dc in next sp* to end, ch 1, tr in top of tch. (50)
+Row 9: repeat Row 3. (56)
+# Border
+Row 10: ch 1, sc in same st, sc in next sp, *(4 dc, picot, 3 dc) in next sp, sc in next sp* to next ch-2 sp, (5 dc, picot, 4 dc) in next ch-2 sp, sc in next sp, *(4 dc, picot, 3 dc) in next sp, sc in next sp* to end, sc in top of tch. (77)
+Fasten off.
