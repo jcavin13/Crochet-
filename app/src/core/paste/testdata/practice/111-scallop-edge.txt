@@ -1,0 +1,10 @@
+kind: edgings
+---- pasted
+Scalloped edge for a baby blanket (sample)
+
+Ch 26. Row 1: sc in second ch from hook and in each ch across. 25 sc. Ch 1, turn.
+Row 2: sc in first st, *skip 2 sts, 5 dc in next st, skip 2 sts, sc in next st; repeat from * across. Fasten off.
+---- means
+notation: 2
+Row 1: ch 26, sc in 2nd ch from hook, sc in each ch across. (25)
+Row 2: ch 1, sc in next st, *sk next 2 sts, 5 dc in next st, sk next 2 sts, sc in next st* x4. Fasten off.

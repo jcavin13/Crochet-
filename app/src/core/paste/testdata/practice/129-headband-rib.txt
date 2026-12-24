@@ -1,0 +1,14 @@
+kind: hats
+---- pasted
+Ribbed ear warmer
+Worked flat, seamed at the end.
+
+Ch 13.
+Row 1. HDC in the 2nd chain from the hook and in each chain across. {12}
+Row 2. Ch 1, turn. HDC BLO in each st across. {12}
+Repeat Row 2 until you have 40 rows. Don't cut the yarn!
+Fold in half, slip stitch the short ends together. Fasten off and weave in the ends.
+---- means
+notation: 2
+Row 1: ch 13, hdc in 2nd ch from hook, hdc in each ch across. (12)
+Rows 2-40: ch 1, hdc in blo of each st across. (12)

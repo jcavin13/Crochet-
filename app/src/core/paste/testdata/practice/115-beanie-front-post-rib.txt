@@ -1,0 +1,18 @@
+kind: hats
+---- pasted
+Ribbed beanie, crown first
+
+Round 1: make a magic ring and work 12 dc into it (the ch-2 at the beginning of a round is never counted). Join to first dc. 12
+Round 2: ch 2, 2 dc in each st. Join. 24
+Round 3: ch 2, *FPdc around the next st, 2 dc in next st* rep around. Join. 36
+Round 4: ch 2, *FPdc around the next st, dc in next st, 2 dc in next st* rep around. Join. 48
+Rounds 5 to 12: ch 2, *FPdc around the next st, dc in next 3 sts* rep around. Join. 48
+Round 13: ch 1, sc in each st around. Join. Finish off.
+---- means
+notation: 2
+Rnd 1: mr, 12 dc in ring, join. (12)
+Rnd 2: ch 2, 2 dc in each st around, join. (24)
+Rnd 3: ch 2, *fpdc around next st, 2 dc in next st* x12, join. (36)
+Rnd 4: ch 2, *fpdc around next st, dc in next st, 2 dc in next st* x12, join. (48)
+Rnds 5-12: ch 2, *fpdc around next st, dc in next 3 sts* x12, join. (48)
+Rnd 13: ch 1, sc in each st around, join. (48) Fasten off.

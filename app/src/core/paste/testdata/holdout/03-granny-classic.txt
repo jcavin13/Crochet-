@@ -1,0 +1,20 @@
+kind: granny square
+---- pasted
+CLASSIC GRANNY (US terms)
+
+With color A, ch 5, join with a slip stitch in first ch to form a ring.
+
+Round 1 – Ch 3 (counts as first dc here and throughout), 2 dc in ring, (ch 2, 3 dc in ring) 3 times, ch 2, join with sl st in top of beginning ch 3. Fasten off A.
+
+Round 2 – Join color B with sl st in any ch-2 corner space. (Ch 3, 2 dc, ch 2, 3 dc) in same space, *ch 1, (3 dc, ch 2, 3 dc) in next ch-2 space; repeat from * 2 more times, ch 1, join. Fasten off B.
+
+Round 3 – Join color A with sl st in any corner space. (Ch 3, 2 dc, ch 2, 3 dc) in same space, *ch 1, 3 dc in next ch-1 space, ch 1, (3 dc, ch 2, 3 dc) in next corner space; rep from * 2 more times, ch 1, 3 dc in next ch-1 space, ch 1, join. Fasten off.
+
+Weave in ends and block to 4 inches.
+---- means
+title: CLASSIC GRANNY
+colors: A; B
+notation: 2
+Rnd 1 (A): ch 5, join to form ring, ch 3 (counts as dc), 2 dc in ring, *ch 2, 3 dc in ring* x3, ch 2, join.
+Rnd 2: change to B, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, *ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp* x3, ch 1, join.
+Rnd 3: change to A, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, *ch 1, 3 dc in next ch-1 sp, ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp* x3, ch 1, 3 dc in next ch-1 sp, ch 1, join. Fasten off.

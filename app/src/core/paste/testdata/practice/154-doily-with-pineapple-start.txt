@@ -1,0 +1,17 @@
+kind: doilies
+---- pasted
+Mabel's little doily - thread size 10, 1.5 mm steel hook
+
+Rnd 1: Ch 4, 15 dc in 4th ch from hook, sl st in top of beg ch-4. [16 dc]
+Rnd 2: Ch 5, [dc in next dc, ch 2] around, sl st in 3rd ch of beg ch-5. [16 ch-2 sps]
+Rnd 3: Sl st in first ch-2 sp, ch 3, 2 dc in same sp, ch 1, [3 dc in next sp, ch 1] around, sl st in top of beg ch-3. [48 dc]
+Rnd 4: Sl st in next 2 dc and in next ch-1 sp, ch 1, sc in same sp, ch 5, [sc in next ch-1 sp, ch 5] around, sl st in beg sc. [16 ch-5 sps]
+Rnd 5: Sl st in next 2 chs, ch 1, sc in same sp, [(3 dc, picot, 3 dc) in next ch-5 sp, sc in next ch-5 sp] 7 times, (3 dc, picot, 3 dc) in last ch-5 sp, sl st in beg sc. Fasten off. [8 fans]
+Picot: ch 3, sl st in 3rd ch from hook.
+---- means
+notation: 2
+Rnd 1: ch 4, 15 dc in 4th ch from hook (skipped ch count as dc), join. (16)
+Rnd 2: ch 5 (counts as dc, ch 2), *dc in next st, ch 2* x15, join.
+Rnd 3: sl st in next ch-2 sp, ch 3 (counts as dc), 2 dc in same sp, ch 1, *3 dc in next ch-2 sp, ch 1* x15, join. (48 dc)
+Rnd 4: sl st in next 2 sts, sl st in next ch-1 sp, ch 1, sc in same sp, ch 5, *sc in next ch-1 sp, ch 5* x15, join.
+Rnd 5: sl st in next 2 ch, ch 1, sc in same sp, *(3 dc, picot, 3 dc) in next ch-5 sp, sc in next ch-5 sp* x7, (3 dc, picot, 3 dc) in next ch-5 sp, join. Fasten off.

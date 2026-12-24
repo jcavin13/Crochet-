@@ -1,0 +1,32 @@
+kind: project with parts
+---- pasted
+KEY COZY
+
+Front and back (make 2, one in teal and one in sand)
+Ch 3.
+Row 1: 2 sc in 2nd ch from hook, 2 sc in last ch. Turn. (4)
+Row 2: Ch 1, 2 sc in first st, sc across to last st, 2 sc in last st. Turn. (6)
+Rows 3-5: Repeat row 2. (8, 10, 12)
+Rows 6-10: Ch 1, sc across. Turn. (12)
+Fasten off.
+
+Strap (teal)
+Ch 41, sc in 2nd ch from hook and in each ch across. Fasten off. (40)
+
+Assembly: Hold front and back together and whipstitch around, leaving the top open.
+---- means
+notation: 2
+piece Front and back:
+Row 1: ch 3, 2 sc in 2nd ch from hook, 2 sc in next ch. (4)
+Row 2: ch 1, 2 sc in next st, sc in next 2 sts, 2 sc in next st. (6)
+Row 3: ch 1, 2 sc in next st, sc in next 4 sts, 2 sc in next st. (8)
+Row 4: ch 1, 2 sc in next st, sc in next 6 sts, 2 sc in next st. (10)
+Row 5: ch 1, 2 sc in next st, sc in next 8 sts, 2 sc in next st. (12)
+Rows 6-10: ch 1, sc in each st across. (12)
+Fasten off.
+
+piece Strap:
+Row 1: ch 41, sc in 2nd ch from hook, sc in each ch across. (40) Fasten off.
+
+make 2 Front and back: Front and back.
+make Strap: Strap.

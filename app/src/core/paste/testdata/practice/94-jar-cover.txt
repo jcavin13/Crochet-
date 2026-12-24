@@ -1,0 +1,21 @@
+kind: hats
+---- pasted
+Jar lid cover
+* Rnd 1: 6 sc in MR.
+* Rnd 2: 2 sc in ea sc. (12 sc)
+* Rnd 3: *2 sc in next sc, sc in next sc.* Repeat between ** around. (18 sc)
+* Rnd 4: *2 sc in next sc, sc in next 2 sc.* Repeat between ** around. (24 sc)
+* Rnd 5: *2 sc in next sc, sc in next 3 sc.* Repeat between ** around. (30 sc)
+* Rnd 6: Work in back loops only. Sc in ea sc.
+* Rnd 7: *Ch 2, sk 1 sc, sc in next sc.* Repeat between ** around. (15 ch-2 sps)
+* Rnd 8: 3 sc in ea ch-2 sp. (45 sc) Sl st to first sc. End off.
+---- means
+notation: 2
+Rnd 1: mr, 6 sc in ring.
+Rnd 2: 2 sc in each st around. (12)
+Rnd 3: *2 sc in next st, sc in next st* x6. (18)
+Rnd 4: *2 sc in next st, sc in next 2 sts* x6. (24)
+Rnd 5: *2 sc in next st, sc in next 3 sts* x6. (30)
+Rnd 6: sc in blo of each st around. (30)
+Rnd 7: *ch 2 (loop), sk next st, sc in next st* x15.
+Rnd 8: 3 sc in each ch-2 sp around, join. (45) Fasten off.

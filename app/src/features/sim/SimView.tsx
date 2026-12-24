@@ -238,9 +238,11 @@ export function SimView(props: SimViewProps) {
   const intended = useMemo(() => !!flatness && flatIntended(pattern.graph, flatness, params.id), [pattern.graph, flatness, params.id]);
   const kind = useMemo(() => pieceKind(pattern.graph, flatness, params.id), [pattern.graph, flatness, params.id]);
   const propMode: ViewMode | undefined = props.blocked !== undefined || props.table !== undefined ? (props.blocked ? 'blocked' : props.table ? 'table' : 'free') : undefined;
-  const [ownMode, setOwnMode] = useState<ViewMode>(propMode ?? (intended ? 'blocked' : 'free'));
+  // (pieces sewn together into one object open stuffed)
+  const opensAs: ViewMode = propMode ?? (intended ? 'blocked' : pattern.graph.sewing ? 'stuffed' : 'free');
+  const [ownMode, setOwnMode] = useState<ViewMode>(opensAs);
   useEffect(() => { setOwnRound(props.uptoRound ?? nRounds - 1); }, [props.uptoRound, nRounds]);
-  useEffect(() => { setOwnMode(propMode ?? (intended ? 'blocked' : 'free')); }, [propMode, intended]);
+  useEffect(() => { setOwnMode(opensAs); }, [opensAs]);
   const upto = Math.max(0, Math.min(nRounds - 1, controls ? ownRound : (props.uptoRound ?? nRounds - 1)));
   const blocked = controls ? ownMode === 'blocked' : !!props.blocked;
   const table = controls ? ownMode === 'table' : !!props.table;
@@ -319,6 +321,9 @@ export function SimView(props: SimViewProps) {
     const rgb = new Map(pal.map((e) => [e.key, hexRgb(e.hex)] as const));
     return pattern.graph.nodes.map((n) => { const k = colorOf(pattern.graph, n.id); return k ? rgb.get(k) ?? null : null; });
   }, [colorBy, asYarn, pattern]);
+  // a stuffed animal's eyes and embroidery, once all of it is shown
+  const toy = stuff && frame?.step.done && frame.step.shownRound === nRounds - 1 ? frame.stuffed?.toy : undefined;
+  const details = useMemo(() => (toy?.details.length ? { list: toy.details, colours: new Map((pattern.meta.palette ?? []).flatMap((e) => (e.hex ? [[e.key, e.hex] as const] : []))) } : null), [toy, pattern.meta.palette]);
   const focusKey = focusNodes?.join(',') ?? '';
   const focus = useMemo(() => (focusKey ? new Set(focusKey.split(',').map(Number)) : undefined), [focusKey]);
   // a blocked layered piece: the tiers behind are drawn a little below the front one (display only);
@@ -383,7 +388,7 @@ export function SimView(props: SimViewProps) {
             <GlBoundary fallback={svg} onError={() => setGlFailed(true)}>
               <Suspense fallback={svg}>
                 <Scene3D topology={topology} look={look} network={network ?? undefined} settled={done} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode}
-                  fitKey={fitKey} autoFit elevation={elev} turn={props.turn} distance={standing === true ? 1.2 : stuff || onBall ? 1.12 : onForm ? 1.08 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} inside={props.inside} balloon={balloon} forms={shapes} tip={onForm && done ? (frame?.form?.parts.find((q) => q.fits.kind === 'cone')?.fits.tip ?? 0) / 2 : 0} />
+                  fitKey={fitKey} autoFit elevation={elev} turn={props.turn} distance={standing === true ? 1.2 : stuff || onBall ? 1.12 : onForm ? 1.08 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} inside={props.inside} balloon={balloon} details={details} tight={!!pattern.graph.sewing} forms={shapes} tip={onForm && done ? (frame?.form?.parts.find((q) => q.fits.kind === 'cone')?.fits.tip ?? 0) / 2 : 0} />
               </Suspense>
             </GlBoundary>
           ) : svg

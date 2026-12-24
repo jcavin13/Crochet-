@@ -1,0 +1,26 @@
+kind: hat
+---- pasted
+Slouchy Hat (toddler)
+
+GAUGE: 14 hdc and 10 rows = 4"
+
+Ch-2 at beg of rnds does not count as hdc.
+
+Rnd 1: Ch 4, join with sl st to form a ring; ch 2, 8 hdc in ring, join with sl st in top of first hdc. (8 hdc)
+Rnd 2: Ch 2, 2 hdc in same st as joining and in each st around, join. (16 hdc)
+Rnd 3: Ch 2, *hdc in next st, 2 hdc in next st, rep from * around, join. (24 hdc)
+Rnd 4: Ch 2, *hdc in next 2 sts, 2 hdc in next st, rep from * around, join. (32 hdc)
+Rnd 5: Ch 2, *hdc in next 3 sts, 2 hdc in next st, rep from * around, join. (40 hdc)
+Rnds 6-14: Ch 2, hdc in each st around, join. (40 hdc)
+Rnd 15: Ch 1, sc in each st around, join. (40 sc)
+Rnd 16: Ch 1, reverse sc in each st around, join. Fasten off.
+---- means
+notation: 2
+Rnd 1: ch 4, join to form ring, ch 2, 8 hdc in ring, join. (8)
+Rnd 2: ch 2, 2 hdc in same st, 2 hdc in each st around, join. (16)
+Rnd 3: ch 2, *hdc in next st, 2 hdc in next st* x8, join. (24)
+Rnd 4: ch 2, *hdc in next 2 sts, 2 hdc in next st* x8, join. (32)
+Rnd 5: ch 2, *hdc in next 3 sts, 2 hdc in next st* x8, join. (40)
+Rnds 6-14: ch 2, hdc in each st around, join. (40)
+Rnd 15: ch 1, sc in each st around, join. (40)
+Rnd 16: ch 1, rsc in each st around, join. Fasten off. (40)

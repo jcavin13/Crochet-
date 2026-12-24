@@ -1,0 +1,23 @@
+kind: amigurumi
+---- pasted
+a snake for my son
+work in rounds, dont join
+
+head: mr 6, inc x6 (12), (sc, inc) x6 (18), sc around for 4 rounds, (sc, dec) x6 (12)
+stuff the head
+body: continue with 12 sc around for 40 rounds, stuffing lightly as you go
+tail: (sc 4, dec) x2 (10), sc 2 rounds, (sc 3, dec) x2 (8), sc 2 rounds, dec x4 (4)
+close up and done
+---- means
+notation: 2
+Rnd 1: mr, 6 sc in ring.
+Rnd 2: inc x6.
+Rnd 3: *sc, inc* x6.
+Rnds 4-7: sc in each st around.
+Rnd 8: *sc, dec* x6.
+Rnds 9-48: sc in each st around.
+Rnd 49: *4 sc, dec* x2.
+Rnds 50-51: sc in each st around.
+Rnd 52: *3 sc, dec* x2.
+Rnds 53-54: sc in each st around.
+Rnd 55: dec x4.

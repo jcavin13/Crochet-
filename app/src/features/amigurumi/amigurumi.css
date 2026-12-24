@@ -182,3 +182,8 @@
 .ami-loops__part .ui-seg { width: 100%; }
 .ami-loops__part .ui-seg__opt { flex: 1 1 0; min-height: var(--tap); }
 .ami-part { display: grid; gap: var(--s-2); }
+
+/* the way to the animals */
+.ami-whole { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-3); padding: var(--s-2) var(--s-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: var(--text-sm); }
+.ami-whole svg { flex: none; color: var(--accent); }
+.ami-whole a { font-weight: 650; }

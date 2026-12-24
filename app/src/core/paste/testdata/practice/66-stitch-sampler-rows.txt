@@ -1,0 +1,15 @@
+kind: scarf in rows
+---- pasted
+Swatch: even moss (UK)
+
+Foundation row (RS): Using yarn A make 21ch, 1dc into 2nd ch from hook, 1dc into each ch to end, turn. [20 sts]
+Row 1: 1ch, *1dc into next st, 1tr into next st; rep from * to end, turn.
+Row 2: 1ch, *1dc into tr, 1tr into dc; rep from * to end, turn.
+Rows 3 to 10: As row 2.
+Row 11: 1ch, 1dc into each st to end. Fasten off.
+---- means
+terms: UK
+notation: 2
+Row 1: ch 21, dc in 2nd ch from hook, dc in each ch across. (20)
+Rows 2-11: ch 1, *dc in next st, tr in next st* x10. (20)
+Row 12: ch 1, dc in each st across. Fasten off. (20)

@@ -1,0 +1,5 @@
+import { createHash } from 'node:crypto';
+const A = process.env.APP!, T = await import(`${A}/src/core/animal/index.ts`) as any, W = await import(`${A}/src/features/animals/work.ts`) as any;
+const t0 = Date.now(), run = async (label: string, d: any) => { if (Date.now() - t0 > 570000) return; let a; try { a = await W.make(d, async () => true); } catch { return; } if (!a.ok || !a.made.shape) return; const X = a.made.shape.positions, r = Array.from(X as Float64Array, (v) => (Number.isNaN(v) ? 'n' : v.toFixed(3))).join(); console.log(`${label}\t${createHash('sha1').update(r).digest('hex').slice(0, 12)}`); };
+for (const s of T.SPECIES) await run(`${s} own`, T.animal(s));
+for (const s of T.SPECIES) { const d = T.animal(s), o = T.offersOf(d); for (const [key, vals] of [['ears', o.ears], ['muzzle', o.muzzles], ['arms', o.arms], ['tail', o.tails], ['posture', o.postures]] as const) for (const v of vals ?? []) if (d[key] !== v) await run(`${s} ${key} ${v}`, T.choose(d, { [key]: v })); for (const x of o.extras ?? []) if (!d.extras.includes(x)) await run(`${s} + ${x}`, T.choose(d, { extras: [...d.extras, x] })); }

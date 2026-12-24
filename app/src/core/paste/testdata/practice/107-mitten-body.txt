@@ -1,0 +1,21 @@
+kind: hats
+---- pasted
+Fingerless mitts for a teen
+Gauge: 16 hdc = 4 inches. Hook: H/8 (5 mm)
+
+Ch 28 and join, taking care the chain isn't twisted.
+Rnd 1. Ch 1, hdc in the same ch and in each ch around. Join to the first hdc with a sl st. 28 hdc.
+Rnds 2 through 8. Ch 1, hdc in same st as join and in each hdc around. Join. 28 hdc.
+Rnd 9 (thumb opening). Ch 1, hdc in the same st, ch 6, skip the next 5 hdc, hdc in each remaining hdc around. Join. 23 hdc, 1 ch-6 sp.
+Rnd 10. Ch 1, hdc in the first hdc, 6 hdc in the ch-6 space, hdc in each hdc around. Join. 29 hdc.
+Rnds 11-13. Same as Rnd 2.
+Fasten off. Make a second one exactly the same.
+---- means
+notation: 2
+Foundation: ch 28, sl st in first ch.
+Rnd 1: ch 1, hdc in each ch around, join. (28)
+Rnds 2-8: ch 1, hdc in same st, hdc in each st around, join. (28)
+Rnd 9: ch 1, hdc in same st, ch 6, sk next 5 sts, hdc in each st around, join. (23)
+Rnd 10: ch 1, hdc in same st, 6 hdc in next ch-6 sp, hdc in each st around, join. (29)
+Rnds 11-13: ch 1, hdc in same st, hdc in each st around, join. (29)
+Fasten off.

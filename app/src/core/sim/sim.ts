@@ -23,7 +23,8 @@ import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { addTableEnergy } from './table';
 import { setupBall, type BallJob, type BallOptions, type BallReport } from './onBall';
 import { setupForm, type FormJob, type FormOptions, type FormReport } from './onForm';
-import { setupStuffing, type StuffJob, type StuffOptions, type StuffReport } from './stuff';
+import { setupStuffing, type StuffOptions, type StuffReport } from './stuff';
+import { isToy, setupToy, type ToyJob } from './toy';
 import { dsin, npMean } from './detmath';
 
 export interface CreateSimOptions {
@@ -233,7 +234,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
   const g0: Graph = 'graph' in input ? input.graph : input;
   // a large project is not assembled (grown) in the viewer; blocked from its reference embedding
   // (physics.md §7) it needs no growth, so it is shown blocked. Lace on a balloon is not grown either (§7.6)
-  const oversize = !!g0.pieces?.length && g0.nodes.length > PROJECT_MAX_NODES && !opts.ball && !opts.form;
+  const oversize = !!g0.pieces?.length && g0.nodes.length > PROJECT_MAX_NODES && !opts.ball && !opts.form && !(opts.stuff && g0.sewing);
   const tooBig = () => new Error(`This project has ${g0.nodes.length} stitches; the 3D view assembles up to ${PROJECT_MAX_NODES}. `
     + 'Simulate a representative patch instead (for a blanket: the 3 × 3 corner with its border).');
   if (oversize && (!opts.blocked || opts.fromReference === false || opts.pins?.length)) throw tooBig();
@@ -271,7 +272,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
   const flatCache = new Map<number, FlatBlockResult>();
   let tableJob: { round: number; job: TableJob } | null = null;
   const tableCache = new Map<number, { X: Float64Array; converged: boolean; metric: ShapeMetric }>();
-  let stuffJob: StuffJob | null = null;
+  let stuffJob: ToyJob | null = null;
   let stuffReport: StuffReport | undefined;
   let ballJob: BallJob | null = null, formJob: FormJob | null = null;
   let shown: Float64Array | null = null;
@@ -347,7 +348,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
     }
     // stuffed (viewer only): the whole piece, of which the rounds up to the target are shown
     if (!blocked && opts.stuff) {
-      stuffJob ??= setupStuffing(net, cfg, opts.stuff);
+      stuffJob ??= isToy(net) ? setupToy(net, cfg, opts.stuff, setupStuffing) : setupStuffing(net, cfg, opts.stuff);
       const st = stuffReport ? 'done' : stuffJob.run(deadline);
       const X = stuffJob.positions();
       for (let p = 0; p < net.nParticles; p++) if (net.particleRound[p] > target) X.fill(NaN, 3 * p, 3 * p + 3);

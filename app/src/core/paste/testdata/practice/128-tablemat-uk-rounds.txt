@@ -1,0 +1,20 @@
+kind: coasters
+---- pasted
+TABLE MAT - written in UK terms
+
+Work 6ch, join with a ss to form a ring.
+Round 1: 3ch (counts as 1tr), 15tr into ring, ss to top of 3ch. (16tr)
+Round 2: 3ch, 1tr in same place, 2tr in each st to end, ss to top of 3ch. (32tr)
+Round 3: 4ch (counts as 1tr and 1ch), miss 1 st, (1tr in next st, 1ch, miss 1 st) to end, ss to 3rd of 4ch. (16tr, 16 1ch-sps)
+Round 4: 3ch, 2tr in 1ch-sp, (1tr in next tr, 2tr in 1ch-sp) to end, ss to top of 3ch. (48tr)
+Round 5: 1ch, 1dc in same place, 5ch, miss 3 sts, (1dc in next st, 5ch, miss 3 sts) to end, ss to first dc. (12 loops)
+Fasten off.
+---- means
+terms: UK
+notation: 2
+Foundation: ch 6, join to form ring.
+Rnd 1: ch 3 (counts as tr), 15 tr in ring, join. (16 tr)
+Rnd 2: ch 3 (counts as tr), tr in same st, 2 tr in each st around, join. (32 tr)
+Rnd 3: ch 4 (counts as tr, ch 1), miss next st, *tr in next st, ch 1, miss next st* x15, join. (16 tr)
+Rnd 4: ch 3 (counts as tr), 2 tr in next ch-1 sp, *tr in next st, 2 tr in next ch-1 sp* x15, join. (48 tr)
+Rnd 5: ch 1, dc in same st, ch 5, miss next 3 sts, *dc in next st, ch 5, miss next 3 sts* x11, join. Fasten off.

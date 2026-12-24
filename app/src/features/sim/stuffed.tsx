@@ -39,10 +39,16 @@ export function NotStuffable({ reason, stitches, onSewn }: { reason: OpenReason;
 
 const cm = (mm: number) => (mm / 10).toFixed(1);
 /** "about 6.8 cm across, 6.9 cm tall" */
-export const stuffedSize = (r: StuffReport) => `about ${cm(r.width)} cm across, ${cm(r.height)} cm tall${r.bodies > 1 ? ` (the ${r.bodies} pieces side by side)` : ''}`;
+export const stuffedSize = (r: StuffReport) => (r.toy ? `about ${cm(r.height)} cm tall, ${cm(r.width)} cm wide and ${cm(r.toy.depth)} cm deep, everything counted` : `about ${cm(r.width)} cm across, ${cm(r.height)} cm tall${r.bodies > 1 ? ` (the ${r.bodies} pieces side by side)` : ''}`);
 /** What else there is to say about this stuffed shape. */
 export function stuffedNotes(r: StuffReport): string[] {
   const out: string[] = [];
+  if (r.toy) {
+    out.push('Every part is shaped by itself and then set where its sewing line says. How it bends at the seam is assumed: sewn on by hand, a part leans a little more or less.');
+    out.push('Drawn as if worked tightly: no stuffing shows between the stitches.');
+    if (r.leftOut.length) out.push(`Not shown: ${r.leftOut.map((n) => n.toLowerCase()).join(', ')}. Only parts worked in rounds without chain loops are placed.`);
+    return out;
+  }
   if (r.sewn) out.push('The open end is drawn as if it were sewn onto something flat.');
   if (r.leftOut.length) out.push(`Not shown: ${r.leftOut.map((n) => n.toLowerCase()).join(', ')}. It does not close by itself, and only parts worked in plain rounds all round a stuffed body, or in plain rows on its open edge, are placed on it.`);
   if (r.packed) out.push('Packed filling holds a wide flat underside nearly flat. How firmly it does so is assumed, not measured.');
