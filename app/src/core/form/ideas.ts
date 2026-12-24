@@ -12,6 +12,7 @@ import { BallError, type BallDesign, type Ink } from '../ball/types';
 import { both, ch, chs, each, inRing, inSp, inSt, of, PUFF, range, skSt, st, tidy, weave, type Edge as Side, type Sides } from '../ball/weave';
 import type { Op } from '../generate/types';
 import { paramSetById } from '../params';
+import type { FormBuild } from './build';
 import type { FormDesign, FormIdea } from './types';
 
 /** How an idea is worked: where the lace begins is a ring, or the first round of a sleeve is there already. */
@@ -40,11 +41,11 @@ function close(b: Build, t: Low = 'dc') {
   b.put(tidy(s.map((x, i): Op => (x.e.kind === 'sp' ? inSp(x.e.len, st(t, best[sp.indexOf(i)])) : each(t, 1)))));
 }
 
-interface Fill { ease?: number; clear?: number; sharp?: boolean; talls?: number; sleeve: boolean; /** the close round at the end */ hem?: Low; ring?: 'dc' | 'tr' }
+interface Fill { ease?: number; clear?: number; sharp?: boolean; talls?: number; sleeve: boolean; /** the close round at the end */ hem?: Low; }
 /** Rounds of dc from where the lace begins to the foot, and a close round for a hem. */
 function fill(b: Build, lines: readonly Line[], o: Fill): Chart {
   const c = new Chart(b, lines, o.ease, o.clear, o.sharp), h = b.g.params.stitches, hem = h[o.hem ?? 'dc'].height;
-  if (o.sleeve) c.over(); else c.start(o.ring ?? 'dc');
+  if (o.sleeve) c.over(); else c.start(ringOf(b));
   for (let k = 0, t = o.talls ?? 0; k < 80; k++) {
     const left = b.left - hem;
     if (left < 0.6 * h.dc.height) break;
@@ -55,6 +56,8 @@ function fill(b: Build, lines: readonly Line[], o: Fill): Chart {
   close(b, o.hem);
   return c;
 }
+/** Stitches of the first round: tr where dc in the ring would have to stand further apart than they are wide, but leave no room for a chain. */
+const ringOf = (b: Build): 'dc' | 'tr' => { const n = b.arc(b.g.params.stitches.dc.height) / b.g.params.stitches.dc.width; return n > 1.15 && n < 1.55 ? 'tr' : 'dc'; };
 const eases = [1.03, 1.08];
 /** Rounds of tr here and there, and a hem of lower stitches, to come out at the foot of the form. */
 const lengths: readonly { talls: number; hem: Low }[] = [0, 1, 2].flatMap((talls) => (['dc', 'hdc', 'sc'] as const).map((hem) => ({ talls, hem })));
@@ -155,8 +158,8 @@ const belt = (d: FormDesign, w: Where): Draft[] => {
     if (after < 1 || Math.abs(after - before) > 2) throw new BallError('No belt fits here.');
     const from = before + 1 + air, gap = 4.4;
     const picture = (s: { p: Rows; x: number }): Line => ({ x: s.x, at: (r) => { const q = r.k - from - (high - s.p.length); return q >= 0 && q < s.p.length ? columns(s.p[q]) : r.k < from - 1 - air || r.k > from + high + air ? (r.room > 9 ? [0] : []) : r.room > 9 && (q < 0 && q > -1 - air) ? [] : [0]; } });
-    const c = new Chart(b, [spoke, ...set.map(picture), post(0.25, 4 * gap), post(0.75, 4 * gap), post(0.125, 8 * gap), post(0.625, 8 * gap)], ease);
-    if (w.sleeve) c.over(); else c.start();
+    const c = new Chart(b, [spoke, ...set.map(picture), post(0.25, 4 * gap), post(0.75, 4 * gap), post(0.125, 8 * gap), post(0.625, 8 * gap)], ease, 3.6, false);
+    if (w.sleeve) c.over(); else c.start(ringOf(b));
     for (let k = 1; k <= rows; k++) if (k === before || k === rows - after || k === rows) { close(b, k === rows ? hem : 'dc'); c.over(); } else c.next();
   } })))));
 };
@@ -168,7 +171,7 @@ const arches = (_d: FormDesign, w: Where): Draft[] => [0.6, 0.68, 0.75].flatMap(
   const open = (l: number) => (l < top || l > 0.9 ? 0 : most * Math.min(1, Math.sqrt((l - top) / 0.34)));
   const wall = (r: RowAt) => { const o = open(down(r)); return o ? block(Math.max(1, r.room * (1 - o))) : null; };
   const c = new Chart(b, [{ x: 0, at: (r) => wall(r) ?? [0] }, { x: 0.5, at: (r) => (wall(r) ? [0] : []) }, { x: 0.25, at: (r) => (open(down(r)) * r.room > 13 ? [0] : []) }, { x: 0.75, at: (r) => (open(down(r)) * r.room > 13 ? [0] : []) }], ease, 1.5), h = b.g.params.stitches.dc.height;
-  if (w.sleeve) c.over(); else c.start();
+  if (w.sleeve) c.over(); else c.start(ringOf(b));
   let tr = t.talls;
   for (let k = 0; k < 60 && b.left > 0.6 * h; k++) {
     const l = (b.s + h / 2) / b.end;
@@ -204,6 +207,27 @@ function begins(b: Build, ops: readonly Op[], ink: Ink, on: boolean): Ink {
   let left = ops.slice(0, at).reduce((n, o) => n + (o.k === 'skipSt' ? o.n : 0), 0);
   for (const x of b.tier.spots) { if (x.e.kind === 'st') { if (!left && !loop) return ink; left--; } else { if (loop && left <= 0) return on ? ink : other(ink); ink = other(ink); } }
   return ink;
+}
+
+/* ------------------------------------------------------------------ tiers */
+
+/** A plain net with a close round every few rounds; from the free front loops of those a flounce hangs (`flounce` in plan.ts), and one from the hem. */
+const tiers = (_d: FormDesign, w: Where): Draft[] => [2.6, 3].flatMap((gap) => [4, 5].flatMap((every) => [1, 2, 3].flatMap((first) => eases.flatMap((ease) => lengths.map((t): Draft => ({ cost: 0.1 * Math.abs(every - 4), make: (b) => {
+  const c = new Chart(b, net(gap), ease, 0), h = b.g.params.stitches, hem = h[t.hem].height, on = b as FormBuild; let tall = t.talls;
+  if (w.sleeve) c.over(); else c.start(ringOf(b));
+  for (let k = 0; k < 60 && b.left - hem > 0.6 * h.dc.height; k++) {
+    if (k >= first + 1 && (k - first) % (every + 1) === 0 && b.left - hem > (every - 1) * h.dc.height) { hoopOf(b, 3); c.over(); on.tiers.push(b.rounds.length); continue; }
+    c.next(tall > 0 && down({ lat: b.lat() } as RowAt) > 0.3 ? (tall--, 'tr') : 'dc');
+  }
+  hoopOf(b, 3, t.hem);
+} }))))));
+/** A close round whose stitches in a repeat divide by `by`. */
+function hoopOf(b: Build, by: number, t: Low = 'sc') {
+  const s = b.tier.spots, sp = s.flatMap((x, i) => (x.e.kind === 'sp' ? [i] : [])), own = s.length - sp.length, all = sp.reduce((n, i) => n + s[i].w, 0), n = by * Math.max(1, Math.ceil(own / by), Math.round((1.03 * b.arc(b.s + b.g.params.stitches[t].height)) / b.g.params.stitches[t].width / by)) - own;
+  if (n < sp.length) throw new BallError('No close round fits here.');
+  let at = 0, done = 0; const best = sp.map((i) => { at += (n * s[i].w) / all; const m = Math.max(1, Math.round(at - 1e-9) - done); done += m; return m; });
+  if (done !== n) throw new BallError('No close round fits here.');
+  b.put(tidy(s.map((x, i): Op => (x.e.kind === 'sp' ? inSp(x.e.len, st(t, best[sp.indexOf(i)])) : each(t, 1)))));
 }
 
 /* ------------------------------------------------------------------ ropes, ribs */
@@ -244,6 +268,7 @@ export function draftsOn(d: FormDesign, w: Where, end: number): Draft[] {
     case 'chequers': return chequers(d, w);
     case 'belt': return belt(d, w);
     case 'arches': return arches(d, w);
+    case 'tiers': return tiers(d, w);
     case 'twist': return twist(d);
     case 'ropes': return ropes(d);
     case 'ribs': return ribs(d, w);

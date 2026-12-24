@@ -1,18 +1,19 @@
 /** Lace on a form: the design worked out round by round, put on the form it is asked for, and written down. */
 import { BallError } from '../ball/types';
 import type { Memory } from '../ball/build';
-import { inRing, st } from '../ball/weave';
+import { each, inRing, inSt, st, tog } from '../ball/weave';
 import { roundText } from '../ball/text';
-import { inkOf } from '../ball/ink';
 import { compilePattern } from '../notation';
+import type { Op } from '../generate/types';
 import { paramSetById, simConfig, type ParamSet } from '../params';
 import { buildNetwork } from '../sim/network';
 import { setupForm } from '../sim/onForm';
 import { categoryKey, diameterFor, estimateYarn } from '../yarn';
 import { FormBuild, profileOf } from './build';
-import { finish } from './edges';
+import { finish, SHELLS, VEES, WIDER } from './edges';
 import { draftsOn } from './ideas';
-import { formText, type FormSpec } from './shape';
+import { formText, neckOf, type FormSpec } from './shape';
+import { formPatternText, headOf, lettered } from './text';
 import { FormError, type FormDesign, type FormPiece, type FormPlan, type FormRound } from './types';
 
 interface Candidate { b: FormBuild; foot: number; cost: number }
@@ -21,18 +22,19 @@ const STRAINED = 0.4;
 
 /** Everything the design could be on this form, best first by the pencil. `more`: how much further than the pencil says the rounds reach, mm. */
 function candidates(d: FormDesign, spec: FormSpec, params: ParamSet, over: number, more: number): Candidate[] {
-  const on = profileOf(spec), memory: Memory = new Map(), list: Candidate[] = [], seen = new Set<string>(), sleeve = spec.kind === 'jar'; let why = '';
+  const on = profileOf(spec), memory: Memory = new Map(), list: Candidate[] = [], seen = new Set<string>(), sleeve = spec.kind === 'jar', /** (an angel's second colour is that of its halo) */ idea: FormDesign = d.shape === 'angel' ? { ...d, second: undefined } : d, over_ = sleeve || spec.kind === 'doll'; let why = '';
   const first = new FormBuild(on, d.order, params, over);
-  for (const draft of draftsOn(d, { sleeve, design: d }, first.end)) {
+  for (const draft of draftsOn(idea, { sleeve: over_, design: idea }, first.end)) {
     const b = new FormBuild(on, d.order, params, over, memory); let own = 0, foot = 0;
     try {
       // a sleeve begins with a close round of sc in a ring of chains
       if (sleeve) b.put([inRing(st('sc', Math.max(4, Math.round((b.arc(3) * 1.012) / params.stitches.sc.width))))]);
+      if (spec.kind === 'doll') { head(b, neckOf(spec) / over); b.top = b.s; }
       own = draft.make(b) || 0; foot = b.rounds.length; finish(b, d.edge, d.flare ?? 0);
     } catch (e) { if (!(e instanceof BallError) && !/no such place|cannot start/.test(String(e))) throw e; why = e instanceof Error ? e.message : String(e); continue; }
     if (seen.has(b.id)) continue;
     seen.add(b.id);
-    const rs = b.rounds.slice(sleeve ? 1 : 0, foot), wide = rs.map((r) => r.tier.width / r.tier.arc), off = Math.abs(b.rounds[foot - 1].tier.s + more - b.end);
+    const rs = b.rounds.slice(sleeve ? 1 : b.top ? b.rounds.findIndex((r) => r.tier.s > b.top + 0.1) : 0, foot), wide = rs.map((r) => r.tier.width / r.tier.arc), off = Math.abs(b.rounds[foot - 1].tier.s + more - b.end);
     const tight = wide.reduce((s, x) => s + Math.max(0, 1 - x), 0), full = rs.reduce((s, r, k) => s + Math.max(0, wide[k] - 1.35) + r.tier.crowd, 0), long = rs.reduce((s, r) => s + Math.max(0, ...r.tier.spots.map((x) => (x.e.kind === 'sp' ? x.e.len - 7 : 0))), 0);
     list.push({ b, foot, cost: (sleeve ? 0.15 : 1) * Math.max(0, off - 0.4) + 4 * tight + 6 * full + 0.12 * long + (draft.cost ?? 0) + own });
   }
@@ -41,25 +43,43 @@ function candidates(d: FormDesign, spec: FormSpec, params: ParamSet, over: numbe
   return list.sort((x, y) => rank(x) - rank(y));
 }
 
-const headOf = (d: FormDesign, params: ParamSet): string[] => [`title: ${d.title}`, 'terms: US', 'notation: 2', `yarn: ${params.yarn_weight}`, `hook: ${d.hookMm ?? params.hook_mm}mm`, `params: ${params.id}`, `colors: A ${d.color.name} ${d.color.hex}${d.second ? `; B ${d.second.name} ${d.second.hex}` : ''}`];
-
+/** A doll's head in rounds of sc, round its ball and in to the neck. */
+function head(b: FormBuild, neck: number) {
+  const h = b.g.params.stitches.sc.height, w = b.g.params.stitches.sc.width;
+  b.put([inRing(st('sc', 1))]);
+  for (let k = 0; k < 40 && b.s + 0.6 * h < neck; k++) {
+    const n = b.tier.spots.length, want = Math.round(b.arc(b.s + h) / w / 1.02), m = Math.max(3, Math.min(n + 1, Math.max(n - 1, want)));
+    // (what is added or taken together moves on by a stitch or two from round to round, so that no corners show)
+    const at = Math.min(n - 1, 1 + ((2 * k) % Math.max(1, n - 1)));
+    b.put(m > n ? (n === 1 ? [inSt(st('sc', 2))] : [...(at ? [each('sc', at)] : []), inSt(st('sc', 2)), ...(n - at - 1 ? [each('sc', n - at - 1)] : [])]) : m < n ? [each('sc', Math.min(at, n - 2) || 1), tog('sc', 2), ...(n - 2 - (Math.min(at, n - 2) || 1) > 0 ? [each('sc', n - 2 - (Math.min(at, n - 2) || 1))] : [])] : [each('sc', n)]);
+  }
+}
+/** A round of a flounce: the stitches the thread goes over at its start are left at its end. */
+const shellText = (ops: Op[], order: number, below: Op[]) => { const t = roundText(ops, order, below); return { ...t, text: t.text.replace(/, join$/, ', sk next st, join') }; };
 /** The rounds as they are written. */
-export function roundsOf(b: FormBuild, order: number, foot: number, sleeve: boolean): FormRound[] {
-  return b.rounds.map((r, k): FormRound => {
-    const t = roundText(r.ops, order, k ? b.rounds[k - 1].ops : null), n = t.count;
+export function roundsOf(b: FormBuild, order: number, foot: number, sleeve: boolean, second = false): FormRound[] {
+  const own = b.rounds.map((r, k): FormRound => {
+    const below = k ? b.rounds[k - 1].ops : null, t = r.ops[0] === SHELLS[0] || r.ops[0] === WIDER[0] ? shellText(r.ops, order, below!) : roundText(r.ops, order, below), n = t.count;
     return { n: k + 1, ops: r.ops, tier: r.tier, ...t, ...(sleeve && !k ? { text: `ch ${n}, join to form ring, ch 1, sc in each ch of ring, join`, counted: `(${n})` } : {}), ...(r.ink ? { ink: r.ink } : {}), ...(k >= foot ? { edge: true } : {}) };
   });
+  // the round after a close one with a flounce goes into the back loops; the flounce comes at the end, into the front loops left free
+  for (const t of b.tiers) own[t].text = own[t].text.replace(/ in (next|same)( \d+)? (sts?)\b/g, ' in blo of $1$2 $3').replace(/\bsk blo of /g, 'sk ');
+  b.tiers.forEach((t, k) => {
+    const n = own[t - 1].count, m = n / 3;
+    own.push({ n: own.length + 1, ops: VEES, text: `*(dc, ch 2, dc) in flo of next st of Rnd ${t}, sk next 2 sts of Rnd ${t}* x${m}, join`, counted: `(${2 * m} dc, ${m} ch-2 sps)`, count: 2 * m, edge: true, before: [`${k ? 'The next flounce' : 'The flounces, from the top down. Cut the thread each time and join it again'}: into the front loops of Rnd ${t}, which are still free. Right side facing you, the tip away from you; begin with a standing dc or with ch 3 in place of the first one.`] });
+    own.push({ n: own.length + 1, ops: WIDER, ...shellText(WIDER, m, VEES), edge: true });
+    own.push({ n: own.length + 1, ops: SHELLS, ...shellText(SHELLS, m, WIDER), edge: true, ...(second ? { ink: 'B' as const } : {}) });
+  });
+  return own;
 }
-/** The letter after a round's number: in the first round, and where the colour in hand is another. */
-export function lettered(rs: readonly FormRound[]): string[] {
-  const begun = (r: FormRound) => r.ink ?? r.ops.map(inkOf).find((x) => x) ?? 'A', ended = (r: FormRound) => inkOf(r.ops[r.ops.length - 1]) ?? begun(r);
-  return rs.map((r, k) => `Rnd ${r.n}${!k || begun(r) !== ended(rs[k - 1]) ? ` (${begun(r)})` : ''}: ${r.text}${k === rs.length - 1 ? ', fasten off' : ''}. ${r.counted}`);
-}
-
 /** A piece put on its form: what the 3D view shows of it. Null: its text does not compile without a message. */
 export function tryOn(d: FormDesign, spec: FormSpec, params: ParamSet, rounds: FormRound[]): FormPiece | null {
-  const { piece: name, ...alone } = spec, c = compilePattern([...headOf(d, params), `form: ${formText([alone])}`, '', ...lettered(rounds)].join('\n'));
+  const { piece: name, ...alone } = spec, read = (rs: FormRound[]) => compilePattern([...headOf(d, params), `form: ${formText([alone])}`, '', ...lettered(rs)].join('\n'));
+  let c = read(rounds);
   if (!c.pattern || c.diagnostics.some((x) => x.severity !== 'info')) return null;
+  // flounces hang from the form and do not change what fits: they are left out while the size is looked for
+  if (rounds.some((r) => r.before)) c = read(rounds.slice(0, rounds.findIndex((r) => r.before)));
+  if (!c.pattern) return null;
   const job = setupForm(buildNetwork(c.pattern.graph, params, simConfig), simConfig, { forms: [alone], thread: diameterFor(categoryKey(params.yarn_weight)), quick: true });
   job.run();
   const r = job.report()!.parts[0], own = (xs: number[]) => xs.map((k) => k + 1);
@@ -75,7 +95,7 @@ export function planPiece(d: FormDesign, spec: FormSpec, tries = 10): FormPiece 
     const tugs: number[] = [], list = candidates(d, spec, params, over, more), found: number[] = [];
     for (const x of list.slice(0, 14)) {
       if (left <= 0 || found.length >= Math.ceil(tries / 2)) break;
-      const p = tryOn(d, { ...spec, to: x.foot }, params, roundsOf(x.b, d.order, x.foot, spec.kind === 'jar'));
+      const p = tryOn(d, { ...spec, to: x.foot }, params, roundsOf(x.b, d.order, x.foot, spec.kind === 'jar', !!d.second && d.idea === 'tiers'));
       if (!p) continue;
       left--; found.push(p.size); tugs.push(p.tug ?? 0);
       const faults = p.narrow.length + p.full.length + (p.worst > STRAINED ? 1 : 0), off = 100 * Math.abs(p.size - 1);
@@ -101,4 +121,50 @@ export function threadOf(text: string, params: ParamSet): Pick<FormPlan, 'thread
   const yarn = estimateYarn(c.pattern, params), b = yarn.byColor?.B;
   return { stitches: c.pattern.graph.nodes.length, threadM: yarn.total.meters + 0.5, ...(b ? { secondM: (yarn.total.meters * b.meters) / yarn.net.meters } : {}) };
 }
-export { headOf };
+
+/** The forms of a design, one for each of its pieces. */
+export function formsOf(d: FormDesign): FormSpec[] {
+  const z = d.size;
+  switch (d.shape) {
+    case 'tree': return [{ kind: 'cone', wide: z.wide, high: z.high, tip: z.tip ?? 3 }];
+    case 'icicle': return [{ kind: 'cone', wide: z.wide, high: z.high, tip: z.tip ?? 3, down: true }];
+    case 'bell': return [{ kind: 'bell', ball: z.ball, wide: z.wide, high: z.high }];
+    case 'angel': return [{ kind: 'doll', ball: z.ball, wide: z.wide, high: z.high, piece: 'Body' }];
+    case 'egg': return (['blunt', 'pointed'] as const).map((end) => ({ kind: 'egg', wide: z.wide, high: z.high, end, piece: end === 'blunt' ? 'Blunt half' : 'Pointed half' }));
+    default: return [{ kind: 'jar', around: z.around, high: z.high }];
+  }
+}
+
+/** Wings in rows from a ring, like half a fan; and a ring for a halo. */
+const WINGS: readonly string[][] = [
+  ['Row 1: mr, ch 3 (counts as dc), 6 dc in ring, turn. (7)', 'Row 2: ch 4 (counts as dc, ch 1), dc in next st, *ch 1, dc in next st* x5, turn. (7 dc, 6 ch-1 sps)', 'Row 3: ch 5 (counts as dc, ch 2), dc in next st, *ch 2, dc in next st* x5, turn. (7 dc, 6 ch-2 sps)', 'Row 4: ch 6 (counts as dc, ch 3), dc in next st, *ch 3, dc in next st* x5, turn. (7 dc, 6 ch-3 sps)', 'Row 5: ch 1, *(sc, hdc, dc, tr, picot, tr, dc, hdc, sc) in next ch-3 sp* x6, sl st in last st, fasten off. (48 sts, 6 picot)'],
+  ['Row 1: mr, ch 3 (counts as dc), 6 dc in ring, turn. (7)', 'Row 2: ch 3 (counts as dc), dc in same st, 2 dc in each of next 6 sts, turn. (14)', 'Row 3: ch 4 (counts as dc, ch 1), sk next st, dc in next st, *ch 1, dc in next st* x11, ch 1, dc in last st, turn. (14 dc, 13 ch-1 sps)', 'Row 4: ch 1, sc in same st, *ch 5, sk next ch-1 sp, sc in next ch-1 sp* x6, ch 5, sc in last st, turn. (8 sc, 7 ch-5 sps)', 'Row 5: ch 1, *(sc, hdc, 2 dc, picot, 2 dc, hdc, sc) in next ch-5 sp* x7, sl st in last st, fasten off. (56 sts, 7 picot)'],
+];
+
+/** The design worked out and written down. */
+export function planForm(d: FormDesign, tries = 10): FormPlan {
+  const params = paramSetById(d.threadId);
+  if (!params) throw new FormError(`There are no stitch sizes for "${d.threadId}".`);
+  const pieces = formsOf(d).map((f) => planPiece(d, f, tries));
+  const extra = d.shape === 'angel' ? ['', '# Two wings, alike, worked in rows: turn after every row.', 'piece Wing:', ...WINGS[(d.form ?? 0) % WINGS.length], '', 'piece Halo:', `Rnd 1 (${d.second ? 'B' : 'A'}): ch 24, join to form ring, ch 1, 34 sc in ring, join, fasten off. (34)`, '', 'make Body: Body.', 'make Left wing: Wing.', 'make Right wing: Wing.', 'make Halo: Halo.'] : [];
+  const p: FormPlan = { design: d, params, pieces, stitches: 0, threadM: 0, warnings: [], text: '' };
+  if (d.shape === 'angel') p.pieces = p.pieces.map((x) => ({ ...x, name: 'Body', rounds: x.rounds.map((r) => (r.n === headClosed(x) ? { ...r, before: ['Put the ball into the head now, before it closes round it.'] } : r)) }));
+  Object.assign(p, threadOf(formPatternText(p, extra), params));
+  p.warnings = warningsOf(p);
+  p.text = formPatternText(p, extra);
+  return p;
+}
+/** The round of an angel before which its head takes the ball: the first one that gets narrower. */
+const headClosed = (p: FormPiece): number => p.rounds.find((r, k) => k > 0 && r.count < p.rounds[k - 1].count)?.n ?? 0;
+
+function warningsOf(p: FormPlan): string[] {
+  const out: string[] = [];
+  for (const x of p.pieces) {
+    const of = x.name && p.pieces.length > 1 ? ` of ${x.name}` : '', off = 100 * (x.size - 1), names = (v: number[]) => `${v.length === 1 ? 'Round' : 'Rounds'} ${v.join(', ')}${of}`;
+    if (Math.abs(off) > 3) out.push(`It fits a form ${Math.abs(off).toFixed(1)} % ${off > 0 ? 'larger' : 'smaller'} than asked for${of}: the rounds do not divide any closer.`);
+    if (x.narrow.length) out.push(`${names(x.narrow)} will be pulled tight on the form.`);
+    if (x.full.length) out.push(`${names(x.full)} will lie a little full on the form.`);
+    if (x.worst > STRAINED) out.push(`One place${of} will be pulled much harder than the rest.`);
+  }
+  return out;
+}

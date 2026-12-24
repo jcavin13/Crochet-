@@ -83,7 +83,7 @@ export class Chart {
 
   /** Goes on over a close round that is there already (core/form: a sleeve begins with one, or the round of a star). */
   over() {
-    const sts = this.b.tier.spots, n = sts.length, x = sts[0].x;
+    const sts = this.b.tier.spots, n = sts.length, x = this.row.sts[0]?.x ?? 0;
     if (sts.some((p) => p.e.kind !== 'st')) throw new BallError('That round has loops.');
     this.row = { sts: range(0, n - 1).map((col) => ({ line: 0, col, x: x + col / n })), gaps: new Array<number>(n).fill(0), hoop: true }; this.k = this.b.rounds.length;
   }

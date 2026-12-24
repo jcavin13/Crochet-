@@ -43,18 +43,18 @@ export function formParts(net: Network, specs: readonly FormSpec[] | undefined):
 const numbered = (g: Graph, first: number, last: number, n: number): number => { for (let r = first; r <= last; r++) if (g.rounds[r].label === `Rnd ${n}`) return r; return -1; };
 
 /** What a piece does round by round: on the form, or on which other surface (0: the form and its edge). */
-interface Lie { foot: number; surface: Int32Array; /** surfaces beside the form: the round each leaves it at */ leaves: number[] }
+interface Lie { foot: number; surface: Int32Array; /** surfaces beside the form: the round each leaves it at */ leaves: number[]; /** the rounds they begin with: the thread is joined anew there */ fresh: number[] }
 function lieOf(net: Network, p: BallPart, spec: FormSpec): Lie {
-  const g = net.graph, n = g.rounds.length, foot = spec.to === undefined ? p.last : numbered(g, p.first, p.last, spec.to), surface = new Int32Array(n), leaves: number[] = [];
+  const g = net.graph, n = g.rounds.length, foot = spec.to === undefined ? p.last : numbered(g, p.first, p.last, spec.to), surface = new Int32Array(n), leaves: number[] = [], fresh: number[] = [];
   for (let r = foot + 1; r <= p.last; r++) {
     // the round most of its stitches are worked into
     const votes = new Map<number, number>();
     for (const i of roundNodeIds(g, r)) for (const a of net.anchors[i]) { const q = net.particleRound[a]; if (q < r) votes.set(q, (votes.get(q) ?? 0) + 1); }
     const into = [...votes].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? r - 1;
     if (into === r - 1) surface[r] = surface[r - 1];
-    else if (surface[into] === 0 && into <= foot) { leaves.push(into); surface[r] = leaves.length; } else surface[r] = surface[into];
+    else if (surface[into] === 0 && into <= foot) { leaves.push(into); fresh.push(r); surface[r] = leaves.length; } else surface[r] = surface[into];
   }
-  return { foot, surface, leaves };
+  return { foot, surface, leaves, fresh };
 }
 
 /** Lace settling on a form `k` times the size of the one named; resumable. y: every particle's distance along the form, laid out in the plane by its direction round it. */
@@ -121,10 +121,13 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
     const ring = new Set(g.spaces.find((s) => s.kind === 'ring' && s.round === 0)!.chains), wide = roundNodeIds(g, 0).filter((i) => !ring.has(i) && countsAsStitch(g.nodes[i])).reduce((s, i) => s + net.width[i], 0), loose = same(Math.max(1, wide / [...ring].reduce((s, i) => s + net.width[i], 0)));
     for (let q = 0; q < net.m; q++) if ((net.kind[q] === COURSE || net.kind[q] === BEND_COURSE) && ring.has(net.I[q]) && ring.has(net.J[q])) L[q] = same(L[q] * loose);
   }
-  const lace: Network = { ...net, L };
+  // a flounce is begun with the thread joined anew: the network has it run on from the end of the round before
+  const K = Float64Array.from(net.k), begun = new Set(lie.fresh);
+  for (let q = 0; q < net.m; q++) { const a = net.particleRound[net.I[q]], b = net.particleRound[net.J[q]]; if (a !== b && begun.has(Math.max(a, b)) && Math.min(a, b) === Math.max(a, b) - 1) K[q] = 0; }
+  const lace: Network = { ...net, L, k: K };
 
   /* the surfaces */
-  const body = new Profile(spec, 10), foot = body.foot, from = body.from, start = from ? Math.min(...d) : 0, reach = mean(lie.foot), along = (r: number) => from + ((mean(r) - start) * (foot - from)) / Math.max(1e-6, reach - start);
+  const body = new Profile(spec, 800), foot = body.foot, from = body.from, start = from ? Math.min(...d) : 0, reach = mean(lie.foot), along = (r: number) => from + ((mean(r) - start) * (foot - from)) / Math.max(1e-6, reach - start);
   const width = (r: number) => roundNodeIds(g, r).reduce((s, i) => s + (g.nodes[i].type === 'slst' ? 0 : net.width[i]), 0);
   /**
    * The angle from upright at which rounds worked beyond a place lie smooth: as wide as they are at the end against the round they leave (both laid

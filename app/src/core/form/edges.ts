@@ -19,9 +19,14 @@ function loopsOver(b: Build, gap: number, even: boolean) {
 /** So many stitches for a scallop in a loop: as wide as the loop at its foot, half as much again at its top. */
 const bow = (c: number) => (c <= 3 ? 1 : c <= 5 ? 3 : 5);
 
+/** A flounce over a close round: a V in every third stitch, a wider one in each, a shell with a picot in those. */
+export const VEES: Op[] = [inSt(st('dc'), chs(2), st('dc')), skSt(2)], WIDER: Op[] = [skSt(1), inSp(2, st('dc', 2), chs(2), st('dc', 2)), skSt(1)];
+export const SHELLS: Op[] = [skSt(2), inSp(2, st('dc', 3), PICOT, st('dc', 3)), skSt(2)];
+
 /** The edge, round by round; says how many rounds it has. `second`: its last round is worked in the second colour. */
 export function finish(b: Build, kind: Edge, flare: number): number {
   const from = b.rounds.length;
+  if (kind === 'flounce') { const m = b.tier.spots.length / 3; if (!Number.isInteger(m)) throw new BallError('The hem does not go by threes.'); for (const r of [VEES, WIDER, SHELLS]) b.put(range(1, m).flatMap(() => r)); return 3; }
   if (!lens(b).length) loopsOver(b, 4, kind === 'fans');
   // loops over loops, longer and longer: the edge begins to stand out
   for (let k = 0; k < flare; k++) { const L = lens(b), c = Math.min(9, Math.max(...L) + 2); b.put(L.flatMap((l) => [inSp(l, st('sc')), ch(c)])); }

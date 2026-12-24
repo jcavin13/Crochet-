@@ -15,7 +15,7 @@ export type Shape = (typeof SHAPES)[number];
 export type FormIdea = 'star' | 'leaves' | 'fans' | 'scales' | 'puffs' | 'wheel' | 'pineapple' | 'swirl' | 'berries'
   | 'boughs' | 'petals' | 'web' | 'diamonds' | 'chequers' | 'belt' | 'arches' | 'twist' | 'ropes' | 'ribs' | 'tiers' | 'garland';
 /** How the open edge is finished. */
-export type Edge = 'loops' | 'scallops' | 'points' | 'fans' | 'picots';
+export type Edge = 'loops' | 'scallops' | 'points' | 'fans' | 'picots' | 'flounce';
 
 export interface FormDesign {
   id: string; title: string;
