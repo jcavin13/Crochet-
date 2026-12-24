@@ -116,7 +116,7 @@ On an sc hat one round of hdc comes before the rib, because sc posts are too sho
 ## 6. Earflaps
 
 On a plain edge or a single rib. Two flaps, each its own piece, worked into the last round of the hat in turned rows and
-drawn in to a blunt tip. The round starts at the centre back, so both lie alike.
+with a round end. The round starts at the centre back, so both lie alike.
 
 **Measured by others** (figures as web searches quoted them on 2026-12-23; the pages could not be opened from here):
 
@@ -136,8 +136,9 @@ ear hole is at 0.24 of the head and the back of the ear at 0.18. The ear hole is
 - The middle of a flap is at 0.21, the middle of the ear. A flap is 18 % of the hat wide and as deep as 17 % of the
   head: 9.1 by 9.3 cm for an adult M. That leaves about 24 % free at the back and 40 % at the front. Sliders: width 75 to
   125 % and depth 60 to 150 % of that; the narrowest still covers the ear.
-- Straight for about a third of the rows, then one stitch fewer at both ends of a row, more often towards the tip, which is
-  about 30 % of the width.
+- Straight at first, then a round end: half a circle as wide as the flap (owner, 2026-12-24; before, it drew in evenly to a
+  blunt tip). One stitch fewer at both ends of a row at first, two in the last rows. Adult M: 14 stitches for 8 rows, then
+  12, 10 and 6.
 - The hat itself is 15 % of the ear-covering length shorter (adult M: 19.1 instead of 22.5 cm). It then ends 1.5 to 2 cm
   below the ear hole and above the lobe, with the flap over the rest.
 - **Children: the same shares.** No figures for where a child's ears lie were found. A child's ear is wide for its head

@@ -60,10 +60,10 @@ describe('"Surprise me"', () => {
     expect({ free: SEEDS.slice(0, 12).map((s) => fnv1a(textOf(s))), flapped: flapped.map((s) => `${s} ${fnv1a(textOf(s))}`) }).toMatchInlineSnapshot(`
       {
         "flapped": [
-          "6 8e94f2f7",
-          "17 2a1b261b",
-          "21 0a259554",
-          "26 66bc6295",
+          "6 59cb3765",
+          "17 e7d63c5d",
+          "21 fc4f3e7e",
+          "26 29383647",
         ],
         "free": [
           "fee7b096",
@@ -71,7 +71,7 @@ describe('"Surprise me"', () => {
           "26c5518b",
           "a5ab9773",
           "580e2e5c",
-          "8e94f2f7",
+          "59cb3765",
           "00d55196",
           "3e64cf71",
           "4e35af14",

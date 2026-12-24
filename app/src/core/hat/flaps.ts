@@ -17,8 +17,6 @@ export const FLAP_WIDTH = 0.18, FLAP_DEPTH = 0.17;
 export const FLAP_WIDE = { min: 0.75, max: 1.25 } as const, FLAP_DEEP = { min: 0.6, max: 1.5 } as const;
 /** How much shorter the hat itself is, as a share of the length that covers the ears. */
 export const FLAP_SHORTER = 0.15;
-/** Straight rows before the shaping, and the width of the tip, as shares of the rows and of the width. */
-const STRAIGHT = 0.35, TIP = 0.3;
 /** Length of a tie (cm). */
 const TIE_CM = 28;
 
@@ -54,7 +52,7 @@ export function planFlaps(f: FlapDesign, o: { band: number; last: number; headCm
   const stitches = Math.max(4, Math.round(o.band * FLAP_WIDTH * within(f.width, FLAP_WIDE)));
   const back = Math.max(1, Math.round(o.band * EAR_AT - stitches / 2)), front = o.band - 2 * (back + stitches);
   const rows = Math.max(3, Math.round((o.headCm * 10 * FLAP_DEPTH * within(f.depth, FLAP_DEEP)) / p.height));
-  const counts = flapRows(stitches, rows), tip = counts[rows - 1];
+  const counts = flapRows(stitches, rows, p.height / p.width), tip = counts[rows - 1];
   const ties = f.ties ? Math.max(10, 5 * Math.round((TIE_CM * 10) / stitchParam(o.params, 'ch').width / 5)) : 0;
   return {
     stitch, stitches, counts, back, front, at: [back, o.band - back - stitches], last: o.last, ...(f.color ?? o.color ? { color: f.color ?? o.color } : {}), ties,
@@ -63,17 +61,29 @@ export function planFlaps(f: FlapDesign, o: { band: number; last: number; headCm
 }
 
 /**
- * Stitches of every row: straight first, then one stitch fewer at both ends of a row, few such rows at the start and more
- * towards the tip, so that the corners are round. Always even on both sides.
+ * Stitches of every row: straight first, then a round end, half a circle as wide as the flap (owner, 2026-12-24). Every row
+ * there is as wide as the circle is at its middle, with 0, 1 or 2 stitches fewer at both ends and never fewer than in the
+ * row before, so that the edge bends one way only. `aspect`: a row's height over a stitch's width.
  */
-export function flapRows(stitches: number, rows: number): number[] {
-  const straight = Math.min(rows - 1, Math.max(1, Math.round(rows * STRAIGHT))), shaped = rows - straight;
-  let tip = Math.max(2, Math.round(stitches * TIP));
-  if ((stitches - tip) % 2) tip++;
-  const each = Math.min((stitches - tip) / 2, shaped), gone = Array<number>(shaped + 1).fill(0);
-  gone[shaped] = each;
-  for (let k = shaped - 1; k > 0; k--) gone[k] = Math.max(gone[k + 1] - 1, Math.round(each * (1 - Math.sqrt(1 - (k / shaped) ** 2))));
-  return Array.from({ length: rows }, (_, k) => stitches - 2 * (k < straight ? 0 : gone[k - straight + 1]));
+export function flapRows(stitches: number, rows: number, aspect: number): number[] {
+  const round = Math.max(1, Math.min(rows - 1, Math.round(stitches / 2 / aspect))), less: number[] = [];
+  let gone = 0;
+  for (let k = 0; k < round; k++) {
+    const want = Math.round((stitches / 2) * (1 - Math.sqrt(1 - ((k + 0.5) / round) ** 2)));
+    less.push(Math.max(0, Math.min(2, want - gone)));
+    gone += less[k];
+  }
+  less.sort((a, b) => a - b);
+  // two decreases at each end take 8 stitches, one takes 4: what a narrow row cannot do is done in the rows before
+  const before = (k: number) => stitches - 2 * less.slice(0, k).reduce((t, n) => t + n, 0);
+  for (let k = round - 1; k >= 0; k--) while (less[k] * 4 > before(k)) {
+    less[k]--;
+    const to = less.findIndex((n, i) => i < k && n < 1);
+    if (to >= 0) less[to]++;
+  }
+  less.sort((a, b) => a - b);
+  let n = stitches;
+  return Array.from({ length: rows }, (_, k) => (n -= 2 * (less[k - (rows - round)] ?? 0)));
 }
 
 const plural = (n: number) => (n === 1 ? 'st' : `${n} sts`);
@@ -96,7 +106,7 @@ export function flapLines(f: FlapPlan, joined: boolean): string[] {
       let j = i;
       const text = i === 0 ? `sk next ${plural(at)} of ${edge}, ${st} in next ${plural(rows[0])} of ${edge}` : rowText(rows[i - 1], rows[i], st, lift);
       while (i > 0 && j + 1 < rows.length - 1 && rows[j + 1] === rows[j] && rows[i] === rows[i - 1]) j++;
-      if (i > 0 && rows[i] < rows[i - 1] && !rows.slice(1, i).some((n, m) => n < rows[m])) out.push('# Shape the end: one stitch fewer at both ends of a row.');
+      if (i > 0 && rows[i] < rows[i - 1] && !rows.slice(1, i).some((n, m) => n < rows[m])) out.push('# Shape the end: fewer stitches at both ends of a row, most of them in the last rows, so that it comes out round.');
       out.push(`${j > i ? `Rows ${i + 1}-${j + 1}` : `Row ${i + 1}`}${i === 0 ? c : ''}: ${text}, ${j === rows.length - 1 ? 'fasten off' : 'turn'}. (${rows[i]})`);
       i = j + 1;
     }
@@ -118,6 +128,6 @@ export function flapLines(f: FlapPlan, joined: boolean): string[] {
 
 function rowText(from: number, to: number, st: AmiStitch, lift: string): string {
   if (to === from) return `${lift}, ${st} in each st across`;
-  const mid = from - 4;
-  return [lift, `${st}2tog`, ...(mid > 0 ? [`${st} in next ${plural(mid)}`] : []), `${st}2tog`].join(', ');
+  const n = (from - to) / 2, less = `${st}2tog${n > 1 ? ` x${n}` : ''}`, mid = from - 4 * n;
+  return [lift, less, ...(mid > 0 ? [`${st} in next ${plural(mid)}`] : []), less].join(', ');
 }

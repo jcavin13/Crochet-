@@ -66,9 +66,8 @@ describe('flaps, read off the compiled stitches', () => {
     expect(back, name).toBe(2 * F.back); expect(front, name).toBe(F.front); expect(back, name).toBeLessThan(front);
     expect(right[0] / n, name).toBeLessThanOrEqual(0.18 + half); expect((right[right.length - 1] + 1) / n, name).toBeGreaterThanOrEqual(0.24 - half);
     expect(Math.abs((right[0] + right.length / 2) / n - EAR_AT), name).toBeLessThanOrEqual(half + 1e-9);
-    // straight, then one stitch fewer at both ends of a row at most, to a blunt tip
-    expect(F.counts[1], name).toBe(F.counts[0]);
-    F.counts.slice(1).forEach((c, k) => expect([0, 2], name).toContain(F.counts[k] - c));
+    // straight, then one or two stitches fewer at both ends of a row, more towards the tip
+    F.counts.slice(1).forEach((c, k) => expect([0, 2, 4], name).toContain(F.counts[k] - c));
     expect(F.counts[F.counts.length - 1], name).toBeGreaterThanOrEqual(2); expect(F.counts[F.counts.length - 1], name).toBeLessThan(F.counts[0]);
     // the sizes said are those the stitches make
     const st = stitchParam(p.params, F.stitch);
@@ -103,14 +102,27 @@ describe('flaps, read off the compiled stitches', () => {
       expect(P.worksInto, e.name).toEqual([{ piece: 0, round: e.rounds - 1 }]);
     }
   });
-  it('the shaping: rounder the longer it is, never two stitches at one end of a row', () => {
-    expect(flapRows(14, 11)).toEqual([14, 14, 14, 14, 14, 14, 12, 10, 8, 6, 4]);
-    for (let w = 4; w <= 40; w++) for (let n = 3; n <= 30; n++) {
-      const c = flapRows(w, n);
-      expect(c).toHaveLength(n); expect(c[0]).toBe(w);
-      c.slice(1).forEach((x, k) => expect([0, 2], `${w} ${n}`).toContain(c[k] - x));
-      expect(c[n - 1]).toBeGreaterThanOrEqual(2);
+  it('the end is round: half a circle as wide as the flap, bending one way, and every row can be worked', () => {
+    expect(flapRows(14, 11, 1.3)).toEqual([14, 14, 14, 14, 14, 14, 14, 14, 12, 10, 6]);
+    expect(flapRows(19, 15, 1.3)).toEqual([19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, 17, 15, 11, 7]);
+    for (const aspect of [0.95, 1.3, 1.9]) for (let w = 4; w <= 40; w++) for (let n = 3; n <= 30; n++) {
+      const c = flapRows(w, n, aspect), name = `${w} ${n} ${aspect}`, less = c.slice(1).map((x, k) => (c[k] - x) / 2);
+      expect(c).toHaveLength(n); expect(c[0], name).toBe(w);
+      less.forEach((x, k) => { expect([0, 1, 2], name).toContain(x); expect(4 * x, name).toBeLessThanOrEqual(c[k]); if (k) expect(x, name).toBeGreaterThanOrEqual(less[k - 1]); });
+      expect(c[n - 1], name).toBeGreaterThanOrEqual(2);
+      // deep enough for the whole half circle: every row within a stitch and a half a side of it
+      const round = w / 2 / aspect;
+      if (w >= 9 && w <= 24 && aspect < 1.5 && n > round + 1) c.forEach((x, k) => {
+        const down = Math.max(0, k + 0.5 - (n - Math.round(round))) / Math.round(round);
+        expect(Math.abs(x - w * Math.sqrt(1 - down * down)) / 2, `${name} row ${k + 1}`).toBeLessThan(1.5);
+      });
     }
+  });
+  it('two stitches fewer at an end are written as two decreases', () => {
+    const p = planHat({ ...base, flaps: {} });
+    expect(p.flaps!.counts).toEqual([14, 14, 14, 14, 14, 14, 14, 14, 12, 10, 6]);
+    expect(p.text).toContain('Row 11: ch 2, hdc2tog x2, hdc in next 2 sts, hdc2tog x2, fasten off. (6)');
+    expect(p.text).toContain('so that it comes out round.');
   });
 });
 

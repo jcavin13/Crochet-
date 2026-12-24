@@ -227,18 +227,26 @@ function hangFlap(F: FlapPlan, start: number, band: number, edge: Ring, facing: 
   const TAU = 2 * Math.PI, mid = (start + F.stitches / 2) / band - facing, centre = TAU * (mid - Math.round(mid));
   const widths = [F.counts[0], ...F.counts], ring = (k: number): Ring => ({ ...edge, z: edge.z - k * F.rowMm });
   const half = (k: number) => (TAU * widths[k]) / band / 2;
+  // the edge as yarn lies, not as a saw: corners cut twice, from the hat's edge to the middle of the tip
+  let side: Pt[] = [...widths.map((_, k): Pt => [half(k), k]), [0, widths.length - 1]];
+  for (let n = 0; n < 2; n++) side = side.flatMap((q, k): Pt[] => {
+    const o = side[k + 1], mix = (t: number): Pt => [q[0] + t * (o[0] - q[0]), q[1] + t * (o[1] - q[1])];
+    return k === side.length - 1 ? [q] : k === 0 ? [q, mix(0.75)] : k === side.length - 2 ? [mix(0.25)] : [mix(0.25), mix(0.75)];
+  });
   /** The flap between two angles, seen or not; the angle runs on past the side of the hat. */
   const piece = (lo: number, hi: number, inside: boolean): Layer | undefined => {
     const L: Layer = { areas: [], part: '', rounds: '', ridges: '', hollows: '', lines: '', dots: [], shade: inside ? 0.42 : 0.05 + 0.2 * Math.min(1, Math.abs(centre) / (Math.PI / 2)) };
     const left: Pt[] = [], right: Pt[] = [];
-    for (let k = 0; k < widths.length; k++) {
-      const a = Math.max(lo, centre - half(k)), b = Math.min(hi, centre + half(k));
-      if (b - a < 1e-6) break;
-      const line = Array.from({ length: 9 }, (_, i) => at(ring(k), a + ((b - a) * i) / 8));
-      if (k === 0) left.push(...line.slice().reverse()); else { left.push(line[0]); right.push(line[8]); }
-      if (k === widths.length - 1) left.push(...line.slice(1, -1));
-      if (k) L.rounds += `M${line.map((q) => q.map(f).join(' ')).join('L')}`;
-    }
+    const line = (k: number, h: number): Pt[] | undefined => {
+      const a = Math.max(lo, centre - h), b = Math.min(hi, centre + h);
+      return b - a < 1e-6 ? undefined : Array.from({ length: 9 }, (_, i) => at(ring(k), a + ((b - a) * i) / 8));
+    };
+    side.forEach(([h, k], n) => {
+      const l = line(k, h);
+      if (!l) return;
+      if (n === 0) left.push(...l.slice().reverse()); else { left.push(l[0]); right.push(l[8]); }
+    });
+    for (let k = 1; k < widths.length; k++) { const l = line(k, half(k)); if (l) L.rounds += `M${l.map((q) => q.map(f).join(' ')).join('L')}`; }
     if (left.length < 10) return undefined;
     L.part = poly([...left, ...right.reverse()]);
     L.areas = [{ d: L.part, color: F.color }];
