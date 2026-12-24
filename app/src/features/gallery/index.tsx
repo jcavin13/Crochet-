@@ -8,10 +8,12 @@ import { patternHref, useAllPatterns } from '@/app/hooks';
 import { Find } from '@/app/Find';
 import { FIRST_MAKES } from '@/app/makes';
 import { navByKey } from '@/app/nav';
-import { LabelWithNew } from '@/app/NewBadge';
+import { NEW_WORDS } from '@/app/DesignerHeader';
+import { LabelWithNew, NewDot } from '@/app/NewBadge';
 import { BALLS_IS_NEW, PASTE_IS_NEW } from '@/app/newFeatures';
 import { importPatterns } from '@/app/patternActions';
 import { INDEX_KEY, type CounterIndex } from '@/features/counter/persist';
+import { whereWords } from '@/features/counter/where';
 import { NewPatternDialog } from '@/features/editor/NewPatternDialog';
 import { sameTitleMarks } from '@/features/library/titles';
 import { usePersistentState } from '@/store';
@@ -56,7 +58,7 @@ export default function HomePage() {
 
       {counting.length > 0 ? (
         <Section title="Go on where you stopped">
-          <div className="go">{counting.map((e) => <GoOn key={e.id} r={byId(e.id)!} to={patternHref('counter', e.id)} title={e.title} where={e.where} part={e.fraction} />)}</div>
+          <div className="go">{counting.map((e) => <GoOn key={e.id} r={byId(e.id)!} to={patternHref('counter', e.id)} title={e.title} where={whereWords(e.where)} part={e.fraction} />)}</div>
         </Section>
       ) : last && begun && (
         <Section title="You had this open">
@@ -69,13 +71,14 @@ export default function HomePage() {
       <section className="ui-section gal-makes">
         {begun && <div className="ui-section__head"><h2 className="ui-section__title">Make something</h2><Link className="gal-more" to="/design">See all <Icon name="chevron-right" size={16} /></Link></div>}
         <Find />
-        <MakeCards items={FIRST_MAKES} />
+        <MakeCards items={FIRST_MAKES} dot />
+        {FIRST_MAKES.some((m) => navByKey[m.designer].isNew) && <p className="gal-newline"><NewDot /> {NEW_WORDS}</p>}
         {!begun && <p className="gal-makes__all"><Link className={buttonClass()} to="/design"><Icon name="sparkle" size={18} />See everything</Link></p>}
       </section>
 
       <Section title="Have a pattern already?">
         <div className="bring">
-          <Link className="bring__way" to="/paste"><Icon name="paste" size={22} /><span><b><LabelWithNew label="Paste it in" isNew={PASTE_IS_NEW} dot /></b><span>From a web page, a PDF or your notes</span></span></Link>
+          <Link className="bring__way" to="/paste"><Icon name="paste" size={22} /><span><b><LabelWithNew label="Paste it in" isNew={PASTE_IS_NEW} /></b><span>From a web page, a PDF or your notes</span></span></Link>
           <button type="button" className="bring__way" onClick={() => setNewOpen(true)}><Icon name="edit" size={22} /><span><b>Write it</b><span>Round by round, checked as you type</span></span></button>
           <button type="button" className="bring__way" onClick={() => void open()}><Icon name="upload" size={22} /><span><b>Open a file</b><span>One you downloaded from this app</span></span></button>
         </div>
@@ -84,7 +87,7 @@ export default function HomePage() {
       <Row title="Example patterns" all={{ to: '/library?show=examples', label: `All ${fixtures.length + corpus.length - vintage.length}` }}>
         {examples.map((p) => <Tile key={p.id} to={patternHref('editor', p.id)} pic={<PatternPic r={p} size={132} />} title={p.title.replace(/ \([^)]*\)$/, '')} say={summaryLine(textSummary(p.text))} />)}
       </Row>
-      <Row className="gal-balls" title={<LabelWithNew label="Lace balls" isNew={BALLS_IS_NEW} dot />} all={{ to: '/balls', label: `All ${BALL_STYLES.length}` }}>
+      <Row className="gal-balls" title={<LabelWithNew label="Lace balls" isNew={BALLS_IS_NEW} />} all={{ to: '/balls', label: `All ${BALL_STYLES.length}` }}>
         {BALLS.map((s) => <BallTile key={s.id} s={s} />)}
       </Row>
       {vintage.length > 0 && (
@@ -121,8 +124,8 @@ function GoOn({ r, to, title, where, part }: { r: PatternRecord | BuiltinRecord;
     <Link to={to} className="go__card">
       <span className="go__pic"><PatternPic r={r} size={84} /></span>
       <span className="go__text">
-        <span className="go__title">{title}</span><span className="go__where">{where}{part !== undefined && ` · ${Math.round(part * 100)} %`}</span>
-        {part !== undefined && <span className="go__bar" aria-hidden="true"><span style={{ width: `${Math.max(2, Math.round(part * 100))}%` }} /></span>}
+        <span className="go__title">{title}</span><span className="go__where">{where}</span>
+        {part !== undefined && <span className="go__bar" role="img" aria-label={`${Math.round(part * 100)} percent of the piece is made`}><span style={{ width: `${Math.max(2, Math.round(part * 100))}%` }} /></span>}
       </span>
       <span className={buttonClass('primary', 'sm')}>{part === undefined ? 'Open' : 'Go on'}</span>
     </Link>

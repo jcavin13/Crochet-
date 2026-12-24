@@ -4,12 +4,12 @@ import { Picks } from '@/features/hats/parts';
 import { WAY_WORDS, type Filter } from './words';
 
 const LINES: Readonly<Record<Construction, string>> = {
-  // two bowls and the seam between them
-  halves: 'M4 12.2a10 10 0 0 1 20 0zM4 15.8a10 10 0 0 0 20 0zM8.6 12.2c.7-4 2.7-6.6 5.4-8M19.4 12.2c-.7-4-2.7-6.6-5.4-8M8.6 15.8c.7 4 2.7 6.6 5.4 8M19.4 15.8c-.7 4-2.7 6.6-5.4 8',
-  // rounds from one end to the other
-  'one-piece': 'M14 4a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM7.2 7.4c3.8 1.8 9.8 1.8 13.6 0M4.3 12c5 2.2 14.4 2.2 19.4 0M4.3 16.6c5 2.2 14.4 2.2 19.4 0M7.3 21c3.8 1.4 9.6 1.4 13.4 0',
-  // one line that never stops
-  spiral: 'M14 4a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM14 4.2c4.8 1 6.6 2.4 6.2 3.6-.7 2-9.6 2-13.2 1.4M4.9 10.4c3 2.6 14 3.6 18.4.8M4.1 14.2c3 3.2 14.6 4.2 19.8 1M5.4 18.6c3.4 2.4 10.8 3.2 16.6 1.2',
+  // two bowls, a little apart, and the seam between them
+  halves: 'M4 11.4a10 10 0 0 1 20 0zM4 16.6a10 10 0 0 0 20 0zM8 14h2.4M12.8 14h2.4M17.6 14H20',
+  // one piece in level rounds, from one end to the other
+  'one-piece': 'M14 4a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM6 8.4c4.4 1.7 11.6 1.7 16 0M4 14c5.6 2 14.4 2 20 0M6 19.6c4.4 1.7 11.6 1.7 16 0',
+  // one thread that never stops: no rings and no outline, a coil
+  spiral: 'M14 3.6c6.4.4 8 2.4 5.6 4.2C16.4 10 7 9.4 5.4 12c-1.6 2.8 16.4.6 18 3.6 1.2 2.6-14.4 1.8-15.4 4.2-.8 2 4.6 3.4 8.6 4',
 };
 export function WayGlyph({ way, size = 28 }: { way: Construction; size?: number }) {
   return <svg className="lb-way__pic" viewBox="0 0 28 28" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={LINES[way]} /></svg>;
