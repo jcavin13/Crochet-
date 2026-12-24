@@ -140,6 +140,7 @@
   flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
   border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font: 700 1.4rem/1.1 var(--font-body); padding: 0 var(--s-3);
 }
+.al-again { flex: 1; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font: 600 var(--text-lg)/1 var(--font-body); }
 .al-done:active, .al-all:active, .al-back:active:not(:disabled) { filter: brightness(0.92); }
 .al-done:disabled { opacity: 0.5; }
 .al-all { flex: 0 0 92px; display: grid; place-content: center; gap: 2px; border: 2px solid var(--accent); background: var(--surface); color: var(--accent); font: 600 var(--text-sm)/1 var(--font-body); }
@@ -182,9 +183,11 @@
 }
 /* a small or a lying phone */
 @media (max-height: 720px) and (max-width: 899px) {
-  .al-go button { min-height: 68px; }
+  .al-go button { min-height: 60px; }
   .al-where__piece { display: none; }
-  .ctr-tap.al-tap { flex-basis: 124px; }
+  .al-pic { min-height: 112px; }
+  .al-chip[aria-pressed] span, .al-key { display: none; }
+  .ctr-tap.al-tap { flex-basis: 116px; }
   .al-words__now.is-1 { font-size: 1.7rem; } .al-words__now.is-2 { font-size: 1.45rem; } .al-words__now.is-3 { font-size: 1.2rem; }
 }
 @media (prefers-reduced-motion: reduce) { .al-bar span { transition: none; } }

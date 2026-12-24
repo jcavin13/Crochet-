@@ -8,6 +8,7 @@ const paths = {
   plus: 'M12 5v14M5 12h14',
   voice: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9.5l5 5M20.5 9.5l-5 5',
   'voice-on': 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11',
+  cut: 'M6 8.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zM6 20.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zM8 7.6L20 17.5M8 16.4L20 6.5',
   tally: 'M5 5v14M9 5v14M13 5v14M17 5v14M3 15l18-6',
 } as const;
 export type CtrIconName = keyof typeof paths;

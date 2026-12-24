@@ -41,7 +41,7 @@ describe('the words', () => {
   it('the end of a round: how many, what counts, what to do', () => {
     const e = roundEnd(doily, 2, 'US');
     const t = visible(renderToStaticMarkup(<EndWords end={e} name="Round 3" onDifferent={() => {}} />));
-    expect(t).toContain('Round 3 done 32 stitches 32 dc · 16 ch-1 spaces My count is different');
+    expect(t).toContain('Round 3 done 32 stitches 32 dc, 16 ch-1 spaces My count is different');
     expect(t).toContain('The chain 3 at the start counts as one of them');
   });
   it('for the ear brackets become pauses', () => {

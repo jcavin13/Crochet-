@@ -142,7 +142,9 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   // the words are in the pattern's own terms, so that they match the paper beside them; someone who
   // set the app to UK terms, or switched here, reads those
   const textTerms: Terms = pattern.meta.terms === 'UK' ? 'UK' : 'US';
-  const terms: Terms = P.terms ?? (settingTerms === 'UK' ? 'UK' : textTerms);
+  const ownTerms: Terms = settingTerms === 'UK' ? 'UK' : textTerms;
+  const terms: Terms = P.terms ?? ownTerms;
+  const switchTerms = () => { const t: Terms = terms === 'US' ? 'UK' : 'US'; setPref({ terms: t === ownTerms ? undefined : t }); };
 
   const fitted = useRef(false);
   const [focused, setFocused] = useState(0);
@@ -401,7 +403,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
     { label: note ? `Edit note for ${graph.rounds[curRound]?.label}` : `Add a note to ${graph.rounds[curRound]?.label}`, icon: 'edit' as const, onSelect: () => setNoteOpen(true) },
     'separator' as const,
     { label: `Left-handed: ${hand === 'left' ? 'on' : 'off'}`, icon: 'move' as const, onSelect: () => setPref({ hand: hand === 'left' ? 'right' : 'left' }) },
-    { label: `Stitch names: ${terms} (switch to ${terms === 'US' ? 'UK' : 'US'})`, icon: 'auto' as const, onSelect: () => setPref({ terms: terms === 'US' ? 'UK' : 'US' }) },
+    { label: `Stitch names: ${terms} (switch to ${terms === 'US' ? 'UK' : 'US'})`, icon: 'auto' as const, onSelect: switchTerms },
     { label: speaks ? `Read aloud: ${P.speak ? 'on' : 'off'}` : 'Read aloud (no voice here)', icon: 'info' as const, disabled: !speaks, onSelect: () => { const v = !P.speak; setPref({ speak: v }); if (v && p) say(spoken(p, checkpoint), terms); else hush(); } },
     { label: `Click sound: ${P.sound ? 'on' : 'off'}`, icon: 'sparkle' as const, onSelect: () => { const v = !P.sound; setPref({ sound: v }); if (v) click(); } },
     { label: vibrateSupported() ? `Vibrate on tap: ${P.haptics ? 'on' : 'off'}` : 'Vibrate (not possible here)', icon: 'counter' as const, disabled: !vibrateSupported(), onSelect: () => setPref({ haptics: !P.haptics }) },
@@ -436,6 +438,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
         {pieceInfo && !finished && (
           <section className="ctr-piecehead" aria-label="Piece">
             <p className="ctr-piecehead__title">{pieceInfo.header}</p>
+            {pieceInfo.sameAsText && (wide || !pictureView) && <p className="ctr-piecehead__same">{pieceInfo.sameAsText}</p>}
           </section>
         )}
         <section className="al-where" aria-label="Progress">
@@ -492,13 +495,12 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
           </div>
         )}
 
-        <div className="ctr-tap al-tap" {...tap} data-state={finished ? 'finished' : checkpoint !== null ? 'checkpoint' : colorStep ? 'colour' : 'step'} data-long={(end && (end.todo.length > 2 || end.todo.some((t) => t.kind === 'piece' || t.kind === 'sew'))) || undefined}>
+        <div className="ctr-tap al-tap" {...tap} data-state={finished ? 'finished' : checkpoint !== null ? 'checkpoint' : colorStep ? 'colour' : 'step'} data-long={end?.todo.some((t) => t.kind === 'piece' || t.kind === 'sew') || undefined}>
           {finished ? (
             <div className="ctr-done">
-              <div className="ctr-done__badge"><Icon name="check" size={40} /></div>
+              {!pictureView && <div className="ctr-done__badge"><Icon name="check" size={40} /></div>}
               <p className="ctr-done__title">Finished!</p>
               <p className="ctr-done__body">Fasten off and weave in the ends.{p && <> Worked over {fmtDuration(p.updatedAt - p.startedAt)}.</>}</p>
-              <Button onClick={() => setResetOpen(true)}>Start over</Button>
             </div>
           ) : checkpoint !== null && end ? (
             <EndWords end={end} name={roundName(graph, checkpoint)} note={p?.notes[checkpoint + 1]} banner={nextBanner} onDifferent={() => setCountOpen(checkpoint)} />
@@ -528,7 +530,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
           <button type="button" className="al-back" onClick={goBack} disabled={!p || (nodeIndex === 0 && checkpoint === null)} aria-label="Back one step">
             <CtrIcon name="back" size={26} /><span>Back</span>
           </button>
-          {!finished && (
+          {finished ? <button type="button" className="al-again" onClick={() => setResetOpen(true)}>Start over</button> : (
             <button type="button" className="al-done" data-long={doneLabel.length > 16 || undefined} onClick={(e) => { goNext(); if (e.detail) (e.currentTarget as HTMLButtonElement).blur(); }} disabled={!p}>
               <Icon name="check" size={28} /><span>{doneLabel}</span>
             </button>

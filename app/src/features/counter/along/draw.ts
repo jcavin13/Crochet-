@@ -324,6 +324,8 @@ function hookAt(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, cam
   const M = matrixOf(cam), sx = M[0] * at.x + M[2] * at.y + M[4], sy = M[1] * at.x + M[3] * at.y + M[5];
   const f = hand === 'right' ? 1 : -1;
   ctx.setTransform(dpr * f, 0, 0, dpr, dpr * sx, dpr * sy);
+  const k = Math.max(0.9, Math.min(1.7, cam.s / 32));
+  ctx.scale(k, k);
   ctx.rotate(-0.62);
   const body = new Path2D('M1 -4.5C-2.6 -4.6 -4 -1.6 -3 1.4L-1.4 9L-1.4 62Q0 66 1.4 62L1.4 6L-0.2 2.4Q-1 0.4 1 0.2Q2.6 0 2.8 -1.6Q2.9 -4.2 1 -4.5Z');
   ctx.strokeStyle = C.paper; ctx.lineWidth = 5; ctx.stroke(body);
@@ -335,7 +337,7 @@ function hookAt(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, cam
 export function follow(seat: Seat, w: number, h: number): Camera {
   // near enough to see the neighbourhood: about eleven stitches across, more for a wide group
   const across = Math.min(20, Math.max(10.5, 2 * seat.w + 5)), high = Math.min(16, Math.max(8, 2 * seat.h + 4.5));
-  const s = Math.min(64, Math.min(w / across, h / high));
+  const s = Math.min(48, Math.min(w / across, h / high));
   return { x: seat.x, y: seat.y, a: Math.atan2(seat.uy, seat.ux), m: seat.over ? -1 : 1, s, px: w / 2, py: h * 0.44 };
 }
 

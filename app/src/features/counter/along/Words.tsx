@@ -2,6 +2,7 @@
 // a round how many stitches there must be and what to do before the next one.
 import type { ReactNode } from 'react';
 import { Icon, type IconName } from '@/ui';
+import { CtrIcon } from '../icons';
 import type { AlongText, RoundEnd, TodoKind } from '@/core/along';
 
 /** Letters as large as the sentence allows: read from the table at a glance. */
@@ -35,11 +36,11 @@ export function NowWords({ text, banner, change, shortFirst }: {
   );
 }
 
-const TODO_ICON: Record<TodoKind, IconName> = { turn: 'undo', spiral: 'chevron-right', colour: 'ball', fasten: 'close', piece: 'plus', sew: 'hook', back: 'chevron-left', done: 'check' };
+const TODO_ICON: Record<Exclude<TodoKind, 'fasten'>, IconName> = { turn: 'undo', spiral: 'chevron-right', colour: 'ball', piece: 'plus', sew: 'hook', back: 'chevron-left', done: 'check' };
 
 export function EndWords({ end, name, note, banner, onDifferent }: { end: RoundEnd; name: string; note?: string; banner?: string; onDifferent?: () => void }) {
   // "30 dc" says no more than "30 stitches, all dc"
-  const parts = end.parts.length === 1 && end.parts[0].startsWith(`${end.total} `) ? end.parts[0].replace(/^\d+ /, 'all ') : end.parts.join(' · ');
+  const parts = end.parts.length === 1 && end.parts[0].startsWith(`${end.total} `) ? end.parts[0].replace(/^\d+ /, 'all ') : end.parts.join(', ');
   return (
     <div className="al-end" aria-live="polite">
       <p className="ctr-check__kicker"><Icon name="check" size={18} /> {name} done</p>
@@ -55,7 +56,7 @@ export function EndWords({ end, name, note, banner, onDifferent }: { end: RoundE
         <ul className="al-todo">
           {end.todo.map((t, i) => (
             <li key={i} data-kind={t.kind}>
-              {t.hex ? <i className="al-swatch" style={{ background: t.hex }} aria-hidden="true" /> : <Icon name={TODO_ICON[t.kind]} size={18} />}
+              {t.hex ? <i className="al-swatch" style={{ background: t.hex }} aria-hidden="true" /> : t.kind === 'fasten' ? <CtrIcon name="cut" size={18} /> : <Icon name={TODO_ICON[t.kind]} size={18} />}
               <span>{t.text}</span>
             </li>
           ))}

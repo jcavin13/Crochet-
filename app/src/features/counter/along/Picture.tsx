@@ -91,7 +91,7 @@ export function Picture({ pattern, place, hand, view, round, overview, onOvervie
       />
       <div className="al-pic__tools">
         {free && <button type="button" className="al-chip" onClick={() => setFollow((n) => n + 1)}><Icon name="hook" size={16} /> Back to the work</button>}
-        <button type="button" className="al-chip" aria-pressed={overview} onClick={() => onOverview(!overview)}><Icon name={overview ? 'zoom-in' : 'zoom-out'} size={16} /> {overview ? 'Close up' : 'Whole piece'}</button>
+        <button type="button" className="al-chip" aria-pressed={overview} aria-label="Whole piece" onClick={() => onOverview(!overview)}><Icon name={overview ? 'zoom-in' : 'zoom-out'} size={16} /> <span>{overview ? 'Close up' : 'Whole piece'}</span></button>
       </div>
       {!overview && !free && place.now && (
         <p className="al-key" aria-hidden="true"><span className="al-key__now">now</span>{place.into.length > 0 && <span className="al-key__in">hook goes in here</span>}</p>

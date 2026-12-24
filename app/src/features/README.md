@@ -21,7 +21,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 | Pattern | `#/editor/:id?` (`#/pattern/:id?` redirects) | `editor/` | Workspace view "Editor" |
 | Pattern | `#/chart/:id?` | `chart/` | Workspace view "Chart" |
 | Pattern | `#/sim/:id?` | `sim/` | Workspace view "3D"; draws as yarn (`yarnFrames` → `yarnPaths` → `yarnScene`) or as a stitch map (`look.ts`) |
-| Counter | `#/counter/:id?` | `counter/` | Row counter |
+| Counter | `#/counter/:id?` | `counter/` | Counter and crochet along: the words, and beside them the chart or the piece in 3D as far as it is made (`counter/along/`, `core/along`, docs/crochet_along.md) |
 | Settings | `#/settings` (`#/about` redirects) | `about/` | Settings, My yarns, privacy, about |
 
 The three Pattern views share one set of tabs (Editor | Chart | 3D) drawn by the shell
@@ -80,8 +80,10 @@ Selection: the user's setting (About & settings) unless it is `'auto'`; then the
   is the one place that rewrites a pattern in the other terms, on request, through the printer
   (lossless: refused when the stitches would change; comments stay where they are, word for word,
   `core/notation/rewrite.ts`), and it does not change the setting.
-- **Everything the app writes itself follows Settings → Stitch terms**: chart legend and stitch
-  tips (and the SVG/PNG export), counter steps, round lines and counts, designer summaries and
+- **The counter speaks the pattern's own terms**, since it is read beside the pattern; Settings → UK, or
+  the switch in the counter's menu, changes that.
+- **Everything else the app writes itself follows Settings → Stitch terms**: chart legend and stitch
+  tips (and the SVG/PNG export), round lines and counts, designer summaries and
   preset descriptions, stitch names in labels and tooltips. App copy is written in US terms and
   shown through `useCopy()` (`copyIn` in `core/notation/copyTerms.ts`); generated step text comes
   from the printer with the setting's terms.
