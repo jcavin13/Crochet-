@@ -158,7 +158,7 @@ export function ballText(p: BallPlan): string {
   });
   if (spiral) {
     lines.push('', '# Work round and round without joining. The numbers only count the turns; keep a marker in the first stitch.',
-      ...(d.idea === 'ribbon' ? [`# The groups of dc come again after every ${bandEvery(d.order)} loops. That does not fit into a turn of ${d.order}, so each turn they come one loop earlier, right beside the group below, and the band winds round the ball.`] : ['# The loops grow a little at a time, and never all at the marker: that is why no turn shows.']), ...rounds(false));
+      ...(d.idea === 'ribbon' ? [`# Groups of dc begin in Rnd ${firstGroup(p)}: 2 dc at first, later ${d.form === 1 ? 5 : 3}, and fewer again towards the end. They come again after every ${bandEvery(d.order)} loops. That does not fit into a turn of ${d.order}, so each turn they come one loop earlier, right beside the group below, and the band winds round the ball.`] : ['# The loops grow a little at a time, and never all at the marker: that is why no turn shows.']), ...rounds(false));
   } else if (whole) lines.push('', '# Right side facing you all the time; do not turn.', ...rounds(false));
   else {
     lines.push('', '# Right side facing you all the time; do not turn.', 'piece First half:', ...rounds(false), '',
@@ -169,6 +169,9 @@ export function ballText(p: BallPlan): string {
   for (const c of finishing(p)) lines.push(`# ${c}`);
   return lines.join('\n') + '\n';
 }
+
+/** The turn of a spiral in which its band begins. */
+const firstGroup = (p: BallPlan): number => p.rounds.findIndex((r, k) => k > 0 && r.ops.some((o) => o.k === 'into' && o.items.some((x) => x.k === 'st' && x.s.t === 'dc'))) + 1;
 
 /** What to do with the lace when the last round is done. */
 export function finishing(p: BallPlan): string[] {

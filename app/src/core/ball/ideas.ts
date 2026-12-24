@@ -2,12 +2,12 @@
 import type { Item, Op } from '../generate/types';
 import { paramSetById } from '../params';
 import { Build, both, loopCost, range, uneven } from './build';
-import { misfit, nearest } from './model';
+import { misfit, nearest, type Tier } from './model';
 import { BallError, type BallDesign } from './types';
 import { ch, chs, cluster, each, inRing, inSp, inSt, knob, of, PUFF, shapeOf, skSp, skSt, st, tog, weave, type Block, type Sides } from './weave';
 
 /** One way to work a design out. The plan takes the one that comes nearest the size asked, least `cost` first. */
-export interface Draft { make: (b: Build) => void; cost?: number }
+export interface Draft { /** may give a cost of its own, for what only the finished draft shows */ make: (b: Build) => void | number; cost?: number }
 
 const spots = (b: Build) => b.tier.spots;
 const lens = (b: Build) => spots(b).flatMap((x) => (x.e.kind === 'sp' ? [x.e.len] : []));
@@ -49,14 +49,14 @@ function drawUp(b: Build) {
 }
 
 /** Go on with one block and its net along a line of solidity, to the end. */
-function flow(b: Build, o: { share: (lat: number) => number; moves: readonly Sides[]; ease: number; loop: number; until?: number; steady?: boolean }) {
+function flow(b: Build, o: { share: (lat: number) => number; moves: readonly Sides[]; ease: number; loop: number; until?: number }) {
   for (let k = 0; k < 40; k++) {
     if (b.whole ? b.left < 8.5 : b.left < (o.until ?? 7)) return;
     // towards the other pole the loops have to go
     const closing = b.whole && b.left < 32;
     b.toward({
       share: o.share(b.lat(b.s + 4.6)), moves: closing ? [...o.moves, both(-1), { start: -2, end: 0 }, both(0)] : o.moves, want: b.ease(o.ease),
-      loop: Math.max(2, Math.min(o.loop, b.arc(b.s + 4) / 4)), ...(closing ? { nets: b.loops > 1 || b.left < 15 ? ['shrink'] as const : ['hold', 'shrink'] as const } : o.steady ? { nets: ['grow'] as const } : {}),
+      loop: Math.max(2, Math.min(o.loop, b.arc(b.s + 4) / 4)), ...(closing ? { nets: b.loops > 1 || b.left < 15 ? ['shrink'] as const : ['hold', 'shrink'] as const } : {}),
     });
   }
 }
@@ -118,17 +118,44 @@ function leaves(d: BallDesign): Draft[] {
 
 /* ------------------------------------------------------------------ swirl */
 
-const LEAN: readonly Sides[] = [{ start: -1, end: 1 }, { start: -1, end: 2 }, { start: -1, end: 3 }];
-/** Blocks that move on by a stitch or two each round, so that they wind round the ball. */
+/** How a leaning band goes on: so many stitches left behind it, so many worked into the loop before it. */
+const LEANS: readonly Sides[] = [0, -1, -2, -3].flatMap((start) => [0, 1, 2, 3].map((end) => ({ start, end })));
+/** Stitches the middle of a band steps on by in a round. */
+const stepOf = (m: Sides) => ((m.end as number) - (m.start as number)) / 2;
+/**
+ * How well the one band of a repeat leans, round by round, with the pencil: the slope of its middle line against a line from
+ * pole to pole (1: 45 degrees), between the first few rounds and the last few.
+ */
+export function leanOf(rounds: readonly { tier: Tier }[], R: number): { lat: number; slope: number }[] {
+  const at = rounds.map(({ tier: t }) => {
+    const own = t.spots.filter((x) => x.e.kind === 'st' && x.e.type !== 'sc'); if (!own.length) return null;
+    // (the band may run over the start of the repeat)
+    const first = own[0].x, x = own.reduce((n, p) => n + p.x + (p.x - first > 0.5 ? -1 : p.x - first < -0.5 ? 1 : 0), 0) / own.length;
+    return { x, s: own.reduce((n, p) => n + p.s, 0) / own.length, arc: t.arc };
+  });
+  return at.flatMap((q, k) => { const p = at[k - 1]; if (!q || !p) return []; const d = q.x - p.x; return [{ lat: (q.s + p.s) / 2 / (Math.PI * R), slope: ((d - Math.round(d)) * (q.arc + p.arc)) / 2 / Math.max(1, q.s - p.s) }]; });
+}
+/**
+ * Bands that step on by about two stitches every round, with more open net than band between them, so that they are seen to
+ * slant from one pole to the other. Where the ball gets narrow they get narrower, and still lean.
+ */
 function swirl(d: BallDesign): Draft[] {
-  const out: Draft[] = [], whole = d.construction === 'one-piece';
-  for (const share of [0.38, 0.45, 0.52]) for (const ease of [1.1, 1.16, 1.22]) for (const loop of [3, 5]) for (const per of [1, 2]) for (const until of whole ? [0] : [5, 7, 9, 11]) {
-    out.push({ cost: 2 * Math.abs(share - 0.45), make: (b) => {
+  const out: Draft[] = [], whole = d.construction === 'one-piece', dear = LEANS.map((m) => 0.35 * Math.max(0, 2 - stepOf(m)) + 0.03 * Math.max(0, stepOf(m) - 2));
+  for (const share of d.form === 1 ? [0.44, 0.5] : [0.28, 0.34, 0.4]) for (const extra of [false, true]) for (const ease of [1.1, 1.16, 1.22]) for (const loop of [3, 5]) for (const per of [1, 2]) for (const until of whole ? [0] : [5, 7, 9, 11]) {
+    out.push({ make: (b) => {
       b.centre(per); b.plain(both(0), 'hold', 1.05);
-      while (b.blocks[0] < 3) b.plain(both('widen'), 'hold', 1.05);
-      if (d.form !== 1) b.plain({ start: -1, end: 0 }, 'grow', 1.1);
-      flow(b, { share: () => share, moves: LEAN, ease, loop, until, steady: true });
+      if (extra) { b.toward({ share, moves: LEANS, dear, want: 1.05, loop: 3, nets: ['hold'] }); b.plain({ start: -1, end: 0 }, 'grow', 1.1); }
+      for (let k = 0; k < 40 && (whole ? b.left >= 8.5 : b.left >= until); k++) {
+        const closing = whole && b.left < 32, end = whole && b.left < 14;
+        b.toward({
+          share, moves: end ? [...LEANS, both(-1), { start: -2, end: 0 }] : LEANS, dear: end ? [...dear, 0.6, 0.3] : dear, want: b.ease(ease),
+          loop: Math.max(2, Math.min(loop, b.arc(b.s + 4) / 4)), nets: closing ? (b.loops > 1 || b.left < 15 ? ['shrink', 'hold'] : ['grow', 'hold', 'shrink']) : ['grow'],
+        });
+      }
       if (whole) drawUp(b); else lastLoops(b);
+      // a round where the band stands still is seen
+      const lean = leanOf(b.rounds, b.g.R).filter((x) => x.lat > 0.13 && x.lat < (whole ? 0.87 : 0.47));
+      return (8 * lean.reduce((n, x) => n + Math.max(0, 0.9 - x.slope) ** 2, 0)) / Math.max(1, lean.length);
     } });
   }
   return out;

@@ -12,6 +12,8 @@ export interface Aim {
   share: number;
   /** What may happen to the block. */
   moves: readonly Sides[];
+  /** What each of the moves costs, beside how well it lies. */
+  dear?: readonly number[];
   nets?: readonly Net[];
   /** Width laid straight, against the room there is. */
   want?: number;
@@ -113,15 +115,15 @@ export class Build {
   /** The round that comes nearest the aim, of all moves of the block, nets and chain lengths. */
   toward(a: Aim) { this.once(`toward ${JSON.stringify(a)}`, () => this.towardNow(a)); }
   private towardNow(a: Aim) {
-    const want = a.want ?? this.ease(), ideal = a.loop ?? 5, tried: { ops: Op[] | null; c: number; s: number }[] = [];
-    for (const m of a.moves) for (const net of a.nets ?? (['grow', 'hold', 'shrink'] as const)) for (const [c, side] of LOOPS) {
+    const want = a.want ?? this.ease(), ideal = a.loop ?? 5, tried: { ops: Op[] | null; c: number; s: number; dear: number }[] = [];
+    a.moves.forEach((m, k) => { for (const net of a.nets ?? (['grow', 'hold', 'shrink'] as const)) for (const [c, side] of LOOPS) {
       let ops: Op[] | null = null; try { ops = weave(this.tier, { blocks: [m], net, loop: c, side }); } catch { /* not with this block */ }
-      tried.push({ ops, c, s: side });
-    }
+      tried.push({ ops, c, s: side, dear: a.dear?.[k] ?? 0 });
+    } });
     this.least(tried.map((x) => x.ops), (t) => {
       const solid = t.spots.reduce((n, x, i) => n + (isBlock(t, i) ? x.w : 0), 0) / t.arc;
       return solid ? misfit(t, want) + 5 * (solid - a.share) ** 2 + uneven(t) : Infinity;
-    }, (k) => (loopCost(tried[k].c, ideal) + loopCost(tried[k].s, ideal)) / 2);
+    }, (k) => tried[k].dear + (loopCost(tried[k].c, ideal) + loopCost(tried[k].s, ideal)) / 2);
   }
 }
 export { both, range };

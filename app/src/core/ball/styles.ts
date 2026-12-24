@@ -18,10 +18,10 @@ export const BALL_STYLES: readonly BallStyle[] = [
   style('pineapple-glass', 'Pineapple glass', 'Six pineapples in each half, narrowing towards the middle between columns of shells.', 'pineapple', 'halves', 6, 10, WHITE),
   style('feather-crown', 'Feather crown', 'Columns of shells that run from the poles to the middle like ribs of feathers.', 'fans', 'halves', 8, 8, ICE),
   style('paper-lantern', 'Paper lantern', 'Eight solid bands from pole to pole, a net between.', 'leaves', 'one-piece', 8, 8, WHITE),
-  style('slow-eddy', 'Slow eddy', 'Bands that step on by a stitch every round and wind round the ball.', 'swirl', 'one-piece', 8, 8, ICE),
+  style('slow-eddy', 'Slow eddy', 'Eight narrow bands that step on by about two stitches every round and slant round the ball from pole to pole.', 'swirl', 'one-piece', 8, 8.5, ICE),
   style('open-fans', 'Open fans', 'Airy fans standing between one another, all the way from pole to pole.', 'scales', 'one-piece', 10, 9, GOLD, 1),
   style('one-thread', 'One thread', 'A plain net in one unbroken spiral. Its loops grow and shrink so slowly that no turn shows.', 'net', 'spiral', 18, 8, WHITE),
-  style('winding-ribbon', 'Winding ribbon', 'One unbroken spiral with four bands of shells that wind from pole to pole.', 'ribbon', 'spiral', 17, 8.5, RED, 1),
+  style('winding-ribbon', 'Winding ribbon', 'One unbroken spiral. Four bands grow out of the net, wind round the ball and run out again.', 'ribbon', 'spiral', 17, 8.5, RED, 1),
 ];
 
 export const ballStyle = (id: string): BallStyle | undefined => BALL_STYLES.find((s) => s.id === id);

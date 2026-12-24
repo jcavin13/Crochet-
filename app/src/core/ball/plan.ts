@@ -36,14 +36,15 @@ function candidates(d: BallDesign, over: number): { params: ParamSet; list: Cand
   let why = '';
   for (const draft of spiral ? spirals(d) : drafts(d)) {
     const b = new Build(g, whole, d.picots, memory);
-    try { draft.make(b); } catch (e) { if (!(e instanceof BallError) && !/no such place|cannot start/.test(String(e))) throw e; why = e instanceof Error ? e.message : String(e); continue; }
+    let own = 0;
+    try { own = draft.make(b) || 0; } catch (e) { if (!(e instanceof BallError) && !/no such place|cannot start/.test(String(e))) throw e; why = e instanceof Error ? e.message : String(e); continue; }
     if (seen.has(b.id)) continue;
     seen.add(b.id);
     const R = naturalRadius(g, b.rounds.map((r) => r.ops), whole), wide = b.rounds.map((r) => r.tier.width / r.tier.arc);
     const tight = wide.reduce((s, x) => s + Math.max(0, 1.02 - x), 0), full = b.rounds.reduce((s, r, k) => s + Math.max(0, wide[k] - 1.35) + r.tier.crowd, 0);
     // loops of more than seven chains look bare and catch on things
     const long = spiral ? 0 : b.rounds.reduce((s, r) => s + Math.max(0, ...r.tier.spots.map((x) => (x.e.kind === 'sp' ? x.e.len - 7 : 0))), 0);
-    list.push({ b, R, cost: 30 * Math.abs(R / g.R - 1) + 4 * tight + 6 * full + 0.12 * long + (draft.cost ?? 0) });
+    list.push({ b, R, cost: 30 * Math.abs(R / g.R - 1) + 4 * tight + 6 * full + 0.12 * long + (draft.cost ?? 0) + own });
   }
   if (!list.length) throw new BallError(`This ball cannot be worked out in this size.${why ? ` ${why}` : ''}`);
   return { params, list: list.sort((x, y) => x.cost - y.cost) };

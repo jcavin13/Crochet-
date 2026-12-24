@@ -23,7 +23,7 @@ export type Zone = 'pole' | 'middle' | 'equator' | 'lower middle' | 'lower pole'
 export const PICOTS: readonly Idea[] = ['star', 'puffs'];
 /** The forms of an idea (`form`), in the words of the page. */
 export const FORMS: Readonly<Partial<Record<Idea, readonly string[]>>> = {
-  leaves: ['Even bands', 'Bands that swell in the middle'], swirl: ['A net between the bands', 'Bars between the bands'], fans: ['Close shells', 'Open shells'],
+  leaves: ['Even bands', 'Bands that swell in the middle'], swirl: ['Narrow bands', 'Broad bands'], fans: ['Close shells', 'Open shells'],
   puffs: ['Puffs', 'Clusters'], wheel: ['Straight spokes', 'Spokes in pairs', 'Spokes in threes'], scales: ['Close fans', 'Airy fans'], ribbon: ['Groups of three', 'Shells of five'],
 };
 
