@@ -14,7 +14,7 @@ import { paramsFor, simConfig, type ParamSet } from '@/core/params';
 import { ballOf, closedParts, outlinePins, projectPins, formParts, type BallReport, type BlockPin, type BlockSummary, type FormReport, type Network, type PinMode, type ProjectReport, type RegionReport, type SimPhase, type StuffReport } from '@/core/sim';
 import { useSettings } from '@/store';
 import { SegmentedControl, ShapeBadge, Slider, buttonClass } from '@/ui';
-import type { MetricSummary } from './protocol';
+import type { MetricSummary, SimFrame } from './protocol';
 import {
   blockedMessage, APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, CANT_JUDGE, flatIntended, largePieceText, modeText, STANDING_NOTE, pieceKind, regionsSentence, shapeMeasures, SIM_AUTO_MAX_NODES, turnedByRows, VERDICT_WORD,
   type SimMode as ViewMode,
@@ -150,6 +150,10 @@ export interface SimViewProps {
   pinMode?: PinMode;
   /** Draw the pins of the blocked state. Default true. */
   showPins?: boolean;
+  /** The whole piece, solved elsewhere (useSimulation): shown as it is, however large. */
+  solved?: SimFrame;
+  /** How far off the camera stands, times the usual: less than 1 for a wide piece on a wide stage. */
+  distance?: number;
 }
 
 /** Pin marks: a small cross and a short pin shaft at every pinned node (plane z = 0), as line segments. */
@@ -161,6 +165,13 @@ export function pinMarks(nodes: number[], positions: ArrayLike<number>, size: nu
     out.push(x - size, y, z, x + size, y, z, x, y - size, z, x, y + size, z, x, y, z, x, y, z + 2 * size);
   }
   return Float32Array.from(out);
+}
+
+/** The wire through these stitches, from one end of the long edge to the other, as line segments. */
+export function wireLine(nodes: readonly number[], positions: ArrayLike<number>): Float32Array {
+  const at = [...nodes].sort((a, b) => positions[3 * a] - positions[3 * b]), out = new Float32Array(6 * Math.max(0, at.length - 1));
+  for (let k = 1; k < at.length; k++) for (let c = 0; c < 3; c++) { out[6 * (k - 1) + c] = positions[3 * at[k - 1] + c]; out[6 * (k - 1) + 3 + c] = positions[3 * at[k] + c]; }
+  return out;
 }
 
 /**
@@ -255,9 +266,9 @@ export function SimView(props: SimViewProps) {
   // the person asks; the choice holds for this pattern while the page is open
   const nStitches = pattern.graph.nodes.length;
   const [runAnyway, setRunAnyway] = useState(() => allowedLarge.has(pattern.graph));
-  const held = nStitches > SIM_AUTO_MAX_NODES && !runAnyway && !allowedLarge.has(pattern.graph);
+  const held = !props.solved && nStitches > SIM_AUTO_MAX_NODES && !runAnyway && !allowedLarge.has(pattern.graph);
   const allowLarge = () => { allowedLarge.add(pattern.graph); setRunAnyway(true); };
-  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, stuff: stuff && { ...stuffOptions(stuff), ...(props.brim ? { brim: props.brim } : {}) }, ball: onBall ? ballOptions(params) : undefined, form: onForm ? { ...(forms ?? { forms: [] }), ...(props.formQuick ? { quick: true } : {}) } : undefined, enabled: !held });
+  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, stuff: stuff && { ...stuffOptions(stuff), ...(props.brim ? { brim: props.brim } : {}) }, ball: onBall ? ballOptions(params) : undefined, form: onForm ? { ...(forms ?? { forms: [] }), ...(props.formQuick ? { quick: true } : {}) } : undefined, enabled: !held, solved: props.solved });
   const closed = useMemo(() => (stuff && network ? closedParts(network, stuff.sewn, simConfig, props.brim) : null), [!!stuff, stuff?.sewn, network, props.brim]); // eslint-disable-line react-hooks/exhaustive-deps
   const filling = useMemo(() => (closed?.ok ? closed.surfaces.map((c) => c.surface) : null), [closed]);
   const round = useMemo(() => (network ? ballOf(network) : null), [network]);
@@ -358,10 +369,13 @@ export function SimView(props: SimViewProps) {
   const overlaySegs = useMemo(() => props.overlay ?? (autoPins && network ? outlineOverlay(network) : null), [props.overlay, autoPins, network]);
   const overlay3 = useMemo(() => (blocked && done && positions && overlaySegs?.length && pinsShown?.length ? overlayToPiece(pinsShown, positions, overlaySegs) : null), [blocked, done, positions, overlaySegs, pinsShown]);
   // the pins of a blocked state from the reference (physics.md §7.2)
-  const pinNodes = blocked && done && props.showPins !== false ? frame?.block?.flat?.pins.map((p) => p.node) : undefined;
+  const pinned = blocked && done && props.showPins !== false ? frame?.block?.flat : undefined, onWire = pinned?.wire ?? 0;
+  // (7.9: the row ends of a shawl hang on a wire, which is drawn in place of a pin at each)
+  const pinNodes = useMemo(() => pinned?.pins.slice(0, pinned.pins.length - onWire).map((p) => p.node), [pinned, onWire]);
+  const wire = useMemo(() => (pinned && onWire && positions ? wireLine(pinned.pins.slice(-onWire).map((p) => p.node), positions) : null), [pinned, onWire, positions]);
   const markSize = useMemo(() => (network ? 0.9 * Array.from(network.width).reduce((a, b) => a + b, 0) / Math.max(1, network.nNodes) : 1), [network]);
   const marks = useMemo(() => (pinNodes?.length && positions ? pinMarks(pinNodes, positions, markSize) : null), [pinNodes, positions, markSize]);
-  const svg = topology && <SvgView topology={topology} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode} elevation={elev} overlay={overlay3} marks={marks} />;
+  const svg = topology && <SvgView topology={topology} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode} elevation={elev} overlay={overlay3 ?? wire} marks={marks} />;
   const notClosed = closed && !closed.ok ? closed : null;
   const notRound = onBall && round && !round.ok ? round : null;
   const balloon = onBall && done && frame?.ball && (controls ? ownBalloon : props.balloon !== false) ? { radius: frame.ball.diameter / 2, color: props.balloon || BALLOON } : null;
@@ -389,7 +403,7 @@ export function SimView(props: SimViewProps) {
             <GlBoundary fallback={svg} onError={() => setGlFailed(true)}>
               <Suspense fallback={svg}>
                 <Scene3D topology={topology} look={look} network={network ?? undefined} settled={done} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode}
-                  fitKey={fitKey} autoFit elevation={elev} turn={props.turn} distance={standing === true ? 1.2 : stuff || onBall ? 1.12 : onForm ? 1.08 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} inside={props.inside} balloon={balloon} details={details} tight={!!pattern.graph.sewing} forms={shapes} tip={onForm && done ? (frame?.form?.parts.find((q) => q.fits.kind === 'cone')?.fits.tip ?? 0) / 2 : 0} />
+                  fitKey={fitKey} autoFit elevation={elev} turn={props.turn} distance={standing === true ? 1.2 : stuff || onBall ? 1.12 : onForm ? 1.08 : props.distance ?? 1} onContextLost={() => setGlFailed(true)} overlay={overlay3 ?? wire} marks={marks} filling={filling} inside={props.inside} balloon={balloon} details={details} tight={!!pattern.graph.sewing} forms={shapes} tip={onForm && done ? (frame?.form?.parts.find((q) => q.fits.kind === 'cone')?.fits.tip ?? 0) / 2 : 0} />
               </Suspense>
             </GlBoundary>
           ) : svg

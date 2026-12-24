@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { NAV, navByKey } from './nav';
-import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE } from './newFeatures';
+import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE, SHAWLS_ARE_NEW } from './newFeatures';
 import { LabelWithNew } from './NewBadge';
 
 const visible = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, ' ').trim();
@@ -19,7 +19,7 @@ describe('"New" labels for the pixel grid designer', () => {
     );
   });
 
-  it('marks only the pixel grid, hat, lace ball and stuffed animal entries as new in the navigation model', () => {
+  it('marks only the pixel grid, hat, lace ball, lace shawl and stuffed animal entries as new in the navigation model', () => {
     expect(navByKey.pixel.isNew).toBe(PIXEL_IS_NEW);
     expect(HATS_IS_NEW).toBe(true);
     expect(navByKey.hats.isNew).toBe(HATS_IS_NEW);
@@ -29,7 +29,9 @@ describe('"New" labels for the pixel grid designer', () => {
     expect(navByKey.paste.isNew).toBe(PASTE_IS_NEW);
     expect(ANIMALS_IS_NEW).toBe(true);
     expect(navByKey.animals.isNew).toBe(ANIMALS_IS_NEW);
-    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['paste', 'balls', 'animals', 'hats', 'pixel']);
+    expect(SHAWLS_ARE_NEW).toBe(true);
+    expect(navByKey.shawls.isNew).toBe(SHAWLS_ARE_NEW);
+    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['paste', 'balls', 'shawls', 'animals', 'hats', 'pixel']);
   });
 
   it('puts the badge after a label only when asked', () => {
@@ -44,7 +46,8 @@ describe('"New" labels for the pixel grid designer', () => {
     expect(hub).toContain('Hats New');
     expect(hub).toContain('Lace ornaments New');
     expect(hub).toContain('Stuffed animals New');
-    expect(hub.match(/\bNew\b/g)?.length).toBe(4);
+    expect(hub).toContain('Lace shawls New');
+    expect(hub.match(/\bNew\b/g)?.length).toBe(5);
   });
 
   it('shows the round-piece note on round pixel grids only', async () => {
@@ -65,7 +68,7 @@ describe('"New" labels for the pixel grid designer', () => {
 describe('with the flags off', () => {
   it('drops every badge and the note', async () => {
     vi.resetModules();
-    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false, HATS_IS_NEW: false, BALLS_IS_NEW: false, ORNAMENTS_ARE_NEW: false, ANIMALS_IS_NEW: false, PASTE_IS_NEW: false }));
+    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false, HATS_IS_NEW: false, BALLS_IS_NEW: false, ORNAMENTS_ARE_NEW: false, SHAWLS_ARE_NEW: false, ANIMALS_IS_NEW: false, PASTE_IS_NEW: false }));
     try {
       const nav = await import('./nav');
       expect(nav.NAV.some((n) => n.isNew)).toBe(false);

@@ -3,7 +3,7 @@
 // the right tab as active and the right title, including pages told apart by their query string
 // (#/designer?kind=snowflake is the snowflake designer, inside Design).
 import type { IconName } from '@/ui';
-import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, ORNAMENTS_ARE_NEW, PASTE_IS_NEW, PIXEL_IS_NEW } from './newFeatures';
+import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, ORNAMENTS_ARE_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, SHAWLS_ARE_NEW } from './newFeatures';
 
 export type TabKey = 'home' | 'design' | 'pattern' | 'counter' | 'settings';
 
@@ -71,6 +71,7 @@ export const NAV: NavItem[] = [
   { key: 'lace', tab: 'design', path: '/designer', label: 'Round lace', icon: 'doily', sub: true, blurb: 'Doilies, snowflakes and mandalas, worked in the round from the centre', match: is('designer') },
   // (the lace balls and the other shapes are one page with a choice of shape; the balls keep the address they had)
   { key: 'balls', tab: 'design', path: '/ornaments', label: 'Lace ornaments', icon: 'ball', sub: true, isNew: BALLS_IS_NEW || ORNAMENTS_ARE_NEW, blurb: 'Balls, trees, bells, eggs, icicles, angels and lantern covers in fine cotton, stiffened on a form of the size you have', match: is('balls', 'ornaments') },
+  { key: 'shawls', tab: 'design', path: '/shawls', label: 'Lace shawls', icon: 'shawl', sub: true, isNew: SHAWLS_ARE_NEW, blurb: 'Triangles, half circles and crescents to wrap in: lace worked down from the neck, shown pinned out, with a pinning plan', match: is('shawls') },
   { key: 'motifs', tab: 'design', path: '/motifs', label: 'Motifs', icon: 'grid', sub: true, blurb: 'Granny squares, hexagons and other motifs, then laid out into a blanket, scarf or bunting', match: is('motifs') },
   { key: 'blanket', tab: 'design', path: '/blanket', label: 'Blankets', icon: 'blanket', sub: true, blurb: 'Blankets sized from your gauge: in rows with a border, in the round, or from motifs', match: is('blanket') },
   { key: 'edging', tab: 'design', path: '/edging', label: 'Edgings', icon: 'edging', sub: true, blurb: 'Lace edgings and insertions worked lengthwise, with repeats that fit your length', match: is('edging') },

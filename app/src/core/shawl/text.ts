@@ -53,7 +53,7 @@ export function shawlText(p: Made): string {
     `title: ${d.title}`, 'terms: US', 'notation: 2', `yarn: ${set.yarn_weight}`, `hook: ${set.hook_mm}mm`, `params: ${set.id}`,
     `colors: ${d.colors.map((c, k) => `${keys[k]} ${c.name} ${c.hex}`).join('; ')}`, 'source: generated (lace shawl designer)', 'license: CC0-1.0', '',
     `# ${d.shape === 'half circle' ? 'A half circle' : `A ${d.shape}`}, about ${cm(span)} cm from tip to tip and ${cm(depth)} cm deep at the middle when it is pinned out; perhaps ${cm(p.loose.span)} by ${cm(p.loose.depth)} cm before. The sizes are worked out from usual stitch sizes, not measured: make a swatch, pin it out, and add or leave out rows.`,
-    `# Yarn: about ${p.metres} m of ${yarn.name.toLowerCase()} weight, ${p.grams} g, with a tenth to spare. An estimate, 20 % more or less.`,
+    `# Yarn: about ${p.metres} m of ${yarn.name === 'DK' ? 'DK' : yarn.name.toLowerCase()} weight, ${p.grams} g, with a tenth to spare. An estimate, 20 % more or less.`,
     `# ${START[d.shape]} Row 1 is the right side.`,
     `# ${GROW[d.shape]}`,
     `# The number at the end of a row is its stitches, the turning chain as one, chains not counted; after a row that repeats others it is the last row's. "sp" is any chain space, long or short.${p.rows.some((r) => /\bcl\b/.test(r.text)) ? ' cl: 3 dc in the same place, drawn together.' : ''}`,

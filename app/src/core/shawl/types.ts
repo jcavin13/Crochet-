@@ -80,7 +80,7 @@ export interface ShawlSheet {
   points: number; pointed: boolean;
   /** from one of them to the next, pinned out, cm: the usual distance (the two beside a tip may be nearer) */
   apart: number;
-  /** as it is drawn from its stitches' sizes; `size`: pinned out, the same until it has been tried on the board */
+  /** as it is drawn from its stitches' sizes; `size`: pinned out, a guess (plan.ts `expected`) until it has been tried on the board */
   drawn: Measures; size: Measures;
   /** as it comes off the hook, laid out without pulling: a guess */
   loose: Measures;

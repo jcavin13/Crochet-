@@ -8,7 +8,7 @@ import type { ShawlSheet } from './types';
 
 const INK = '#3b3a36', SOFT = '#8d877b', WIRE = '#3f6f8f', PIN = '#b4532a', CLOTH = '#efe7d6', PAPER = '#fffdf8', RULE = '#e9e3d6';
 const f = (x: number) => (Math.round(x * 100) / 100).toString();
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
 export function blockingPlan(p: ShawlSheet): string {
   const k = boardScale(p);

@@ -83,6 +83,8 @@ export interface SimulationOptions {
   form?: FormOptions;
   /** false: build and run nothing (a large piece waiting for "Run anyway"). Default true. */
   enabled?: boolean;
+  /** The whole piece solved elsewhere, by the same solver (features/shawls/trial.ts): it is shown as it is and nothing runs. */
+  solved?: SimFrame;
 }
 
 /** Run `fn` once the browser has painted (a frame, then a task), so a busy state shows first. */
@@ -139,8 +141,10 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
   const extra = useRef(opts);
   extra.current = opts;
 
+  const given = opts.solved;
   useEffect(() => {
     if (!network) return;
+    if (given) { jobRef.current = -1; setError(null); setFrame(given); return; }
     if (extra.current.stuff && !closedParts(network, extra.current.stuff.sewn, simConfig, extra.current.stuff.brim).ok) { jobRef.current = -1; setFrame(null); return; }
     if (extra.current.ball && !ballOf(network).ok) { jobRef.current = -1; setFrame(null); return; }
     if (extra.current.form && !formParts(network, extra.current.form.forms).ok) { jobRef.current = -1; setFrame(null); return; }
@@ -196,9 +200,10 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
       client?.dispose();
       clientRef.current = null;
     };
-  }, [network, graph, params, table, pinsKey]);
+  }, [network, graph, params, table, pinsKey, given]);
 
   const showCached = () => {
+    if (extra.current.solved) return;
     const hit = solvedFrames.get(graph)?.get(frameKey(table, pinsKey, latest.current.upto, latest.current.blocked));
     shownCached.current = !!hit;
     if (hit) setFrame(hit);

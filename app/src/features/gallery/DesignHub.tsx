@@ -8,7 +8,7 @@ import './gallery.css';
 
 const GROUPS: { title: string; keys: string[] }[] = [
   { title: 'In the round', keys: ['lace', 'balls'] },
-  { title: 'To wear', keys: ['hats'] },
+  { title: 'To wear', keys: ['shawls', 'hats'] },
   { title: 'Motifs and blankets', keys: ['motifs', 'blanket'] },
   { title: 'Picture grids', keys: ['pixel'] },
   { title: 'Edges', keys: ['edging'] },
