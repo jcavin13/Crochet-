@@ -821,6 +821,11 @@ The last round, when drawn shut, has course springs one yarn thickness long (a t
 width) and one more from its last stitch to its first. It is left out of the mean stretch.
 In a spiral, round 1 has one more course spring from its last stitch to its first (one stitch long): the two are
 neighbours in the fabric, and without it the first stitch sank up to 3 mm below the ring.
+From round 2 on, the step from the last stitch of a spiral's round to the first of the next is one stitch long, and the bending
+springs across it two (2026-12-24, `docs/audit/2026-12-24-spiral-seam/`). The reference lays every round as a ring of its own, so that
+step went one row up as well, 7.7 to 11.2 mm for a 6.5 mm stitch, and hats and balls gaped along it from pole to pole. A last round drawn
+shut is a closed ring like round 1, and the spiral stops before it. The step now measures 1.01 to 1.03 of a stitch elsewhere (1.40 before);
+widths change by -1.0 to +0.2 mm and heights by -0.8 to +2.1 mm (a hat, six amigurumi shapes), and the first stitch lies 0.9 to 2.3 mm low (0.5 to 2.5 before).
 
 **Ovals.** The network's lengths up and across the rounds of a piece begun on a chain come from the flat
 stadium layout (§4), where every round lies outside the one before. Where the rounds go straight up or draw in
@@ -880,7 +885,7 @@ stretch: filled lightly from the start, a piece can keep a fold.
 
 **Checks** (`stuff.test.ts`; `docs/audit/2026-12-23-stuffing/` and `…-stuffing-2/`): volume of a sphere and a prism;
 gradient against finite differences; an even net stays a sphere with wall tension p·R/2; a tube is
-pulled twice as hard round as along; one shape from different starts; bending 3× stiffer or softer;
+pulled twice as hard round as along; one shape from different starts (to 0.7 mm; in the pucker of a top drawn shut, single stitches differ by 1 to 3 mm); bending 3× stiffer or softer;
 the chords' gradient, G/P, and no pull on an even growth; no stitch of a hung part inside the body.
 
 **What the shape rests on.** With the stretch held, three times more or less bending or shear

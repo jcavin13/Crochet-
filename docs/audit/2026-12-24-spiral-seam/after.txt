@@ -1,0 +1,24 @@
+hat: spiral 35 of 36 rounds
+  round 1 (6): side by side 6.4; last to own first 6.7 [-]; last to next first 9.1 [0:9.1]; radius first 5.9, middle 6.3, last 6.6; height first 87.9, middle 86.3, last 86.2, next first 89.7
+  round 6 (36): side by side 6.6; last to own first 8.2 [-]; last to next first 7.0 [0:10.9]; radius first 35.3, middle 38.0, last 39.4; height first 83.5, middle 81.2, last 79.0, next first 80.0
+  round 11 (60): side by side 6.7; last to own first 9.1 [-]; last to next first 7.1 [0:11.2]; radius first 62.9, middle 64.5, last 65.9; height first 67.3, middle 64.1, last 61.1, next first 61.3
+  round 16 (78): side by side 6.5; last to own first 8.2 [-]; last to next first 6.5 [0:9.0]; radius first 79.4, middle 81.1, last 83.2; height first 39.6, middle 37.1, last 34.2, next first 34.0
+  round 21 (81): side by side 6.8; last to own first 9.3 [-]; last to next first 6.8 [0:9.0]; radius first 87.3, middle 87.2, last 87.6; height first 9.3, middle 6.2, last 3.1, next first 2.9
+  round 26 (81): side by side 6.8; last to own first 9.4 [-]; last to next first 6.9 [0:9.0]; radius first 88.0, middle 87.9, last 88.1; height first -22.3, middle -25.4, last -28.6, next first -28.7
+  round 31 (81): side by side 6.8; last to own first 9.4 [-]; last to next first 6.9 [0:9.0]; radius first 88.0, middle 87.9, last 88.0; height first -54.0, middle -57.0, last -60.2, next first -60.3
+sphere: spiral 14 of 15 rounds
+  round 1 (6): side by side 6.3; last to own first 6.7 [-]; last to next first 10.6 [0:10.5]; radius first 5.7, middle 6.4, last 6.4; height first -34.5, middle -32.2, last -31.0, next first -33.7
+  round 3 (17): side by side 6.5; last to own first 7.5 [-]; last to next first 6.4 [0:8.5]; radius first 14.7, middle 18.0, last 18.8; height first -28.2, middle -27.1, last -24.9, next first -25.7
+  round 5 (25): side by side 6.7; last to own first 8.0 [-]; last to next first 6.6 [0:8.8]; radius first 24.3, middle 26.7, last 28.1; height first -20.0, middle -17.8, last -15.8, next first -15.0
+  round 7 (29): side by side 6.8; last to own first 8.7 [-]; last to next first 7.0 [0:10.5]; radius first 31.1, middle 31.4, last 31.1; height first -9.1, middle -5.9, last -3.5, next first -2.4
+  round 9 (29): side by side 6.8; last to own first 9.0 [-]; last to next first 6.6 [0:7.7]; radius first 30.8, middle 31.1, last 32.5; height first 4.1, middle 7.0, last 9.4, next first 10.8
+  round 11 (25): side by side 6.6; last to own first 8.6 [-]; last to next first 6.6 [0:7.8]; radius first 27.7, middle 26.4, last 26.6; height first 16.9, middle 18.8, last 20.4, next first 21.5
+  round 13 (17): side by side 6.4; last to own first 4.1 [-]; last to next first 6.8 [0:10.1]; radius first 16.9, middle 16.6, last 15.3; height first 24.3, middle 27.3, last 26.5, next first 26.3
+pear: spiral 19 of 20 rounds
+  round 1 (6): side by side 6.4; last to own first 6.8 [-]; last to next first 9.2 [0:9.1]; radius first 5.9, middle 6.5, last 6.4; height first -43.4, middle -41.6, last -41.1, next first -43.9
+  round 4 (23): side by side 6.6; last to own first 6.9 [-]; last to next first 7.2 [0:11.2]; radius first 21.3, middle 24.2, last 24.1; height first -36.0, middle -34.7, last -32.1, next first -31.3
+  round 7 (32): side by side 6.7; last to own first 8.7 [-]; last to next first 7.1 [0:10.9]; radius first 34.8, middle 34.0, last 33.6; height first -21.8, middle -18.5, last -16.0, next first -15.1
+  round 10 (31): side by side 6.8; last to own first 9.5 [-]; last to next first 7.2 [0:9.9]; radius first 35.3, middle 33.1, last 32.8; height first -1.9, middle 0.5, last 3.4, next first 4.0
+  round 13 (25): side by side 6.8; last to own first 9.4 [-]; last to next first 6.7 [0:7.7]; radius first 28.0, middle 27.0, last 27.6; height first 16.1, middle 18.8, last 21.7, next first 22.5
+  round 16 (18): side by side 6.7; last to own first 8.1 [-]; last to next first 6.9 [0:9.9]; radius first 20.1, middle 19.0, last 18.0; height first 33.0, middle 36.0, last 37.7, next first 38.6
+  round 19 (11): side by side 6.3; last to own first 5.5 [-]; last to next first 9.3 [0:10.5]; radius first 8.7, middle 9.9, last 9.4; height first 47.7, middle 51.6, last 52.6, next first 49.9
