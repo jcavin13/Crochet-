@@ -32,8 +32,9 @@ function SizeOf({ state, units, commit, onUnits, steps, width }: ControlsProps) 
       <div className="ui-field"><span className="ui-field__label">From tip to tip, pinned out</span>
         <Picks<Size | ''> label="Size" className="sh-sizes" value={d.cm === undefined ? d.size : ''} onChange={(size) => { if (size) commit(change(state, { size })); }}
           options={SIZES.map((value) => ({ value, name: `${SIZE_WORDS[value]}, about ${both(sizeSpan(d.shape, value), units)}`, className: 'sh-size', label: <><strong>{SIZE_WORDS[value]}</strong><span>about {both(sizeSpan(d.shape, value), units)}</span></> }))} /></div>
-      {steps.length > 1 && <Slider label="Or another width" min={0} max={steps.length - 1} step={1} value={at} aria-valuetext={shows(at)} onChange={(k) => commit(change(state, { cm: steps[k] }), 'cm')} format={shows}
-        hint={bent ? 'A crescent comes out within a few centimetres of this: its rows have to end with a whole border.' : 'One step is as many rows as it takes until border and pattern come out whole again.'} />}
+      {/* (there from the start, grey until the widths are known, so that nothing below it moves) */}
+      <Slider label="Or another width" disabled={steps.length < 2} min={0} max={Math.max(1, steps.length - 1)} step={1} value={at} aria-valuetext={shows(at)} onChange={(k) => commit(change(state, { cm: steps[k] }), 'cm')} format={shows}
+        hint={bent ? 'A crescent comes out within a few centimetres of this: its rows have to end with a whole border.' : 'One step is as many rows as it takes until border and pattern come out whole again.'} />
       <p className="ht-note"><strong>An estimate:</strong> make a swatch of the first rows, pin it out and measure. If yours is larger, stop a few rows earlier.</p>
       <div className="ui-field"><span className="ui-field__label">Units</span>
         <SegmentedControl className="ht-left" label="Units" value={units} onChange={onUnits} options={[{ value: 'cm', label: 'cm' }, { value: 'in', label: 'inches' }]} /></div>
