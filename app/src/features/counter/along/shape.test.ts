@@ -15,11 +15,11 @@ const root = fileURLToPath(new URL('../../../../../', import.meta.url)), kind = 
 const balls = readdirSync(`${root}data/presets/ball`).filter((f) => f.endsWith('.cro')).slice(0, 4);
 
 describe('what the finished piece is shown as', () => {
-  it('lace on the form it names, a lace ball on its balloon, an animal stuffed, a doily flat, a hat as it falls', () => {
+  it('lace on the form it names, a lace ball on its balloon, an animal stuffed, a doily flat, a hat filled out', () => {
     for (const s of FORM_STYLES) expect(kind(recorded(s.id)), s.id).toBe('form');
     for (const f of balls) expect(kind(readFileSync(`${root}data/presets/ball/${f}`, 'utf8')), f).toBe('ball');
     for (const a of ['bear', 'whale'] as const) expect(kind(planAnimal(animal(a)).text), a).toBe('stuffed');
-    expect(kind(readFileSync(`${root}spec/fixtures/simple_doily.cro`, 'utf8'))).toBe('flat'); expect(kind(planHat(HAT_STYLES[0].design).text)).toBe('free');
+    expect(kind(readFileSync(`${root}spec/fixtures/simple_doily.cro`, 'utf8'))).toBe('flat'); for (const h of HAT_STYLES) expect(kind(planHat(h.design).text), h.id).toBe('hat');
   });
   it('a pattern that names a form its stitches cannot go on is shown as it was before forms were known', () => {
     const doily = readFileSync(`${root}spec/fixtures/simple_doily.cro`, 'utf8'); expect(kind(doily.replace(/^(title: .*)$/m, '$1\nform: Skirt: cone, 80 mm wide, 120 mm high'))).toBe('flat');

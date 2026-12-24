@@ -19,7 +19,7 @@ import { Button, Icon } from '@/ui';
 import { useShape, type Shape } from './shape';
 import { Cannot } from './Picture';
 
-const KIND_NOTE = { flat: 'shown pinned out flat', stuffed: 'shown stuffed', ball: 'shown as on its balloon', form: 'shown as on its form', free: 'shown as it falls' } as const;
+const KIND_NOTE = { flat: 'shown pinned out flat', stuffed: 'shown stuffed', ball: 'shown as on its balloon', form: 'shown as on its form', hat: 'shown filled out', free: 'shown as it falls' } as const;
 /** How far the piece is tipped back, so that one sees it is a thing and not a drawing (radians). */
 const TIP = 0.42;
 const GLIDE_MS = 420;

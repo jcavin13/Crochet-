@@ -39,6 +39,9 @@ export function closedShapeNote(rounds: { closing?: boolean; class: RoundClass }
 }
 
 
+/** What the Stuffed view is called: a hat is worn, not stuffed. */
+export const stuffedWord = (k: PieceKind): string => (k.hat ? 'Filled out' : 'Stuffed');
+
 /** The words for a region's verdict ("waves", "puckers", "cups", "ruffles", "curls"). */
 const REGION_VERB: Record<string, string> = { waves: 'waves', puckers: 'puckers', cup: 'cups', ruffle: 'ruffles', curling: 'curls' };
 
@@ -93,7 +96,7 @@ export const MODE_TEXT: Record<SimMode, string> = {
  * in crochet cotton, where the free state's crumpling is the thread's lack of stiffness (a moss-stitch
  * throw in worsted has chain spaces but is not thread).
  */
-export interface PieceKind { rows: boolean; border: boolean; closed: boolean; lace: boolean; thread?: boolean; /** its pieces are sewn together into one object */ sewn?: boolean }
+export interface PieceKind { rows: boolean; border: boolean; closed: boolean; lace: boolean; thread?: boolean; /** its pieces are sewn together into one object */ sewn?: boolean; /** a hat of the designer (hat.tsx) */ hat?: boolean }
 
 export function pieceKind(graph: Graph, flat: { rounds: { closing?: boolean }[] } | null, paramsId?: string): PieceKind {
   const kinds = graph.rounds.map((r) => r.kind);
@@ -120,6 +123,7 @@ const STANDING_TEXT = 'On a table: a hollow piece, drawn in the shape it has in 
 export const turnedByRows = (k: PieceKind, filled: boolean) => k.rows && !filled;
 
 const SEWN_TEXT = 'Stuffed: every part filled and sewn on where the pattern says. Move the slider to see it put together, part by part.';
+const HAT_TEXT = 'Filled out: the hat the right way up, filled evenly from inside until its stitches are stretched a little. Move the slider to see it grow from the crown.';
 export function modeText(mode: SimMode, k: PieceKind, hollow = false): string {
   if (mode === 'blocked') {
     return k.closed
@@ -130,6 +134,7 @@ export function modeText(mode: SimMode, k: PieceKind, hollow = false): string {
   }
   if (mode === 'table') return hollow ? STANDING_TEXT : MODE_TEXT.table;
   if (mode === 'stuffed' && k.sewn) return SEWN_TEXT;
+  if (mode === 'stuffed' && k.hat) return HAT_TEXT;
   if (mode === 'stuffed' || mode === 'ball' || mode === 'form') return MODE_TEXT[mode];
   const grown = k.rows ? (k.border ? 'grown row by row, then its border' : 'grown row by row') : 'grown round by round';
   const why = k.closed

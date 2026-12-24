@@ -15,13 +15,14 @@ import { ballOf, closedParts, outlinePins, projectPins, formParts, type BallRepo
 import { useSettings } from '@/store';
 import { SegmentedControl, ShapeBadge, Slider, buttonClass } from '@/ui';
 import type { MetricSummary } from './protocol';
-import {
+import { stuffedWord,
   blockedMessage, APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, CANT_JUDGE, flatIntended, largePieceText, modeText, STANDING_NOTE, pieceKind, regionsSentence, shapeMeasures, SIM_AUTO_MAX_NODES, turnedByRows, VERDICT_WORD,
   type SimMode as ViewMode,
 } from './explain';
 import { chartStepLabel } from '@/features/chart/stepLabel';
 import { reliabilityOf, SEWN_NOTE } from './BlockVerdict';
 import type { Inside } from './Filling';
+import { HAT_FILLED, HAT_LABEL, hatView } from './hat';
 import { formLabel, formColor, formNotes, formOptions, formSize, FormToggle, NotOnAForm } from './onForm';
 import { BALL_LABEL, BALLOON, ballNotes, ballOptions, BalloonToggle, balloonSize, NotABall } from './onBall';
 import { SvgView } from './SvgView';
@@ -235,11 +236,13 @@ export function SimView(props: SimViewProps) {
     try { return analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }); } catch { return null; }
   }, [pattern.graph, params]);
   // built-in controls: a piece meant to lie flat opens Blocked, anything else Free (unless the props say)
-  const intended = useMemo(() => !!flatness && flatIntended(pattern.graph, flatness, params.id), [pattern.graph, flatness, params.id]);
-  const kind = useMemo(() => pieceKind(pattern.graph, flatness, params.id), [pattern.graph, flatness, params.id]);
+  // (a hat of the designer opens filled out, as on its own page)
+  const hat = useMemo(() => hatView(pattern, params), [pattern, params]);
+  const intended = useMemo(() => !hat && !!flatness && flatIntended(pattern.graph, flatness, params.id), [hat, pattern.graph, flatness, params.id]);
+  const kind = useMemo(() => ({ ...pieceKind(pattern.graph, flatness, params.id), ...(hat ? { hat: true } : {}) }), [hat, pattern.graph, flatness, params.id]);
   const propMode: ViewMode | undefined = props.blocked !== undefined || props.table !== undefined ? (props.blocked ? 'blocked' : props.table ? 'table' : 'free') : undefined;
   // (pieces sewn together into one object open stuffed)
-  const opensAs: ViewMode = propMode ?? (intended ? 'blocked' : pattern.graph.sewing ? 'stuffed' : 'free');
+  const opensAs: ViewMode = propMode ?? (intended ? 'blocked' : hat || pattern.graph.sewing ? 'stuffed' : 'free');
   const [ownMode, setOwnMode] = useState<ViewMode>(opensAs);
   useEffect(() => { setOwnRound(props.uptoRound ?? nRounds - 1); }, [props.uptoRound, nRounds]);
   useEffect(() => { setOwnMode(opensAs); }, [opensAs]);
@@ -249,7 +252,8 @@ export function SimView(props: SimViewProps) {
   const [ownStuff, setOwnStuff] = useState<StuffChoice>(STUFF0);
   const onBall = controls ? ownMode === 'ball' : !!props.ball;
   const [ownBalloon, setOwnBalloon] = useState(true), onForm = controls ? ownMode === 'form' : !!props.form, forms = useMemo(() => formOptions(pattern, params), [pattern, params]), [ownForm, setOwnForm] = useState(true);
-  const stuff = controls ? (ownMode === 'stuffed' ? ownStuff : undefined) : props.stuff;
+  const stuff = controls ? (ownMode === 'stuffed' ? (hat ? HAT_FILLED : ownStuff) : undefined) : props.stuff;
+  const brim = props.brim ?? (stuff ? hat?.brim : undefined), inside = props.inside ?? (stuff && hat ? 'dark' : undefined), turn = props.turn ?? (stuff ? hat?.turn : undefined);
 
   // (A1, 2026-12-10) a piece too big to simulate in reasonable time on a phone is not started until
   // the person asks; the choice holds for this pattern while the page is open
@@ -257,8 +261,8 @@ export function SimView(props: SimViewProps) {
   const [runAnyway, setRunAnyway] = useState(() => allowedLarge.has(pattern.graph));
   const held = nStitches > SIM_AUTO_MAX_NODES && !runAnyway && !allowedLarge.has(pattern.graph);
   const allowLarge = () => { allowedLarge.add(pattern.graph); setRunAnyway(true); };
-  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, stuff: stuff && { ...stuffOptions(stuff), ...(props.brim ? { brim: props.brim } : {}) }, ball: onBall ? ballOptions(params) : undefined, form: onForm ? { ...(forms ?? { forms: [] }), ...(props.formQuick ? { quick: true } : {}) } : undefined, enabled: !held });
-  const closed = useMemo(() => (stuff && network ? closedParts(network, stuff.sewn, simConfig, props.brim) : null), [!!stuff, stuff?.sewn, network, props.brim]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, stuff: stuff && { ...stuffOptions(stuff), ...(brim ? { brim } : {}) }, ball: onBall ? ballOptions(params) : undefined, form: onForm ? { ...(forms ?? { forms: [] }), ...(props.formQuick ? { quick: true } : {}) } : undefined, enabled: !held });
+  const closed = useMemo(() => (stuff && network ? closedParts(network, stuff.sewn, simConfig, brim) : null), [!!stuff, stuff?.sewn, network, brim]); // eslint-disable-line react-hooks/exhaustive-deps
   const filling = useMemo(() => (closed?.ok ? closed.surfaces.map((c) => c.surface) : null), [closed]);
   const round = useMemo(() => (network ? ballOf(network) : null), [network]);
   const fits = useMemo(() => (network && (forms || onForm) ? formParts(network, forms?.forms) : null), [network, forms, onForm]);
@@ -388,7 +392,7 @@ export function SimView(props: SimViewProps) {
             <GlBoundary fallback={svg} onError={() => setGlFailed(true)}>
               <Suspense fallback={svg}>
                 <Scene3D topology={topology} look={look} network={network ?? undefined} settled={done} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode}
-                  fitKey={fitKey} autoFit elevation={elev} turn={props.turn} distance={standing === true ? 1.2 : stuff || onBall ? 1.12 : onForm ? 1.08 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} inside={props.inside} balloon={balloon} details={details} tight={!!pattern.graph.sewing} forms={shapes} tip={onForm && done ? (frame?.form?.parts.find((q) => q.fits.kind === 'cone')?.fits.tip ?? 0) / 2 : 0} />
+                  fitKey={fitKey} autoFit elevation={elev} turn={turn} distance={standing === true ? 1.2 : stuff || onBall ? 1.12 : onForm ? 1.08 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} inside={inside} balloon={balloon} details={details} tight={!!pattern.graph.sewing} forms={shapes} tip={onForm && done ? (frame?.form?.parts.find((q) => q.fits.kind === 'cone')?.fits.tip ?? 0) / 2 : 0} />
               </Suspense>
             </GlBoundary>
           ) : svg
@@ -396,7 +400,7 @@ export function SimView(props: SimViewProps) {
         {(!useGl || stuff || onBall || onForm) && !notClosed && !notRound && !noForm && !error && !held && (
           <p className="sim-note small">
             {!useGl && '3D needs WebGL, which this browser does not offer — showing a flat projection. '}
-            {stuff && <span data-testid="sim-stuffed-label">{STUFFED_LABEL}</span>}
+            {stuff && <span data-testid="sim-stuffed-label">{hat ? HAT_LABEL : STUFFED_LABEL}</span>}
             {onBall && <span data-testid="sim-ball-label">{BALL_LABEL}</span>}
             {onForm && <span data-testid="sim-form-label">{formLabel(forms?.forms.every((f) => f.kind === 'jar'))}</span>}
           </p>
@@ -417,10 +421,10 @@ export function SimView(props: SimViewProps) {
           )}
           <div className="sim-controls__row">
             <SegmentedControl<ViewMode> label="Show" value={ownMode} onChange={(m) => { chosen.current = true; setOwnMode(m); }}
-              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: 'Stuffed', title: modeText('stuffed', kind) }]), ...(fits?.ok ? [{ value: 'form' as const, label: 'On a form', title: modeText('form', kind) }] : []), ...(round?.ok ? [{ value: 'ball' as const, label: 'On a ball', title: modeText('ball', kind) }] : [])]} />
+              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: stuffedWord(kind), title: modeText('stuffed', kind) }]), ...(fits?.ok ? [{ value: 'form' as const, label: 'On a form', title: modeText('form', kind) }] : []), ...(round?.ok ? [{ value: 'ball' as const, label: 'On a ball', title: modeText('ball', kind) }] : [])]} />
             {ownMode === 'form' && <FormToggle shown={ownForm} onChange={setOwnForm} />}
             {ownMode === 'ball' && <BalloonToggle shown={ownBalloon} onChange={setOwnBalloon} />}
-            {ownMode === 'stuffed' && <FirmnessControl choice={ownStuff} onChange={setOwnStuff} />}
+            {ownMode === 'stuffed' && !hat && <FirmnessControl choice={ownStuff} onChange={setOwnStuff} />}
             {useGl && !props.look && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
             {ownMode === 'blocked' && frame?.block?.flat && (
               <span className="sim-readout small" data-verdict={frame.block.flat.verdict}>

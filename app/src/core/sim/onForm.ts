@@ -8,7 +8,7 @@
  */
 import type { SimConfig } from '../params';
 import { neckDrop, outline, Profile, same, scaled, slope, type FormSpec } from '../form/shape';
-import { dcos, dsin, npMean } from './detmath';
+import { dcos, dsin, dsincos, npMean } from './detmath';
 import { vectors, type Vectors } from './fastpass';
 import { referenceEmbedding } from './embedding';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
@@ -115,8 +115,13 @@ export interface FormOptions { forms: FormSpec[]; thread?: number; /** only the 
 /** Steps times stitches for a draft that is only tried on: a good one comes to rest within 1 to 7 million, one that takes much more is no use. */
 const PATIENCE = 1.2e7;
 const SIDE = 0.15, FIRST = 0.25, NARROW = 3, FULL = -1, /** a round is named only this much beyond a limit, and called near it this much before: rounds of tall posts come to rest up to 0.6 % apart from starts a hair apart */ SCATTER = 0.004, NEAR = 0.003, COUNTS = 0.02;
+/** The chains of an egg's two halves lie beside each other along the line, not on top of each other: so many half threads from it. */
+const BESIDE = 2;
 /** An edge is pinned out at no more than 50° from upright, a flounce at no more than 65°: with more stitches than that takes its loops hang deeper, or it waves. */
 const EDGE = 0.87, FLOUNCE = 1.13;
+
+/** The mean width of what a round's loops hang on. */
+const stitchWidth = (net: Network, r: number) => { const ids = roundNodeIds(net.graph, r).filter((i) => countsAsStitch(net.graph.nodes[i])); return ids.length ? npMean(ids.map((i) => net.width[i])) : 0; };
 
 /** One piece on its form. */
 function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, quick: boolean) {
@@ -136,7 +141,14 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
   const lace: Network = { ...net, L, k: K };
 
   /* the surfaces */
-  const body = new Profile(spec, 800), foot = body.foot, from = body.from, start = from ? Math.min(...d) : 0, reach = mean(lie.foot), along = (r: number) => from + ((mean(r) - start) * (foot - from)) / Math.max(1e-6, reach - start);
+  const body = new Profile(spec, 800), foot = body.foot, from = body.from, start = from ? Math.min(...d) : 0;
+  /**
+   * Half an egg ends in loops, and what is pinned along the line round the middle is the loops, as the pattern says, not the stitches they hang on:
+   * the ribbon that ties the halves goes through them. So the last stitches lie as far before the line as a loop drawn out to a point is high.
+   */
+  const loops = spec.kind === 'egg' ? g.spaces.filter((s) => s.kind === 'chsp' && s.round === lie.foot && s.chains.length > 1).map((s) => s.chains) : [], tips = loops.flatMap((c) => [...new Set([Math.floor((c.length - 1) / 2), Math.ceil((c.length - 1) / 2)])].map((q) => c[q]));
+  const arch = loops.length ? npMean(loops.map((c) => { const side = (c.reduce((s, i) => s + net.width[i], 0) + net.width[c[0]]) / 2, base = Math.max(0, body.around(foot) / loops.length - stitchWidth(net, lie.foot)) / 2; return Math.sqrt(Math.max(0, side * side - base * base)); })) : 0;
+  const reach = mean(lie.foot) + arch, along = (r: number) => from + ((mean(r) - start) * (foot - from)) / Math.max(1e-6, reach - start);
   const width = (r: number) => roundNodeIds(g, r).reduce((s, i) => s + (g.nodes[i].type === 'slst' ? 0 : net.width[i]), 0);
   /**
    * The angle from upright at which rounds worked beyond a place lie smooth: as wide as they are at the end against the round they leave (both laid
@@ -159,12 +171,12 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
   };
   let on = surfaces(along);
   // (its edge has the last of the surfaces)
-  const which = Int32Array.from(ids, (i) => lie.surface[net.particleRound[i]] || (net.particleRound[i] > lie.foot ? lie.leaves.length + 1 : 0)), pinned = new Set(spec.kind === 'jar' ? [] : stitches(lie.foot));
+  const which = Int32Array.from(ids, (i) => lie.surface[net.particleRound[i]] || (net.particleRound[i] > lie.foot ? lie.leaves.length + 1 : 0)), pinned = new Set(spec.kind === 'jar' ? [] : tips.length ? tips : stitches(lie.foot));
   const Y0 = new Float64Array(2 * N);
   ids.forEach((i) => {
     const r = net.particleRound[i], a = bearing(E.P[2 * i + 1] - E.centre[1], E.P[2 * i] - E.centre[0]);
     const s = lie.surface[r] ? along(lie.leaves[lie.surface[r] - 1]) + d[i] - mean(lie.leaves[lie.surface[r] - 1]) : r > lie.foot ? foot + d[i] - reach : from + ((d[i] - start) * (foot - from)) / Math.max(1e-6, reach - start);
-    const v = same(Math.max(from ? from * 0.5 : 0.3, Number.isFinite(s) ? s : foot));
+    const v = same(Math.max(from ? from * 0.5 : 0.3, tips.includes(i) || !Number.isFinite(s) ? foot : s));
     Y0[2 * i] = v * dcos(a); Y0[2 * i + 1] = v * dsin(a);
   });
 
@@ -174,10 +186,10 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
     for (let q = 0; q < net.m; q++) {
       if (!inside[q]) continue;
       const a = 3 * net.I[q], b = 3 * net.J[q], dx = x[a] - x[b], dy = x[a + 1] - x[b + 1], dz = x[a + 2] - x[b + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz), e = net.slack[q] && l < L[q] ? 0 : l - L[q];
-      w += (net.k[q] * e * l) / L[q];
+      const r = Math.max(net.particleRound[net.I[q]], net.particleRound[net.J[q]]), t = sum[r], /** (the loops that a ribbon goes through say nothing about the size) */ ends = tips.length > 0 && r === lie.foot;
+      if (!ends) w += (net.k[q] * e * l) / L[q];
       if (net.kind[q] !== COURSE && net.kind[q] !== WALE) continue;
-      s += net.k[q] * l;
-      const r = Math.max(net.particleRound[net.I[q]], net.particleRound[net.J[q]]), t = sum[r];
+      if (!ends) s += net.k[q] * l;
       t[0] += e; t[1] += L[q];
       if (net.kind[q] === COURSE && !net.slack[q]) { t[2] += e; t[3] += L[q]; }
       // (the first round lies round the hole at the tip, or is the ring of a sleeve: a chain that counts as a stitch is thinner than one there)
@@ -241,13 +253,13 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
   }
   let before = 1;
   return {
-    net: lace, foot: () => foot * (last?.k ?? k),
+    net: lace, foot: () => foot * (last?.k ?? k), /** the middles of an egg half's last loops */ tips,
     run(deadline = Infinity): 'running' | 'done' {
       while (!result) {
         if (!now) {
           // from the last size to this one everything moves along with the form
           const f = k / before, held = new Float64Array(N).fill(-1); before = k;
-          for (const i of pinned) held[i] = same(k * foot);
+          for (const i of pinned) held[i] = same(k * foot - (tips.length ? BESIDE * half : 0));
           now = new FormSettle(lace, k, on, which, held, f === 1 ? y : y.map((v) => v * f), goal === 'settle' ? 2e-4 : 2e-3, quick);
         }
         const st = now.run(deadline), X = now.positions();
@@ -278,12 +290,25 @@ export function setupForm(whole: Network, cfg: SimConfig, o: FormOptions) {
     const pn = whole.project?.nets[p.piece], own = pn ? pn.net : whole, to = pn ? pn.toGlobal : Int32Array.from({ length: whole.nParticles }, (_, i) => i);
     return { ...p, own, to, job: p.spec.kind === 'flat' ? null : setupPart(own, cfg, p.spec, half, !!o.quick) };
   });
+  /**
+   * The two halves of an egg are held loop to loop: where both have as many, one is turned, by half a loop at most, until the points meet. Lace
+   * can be turned on its form as one likes, so nothing else changes.
+   */
+  let turn: { k: number; c: number; s: number } | null = null;
+  const meet = () => {
+    const [a, b] = parts.flatMap((p, k) => (p.job && p.spec.kind === 'egg' && p.job.tips.length ? [{ k, job: p.job, end: p.spec.end }] : [])); if (!a || !b || a.job.tips.length !== b.job.tips.length || a.end === b.end) return;
+    // (one half is shown upside down, so that its angles run the other way)
+    const n = a.job.tips.length, phase = (j: typeof a) => { const X = j.job.positions(); let c = 0, s = 0; for (const i of j.job.tips) { const [q, r] = dsincos(n * bearing(X[3 * i + 1], X[3 * i])); s += q; c += r; } return bearing(s, c); };
+    const step = (2 * Math.PI) / n, by = -(phase(a) + phase(b)) / n, [s, c] = dsincos(same(by - step * Math.round(by / step))); turn = { k: b.k, c, s };
+  };
   const L = Float64Array.from(whole.L);
   let report: FormReport | null = null;
   const flat = new Map<number, Float64Array>();
   /** Every piece by itself: its beginning at the origin, its form hanging down from there. */
   const own = (k: number): Float64Array => {
-    const p = parts[k]; if (p.job) return p.job.positions();
+    const p = parts[k];
+    if (p.job && turn?.k === k) { const X = Float64Array.from(p.job.positions()), { c, s } = turn; for (let i = 0; i + 2 < X.length; i += 3) { const x = X[i], y = X[i + 1]; X[i] = c * x - s * y; X[i + 1] = s * x + c * y; } return X; }
+    if (p.job) return p.job.positions();
     let X = flat.get(k);
     if (!X) { const E = referenceEmbedding(p.own, p.own.graph.rounds.length - 1, cfg); X = new Float64Array(3 * p.own.nParticles); for (let i = 0; i < p.own.nParticles; i++) { X[3 * i] = E.P[2 * i] - E.centre[0]; X[3 * i + 1] = E.P[2 * i + 1] - E.centre[1]; } flat.set(k, X); }
     return X;
@@ -293,6 +318,7 @@ export function setupForm(whole: Network, cfg: SimConfig, o: FormOptions) {
     lace: { ...whole, L },
     run(deadline = Infinity): 'running' | 'done' {
       for (const p of parts) if (p.job && p.job.run(deadline) === 'running') return 'running';
+      if (!report) meet();
       report ??= {
         parts: parts.map((p) => { const r = p.job?.report(), at = (q: number) => q + p.first; return r ? { ...r, piece: p.piece, rounds: r.rounds.map((x) => ({ ...x, round: at(x.round) })), worst: { ...r.worst, node: p.to[r.worst.node] }, narrow: r.narrow.map(at), full: r.full.map(at), atLimit: r.atLimit?.map(at), ...(r.flounces ? { flounces: r.flounces.map((x) => ({ ...x, round: at(x.round) })) } : {}) } : { piece: p.piece, named: p.spec, size: 1, from: 1, to: null, fits: p.spec, pull: 0, rounds: [], worst: { stretch: 0, node: 0 }, narrow: [], full: [] }; }),
         thread: o.thread ?? 0, solves: parts.reduce((s, p) => s + (p.job?.solves() ?? 0), 0), iterations: parts.reduce((s, p) => s + (p.job?.iterations() ?? 0), 0),

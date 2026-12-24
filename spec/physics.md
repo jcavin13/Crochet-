@@ -1006,6 +1006,10 @@ step of half a millimetre, corners rounded over 1.25 mm either way, all entries 
 along the form, its direction the angle round it, x_i = k (r cos, r sin, z) at |y_i|/k. Only sums, products and roots go into the solver, so a form comes out the same
 in every browser, as a ball does.
 
+**The halves of an egg** end in loops, and it is these that are pinned along the line round the middle, as their pattern says, by their middle chains; half a thread's width lies between the two
+halves. The stitches the loops hang on come to lie before the line, as far as a loop drawn out to a point is high (2 to 4 mm). With the stitches on the line, as it was at first, the slack loops of both halves lay
+across each other in a band. The loops say nothing about the size (the ribbon holds them). Where both halves have as many, one is turned on its form, by half a loop at most, until the points meet.
+
 **Which size.** All of the form scaled by k; the rest as in 7.6: suggested where the mean pull is 2 %, a range from a quarter of that to where a round is stretched 10 %, the same
 limits for a round too narrow (6 %) or too full (-2 %). A round is named 0.4 of a per cent beyond a limit, not 0.15: rounds of tall posts between close ones (Basket egg) come
 to rest up to 0.6 of a per cent apart when the size asked for differs by a hair. The designer keeps 0.3 away from the limits where it can. The pull here is measured on the links on the form alone. The stitches of the round that ends at the foot

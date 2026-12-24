@@ -1,6 +1,7 @@
 // Lace on a form (onForm.ts; physics.md §7.8).
 import { describe, expect, it } from 'vitest';
 import { outline, parseForms, Profile, scaled, type FormSpec } from '../form/shape';
+import { recorded } from '../form/recorded';
 import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
 import { buildNetwork, countsAsStitch, roundNodeIds, type Network } from './network';
@@ -93,6 +94,19 @@ describe('pieces beside each other', () => {
     expect(placing(all, 0)(30, 0, h[0])[2]).toBeCloseTo(0, 6); expect(placing(all, 1)(30, 0, h[1])[2]).toBeCloseTo(0, 6); expect(placing(all, 0)(0, 0, 0)[2] * placing(all, 1)(0, 0, 0)[2]).toBeLessThan(0); expect(Math.abs(placing(all, 0)(0, 0, 0)[2] - placing(all, 1)(0, 0, 0)[2])).toBeCloseTo(80, 6);
     // turned over, not mirrored: the right side stays outside
     const det = (k: number) => { const o = placing(all, k)(0, 0, 0), [x, y, z] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((v) => placing(all, k)(v[0], v[1], v[2]).map((q, i) => q - o[i])); return x[0] * (y[1] * z[2] - y[2] * z[1]) - x[1] * (y[0] * z[2] - y[2] * z[0]) + x[2] * (y[0] * z[1] - y[1] * z[0]); }; expect(det(0)).toBeCloseTo(1, 9); expect(det(1)).toBeCloseTo(1, 9);
+  });
+  it('the halves of an egg are held by their loops: these reach the line round the middle, side by side and point to point; what they hang on stays clear of it', () => {
+    for (const id of ['petal-egg', 'star-egg', 'basket-egg']) {
+      const c = compilePattern(recorded(id)).pattern!, net = buildNetwork(c.graph, paramsFor(c), simConfig), g = c.graph, j = setupForm(net, simConfig, { forms: parseForms((c.meta.extra as Record<string, string>).form)!, thread: 0.5, quick: true }); j.run(); const X = j.positions();
+      const [a, b] = g.pieces!.map((P) => {
+        const up = P.name === 'Pointed half' ? 1 : -1, ids = stitches(net, P.lastRound), loops = g.spaces.filter((s) => s.kind === 'chsp' && s.round === P.lastRound).map((s) => s.chains[Math.floor((s.chains.length - 1) / 2)]);
+        for (const i of ids) expect(up * X[3 * i + 2], `${id} ${P.name}: a stitch`).toBeGreaterThan(1.2); for (const i of loops) { expect(up * X[3 * i + 2], `${id} ${P.name}: a loop`).toBeGreaterThan(-0.1); expect(up * X[3 * i + 2]).toBeLessThan(1); }
+        // nothing of one half lies over the other
+        for (let i = g.rounds[P.firstRound].first; i <= g.rounds[P.lastRound].last; i++) expect(up * X[3 * i + 2]).toBeGreaterThan(-0.6);
+        return loops.map((i) => Math.atan2(X[3 * i + 1], X[3 * i])).sort((x, y) => x - y);
+      });
+      expect(b.length, id).toBe(a.length); const off = a.map((x) => Math.min(...b.map((y) => Math.abs(Math.atan2(Math.sin(x - y), Math.cos(x - y)))))); /* (turned anyhow it would be a quarter of a loop, 1.57, on average; loops of two lengths do not all meet) */ expect(avg(off) * a.length, id).toBeLessThan(1.1);
+    }
   });
   it('tip down: the beginning of the lace is lowest', () => { const f = parseForms('cone, 26 mm wide, 125 mm high, tip down')!; const put = placing([{ spec: f[0], name: '' }], 0); expect(put(0, 0, 0)[2]).toBeLessThan(put(0, 0, -100)[2]); });
   it('an angel: wings one on each side of the neck by their beginnings, reaching up and out; the halo over the head', () => {
