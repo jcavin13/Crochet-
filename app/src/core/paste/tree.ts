@@ -33,7 +33,7 @@ export type Where =
   | { p: 'hook'; n: number }
   /** the chain at the start of the round below (rows) or of this one (joins); `ord`: "3rd ch of ch-5" */
   | { p: 'tch'; ord?: number }
-  | { p: 'between'; name?: string }
+  | { p: 'between'; name?: string; /** "in each space between groups" */ each?: true }
   /** "in the sc just made" */
   | { p: 'made' };
 

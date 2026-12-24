@@ -78,8 +78,11 @@ export function cleanLine(raw: string, line: number): CleanLine {
 
 /** `**Rnd 1:** 6 sc **(6)**`: bold marks round a label, a heading or a count, not repeats. */
 function unbold(l: CleanLine): CleanLine {
-  if (!/(\*\*|__)(?=\S)/.test(l.text)) return l;
   const gone = new Set<number>();
+  // "*Rnd 1*: 6 sc", "_Row 2_ ch 1"
+  const slim = /^\s*([*_])(?:rnds?|rounds?|rows?|r)\.?\s*\d+(?:\s*[-–]\s*\d+)?\s*[:.]?\s*\1(?!\1)/i.exec(l.text);
+  if (slim) { gone.add(l.text.indexOf(slim[1])); gone.add(slim[0].length - 1); }
+  if (!slim && !/(\*\*|__)(?=\S)/.test(l.text)) return l;
   for (const m of l.text.matchAll(/(\*\*|__)([^*_]+?)\1/g)) {
     const inner = m[2].trim();
     if (!/[:.]$/.test(inner) && !/^[([]?\s*\d+[^,]*[)\]]?$/.test(inner) && !/^(?:rnds?|rounds?|rows?|r)\s*\d+/i.test(inner) && m[0].length !== l.text.trim().length) continue;

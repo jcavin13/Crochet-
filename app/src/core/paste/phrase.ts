@@ -67,7 +67,12 @@ export class Phrases {
       if (c.k === 'p' && [',', ';', '.', ':', '-', '–', '=', '/', '"', '|', ')', ']', '$', '%', '^', '@', '!', '?'].includes(c.v)) { this.i++; continue; }
       const from = this.i;
       const got = this.item(end, out);
-      if (got) { if (this.i <= from) this.i = from + 1; for (const g of got) out.push(g); continue; }
+      if (got) {
+        if (this.i <= from) this.i = from + 1;
+        // "3 dc in each space between groups around": one after the other
+        for (const g of got) if ('where' in g && g.where?.p === 'between' && g.where.each) { const { each: _e, ...where } = g.where; void _e; out.push({ i: 'rep', items: [{ ...g, where } as Item], times: { ext: {} }, at: g.at }); } else out.push(g);
+        continue;
+      }
       this.i = from;
       if (c.k !== 'p' && FILL.has(c.v) && this.i + 1 < end) { this.i++; continue; }
       if (c.k !== 'p' && FILL.has(c.v)) { this.i++; if (['made', 'only', 'then', 'and', 'loosely', 'again', 'the'].includes(c.v)) continue; this.i = from; }
@@ -126,6 +131,13 @@ export class Phrases {
       return undefined;
     }
     const w = c.v;
+
+    // "Working back down the chain: sl st in 2nd ch from hook, …": says how, not what
+    if (isW(this.t[from], 'work', 'working', 'back', 'going', 'go', 'now')) {
+      let k = from; while (k < end && k < from + 9 && this.t[k].k !== 'p') k++;
+      const lead = this.t.slice(from, k);
+      if (k < end && (isP(this.t[k], ':') || isP(this.t[k], ',')) && lead.some((x) => isW(x, 'ch', 'begch')) && lead.some((x) => isW(x, 'back', 'down', 'along', 'up')) && !lead.some((x) => x.k === 'num' || x.k === 'ord' || x.k === 'stitch' || isW(x, 'side', 'each', 'other', 'opposite', 'next'))) { this.i = k + 1; return []; }
+    }
 
     // "a shell of 5 dc in next st", "a cluster of (dc, ch 1, dc)": what it is made of is said
     if (c.k === 'special' && isW(this.peek(), 'of') && this.peek(2) && (this.peek(2)!.k === 'num' || isP(this.peek(2), '(')) && (c.v === 'shell' || c.v === 'vst')) {
@@ -598,7 +610,9 @@ export class Phrases {
     if (this.c?.k === 'num' && this.c.n === 1) this.i++;
     if (this.c?.k === 'stitch' && this.c.v === 'slst') this.i++;
     this.eat('to'); this.eatThe();
-    if (this.ringWords(end)) return [{ i: 'close', at: this.span(from) }];
+    // "close into a ring with a slip stitch"
+    const how = () => { if (isW(this.c, 'with', 'by', 'using')) { const s = this.i; this.i++; this.eat('working', 'making'); this.eatThe(); if (this.c?.k === 'num' && this.c.n === 1) this.i++; if (this.c?.k === 'stitch' && this.c.v === 'slst') this.i++; else this.i = s; } };
+    if (this.ringWords(end)) { how(); return [{ i: 'close', at: this.span(from) }]; }
     const w = this.where(true);
     if (w && this.ringWords(end)) return [{ i: 'close', at: this.span(from) }];
     if (isW(this.c, 'as') && isW(this.peek(), 'before', 'usual', 'established')) this.i += 2;
@@ -637,7 +651,7 @@ export class Phrases {
     this.i++;
     this.eatThe();
     let first = false;
-    if (this.eat('next')) { /* */ } else if (this.c?.k === 'ord' && this.c.n === 1) { first = true; this.i++; }
+    if (this.eat('next', 'last', 'final')) { /* */ } else if (this.c?.k === 'ord' && this.c.n === 1) { first = true; this.i++; }
     this.eatThe();
     let n = 1;
     if (this.c?.k === 'num' && !(isW(this.peek(), 'ch') && this.peek()!.tight && isW(this.peek(2), 'sp', 'lp'))) { n = this.c.n!; this.i++; }
@@ -976,6 +990,8 @@ export class Phrases {
         if (u2 && (u2.u === 'sp' || u2.u === 'ch') && u.u === 'st' && !this.itemFollows()) u = u2.u === 'ch' ? { u: 'both', perCh: true } : { u: 'both', ...(u2.len ? { len: u2.len } : {}) };
         else { this.i = s3; void s4; }
       }
+      // "in each space between groups around"
+      if (u.u === 'sp' && isW(this.c, 'between')) { const g = this.whereAfter(); if (g?.p === 'between') { g.each = true; this.extent(); return g; } }
       const ref = this.eatOf();
       const ext = this.extent() ?? {};
       const ref2 = this.eatOf();
@@ -996,7 +1012,7 @@ export class Phrases {
         this.i++; this.eat('between');
         // up to the next separator: "between next 2 sts", "between the V's", "between 3-dc groups"
         const a = this.i;
-        while (this.c && this.c.k !== 'p') { if (isW(this.c, 'and') && this.t[this.i + 1] && (this.t[this.i + 1].k === 'num' || this.t[this.i + 1].k === 'stitch')) break; this.i++; }
+        while (this.c && this.c.k !== 'p') { if (isW(this.c, 'and') && this.t[this.i + 1] && (this.t[this.i + 1].k === 'num' || this.t[this.i + 1].k === 'stitch')) break; if (isW(this.c, 'around', 'across')) break; this.i++; }
         return { p: 'between', name: this.text(a, this.i) };
       }
     }
@@ -1116,6 +1132,11 @@ export function readCounts(t: Tok[]): Counts | undefined {
   if (!w.length) return undefined;
   const eq = isP(t[0], '=');
   const said = w.some((x) => isW(x, 'counts', 'count', 'counted', 'counting'));
+  // "ch 3 (first dc)", "ch 4 (first dc + ch 1)"
+  if (!said && !eq && w[0].k === 'ord' && w[0].n === 1 && w[1]?.k === 'stitch' && STITCHES.has(w[1].v) && w.length <= 5 && w.slice(2).every((x) => isW(x, 'ch', 'and', 'plus', '+') || x.k === 'num')) {
+    const c = w.findIndex((x) => isW(x, 'ch'));
+    return { as: w[1].v, ...(c > 0 ? { ch: w[c + 1]?.n ?? w[c - 1]?.n ?? 1 } : {}) };
+  }
   if (!said && !eq) return undefined;
   if (w.some((x) => isW(x, "don't", 'not', 'never', 'nor', 'no'))) return { no: true };
   const from = eq ? 0 : w.findIndex((x) => isW(x, 'counts', 'count', 'counted', 'counting')) + 1;

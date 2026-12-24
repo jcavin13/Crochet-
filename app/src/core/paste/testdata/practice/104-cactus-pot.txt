@@ -1,0 +1,41 @@
+kind: project with parts
+---- pasted
+== Cactus ==
+(green, 2.5 mm)
+round 1: 8 sc into magic ring (8)
+round 2: increase in every st (16)
+round 3: *1 sc, increase* 8 times (24)
+round 4 to 12: 1 sc in every st (24)
+fasten off, leave tail for sewing, stuff
+
+== Pot ==
+(terracotta)
+round 1: 6 sc into magic ring (6)
+round 2: increase in every st (12)
+round 3: *1 sc, increase* 6 times (18)
+round 4: *2 sc, increase* 6 times (24)
+round 5: in back loops only, 1 sc in every st (24)
+round 6 to 9: 1 sc in every st (24)
+round 10: in front loops only, 1 sc in every st (24)
+fasten off, sew the cactus into the pot
+---- means
+colors: A green; B terracotta
+notation: 2
+piece Cactus:
+Rnd 1 (A): mr, 8 sc in ring.
+Rnd 2: inc x8.
+Rnd 3: *sc, inc* x8.
+Rnds 4-12: sc in each st around.
+Fasten off.
+
+piece Pot:
+Rnd 1 (B): mr, 6 sc in ring.
+Rnd 2: inc x6.
+Rnd 3: *sc, inc* x6.
+Rnd 4: *2 sc, inc* x6.
+Rnd 5: sc in blo of each st around.
+Rnds 6-9: sc in each st around.
+Rnd 10: sc in flo of each st around. Fasten off.
+
+make Cactus: Cactus.
+make Pot: Pot.

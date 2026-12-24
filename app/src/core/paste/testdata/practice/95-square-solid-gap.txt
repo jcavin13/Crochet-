@@ -1,0 +1,13 @@
+kind: granny squares
+---- pasted
+Plain Jane Square (US)
+R1: MR, ch 3, 2 dc, (ch 2, 3 dc) 3x, ch 2, join in top of ch 3. 12 dc, 4 ch-2 sp
+R2: ch 3, dc in next 2 dc, (2 dc, ch 2, 2 dc) in corner, *dc in next 3 dc, (2 dc, ch 2, 2 dc) in corner; rep from * 2 more times, join. 28 dc, 4 ch-2 sp
+R3: ch 3, dc in next 4 dc, (2 dc, ch 2, 2 dc) in corner, *dc in next 7 dc, (2 dc, ch 2, 2 dc) in corner; rep from * 2 more times, dc in last 2 dc, join. 44 dc, 4 ch-2 sp
+R4: ch 1, sc in same st, sc in each dc and 3 sc in each corner around, join. 56 sc
+---- means
+notation: 2
+Rnd 1: mr, ch 3 (counts as dc), 2 dc in ring, *ch 2, 3 dc in ring* x3, ch 2, join. (12 dc)
+Rnd 2: ch 3 (counts as dc), dc in next 2 sts, (2 dc, ch 2, 2 dc) in next ch-2 sp, *dc in next 3 sts, (2 dc, ch 2, 2 dc) in next ch-2 sp* x3, join. (28 dc)
+Rnd 3: ch 3 (counts as dc), dc in next 4 sts, (2 dc, ch 2, 2 dc) in next ch-2 sp, *dc in next 7 sts, (2 dc, ch 2, 2 dc) in next ch-2 sp* x3, dc in next 2 sts, join. (44 dc)
+Rnd 4: ch 1, sc in same st, sc in next 6 sts, 3 sc in next ch-2 sp, *sc in next 11 sts, 3 sc in next ch-2 sp* x3, sc in next 4 sts, join. (56 sc)

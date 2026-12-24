@@ -69,7 +69,7 @@ const JUNK = /^(?:rnd|round|row)s?\s*[|,]?\s*(?:instructions?|directions?|patter
 const SECTION: [RegExp, Section][] = [
   [/^(?:materials?|supplies|you(?:'ll| will)? need|what you(?:'ll| will)? need|things you need|yarn(?: weight| used)?|hooks?|notions|tools|equipment|needles?|thread(?: size)?|colou?rs?(?: used)?)\b/i, 'materials'],
   [/^(?:gauge|tension|finished (?:size|measurements|diameter)|(?:approx\.? |approximate )?(?:finished )?(?:size|measurements|dimensions)|measures|skill(?: level)?|level|difficulty)\b/i, 'gauge'],
-  [/^(?:abbreviations?|stitch(?:es)? (?:used|key|abbreviations|glossary)|terms?|terminology|key|legend)\b/i, 'abbreviations'],
+  [/^(?:abbreviations?|stitch(?:es)? (?:used|key|abbreviations|glossary)|terms?|terminology)\b|^(?:key|legend)\s*(?:[:–-]|$)/i, 'abbreviations'],
   [/^(?:special (?:st(?:itch(?:es)?|s)?|abbreviations|instructions)|stitch guide|stitch(?:es)? explanations?|pattern stitch(?:es)?)\b/i, 'special'],
   [/^(?:(?:pattern |general |design(?:er)?(?:'s)? )?notes?|tips?|about|before you (?:start|begin)|important|hints?|please note|nb)\b/i, 'notes'],
   [/^(?:finishing|assembly|assembling|making up|to make up|to assemble|sewing(?: up)?|putting it together|construction|to finish off|blocking|embroidery|face|joining the (?:parts|pieces))\b/i, 'finishing'],
@@ -127,13 +127,13 @@ export function labelAt(l: CleanLine, from: number, numbered: number | undefined
     const n = m[1] ? val(m[1]) : 1;
     label = { kind: /^row/i.test(m[2]) ? 'row' : 'round', from: numbered, to: numbered + n - 1, paren: [], at: at(m[0].length) };
     end = m[0].length;
-  } else if (!mid && (m = LABEL_S.exec(s)) && tokenize(l, from + m[0].length).some(stitchy)) {
+  } else if (!mid && (m = LABEL_S.exec(s)) && join(tokenize(l, from + m[0].length)).some(stitchy)) {
     label = { kind: undefined, from: parseInt(m[1], 10), to: parseInt(m[1], 10), paren: [], at: at(m[0].length) };
     end = m[0].length;
   } else if (!mid && numbered !== undefined && (m = LABEL_C.exec(s)) && parseInt(m[1], 10) === numbered) {
     const a = parseInt(m[1], 10), b = m[2] ? parseInt(m[2], 10) : a;
     const rest = tokenize(l, from + m[0].length);
-    if (b >= a && rest.some(stitchy)) return { label: { kind: undefined, from: a, to: b, paren: [], at: at(m[0].length) }, end: from + m[0].length };
+    if (b >= a && join(rest).some(stitchy)) return { label: { kind: undefined, from: a, to: b, paren: [], at: at(m[0].length) }, end: from + m[0].length };
     return undefined;
   } else return undefined;
   // brackets behind the number: a side, a colour, a count; "Rnd 3 in white:", "Rnd 3, RS:"
@@ -336,7 +336,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
 
     // the title: the first line that is no instruction
     const heading = headingOf(l, only, toks);
-    if (!title && !hasWork(part) && !parts.length && (st === 0 || !instructs(words)) && only.length <= 110 && !(/[:=]/.test(only.slice(0, -1)) && st > 0) && !before) {
+    if (!title && !hasWork(part) && !parts.length && !(heading && heading.make > 1 && partAhead(i)) && (st === 0 || !instructs(words)) && only.length <= 110 && !(/[:=]/.test(only.slice(0, -1)) && st > 0) && !before) {
       title = only.replace(/[\s:–.-]+$/, '').replace(/^(["'])(.*)\1$/, '$2').replace(/"/g, ''); titleLine = l.line; titles.add(bare.toLowerCase()); titles.add(title.toLowerCase());
       why.set(l.line, 'the title');
       return;
@@ -416,6 +416,12 @@ const listed = (raw: string, only: string) => /^\s*[-–•*·]\s/.test(raw) || 
 
 const reason = (s: Section, rest: string): string => s === 'materials' ? 'materials' : s === 'gauge' ? 'size and gauge' : s === 'abbreviations' || s === 'special' ? 'an explanation of the stitches' : s === 'notes' ? (rest ? 'a note about the pattern' : 'a heading') : s === 'junk' ? 'not part of the pattern' : 'finishing';
 
+/** "make 2", "(make two)", "make 2 of each"; not "make two circles", which is something to do. */
+export function makeOf(text: string): number | undefined {
+  const m = /\b(?:make|work)\s*(\d+|two|three|four|five|six|eight)\b(?!\s+(?!of\b|for\b|in\b|more\b|total\b|pieces?\b|parts?\b|times\b|the\b|and\b|alike\b|identical\b|one\b)[a-z])/i.exec(text);
+  return m ? val(m[1]) || undefined : undefined;
+}
+
 /** "EARS (make 2, grey)", "Stem - white", "LEAF (Make 2)" → name, number, the rest. */
 function headingOf(l: CleanLine, only: string, toks: Tok[]): { name: string; make: number; head: Tok[] } | undefined {
   if (only.length > 60 || /[.!?]$/.test(only.replace(/\.{2,}$/, '')) && only.split(' ').length > 3) return undefined;
@@ -427,8 +433,9 @@ function headingOf(l: CleanLine, only: string, toks: Tok[]): { name: string; mak
   if (/^(?:with|using|in|for|work|join|change|switch)\b/i.test(only)) return undefined;
   if (/^\d/.test(only) && !/^\d+\s*(?:x|×)?\s*[a-z]/i.test(only)) return undefined;
   let make = 1;
-  const mk = /(?:\bmake|\bwork)\s*(\d+|two|three|four|five|six|eight)\b|\(?\s*(?:x|×)\s*(\d+)\b|\b(\d+)\s*(?:x|×)(?![a-z0-9])|\((\d+)\)/i.exec(only);
-  if (mk) make = val(mk[1] ?? mk[2] ?? mk[3] ?? mk[4]) || 1;
+  const said = makeOf(only);
+  const mk = said ? [] : /\(?\s*(?:x|×)\s*(\d+)\b|\b(\d+)\s*(?:x|×)(?![a-z0-9])|\((\d+)\)/i.exec(only);
+  if (said) make = said; else if (mk) make = val(mk[1] ?? mk[2] ?? mk[3]) || 1;
   const cut = only.search(/\s*(?:\(|\[|\s[–-]\s|:|,|\bmake\s+(?:\d|two|three|four)|\bin\s+[a-z]+$)/i);
   let name = (cut > 0 ? only.slice(0, cut) : only).replace(/^\d+\s*(?:x|×)\s*/i, '').replace(/[^\p{L}\p{N}' &-]/gu, ' ').replace(/\s+/g, ' ').trim();
   if (!name) return undefined;

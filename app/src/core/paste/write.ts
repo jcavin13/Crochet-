@@ -155,7 +155,7 @@ class Out extends Error {}
 interface State {
   at: number; hookFree: boolean; /** the join stitch is still last in the list */ hookLeft: boolean; used: boolean; local: number; run: number; same: 'st' | 'sp' | 'ch' | 'ring' | undefined; sameLen: number;
   /** chains left of an earlier chain a branch was made on */ spine: number;
-  made: number; /** spaces used so far */ spaces: number; travel: number; travelled: boolean; chainBase: boolean; wrapped: boolean; /** the hook slipped into a space and has made only chains since */ at0sp: boolean; loops: Loop | undefined; inside: number; other: Target[] | undefined;
+  made: number; /** spaces used so far */ spaces: number; travel: number; travelled: boolean; /** the round began with a slip stitch away from the join */ slid: boolean; chainBase: boolean; wrapped: boolean; /** the hook slipped into a space and has made only chains since */ at0sp: boolean; loops: Loop | undefined; inside: number; other: Target[] | undefined;
 }
 
 const plural = (n: number, w: string) => (n === 1 ? w : w === 'ch' ? 'ch' : `${w}s`);
@@ -187,7 +187,7 @@ export class Writer {
     const b = ctx.below;
     this.list = [...b.list];
     this.corners0();
-    this.s = { at: 0, hookFree: b.joined, hookLeft: b.joined, used: false, local: 0, run: 0, same: undefined, sameLen: 0, spine: 0, made: 0, spaces: 0, travel: 0, travelled: false, chainBase: false, wrapped: false, at0sp: false, loops: undefined, inside: 0, other: undefined };
+    this.s = { at: 0, hookFree: b.joined, hookLeft: b.joined, used: false, local: 0, run: 0, same: undefined, sameLen: 0, spine: 0, made: 0, spaces: 0, travel: 0, travelled: false, slid: false, chainBase: false, wrapped: false, at0sp: false, loops: undefined, inside: 0, other: undefined };
   }
 
   /** The slip stitch that closes a spiral is told as "sl st in next st". */
@@ -893,7 +893,7 @@ export class Writer {
     const wasUnused = !s.used;
     for (let i = 0; i < count; i++) this.take(k);
     made(per * count);
-    if (slip && s.made === 0 && wasUnused && this.c.below.joined) { s.travelled = true; }
+    if (slip && s.made === 0 && wasUnused && this.c.below.joined) { s.travelled = true; s.slid = true; }
     return [`${c}${name} ${loop} ${per > 1 && count > 1 ? 'each of ' : ''}next ${count === 1 ? (k === 'ch' ? 'ch' : 'st') : `${count} ${k === 'ch' ? 'ch' : 'sts'}`}`];
   }
 
@@ -1031,6 +1031,8 @@ export class Writer {
       if (i + 1 >= this.end) throw new Out('there is no gap between two groups left');
       k = i - this.s.at;
     }
+    // beside the stitch the hook is on
+    else if (!this.s.used && this.c.below.joined) { this.onHook(); made(n ?? 1); return [`${c}${name} between same st and next st`]; }
     for (let i = 0; i <= k; i++) this.take('st');
     made(n ?? 1);
     return [`${c}${name} between ${k === 0 ? 'next 2 sts' : `${k === 1 ? '2nd' : nth(k + 1)} and ${nth(k + 2)} sts`}`];
@@ -1422,7 +1424,7 @@ export class Writer {
               quiet.back();
               texts.push(this.body(body.slice(0, body.lastIndexOf(z))));
               if (this.left('st') > 0) throw e;
-              texts.push(`${this.ss()} in first st of ${this.c.below.label}`);
+              texts.push(this.homeAgain());
             }
             break;
           }
@@ -1450,7 +1452,8 @@ export class Writer {
         if (this.s.at >= this.end) break;
       }
     } finally { this.depth--; this.settled = false; }
-    const want = t.ext?.last ? t.ext.last.n : undefined;
+    // "around to last dc, ch 3, join": nothing behind it works that last one, so it belongs to the repeat
+    const want = t.ext?.last && (t.ext.last.n > 1 || rest.some((x) => ['st', 'tog', 'inc', 'special', 'group', 'rep', 'skip'].includes(x.i) && !(x.i === 'skip' && x.unit.u === 'sp'))) ? t.ext.last.n : undefined;
     // "ending with X": behind the last whole repeat, or in the place of its last stitch, or already said
     const ends: Item[][] = it.ending?.length ? [it.ending, [...this.butLast(body), ...it.ending], []] : [[]];
     let best: { k: number; left: number; ending: Item[] } | undefined;
@@ -1475,10 +1478,19 @@ export class Writer {
       const cut = this.cutShort(body);
       if (cut) { out.push(...cut); this.remarks.push('The last repeat ends at the join: its last stitch would be the first one of the round.'); }
     }
+    // petals that sit where the hook stands and hop on: the last hop goes back to where the round began
+    const worked = body.filter((x) => x.i !== 'note' && x.i !== 'ch'), hop = worked[worked.length - 1];
+    if (best.left === 0 && best.k > 1 && !best.ending.length && want === undefined && this.isTail(rest) && worked.length > 1 && this.c.below.joined
+      && hop.i === 'st' && hop.st === 'slst' && hop.where?.p === 'next' && hop.where.n === 1 && 'where' in worked[0] && worked[0].where?.p === 'same') {
+      out.push(this.body(body.slice(0, body.lastIndexOf(hop))));
+      if (!rest.some((x) => x.i === 'join')) out.push(this.homeAgain());
+    }
     if (best.ending.length) out.push(...this.seq(best.ending));
     if (tries.length === 1 && !out.length) throw new Out('the round below has too few stitches for this repeat');
     return out;
   }
+  /** the last slip stitch of a round of petals: where the first one began */
+  private homeAgain(): string { return this.s.slid ? `${this.ss()} in same st as first ${this.ss()}` : `${this.ss()} in first st of ${this.c.below.label}`; }
   private depthDo<T>(f: () => T): T { return f(); }
 
   /** "*sc in ring, ch 5* around": only the count can say how often. */

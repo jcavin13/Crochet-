@@ -10,9 +10,9 @@ import { cleanText } from './clean';
 import { colourAt } from './colours';
 import { unusedNumbers, unusedStitch } from './audit';
 import { takeSize } from './sizes';
-import { agrees, madeIn, parseCount, takeCount, writeCount, type Count } from './count';
+import { agrees, madeIn, parseCount, takeCount, thingsMissing, writeCount, type Count } from './count';
 import { type Facts, gatherFacts, named, unalias } from './facts';
-import { type Block, type Label, type Part, sortLines } from './lines';
+import { type Block, type Label, makeOf, type Part, sortLines } from './lines';
 import { Phrases } from './phrase';
 import { signature } from './same';
 import { PASTED_SOURCE } from './source';
@@ -97,8 +97,8 @@ export function readPattern(raw: string, opts: PasteOptions = {}): PasteResult {
   const reader = new Reader(facts, answers);
   if (size) reader.questions.set('size', size);
   const parts: PartRead[] = [];
-  const mk = /\bmake\s+(\d+|two|three|four)\b|\((?:x|×)\s*(\d+)\)/i.exec(sorted.title);
-  if (mk && sorted.parts.length === 1 && sorted.parts[0].make === 1) sorted.parts[0].make = Math.max(1, Math.min(50, parseInt(mk[1] ?? mk[2], 10) || ({ two: 2, three: 3, four: 4 } as Record<string, number>)[(mk[1] ?? '').toLowerCase()] || 1));
+  const mk = makeOf(sorted.title) ?? (Number(/\((?:x|×)\s*(\d+)\)/i.exec(sorted.title)?.[1]) || undefined);
+  if (mk && sorted.parts.length === 1 && sorted.parts[0].make === 1) sorted.parts[0].make = Math.max(1, Math.min(50, mk));
   for (const p of sorted.parts) {
     const prev = parts[parts.length - 1];
     if (!p.blocks.some((b) => b.t !== 'note')) { if (prev) prev.tail.push(...p.blocks.map((b) => (b as Extract<Block, { t: 'note' }>)).map((b) => ({ text: b.text, line: b.line, ...(b.more ? { more: b.more } : {}) }))); continue; }
@@ -274,7 +274,7 @@ class Reader {
   /** "repeat rnds 2-3 five more times | until … | to end" */
   private repeatOf(t: Tok[]): { from: number; to: number; times?: number; upto?: number; note?: string; say?: Tok[] } | undefined {
     let i = 0;
-    while (i < t.length && (t[i].k === 'p' || isW(t[i], 'then', 'now', 'continue', 'to', 'for', 'work', 'keep', 'pattern'))) i++;
+    while (i < t.length && (t[i].k === 'p' || isW(t[i], 'then', 'now', 'continue', 'to', 'for', 'work', 'keep', 'pattern', 'in', 'this', 'way', 'going', 'on', 'like', 'as', 'established', 'manner', 'working', 'by', 'and', 'just'))) i++;
     if (!isW(t[i], 'rep')) return undefined;
     i++;
     while (isW(t[i], 'the', 'last', 'these', 'pattern', 'of', 'for')) i++;
@@ -666,7 +666,8 @@ class Reader {
     const g = res.pattern.graph;
     const r = g.rounds.length - 1;
     const line = head.split('\n').length + base.length + 1;
-    const unworked = res.diagnostics.some((d) => d.code === 'W_UNWORKED' && d.line >= line);
+    // (worked in the gaps between stitches, the stitches themselves are never "worked")
+    const unworked = !/\bbetween\b/.test(ro.text) && res.diagnostics.some((d) => d.code === 'W_UNWORKED' && d.line >= line);
     const doubts = res.diagnostics.filter((d) => d.severity === 'warning' && d.line >= line && !['W_UNWORKED', 'W_PIECE_UNJOINED'].includes(d.code)).length;
     const m = madeIn(g, r);
     st.graph = g;
@@ -675,13 +676,19 @@ class Reader {
     for (const u of used) if (!st.picks.has(u.pick.key)) { st.picks.set(u.pick.key, { pick: u.pick, option: u.option, row: i }); if (u.option !== u.pick.options[u.pick.prefer].id) st.prior += u.pick.sure ? 2 : 0.5; }
     // the count
     let agree: ReturnType<typeof agrees> | undefined;
-    if (w.count && (row.last || !out.counted)) {
-      agree = agrees(w.count, m, terms);
-      if (agree === 'no' && !row.last) agree = undefined;
+    // "Rows 3-5: … (8, 10, 12)": one for each
+    const list = w.count && w.to > w.from && w.count.parts.length === w.to - w.from + 1 && w.count.parts.every((p) => p.unit === w.count!.parts[0].unit);
+    if (w.count && (row.last || list || !out.counted)) {
+      agree = agrees(list ? { ...w.count, parts: [w.count.parts[row.no - w.from]] } : w.count, m, terms);
+      if (agree === 'no' && !row.last && !list) agree = undefined;
     }
     if (agree === 'no') { st.evidence += 10; st.remarks.push({ line: w.count!.line, kind: 'count', text: `Worked as written this ${isRow ? 'row' : 'round'} makes ${sayMade(m)}; the pattern says ${w.count!.text}.` }); ro.notes.push(`The pattern says ${w.count!.text} here; worked as written it makes ${sayMade(m)}.`); }
+    if (agree === 'open' && w.count) {
+      const miss = thingsMissing(w.count, m, ro.text);
+      if (miss) { const say = `The pattern speaks of ${miss.n} ${miss.name}; the reading does not make that many.`; st.evidence += 6; st.remarks.push({ line: w.count.line, kind: 'count', text: say }); ro.notes.push(say); }
+    }
     if (agree === 'loose') st.evidence += 1.5;
-    ro.count = writeCount(agree === 'yes' ? w.count : undefined, m, terms);
+    ro.count = writeCount(agree === 'yes' && !list ? w.count : undefined, m, terms);
     if (lost.length) {
       if (agree !== 'yes') return { why: `“${lost[0].text}” was not understood` };
       for (const l of lost) { st.remarks.push({ line: l.at.line, kind: 'filled in', text: `“${l.text}” was not understood and is left out. The count agrees without it.` }); st.lostNotes.set(l.at.line, l.text); ro.notes.push(`Not understood: “${l.text}”`); }
