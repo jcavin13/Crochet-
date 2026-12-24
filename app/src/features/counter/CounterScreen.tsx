@@ -376,11 +376,12 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const label = `${pictureView === '3d' ? 'The piece in 3D' : 'Chart'}, ${roundName(graph, curRound)}. ${checkpoint === null && text ? text.now.words : ''}`;
   const picture = pictureView && (
     <div className="al-pic" data-view={pictureView} data-tapping={tapping || undefined} data-no-tap>
-      <Picture
+      {/* (not before the choice kept on the device is read: it may be 3D, or words only) */}
+      {prefsRead && <Picture
         pattern={pattern} place={shownPlace} seatFrom={seatFrom} hand={hand} view={pictureView} round={curRound} overview={overview || tapping || (!!hint && !lookAt)} onOverview={(v) => { settle(); setOverview(v); }}
         look={look} lookAt={lookAt} picked={picked ?? undefined} onPick={(n) => { if (!hint) setPicked(n); }} reduced={reduced} label={label} layout={layout}
         onWords={() => setPref({ view: 'words' })} on3D={() => setPref({ view: '3d' })}
-      />
+      />}
       {tapping && picked === null && <Bar onClose={settle}>Tap the stitch you made last. Drag and pinch to find it.</Bar>}
       {hint && <Bar onClose={settle}>{hint.h.text}</Bar>}
       {picked !== null && (

@@ -8,7 +8,7 @@
  */
 import { stitchKey } from '../graph/queries';
 import type { Anchor, Graph } from '../graph/types';
-import { colorStepAt, doneTo, stepIdOf, undo, moveTo, type CounterProgress } from '../counter/progress';
+import { colorStepAt, doneTo, HISTORY_LIMIT, stepIdOf, undo, moveTo, type CounterProgress } from '../counter/progress';
 import { stepAt, type Step, type StepList } from '../counter/steps';
 
 export interface Range { first: number; last: number }
@@ -143,7 +143,7 @@ export function intoOf(graph: Graph, r: Range): Into[] {
  * pointer is a step of its own (`colorStepAt`), as everywhere in the counter.
  */
 export function advance(p: CounterProgress, list: StepList, graph: Graph, now: number, all = false): CounterProgress {
-  if (colorStepAt(p, list)) return { ...p, colorDone: p.nodeIndex, history: [...p.history, stepIdOf(p)].slice(-200), updatedAt: now };
+  if (colorStepAt(p, list)) return { ...p, colorDone: p.nodeIndex, history: [...p.history, stepIdOf(p)].slice(-HISTORY_LIMIT), updatedAt: now };
   const at = placeAt(list, graph, p.nodeIndex);
   if (!at.now) return p;
   return doneTo(p, graph, (all && at.run ? at.run.last : at.now.last) + 1, now);

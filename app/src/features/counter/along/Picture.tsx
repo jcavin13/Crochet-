@@ -63,6 +63,7 @@ export function Picture({ pattern, place, hand, view, round, overview, onOvervie
   const [anyway, setAnyway] = useState(false);
   const wrong = useMemo(() => (layout && view === 'chart' ? chartCannotDraw(layout, Math.min(round + 1, graph.rounds.length - 1), graph) : undefined), [layout, view, round, graph]);
 
+  if (!graph.nodes.length) return <p className="al-wait">There is nothing to draw yet.</p>;
   if (view === '3d') {
     return (
       <Suspense fallback={<p className="al-wait" role="status">Getting the piece ready…</p>}>
