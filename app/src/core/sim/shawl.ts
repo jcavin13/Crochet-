@@ -27,6 +27,8 @@ export interface Shawl {
   qx: Float64Array; qy: Float64Array; has: Uint8Array;
   /** per row: the distance of its line from the start */
   d: Float64Array;
+  /** per row: how long its line is over what its stitches take up side by side (1.1: they have to stretch by a tenth) */
+  pull: Float64Array;
   /** per row: the stitches at its two ends, the left one first */
   ends: [number, number][];
   /** per node: how far out it stands from the start, along the way its part of the row is laid on */
@@ -165,7 +167,7 @@ export function shawlLayout(inp: ShawlInput): Shawl | null {
   if (!found) return null;
   const { g, w, h, counting, anchors } = inp, { kind, A, R0, rows } = found, n = g.nodes.length;
   const out: Shawl = {
-    kind, A, R0, qx: new Float64Array(n).fill(NaN), qy: new Float64Array(n).fill(NaN), has: new Uint8Array(n), d: new Float64Array(rows.n),
+    kind, A, R0, qx: new Float64Array(n).fill(NaN), qy: new Float64Array(n).fill(NaN), has: new Uint8Array(n), d: new Float64Array(rows.n), pull: new Float64Array(rows.n),
     ends: rows.st.map((st, r) => (rows.dir[r] > 0 ? [st[0], st[st.length - 1]] : [st[st.length - 1], st[0]])), rho: new Float64Array(n).fill(NaN), v: new Float64Array(n).fill(NaN), at: () => [NaN, NaN], above: () => NaN,
   };
   if (kind === 'crescent') {
@@ -231,7 +233,7 @@ export function shawlLayout(inp: ShawlInput): Shawl | null {
       const st = rows.st[r], R = g.rounds[r], left = rows.dir[r] > 0 ? st : st.slice().reverse(), rho = new Float64Array(left.length);
       let d = D + rows.H[r], L = 0;
       for (let pass = 0; pass < 2; pass++) {
-        L = seat(r, left, d, D);
+        L = seat(r, left, d, D); out.pull[r] = L / rows.W[r];
         left.forEach((i, k) => {
           const v = out.v[i], [nx, ny] = outward(r, v, d), [px, py] = place(r, v, d, d);
           let ax = 0, ay = 0, m = 0, base = 0;

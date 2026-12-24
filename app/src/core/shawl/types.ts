@@ -2,7 +2,9 @@
 import type { FlatVerdict } from '../sim/blockflat';
 import type { Shawl, ShawlPins } from '../sim/shawl';
 import type { YarnEstimate } from '../yarn';
+import type { Network } from '../sim/network';
 import type { Pattern } from '../graph';
+import type { RowText } from './rows';
 import type { Border } from './border';
 
 /** All three begin in the middle of the long edge and are worked to and fro. */
@@ -39,6 +41,8 @@ export interface ShawlDesign {
   id?: string; title: string;
   shape: Shape; idea: Idea; form: number; border: Border;
   yarn: YarnId; size: Size;
+  /** the number that `randomShawl` drew it from */
+  seed?: number;
   /** another width than the size's, cm */
   cm?: number;
   /** One: one yarn. More: stripes or bands take turns, and the last colour (or, of three, the first) is the border's. */
@@ -62,6 +66,8 @@ export interface ShawlPlan {
   rows: number; borderRows: number;
   stitches: number;
   layout: Shawl; pins: ShawlPins;
+  /** the rows one by one, before they are told in repeats, and their springs, for `tryOut` */
+  written: readonly RowText[]; net: Network;
   /** pinned out */
   size: Measures;
   /** as it comes off the hook, laid out without pulling: a guess */

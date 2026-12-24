@@ -70,8 +70,9 @@ export function workFront(shape: 'half circle' | 'crescent', bands: readonly Ban
   let d = 0, cloth = 1, wide = 3.7, owed = 0;
   // a crescent bends about a point above the neck, so far above it that its last row goes through TURN: its wings gain 1.67 units in
   // every row, and a row that is W long at distance d from the start needs W / (R0 + d) more for the next step down
+  // (rounded: exp() may differ in its last digit from one browser to the next)
   const whole = bands.flatMap((x) => Array.from({ length: x.rows }, (_, q) => { const c = clothOf(x, q); return [rise(c, !!x.net) + sag(c, 4), unitWidth(c, !!x.net)]; })), mean = (k: number) => whole.reduce((t, x) => t + x[k], 0) / whole.length;
-  const deep = count * mean(0), R0 = deep / (Math.exp((TURN * mean(0)) / (1.67 * mean(1))) - 1);
+  const deep = count * mean(0), R0 = Math.round((deep * 1024) / (Math.exp((TURN * mean(0)) / (1.67 * mean(1))) - 1)) / 1024;
   /** A row of `n` units (half ones at the ends counted) has been made. */
   const made = (n: number, c: number, netted: boolean) => {
     const H = rise(c, netted) + (rows.length > 1 ? sag(cloth, wide) : 0);

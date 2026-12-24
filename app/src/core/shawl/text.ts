@@ -34,7 +34,7 @@ export interface Made { design: ShawlDesign; rows: readonly RowText[]; /** the b
 
 /** Blocking, step by step. */
 export function blockingSteps(p: Pick<Made, 'design' | 'size' | 'loose' | 'points' | 'pointed'>): string[] {
-  const { shape } = p.design, { span, depth, rise } = p.size, n = p.points - 2 - (shape === 'triangle' ? 1 : 0), edge = shape === 'triangle' ? 2 * Math.hypot(span / 2, depth) : shape === 'half circle' ? (Math.PI * span) / 2 : 1.12 * span, apart = edge / (n + 2);
+  const { shape } = p.design, { span, depth, rise } = p.size, n = p.points - 2 - (shape === 'triangle' ? 1 : 0), edge = shape === 'triangle' ? 2 * Math.sqrt((span * span) / 4 + depth * depth) : shape === 'half circle' ? (Math.PI * span) / 2 : 1.12 * span, apart = edge / (n + 2);
   return [
     'Weave the ends in, but do not cut them yet. Soak the shawl in cool water for a quarter of an hour, press the water out in a towel; do not wring it.',
     shape === 'crescent' ? `Thread a flexible blocking wire through the end stitch of every row along the top edge, or pin every other one. Lay the edge in an even curve, the tips ${cm(span)} cm apart and ${cm(rise)} cm higher than the middle of the neck.`

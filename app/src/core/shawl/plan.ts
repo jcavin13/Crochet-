@@ -78,7 +78,7 @@ function finish(d: ShawlDesign, f: Draft, size: Measures, verdict?: ShawlPlan['v
   // told in repeats it has to come to the very stitches the rows were planned with
   const same = (p: Pattern) => JSON.stringify(p.graph.nodes.map((n) => [n.type, n.round, n.into, n.color]));
   if (same(c.pattern) !== same(f.pattern)) throw new ShawlError('The written pattern makes other stitches than its rows.');
-  return { design: d, text, pattern: c.pattern, rows: f.rows.length, borderRows: f.borderRows, stitches: f.pattern.graph.nodes.length, layout: f.layout, pins: f.pins, size, loose, yarn, ...(verdict ? { verdict } : {}), draft: f } as ShawlPlan & { draft: Draft };
+  return { design: d, text, pattern: c.pattern, rows: f.rows.length, borderRows: f.borderRows, stitches: f.pattern.graph.nodes.length, layout: f.layout, pins: f.pins, written: f.rows, net: f.net, size, loose, yarn, ...(verdict ? { verdict } : {}) };
 }
 
 /** The verdict in plain words. */
@@ -92,7 +92,7 @@ export function verdictWords(b: FlatBlockResult, size: Measures, rows: readonly 
 
 /** The shawl pinned out as the app's Blocked view does it: its measures then, and the verdict. Takes some seconds. */
 export function tryOut(p: ShawlPlan): { plan: ShawlPlan; blocked: FlatBlockResult } {
-  const f = (p as ShawlPlan & { draft?: Draft }).draft ?? draftShawl(p.design, p.rows - p.borderRows), b = blockFlat(f.net), s = f.layout, last = f.rows.length - 1;
+  const f: Draft = { rows: [...p.written], borderRows: p.borderRows, pattern: p.pattern, net: p.net, layout: p.layout, pins: p.pins }, b = blockFlat(f.net), s = f.layout, last = f.rows.length - 1;
   const size = measure(p.design, b.positions, 3, f.net.nNodes, s.ends[last], s.ends[0]);
   return { plan: finish(p.design, f, size, { verdict: b.verdict, words: verdictWords(b, size, f.pattern.graph.rounds), stretch: b.needed }), blocked: b };
 }
