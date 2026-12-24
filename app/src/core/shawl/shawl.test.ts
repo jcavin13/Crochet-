@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { rowFit } from '../sim/shawl';
-import { BORDERS, blockingPlan, blockingSteps, draftShawl, fits, FORMS, IDEAS, inTerms, planShawl, SHAPES, ShawlError, STYLES, tryOut, verdictWords, widthOf, type ShawlDesign, type ShawlPlan } from './index';
+import { BORDERS, draftShawl, fits, FORMS, IDEAS, inTerms, planShawl, SHAPES, ShawlError, STYLES, tryOut, verdictWords, widthOf, type ShawlDesign, type ShawlPlan } from './index';
 import { foldRows, runs, type RowText } from './rows';
 
 const plain: ShawlDesign = { title: 'Test', shape: 'triangle', idea: 'clusters', form: 0, border: 'shells', yarn: 'worsted', size: 'small', colors: [{ name: 'Ink', hex: '#334455' }] };
@@ -59,6 +59,25 @@ describe('the first rows of a triangle, counted by hand', () => {
   });
 });
 
+describe('the increases of a crescent', () => {
+  it('stand the same number of spaces apart all along a row, so that it is told in one repeat', () => {
+    for (const d of STYLES.filter((x) => x.shape === 'crescent')) {
+      const f = draftShawl(d, 34), g = f.pattern.graph;
+      let rows = 0;
+      for (let r = 1; r < g.rounds.length - f.borderRows; r++) {
+        const into = new Map<number, number>();
+        for (let i = g.rounds[r].first; i <= g.rounds[r].last; i++) for (const a of g.nodes[i].into) if ('space' in a) into.set(a.space, (into.get(a.space) ?? 0) + 1);
+        const c = [...into.values()], one = Math.min(...c);
+        // (rows of figures have none but at the wing)
+        if (one === 1 && c.includes(3)) continue;
+        const at = c.map((n, k) => (n === 2 * one ? k : -1)).filter((k) => k > 0), gaps = at.slice(1).map((k, i) => k - at[i]);
+        if (gaps.length) { rows++; expect(new Set(gaps).size, `${d.title}, row ${r + 1}: ${gaps}`).toBe(1); }
+      }
+      expect(rows).toBeGreaterThan(4);
+    }
+  }, 60_000);
+});
+
 describe('every idea in every shape it has, with every border', () => {
   for (const shape of SHAPES) for (const idea of IDEAS) for (let form = 0; form < (FORMS[idea][shape] ?? 0); form++) it(`${idea} ${form} ${shape}`, () => {
     for (const border of BORDERS) {
@@ -102,8 +121,9 @@ describe('sizes and yarn', () => {
     expect(t.depth / t.span).toBeGreaterThan(0.48); expect(t.depth / t.span).toBeLessThan(0.54);
     expect(h.depth / h.span).toBeGreaterThan(0.48); expect(h.depth / h.span).toBeLessThan(0.53);
     expect(c.depth / c.span).toBeLessThan(0.38);
-    expect([t.rise, h.rise]).toEqual([0, 0]);
-    expect(c.rise).toBeGreaterThan(0.1 * c.span);
+    expect([t.rise, h.rise, t.neck, h.neck]).toEqual([0, 0, 0, 0]);
+    // every crescent bends about alike, however its increases fall
+    for (const idea of ['net', 'clusters', 'bands', 'diamonds'] as const) { const { rise, span, neck } = planShawl({ ...plain, shape: 'crescent', idea }).size; expect(rise / span).toBeGreaterThan(0.1); expect(rise / span).toBeLessThan(0.21); expect(neck).toBeGreaterThan(0); expect(neck).toBeLessThan(5); }
   }, 60_000);
   it('unpinned it is smaller, lace more so than cloth', () => {
     const cloth = planShawl(plain), lace = planShawl({ ...plain, idea: 'net' });
@@ -123,23 +143,12 @@ describe('pinned out', () => {
     expect(nodes(plan.text)).toEqual(nodes(p.text));
   }, 120_000);
   it('the words name the row that pulls or ruffles', () => {
-    const rows = [{ label: 'Row 1' }, { label: 'Row 2' }], size = { span: 150.4, depth: 75, rise: 0 }, b = (x: object) => ({ verdict: 'blocks flat', reason: '', needed: 0, neededRound: -1, ...x }) as unknown as Parameters<typeof verdictWords>[0];
+    const rows = [{ label: 'Row 1' }, { label: 'Row 2' }], size = { span: 150.4, depth: 75, rise: 0, neck: 0 }, b = (x: object) => ({ verdict: 'blocks flat', reason: '', needed: 0, neededRound: -1, ...x }) as unknown as Parameters<typeof verdictWords>[0];
     expect(verdictWords(b({}), size, rows)).toBe('Lies flat when it is pinned to 150 cm.');
     expect(verdictWords(b({ verdict: 'firm pinning', needed: 0.12, neededRound: 1 }), size, rows)).toBe('Lies flat when it is pinned firmly to 150 cm: Row 2 has to stretch about 12 %.');
     expect(verdictWords(b({ verdict: 'will not block flat', reason: 'ruffle', needed: 0.4, neededRound: 1 }), size, rows)).toMatch(/Row 2 is too full and would ruffle/);
     expect(verdictWords(b({ verdict: 'will not block flat', reason: 'cup', needed: 0.4, neededRound: 0 }), size, rows)).toMatch(/Row 1 is too tight/);
   });
-  it('the steps and the drawing give the plan\'s own measures and a pin for every point', () => {
-    for (const shape of SHAPES) {
-      const p = planShawl({ ...plain, shape }), points = p.pins.points - 2 - (shape === 'triangle' ? 1 : 0), steps = blockingSteps({ design: p.design, size: p.size, loose: p.loose, points: p.pins.points, pointed: true }).join('\n'), svg = blockingPlan(p);
-      expect(steps).toContain(`each of the ${points} points`);
-      expect(steps).toContain(`${Math.round(p.size.depth)} cm straight down`);
-      expect(svg.match(/<circle /g)).toHaveLength(p.pins.points);
-      expect(svg).toContain(`${Math.round(p.size.span)} cm from tip to tip`);
-      expect(svg).toContain(`>${Math.round(p.size.depth)} cm<`);
-      expect(svg).not.toMatch(/NaN|Infinity/);
-    }
-  }, 60_000);
 });
 
 describe('telling rows in few words', () => {

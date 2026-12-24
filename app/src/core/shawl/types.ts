@@ -57,6 +57,8 @@ export interface Measures {
   depth: number;
   /** crescent: how much higher the tips lie than the middle of the long edge (0 for the others) */
   rise: number;
+  /** crescent: how much the middle of the neck, where the work began, stands above the lowest places of the top edge on either side of it (0 for the others) */
+  neck: number;
 }
 export interface ShawlPlan {
   design: ShawlDesign;
@@ -66,6 +68,8 @@ export interface ShawlPlan {
   rows: number; borderRows: number;
   stitches: number;
   layout: Shawl; pins: ShawlPins;
+  /** from one pin of the lower edge to the next, pinned out, cm: the usual distance (the two beside a tip may be nearer) */
+  apart: number;
   /** the rows one by one, before they are told in repeats, and their springs, for `tryOut` */
   written: readonly RowText[]; net: Network;
   /** pinned out */

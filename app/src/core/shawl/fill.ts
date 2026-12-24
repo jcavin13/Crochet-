@@ -76,9 +76,9 @@ function bands(d: ShawlDesign): Band[] {
 /** The colour of the border: the second of two, the first of three. */
 export const edgeColor = (d: Pick<ShawlDesign, 'colors'>): string | undefined => (d.colors.length < 2 ? undefined : d.colors.length > 2 ? 'A' : 'B');
 
-/** The rows of the shawl before its border: about `count` of them, as many as the border fits. */
-export function fillRows(d: ShawlDesign, count: number, border: Border): { rows: RowText[]; below: Below } {
-  if (d.shape !== 'triangle') { const f = workFront(d.shape, bands(d), count, d.shape === 'crescent' ? 'dtr' : 'dc', (n) => fits(border, n, false)); return { rows: f.rows, below: f.below }; }
+/** The rows of the shawl before its border: about `count` of them, as many as the border fits. `turn`: how far a crescent bends. */
+export function fillRows(d: ShawlDesign, count: number, border: Border, turn?: number): { rows: RowText[]; below: Below } {
+  if (d.shape !== 'triangle') { const f = workFront(d.shape, bands(d), count, d.shape === 'crescent' ? 'dtr' : 'dc', (n) => fits(border, n, false), turn); return { rows: f.rows, below: f.below }; }
   const w = wing(d), rows: RowText[] = [];
   let below: Below | null = null;
   // the nearest number of rows that the border fits, and that does not end in the middle of a band

@@ -14,6 +14,6 @@ export const STYLES: readonly ShawlDesign[] = [
   { id: 'lantern-row', title: 'Lantern row', shape: 'half circle', idea: 'diamonds', form: 1, border: 'leaf points', yarn: 'worsted', size: 'medium', colors: [c('Persimmon', '#cf6a4a')] },
   { id: 'fishing-boats', title: 'Fishing boats', shape: 'crescent', idea: 'diamonds', form: 0, border: 'leaf points', yarn: 'dk', size: 'medium', colors: [c('Harbour', '#4f7390')] },
   { id: 'dune-grass', title: 'Dune grass', shape: 'crescent', idea: 'bands', form: 0, border: 'shells', yarn: 'worsted', size: 'medium', colors: [c('Dune', '#e2cfa8'), c('Grass', '#8aa06a')] },
-  { id: 'thin-moon', title: 'Thin moon', shape: 'crescent', idea: 'net', form: 0, border: 'picot loops', yarn: 'fingering', size: 'small', colors: [c('Moonlight', '#c9ccd6')] },
+  { id: 'thin-moon', title: 'Thin moon', shape: 'crescent', idea: 'net', form: 0, border: 'picot loops', yarn: 'fingering', size: 'small', colors: [c('Blue hour', '#7f8ab0')] },
   { id: 'night-train', title: 'Night train', shape: 'crescent', idea: 'clusters', form: 0, border: 'open fans', yarn: 'worsted', size: 'medium', colors: [c('Night', '#3d3f5c'), c('Lamp', '#e9b872')] },
 ];
