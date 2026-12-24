@@ -1,24 +1,28 @@
 star ball: 78.3 mm across the yarn's middle, crossing links 34 + 0
-   as the app begins                pull 1.98 %, energy 1.202, off the app's by 0.11 mm (most 1.3), crossing links 30 + 0
-   shaken 2 mm                      pull 1.98 %, energy 1.202, off the app's by 0.19 mm (most 2.7), crossing links 31 + 0
-   second half turned 4 degrees     pull 1.98 %, energy 1.202, off the app's by 0.14 mm (most 1.9), crossing links 6 + 0
-   second half turned 7.5 degrees   pull 1.98 %, energy 1.202, off the app's by 0.20 mm (most 2.2), crossing links 8 + 0
-   pushed towards the first pole    pull 1.98 %, energy 1.202, off the app's by 0.30 mm (most 4.5), crossing links 37 + 0
-   from a balloon a third smaller   pull 1.98 %, energy 1.202, off the app's by 0.15 mm (most 2.3), crossing links 18 + 0
-   from a balloon a third bigger    pull 1.98 %, energy 1.202, off the app's by 0.23 mm (most 2.3), crossing links 48 + 0
+   as the app begins                pull 1.98 %, energy 1.202, off the app's by 0.09 mm (most 1.7), crossing links 30 + 0
+   shaken 2 mm                      pull 1.98 %, energy 1.202, off the app's by 0.13 mm (most 3.4), crossing links 31 + 0
+   second half turned 4 degrees     pull 1.98 %, energy 1.202, off the app's by 0.11 mm (most 2.0), crossing links 6 + 0
+   second half turned 7.5 degrees   pull 1.98 %, energy 1.202, off the app's by 0.16 mm (most 2.5), crossing links 8 + 0
+   pushed towards the first pole    pull 1.98 %, energy 1.202, off the app's by 0.19 mm (most 5.2), crossing links 37 + 0
+   from a balloon a third smaller   pull 1.98 %, energy 1.202, off the app's by 0.10 mm (most 2.9), crossing links 18 + 0
+   from a balloon a third bigger    pull 1.98 %, energy 1.202, off the app's by 0.21 mm (most 4.6), crossing links 48 + 0
 mesh ball: 69.4 mm across the yarn's middle, crossing links 43 + 0
-   as the app begins                pull 2.00 %, energy 1.382, off the app's by 0.06 mm (most 0.9), crossing links 44 + 0
-   shaken 2 mm                      pull 2.27 %, energy 1.430, off the app's by 0.53 mm (most 3.5), crossing links 38 + 0
-   second half turned 4 degrees     pull 2.00 %, energy 1.382, off the app's by 0.06 mm (most 0.9), crossing links 44 + 0
-   second half turned 7.5 degrees   pull 2.00 %, energy 1.382, off the app's by 0.06 mm (most 0.9), crossing links 44 + 0
-   pushed towards the first pole    pull 2.00 %, energy 1.382, off the app's by 0.11 mm (most 1.7), crossing links 43 + 0
-   from a balloon a third smaller   pull 2.13 %, energy 1.137, off the app's by 0.33 mm (most 2.8), crossing links 55 + 0
-   from a balloon a third bigger    pull 2.00 %, energy 1.382, off the app's by 0.04 mm (most 0.4), crossing links 48 + 0
+   as the app begins                pull 2.00 %, energy 1.382, off the app's by 0.06 mm (most 1.5), crossing links 44 + 0
+   shaken 2 mm                      pull 2.27 %, energy 1.430, off the app's by 0.54 mm (most 5.5), crossing links 38 + 0
+   pushed towards the first pole    pull 2.00 %, energy 1.382, off the app's by 0.09 mm (most 2.5), crossing links 43 + 0
+   from a balloon a third smaller   pull 2.13 %, energy 1.137, off the app's by 0.33 mm (most 5.7), crossing links 55 + 0
+   from a balloon a third bigger    pull 2.00 %, energy 1.382, off the app's by 0.09 mm (most 2.4), crossing links 48 + 0
+one spiral: 92.7 mm across the yarn's middle, crossing links 0 + 0
+   as the app begins                pull 1.97 %, energy 0.661, off the app's by 0.27 mm (most 4.7), crossing links 1 + 0
+   shaken 2 mm                      pull 1.99 %, energy 0.901, off the app's by 0.53 mm (most 8.5), crossing links 26 + 0
+   pushed towards the first pole    pull 1.96 %, energy 0.658, off the app's by 0.12 mm (most 3.0), crossing links 1 + 0
+   from a balloon a third smaller   pull 2.01 %, energy 0.690, off the app's by 0.41 mm (most 6.2), crossing links 22 + 0
+   from a balloon a third bigger    pull 1.96 %, energy 0.653, off the app's by 0.11 mm (most 3.2), crossing links 0 + 0
 solid halves: 69.3 mm across the yarn's middle, crossing links 36 + 0
-   as the app begins                pull 1.99 %, energy 3.094, off the app's by 0.11 mm (most 1.6), crossing links 36 + 0
-   shaken 2 mm                      pull 1.99 %, energy 3.094, off the app's by 0.05 mm (most 0.7), crossing links 34 + 0
-   second half turned 4 degrees     pull 1.99 %, energy 3.094, off the app's by 0.10 mm (most 1.4), crossing links 36 + 0
-   second half turned 7.5 degrees   pull 1.99 %, energy 3.094, off the app's by 0.12 mm (most 1.7), crossing links 36 + 0
-   pushed towards the first pole    pull 1.99 %, energy 3.094, off the app's by 0.08 mm (most 1.2), crossing links 34 + 0
-   from a balloon a third smaller   pull 1.99 %, energy 3.094, off the app's by 0.08 mm (most 1.2), crossing links 34 + 0
-   from a balloon a third bigger    pull 1.99 %, energy 3.094, off the app's by 0.27 mm (most 3.9), crossing links 36 + 0
+   as the app begins                pull 1.99 %, energy 3.094, off the app's by 0.05 mm (most 1.6), crossing links 36 + 0
+   shaken 2 mm                      pull 1.99 %, energy 3.094, off the app's by 0.11 mm (most 4.6), crossing links 34 + 0
+   second half turned 4 degrees     pull 1.99 %, energy 3.094, off the app's by 0.05 mm (most 1.4), crossing links 36 + 0
+   second half turned 7.5 degrees   pull 1.99 %, energy 3.094, off the app's by 0.07 mm (most 1.8), crossing links 36 + 0
+   pushed towards the first pole    pull 1.99 %, energy 3.094, off the app's by 0.10 mm (most 3.6), crossing links 34 + 0
+   from a balloon a third smaller   pull 1.99 %, energy 3.094, off the app's by 0.04 mm (most 1.2), crossing links 34 + 0
+   from a balloon a third bigger    pull 1.99 %, energy 3.094, off the app's by 0.12 mm (most 3.9), crossing links 36 + 0

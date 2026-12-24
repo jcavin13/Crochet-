@@ -34,7 +34,7 @@ const VIEWS = (process.env.VIEWS ?? 'side:0:24:1,pole:0:84:1,join:0:2:1,bare:0:2
         const box = page.getByLabel('Show the balloon').first(); if ((await box.isChecked()) !== v.b) { await box.click({ force: true }); await page.waitForTimeout(500); }
         await page.getByRole('button', { name: 'Reset view' }).first().click(); await page.waitForTimeout(500); await stage.scrollIntoViewIfNeeded();
         const c = await page.locator('.sim-stage canvas').first().boundingBox(), x = c.x + c.width / 2, y = c.y + c.height / 2;
-        await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + (v.dx / 360) * c.height, y + (v.dy / 360) * c.height, { steps: 2 }); await page.mouse.up(); for (let k = 0; k < v.z; k++) { await page.mouse.wheel(0, -120); await page.waitForTimeout(60); } await page.waitForTimeout(1800);
+        await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + (v.dx / 360) * c.height, y + (v.dy / 360) * c.height, { steps: 2 }); await page.mouse.up(); await page.mouse.move(x, y); for (let k = 0; k < v.z; k++) { await page.mouse.wheel(0, -120); await page.waitForTimeout(60); } await page.waitForTimeout(3500);
         await page.locator('.sim-stage canvas').first().screenshot({ path: `${out}/${name}-${v.n}.png` });
       }
       console.log(`${name}: ${(ms / 1000).toFixed(1)} s | ${(await page.locator('.sim-side .ui-card', { has: page.locator('[data-testid="sim-ball-size"]') }).innerText()).replace(/\s+/g, ' ').slice(0, 700)}`);

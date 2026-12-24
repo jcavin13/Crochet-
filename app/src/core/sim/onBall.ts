@@ -135,13 +135,37 @@ export class BallSettle {
   positions(): Float64Array { this.lay(this.opt.x); return Float64Array.from(this.x); }
 }
 
-/** The lace as it is put on: a last round of a few stitches is drawn shut with the thread's end (as in the Stuffed view), its stitches one thread apart. */
-function drawnShut(net: Network, ball: Ball): { net: Network; shut: number } {
-  const last = ball.parts[0].last, st = roundNodeIds(net.graph, last).filter((i) => countsAsStitch(net.graph.nodes[i]));
-  if (ball.kind !== 'whole' || st.length > GATHER_MAX) return { net, shut: -1 };
-  const L = Float64Array.from(net.L), yarn = stitchParam(net.params, 'sc').width / 3;
-  for (let q = 0; q < net.m; q++) if ((net.kind[q] === COURSE || net.kind[q] === BEND_COURSE) && net.particleRound[net.I[q]] === last && net.particleRound[net.J[q]] === last) L[q] = Math.min(L[q], net.kind[q] === COURSE ? yarn : 2 * yarn);
-  return { net: { ...net, L }, shut: last };
+/**
+ * Links whose rest length is not the network's on a ball: [link, length]. A turn of a spiral runs on into the next: its last chain (or
+ * stitch) and the first stitch of the next turn are neighbours like any two on the thread, one step on. The network measures that step over the
+ * closed ring of the reference layout, as a step up into a new round (SPEC_NOTES N31): 8 to 16 mm in a mesh where every other such step is
+ * 2 mm, and the last loop of every turn hangs loose there. (From the third turn on; round 1 is a ring pulled tight.)
+ */
+export function spiralSteps(net: Network, first = 0, last = net.graph.rounds.length - 1): [number, number][] {
+  const g = net.graph, starts = new Set<number>(), out: [number, number][] = [];
+  for (let r = first + 2; r <= last; r++) {
+    const rd = g.rounds[r], f = rd.first;
+    if (rd.kind === 'round' && !rd.turned && !g.rounds[r - 1].joined && f > 0 && g.nodes[f - 1].round === r - 1 && g.nodes[f - 1].type !== 'slst' && g.nodes[f].type !== 'slst' && net.anchors[f].length) starts.add(f);
+  }
+  if (!starts.size) return out;
+  const step = (i: number) => (net.width[i] + net.width[i + 1]) / 2;
+  for (let q = 0; q < net.m; q++) {
+    const a = net.I[q], b = net.J[q];
+    if (net.kind[q] === COURSE && b === a + 1 && starts.has(b)) out.push([q, step(a)]);
+    else if (net.kind[q] === BEND_COURSE && b === a + 2 && (starts.has(b) || starts.has(a + 1))) out.push([q, step(a) + step(a + 1)]);
+  }
+  return out;
+}
+
+/** The lace as it is put on: a spiral's turns run on (`spiralSteps`), and a last round of a few stitches is drawn shut with the thread's end (as in the Stuffed view), its stitches one thread apart. */
+function laceOf(net: Network, ball: Ball): { net: Network; shut: number } {
+  const L = Float64Array.from(net.L), last = ball.parts[0].last, st = roundNodeIds(net.graph, last).filter((i) => countsAsStitch(net.graph.nodes[i])), shut = ball.kind === 'whole' && st.length <= GATHER_MAX;
+  for (const p of ball.parts) for (const [q, l] of spiralSteps(net, p.first, p.last)) L[q] = l;
+  if (shut) {
+    const yarn = stitchParam(net.params, 'sc').width / 3;
+    for (let q = 0; q < net.m; q++) if ((net.kind[q] === COURSE || net.kind[q] === BEND_COURSE) && net.particleRound[net.I[q]] === last && net.particleRound[net.J[q]] === last) L[q] = Math.min(L[q], net.kind[q] === COURSE ? yarn : 2 * yarn);
+  }
+  return { net: { ...net, L }, shut: shut ? last : -1 };
 }
 
 /** `along` is given where at least this share of a round's yarn runs between stitches side by side. */
@@ -205,7 +229,7 @@ type Try = { R: number; pull: Pull };
 export function setupBall(whole: Network, cfg: SimConfig, o: BallOptions = {}) {
   const found = ballOf(whole);
   if (!found.ok) throw new Error('These stitches do not make a ball.');
-  const ball = found.ball, { net, shut } = drawnShut(whole, ball), half = (o.thread ?? 0) / 2, start = ballStart(net, cfg, ball), want = TAUT(cfg);
+  const ball = found.ball, { net, shut } = laceOf(whole, ball), half = (o.thread ?? 0) / 2, start = ballStart(net, cfg, ball), want = TAUT(cfg);
   let Y = start, now: BallSettle | null = null, shown: Float64Array | null = null, result: BallReport | null = null, solves = 0, iterations = 0, converged = true;
   const tries: Try[] = [];
   type Goal = 'size' | 'settle' | 'to' | 'from';
@@ -255,7 +279,7 @@ export function setupBall(whole: Network, cfg: SimConfig, o: BallOptions = {}) {
   }
   return {
     ball,
-    /** the network that is solved: the piece's, with a small last round drawn shut */
+    /** the network that is solved: the piece's, with a spiral's turns running on and a small last round drawn shut */
     lace: net,
     run(deadline = Infinity): 'running' | 'done' {
       while (!result) {

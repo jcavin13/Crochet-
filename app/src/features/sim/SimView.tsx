@@ -22,7 +22,7 @@ import {
 import { chartStepLabel } from '@/features/chart/stepLabel';
 import { reliabilityOf, SEWN_NOTE } from './BlockVerdict';
 import type { Inside } from './Filling';
-import { BALL_LABEL, BALLOON, ballNotes, ballOptions, BalloonToggle, balloonSize, ballRound, NotABall } from './onBall';
+import { BALL_LABEL, BALLOON, ballNotes, ballOptions, BalloonToggle, balloonSize, NotABall } from './onBall';
 import { SvgView } from './SvgView';
 import { buildTopology, coveredRounds, tierOffset, hexRgb, readPalette, rotationToY, strainScale, uprightRows, type ColorBy, type ColorInputs, type Palette } from './topology';
 import { colorOf, hasColors } from '@/core/graph';
@@ -124,7 +124,7 @@ export interface SimViewProps {
   turn?: number;
   /** On a ball (a viewer option, core/sim/onBall.ts): ball lace on the balloon that fits it. A piece that is no ball gets a sentence instead. */
   ball?: boolean;
-  /** With `ball`: the balloon's colour, or false for the lace alone. Default a quiet grey blue. */
+  /** With `ball`: the balloon's colour, or false for the lace alone. Default a quiet dusty rose. */
   balloon?: string | false;
   /** The person asks for an open piece to be shown sewn onto something flat (needed with `stuff`). */
   onStuff?: (c: StuffChoice) => void;
@@ -420,7 +420,7 @@ export function SimView(props: SimViewProps) {
               </span>
             )}
             {ownMode === 'stuffed' && frame?.stuffed && <span className="sim-readout small">{[stuffedSize(frame.stuffed), ...stuffedNotes(frame.stuffed)].join(' · ')}</span>}
-            {ownMode === 'ball' && frame?.ball && <span className="sim-readout small">{[balloonSize(frame.ball), ...ballNotes(frame.ball, ballRound(pattern.graph))].join(' ')}</span>}
+            {ownMode === 'ball' && frame?.ball && <span className="sim-readout small">{[balloonSize(frame.ball), ...ballNotes(frame.ball, pattern.graph)].join(' ')}</span>}
             {ownMode === 'blocked' && frame?.block && !frame.block.flat && <span className="sim-readout small">{frame.block.message}</span>}
           </div>
           <p className="sim-mode-note small muted">{modeText(ownMode, kind, hollow)}</p>

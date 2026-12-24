@@ -923,6 +923,12 @@ piece's own flat layout; the second half turned over and round until its joins l
 other half (`corresponding`), both right sides are outside. If they run forwards (`next`), one half can only lie there inside out, and the
 report says so.
 
+**A spiral's turns** (`spiralSteps`). In a piece worked without joins the last chain of a turn and the first stitch of the next are one step apart, as
+any two neighbours on the thread. The network measures that step over the closed ring of the reference layout, as a step up into a new round (N31): 8 to
+16 mm in a mesh whose other steps are 2 mm, so the last loop of every turn hung loose and a slit stood open from pole to pole. From round 3 on that link
+and the two bends across it get their length along the thread, here only: 43 library and corpus patterns have such turns (`spirals.txt`), and their flat
+results stay as they are until swatches are made. The drawing needed nothing: it leaves a strand out only where its ends lie over four stitches apart.
+
 **Which balloon.** The push of the balloon is dE/d ln R = Σ k_q e_q d_q / L_q over all springs (d the length now, e = d − L, 0 for a loose chain).
 The *pull* on the lace is that over Σ k_q d_q of its yarn links (course, wale): the even stretch that would push as hard. Squeezed links
 count against it. On a small balloon the lace carries nothing; from some size on the pull grows by about 0.6 for every unit of ln R.
@@ -935,7 +941,8 @@ one before it, are not judged. **Assumed:** these limits and the quarter. A mesh
 and the ball is bigger, still even.
 
 **Checks** (`onBall.test.ts`, `docs/audit/2026-12-24-on-a-ball/`): every stitch at its height; the pull against dE/d ln R by finite differences; right side out for both kinds of
-join; one shape from seven starts (0.4 mm rms at most); rounds spoilt on purpose are named.
+join; one shape from up to seven starts (0.54 mm rms at most over all stitches; single loops flip, up to 8.5 mm); a spiral's turns close; rounds
+spoilt on purpose are named.
 
 **Limits.** The shape shown is on the balloon. Whether the ball keeps it once the balloon is gone depends on the stiffener, which is not in this, nor is the
 rubber giving way. How a thread stretches is not measured (swatch task 16). The height of the poles, where many threads lie over one another, is not modelled.

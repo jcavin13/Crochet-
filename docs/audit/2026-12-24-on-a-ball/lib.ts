@@ -3,8 +3,11 @@ import { compilePattern } from '../../../app/src/core/notation';
 import type { Graph } from '../../../app/src/core/graph';
 import { paramsFor, simConfig, type ParamSet } from '../../../app/src/core/params';
 import { buildNetwork, type Network } from '../../../app/src/core/sim/network';
+import { readFileSync } from 'node:fs';
 import { TEXT } from '../2026-12-24-lace-ball/ball';
 export { simConfig, TEXT };
+/** one thread from pole to pole, no joins */
+export const SPIRAL = readFileSync(`${__dirname}/../2026-12-24-lace-ball/spiral.cro`, 'utf8');
 export const f = (v: number, d = 1) => v.toFixed(d);
 export const mean = (v: ArrayLike<number>) => { let s = 0; for (let i = 0; i < v.length; i++) s += v[i]; return s / v.length; };
 export function compiled(text: string) {

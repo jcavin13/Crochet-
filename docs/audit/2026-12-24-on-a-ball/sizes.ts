@@ -1,10 +1,10 @@
 // Every test ball: the balloon that fits, the range, the pull round by round, and the time. tsx sizes.ts [part of a name]
-import { backwards, compiled, crossings, f, netOf, outside, simConfig, TEXT } from './lib';
+import { backwards, compiled, crossings, f, netOf, outside, simConfig, SPIRAL, TEXT } from './lib';
 import { MESH, SOLID } from './balls';
 import { ballOf, setupBall } from '../../../app/src/core/sim/onBall';
 import { yarnThickness } from './lib';
 const pick = process.argv[2], halves = compiled(TEXT);
-const all: [string, () => { graph: typeof halves.graph; params: typeof halves.params }][] = [['star ball, "next"', () => halves], ['star ball, "corresponding"', () => ({ ...halves, graph: backwards(halves.graph) })],
+const all: [string, () => { graph: typeof halves.graph; params: typeof halves.params }][] = [['star ball, "next"', () => halves], ['star ball, "corresponding"', () => ({ ...halves, graph: backwards(halves.graph) })], ['one spiral', () => compiled(SPIRAL)],
   ...Object.entries(MESH).map(([n, t]): [string, () => typeof halves] => [n, () => compiled(t)]), ...Object.entries(SOLID).map(([n, t]): [string, () => typeof halves] => [n, () => { const c = compiled(t); return { ...c, graph: backwards(c.graph) }; }])];
 for (const [n, make] of all.filter(([n]) => !pick || n.includes(pick))) {
   const { graph, params } = make(), net = netOf(graph, params), t = performance.now(), b = ballOf(net);

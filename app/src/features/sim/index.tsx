@@ -21,7 +21,7 @@ import { chartStepLabel } from '@/features/chart/stepLabel';
 import type { PinMode } from '@/core/sim';
 import { pieceColor, roundColor, toCss, type Palette } from './topology';
 import { LOOK_OPTIONS, useLook, type Look } from './look';
-import { BallCard, ballRound } from './onBall';
+import { BallCard } from './onBall';
 import { STUFF0, StuffedCard, type StuffChoice } from './stuffed';
 import './sim.css';
 
@@ -237,7 +237,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             <label className="sim-check small"><input type="checkbox" checked={prefs.showPins} onChange={(e) => setPrefs({ ...prefs, showPins: e.target.checked })} /> Show the pins</label>
           </Card>
 
-          {mode === 'stuffed' ? <StuffedCard choice={stuff} onChange={setStuff} report={status?.stuffed} /> : mode === 'ball' ? <BallCard report={status?.ball} label={ballRound(pattern.graph)} shown={balloon} onShown={setBalloon} /> : <Card>
+          {mode === 'stuffed' ? <StuffedCard choice={stuff} onChange={setStuff} report={status?.stuffed} /> : mode === 'ball' ? <BallCard report={status?.ball} graph={pattern.graph} shown={balloon} onShown={setBalloon} /> : <Card>
             <h2 className="ui-card__title">Shape</h2>
             <dl className="sim-shape">
               <dt>{shapeRowLabel(mode, status?.hollow)}</dt>

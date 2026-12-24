@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Graph } from '../graph';
 import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
-import { ballOf, ballStart, BallSettle, pullOf, setupBall } from './onBall';
+import { ballOf, ballStart, BallSettle, pullOf, setupBall, spiralSteps } from './onBall';
 import { buildNetwork, type Network } from './network';
 import { createSim } from './sim';
 
@@ -106,6 +106,29 @@ describe('lace on a balloon', () => {
     const { X } = solve(netOf(HEAD + mesh(BALL)));
     expect(way(netOf(HEAD + mesh(BALL)), X, 0, 3, 1)).toBe(1);
   });
+  it('one unbroken spiral: each turn runs on into the next without a gap', () => {
+    const text = `${HEAD}Rnd 1: mr, 12 sc in ring. (12)\nRnd 2: *sc in next st, ch 4* x12.\n${BALL.slice(1).map((k, i) => `Rnd ${i + 3}: *sc in next ch-${BALL[i]} sp, ch ${k}* x12.`).join('\n')}\nRnd 10: *sc in next ch-4 sp* x12. (12)\n`;
+    const net = netOf(text), g = net.graph, { j, X, r } = solve(net), sc = g.nodes.map((_, i) => i).filter((i) => g.nodes[i].type === 'sc'), wide = (k: number) => Math.hypot(X[3 * sc[k]] - X[3 * sc[k + 1]], X[3 * sc[k] + 1] - X[3 * sc[k + 1] + 1], X[3 * sc[k] + 2] - X[3 * sc[k + 1] + 2]);
+    expect(ballOf(net).ok).toBe(true); expect(r).toMatchObject({ narrow: [], full: [] });
+    const gap = (a: number, b: number) => Math.hypot(X[3 * a] - X[3 * b], X[3 * a + 1] - X[3 * b + 1], X[3 * a + 2] - X[3 * b + 2]);
+    for (let t = 2; t < 9; t++) {
+      // the thread is unbroken: the last chain of a turn lies beside the first stitch of the next (it lay 4 to 14 mm off)
+      expect(gap(sc[12 * t + 12] - 1, sc[12 * t + 12]), `turn ${t + 1}`).toBeLessThan(2.4);
+      // and the loop there is about as wide as those before it. (A little wider: round 1 is a closed ring, so turn 2 begins half a loop on, which evens out)
+      const k = 12 * t + 11, near = [k - 4, k - 3, k - 2, k - 1].map(wide), ratio = wide(k) / (near.reduce((a, b) => a + b, 0) / 4);
+      expect(ratio, `turn ${t + 1}`).toBeGreaterThan(0.9); expect(ratio, `turn ${t + 1}`).toBeLessThan(1.65);
+    }
+    // the step is as long as any from a chain to a stitch; the network's own lengths are not touched
+    const steps = spiralSteps(net), usual = (net.width[sc[30]] + net.width[sc[30] - 1]) / 2;
+    expect(steps.filter(([q]) => net.kind[q] === 0)).toHaveLength(8); for (const [q, l] of steps) if (net.kind[q] === 0) expect(l).toBeCloseTo(usual, 9);
+    // … and so are the two bends that reach over it, two steps each
+    const bends = steps.filter(([q]) => net.kind[q] === 3); expect(bends).toHaveLength(16); for (const [, l] of bends) expect(l).toBeLessThan(2.3 * usual);
+    expect(Math.max(...steps.map(([q]) => net.L[q]))).toBeGreaterThan(8); expect(j.lace.L).not.toBe(net.L);
+  });
+  it('rounds that are joined have no such step', () => {
+    expect(spiralSteps(netOf(HEAD + mesh(BALL)))).toEqual([]);
+    expect(spiralSteps(netOf(halves(() => solid(ROUND), 5, 42)))).toEqual([]);
+  });
   it('names the rounds that do not fit a ball: too narrow, too full', () => {
     const tight = solve(netOf(HEAD + mesh(BALL.map((k, i) => (i === 4 ? 3 : k))))).r;
     expect(tight.narrow).toEqual([5]); expect(tight.to).toBeNull(); expect(tight.pull.rounds[5].stretch).toBeGreaterThan(0.1);
@@ -120,7 +143,7 @@ describe('lace on a balloon', () => {
     const Y = ballStart(net, simConfig, b.ball), n = net.nNodes, D = (A: ArrayLike<number>, i: number, j: number) => Math.hypot(A[3 * i] - A[3 * j], A[3 * i + 1] - A[3 * j + 1], A[3 * i + 2] - A[3 * j + 2]);
     for (const y of [Y, Y.map((v, i) => v + 0.05 * Math.sin(12.9898 * i + 78.233 * Math.sin(i))), Y.map((v, i) => (i % 3 === 2 ? v + 0.2 : v))]) {
       const s = new BallSettle(net, R, y, 2e-4); expect(s.run()).toBe('converged'); const Z = s.positions();
-      let sum = 0, k = 0; for (let i = 0; i < n; i += 11) for (let j = 0; j < i; j += 11) { sum += (D(X, i, j) - D(Z, i, j)) ** 2; k++; }
+      let sum = 0, k = 0; for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) { sum += (D(X, i, j) - D(Z, i, j)) ** 2; k++; }
       expect(Math.sqrt(sum / k)).toBeLessThan(0.5);
     }
     const j = setupBall(net, simConfig); let k = 0;
