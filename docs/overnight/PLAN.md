@@ -6,8 +6,8 @@ The lace ball page and the new ball designs come first (approved: merge when gre
 
 | # | What | Something to show | State |
 |---|---|---|---|
-| 1 | **Animal builder**: parts, proportions, where to sew each part, the whole stuffed animal in 3D | pictures of several animals, two full patterns, a working page | started |
-| 2 | **Stiffened lace in other shapes**: bells, eggs, icicles, trees, angels, lantern covers, fitted over a form whose size is worked out | pictures of each shape, two full patterns, a working page | |
+| 1 | **Animal builder**: parts, proportions, where to sew each part, the whole stuffed animal in 3D | pictures of several animals, two full patterns, a working page | sixteen animals, sewing lines and the 3D view done and shown (branch `animals`); the page is being built |
+| 2 | **Stiffened lace in other shapes**: bells, eggs, icicles, trees, angels, lantern covers, fitted over a form whose size is worked out | pictures of each shape, two full patterns, a working page | started (branch `lace-forms`) |
 | 3 | **Paste in almost any pattern**: read patterns as people write them, ask about what is unclear, then count, chart, 3D | before and after on a set of loosely written patterns, the page | |
 | 4 | **Crochet along**: the counter shows the stitch being worked, in the chart and in 3D, and what comes next | pictures or a short recording, the page | |
 | 5 | **Lace shawls**: triangles, half circles, crescents, with blocking | pictures, two full patterns, a working page | |
