@@ -171,6 +171,19 @@ export class Phrases {
       }
     }
 
+    // "24 dtr in ring, with 1 chain between each"
+    if (w === 'with') {
+      const a = this.peek(), b = this.peek(2);
+      const n = a?.k === 'num' && isW(b, 'ch') ? a.n : isW(a, 'ch') && b?.k === 'num' ? b.n : undefined;
+      const prev = before[before.length - 1];
+      if (n !== undefined && isW(this.peek(3), 'between') && prev && prev.i === 'st' && (prev.where?.p === 'ring' ? (prev.n ?? 0) > 1 : prev.where?.p === 'each' && prev.n === undefined)) {
+        this.i += 4; this.eat('each', 'them', 'every'); this.eat('st', 'one', 'dc', 'tr', 'sc'); if (this.c?.k === 'stitch') this.i++;
+        before.pop();
+        const one: Item = prev.where!.p === 'ring' ? { ...prev, n: undefined } : { ...prev, where: { p: 'next', n: 1, unit: (prev.where as { unit: Unit }).unit } };
+        return [{ i: 'rep', items: [one, { i: 'ch', n, at: at() }], times: prev.where!.p === 'ring' ? { n: prev.n! } : { ext: {} }, at: prev.at }];
+      }
+    }
+
     // turning
     if (w === 'turn') { this.i++; this.eat('work'); if (isW(this.c, 'your', 'the') && isW(this.peek(), 'work')) this.i += 2; return [{ i: 'turn', at: at() }]; }
     if (w === "don't" && isW(this.peek(), 'turn')) { this.i += 2; return [{ i: 'stay', at: at() }]; }
@@ -471,6 +484,7 @@ export class Phrases {
     return undefined;
   }
 
+  private isExtentAt(k: number): boolean { const s = this.i; this.i += k; const e = this.isExtent(); this.i = s; return e; }
   private isExtent(): boolean { const s = this.i; const e = this.extent(); this.i = s; return !!e; }
 
   /** around, across, to end, all the way around, to the last 3 sts, until 2 sts remain */
@@ -726,7 +740,9 @@ export class Phrases {
     while (isW(this.c, 'from', 'this', 'the', 'pattern', 'these', 'sequence', 'instructions', 'steps', 'beg', 'st', 'until') && !this.isExtent() && guard++ < 6) this.i++;
     const starred = isP(this.c, '*') || isP(this.c, '**');
     if (starred) { this.i++; }
-    const times = this.times(true);
+    let times = this.times(true);
+    // "…, miss 1 loop, repeat."
+    if (!times && !starred && (!this.c || isP(this.c, '.')) && this.i === from + 1) times = { ext: {} };
     if (!times && !starred) { this.i = from; return undefined; }
     // what it repeats: a starred part that is already closed, else the instructions so far
     const t = times ?? { ext: {} };
@@ -760,7 +776,7 @@ export class Phrases {
       const tight = c.tight;
       void tight;
       this.i++;
-      if (n === undefined) { if (this.c?.k === 'num') { n = this.c.n!; this.i++; } else if (this.c && this.c.k !== 'p' && !isW(this.c, 'and', 'turn', 'then', 'join')) { if (isW(this.c, 'a') || isW(this.c, 'loosely')) { this.i++; } if (this.t[this.i]?.k === 'num') { n = this.t[this.i].n!; this.i++; } else return undefined; } else n = 1; }
+      if (n === undefined) { if (this.c?.k === 'num') { n = this.c.n!; this.i++; } else if (this.c && this.c.k !== 'p' && !isW(this.c, 'and', 'turn', 'then', 'join')) { const of = isW(this.c, 'of'); if (isW(this.c, 'a', 'of', 'loosely')) { this.i++; } if (of && (this.t[this.i] as Tok | undefined)?.k === 'num' && isW(this.peek(), 'st', 'ch')) this.t[this.i + 1] = { ...this.t[this.i + 1], k: 'p', v: ',' }; if (this.t[this.i]?.k === 'num') { n = this.t[this.i].n!; this.i++; } else return undefined; } else n = 1; }
       this.eat('loosely');
       // "ch 20 + 1 for turning"
       if (this.c?.raw === '+' && this.peek()?.k === 'num' && !isW(this.peek(2), 'st') && this.peek(2)?.k !== 'stitch') { n += this.peek()!.n!; this.i += 2; if (this.eat('for')) { this.eatThe(); this.eat('tch'); this.eat('turning', 'turn'); this.eat('ch'); } else this.eat('tch'); }
@@ -821,6 +837,7 @@ export class Phrases {
   }
 
   private make(c: Tok, n: number | undefined, where: Where | undefined, loop: Loop | undefined, at: Span, evenly?: boolean): Item {
+    if (where?.p === 'next' && where.run) { where = { p: 'next', n: n ?? 1, unit: where.unit }; n = undefined; }
     const x = { ...(n !== undefined ? { n } : {}), ...(where ? { where } : {}), ...(loop ? { loop } : {}), at };
     if (c.k === 'tog') return { i: 'tog', st: c.v, legs: c.n!, ...x };
     if (c.k === 'inc') return { i: 'inc', dir: c.v as 'inc' | 'dec', ...(c.base ? { base: c.base } : {}), ...x, ...(evenly ? { evenly } : {}) };
@@ -931,7 +948,12 @@ export class Phrases {
     const fail = (): undefined => { this.i = save; return undefined; };
     const c = this.c;
     if (!c || c.k === 'p') return fail();
+    // "into the 7 chain": the loop they make
+    if (this.i > save && c.k === 'num' && (c.n! > 1 || isW(this.peek(2), 'in', 'of', 'below')) && isW(this.peek(), 'ch') && isW(this.t[save], 'the') && !isW(this.t[save - 1], 'of', 'over')) { this.i += 2; this.eat('st'); this.eat('sp', 'lp'); const w: Where = { p: 'next', n: 1, unit: { u: 'sp', len: c.n! } }; this.eatOf(); return w; }
     const done = (w: Where): Where => { const ref = this.eatOf(); if (ref !== undefined && (w.p === 'next' || w.p === 'each')) w.ref = ref; return w; };
+    // "into 1 loop", "into one stitch": the next one; "into successive loops": one after the other
+    if (c.k === 'num' && c.n === 1 && isW(this.peek(), 'lp', 'st') && !this.isExtentAt(2)) { this.i += 2; return { p: 'next', n: 1, unit: this.t[this.i - 1].v === 'lp' ? { u: 'sp', loop: true } : { u: 'st' } }; }
+    if (isW(c, 'successive', 'consecutive', 'following') && isW(this.peek(), 'lp', 'st')) { this.i += 2; return { p: 'next', n: 1, unit: this.t[this.i - 1].v === 'lp' ? { u: 'sp', loop: true } : { u: 'st' }, run: true }; }
     // back loop of …
     if (isW(c, 'mr') || (isW(c, 'mc') && !this.ctx.colour(this.t, this.i))) { this.i++; return { p: 'ring', make: true }; }
     if (isW(c, 'ring', 'circle')) { this.i++; return { p: 'ring' }; }
@@ -1050,9 +1072,10 @@ export class Phrases {
       if (isW(c, 'between') || isW(this.peek(), 'between')) {
         this.i++; this.eat('between');
         // up to the next separator: "between next 2 sts", "between the V's", "between 3-dc groups"
+        const every = this.eat('each', 'every');
         const a = this.i;
         while (this.c && this.c.k !== 'p') { if (isW(this.c, 'and') && this.t[this.i + 1] && (this.t[this.i + 1].k === 'num' || this.t[this.i + 1].k === 'stitch')) break; if (isW(this.c, 'around', 'across')) break; this.i++; }
-        return { p: 'between', name: this.text(a, this.i) };
+        return { p: 'between', name: this.text(a, this.i), ...(every ? { each: true as const } : {}) };
       }
     }
     if (isW(c, 'center')) {
@@ -1124,7 +1147,7 @@ export class Phrases {
     if (!c || c.k === 'p') return undefined;
     if (isW(c, 'corner')) { this.i++; if (this.eat('ch')) { if (this.c?.k === 'num') this.i++; } this.eat('sp', 'st', 'lp'); if (this.t[this.i]?.k === 'stitch' && (!this.peek() || this.peek()!.k === 'p')) this.i++; return { u: 'corner' }; }
     if (isW(c, 'st')) { this.i++; return { u: 'st' }; }
-    if (isW(c, 'sp', 'lp')) { this.i++; return { u: 'sp' }; }
+    if (isW(c, 'sp', 'lp')) { this.i++; return c.v === 'lp' ? { u: 'sp', loop: true } : { u: 'sp' }; }
     if (isW(c, 'v') || isW(c, "v's")) { this.i++; return { u: 'special', name: 'vst' }; }
     if (isW(c, 'row') && isW(this.peek(), 'end', 'ends')) { this.i += 2; return { u: 'row' }; }
     if (isW(c, 'end', 'ends') && isW(this.peek(), 'of') && isW(this.peek(2), 'row')) { this.i += 3; return { u: 'row' }; }

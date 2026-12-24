@@ -265,6 +265,7 @@ export function findTerms(lines: CleanLine[], s: Sorted): TermsFinding {
     if ((x.k === 'stitch' || x.k === 'tog') && x.v === 'sc') once('sc', () => vote('US', 6, x.raw));
     if ((x.k === 'stitch' || x.k === 'tog') && x.v === 'hdc') once('hdc', () => vote('US', 6, x.raw));
     if ((x.k === 'stitch' || x.k === 'tog') && x.v === 'htr') once('htr', () => vote('UK', 6, x.raw));
+    if (x.old) once('old', () => vote('UK', 6, x.raw));
     if (low === 'miss') once('miss', () => vote('UK', 3, x.raw));
     if (low === 'skip' || low === 'sk') once('skip', () => vote('US', 1.5, x.raw));
     if (low === 'ss') once('ss', () => vote('UK', 0.7, x.raw));

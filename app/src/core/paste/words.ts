@@ -30,6 +30,8 @@ export interface Tok extends Place {
   /** a special's own number of legs: 3-dc cl, and its stitch */
   legs?: number;
   base?: string;
+  /** named the old British way ("long stitch") */
+  old?: true;
 }
 
 export const STITCHES = new Set(['sc', 'hdc', 'htr', 'dc', 'tr', 'dtr', 'ttr', 'trtr', 'qtr']);
@@ -246,13 +248,49 @@ const DOTTED = new Set(['sc', 'dc', 'hdc', 'tr', 'htr', 'dtr', 'ch', 'sl', 'st',
  * Join the words of a round (possibly from several lines) into names: "sl st" → slst, "half double
  * crochet" → hdc, "sc next 2 sts tog" → sc2tog, "ch-3" → ch 3; drop the full stop of "ch. 3".
  */
+/** "d. c.", "s c", "h. d. c.", "d. t. r.": letters printed one by one. */
+const LETTERS: Record<string, string> = { sc: 'sc', dc: 'dc', hdc: 'hdc', tr: 'tr', tc: 'tr', dtr: 'dtr', dtc: 'dtr', htr: 'htr', htc: 'htr', trc: 'tr' };
+function letters(toks: Tok[]): Tok[] {
+  if (!toks.some((x, i) => x.k === 'word' && /^[a-z]$/.test(x.raw) && toks[i + 1] && (/^[a-z]$/.test(toks[i + 1].raw) || (toks[i + 1].v === '.' && toks[i + 2] && /^[a-z]$/.test(toks[i + 2].raw))))) return toks;
+  const out: Tok[] = [];
+  for (let i = 0; i < toks.length;) {
+    let hit = 0, name = '';
+    let j = i, word = '';
+    while (j < toks.length && /^[a-z]$/.test(toks[j].raw) && word.length < 3) {
+      word += toks[j].raw; j++;
+      if (toks[j]?.k === 'p' && toks[j].v === '.' && toks[j].tight && (/^[a-z(]/.test(toks[j + 1]?.raw ?? '') || toks[j + 1]?.k === 'num' || (toks[j + 1]?.k === 'p' && toks[j + 1].v !== '.'))) j++;
+      if (word.length >= 2 && LETTERS[word] && !/^[a-z]$/.test(toks[j]?.raw ?? '')) { hit = j; name = LETTERS[word]; }
+    }
+    if (hit) { const last = toks[hit - 1]; out.push({ ...toks[i], k: 'stitch', v: name, raw: toks.slice(i, hit).map((x) => x.raw).join(' '), end: last.line === toks[i].line ? last.end : toks[i].end }); i = hit; } else out.push(toks[i++]);
+  }
+  return out;
+}
+
+/** The old British names: "3 long stitches", "24 double long", "5 stitches of double crochet"; a chain that is "united" is a ring. */
+function old(t: Tok[]): Tok[] {
+  if (!t.some((x) => x.k !== 'p' && /^(?:long|unite|united|double)$/.test(x.v))) return t;
+  const out: Tok[] = [];
+  for (let i = 0; i < t.length; i++) {
+    const a = t[i], b = t[i + 1], prev = out[out.length - 1];
+    const put = (n: number, r: Partial<Tok>) => { const last = t[i + n - 1]; out.push({ ...a, ...r, raw: t.slice(i, i + n).map((x) => x.raw).join(' '), end: last.line === a.line ? last.end : a.end } as Tok); i += n - 1; };
+    const counted = prev && (prev.k === 'num' || prev.v === 'a' || prev.v === 'each' || prev.v === 'next' || prev.v === 'the');
+    if (isW(a, 'double', 'treble') && isW(b, 'long')) { put(isW(t[i + 2], 'st') ? 3 : 2, { k: 'stitch', v: a.v === 'double' ? 'dtr' : 'trtr', old: true }); continue; }
+    if (isW(a, 'long') && (isW(b, 'st') || (counted && (!b || b.k === 'p' || isW(b, 'in', 'on', 'and'))))) { put(isW(b, 'st') ? 2 : 1, { k: 'stitch', v: 'tr', old: true }); continue; }
+    if (isW(a, 'unite', 'united') ) { out.push({ ...a, v: 'join' }); if (isW(b, 'it', 'them')) i++; continue; }
+    out.push(a);
+  }
+  return out;
+}
+
 export function join(toks: Tok[]): Tok[] {
+  toks = letters(toks);
   let t: Tok[] = [];
   // a word this text writes with a dot nearly every time ("ch. 3, 1 sl. st."), not one that ends a sentence
   const dotted = (p: Tok): boolean => {
-    if (!SHORT.has(p.raw) || !DOTTED.has(p.v === 'slst' ? 'sl' : p.v)) return false;
+    const low = p.raw.toLowerCase();
+    if (!SHORT.has(low) || !DOTTED.has(p.v === 'slst' ? 'sl' : p.v)) return false;
     let all = 0, dots = 0;
-    toks.forEach((x, k) => { if (x.raw === p.raw && x.k !== 'p') { all++; const n = toks[k + 1]; if (n && n.k === 'p' && n.v === '.' && n.tight) dots++; } });
+    toks.forEach((x, k) => { if (x.raw.toLowerCase() === low && x.k !== 'p') { all++; const n = toks[k + 1]; if (n && n.k === 'p' && n.v === '.' && n.tight) dots++; } });
     return dots * 2 > all;
   };
   // the dot of an abbreviation, a hyphen inside a word
@@ -280,7 +318,9 @@ export function join(toks: Tok[]): Tok[] {
     }
     out.push(t[i]);
   }
-  t = out;
+  t = old(out);
+  // "5 stitches of double crochet"
+  t = t.filter((x, i) => !(isW(x, 'st') && t[i - 1]?.k === 'num' && isW(t[i + 1], 'of') && t[i + 2]?.k === 'stitch') && !(isW(x, 'of') && isW(t[i - 1], 'st') && t[i - 2]?.k === 'num' && t[i + 1]?.k === 'stitch'));
   // front post dc, fp dc, dc fp?  ·  3 dc cl, 3-dc cluster  ·  sc dec, dc inc  ·  dc 2 tog
   const o2: Tok[] = [];
   for (let i = 0; i < t.length; i++) {

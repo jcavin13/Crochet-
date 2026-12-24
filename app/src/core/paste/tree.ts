@@ -10,7 +10,7 @@ export type Unit =
   /** a stitch; `name` when the pattern names it: "in next dc" */
   | { u: 'st'; name?: string }
   /** a chain space or loop; `len` when named: "ch-2 sp"; `mid`: its centre; `nth`: its nth chain */
-  | { u: 'sp'; len?: number; mid?: boolean; nth?: number }
+  | { u: 'sp'; len?: number; mid?: boolean; nth?: number; /** said as "loop": in old patterns the top of a stitch */ loop?: true }
   | { u: 'ch' }
   | { u: 'corner' }
   | { u: 'row' }
@@ -24,7 +24,7 @@ export type Extent = { last?: { n: number; unit: Unit }; upto?: Unit };
 
 export type Where =
   /** `bare`: "in the corner space", without the word next */
-  | { p: 'next'; n: number; unit: Unit; each?: boolean; ref?: number; bare?: boolean; /** "in the second st" */ ord?: number }
+  | { p: 'next'; n: number; unit: Unit; each?: boolean; ref?: number; bare?: boolean; /** "in the second st" */ ord?: number; /** "into successive loops": one in each */ run?: true }
   | { p: 'each'; unit: Unit; ext: Extent; ref?: number }
   | { p: 'same' }
   | { p: 'first'; n: number; unit: Unit }

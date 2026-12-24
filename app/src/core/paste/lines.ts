@@ -157,9 +157,9 @@ export function labelAt(l: CleanLine, from: number, numbered: number | undefined
     const c = t.findIndex((x, i) => colourName(t, i) || /^[A-Z]{1,2}$/.test(x.raw));
     if (c >= 0 || t.every((x) => isW(x, 'rs', 'ws', 'right', 'wrong', 'side'))) { label.paren.push(...t); end += colour[0].length - 1; }
   }
-  const t = /^\s*(?:[:.)=|]|[-–](?!\s*\d+\s*(?:$|[,.)])))[\s:.)=|–-]*/.exec(s.slice(end));
+  const t = /^\s*(?:[:;.)=|]|[-–](?!\s*\d+\s*(?:$|[,.)])))[\s:.)=|–-]*/.exec(s.slice(end));
   if (t) { hard = true; end += t[0].length; }
-  if (mid && !(t && /[:)=]|[-–]/.test(t[0]))) { if (!t || !/^\s*\./.test(t[0]) || !tokenize(l, from + end).some(stitchy)) return undefined; }
+  if (mid && !(t && /[:;)=]|[-–]/.test(t[0]))) { if (!t || !/^\s*\./.test(t[0]) || !tokenize(l, from + end).some(stitchy)) return undefined; }
   if (!hard) {
     // no colon: something that can start an instruction has to follow, not a sentence about the row
     const w = wordAt(s, end);
@@ -175,7 +175,7 @@ function splitLine(l: CleanLine, numbered: number | undefined, fresh = false): {
   const out: { from: number; found?: Found }[] = [];
   const first = labelAt(l, 0, numbered, false, fresh);
   out.push({ from: 0, ...(first ? { found: first } : {}) });
-  const re = new RegExp(String.raw`(?:^|[.;,)\]!*]|\s[-–]|\s)\s*(?=(?:${KIND})\.?\s*\d+(?:\s*(?:-|–|to|&|and|\+)\s*(?:${KIND})?\s*\d+)*\s*(?:\([^)]*\)\s*)?(?::|\s[-–]\s|[)=.]))`, 'gi');
+  const re = new RegExp(String.raw`(?:^|[.;,)\]!*]|\s[-–]|\s)\s*(?=(?:${KIND})\.?\s*\d+(?:\s*(?:-|–|to|&|and|\+)\s*(?:${KIND})?\s*\d+)*\s*(?:\([^)]*\)\s*)?(?::|\s[-–]\s|[)=.])|(?:\d+(?:st|nd|rd|th|d)|${Object.keys(ORDINALS).join('|')})\s+(?:rnds?|rounds?|rows?)\s*(?:[:;]|\.?\s*[–-]|\.(?=\s*[A-Z\d*(])))`, 'gi');
   re.lastIndex = first ? first.end : 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(l.text))) {
@@ -281,6 +281,12 @@ export function sortLines(lines: CleanLine[]): Sorted {
 
   /** A line, or the start of one, that has no round number. */
   function loose(l: CleanLine, bare: string, i: number, before: boolean): void {
+    // "No. 10.–Make a chain of 8 stitches, and unite it.": the name of the pattern and its beginning in one line
+    const run = /^\W*(?:(?:pattern\s+)?no\.?\s*\d+\w?|fig(?:ure)?s?\.?\s*\d+)[^–\d]{0,40}?\s*–\s*(?=\S)/i.exec(l.text);
+    if (run && !hasWork(part) && instructs(join(tokenize(l, run[0].length)))) {
+      if (!title) { title = run[0].replace(/[\s.–]+$/, '').trim(); titleLine = l.line; titles.add(title.toLowerCase()); }
+      l = { ...l, text: l.text.slice(run[0].length), map: l.map.slice(run[0].length) }; bare = l.text;
+    }
     const toks = tokenize(l);
     if (!toks.length) return;
     const text = l.text;
@@ -344,7 +350,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
 
     // the title: the first line that is no instruction
     const heading = headingOf(l, only, toks);
-    if (!title && !hasWork(part) && !parts.length && !(heading && heading.make > 1 && partAhead(i)) && (st === 0 || !instructs(words)) && only.length <= 110 && !(/[:=]/.test(only.slice(0, -1)) && st > 0) && !before) {
+    if (!title && !hasWork(part) && !parts.length && !/^(?:\W*(?:foundation|start|begin|make|work|with|a)\b[^.]{0,20})?\bch(?:ain)?s?\b[^.]*\bmultiples?\s+of\b/i.test(only) && !(heading && heading.make > 1 && partAhead(i)) && (st === 0 || !instructs(words)) && only.length <= 110 && !(/[:=]/.test(only.slice(0, -1)) && st > 0) && !before) {
       title = only.replace(/[\s:–.-]+$/, '').replace(/^(["'])(.*)\1$/, '$2').replace(/"/g, ''); titleLine = l.line; titles.add(bare.toLowerCase()); titles.add(title.toLowerCase());
       why.set(l.line, 'the title');
       return;
@@ -456,10 +462,12 @@ function headingOf(l: CleanLine, only: string, toks: Tok[]): { name: string; mak
 function instructs(j: Tok[]): boolean {
   let i = 0;
   while (i < j.length && (isW(j[i], 'make', 'a', 'the', 'with', 'using', 'beg', 'to', 'in', 'work', 'foundation', 'color', 'then', 'form', 'create') || isP(j[i], '*') || isP(j[i], '(') || isP(j[i], ':') || isP(j[i], ',') || /^[A-Z]$/.test(j[i].raw))) i++;
-  const a = j[i], b = j[i + 1], c = j[i + 2];
+  const a = j[i];
+  const skip = isW(a, 'ch') && isW(j[i + 1], 'of') ? 1 : 0; // "a chain of 8 stitches"
+  const b = j[i + 1 + skip], c = j[i + 2 + skip];
   if (!a) return false;
   if (isW(a, 'mr') && (!b || b.k === 'p' || isW(b, 'and', 'with'))) return true;
-  if (isW(a, 'ch') && b?.k === 'num') return !c || c.k === 'p' || isW(c, 'and', 'join', 'turn', 'to', 'for') || c.k === 'stitch';
+  if (isW(a, 'ch') && b?.k === 'num') return !c || c.k === 'p' || isW(c, 'and', 'join', 'turn', 'to', 'for', 'st') || c.k === 'stitch';
   if (a.k === 'num' && isW(b, 'ch') && (!c || c.k === 'p' || isW(c, 'and', 'join', 'turn'))) return true;
   return a.k === 'num' && b?.k === 'stitch' && isW(c, 'in');
 }

@@ -708,7 +708,8 @@ class Reader {
     const r = g.rounds.length - 1;
     const line = head.split('\n').length + base.length + 1;
     // (worked in the gaps between stitches, the stitches themselves are never "worked")
-    const unworked = !/\bbetween\b/.test(ro.text) && res.diagnostics.some((d) => d.code === 'W_UNWORKED' && d.line >= line);
+    const gaps = /\bbetween\b/.test(ro.text) || /^(?:sl st|ss) in next (?:\d+ )?(?:ch-\d+ )?sps?, ch \d/.test(ro.text);
+    const unworked = res.diagnostics.some((d) => d.code === 'W_UNWORKED' && d.line >= line && !(gaps && /: 1 stitch /.test(d.message)));
     const doubts = res.diagnostics.filter((d) => d.severity === 'warning' && d.line >= line && !['W_UNWORKED', 'W_PIECE_UNJOINED'].includes(d.code)).length;
     const m = madeIn(g, r);
     st.graph = g;
@@ -895,7 +896,11 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
   if (facts.palette.entries.length) put(`colors: ${facts.palette.header()}`);
   put('notation: 2');
 
-  const status = new Map<number, { status: LineReport['status']; why?: string }>();
+  // a line that holds several rounds shows the worst of them
+  const worse: Record<string, number> = { read: 0, note: 1, 'left out': 1, waiting: 2, 'not understood': 3 };
+  const status = new (class extends Map<number, { status: LineReport['status']; why?: string }> {
+    override set(k: number, v: { status: LineReport['status']; why?: string }): this { const o = this.get(k); return o && worse[o.status] >= worse[v.status] ? this : super.set(k, v); }
+  })();
   const comment = (t: string) => `# ${t.replace(/\s+/g, ' ').replace(/#/g, '').trim()}`;
   let read = 0, total = 0;
   const readWorks = new Set<Work>();
@@ -921,7 +926,6 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
         for (const r of g.rows) { readWorks.add(r.row.work); for (const w of r.also ?? []) readWorks.add(w); }
       }
     }
-    const doneLines = new Set([...readWorks].flatMap((w) => w.lines));
     const seenWork = new Set<string>();
     let blocked = false;
     for (const w of p.works) {
@@ -932,23 +936,23 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
       const ok = [...readWorks].some((x) => x === w || (x.lines === w.lines && x.said === w.said)) || (p.stopped === undefined && !worked);
       const isRound = w.kind !== 'start' || has(w.items, (x) => (x.i === 'st' && x.st !== 'slst') || x.i === 'inc' || x.i === 'tog' || x.i === 'special');
       if (isRound && first) { total++; if (ok) read++; }
-      if (ok) { for (const l of w.lines) if (!status.has(l)) status.set(l, { status: 'read' }); continue; }
+      if (ok) { for (const l of w.lines) status.set(l, { status: 'read' }); continue; }
       if (!first) continue;
       before(w);
       if (!p.stopped) {
         // it fell out between the others: that must be seen
         put(comment(`Not read: ${w.kind === 'start' ? '' : `${p.kind} ${w.from}: `}${w.said}`), w.lines);
-        for (const l of w.lines) if (!doneLines.has(l)) status.set(l, { status: 'not understood', why: 'It has no place among the rounds' });
+        for (const l of w.lines) status.set(l, { status: 'not understood', why: 'It has no place among the rounds' });
         continue;
       }
       if (p.stopped && !blocked) {
         blocked = true;
         put(comment(`Not read: ${w.kind === 'start' ? '' : `${p.kind} ${w.from}${w.to > w.from ? `-${w.to}` : ''}: `}${w.said}`), w.lines);
-        for (const l of w.lines) if (!doneLines.has(l)) status.set(l, { status: 'not understood', why: cap(p.stopped.why) });
+        for (const l of w.lines) status.set(l, { status: 'not understood', why: cap(p.stopped.why) });
         if (w.kind === 'start' && !isRound) total++;
       } else {
         put(comment(`Waiting: ${w.kind === 'start' ? '' : `${p.kind} ${w.from}${w.to > w.from ? `-${w.to}` : ''}: `}${w.said}`), w.lines);
-        for (const l of w.lines) if (!doneLines.has(l)) status.set(l, { status: 'waiting', why: `waits for ${p.stopped!.work.kind === 'start' ? 'the start' : `${p.kind === 'Row' ? 'row' : 'round'} ${p.stopped!.work.from}`}` });
+        for (const l of w.lines) status.set(l, { status: 'waiting', why: `waits for ${p.stopped!.work.kind === 'start' ? 'the start' : `${p.kind === 'Row' ? 'row' : 'round'} ${p.stopped!.work.from}`}` });
       }
     }
     for (const n of p.tail) { put(comment(n.text), [n.line, ...(n.more ?? [])]); if (!status.has(n.line)) status.set(n.line, { status: 'note', why: 'kept as a note' }); }
@@ -981,7 +985,7 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
     const st = status.get(l.line) ?? reader.lineWhy.get(l.line);
     const why = sorted.why.get(l.line);
     const base = { line: l.line, text: l.raw, to: byLine.get(l.line) ?? [], questions: questions.filter((q) => q.at.line === l.line && q.id !== 'terms').map((q) => q.id) };
-    if (st) return { ...base, status: st.status, ...(st.why ? { why: st.why } : {}) };
+    if (st) return { ...base, status: st.status, ...(st.why ? { why: st.why } : base.to.length ? {} : { why: 'read together with the lines after it' }) };
     if (!l.raw.trim()) return { ...base, status: 'blank' };
     if (why === 'the title' || why === 'the name of a part') return { ...base, status: 'read', why };
     if (why && /note$|kept/.test(why)) return { ...base, status: 'note', why };

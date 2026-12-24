@@ -420,7 +420,17 @@ export class Writer {
     return !rest.some((x) => !['note', 'fo', 'turn', 'stay', 'color', 'lastin'].includes(x.i) && !(x.i === 'ch' && rest.every((y) => ['note', 'fo', 'turn', 'ch', 'color', 'stay'].includes(y.i))));
   }
 
+  /** "miss 1 loop, 1 dc into the next loop" where the round below has no chain loops: its stitches are meant. */
+  private stitchLoops(it: Item): Item {
+    const plain = (u: Unit): Unit => (u.u === 'sp' && u.loop && u.len === undefined ? { u: 'st' } : u);
+    if (this.list.some((x) => x.k === 'sp') || this.c.below.ring) return it;
+    if (it.i === 'skip' && it.unit.u === 'sp' && it.unit.loop) return { ...it, unit: plain(it.unit) };
+    if ('where' in it && it.where && 'unit' in it.where && it.where.unit.u === 'sp' && it.where.unit.loop) return { ...it, where: { ...it.where, unit: plain(it.where.unit) } } as Item;
+    return it;
+  }
+
   private one(it: Item, rest: Item[], top: boolean, first: boolean): string[] {
+    it = this.stitchLoops(it);
     switch (it.i) {
       case 'note': this.notes.push({ text: it.text, at: it.at, ...(this.fasten ? { after: true as const } : {}), ...(it.odd ? { odd: true as const } : {}) }); return [];
       case 'unknown': this.lost.push({ text: it.text, at: it.at }); return [];
@@ -489,7 +499,7 @@ export class Writer {
     if (s.made > 0 || (this.depth > 0 && !top) || s.inside > 0 || (this.c.below.list.length === 0 && !this.c.below.ring && !this.c.below.chain)) {
       if (!(this.c.below.ring && s.made === 0 && s.run === 0 && this.depth === 0 && s.inside === 0)) {
         s.run = it.n; if (!(rest[0] && 'where' in rest[0] && rest[0].where?.p === 'hook')) s.local = 0;
-        if (this.depth > 0 && s.made === 0 && !this.startLoop && this.c.below.list.length) { this.startLoop = true; return [`ch ${it.n} (loop)`]; }
+        if (this.depth > 0 && s.made === 0 && !this.startLoop && (this.c.below.list.length || (this.c.below.ring && it.n >= 2 && !it.counts && this.nextStitch(rest) !== undefined && !(rest[0]?.i === 'st' && rest[0].st === 'slst')))) { this.startLoop = true; return [`ch ${it.n} (loop)`]; }
         return [`ch ${it.n}`];
       }
     }
