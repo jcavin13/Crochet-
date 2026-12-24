@@ -30,13 +30,15 @@ try {
     const canvas = page.locator('.sh-stage canvas').first(), on = async (c) => { await page.evaluate((x) => document.querySelector('.sh-stage').style.setProperty('--behind', x), c); await page.waitForTimeout(150); return (await canvas.screenshot()).toString('base64'); };
     const webp = await page.evaluate(async ([a, b, w, h]) => {
       const load = async (d) => { const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, c.width, c.height); };
-      const A = await load(a), B = await load(b), p = A.data, q = B.data; let x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0;
+      const A = await load(a), B = await load(b), p = A.data, q = B.data, cols = new Uint32Array(A.width), rows = new Uint32Array(A.height);
       for (let i = 0; i < p.length; i += 4) {
         const alpha = 1 - (p[i] - q[i] + p[i + 1] - q[i + 1] + p[i + 2] - q[i + 2]) / 765;
         for (let k = 0; k < 3; k++) p[i + k] = alpha > 0.01 ? Math.max(0, Math.min(255, q[i + k] / alpha)) : 0;
         p[i + 3] = 255 * Math.max(0, Math.min(1, alpha));
-        if (alpha > 0.3) { const x = (i / 4) % A.width, y = Math.floor(i / 4 / A.width); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        if (alpha > 0.3) { cols[(i / 4) % A.width]++; rows[Math.floor(i / 4 / A.width)]++; }
       }
+      // (a stray point or line does not make the picture smaller)
+      const ends = (n) => { const on = [...n].map((k, i) => (k > 3 ? i : -1)).filter((i) => i >= 0); let a = 0, b = on.length - 1; while (on[a + 6] - on[a] > 12) a++; while (on[b] - on[b - 6] > 12) b--; return [Math.max(0, on[a] - 3), on[b] + 3]; }, [x0, x1] = ends(cols), [y0, y1] = ends(rows);
       const c = document.createElement('canvas'); c.width = A.width; c.height = A.height; c.getContext('2d').putImageData(A, 0, 0);
       const k = Math.min((0.96 * w) / (x1 - x0), (0.96 * h) / (y1 - y0)), out = document.createElement('canvas'); out.width = w; out.height = h;
       const g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, x0, y0, x1 - x0, y1 - y0, (w - k * (x1 - x0)) / 2, (h - k * (y1 - y0)) / 2, k * (x1 - x0), k * (y1 - y0));

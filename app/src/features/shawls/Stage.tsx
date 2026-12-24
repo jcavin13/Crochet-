@@ -12,14 +12,20 @@ const OnBoard = lazy(() => import('./OnBoard'));
 /** Tells one shawl from another by its rows, for the pictures of the designs (scripts/shawl-cards.mjs). */
 export const markOf = (s: Pick<ShawlSheet, 'text'>): string => hash64(s.text.split('\n').filter((l) => /^Rows? /.test(l)).join('\n'));
 
+/** Drawing very many stitches in yarn holds a phone up for some seconds: there the person is asked first. (Trying it on the board does not, that is done aside.) */
+export const asksFirst = (stitches: number, phone: boolean): boolean => phone && stitches > 16_000;
+const onPhone = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+
 export function Stage({ shown, design, units, onStop, onAgain }: { shown: Shown; design: ShawlDesign; units: Units; onStop: () => void; onAgain: () => void }) {
-  const { one } = shown, [drawn, setDrawn] = useState<Known['frame'] | null>(null), [pins, setPins] = useState(true), solved = shown.now ? one?.frame : undefined, up = !!solved && drawn === solved;
-  const state = shown.error ? 'error' : up ? 'ready' : shown.untried ? 'untried' : 'busy';
+  const { one } = shown, [drawn, setDrawn] = useState<Known['frame'] | null>(null), [pins, setPins] = useState(true), [asked, setAsked] = useState<Known['frame'] | null>(null);
+  const ready = shown.now ? one?.frame : undefined, waits = !!ready && asked !== ready && asksFirst(one!.sheet.stitches, onPhone()), solved = waits ? undefined : ready, up = !!solved && drawn === solved;
+  const state = shown.error ? 'error' : up ? 'ready' : waits ? 'waits' : shown.untried ? 'untried' : 'busy';
   return (<figure className="lb-figure">
     <div className="lb-stage sh-stage" data-shawl={one ? markOf(one.sheet) : undefined} data-state={state} data-now={shown.now || undefined} role="group" aria-label="The shawl">
       {solved && one && <Suspense fallback={null}><OnBoard key={markOf(one.sheet)} one={one} colors={design.colors} pins={pins} onDrawn={setDrawn} /></Suspense>}
       {!up && <div className="lb-stage__sketch sh-sketch" data-old={!shown.now || undefined}>{one && <ShawlPicture sketch={one.sketch} colors={one.sheet.design.colors} label={`${design.title}: ${SHAPE_WORDS[one.sheet.design.shape].label.toLowerCase()}, ${across(one.sheet.size.span, one.sheet.size.depth, units, false)}, drawn quickly`} />}</div>}
       {state === 'busy' && <Going shown={shown} onStop={onStop} />}
+      {state === 'waits' && <div className="lb-stage__busy sh-going"><p>{one!.sheet.stitches.toLocaleString('en')} stitches: slow to draw on a phone.</p><button type="button" className="or-stop" onClick={() => setAsked(ready)}>Draw it in 3D</button></div>}
       {state === 'untried' && <div className="lb-stage__busy sh-going"><p>{shown.untried === 'stopped' ? 'Not pinned out yet.' : 'The 3D picture could not be made here.'}</p><button type="button" className="or-stop" onClick={onAgain}>{shown.untried === 'stopped' ? 'Pin it out' : 'Try again'}</button></div>}
     </div>
     <figcaption className="ht-note sh-caption"><span>{up ? 'Pinned out, in 3D. Drag to turn it.' : 'A quick drawing from the stitch sizes, before it is pinned out.'}</span>{up && <Toggle label="Wire and pins" checked={pins} onChange={setPins} />}</figcaption>

@@ -5,6 +5,7 @@ import { liesFlat, paramsOf, planShawl, settled, shawlWord, STYLES, tryOut, type
 import { nearness } from './OnBoard';
 import { startTrial } from './trial';
 import { dressed, freshSeed, remember, retold } from './useShawl';
+import { asksFirst } from './Stage';
 import { answer, quickOf } from './work';
 
 const small: ShawlDesign = { title: 'Test', shape: 'triangle', idea: 'clusters', form: 0, border: 'shells', yarn: 'worsted', size: 'small', cm: 75, colors: [{ name: 'Ink', hex: '#34435e' }] };
@@ -33,5 +34,6 @@ describe('what is remembered', () => {
     expect(retold('title: A\ncolors: A x #000000\n\nRow 1 (A): mr.', { title: 'B', colors: [{ name: 'y', hex: '#ffffff' }] })).toBe('title: B\ncolors: A y #ffffff\n\nRow 1 (A): mr.');
   });
   it('no two of the last twelve surprises begin with the same word', () => { let n = 0; const next = () => (n += 1) >> 1, all = Array.from({ length: 60 }, () => shawlWord(freshSeed(next))); for (let k = 0; k < all.length; k++) expect(all.slice(Math.max(0, k - 11), k)).not.toContain(all[k]); });
+  it('a phone is asked before very many stitches are drawn, a computer never', () => { expect(asksFirst(29_000, true)).toBe(true); expect(asksFirst(14_000, true)).toBe(false); expect(asksFirst(29_000, false)).toBe(false); });
   it('the camera stands so near that the shawl fills the stage, and never further off than usual', () => { expect(nearness({ span: 150, depth: 75, rise: 0, neck: 0 })).toBeLessThan(0.62); expect(nearness({ span: 150, depth: 40, rise: 20, neck: 2 })).toBeGreaterThan(0.4); expect(nearness({ span: 80, depth: 90, rise: 0, neck: 0 })).toBeLessThanOrEqual(1); expect(paramsOf(small).id).toBe('worsted-4_5.0mm'); });
 });

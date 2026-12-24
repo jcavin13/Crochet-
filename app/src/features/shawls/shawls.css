@@ -24,7 +24,8 @@
 .sh-sketch[data-old] img { opacity: 0.35; }
 /* (in a corner: the point of a triangle and the pins below are in the middle) */
 .sh-page .sh-going { gap: var(--s-2); left: var(--s-2); bottom: var(--s-2); transform: none; max-width: calc(100% - 16px); }
-.sh-going p { margin: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s-2); }
+.sh-going p { margin: 0; display: inline-flex; align-items: center; gap: var(--s-2); }
+.sh-going p[role="status"] { white-space: nowrap; }
 .sh-bar { flex: 0 1 90px; min-width: 40px; height: 6px; border-radius: 3px; background: var(--bg-sunk); overflow: hidden; }
 .sh-bar > span { display: block; height: 100%; background: var(--accent); }
 .sh-caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-3); min-height: 32px; }
