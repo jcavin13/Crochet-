@@ -70,22 +70,33 @@ export function planShawl(d: ShawlDesign): ShawlPlan {
   if (!(want >= LEAST_CM && want <= MOST_CM)) throw new ShawlError(`A shawl is ${LEAST_CM} to ${MOST_CM} cm wide.`);
   // about as many rows as the shape needs at this yarn's height; then twice nearer
   const h = paramsOf(d).stitches.dc.height / 10, per = d.shape === 'triangle' ? 2.95 * h : d.shape === 'half circle' ? 2.5 * h : 3.9 * h;
-  let count = Math.max(8, Math.round(want / per) - 3), turn = TURN, best: { m: Measures; f: Draft; count: number; turn: number } | null = null;
+  let count = Math.max(8, Math.round(want / per) - 3), turn = TURN, failed: ShawlError | null = null, best: { m: Measures; f: Draft; count: number; turn: number } | null = null;
   // (how a crescent bends hangs on where its few increases happen to fall: it is brought to the same proportion each time)
   const bent = d.shape === 'crescent', tried = new Set<string>(), off = (m: Measures) => Math.abs(m.span - want) / want + (bent ? 0.6 * Math.abs(m.rise / m.span - RISE) : 0);
   const look = (n: number) => {
     if (n < 8 || tried.has(`${n} ${turn}`)) return;
     tried.add(`${n} ${turn}`);
-    const f = draftShawl(d, n, turn), m = measure(d, interleave(f.layout), 2, f.net.nNodes, f.layout.ends);
+    let f: Draft;
+    // (rows that bend too little are no crescent: not this one, then)
+    try { f = draftShawl(d, n, turn); } catch (e) { if (!(e instanceof ShawlError) || !bent) throw e; failed = e; return; }
+    const m = measure(d, interleave(f.layout), 2, f.net.nNodes, f.layout.ends);
     if (!best || off(m) < off(best.m) - 1e-9) best = { m, f, count: n, turn };
     if (bent) turn = Math.round(64 * Math.max(1.6, Math.min(3.2, turn + 2.5 * (RISE - m.rise / m.span)))) / 64;
     count = Math.max(8, Math.round(f.rows.length - f.borderRows + ((want - m.span) / m.span) * f.rows.length));
   };
   for (let k = 0; k < (bent ? 5 : 3); k++) look(count);
+  const now = () => best as { m: Measures; f: Draft; count: number; turn: number } | null;
+  if (bent) {
+    // of few rows a crescent bends by leaps, now more, now less than asked: some more tries round the best so far, until one is near enough
+    for (const [n, t] of [[-1, 0], [1, 0], [-2, 0], [2, 0], [0, 0.125], [0, -0.125], [1, 0.125], [-1, -0.125], [1, -0.25], [-1, 0.25], [3, 0], [-3, 0]]) {
+      const b = now();
+      if (b && off(b.m) <= 0.04) break;
+      turn = (b?.turn ?? TURN) + t; look((b?.count ?? count) + n);
+    }
+    if (!now()) throw failed ?? new ShawlError('The rows do not make a crescent.');
   // a border that fits only some numbers of spaces moves the end by a few rows: one more look on either side
-  turn = best!.turn;
-  for (const n of [-1, 1, -2, 2]) if (off(best!.m) > 0.04) look(best!.count + n);
-  return finish(d, best!.f, best!.m);
+  } else for (const n of [-1, 1, -2, 2]) if (off(now()!.m) > 0.04) look(now()!.count + n);
+  return finish(d, now()!.f, now()!.m);
 }
 const interleave = (s: Shawl) => { const X = new Float64Array(2 * s.qx.length); for (let i = 0; i < s.qx.length; i++) { X[2 * i] = s.qx[i]; X[2 * i + 1] = s.qy[i]; } return X; };
 

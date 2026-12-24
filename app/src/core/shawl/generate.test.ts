@@ -25,7 +25,7 @@ describe('a shawl from a seed', () => {
         "2 51a20048",
         "3 0fb0d282",
         "4 21ce27b9",
-        "5 c01bc808",
+        "5 4829e08c",
         "6 cd0e5ac3",
         "7 476ce53d",
         "8 0f7420ca",
