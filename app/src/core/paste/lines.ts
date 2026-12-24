@@ -1,0 +1,416 @@
+/**
+ * The pasted text sorted into its kinds: headings, materials, abbreviations, parts, rounds, and what
+ * stands between them. A round's instructions may run over several lines and a line may hold several
+ * rounds; every word keeps the place it came from.
+ */
+import type { CleanLine } from './clean';
+import { colourName } from './colours';
+import { isP, isW, join, ORDINALS, stitchy, tokenize, type Tok } from './words';
+import type { Place } from './types';
+
+export interface Label {
+  kind: 'round' | 'row' | undefined;
+  from: number;
+  to: number;
+  /** "Rows 4, 6 and 8" */
+  list?: number[];
+  /** "Row 2 and all even rows" */
+  every?: 'even' | 'odd';
+  /** words in brackets behind the number: a colour, a side, a count */
+  paren: Tok[];
+  at: Place;
+}
+
+export type Block =
+  | { t: 'round'; label: Label; toks: Tok[]; lines: number[] }
+  /** instructions without a number: "Chain 26.", "Repeat Row 2 until …", "Fasten off." */
+  | { t: 'free'; toks: Tok[]; lines: number[] }
+  | { t: 'note'; text: string; line: number };
+
+export interface Part {
+  name: string;
+  make: number;
+  /** words of its heading behind the name: a colour */
+  head: Tok[];
+  line?: number;
+  /** a border or a finishing round worked on the part before it */
+  onward?: boolean;
+  blocks: Block[];
+}
+
+export interface Fact { toks: Tok[]; line: number; section: Section | undefined }
+export type Section = 'materials' | 'abbreviations' | 'special' | 'notes' | 'gauge' | 'finishing' | 'junk';
+
+export interface Sorted {
+  title: string;
+  titleLine?: number;
+  parts: Part[];
+  facts: Fact[];
+  /** what every line was, for those that did not go into a round */
+  why: Map<number, string>;
+}
+
+const KIND = String.raw`rnds?|rounds?|rows?|rds?|rw|r`;
+const NUM = String.raw`\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve`;
+const NUMW: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const val = (s: string): number => NUMW[s.toLowerCase()] ?? ORDINALS[s.toLowerCase()] ?? parseInt(s, 10);
+const LABEL_A = new RegExp(String.raw`^\W{0,3}(${KIND})\.?\s*#?\s*(${NUM})\b((?:\s*(?:-|–|to|through|thru|till|&|and|,|\+)\s*(?:${KIND})?\.?\s*(?:${NUM})\b(?!\s*(?:sc|dc|hdc|tr|htr|st|sts|ch|inc|dec|times|x|more|mm|cm)\b))*)`, 'i');
+const LABEL_B = new RegExp(String.raw`^\W{0,3}(?:the\s+)?((?:\d+(?:st|nd|rd|th|d))|${Object.keys(ORDINALS).join('|')})((?:\s*(?:-|–|to|and|&|,)\s*(?:(?:\d+(?:st|nd|rd|th|d))|${Object.keys(ORDINALS).join('|')}))*)\s+(${KIND})\b`, 'i');
+const LABEL_C = /^\W{0,2}(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?\s*(?:[.):]|\s[-–]\s)(?!\d)\s*(?=\S)/;
+const EVERY = /^\W{0,3}(?:(?:rows?|rnds?|rounds?)\s*(\d+)\s*(?:and|&|,)\s*)?(?:all|every)\s+(?:other\s+)?(even|odd|ws|wrong side|rs|right side)(?:[- ]numbered)?\s*(?:rows?|rnds?|rounds?)\b/i;
+
+const JUNK = /^(?:page\s*\d+(?:\s*(?:of|\/)\s*\d+)?|\d+\s*\/\s*\d+|\d{1,3})$|https?:\/\/|www\.|©|\bcopyright\b|all rights reserved|\bposted (?:on|by|in)\b|\bcomments?\b.*\||share this|you (?:may|might) also like|advertisement|\bpin (?:it|this)\b|subscribe|newsletter|\bclick\b|\bprint this\b|table of contents|\bpage \d+ of \d+\b/i;
+
+const SECTION: [RegExp, Section][] = [
+  [/^(?:materials?|supplies|you(?:'ll| will)? need|what you(?:'ll| will)? need|things you need|yarn(?: weight| used)?|hooks?|notions|tools|equipment|needles?|thread(?: size)?|colou?rs?(?: used)?)\b/i, 'materials'],
+  [/^(?:gauge|tension|finished (?:size|measurements|diameter)|(?:approx\.? |approximate )?(?:finished )?(?:size|measurements|dimensions)|measures|skill(?: level)?|level|difficulty)\b/i, 'gauge'],
+  [/^(?:abbreviations?|stitch(?:es)? (?:used|key|abbreviations|glossary)|terms?|terminology|key|legend)\b/i, 'abbreviations'],
+  [/^(?:special (?:stitch(?:es)?|abbreviations|instructions)|stitch guide|stitch(?:es)? explanations?|pattern stitch(?:es)?)\b/i, 'special'],
+  [/^(?:(?:pattern |general |design(?:er)?(?:'s)? )?notes?|tips?|about|before you (?:start|begin)|important|hints?|please note|nb)\b/i, 'notes'],
+  [/^(?:finishing|assembly|assembling|making up|to make up|to assemble|sewing(?: up)?|putting it together|construction|to finish off|blocking|embroidery|face|joining the (?:parts|pieces))\b/i, 'finishing'],
+];
+const PLAIN_HEAD = /^(?:instructions?|directions?|pattern|the pattern|method|let's (?:start|begin|go)|how to (?:make|do) (?:it|this)|to make)\W*$/i;
+const ONWARD = /^(?:the )?(?:border|edging|edge|trim|brim|band|finishing (?:round|row|edge)|final round|last round|outer edge)\b/i;
+
+/** Two or more numbers in a label tail: "-7", ", 6 & 8", "through 10". */
+function spanOf(first: string, tail: string): { from: number; to: number; list?: number[] } {
+  const from = val(first);
+  const nums = [...tail.matchAll(new RegExp(String.raw`(-|–|to|through|thru|till|&|and|,|\+)\s*(?:${KIND})?\.?\s*(${NUM}|${Object.keys(ORDINALS).join('|')}|\d+(?:st|nd|rd|th|d))\b`, 'gi'))].map((m) => ({ sep: m[1].toLowerCase(), n: val(m[2]) }));
+  if (!nums.length) return { from, to: from };
+  const list = [from];
+  for (const x of nums) {
+    if (/^(?:-|–|to|through|thru|till)$/.test(x.sep) && x.n > list[list.length - 1]) for (let k = list[list.length - 1] + 1; k <= x.n && list.length < 2000; k++) list.push(k);
+    else list.push(x.n);
+  }
+  const steady = list.every((n, i) => i === 0 || n === list[i - 1] + 1);
+  return steady ? { from, to: list[list.length - 1] } : { from, to: list[list.length - 1], list };
+}
+
+interface Found { label: Label; end: number }
+
+const wordAt = (s: string, i: number) => /^\s*([a-z']+)/i.exec(s.slice(i))?.[1].toLowerCase() ?? '';
+const PROSE = new Set(['is', 'are', 'form', 'forms', 'should', 'will', 'has', 'have', 'sets', 'set', 'establish', 'establishes', 'was', 'to', 'of', 'again', 'until', 'for', 'once', 'as', 'on', 'only', 'at', 'then', 'before', 'after', 'times', 'more', 'needs']);
+
+/** A round label at the start of `l.text.slice(from)`. `mid`: in the middle of a line, where a colon or a dash has to follow. */
+export function labelAt(l: CleanLine, from: number, numbered: number | undefined, mid = false): Found | undefined {
+  const s = l.text.slice(from);
+  let m: RegExpExecArray | null;
+  let label: Label | undefined;
+  let end = 0;
+  const kindOf = (w: string): Label['kind'] => (/^r(?:ow|w)/i.test(w) ? 'row' : /^r$/i.test(w) ? undefined : 'round');
+  const at = (len: number): Place => ({ line: l.line, start: l.map[from], end: l.map[from + Math.max(0, len - 1)] + 1 });
+  if ((m = EVERY.exec(s))) {
+    const w = m[2].toLowerCase();
+    label = { kind: /row/i.test(m[0]) ? 'row' : 'round', from: m[1] ? parseInt(m[1], 10) : /even|ws|wrong/.test(w) ? 2 : 1, to: 0, every: /even|ws|wrong/.test(w) ? 'even' : 'odd', paren: [], at: at(m[0].length) };
+    end = m[0].length;
+  } else if ((m = LABEL_B.exec(s))) {
+    label = { kind: kindOf(m[3]), ...spanOf(m[1], m[2] ?? ''), paren: [], at: at(m[0].length) };
+    end = m[0].length;
+  } else if ((m = LABEL_A.exec(s))) {
+    label = { kind: kindOf(m[1]), ...spanOf(m[2], m[3] ?? ''), paren: [], at: at(m[0].length) };
+    end = m[0].length;
+  } else if (!mid && numbered !== undefined && (m = LABEL_C.exec(s)) && parseInt(m[1], 10) === numbered) {
+    const a = parseInt(m[1], 10), b = m[2] ? parseInt(m[2], 10) : a;
+    const rest = tokenize(l, from + m[0].length);
+    if (b >= a && rest.some(stitchy)) return { label: { kind: undefined, from: a, to: b, paren: [], at: at(m[0].length) }, end: from + m[0].length };
+    return undefined;
+  } else return undefined;
+  // brackets behind the number: a side, a colour, a count; "Rnd 3 in white:", "Rnd 3, RS:"
+  let hard = false;
+  for (let guard = 0; guard < 3; guard++) {
+    const p = /^\s*[([]([^)\]]*)[)\]]/.exec(s.slice(end));
+    if (!p) break;
+    const inner = tokenize(l, from + end + p[0].indexOf(p[1], 1) , from + end + p[0].indexOf(p[1], 1) + p[1].length);
+    // "Rnd 2 (sc, inc) x 6" is no label bracket
+    if (inner.some((t) => t.k === 'inc' || t.k === 'tog' || isP(t, ',')) || (inner.some(stitchy) && !/^\s*[:.–-]/.test(s.slice(end + p[0].length)))) break;
+    if (/^\s*(?:x|times|\d+\s*(?:x|times)|around|in\b)/i.test(s.slice(end + p[0].length))) break;
+    label.paren.push(...inner);
+    end += p[0].length;
+  }
+  const colour = /^\s*(?:,|in|with|-|–)?\s*([a-z][a-z ]{0,22}?)\s*:/i.exec(s.slice(end));
+  if (colour) {
+    const a = from + end + colour[0].indexOf(colour[1]);
+    const t = tokenize(l, a, a + colour[1].length);
+    const c = t.findIndex((x, i) => colourName(t, i) || /^[A-Z]{1,2}$/.test(x.raw));
+    if (c >= 0 || t.every((x) => isW(x, 'rs', 'ws', 'right', 'wrong', 'side'))) { label.paren.push(...t); end += colour[0].length - 1; }
+  }
+  const t = /^\s*(?:[:.)=]|[-–](?!\s*\d+\s*(?:$|[,.)])))[\s:.)=–-]*/.exec(s.slice(end));
+  if (t) { hard = true; end += t[0].length; }
+  if (mid && !(t && /[:)=]|[-–]/.test(t[0]))) { if (!t || !/^\s*\./.test(t[0]) || !tokenize(l, from + end).some(stitchy)) return undefined; }
+  if (!hard) {
+    // no colon: something that can start an instruction has to follow, not a sentence about the row
+    const w = wordAt(s, end);
+    if (PROSE.has(w)) return undefined;
+    const rest = tokenize(l, from + end);
+    if (rest.length && !rest.slice(0, 6).some((x) => stitchy(x) || x.k === 'num' || isP(x, '*') || isP(x, '(') || isP(x, '[')) && !/^(?:repeat|rep|join|work|as|same|turn|with|using|in)$/.test(w)) return undefined;
+  }
+  return { label, end: from + end };
+}
+
+/** Labels inside a line ("… (6). R2: inc x6"). */
+function splitLine(l: CleanLine, numbered: number | undefined): { from: number; found?: Found }[] {
+  const out: { from: number; found?: Found }[] = [];
+  const first = labelAt(l, 0, numbered);
+  out.push({ from: 0, ...(first ? { found: first } : {}) });
+  const re = new RegExp(String.raw`(?:^|[.;,)\]!*]|\s[-–]|\s)\s*(?=(?:${KIND})\.?\s*\d+(?:\s*(?:-|–|to|&|and|\+)\s*(?:${KIND})?\s*\d+)*\s*(?:\([^)]*\)\s*)?(?::|\s[-–]\s|[)=.]))`, 'gi');
+  re.lastIndex = first ? first.end : 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(l.text))) {
+    const a = m.index + m[0].length;
+    if (m[0] === '') { re.lastIndex++; }
+    if (a === 0 || /[a-z]/i.test(l.text[a - 1])) continue;
+    // "repeat Rnd 2.", "as Row 3:", "end of Row 8)" are not labels
+    const before = l.text.slice(0, a).toLowerCase();
+    if (/(?:repeat|rep|as|of|in|like|from|to|until|after|between|and|for|on|through|than|see|same|work|at|before|last|until|with)\s*$/.test(before)) continue;
+    const f = labelAt(l, a, undefined, true);
+    if (f) out.push({ from: a, found: f });
+  }
+  return out;
+}
+
+const balance = (t: Tok[]) => { let d = 0, stars = 0; for (const x of t) if (x.k === 'p') { if (x.v === '(' || x.v === '[') d++; else if (x.v === ')' || x.v === ']') d--; else if (x.v === '*') stars++; } return { d, stars }; };
+/** a repeat whose end is still to come: "*…" without "* " or "repeat from *" behind it */
+const openStar = (t: Tok[]) => { const { d, stars } = balance(t); if (d > 0) return true; if (stars === 0) return false; const rep = t.some((x, i) => isW(x, 'rep') && t.slice(i).some((y) => isP(y, '*'))); return rep ? stars === 1 : stars % 2 === 1; };
+
+const NOTEY = /^(?:stuff|insert|sew|weave|attach|place (?:the |a |safety |your )?(?:eyes?|marker|stitch marker)|add (?:the |some |safety |your )?(?:eyes?|stuffing|safety|filling)|put (?:the |in |your )?(?:eyes?|safety)|start (?:to )?stuff|begin (?:to )?stuff|continue (?:to )?stuff|now stuff|embroider|glue|leave|flatten|move|use a|mark|tip|note|hint|pull|steam|block|thread|pinch|fold|don't stuff|do not stuff|tighten|close (?:the|up)|if you|you (?:can|should|will|may|now)|i |we |this |these |happy |enjoy|thank|have fun|congrat|that's|your )/i;
+
+export function sortLines(lines: CleanLine[]): Sorted {
+  const why = new Map<number, string>();
+  const facts: Fact[] = [];
+  const parts: Part[] = [];
+  let part: Part | undefined;
+  let title = '';
+  let titleLine: number | undefined;
+  let section: Section | undefined;
+  /** the round or instruction a broken line may go on */
+  let open: (Block & { t: 'round' | 'free' }) | undefined;
+  let blankSince = false;
+  let pending: { text: string; line: number; make: number; head: Tok[] } | undefined;
+  /** next number in "1. … 2. …" lists */
+  let next = 1;
+
+  const newPart = (name: string, make: number, head: Tok[], line?: number): Part => {
+    const p: Part = { name, make, head, blocks: [], ...(line !== undefined ? { line } : {}) };
+    if (ONWARD.test(name) && parts.length) p.onward = true;
+    parts.push(p); next = 1; open = undefined;
+    return p;
+  };
+  const lastRound = (p: Part | undefined) => { for (let k = (p?.blocks.length ?? 0) - 1; k >= 0; k--) { const b = p!.blocks[k]; if (b.t === 'round') return b; } return undefined; };
+  const hasWork = (p: Part | undefined) => !!p && p.blocks.some((b) => b.t !== 'note');
+  /** the heading waiting for its first round becomes a part, or a note when the numbers just go on */
+  const settle = (from: number | undefined): void => {
+    const prev = part && lastRound(part);
+    const goesOn = from !== undefined && prev && from === prev.label.to + 1;
+    if (pending) {
+      const h = pending; pending = undefined;
+      if (goesOn) { part!.blocks.push({ t: 'note', text: h.text, line: h.line }); why.set(h.line, 'a heading'); return; }
+      if (part && !hasWork(part) && part.line === undefined) { part.name = h.text; part.make = h.make; part.head = h.head; part.line = h.line; } else part = newPart(h.text, h.make, h.head, h.line);
+      why.set(h.line, 'the name of a part');
+      return;
+    }
+    if (!part) { part = newPart('', 1, []); return; }
+    // numbering starts again without a heading
+    if (from === 1 && prev && prev.label.to >= 1) part = newPart(`Part ${parts.length + 1}`, 1, []);
+  };
+
+  const titles = new Set<string>();
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    let text = l.text;
+    if (!text.replace(/[\s*_=~.\-–#|]+/g, '')) { if (!text.trim()) blankSince = true; else why.set(l.line, 'a line of signs'); continue; }
+    const bare = text.replace(/^[\s*_#=~–"-]+|[\s*_#=~–"-]+$/g, '').trim();
+    if (JUNK.test(bare) && !labelAt(l, 0, next)) { why.set(l.line, /page/i.test(bare) || /^\d/.test(bare) ? 'a page number' : /©|copyright|rights/i.test(bare) ? 'a copyright line' : 'not part of the pattern'); section = /also like/i.test(bare) ? 'junk' : section; continue; }
+    if (title && titles.has(bare.toLowerCase()) && l.line !== titleLine) { why.set(l.line, 'the title again'); continue; }
+
+    const cuts = splitLine(l, next);
+    // --- what stands before the first label of the line ---
+    if (!cuts[0].found) {
+      const end = cuts[1]?.from ?? text.length;
+      loose({ ...l, text: text.slice(0, end), map: [...l.map.slice(0, end), l.map[end]] }, bare, i, cuts.length > 1);
+    }
+    for (let k = 0; k < cuts.length; k++) {
+      const f = cuts[k].found;
+      if (!f) continue;
+      if (section !== 'finishing' || f.label.from === 1) section = undefined;
+      settle(f.label.every ? undefined : f.label.from);
+      const end = cuts[k + 1]?.from ?? text.length;
+      const b: Block & { t: 'round' } = { t: 'round', label: f.label, toks: tokenize(l, f.end, end), lines: [l.line] };
+      part!.blocks.push(b);
+      open = b; next = (f.label.every ? f.label.from : f.label.to) + 1;
+    }
+    blankSince = false;
+  }
+  if (pending) { why.set(pending.line, 'a heading with nothing under it'); part?.blocks.push({ t: 'note', text: pending.text, line: pending.line }); }
+
+  /** A line, or the start of one, that has no round number. */
+  function loose(l: CleanLine, bare: string, i: number, before: boolean): void {
+    const toks = tokenize(l);
+    if (!toks.length) return;
+    const text = l.text;
+    const words = join(toks);
+    const st = words.filter(stitchy).length;
+    const only = bare.replace(/\s+/g, ' ');
+
+    // a round that is not finished: a broken line
+    if (open && hasWork(part) && section !== 'finishing' && section !== 'junk') {
+      const unfinished = openStar(open.toks);
+      const lastTok = open.toks[open.toks.length - 1];
+      const ended = lastTok && lastTok.k === 'p' && ['.', ':', ')', ']'].includes(lastTok.v);
+      const lower = /^[\s([*]*[a-z0-9([*]/.test(text) && !/^[A-Z]/.test(text);
+      const heading = headingOf(l, only, toks) !== undefined && st === 0;
+      const goes = isW(toks[0], 'rep') && toks.some((x) => isP(x, '*'));
+      const isCount = /^[\s([=–-]*\d+[\s)\]]*(?:sts?|stitches|sc|dc|hdc|tr|htr)?[\s).\]]*$/i.test(text);
+      if (!heading && !NOTEY.test(only) && ((unfinished && (st > 0 || /[*)\]]/.test(text) || lower)) || goes || (!blankSince && isCount && !ended) || (!blankSince && !ended && (lower || st > 0)) || (!blankSince && ended && lower && st > 0 && open.t === 'round' && !/[)\]]/.test(lastTok!.v)))) {
+        open.toks.push(...toks); if (!open.lines.includes(l.line)) open.lines.push(l.line);
+        return;
+      }
+    }
+
+    // sections
+    const sec = SECTION.find(([re]) => re.test(only));
+    if (sec && !(sec[1] === 'materials' && /^colou?rs? [a-z0-9]\b/i.test(only) && st > 0)) {
+      const rest = only.replace(sec[0], '').replace(/^[\s:–-]+/, '');
+      const heading = headingOf(l, only, toks);
+      if (sec[1] !== 'finishing' && !(heading && partAhead(i) && st === 0 && !/[:=]/.test(only) && sec[1] !== 'abbreviations' && sec[1] !== 'special' && sec[1] !== 'notes' && sec[1] !== 'materials' && sec[1] !== 'gauge')) {
+        section = sec[1];
+        facts.push({ toks, line: l.line, section });
+        why.set(l.line, reason(section, rest));
+        if (rest && section !== 'abbreviations' && section !== 'special' && !blankAhead(i)) { /* its own line may be all there is */ }
+        open = undefined;
+        return;
+      }
+      if (sec[1] === 'finishing' && hasWork(part)) {
+        section = 'finishing'; open = undefined;
+        part!.blocks.push({ t: 'note', text: only, line: l.line }); why.set(l.line, 'finishing: kept as a note');
+        return;
+      }
+    }
+    if (PLAIN_HEAD.test(only)) { section = undefined; why.set(l.line, 'a heading'); open = undefined; return; }
+
+    // the title: the first line that is no instruction
+    const heading = headingOf(l, only, toks);
+    if (!title && !hasWork(part) && !parts.length && (st === 0 || (!toks.some((x) => x.k === 'num' || isP(x, '*') || isP(x, '.')) && !join(toks).some((x) => isW(x, 'mr', 'fo')))) && only.length <= 90 && !/[:=]/.test(only.slice(0, -1)) && !(before && false)) {
+      title = only.replace(/[\s:–.-]+$/, '').replace(/^(["'])(.*)\1$/, '$2').replace(/"/g, ''); titleLine = l.line; titles.add(bare.toLowerCase()); titles.add(title.toLowerCase());
+      why.set(l.line, 'the title');
+      return;
+    }
+
+    if (section === 'junk') { why.set(l.line, 'not part of the pattern'); return; }
+
+    // "With color A:" on a line of its own
+    if (st === 0 && toks.length <= 7 && /^(?:with|using|change to|switch to|join)\b/i.test(only) && !isW(toks[toks.length - 1], 'hook') && toks.some((x, k) => isW(x, 'color', 'yarn') || colourName(toks, k) || /^[A-Z]{1,2}$/.test(x.raw)) && (pending || part || partAhead(i))) {
+      section = undefined;
+      if (!part || pending) settle(undefined);
+      const b: Block & { t: 'free' } = { t: 'free', toks, lines: [l.line] };
+      part!.blocks.push(b); open = undefined; return;
+    }
+    // a heading of a part
+    if (heading && partAhead(i)) { pending = { text: heading.name, line: l.line, make: heading.make, head: heading.head }; section = undefined; open = undefined; why.set(l.line, 'the name of a part'); return; }
+
+    if (section === 'finishing') { part?.blocks.push({ t: 'note', text: only, line: l.line }); why.set(l.line, 'finishing: kept as a note'); return; }
+
+    // definitions and explanations
+    const def = /^[^=:–]{1,40}(?:=|:|\s[–-]\s)\s*\S/.test(text) && !/^(?:foundation|setup|set-up|start|to (?:begin|start)|begin|base|beginning|ring)\b/i.test(only);
+    // "The ch-3 at the start of a round counts as a dc throughout."
+    if (words.some((x) => isW(x, 'counts', 'count', 'counted')) && words.some((x) => isW(x, 'ch', 'begch', 'tch')) && !words.some((x, k) => x.k === 'num' && (words[k + 1]?.k === 'stitch') && !isW(words[k - 1], 'first', 'as', 'a', '=')) && !words.some((x) => isP(x, '*') || isW(x, 'join', 'turn'))) {
+      facts.push({ toks, line: l.line, section: 'notes' }); why.set(l.line, 'a note about the pattern'); return;
+    }
+    const begins = blankSince && !(def && isDefinition(toks)) && startsWork(toks) && words[0] && (isW(words[0], 'ch', 'mr', 'with', 'using', 'make', 'beg') || (words[0].k === 'num' && isW(words[1], 'ch')));
+    if ((section === 'abbreviations' || section === 'special') && !begins) { facts.push({ toks, line: l.line, section }); why.set(l.line, 'an explanation of the stitches'); return; }
+    if (def && !hasWork(part) && !(toks[0].k === 'num') && isDefinition(toks)) { facts.push({ toks, line: l.line, section: section ?? 'special' }); why.set(l.line, 'an explanation of the stitches'); return; }
+
+    // instructions without a number
+    if (st > 0 && !NOTEY.test(only) && startsWork(toks)) {
+      section = undefined;
+      if (!part || pending) settle(undefined);
+      const b: Block & { t: 'free' } = { t: 'free', toks, lines: [l.line] };
+      part!.blocks.push(b); open = b; return;
+    }
+    if (hasWork(part) && !NOTEY.test(only) && words.some((x) => isW(x, 'rep', 'fo', 'turn', 'join')) && !isW(words[0], 'the', 'if')) {
+      const b: Block & { t: 'free' } = { t: 'free', toks, lines: [l.line] };
+      part!.blocks.push(b); open = b; return;
+    }
+    if (hasWork(part) && /^(?:work|continue|knit|crochet|go on)\b.*\b(?:even|straight|as established|in pattern|this way|until|for)\b/i.test(only)) {
+      const b: Block & { t: 'free' } = { t: 'free', toks, lines: [l.line] };
+      part!.blocks.push(b); open = undefined; return;
+    }
+    // what is left is said, not worked
+    open = undefined;
+    if (hasWork(part)) { part!.blocks.push({ t: 'note', text: only, line: l.line }); why.set(l.line, 'kept as a note'); return; }
+    facts.push({ toks, line: l.line, section });
+    why.set(l.line, section ? reason(section, only) : 'an introduction');
+  }
+
+  function blankAhead(i: number): boolean { return !lines[i + 1]?.text.trim(); }
+
+  /** Does a round 1, or the start of a piece, follow within a few lines? */
+  function partAhead(i: number): boolean {
+    let seen = 0;
+    for (let k = i + 1; k < lines.length && seen < 4; k++) {
+      const l = lines[k];
+      if (!l.text.trim()) continue;
+      const f = labelAt(l, 0, 1);
+      if (f) return true;
+      const t = tokenize(l);
+      const only = l.text.trim();
+      if (SECTION.some(([re, s]) => re.test(only) && s !== 'materials')) return false;
+      if (join(t).some(stitchy) && startsWork(t) && !NOTEY.test(only)) return true;
+      if (headingOf(l, only, t) && !/colou?r|yarn|with|using/i.test(only) && seen > 0) return false;
+      seen++;
+    }
+    return false;
+  }
+
+  return { title, ...(titleLine !== undefined ? { titleLine } : {}), parts, facts, why };
+}
+
+const reason = (s: Section, rest: string): string => s === 'materials' ? 'materials' : s === 'gauge' ? 'size and gauge' : s === 'abbreviations' || s === 'special' ? 'an explanation of the stitches' : s === 'notes' ? (rest ? 'a note about the pattern' : 'a heading') : s === 'junk' ? 'not part of the pattern' : 'finishing';
+
+/** "EARS (make 2, grey)", "Stem - white", "LEAF (Make 2)" → name, number, the rest. */
+function headingOf(l: CleanLine, only: string, toks: Tok[]): { name: string; make: number; head: Tok[] } | undefined {
+  if (only.length > 60 || /[.!?]$/.test(only.replace(/\.{2,}$/, '')) && only.split(' ').length > 3) return undefined;
+  toks = join(toks);
+  const words = only.replace(/\([^)]*\)/g, ' ').split(/\s+/).filter(Boolean);
+  if (words.length > 7) return undefined;
+  if (toks.some((t) => t.k === 'stitch' || t.k === 'tog' || t.k === 'inc' || (t.k === 'word' && (t.v === 'ch' || t.v === 'mr' || t.v === 'fo' || t.v === 'rep')))) return undefined;
+  if (/^(?:with|using|in|for|work|join|change|switch)\b/i.test(only)) return undefined;
+  if (/^\d/.test(only) && !/^\d+\s*(?:x|×)?\s*[a-z]/i.test(only)) return undefined;
+  let make = 1;
+  const mk = /(?:\bmake|\bwork)\s*(\d+|two|three|four|five|six|eight)\b|\(?\s*(?:x|×)\s*(\d+)\b|\b(\d+)\s*(?:x|×)(?![a-z0-9])|\((\d+)\)/i.exec(only);
+  if (mk) make = val(mk[1] ?? mk[2] ?? mk[3] ?? mk[4]) || 1;
+  const cut = only.search(/\s*(?:\(|\[|\s[–-]\s|:|,|\bmake\s+(?:\d|two|three|four)|\bin\s+[a-z]+$)/i);
+  let name = (cut > 0 ? only.slice(0, cut) : only).replace(/^\d+\s*(?:x|×)\s*/i, '').replace(/[^\p{L}\p{N}' &-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (!name) return undefined;
+  if (/[:=]/.test(only) && !/[:]\s*$/.test(only) && !mk && !/^[^:]*:\s*(?:\(|make)/i.test(only)) return undefined;
+  name = name.replace(/&/g, 'and');
+  return { name, make: Math.min(50, Math.max(1, make)), head: tokenize(l).slice(1) };
+}
+
+/** Does this line start with something to do? "Ch 4, …", "With color A, ch 5", "Make a magic ring", "Foundation: ch 22". */
+function startsWork(t: Tok[]): boolean {
+  const j = join(t);
+  let i = 0;
+  if (j.slice(0, 5).some((x) => isP(x, ':'))) i = j.findIndex((x) => isP(x, ':')) + 1;
+  for (let guard = 0; guard < 14 && i < j.length; guard++, i++) {
+    const x = j[i];
+    if (x.k === 'num' && (isW(j[i + 1], 'ch') || (j[i + 1]?.k === 'stitch'))) return true;
+    if (x.k === 'word' && (x.v === 'mr' || x.v === 'ch' || x.v === 'fo' || x.v === 'join' || x.v === 'sk')) return true;
+    if (x.k === 'stitch' || x.k === 'tog' || x.k === 'inc' || x.k === 'special') return true;
+    if (isP(x, '*') || isP(x, '(') || isP(x, '[')) continue;
+    if (x.k === 'p' && !isP(x, ',')) return false;
+    if (x.k === 'word' && ['i', 'you', 'the2', 'this', 'when', 'if', 'it', 'is', 'my', 'we', 'for2'].includes(x.v)) return false;
+  }
+  return false;
+}
+
+/** "Shell = 5 dc in the same st", "Color A = coral", "Yarn A - yellow", "beg sh = ch 3, …" */
+function isDefinition(t: Tok[]): boolean {
+  const j = join(t);
+  const eq = j.findIndex((x) => isP(x, '=') || isP(x, ':') || (isP(x, '–') || isP(x, '-')));
+  if (eq < 1) return false;
+  const left = j.slice(0, eq);
+  if (left.length > 8) return false;
+  if (left.some((x) => x.k === 'special' || x.k === 'inc') || isP(j[eq], '=')) return true;
+  if (left.some((x) => isW(x, 'color', 'yarn')) || (left.length === 1 && /^[A-Z]{1,2}$/.test(left[0].raw))) return true;
+  return left.every((x) => x.k === 'stitch' || (x.k === 'word' && ['ch', 'st', 'sp', 'sk', 'rnd', 'rep', 'tch', 'lp', 'blo', 'flo', 'mr', 'yo', 'beg', 'rs', 'ws', 'tog', 'fo', 'prev'].includes(x.v)));
+}

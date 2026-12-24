@@ -1,0 +1,140 @@
+/** The stitch count written behind a round: "(24)", "[24 dc]", "- 36 sts", "12 dc and 12 ch-1 sps". */
+import type { Graph, Terms } from '../graph/types';
+import { nodeCounts } from '../graph/targets';
+import { usType } from './write';
+import { isP, isW, STITCHES, type Tok } from './words';
+
+export interface CountPart { n: number; unit: 'st' | 'sp' | 'other' | string; len?: number }
+export interface Count { parts: CountPart[]; text: string; line: number }
+
+const FILLER = ['total', 'in', 'all', 'now', 'have', 'you', 'should', 'will', 'a', 'of', 'the', 'made', 'for', 'and', 'at', 'end', 'rnd', 'row', 'count', 'makes', 'corner', 'each', 'complete', 'each2', 'altogether', 'giving', 'approx', 'around', 'approximately', 'plus'];
+
+/** Words that are a count and nothing else. */
+export function parseCount(t: Tok[]): Count | undefined {
+  const w = t.filter((x) => !(x.k === 'p' && [',', ';', '.', '=', ':', '-', '–', '(', ')', '[', ']', '"'].includes(x.v)));
+  if (!w.length || w.length > 24) return undefined;
+  const parts: CountPart[] = [];
+  let i = 0;
+  while (i < w.length) {
+    const c = w[i];
+    if (c.k !== 'num') { if (c.k === 'word' && FILLER.includes(c.v)) { i++; continue; } return undefined; }
+    const n = c.n!;
+    i++;
+    // the unit
+    const a = w[i];
+    if (!a || a.k === 'num') { parts.push({ n, unit: 'st' }); continue; }
+    // "4 x 3-dc clusters"
+    if (isW(a, 'x') && w.length > i + 1) { if (w.slice(i + 1).every((x) => x.k === 'num' || x.k === 'stitch' || x.k === 'special' || isW(x, 'group', 'groups', 'st'))) { parts.push({ n, unit: 'other' }); i = w.length; continue; } return undefined; }
+    if (isW(a, 'ch')) {
+      let len: number | undefined;
+      i++;
+      if (w[i]?.k === 'num') { len = w[i].n; i++; }
+      if (isW(w[i], 'corner')) i++;
+      if (isW(w[i], 'sp', 'lp')) { i++; parts.push({ n, unit: 'sp', ...(len !== undefined ? { len } : {}) }); } else parts.push({ n, unit: len !== undefined ? 'sp' : 'other', ...(len !== undefined ? { len } : {}) });
+      continue;
+    }
+    if (isW(a, 'st')) { i++; parts.push({ n, unit: 'st' }); continue; }
+    if (isW(a, 'sp', 'lp')) { i++; parts.push({ n, unit: 'sp' }); continue; }
+    if (a.k === 'stitch' && (STITCHES.has(a.v) || a.v === 'rsc') && !a.post) { i++; if (isW(w[i], 'st')) i++; parts.push({ n, unit: a.v }); continue; }
+    if (a.k === 'stitch' || a.k === 'special' || a.k === 'tog' || a.k === 'inc') { i++; if (isW(w[i], 'st', 'sp')) i++; parts.push({ n, unit: 'other' }); continue; }
+    if (a.k === 'word' && FILLER.includes(a.v)) { parts.push({ n, unit: 'st' }); continue; }
+    if (a.k === 'word' && /^(?:petal|group|repeat|rep|corner|point|spoke|loop|fan|leaf|leaves|motif|ripple|ridge|v|vs|block|square|mesh|scallop|bump|points|spokes|leg|legs|groups|picot|knot|knots|row|rnd|flower|flowers|wave|waves|cm|inches|inch)s?$/.test(a.v)) { i++; parts.push({ n, unit: 'other' }); continue; }
+    return undefined;
+  }
+  if (!parts.length) return undefined;
+  return { parts, text: t.map((x, k) => (k && !x.tight ? ' ' : '') + x.raw).join('').trim(), line: t[0].line };
+}
+
+/** Take the count out of the words of a round. */
+export function takeCount(t: Tok[]): { toks: Tok[]; count?: Count } {
+  // a bracket near the end with only "turn", "join", "fasten off" and the like behind it
+  const quiet = (a: number): boolean => {
+    for (let k = a; k < t.length; k++) {
+      const x = t[k];
+      if (x.k === 'p') { if (x.v === '*' || x.v === '**') return false; continue; }
+      if (x.k === 'stitch' && x.v !== 'slst') return false;
+      if (x.k === 'tog' || x.k === 'inc' || x.k === 'special') return false;
+      if (isW(x, 'rep', 'x', 'times', 'in') && k === a) return false;
+      if (isW(x, 'in', 'around') && !t.slice(a, k).some((y) => isW(y, 'join') || y.k === 'stitch')) return false;
+    }
+    return true;
+  };
+  for (let b = t.length - 1; b >= 0; b--) {
+    if (!isP(t[b], ')') && !isP(t[b], ']')) continue;
+    let d = 0, a = b;
+    for (; a >= 0; a--) { if (isP(t[a], ')') || isP(t[a], ']')) d++; else if (isP(t[a], '(') || isP(t[a], '[')) { d--; if (d === 0) break; } }
+    if (a < 0) break;
+    const c = parseCount(t.slice(a + 1, b));
+    if (c && quiet(b + 1) && (a > 0 || b < t.length - 1 || true)) return { toks: [...t.slice(0, a), ...t.slice(b + 1)], count: c };
+    b = a;
+  }
+  // "– 36 sts", "= 24", ": 16 sc"
+  for (let a = t.length - 1; a >= 1; a--) {
+    const x = t[a];
+    if (x.k !== 'p') continue;
+    if (!['-', '–', '=', ':', '.', ';', ','].includes(x.v)) { if (x.v === '*' || x.v === ')' || x.v === ']') break; continue; }
+    // up to the next full stop or the end
+    let b = a + 1; while (b < t.length && !isP(t[b], '.')) b++;
+    const words = t.slice(a + 1, b);
+    if (!words.length) continue;
+    const c = parseCount(words);
+    if (!c || !quiet(b)) { if (x.v === '-' || x.v === '–' || x.v === '=') continue; if (c) continue; if (words.length > 14) break; continue; }
+    const strong = x.v === '–' || x.v === '=' || (x.v === '-' && !x.tight) || (x.v === ':' && a > 2);
+    // ". 26 DC." — a sentence of its own that says how many there are now
+    const exhausted = t.slice(0, a).some((y) => isW(y, 'around', 'across', 'end', 'each', 'join', 'rep') || isP(y, '*') || isP(y, ')') || (y.k === 'stitch' && y.v === 'slst'));
+    if (strong || (x.v === '.' && exhausted && words.length >= 1 && (words.length > 1 || words[0].k === 'num')) || (x.v === ';' && exhausted && words.length > 1)) return { toks: [...t.slice(0, a), ...(b < t.length ? t.slice(b) : [])], count: c };
+  }
+  return { toks: t };
+}
+
+export interface Made { stitches: number; by: Record<string, number>; spaces: Record<number, number>; allSpaces: number; chains: number }
+
+export function madeIn(g: Graph, r: number): Made {
+  const R = g.rounds[r];
+  const m: Made = { stitches: 0, by: {}, spaces: {}, allSpaces: 0, chains: 0 };
+  if (!R || R.first < 0) return m;
+  for (let i = R.first; i <= R.last; i++) {
+    const n = g.nodes[i];
+    if (nodeCounts(n)) { m.stitches++; const t = n.type === 'ch' ? n.countsAs! : n.type; m.by[t] = (m.by[t] ?? 0) + 1; } else if (n.type === 'ch' && n.role !== 'tch') m.chains++;
+  }
+  for (const s of g.spaces) if (s.round === r && s.kind === 'chsp') { m.allSpaces++; m.spaces[s.chains.length] = (m.spaces[s.chains.length] ?? 0) + 1; }
+  return m;
+}
+
+/** Do the stitches made agree with what is written? `loose`: only when its chains or spaces are counted along. */
+export function agrees(c: Count, m: Made, terms: Terms): 'yes' | 'loose' | 'no' | 'open' {
+  let open = false, loose = false;
+  for (const p of c.parts) {
+    if (p.unit === 'other') { open = true; continue; }
+    if (p.unit === 'sp') {
+      const have = p.len !== undefined ? m.spaces[p.len] ?? 0 : m.allSpaces;
+      if (have !== p.n) return 'no';
+      continue;
+    }
+    if (p.unit === 'st') {
+      if (p.n === m.stitches) continue;
+      if (m.chains > 0 && (p.n === m.stitches + m.chains || p.n === m.stitches + m.allSpaces || p.n === m.allSpaces)) { loose = true; continue; }
+      return 'no';
+    }
+    const t = usType(p.unit, terms);
+    if (!t) { open = true; continue; }
+    const have = m.by[t] ?? 0;
+    if (have === p.n) continue;
+    // "(24 dc)" for a round of dc and a few others is mostly the total
+    if (c.parts.length === 1 && p.n === m.stitches) { loose = true; continue; }
+    return 'no';
+  }
+  return loose ? 'loose' : open ? 'open' : 'yes';
+}
+
+/** The count as the notation writes it. */
+export function writeCount(c: Count | undefined, m: Made, terms: Terms): string {
+  if (c && c.parts.every((p) => p.unit !== 'other') && agrees(c, m, terms) === 'yes') {
+    const bare = c.parts.filter((p) => p.unit === 'st');
+    if (bare.length <= 1) return `(${[...bare, ...c.parts.filter((p) => p.unit !== 'st')].map((p) => (p.unit === 'st' ? `${p.n}` : p.unit === 'sp' ? (p.len !== undefined ? `${p.n} ch-${p.len} ${p.n === 1 ? 'sp' : 'sps'}` : `${p.n} sps`) : `${p.n} ${p.unit}`)).join(', ')})`;
+  }
+  if (m.stitches > 0) return `(${m.stitches})`;
+  const lens = Object.entries(m.spaces);
+  if (lens.length === 1) return `(${lens[0][1]} ch-${lens[0][0]} ${lens[0][1] === 1 ? 'sp' : 'sps'})`;
+  return '';
+}
