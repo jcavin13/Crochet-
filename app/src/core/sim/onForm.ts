@@ -9,6 +9,7 @@
 import type { SimConfig } from '../params';
 import { neckDrop, outline, Profile, same, scaled, slope, type FormSpec } from '../form/shape';
 import { dcos, dsin, npMean } from './detmath';
+import { vectors, type Vectors } from './fastpass';
 import { referenceEmbedding } from './embedding';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { BEND_COURSE, COURSE, countsAsStitch, roundNodeIds, WALE, type Network } from './network';
@@ -61,9 +62,12 @@ function lieOf(net: Network, p: BallPart, spec: FormSpec): Lie {
 export class FormSettle {
   readonly opt: Lbfgs;
   private readonly x: Float64Array;
-  constructor(net: Network, readonly k: number, private readonly on: readonly Profile[], private readonly which: Int32Array, private readonly held: Float64Array, y0: Float64Array, gtol: number) {
+  private readonly room: Vectors | null;
+  /** `fast`: with the faster loop where there is one (fastpass.ts); it has to be run to its end at once then, as a ball. */
+  constructor(net: Network, readonly k: number, private readonly on: readonly Profile[], private readonly which: Int32Array, private readonly held: Float64Array, y0: Float64Array, gtol: number, fast = false) {
     const N = net.nParticles, x = this.x = new Float64Array(3 * N), gx = new Float64Array(3 * N), q = new Float64Array(4);
     const S: SpringSet = { n: N, m: net.m, I: net.I, J: net.J, L: net.L, kL: Float64Array.from(net.k, (v, i) => v / net.L[i]), slack: net.slack };
+    this.room = fast ? vectors(2 * N, 43) : null; // (20 pairs, the direction, and a pair on its way in)
     this.opt = new Lbfgs((y, gy) => {
       this.lay(y);
       const E = springEnergy(S, x, gx);
@@ -74,7 +78,7 @@ export class FormSettle {
         gy[2 * i] = out * c - round * d; gy[2 * i + 1] = out * d + round * c;
       }
       return E;
-    }, y0, { gtol, maxIter: 20000 });
+    }, y0, { gtol, maxIter: 20000, vectors: this.room });
   }
   private lay(y: ArrayLike<number>) {
     const { x, k, on, which, held } = this, q = new Float64Array(4);
@@ -84,7 +88,7 @@ export class FormSettle {
       x[3 * i] = (k * q[0] * a) / l; x[3 * i + 1] = (k * q[0] * b) / l; x[3 * i + 2] = k * q[1];
     }
   }
-  run(deadline = Infinity) { return this.opt.run(deadline); }
+  run(deadline = Infinity) { const st = this.opt.run(this.room ? Infinity : deadline); this.room?.free(); return st; }
   positions(): Float64Array { this.lay(this.opt.x); return Float64Array.from(this.x); }
 }
 
@@ -242,7 +246,7 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
           // from the last size to this one everything moves along with the form
           const f = k / before, held = new Float64Array(N).fill(-1); before = k;
           for (const i of pinned) held[i] = same(k * foot);
-          now = new FormSettle(lace, k, on, which, held, f === 1 ? y : y.map((v) => v * f), goal === 'settle' ? 2e-4 : 2e-3);
+          now = new FormSettle(lace, k, on, which, held, f === 1 ? y : y.map((v) => v * f), goal === 'settle' ? 2e-4 : 2e-3, quick);
         }
         const st = now.run(deadline), X = now.positions();
         if (goal === 'size' || goal === 'settle') shown = X;
