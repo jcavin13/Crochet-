@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { brimRound, HAT_STYLES, planHat, HEAD_SIZES } from '@/core/hat';
 import { compilePattern } from '@/core/notation';
 import { simConfig } from '@/core/params';
-import { buildNetwork, closedParts } from '@/core/sim';
+import { buildNetwork, closedParts, setupStuffing } from '@/core/sim';
 import { useSettings } from '@/store';
 import { HatDesigner } from './HatDesigner';
 import { whyNot } from './parts';
@@ -92,6 +92,18 @@ describe('the hat page', () => {
     expect(ties(on({ headCm: 53 }))).toBe(false); expect(ties(on({ size: 'child', headCm: 55 }))).toBe(true);
     // never on without being chosen
     expect(on({})).not.toMatch(/checked=""[^>]*\/><span[^>]*><\/span><span>Ties/);
+  });
+  it('earflaps in 3D: both hang on the filled hat, seen from where both show; ties are left out, and the page says so', () => {
+    for (const flaps of [{}, { ties: true }]) {
+      const p = planHat({ ...HAT_STYLES[0].design, flaps }), j = setupStuffing(buildNetwork(compilePattern(p.text).pattern!, p.params), simConfig, { stretch: 0.03, sewn: true });
+      j.run(Infinity);
+      expect(j.converged()).toBe(true);
+      expect(j.report()).toMatchObject({ flaps: ['Right flap', 'Left flap'], leftOut: flaps.ties ? ['Right tie', 'Left tie'] : [], crossings: 0 });
+    }
+    const src = readFileSync(fileURLToPath(new URL('Results.tsx', import.meta.url)), 'utf8');
+    expect(src).toContain('hanging straight down'); expect(src).toContain('The ties are left out.'); expect(src).not.toContain('not drawn here yet');
+    expect(src).toContain('turn={plan.flaps ? FLAPS_TURN : undefined}');
+    expect(readFileSync(fileURLToPath(new URL('FilledOut.tsx', import.meta.url)), 'utf8')).toContain('turn={turn}');
   });
   it('earflaps on an edge that does not take them: greyed out, with the reason', () => {
     for (const brim of ['folded', 'rolled', 'bucket', 'sun'] as const) {

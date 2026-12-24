@@ -19,7 +19,10 @@ const EDGE_3D: Partial<Record<BrimKind, string>> = {
   folded: 'The rib is shown at its full depth, not folded up.', rolled: 'The edge is shown before it is rolled up.',
   bucket: BRIM_3D, sun: BRIM_3D,
 };
-const FLAPS_3D = 'The earflaps are not drawn here yet; the drawing shows them.';
+/** Straight down is assumed (docs/audit/2026-12-23-hat-flaps/). */
+const FLAPS_3D = 'The earflaps are shown hanging straight down. In life their sides may curl in or out.', TIES_3D = 'The ties are left out.';
+/** Degrees round the hat from which it is first seen, so that both flaps show (0 is its right side, 95 its front). */
+const FLAPS_TURN = 60;
 const FilledOut = lazy(() => import('./FilledOut'));
 
 export type ResultTab = 'pattern' | 'chart' | '3d' | 'yarn' | 'heads';
@@ -96,7 +99,7 @@ export function Results({ plan, units, tab, onTab, compiled, title, onTitle, ope
       </> : wait))}
       {panel('3d', show3d && (pattern
         ? <Suspense fallback={<p className="ht-wait small muted" role="status">Loading the 3D view…</p>}>
-            <FilledOut key={plan.text} pattern={pattern} params={plan.params} brim={brimRound(plan)} note={plan.flaps ? FLAPS_3D : EDGE_3D[d.brim]} />
+            <FilledOut key={plan.text} pattern={pattern} params={plan.params} brim={brimRound(plan)} turn={plan.flaps ? FLAPS_TURN : undefined} note={plan.flaps ? `${FLAPS_3D}${plan.flaps.ties ? ` ${TIES_3D}` : ''}` : EDGE_3D[d.brim]} />
           </Suspense>
         : wait))}
       {panel('yarn', tab === 'yarn' && (pattern
