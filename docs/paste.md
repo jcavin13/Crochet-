@@ -57,6 +57,7 @@ multiple of 6 + 1"; borders round a piece worked in rows; rounds told in sentenc
 - Corner to corner, chainless foundations, short rows, joining motifs as you go, stitches into rounds further down than plain "of Rnd 3".
 - "Continue increasing in this way": it needs the rounds written out.
 - Sewing and assembly are kept as notes; the parts are not joined to each other.
+- Pieces of more than 50,000 stitches (the app's own limit): as many rows as fit are shown, and it says so.
 - Pictures, PDFs and scans: the words have to be copied out first. English only.
 - Of a pattern with sizes, the first one is read; the others can be chosen.
 - Prose of the 19th century mostly not: see the numbers.

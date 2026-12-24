@@ -111,6 +111,14 @@ describe('questions and counts', () => {
     expect(rows.number).toMatchObject({ unit: 'rows' });
     expect(readPattern('Ch 11.\nRow 1: sc in 2nd ch from hook and in each ch across.\nRow 2: ch 1, turn, sc in each st across.\nRepeat Row 2 until piece measures 20 cm.', { answers: { [`rows:4`]: '9' } }).text).toMatch(/Rows 2-9:/);
   });
+  it('more rows than the app can hold: as many as fit, and it says so; it does not hang', () => {
+    const a = performance.now();
+    const r = readPattern('Row 1: Ch 200, sc in 2nd ch from hook and across\nRow 2: ch 1, turn, sc in each st across\nRepeat row 2 until 1000 rows');
+    expect(performance.now() - a).toBeLessThan(20_000);
+    expect(r.ok).toBe(true);
+    expect(r.text).toMatch(/Rows 2-2\d\d: ch 1, sc in each st across\./);
+    expect(r.remarks.find((m) => m.kind === 'count')!.text).toMatch(/bigger than the app can hold \(50,000 stitches\)\. 2\d\d rows are shown/);
+  });
   it('US or UK from the words, asked when it stays open', () => {
     expect(readPattern('Rnd 1: ch 3, 11 tr in magic ring, ss to top of ch\nRnd 2: 1 dc in each st, miss none').terms).toBe('UK');
     expect(readPattern('Rnd 1: 6 sc in magic ring').terms).toBe('US');

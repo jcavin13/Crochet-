@@ -86,6 +86,7 @@ interface State {
 interface PartRead { part: Part; name: string; rows: RowOut[]; works: Work[]; stopped?: { work: Work; why: string }; state?: State; tail: { text: string; line: number; more?: number[] }[]; kind: 'Rnd' | 'Row' }
 
 const WIDTH = 16;
+const TOO_BIG = 'From here on the piece is bigger than the app can hold';
 const LEAD = new Set(['foundation', 'ring', 'row', 'rnd', 'base', 'beg', 'to', 'setup', 'set', 'up', 'ch', 'finish', 'end', 'off', 'the', 'border', 'edging', 'edge', 'trim', 'brim', 'center', 'last', 'final', 'first', 'next', 'now', 'pattern', 'instructions', 'color']);
 
 export function readPattern(raw: string, opts: PasteOptions = {}): PasteResult {
@@ -546,12 +547,15 @@ class Reader {
       const next: State[] = [];
       let why = '';
       let worst: { why: string } | undefined;
+      let full = false;
       for (const s of here) {
         const got = this.step(s, rows, i, kind, tube);
+        if (got.why?.startsWith(TOO_BIG)) { full = true; why = got.why; break; }
         for (const g of got.states) next.push(g);
         if (got.why && !why) { why = got.why; worst = { why }; }
       }
       void worst;
+      if (full) { stop = { work: row.work, why, states: [...here, ...later] }; break; }
       if (!next.length && !later.length) { stop = { work: row.work, why: why || 'not understood', states: here }; break; }
       states = this.prune([...next, ...later], i);
       done.length = 0;
@@ -619,6 +623,7 @@ class Reader {
   /** All readings of one round on one state. */
   private step(s: State, rows: Row[], i: number, kind: 'Rnd' | 'Row', tube: boolean): { states: State[]; why?: string } {
     const w = rows[i].work;
+    if (s.graph && s.graph.nodes.length > 47_000) return { states: [], why: `${TOO_BIG} (50,000 stitches)` };
     const usual = this.stepWith(s, rows, i, kind, tube, w);
     if (!w.other || usual.states.some((x) => x.evidence <= s.evidence + 0.5)) return usual;
     // ". 2 sc." at the end was taken for a count; perhaps it is work
@@ -811,6 +816,10 @@ class Reader {
       if (!Array.from({ length: L }, (_, k) => k).every((k) => tail[k].text === tail[k + L].text && tail[k].count === tail[k + L].count && (tail[k + L].row.work.id === rows[i - L + k].work.id))) continue;
       let j = i;
       while (j < rows.length && rows[j].work.id === rows[j - L].work.id && !rows[j].work.before.length && (rows[j].work.items === rows[j - L].work.items)) j++;
+      if (j - i < 2) continue;
+      // (no more than the app can hold: 50,000 stitches)
+      const g0 = st.graph, last = g0?.rounds[g0.rounds.length - 1];
+      if (g0 && last && last.first >= 0) { const per = Math.max(1, last.last - last.first + 1); j = Math.min(j, i + Math.max(0, Math.floor((48_000 - g0.nodes.length) / per))); }
       if (j - i < 2) continue;
       const more: RowOut[] = [];
       for (let k = i; k < j; k++) { const src = tail[L + ((k - i) % L)]; more.push({ ...src, row: rows[k], no: st.out[st.out.length - 1].no + 1 + (k - i), notes: [], ...(src.colour ? {} : {}) }); }
@@ -1016,6 +1025,8 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
     const good = parts.map((p, k) => ({ p, k })).filter(({ p }) => p.rows.length > 0);
     if (good.length) { put(''); for (const { p, k } of good) put(p.part.make > 1 ? `make ${p.part.make} ${names[k]}: ${names[k]}.` : `make ${names[k]}: ${names[k]}.`, p.part.line ? [p.part.line] : []); }
   }
+  // more rows than the app can hold
+  for (const p of parts) if (p.stopped?.why.startsWith(TOO_BIG)) reader.remarks.push({ line: p.stopped.work.lines[0], kind: 'count', text: `${p.stopped.why}. ${p.rows.at(-1)?.no ?? 0} ${p.kind === 'Row' ? 'rows' : 'rounds'} are shown.` });
   // "Repeat Rows 2 and 3 to the length you like": does the piece keep its width?
   for (const q of reader.questions.values()) if (q.kind === 'rows') for (const p of parts) {
     const n = p.rows.filter((r) => r.row.work.lines.includes(q.at.line)).map((r) => parseInt(/\d+/.exec(r.count)?.[0] ?? '', 10));
