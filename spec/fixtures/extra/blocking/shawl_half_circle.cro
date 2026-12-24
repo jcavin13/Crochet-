@@ -1,0 +1,21 @@
+title: shawl half circle
+terms: US
+notation: 2
+params: worsted-4_5.0mm
+source: original (lace shawl designer), a small one for physics.md 7.9
+license: CC0-1.0
+
+Row 1: mr, ch 4 (counts as dc, ch 1), (3 dc, ch 1, 3 dc) in ring, ch 1, dc in ring. (8)
+Row 2: ch 3 (counts as dc), dc in next sp, ch 1, (3 dc, ch 1, 3 dc) in next sp, ch 1, dc in next sp, dc in top of tch. (10)
+Row 3: ch 4 (counts as dc, ch 1), (3 dc, ch 1, 3 dc) in next sp, ch 1, 3 dc in next sp, ch 1, (3 dc, ch 1, 3 dc) in next sp, ch 1, sk next dc, dc in top of tch. (17)
+Row 4: ch 3 (counts as dc), dc in next sp, *ch 1, 3 dc in next sp* x2, ch 1, (3 dc, ch 1, 3 dc) in next sp, ch 1, 3 dc in next sp, ch 1, dc in next sp, dc in top of tch. (19)
+Row 5: ch 4 (counts as dc, ch 1), dc in next sp, ch 5, (dc, ch 5, dc) in next sp, ch 5, dc in next sp, *ch 5, (dc, ch 5, dc) in next sp* x2, ch 5, dc in next sp, ch 1, sk next dc, dc in top of tch. (11)
+Row 6: ch 8 (counts as dc, ch 5), sk next sp, dc in next sp, *ch 5, dc in next sp* x3, ch 5, (dc, ch 5, dc) in next sp, *ch 5, dc in next sp* to last 2 sts, ch 5, sk next sp, dc in top of tch. (11)
+Row 7: ch 4 (counts as dc, ch 1), cl in next sp, ch 5, cl in next sp, ch 5, (cl, ch 5, cl) in next sp, *ch 5, cl in next sp* x4, ch 5, (cl, ch 5, cl) in next sp, *ch 5, cl in next sp* to end, ch 1, dc in top of tch. (14)
+Row 8: ch 8 (counts as dc, ch 5), sk next sp, dc in next sp, ch 5, dc in next sp, *ch 5, (dc, ch 5, dc) in next sp, (ch 5, dc in next sp) x2* to last 2 sts, ch 5, sk next sp, dc in top of tch. (16)
+Row 9: ch 4 (counts as dc, ch 1), dc in next sp, *ch 5, dc in next sp* x6, ch 5, (dc, ch 5, dc) in next sp, *ch 5, dc in next sp* to end, ch 1, dc in top of tch. (18)
+# Border
+Row 10: ch 1, sc in same st, ch 3, sc in next sp, *ch 5, sk next sp, (2 dc, ch 2, 2 dc) in next sp, ch 5, sk next sp, sc in next sp* x4, ch 3, sc in top of tch. (23)
+Row 11: ch 1, sc in same st, ch 3, sc in next sc, *ch 3, tr in next 2 dc, (2 tr, ch 2, 2 tr) in next ch-2 sp, tr in next 2 dc, ch 3, sc in next sc* x4, ch 3, sc in next sc. (39)
+Row 12: ch 1, sc in same st, ch 3, sc in next sc, *ch 2, tr in next 4 tr, (2 tr, picot, 2 tr) in next ch-2 sp, tr in next 4 tr, ch 2, sc in next sc* x4, ch 3, sc in next sc. (55)
+Fasten off.

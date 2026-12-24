@@ -111,7 +111,7 @@ export type Place =
    */
   | { kind: 'next'; n?: number; unit: Unit; corresponding?: true }
   /** each [of next n] unit [around|across|to end|across to corner] */
-  | { kind: 'each'; n?: number; unit: Unit; extent?: Extent }
+  | { kind: 'each'; n?: number; unit: Unit; extent?: Extent; stop?: Stop }
   /**
    * Nth ch from hook. `skipped`: a note on the chains skipped at the hook end, written after it:
    *  - `(skipped ch count as dc, sp)` (notation.md 3.14): a counting turning chain (`type`), and
@@ -199,11 +199,17 @@ export interface Target {
  * corner` (= `to corner`, `to next corner`; notation.md 3.9). In a round that has corners,
  * `across` also stops at the next corner.
  */
-export type Extent = 'around' | 'across' | 'end' | 'corner';
+export type Extent = 'around' | 'across' | 'end' | 'corner' | 'stop';
+
+/**
+ * Where a repeat or an `each` place stops short of the end (extent `stop`, notation.md 3.18): right before the next
+ * place of that kind (`to next ch-2 sp`: the spine of a triangle), or before the last n stitches (`to last st`).
+ */
+export type Stop = { kind: 'before'; unit: Unit } | { kind: 'last'; n: number };
 
 export type Times =
   | { kind: 'n'; n: number }
-  | { kind: Extent };
+  | { kind: Extent; stop?: Stop };
 
 export interface StitchItem {
   kind: 'stitch';
@@ -434,6 +440,11 @@ export interface RoundAst {
    * fastened off after the label's LAST round (not after each round of the range).
    */
   fastenAfter?: Span;
+  /**
+   * `Rows 7-30: repeat Rows 3-6.` (notation.md 3.18): the label's rows are worked as those rows were, in turn from the
+   * first; `items` is empty. A count after it is the count of the label's last row. `times`: a stated number of times.
+   */
+  like?: { word: string; from: number; to: number; times?: { n: number; more?: true }; span: Span };
 }
 
 export interface HeaderAst {

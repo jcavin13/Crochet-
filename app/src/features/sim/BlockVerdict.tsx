@@ -11,13 +11,13 @@ export const SEWN_NOTE = 'Shown with the ends sewn together. The seam is not par
 export const UNSETTLED_NOTE = 'the solve did not settle; treat this verdict as uncertain';
 const UNSETTLED_TITLE = 'The blocked solve stopped before the forces balanced, so the shape shown and the verdict drawn from it may change with a better solve.';
 
-type VerdictInput = Pick<FlatBlockSummary, 'verdict' | 'disagrees' | 'convergence'> & Partial<Pick<FlatBlockSummary, 's' | 'shownS' | 'natural' | 'naturalBound' | 'notJudged' | 'rounds'>>;
+type VerdictInput = Pick<FlatBlockSummary, 'verdict' | 'disagrees' | 'convergence'> & Partial<Pick<FlatBlockSummary, 's' | 'shownS' | 'natural' | 'naturalBound' | 'notJudged' | 'rounds' | 'byLength'>>;
 
 /** (A2, 2026-12-10) The reliability rule needs the pin-out sizes and the rounds judged; without them, none. */
 export function reliabilityOf(flat: VerdictInput) {
   const { s, shownS, natural, naturalBound, rounds } = flat;
   if (s === undefined || shownS === undefined || natural === undefined || naturalBound === undefined || !rounds) return null;
-  return verdictReliability({ verdict: flat.verdict, s, shownS, natural, naturalBound, rounds, notJudged: flat.notJudged ?? [] });
+  return verdictReliability({ verdict: flat.verdict, s, shownS, natural, naturalBound, rounds, notJudged: flat.notJudged ?? [], byLength: flat.byLength });
 }
 
 export function BlockVerdict({ flat }: { flat: VerdictInput }) {

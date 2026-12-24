@@ -19,6 +19,7 @@ import { dcos, dsin, npMean } from './detmath';
 import { armBases, findLeaves, findPointedLoops, findSpines, onArm, spineTrees, type PointedLoop, type Spine } from './spine';
 import { buildOutline, type Outline } from './outline';
 import { c2cPlan, c2cTilesSim, type C2CNet } from './c2c';
+import { shawlLayout, type Shawl } from './shawl';
 import { buildProjectNetwork, type ProjectNet } from './project';
 
 /** the shortest rest length of a spring, as a fraction of a chain's width (audit 2026-12-08) */
@@ -70,6 +71,8 @@ export interface Network {
   course?: CourseGroups;
   /** (round 12, not version 1) an oval worked round a foundation chain: its stadium reference (E2o, stadium.ts) */
   stadium?: Stadium;
+  /** (7.9, not version 1) a shawl in turned rows from the middle of the long edge: its flat drawing (shawl.ts) */
+  shawl?: Shawl;
   /** (N33, not version 1) per node: a chain of a chain space that a counting stitch is worked into itself */
   borne?: Uint8Array;
 }
@@ -666,7 +669,15 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     const rb = Cb / alpha, rt = rb + hh;
     return Math.sqrt(hh * hh + 4 * rt * rb * sq(dsin(0.5 * alpha * x)));
   };
+  // the planar layout of rows, borders and polygon rounds (N8–N10), used below
+  const laid = buildOutline(g, wEff, w, h, cfg.flatness?.chain_nominal ?? 0.85, cfg.flatness?.tol ?? 0.1, v1 ? {} : { evenSides: true, wedges: true, roundFans: true, spread: true, narrow: inRows, c2c });
   const ref = new Reference(g, anchors, cg, n);
+  // (7.9) a shawl in turned rows has its own flat drawing; its stitches stand on the ones below at their own height, not at
+  // the slant that rows laid side by side as rectangles would give them
+  // (a half square of so many rows, N16, is a shawl too)
+  const shawl = inRows && !c2c && (!laid || laid.roundKind[0] === 'halfbase') ? shawlLayout({ g, w: wEff, h, counting, anchors }) : null;
+  const outline = shawl ? null : laid;
+  if (shawl) ref.sigma.clear();
   const G = cg.group;
   const seam = (a: number, b: number) => counting[a] && counting[b] && G[a] !== G[b] && ref.has(b, a);
   // N31: the yarn's step up into the next round, where it does not leave from a stitch (seam): from the
@@ -831,7 +842,6 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   // layout (outline.ts): wale, shear and wale-bend rest lengths are layout distances; course
   // springs keep the stitch widths, bent by the chord/arc ratio of the reference curve; the
   // foundation span takes the first row's length
-  const outline = buildOutline(g, wEff, w, h, cfg.flatness?.chain_nominal ?? 0.85, cfg.flatness?.tol ?? 0.1, v1 ? {} : { evenSides: true, wedges: true, roundFans: true, spread: true, narrow: inRows, c2c });
   if (outline) applyOutline(outline, g.nodes.map((nd) => nd.round), counting, chspChain, Lc, gi, gj, gL, gt);
   // E2o (round 12, not for version 1): an oval round a foundation chain takes its wale, shear and
   // wale-bend rest lengths from its stadium (stadium.ts), its foundation chain the straight sides'
@@ -1195,6 +1205,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     nNodes: n, nParticles, m, I, J, L, k: K, kind, slack, springs,
     particleRound: Int32Array.from(prounds), virtualSpace, spaceParticle, anchors,
     width: w, height: h, graph: g, params, spines, pointedLoops, outline, course: cg, c2c, borne,
+    ...(shawl ? { shawl } : {}),
     ...(stadium ? { stadium } : {}),
   };
 }

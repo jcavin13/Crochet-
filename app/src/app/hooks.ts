@@ -137,7 +137,7 @@ export type StitchParamSet = {
   id: string; label: string; yarn_weight?: string; hook_mm?: number; status?: string; provenance?: string;
   stitches: Record<string, StitchParam>;
 };
-export type StitchParamsFile = { version: string; units: string; default_set: string; sets: StitchParamSet[] };
+export type StitchParamsFile = { version: string; units: string; default_set: string; sets: StitchParamSet[]; open_sets: StitchParamSet[] };
 
 const paramsFile = stitchParams as unknown as StitchParamsFile;
 
@@ -151,7 +151,7 @@ export function useStitchParams(hint?: Pattern | string) {
   const fromHint = typeof hint === 'string'
     ? (hint.includes('\n') || hint.includes(':') ? readHeaders(hint).params : hint)
     : (hint?.meta?.params as string | undefined);
-  const byId = (id?: string) => paramsFile.sets.find((s) => s.id === id);
+  const byId = (id?: string) => paramsFile.sets.find((s) => s.id === id) ?? paramsFile.open_sets.find((s) => s.id === id);
   const selected = (setting !== 'auto' && byId(setting)) || byId(fromHint) || byId(paramsFile.default_set) || paramsFile.sets[0];
   const setSelectedId = useCallback((id: string) => useSettings.getState().set({ paramsSet: id }), []);
   return {

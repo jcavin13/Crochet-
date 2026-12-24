@@ -61,6 +61,7 @@ class Network:
     c2c: object = None      # crolab.spine.C2CNet: corner-to-corner tiles on their grid (N23)
     stadium: object = None  # crolab.stadium.Stadium: (round 12) an oval round a foundation chain (E2o)
     borne: np.ndarray = None  # bool [n]: a loop's chain a counting stitch is worked into itself (N33)
+    shawl: object = None    # crolab.shawl.Shawl: a shawl in turned rows from the middle of the long edge (physics.md 7.9)
 
     @property
     def m(self) -> int:
@@ -708,6 +709,24 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         return metric and p < n and pack_f[p] < 1 and g.counts_as_stitch(i)
     cg = course_groups(g, w, w_eff, h, cfg, params, standing)
     ref = Reference(g, anchors, cg, n) if metric else None
+    in_rows = metric and not piece and not any(r["kind"] == "round" for r in g.rounds)
+    # the planar layout of rows, borders and polygon rounds (N8-N10), used below
+    laid = None
+    if metric:
+        from .outline import build_outline
+        fl = cfg.get("flatness", {})
+        # (round 11) the app's current network (not version 1): mitred strips mitre to mitre, crosswise
+        # wedges turned, a row worked round a side fan rounded
+        laid = build_outline(g, w_eff, w, h, fl.get("chain_nominal", 0.85), fl.get("tol", 0.1),
+                             {"even_sides": True, "wedges": True, "round_fans": True, "spread": True, "narrow": in_rows, "c2c": c2c})
+    # (7.9) a shawl in turned rows has its own flat drawing; its stitches stand on the ones below at their own height, not at the
+    # slant that rows laid side by side as rectangles would give them (a half square of so many rows, N16, is a shawl too)
+    shawl = None
+    if in_rows and c2c is None and (laid is None or laid.round_kind[0] == "halfbase"):
+        from .shawl import shawl_layout
+        shawl = shawl_layout(g, w_eff, h, [g.counts_as_stitch(i) for i in range(n)], anchors)
+        if shawl is not None:
+            ref.sigma.clear()
     G = cg.group
 
     # N31 (TypeScript the same): the yarn's step up into the next round, where it does not leave from a
@@ -779,7 +798,6 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
 
     # N43 and N45 act in a pattern worked in rows only: no round in it, and not a piece of a project, whose joins and
     # border are not seen here
-    in_rows = metric and not piece and not any(r["kind"] == "round" for r in g.rounds)
 
     # N45 (TypeScript the same): two stitches of unlike height side by side: the yarn goes along the tops by their
     # mean width and climbs from the one to the other, so the course spring between them is as long as the way from top
@@ -934,17 +952,11 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     # layout (crolab.outline): wale, shear and wale-bend rest lengths are layout distances; course
     # springs keep the stitch widths, bent by the chord/arc ratio of the reference curve; the
     # foundation span takes the first row's length
-    outline = None
-    if metric:
-        from .outline import apply_outline, build_outline
-        fl = cfg.get("flatness", {})
-        # (round 11) the app's current network (not version 1): mitred strips mitre to mitre, crosswise
-        # wedges turned, a row worked round a side fan rounded
-        outline = build_outline(g, w_eff, w, h, fl.get("chain_nominal", 0.85), fl.get("tol", 0.1),
-                                {"even_sides": True, "wedges": True, "round_fans": True, "spread": True, "narrow": in_rows, "c2c": c2c})
-        if outline is not None:
-            counting = [g.counts_as_stitch(i) for i in range(n)]
-            apply_outline(outline, [nd["round"] for nd in g.nodes], counting, chsp_chain, Lc, gen, n)
+    outline = None if shawl is not None else laid
+    if outline is not None:
+        from .outline import apply_outline
+        counting = [g.counts_as_stitch(i) for i in range(n)]
+        apply_outline(outline, [nd["round"] for nd in g.nodes], counting, chsp_chain, Lc, gen, n)
 
     # E2o (round 12; TypeScript the same, not for its version 1): an oval round a foundation chain
     # takes its wale, shear and wale-bend rest lengths from its stadium (crolab.stadium), its
@@ -1310,7 +1322,7 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         particle_round=np.array(prounds, dtype=np.int64), virtual_space=virtual_space,
         space_particle=space_particle, anchor_particles=anchors, width=w, height=h, graph=g,
         params=params, slack=np.array([is_slack(a[0], a[1], a[4]) for a in arr], dtype=bool),
-        spines=spines, pointed_loops=pointed, outline=outline, course=cg, c2c=c2c, borne=borne,
+        spines=spines, pointed_loops=pointed, outline=outline, course=cg, c2c=c2c, borne=borne, shawl=shawl,
         stadium=stadium,
     )
 
