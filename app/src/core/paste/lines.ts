@@ -129,6 +129,11 @@ export function labelAt(l: CleanLine, from: number, numbered: number | undefined
     const n = m[1] ? val(m[1]) : 1;
     label = { kind: /^row/i.test(m[2]) ? 'row' : 'round', from: numbered, to: numbered + n - 1, paren: [], at: at(m[0].length) };
     end = m[0].length;
+  } else if (!mid && numbered !== undefined && (m = /^\W{0,3}(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?\s*(rnds?|rounds?|rows?|r)\s*(?=[:.)=–-])/i.exec(s)) && (parseInt(m[1], 10) === numbered || (parseInt(m[1], 10) === 1 && fresh))) {
+    const a = parseInt(m[1], 10), b = m[2] ? parseInt(m[2], 10) : a;
+    if (b < a) return undefined;
+    label = { kind: kindOf(m[3]), from: a, to: b, paren: [], at: at(m[0].length) };
+    end = m[0].length;
   } else if (!mid && (m = LABEL_S.exec(s)) && join(tokenize(l, from + m[0].length)).some(stitchy)) {
     label = { kind: undefined, from: parseInt(m[1], 10), to: parseInt(m[1], 10), paren: [], at: at(m[0].length) };
     end = m[0].length;
@@ -367,7 +372,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
       part!.blocks.push(b); open = undefined; return;
     }
     // a heading of a part
-    if (heading && !(section && !blankSince && heading.make === 1 && listed(l.raw, only)) && partAhead(i)) { pending = { text: heading.name, line: l.line, make: heading.make, head: heading.head }; section = undefined; open = undefined; why.set(l.line, 'the name of a part'); return; }
+    if (heading && !(NOTEY.test(only) && (/[.!]$/.test(only) || hasWork(part))) && !(section && !blankSince && heading.make === 1 && listed(l.raw, only)) && partAhead(i)) { pending = { text: heading.name, line: l.line, make: heading.make, head: heading.head }; section = undefined; open = undefined; why.set(l.line, 'the name of a part'); return; }
 
     if (section === 'finishing') { part?.blocks.push({ t: 'note', text: only, line: l.line }); why.set(l.line, 'finishing: kept as a note'); return; }
 
@@ -384,6 +389,9 @@ export function sortLines(lines: CleanLine[]): Sorted {
     // instructions without a number
     if (st > 0 && !NOTEY.test(only) && startsWork(toks)) {
       section = undefined;
+      // "Sl st in each remaining chain.": still the row that is worked on the chain
+      const before0 = part && !pending ? part.blocks[part.blocks.length - 1] : undefined;
+      if (before0?.t === 'free' && !blankSince && /\b(?:remaining|rest of the|other)\b[^.]*\bch(?:ains?|s)?\b/i.test(only) && part!.blocks.every((x) => x.t !== 'round')) { before0.toks.push(...toks); before0.lines.push(l.line); open = before0; return; }
       if (!part || pending) settle(undefined);
       const b: Block & { t: 'free' } = { t: 'free', toks, lines: [l.line] };
       part!.blocks.push(b); open = b; return;
@@ -449,7 +457,7 @@ function headingOf(l: CleanLine, only: string, toks: Tok[]): { name: string; mak
   if (/^\d/.test(only) && !/^\d+\s*(?:x|×)?\s*[a-z]/i.test(only)) return undefined;
   let make = 1;
   const said = makeOf(only);
-  const mk = said ? [] : /\(?\s*(?:x|×)\s*(\d+)\b|\b(\d+)\s*(?:x|×)(?![a-z0-9])|\((\d+)\)/i.exec(only);
+  const mk = said ? [] : /\(?\s*(?:x|×)\s*(\d+)\b|\b(\d+)\s*(?:x|×)(?![a-z0-9])|\((\d+)\s*(?:pcs?|pieces?)?\.?\)/i.exec(only);
   if (said) make = said; else if (mk) make = val(mk[1] ?? mk[2] ?? mk[3]) || 1;
   const cut = only.search(/\s*(?:\(|\[|\s[–-]\s|:|,|\bmake\s+(?:\d|two|three|four)|\bin\s+[a-z]+$)/i);
   let name = (cut > 0 ? only.slice(0, cut) : only).replace(/^\d+\s*(?:x|×)\s*/i, '').replace(/\s+(?:x|×)\s*\d+\s*$/i, '').replace(/[^\p{L}\p{N}' &-]/gu, ' ').replace(/\s+/g, ' ').trim();

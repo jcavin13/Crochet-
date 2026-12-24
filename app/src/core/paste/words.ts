@@ -51,6 +51,7 @@ const WORD: Record<string, string> = {
   chs: 'ch', chain: 'ch', chains: 'ch', chn: 'ch', cha: 'ch', chained: 'ch', chaining: 'ch',
   stitch: 'st', stitches: 'st', sts: 'st', stiches: 'st', stich: 'st', stitchs: 'st', "st's": 'st', "sts'": 'st', loops: 'lp',
   space: 'sp', spaces: 'sp', sps: 'sp', spc: 'sp', spcs: 'sp', hole: 'sp', holes: 'sp', gap: 'sp', gaps: 'sp', 'spa': 'sp',
+  tbl: 'blo', ttbl: 'blo', tfl: 'flo', ttfl: 'flo',
   loop: 'lp', lps: 'lp', lpc: 'lp', arch: 'lp', arches: 'lp', arc: 'lp',
   skip: 'sk', skp: 'sk', miss: 'sk', skipping: 'sk', missing: 'sk', omitting: 'omit', omit: 'omit',
   repeat: 'rep', rpt: 'rep', repeating: 'rep', repeats: 'rep', reps: 'rep', repeated: 'rep',

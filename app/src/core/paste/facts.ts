@@ -253,6 +253,9 @@ export function findTerms(lines: CleanLine[], s: Sorted): TermsFinding {
   if (uk && !us) return { terms: 'UK', sure: true, why: `it says “${uk[0].trim()}”` };
   if (us && uk && us.index !== uk.index) { const f = us.index < uk.index ? us : uk; return { terms: f === us ? 'US' : 'UK', sure: false, why: `it names both, “${f[0].trim()}” first` }; }
 
+  // "10 dc (single crochet for Americans)", "1 tr (US dc)", "dc (UK tr)": the name before the bracket is in the other language
+  const aside = /\b(sc|dc|hdc|tr|htr|dtr|treble|double crochet|single crochet)s?\s*\(([^()]{0,30}\b(?:US|USA|UK|british|americans?|AUS)\b[^()]{0,30})\)/i.exec(all);
+  if (aside && /\b(?:sc|dc|hdc|tr|htr|dtr|crochet|treble)\b/i.test(aside[2])) { const t = /US|USA|american/i.test(aside[2]) && !/AUS/.test(aside[2]) ? 'UK' : 'US'; return { terms: t, sure: true, why: `it says “${aside[0].trim()}”` }; }
   const words: Tok[] = join(s.parts.flatMap((p) => p.blocks).flatMap((b) => (b.t === 'note' ? [] : b.toks)));
   const extra: Tok[] = join(s.facts.flatMap((x) => (x.section === 'abbreviations' || x.section === 'special' ? x.toks : [])));
   let u = 0, k = 0;

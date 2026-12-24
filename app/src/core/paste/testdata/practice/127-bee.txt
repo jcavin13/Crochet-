@@ -1,0 +1,40 @@
+kind: amigurumi
+---- pasted
+BUMBLE BEE keychain by hand 🐝
+
+Terms used: ch = chain; sc = single crochet; inc = increase; dec = decrease; slst = slip stitch; FO = fasten off; st = stitch
+
+Body (start with yellow)
+Rnd 1: 6 sc in magic ring. (6 sts)
+Rnd 2: 6 inc. (12 sts)
+Rnd 3: [1 sc, 1 inc] around. (18 sts)
+Change to black.
+Rnd 4-5: 18 sc. (18 sts)
+Change to yellow.
+Rnd 6-7: 18 sc. (18 sts)
+Change to black.
+Rnd 8: [1 sc, 1 dec] around. (12 sts)
+Stuff the body.
+Change to yellow.
+Rnd 9: 6 dec. (6 sts)
+Slst in the next st. FO.
+
+Wing - make 2 (white)
+Ch 5. Starting in the second ch from the hook: 1 sc, 1 hdc, 1 dc, 1 slst in the last ch. FO.
+---- means
+colors: A yellow; B black; C white
+notation: 2
+piece Body:
+Rnd 1 (A): mr, 6 sc in ring.
+Rnd 2: 6 inc.
+Rnd 3: *sc, inc* x6.
+Rnds 4-5 (B): 18 sc.
+Rnds 6-7 (A): 18 sc.
+Rnd 8 (B): *sc, dec* x6.
+Rnd 9 (A): 6 dec, join. Fasten off.
+
+piece Wing:
+Row 1 (C): ch 5, sc in 2nd ch from hook, hdc in next ch, dc in next ch, sl st in next ch. Fasten off.
+
+make Body: Body.
+make 2 Wing: Wing.

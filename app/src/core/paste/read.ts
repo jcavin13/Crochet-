@@ -168,7 +168,12 @@ class Reader {
     const works: Work[] = [];
     let notes: { text: string; line: number; more?: number[] }[] = [];
     let every: Work | undefined;
-    const add = (w: Work) => { w.before = notes; notes = []; works.push(w); };
+    const add = (w: Work) => {
+      w.before = notes; notes = []; works.push(w);
+      // "Change to black." on a line of its own: for the round that follows
+      if (this.nextColour) { if (!w.items.some((x) => x.i === 'color')) w.items = [{ i: 'color', key: this.nextColour.key, at: { ...w.at } }, ...w.items]; this.nextColour = undefined; }
+    };
+    this.nextColour = undefined;
     const lastNo = () => { for (let k = works.length - 1; k >= 0; k--) if (works[k].kind !== 'start') return works[k].to; return carry.length ? carry[carry.length - 1].to : 0; };
     if (p.head.length) { const c = this.headColour(p.head); if (c) notes.push(); if (c) this.pendingColour = c; }
     for (const b of p.blocks) {
@@ -181,6 +186,8 @@ class Reader {
       const L = b.label;
       if (L.every) { every = this.work(b.toks, L, b.lines); every.from = L.from; every.to = L.to; continue; }
       const nos = L.list ?? undefined;
+      // "Row 3: repeat Row 2 until it measures 60 cm": a label in front of what is said for all the rows to come
+      if (L.from === L.to && !nos && works.some((x) => x.kind !== 'start') && b.toks.some((x) => isW(x, 'until', 'till', 'til')) && this.repeatOf(join(b.toks), lastNo()) && lastNo() === L.from - 1) { this.free({ t: 'free', toks: b.toks, lines: b.lines }, works, add, notes, [...carry, ...works], lastNo); continue; }
       const w = this.work(b.toks, L, b.lines);
       // "Row 2 and all even rows: …" fills the gaps
       if (nos) { for (const n of nos) add({ ...w, id: this.ids++, from: n, to: n, before: [] }); works.sort((a, c) => (a.kind === 'start' || c.kind === 'start' ? 0 : a.from - c.from)); } else add(w);
@@ -194,6 +201,7 @@ class Reader {
     return { works: this.link(works, carry), tail: notes, kind: this.kindOf(works, p, carry) };
   }
   private pendingColour: { key: string; line: number } | undefined;
+  private nextColour: { key: string; line: number } | undefined;
 
   private headColour(t: Tok[]): { key: string; line: number } | undefined {
     for (let i = 0; i < t.length; i++) { const c = colourAt(this.f.palette, t, i); if (c) return { key: c.key, line: t[i].line }; }
@@ -258,7 +266,7 @@ class Reader {
       if (only || real.every((x) => x.i === 'unknown')) {
         if (real.some((x) => x.i === 'unknown')) { notes.push({ text: w.said, line: b.lines[0] }); this.lineWhy.set(b.lines[0], { status: 'not understood', why: 'not understood; kept as a comment' }); return; }
         const c = real.find((x) => x.i === 'color');
-        if (c && real.length === 1) { this.pendingColour = { key: (c as Extract<Item, { i: 'color' }>).key, line: b.lines[0] }; prev.lines.push(...b.lines); return; }
+        if (c && real.length === 1) { this.nextColour = { key: (c as Extract<Item, { i: 'color' }>).key, line: b.lines[0] }; prev.lines.push(...b.lines); return; }
         // "Rnds 2-10: … / Sl st in next st and fasten off.": that is done once, at the end of the last one
         if (prev.to > prev.from && real.some((x) => x.i !== 'fo' && x.i !== 'color')) {
           const last: Work = { ...prev, id: this.ids++, from: prev.to, items: [...prev.items, ...w.items], lines: [...b.lines], before: [] };
@@ -936,7 +944,7 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
       const first = !seenWork.has(key);
       seenWork.add(key);
       const worked = has(w.items, (x) => !['note', 'color', 'fo', 'turn', 'stay', 'loops', 'told', 'cut'].includes(x.i));
-      const ok = [...readWorks].some((x) => x === w || (x.lines === w.lines && x.said === w.said)) || (p.stopped === undefined && !worked);
+      const ok = [...readWorks].some((x) => x === w || (x.lines === w.lines && x.said === w.said)) || (p.stopped === undefined && !worked && (w.kind === 'start' || has(w.items, (x) => ['fo', 'join', 'turn', 'color', 'stay'].includes(x.i))));
       const isRound = w.kind !== 'start' || has(w.items, (x) => (x.i === 'st' && x.st !== 'slst') || x.i === 'inc' || x.i === 'tog' || x.i === 'special');
       if (isRound && first) { total++; if (ok) read++; }
       if (ok) { for (const l of w.lines) status.set(l, { status: 'read' }); continue; }
