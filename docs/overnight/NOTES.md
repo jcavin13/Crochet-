@@ -112,7 +112,7 @@ The page (Design, Lace ornaments):
 - **The quick drawing is the first thing seen**, not the shawl before with a spinner: it is the right shape at once, only not pinned out yet. The lace ornaments keep the last 3D picture instead.
 - **The pattern can be saved, printed and crocheted before the 3D picture is there.** Its rows do not change any more, only its measures by a few per cent. Other choice: wait, as the ornaments page does, where the stitches themselves may still change.
 - **Sizes by what they are for:** "Small, for the shoulders", "Medium", "Large, to wrap in", each with its width. The slider goes in the widths a design can really be made in, where border and figures come out whole; a crescent goes by fives.
-- **The width asked for is the width pinned out.** Lace gives when it is pinned; how much was read off 104 trials, so the number at once and the number after the trial differ by 1 % on average, 4 % at most.
+- **The width asked for is the width pinned out.** Lace gives when it is pinned; how much was read off 104 trials, so the number at once and the number after the trial differ by 1 % on average, 4 % at most (the very largest in lace weight: 5 %).
 - **Fillings a shape does not have are shown crossed out with the reason.** Other choice: leave them out; then nobody learns that pineapples need a half circle.
 - **A second colour is offered for every filling**: stripes for groups and bands, the border alone for figures.
 - **Names of surprises:** a word from the number, then the look ("Harbour diamond crescent"), as for the ornaments. The poetic names ("Hoar frost") are gone.
