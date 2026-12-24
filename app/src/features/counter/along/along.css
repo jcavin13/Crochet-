@@ -1,0 +1,190 @@
+/* Crochet along (al-): the picture beside the counter, the words, the big buttons. A phone lies on
+   the table and is read at a glance: few things, large, always in the same place. */
+
+.ctr-screen.al { padding-top: var(--s-1); }
+.al .ctr-main { gap: 6px; }
+
+/* ---- where I am */
+.al .ctr-piecehead { margin: 0; padding: 4px 10px; }
+.al .ctr-piecehead__title { font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.al-where { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 var(--s-3); flex: none; }
+.al-where .ctr-roundbtn { grid-row: 1; }
+.al-where__at { justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--s-3); font-size: var(--text-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; }
+.al-where__at b { color: var(--ink); font-size: var(--text-md); }
+.al-bars { grid-column: 1 / -1; display: grid; gap: 3px; }
+.al-bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
+.al-bar span { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width var(--dur) var(--ease); }
+.al-bar--piece { height: 4px; }
+.al-bar--piece span { background: var(--indigo); }
+.al-where__piece { grid-column: 1 / -1; margin: 2px 0 0; display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); min-height: 1.3em; font-size: var(--text-xs); color: var(--ink-3); white-space: nowrap; }
+.al-where__piece > span { overflow: hidden; text-overflow: ellipsis; }
+.al-where__piece .ctr-colour { font-size: var(--text-sm); color: var(--ink-2); margin-left: auto; overflow: hidden; }
+.al-where__piece .ctr-rep { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+
+/* ---- the picture */
+.al-head { display: flex; align-items: center; gap: var(--s-2); flex: none; }
+.al-viewseg { flex: 1; }
+.al-viewseg .ui-seg__opt { flex: 1; min-height: 40px; }
+.al-pic {
+  position: relative; flex: 1 1 0; min-height: 168px;
+  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden;
+}
+.al-chart, .al-3d { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+.al-chart:active { cursor: grabbing; }
+.al-chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.al-pic__tools { position: absolute; top: var(--s-2); right: var(--s-2); display: flex; flex-direction: column; align-items: flex-end; gap: var(--s-1); }
+.al-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 var(--s-3);
+  border: 1px solid var(--border-strong); border-radius: 999px; background: color-mix(in srgb, var(--surface) 90%, transparent); color: var(--ink);
+  font: 600 var(--text-sm)/1 var(--font-body); cursor: pointer;
+}
+.al-chip:hover { background: var(--surface-2); }
+.al-key { position: absolute; left: var(--s-3); bottom: var(--s-2); margin: 0; display: flex; gap: var(--s-3); font-size: var(--text-xs); color: var(--ink-2); padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 86%, transparent); pointer-events: none; }
+.al-key span::before { content: ''; display: inline-block; vertical-align: -0.15em; margin-right: 5px; width: 0.95em; height: 0.95em; border-radius: 50%; }
+.al-key em { font-style: normal; color: var(--ink-3); }
+/* the left hand makes the piece the other way round: the whole picture is its mirror image */
+.al-3d[data-hand="left"] canvas { transform: scaleX(-1); }
+.al-key__now::before { background: var(--accent-soft); border: 2px solid var(--accent); border-radius: 4px !important; }
+.al-key__in::before { border: 3px solid var(--indigo); }
+.al-wait { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; color: var(--ink-3); text-align: center; padding: var(--s-4); }
+.al-cannot { position: absolute; inset: 0; display: grid; place-content: center; gap: var(--s-3); padding: var(--s-4); text-align: center; color: var(--ink-2); overflow: auto; }
+.al-cannot p { margin: 0; max-width: 34ch; }
+.al-cannot__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); }
+.al-barline {
+  position: absolute; left: var(--s-2); right: var(--s-2); bottom: var(--s-2); display: flex; align-items: center; gap: var(--s-2);
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3); border-radius: var(--radius); border: 2px solid var(--indigo); background: var(--surface); box-shadow: var(--shadow-2); color: var(--ink);
+}
+.al-barline p { flex: 1; margin: 0; font-size: var(--text-md); line-height: 1.3; }
+.al-pick { flex-wrap: wrap; }
+.al-pick p { display: grid; }
+.al-pick p span { font-size: var(--text-sm); color: var(--ink-2); }
+.al-pick__acts { flex: 1 0 100%; display: flex; gap: var(--s-2); }
+.al-pick__acts .ui-btn { flex: 1; min-height: var(--tap); }
+
+/* while one looks for a stitch the picture has the whole screen */
+@media (max-width: 899px) {
+  .al[data-searching] .al-tap, .al[data-searching] .al-go, .al[data-searching] .al-foot { display: none; }
+}
+
+/* ---- the words */
+.ctr-tap.al-tap {
+  /* always as tall, so that nothing jumps between one stitch and the next */
+  flex: 0 0 156px; min-height: 0; padding: var(--s-2) var(--s-3); gap: 4px; justify-content: safe center;
+  overflow-y: auto; scrollbar-width: none;
+}
+.ctr-tap.al-tap[data-state="checkpoint"], .ctr-tap.al-tap[data-state="finished"] { flex: 0 1 auto; min-height: 156px; }
+.al-pic:has(~ .al-tap[data-state="checkpoint"]) { min-height: 128px; }
+.al[data-view="words"] .ctr-tap.al-tap { flex: 1 1 auto; }
+.al-tap > * { flex-shrink: 0; }
+.al-words { display: grid; gap: 3px; }
+.al-words p { margin: 0; }
+.al-words__now { margin: 0; color: var(--ink); font-family: var(--font-display); font-weight: 700; line-height: 1.14; letter-spacing: -0.01em; text-wrap: balance; }
+.al-words__now.is-1 { font-size: 2.05rem; }
+.al-words__now.is-2 { font-size: 1.75rem; }
+.al-words__now.is-3 { font-size: 1.42rem; line-height: 1.18; }
+.al-words__now.is-4 { font-size: 1.15rem; line-height: 1.25; }
+.al-words__now.is-5 { font-size: 1rem; line-height: 1.3; text-wrap: pretty; }
+.al-words__short { font-family: var(--font-mono); font-size: var(--text-md); color: var(--ink-2); overflow-wrap: anywhere; }
+.al-words__now.is-3 ~ .al-words__short, .al-words__now.is-4 ~ .al-words__short, .al-words__now.is-5 ~ .al-words__short { font-size: var(--text-sm); }
+.al-words__now.is-5 ~ .al-words__short { display: none; }
+.al[data-view="words"] .al-words__now.is-5 ~ .al-words__short { display: block; }
+.al-words__short em { font-family: var(--font-body); font-style: normal; color: var(--accent); font-weight: 600; }
+.al-words__short.is-long { font-size: var(--text-sm); text-align: left; max-height: 8.4em; overflow: auto; }
+.al-words__short em.al-left { margin-left: var(--s-2); font-size: var(--text-md); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.al-left b { font: 700 1.7rem/1 var(--font-display); vertical-align: -0.06em; }
+.al-next { margin: 0; font-size: var(--text-md); line-height: 1.3; color: var(--ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.al-next__k { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); margin-right: 2px; }
+.al-join { display: inline-flex; align-items: center; gap: 6px; margin: 0 auto; padding: 2px 12px; border-radius: 999px; border: 2px solid var(--indigo); background: var(--indigo-soft); color: var(--ink); font-size: var(--text-md); }
+.al-join svg { flex: none; }
+
+/* words only: they have the room, so they are larger */
+@media (max-width: 899px) and (min-height: 721px) {
+  .al[data-view="words"] .al-words { gap: var(--s-2); }
+  .al[data-view="words"] .al-words__now.is-1 { font-size: 2.9rem; } .al[data-view="words"] .al-words__now.is-2 { font-size: 2.4rem; } .al[data-view="words"] .al-words__now.is-3 { font-size: 1.9rem; }
+  .al[data-view="words"] .al-words__now.is-4 { font-size: 1.45rem; } .al[data-view="words"] .al-words__now.is-5 { font-size: 1.2rem; }
+  .al[data-view="words"] .al-next { font-size: var(--text-lg); -webkit-line-clamp: 3; line-clamp: 3; margin-top: var(--s-2); }
+}
+
+/* ---- the end of a round */
+.al-end { display: grid; justify-items: center; gap: 6px; }
+.al-end p { margin: 0; }
+.al-end__count { display: flex; align-items: center; gap: var(--s-2); text-align: left; color: var(--ink); }
+.al-end__count > b { font: 700 3rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.al-end__count > span { display: grid; font-size: var(--text-lg); line-height: 1.2; }
+.al-end__count small { font-size: var(--text-sm); color: var(--ink-2); }
+.al-end__tch { font-size: var(--text-sm); color: var(--ink-2); text-align: left; width: 100%; max-width: 40em; }
+.al-todo { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; text-align: left; width: 100%; max-width: 40em; }
+.al-todo li { display: flex; align-items: flex-start; gap: var(--s-2); padding: 6px var(--s-3); border-radius: var(--radius); background: var(--surface); font-size: var(--text-md); line-height: 1.3; color: var(--ink); }
+.al-todo li svg { flex: none; margin-top: 1px; color: var(--accent); }
+.al-todo li[data-kind="turn"], .al-todo li[data-kind="sew"], .al-todo li[data-kind="colour"] { font-weight: 700; }
+.al-swatch { width: 1.3em; height: 1.3em; border-radius: 50%; border: 2px solid var(--ink-2); flex: none; }
+.al-end__row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); width: 100%; max-width: 40em; }
+.al-differ { flex: none; max-width: 9.5em; min-height: var(--tap); padding: 6px var(--s-3); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: 600 var(--text-sm)/1.2 var(--font-body); cursor: pointer; }
+.al-differ:hover { background: var(--surface-2); }
+
+/* ---- the taps */
+.al-go { display: flex; gap: var(--s-2); flex: none; }
+.al-go button { min-height: 84px; border-radius: var(--radius-lg); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.al-back {
+  flex: 0 0 88px; display: grid; place-content: center; justify-items: center; gap: 2px;
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font: 600 var(--text-sm)/1 var(--font-body);
+}
+.al-done span { white-space: nowrap; }
+.al-done:not(:last-child) { font-size: 1.2rem; }
+.al-back:disabled { opacity: 0.4; cursor: not-allowed; }
+.al-done {
+  flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font: 700 1.4rem/1.1 var(--font-body); padding: 0 var(--s-3);
+}
+.al-done:active, .al-all:active, .al-back:active:not(:disabled) { filter: brightness(0.92); }
+.al-done:disabled { opacity: 0.5; }
+.al-all { flex: 0 0 92px; display: grid; place-content: center; gap: 2px; border: 2px solid var(--accent); background: var(--surface); color: var(--accent); font: 600 var(--text-sm)/1 var(--font-body); }
+.al-all b { font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+.al-foot { display: flex; align-items: center; gap: var(--s-2); flex: none; }
+.al-lostbtn { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-3); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: 600 var(--text-sm)/1 var(--font-body); cursor: pointer; white-space: nowrap; }
+.al-lostbtn:hover, .al-back:hover:not(:disabled) { background: var(--surface-2); }
+
+/* ---- lost, and the count */
+.al-stepper { display: flex; align-items: stretch; justify-content: center; gap: var(--s-2); }
+.al-stepper button { width: 64px; min-height: 60px; display: grid; place-content: center; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); cursor: pointer; }
+.al-stepper input { width: 5.2ch; text-align: center; font: 700 2.2rem/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--radius); }
+.al-count__must, .al-lost p { margin: 0 0 var(--s-2); font-size: var(--text-md); }
+.al-count__must b { font-size: var(--text-xl); }
+.al-count__off { margin: var(--s-2) 0; text-align: center; font-weight: 700; font-size: var(--text-lg); color: var(--accent); }
+.al-count__tip { margin: 0; text-align: center; color: var(--ink-2); }
+.al-hints { margin: 0; padding-left: 1.4em; display: grid; gap: var(--s-3); font-size: var(--text-md); line-height: 1.4; }
+.al-hints li > span { display: block; margin-bottom: var(--s-1); }
+.al-lost .ui-dialog__body { display: grid; gap: var(--s-4); }
+.al-lost__say, .al-lost__tap, .al-lost__count { display: grid; gap: var(--s-2); }
+.al-lost__say, .al-lost__count { border-top: 1px solid var(--border); padding-top: var(--s-3); }
+
+/* ---- a computer: the counter on the left, the picture large on the right */
+@media (min-width: 900px) {
+  .al .ctr-main { justify-content: flex-start; gap: var(--s-3); }
+  .al .ctr-side { display: flex; flex-direction: column; gap: var(--s-3); }
+  .al .ctr-side .al-head { max-width: 420px; }
+  .al .ctr-side .al-pic { flex: 1 1 auto; min-height: 320px; }
+  .al .ctr-side > .ctr-card { flex: none; }
+  .ctr-screen.al { padding-top: var(--s-4); }
+  .al .ctr-side .ctr-src--block { max-height: 15vh; }
+  .al-sidefoot { display: flex; flex-direction: column; gap: var(--s-3); flex: none; max-height: 34vh; overflow: auto; }
+  .al-sidefoot .ctr-card:last-child { display: flex; align-items: center; gap: var(--s-3); }
+  .al-sidefoot .ctr-card__title { margin: 0; white-space: nowrap; }
+  .al-sidefoot .ctr-notearea { min-height: 2.6em; height: 2.6em; }
+  .ctr-tap.al-tap, .al[data-view="words"] .ctr-tap.al-tap { flex: 1 1 auto; max-height: 460px; padding: var(--s-4); gap: var(--s-3); }
+  .al-words__now.is-1 { font-size: 3rem; } .al-words__now.is-2 { font-size: 2.4rem; } .al-words__now.is-3 { font-size: 1.9rem; }
+  .al-words__now.is-4 { font-size: 1.45rem; } .al-words__now.is-5 { font-size: 1.15rem; }
+  .al-go button { min-height: 96px; }
+}
+/* a small or a lying phone */
+@media (max-height: 720px) and (max-width: 899px) {
+  .al-go button { min-height: 68px; }
+  .al-where__piece { display: none; }
+  .ctr-tap.al-tap { flex-basis: 124px; }
+  .al-words__now.is-1 { font-size: 1.7rem; } .al-words__now.is-2 { font-size: 1.45rem; } .al-words__now.is-3 { font-size: 1.2rem; }
+}
+@media (prefers-reduced-motion: reduce) { .al-bar span { transition: none; } }
+
+/* the counter's first page */
+.al-intro { display: flex; align-items: flex-start; gap: var(--s-3); margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-4); border-radius: var(--radius); background: var(--accent-soft); color: var(--ink); max-width: 60em; }
+.al-intro svg { flex: none; color: var(--accent); margin-top: 1px; }

@@ -6,6 +6,8 @@ const paths = {
   'screen-on': 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2M12 8v1.2M12 13.8V15M9.2 11.5h1.2M13.6 11.5h1.2M10 9.5l.8.8M13.2 12.7l.8.8M14 9.5l-.8.8M10.8 12.7l-.8.8',
   minus: 'M5 12h14',
   plus: 'M12 5v14M5 12h14',
+  voice: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9.5l5 5M20.5 9.5l-5 5',
+  'voice-on': 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11',
   tally: 'M5 5v14M9 5v14M13 5v14M17 5v14M3 15l18-6',
 } as const;
 export type CtrIconName = keyof typeof paths;

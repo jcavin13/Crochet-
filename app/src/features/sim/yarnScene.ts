@@ -59,7 +59,22 @@ class Points {
   private main!: THREE.InstancedInterleavedBuffer; private occ!: THREE.InstancedInterleavedBuffer; private col!: THREE.InstancedBufferAttribute;
   private geo = new Map<number, THREE.InstancedBufferGeometry>();
   tubes!: Tubes;
+  /** points drawn: fewer while the piece is still being made (`upTo`) */
+  private cut = Infinity;
   constructor(private bases: ReturnType<typeof tubeBase>[], private sphere: THREE.Sphere) {}
+
+  /**
+   * Draw only the stitches before `made`. The strands must lie in working order (YarnScene `grows`),
+   * so what is made is a first part of the buffer and nothing is built again.
+   */
+  upTo(made: number) {
+    const { node, points } = this.tubes;
+    const at = (q: number) => (node[q] < 0 ? -1 - node[q] : node[q]);
+    let lo = 0, hi = points;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (at(m) < made) lo = m + 1; else hi = m; }
+    this.cut = lo;
+    for (const g of this.geo.values()) g.instanceCount = this.segments;
+  }
 
   set(t: Tubes, shade: Int8Array | null, live: boolean) {
     this.tubes = t;
@@ -78,7 +93,7 @@ class Points {
     range(this.occ, 4);
     for (const g of this.geo.values()) g.instanceCount = this.segments;
   }
-  get segments() { return Math.max(0, this.tubes.points - 1); }
+  get segments() { return Math.max(0, Math.min(this.cut, this.tubes.points) - 1); }
 
   paint(rgb: Uint8Array) {
     const c = this.col.array as Uint8Array, { node, stuff, points } = this.tubes;
@@ -138,7 +153,8 @@ export class YarnScene {
   private live = false;
   stats: YarnStats = { stitches: 0, groups: 0, buildMs: 0, bytes: 0, triangles: 0 };
 
-  constructor(net: Network, private budget = TRIANGLE_BUDGET) {
+  /** `grows`: the piece is shown as far as it is made (`show`), stitch by stitch, for crocheting along. */
+  constructor(net: Network, private budget = TRIANGLE_BUDGET, private grows = false) {
     this.fuzzMat = fuzzMaterial(/^thread|^lace/.test(categoryKey(net.params.yarn_weight)) ? 0.35 : 1);
     this.model = buildYarnModel(net);
     this.rgb = new Uint8Array(3 * this.model.n).fill(160);
@@ -156,10 +172,11 @@ export class YarnScene {
     if (this.live !== live || sets.length !== this.groups.length || !live) this.clear();
     this.live = live;
     const r = this.model.r, built: Tubes[] = [];
+    if (this.grows) sets.forEach((s) => s.sort((a, b) => a - b));
     sets.forEach((nodes, k) => {
       const s = new Strands(), pen = new StitchPen(f, s);
-      for (const i of nodes) pen.draw(i, false);
-      if (k === 0) drawRings(f, s);
+      for (const i of nodes) { if (this.grows) this.ringsAt(i, s); pen.draw(i, false); }
+      if (!this.grows && k === 0) drawRings(f, s);
       built.push(finishStrands(s));
     });
     this.near = null;
@@ -191,7 +208,86 @@ export class YarnScene {
       g.mesh.geometry = g.simple.geometry(0); g.mesh.material = this.mat; g.level = 0; g.fuzz.visible = false;
     });
     this.stats.buildMs = performance.now() - t0;
+    if (this.grows) this.show(this.made);
     this.count();
+  }
+
+  /** `grows`: a ring or cord is drawn with the first stitch that holds it, not before. */
+  private ringsAt(i: number, s: Strands) {
+    if (!this.begins) {
+      const m = this.model, seen = new Set<number>();
+      this.begins = new Set(m.over.map((v) => v.nodes[0]));
+      for (let k = 0; k < m.n; k++) for (let q = m.legStart[k]; q < m.legStart[k + 1]; q++) { const p = m.legAt[q]; if (m.ring[p] && !seen.has(p)) { seen.add(p); this.begins.add(k); } }
+    }
+    if (this.begins.has(i)) drawRings(this.frames!, s, (first) => first === i);
+  }
+  private begins: Set<number> | null = null;
+  private made = Infinity;
+  /** The piece as far as it is made: stitches 0 … made − 1. Costs nothing but a count per group. */
+  show(made: number) {
+    this.made = made;
+    for (const g of this.groups) { g.simple.upTo(made); g.full?.upTo(made); g.mesh.visible = g.simple.segments > 0; }
+    this.count();
+  }
+
+  private now: { points: Points; mesh: THREE.Mesh } | null = null;
+  /** The stitches being made, a little thicker and in one colour (linear, 0…255), over the rest. */
+  mark(nodes: readonly number[], rgb: readonly [number, number, number]) {
+    const f = this.frames;
+    if (!this.now) {
+      const sphere = new THREE.Sphere(new THREE.Vector3(), Infinity), mesh = new THREE.Mesh(undefined, this.mat);
+      this.now = { points: new Points(this.bases, sphere), mesh };
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+    }
+    const s = new Strands();
+    if (f) { const pen = new StitchPen(f, s); for (const i of nodes) if (f.ok[i]) pen.draw(i, true); }
+    const t = finishStrands(s);
+    this.now.mesh.visible = t.points > 1;
+    if (t.points < 2) return;
+    for (let q = 0; q < t.points; q++) t.data[STRIDE * q + 3] *= 1.12;
+    this.now.points.set(t, null, true);
+    const all = new Uint8Array(3 * this.model.n);
+    for (const i of nodes) { all[3 * i] = rgb[0]; all[3 * i + 1] = rgb[1]; all[3 * i + 2] = rgb[2]; }
+    this.now.points.paint(all);
+    this.now.mesh.geometry = this.now.points.geometry(2);
+  }
+
+  /** Where some stitches stand, which way they go up and which way they face; undefined when not placed. */
+  stand(nodes: readonly number[]): { at: THREE.Vector3; up: THREE.Vector3; out: THREE.Vector3 } | undefined {
+    const f = this.frames;
+    if (!f) return undefined;
+    const at = new THREE.Vector3(), up = new THREE.Vector3(), out = new THREE.Vector3(), v = new THREE.Vector3();
+    let k = 0;
+    for (const i of nodes) {
+      if (!f.ok[i]) continue;
+      const o = 3 * i;
+      this.middle(i, v); at.add(v); k++;
+      up.x += f.U[o]; up.y += f.U[o + 1]; up.z += f.U[o + 2]; out.x += f.N[o]; out.y += f.N[o + 1]; out.z += f.N[o + 2];
+    }
+    if (!k) return undefined;
+    return { at: at.divideScalar(k), up, out };
+  }
+
+  /** The middle of a particle (a stitch's top, a chain, a ring's centre) in the view's frame. */
+  spot(p: number, to: THREE.Vector3): boolean {
+    const f = this.frames;
+    if (!f || !Number.isFinite(f.pos[3 * p])) return false;
+    to.set(f.pos[3 * p], f.pos[3 * p + 1], f.pos[3 * p + 2]);
+    return true;
+  }
+
+  /** A ball round what is made so far. */
+  madeBall(made: number, to = new THREE.Sphere()): THREE.Sphere {
+    const f = this.frames, v = new THREE.Vector3(), box = new THREE.Box3(), n = f ? Math.min(made, f.model.n) : 0;
+    to.makeEmpty();
+    for (let i = 0; i < n; i++) if (f!.ok[i]) box.expandByPoint(v.set(f!.pos[3 * i], f!.pos[3 * i + 1], f!.pos[3 * i + 2]));
+    if (box.isEmpty()) return to;
+    box.getCenter(to.center);
+    let r = 0;
+    for (let i = 0; i < n; i++) if (f!.ok[i]) r = Math.max(r, v.set(f!.pos[3 * i], f!.pos[3 * i + 1], f!.pos[3 * i + 2]).distanceToSquared(to.center));
+    to.radius = Math.sqrt(r);
+    return to;
   }
 
   /** Colour per stitch, linear 0…255 per channel. */
@@ -220,7 +316,7 @@ export class YarnScene {
     let spent = 0, more = false;
     this.groups.forEach((g, k) => {
       let l = want[k];
-      if (l < 0) return;
+      if (l < 0 || !g.mesh.visible) return;
       if (l > 0 && !g.full) {
         if (spent > 24) { more = true; l = 0; } else { const t = performance.now(); this.detail(g); spent += performance.now() - t; }
       }
@@ -238,12 +334,13 @@ export class YarnScene {
 
   private detail(g: Group) {
     const s = new Strands(), pen = new StitchPen(this.frames!, s);
-    for (const i of g.nodes) pen.draw(i, true);
-    if (g === this.groups[0]) drawRings(this.frames!, s);
+    for (const i of g.nodes) { if (this.grows) this.ringsAt(i, s); pen.draw(i, true); }
+    if (!this.grows && g === this.groups[0]) drawRings(this.frames!, s);
     const t = finishStrands(s);
     g.full = new Points(this.bases, g.sphere);
     g.full.set(t, this.near ? this.near.shade(t, this.model.r) : null, false);
     g.full.paint(this.rgb);
+    if (this.grows) g.full.upTo(this.made);
   }
 
   private count() {
@@ -257,7 +354,7 @@ export class YarnScene {
     this.groups = [];
   }
 
-  dispose() { this.clear(); this.mat.dispose(); this.nearMat.dispose(); this.depth.dispose(); this.fuzzMat.dispose(); }
+  dispose() { this.clear(); this.now?.points.dispose(); this.mat.dispose(); this.nearMat.dispose(); this.depth.dispose(); this.fuzzMat.dispose(); }
 }
 
 function bounds(t: Tubes, box: THREE.Box3, sphere: THREE.Sphere, pad: number) {
