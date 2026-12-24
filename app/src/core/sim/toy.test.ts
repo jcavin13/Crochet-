@@ -48,6 +48,21 @@ const LINE = (how: string, a: string, b: string, more = '') => `${how}, from st 
 /** How far each stitch of an edge lies from the nearest stitch of the body's fabric: about a yarn's thickness and half a stitch when it lies on it. */
 const onBody = (s: ReturnType<typeof solve>, name: string) => { const B = s.all('Body'); return s.last(name).map((p) => Math.min(...B.map((q) => far(p, q)))); };
 
+/** Height of a point over a stuffed piece's surface, inside negative (mm). */
+function over(s: ReturnType<typeof solve>, name: string) {
+  const c = closedParts(s.net), piece = s.g.pieces!.findIndex((p) => p.name === name), T = (c.ok ? c.surfaces : []).find((x) => x.piece === piece)!.surface.tri, o = mean(s.all(name));
+  return (p: V): number => {
+    let best = Infinity, h = 0;
+    for (let t = 0; t < T.length; t += 3) {
+      const [a, b, d] = [s.at(T[t]), s.at(T[t + 1]), s.at(T[t + 2])], m = mean([a, b, d]), q = far(p, m);
+      if (q >= best || !Number.isFinite(q)) continue;
+      const u = [0, 1, 2].map((k) => b[k] - a[k]), v = [0, 1, 2].map((k) => d[k] - a[k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n), side = n.reduce((t, x, k) => t + x * (m[k] - o[k]), 0) < 0 ? -1 : 1;
+      best = q; h = (side * n.reduce((t, x, k) => t + x * (p[k] - a[k]), 0)) / l;
+    }
+    return h;
+  };
+}
+
 describe('a part sewn on by its open edge', () => {
   const s = solve(ARMS(OPEN(10), OPEN(28)));
 
@@ -97,6 +112,23 @@ describe('a part sewn on by its open edge', () => {
     const R = b.round('Left arm', 9), gaps = R.slice(1).map((p, k) => far(p, R[k]) / b.w);
     expect(Math.min(...gaps)).toBeGreaterThan(0.75);
     expect(Math.max(...gaps)).toBeLessThan(1.45);
+  });
+});
+
+describe('a wide part, and one with the body in its way', () => {
+  const CUP = 'piece Cup:\nRnd 1 (A): mr, 6 sc in ring. (6)\nRnd 2: inc x6. (12)\nRnd 3: *sc, inc* x6. (18)\nRnd 4: *2 sc, inc* x6. (24)\nRnds 5-8: sc in each st around. (24)\n';
+  it('a wide edge follows the round body stitch by stitch', () => {
+    const s = solve(`${BODY}${CUP}make Body: Body.\nmake Cup: Cup.\n${HOLD}sew Cup to Body: over Rnds 7-14, centred on st 19 of Rnd 10.\n`), h = over(s, 'Body');
+    // (the ring is so wide that the body's front stands well inside it)
+    expect(mean(s.last('Cup'))[1] - Math.min(...s.all('Body').map((p) => p[1]))).toBeGreaterThan(4);
+    for (const p of s.last('Cup')) { expect(h(p)).toBeGreaterThan(0); expect(h(p)).toBeLessThan(0.75 * s.w); }
+  });
+  it('a thick one that points down turns as far as the body lets it', () => {
+    const s = solve(`${BODY}${CUP}make Body: Body.\nmake Cup: Cup.\n${HOLD}sew Cup to Body: over Rnds 10-16, centred on st 19 of Rnd 13, pointing down.\n`), h = over(s, 'Body');
+    expect(s.r.toy!.resting).toEqual(['Cup']);
+    expect(s.r.toy!.buried).toEqual([]);
+    expect(mean(s.last('Cup'))[2] - mean(s.round('Cup', 1))[2]).toBeGreaterThan(0);
+    for (let r = 1; r < 5; r++) for (const p of s.round('Cup', r)) expect(h(p)).toBeGreaterThan(0);
   });
 });
 
@@ -168,7 +200,8 @@ describe('edge to edge, laid flat, and what is drawn on it', () => {
 
   it('lays a circle on the front, a thread above the fabric, as large as it was worked', () => {
     const P = s.all('Patch'), B = s.all('Body'), c = mean(s.round('Patch', 1));
-    for (const p of P) { const d = Math.min(...B.map((q) => far(p, q))); expect(d).toBeGreaterThan(0.4 * s.w); expect(d).toBeLessThan(1.2 * s.w); }
+    const h = over(s, 'Body');
+    for (const p of P) { expect(h(p)).toBeGreaterThan(0.2 * s.w); expect(h(p)).toBeLessThan(s.w); }
     for (const p of s.last('Patch')) expect(Math.abs(far(p, c) / (3 * s.h) - 1)).toBeLessThan(0.25);
     expect(Math.max(...P.map((p) => p[1]))).toBeLessThan(mean(B)[1]);
   });
