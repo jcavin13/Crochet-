@@ -141,7 +141,7 @@ function cheeks(g: Stage) {
 }
 function horns(g: Stage) {
   // beside ears the horns stay slim, however large the ears are
-  const { m, head, L, hw } = g, r = (Math.min(0.22, L.earW) * hw) / 2, def = m.def('Horn', solidCounts(horn(r, Math.min(0.36, L.earL) * hw), m.params), 'light', { before: ['A horn, from its point.', FIRM] }), names = both(m, 'horn', def);
+  const { m, head, L, hw } = g, r = (Math.min(0.22, L.earW) * hw) / 2, def = m.def('Horn', solidCounts(horn(r, Math.min(0.36, L.earL) * hw), m.params), g.d.extras.includes('wool') ? 'dark' : 'light', { before: ['A horn, from its point.', FIRM] }), names = both(m, 'horn', def);
   const alone = g.d.ears === 'none', round = m.slope(head, alone ? 52 : 50), deg = alone ? 74 : 40, [l, q] = m.pair(head, round, deg * RAD), over = m.open(names[0], def, head, round, l, { ways: ['up'] });
   explain(m, `Horns: sew them to Rnds ${over.from} to ${over.to} on top of the head, ${m.apart(head, round, deg * RAD, m.radius(def))} stitches apart at the front.`);
   m.open(names[1], def, head, round, q, { ways: ['up'] });
@@ -179,9 +179,11 @@ export function ears(g: Stage) {
   m.flat(e.l, head, [a, left[0]], [b, left[1]], { cupped, ways }, `Ears: sew the edge of each ear shut over Rnds ${lo} to ${hi} ${m.slopeOf(head, a) > 72 ? 'on top' : 'at the side'} of the head, its upper end at Rnd ${a}${cupped ? ', in a slight curve so that the ear cups to the front' : ''}. The upper ends are about ${(2 * m.at(head, a).r / 10).toFixed(1)} cm apart, straight across. Pin both and look from the front before you sew.`);
   m.flat(e.r, head, [a, right[0]], [b, right[1]], { cupped, ways });
   if (d.extras.includes('innerears')) {
-    const r = 0.29 * Math.min(wide, 1.3 * long), def = m.def('Inner ear', discCounts(r, P), 'light', { flat: true, before: ['The inside of an ear. Do not stuff it.'] }), names = both(m, 'inner ear', def);
-    // on the front layer, across from the start of the rounds
-    const n = e.def.rounds.length, round = Math.min(n - 1, Math.max(2, Math.round(n * 0.52)));
+    // on the front layer, across from the start of the rounds; no larger than the ear is there, and in a pointed ear where that is widest
+    const { rings } = e.def, n = rings.length, up = rings.map((_, i) => rings.slice(1, i + 1).reduce((t, q) => t + q.h, 0));
+    const room = (c: number) => Math.min(up[n - 1] - up[c], ...rings.map((q, i) => Math.sqrt((q.count * q.w / 4) ** 2 + (up[i] - up[c]) ** 2)));
+    const usual = Math.min(n - 1, Math.max(2, Math.round(n * 0.52))), at = d.ears === 'pointed' ? rings.reduce((b, _, c) => (room(c) > room(b) + 1e-6 ? c : b), 1) : usual - 1, round = at + 1;
+    const r = Math.min(0.29 * Math.min(wide, 1.3 * long), 0.8 * room(at)), def = m.def('Inner ear', discCounts(r, P), 'light', { flat: true, before: ['The inside of an ear. Do not stuff it.'] }), names = both(m, 'inner ear', def);
     ([[names[0], e.l], [names[1], e.r]] as const).forEach(([part, ear], i) => { const s: Placed = m.site(ear, e.def, 1, Math.max(2, Math.round(n * 0.6))); m.say(`sew ${part} to ${ear}: laid flat, ${m.centred(s, round, m.mid(s, round))}.`, ...(i ? [] : [`Inner ears: lay them on the front of the ears, their middles at Rnd ${round}, and sew round their edges. Do this before you sew the ears on.`])); });
   }
 }

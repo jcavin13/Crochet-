@@ -42,7 +42,7 @@ export function randomAnimal(seed: number, keep: AnimalKeep = {}): AnimalDesign 
   if (b) d = choose(d, { tail });
   if (often(0.2)) d = choose(d, { onePiece: !d.onePiece });
 
-  const more: [Extra, number][] = [['belly', furry ? 0.35 : 0.2], ['cheeks', 0.3], ['innerears', d.ears === 'none' ? 0 : 0.3], ['whiskers', species === 'mouse' ? 0.5 : species === 'bunny' ? 0.25 : 0], ['wings', furry ? 0.08 : 0], ['wool', species === 'bear' || species === 'dog' ? 0.08 : 0], ['horns', furry && species !== 'sheep' ? 0.04 : species === 'sheep' ? 0.2 : 0], ['tusks', species === 'elephant' ? 0.45 : 0]];
+  const more: [Extra, number][] = [['belly', furry ? 0.35 : 0.2], ['cheeks', 0.3], ['innerears', d.ears === 'none' ? 0 : 0.3], ['whiskers', species === 'mouse' ? 0.5 : species === 'bunny' ? 0.25 : 0], ['wings', furry ? 0.08 : 0], ['wool', species === 'bear' || species === 'dog' ? 0.08 : 0], ['horns', furry && species !== 'sheep' ? 0.04 : 0], ['tusks', species === 'elephant' ? 0.45 : 0]];
   const offered = offersOf(d).extras;
   for (const [x, p] of more) { const yes = often(p); if (yes && offered.includes(x) && !d.extras.includes(x) && !refusal(d, 'extras', x)) d = choose(d, { extras: [...d.extras, x] }); }
   // now and then one of its own is missing

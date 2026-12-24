@@ -1,7 +1,7 @@
 /** The animals: every pattern compiles clean, comes out as tall as asked, and says where every part goes, the same on both sides. */
 import { describe, expect, it, vi } from 'vitest';
 import { compilePattern } from '../notation';
-import { paramsFor, simConfig } from '../params';
+import { paramsFor, simConfig, stitchParam } from '../params';
 import { chartFaults, layoutChart } from '../chart';
 import { analyzeSymmetry } from '../symmetry';
 import { buildNetwork } from '../sim/network';
@@ -158,6 +158,15 @@ describe('a design changed', () => {
     expect(rounds({ ...b, ears: 'long' }, 'Ear')).toBeGreaterThan(2 * rounds(b, 'Ear'));
     expect(rounds({ ...b, tail: 'long' }, 'Tail')).toBeGreaterThan(3 * rounds(b, 'Tail'));
     expect(rounds({ ...b, muzzle: 'trunk' }, 'Trunk')).toBeGreaterThan(2 * rounds(b, 'Muzzle'));
+  });
+  it('the inside of an ear lies within the ear, for every ear that shows one', () => {
+    for (const s of ['bear', 'bunny', 'cat', 'fox', 'mouse', 'elephant'] as Species[]) for (const ears of ['round', 'pointed', 'long', 'big', 'side'] as const) for (const size of [0.8, 1, 1.3]) {
+      const b = animal(s, { ears }), p = planAnimal({ ...b, extras: [...new Set([...b.extras, 'innerears' as const])], proportions: { ...b.proportions, ears: size } });
+      const of = (name: string) => p.defs.find((x) => x.name === name)!, { width: w, height: h } = stitchParam(p.params, 'sc'), ear = of('Ear').rounds, r = of('Inner ear').rounds.length * h;
+      const at = p.sewing.map((l) => /^sew .*inner ear.* laid flat.*\bRnd (\d+)/i.exec(l.text)).find(Boolean)!, mid = Number(at[1]);
+      // half a round to spare at the smallest, for a disc has whole rounds
+      ear.forEach((q, i) => expect(Math.sqrt(((q.count * w) / 4) ** 2 + ((i + 1 - mid) * h) ** 2) + 0.5 * h, `${s} ${ears} ${size}, Rnd ${i + 1}`).toBeGreaterThan(r));
+    }
   });
   it('ears that hang down are in the colour of the animal; only the dog\u2019s own and a sheep\u2019s are in the darker one', () => {
     const inks = (s: Species) => planAnimal(animal(s, { ears: 'floppy' })).defs.find((d) => d.name === 'Ear')!.rounds.map((r) => r.role);
