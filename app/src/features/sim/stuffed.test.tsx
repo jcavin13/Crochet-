@@ -8,6 +8,7 @@ import { paramsFor, simConfig } from '@/core/params';
 import { buildNetwork, closedSurface, STUFFED_STRETCH, type StuffReport } from '@/core/sim';
 import { createDriver } from './driver';
 import type { SimFrame, ToWorker } from './protocol';
+import { pieceKind, turnedByRows } from './explain';
 import { fillingColor, fillingMesh } from './Filling';
 import { NotStuffable, openReasonText, STUFFED_LABEL, StuffedCard, STUFF0, stuffedNotes, stuffedSize, stuffOptions } from './stuffed';
 
@@ -42,7 +43,7 @@ describe('the Stuffed view', () => {
   });
   it('says it is an estimate, that both stretches are assumed, and what is left out', () => {
     expect(STUFFED_LABEL).toBe('Estimated stuffed shape. How much your fabric stretches has not been measured.');
-    const r: StuffReport = { asked: 0.08, stretch: 0.08, width: 68.4, height: 69.2, volume: 1, crossings: 0, sewn: false, leftOut: [], hung: [], bunched: [], packed: false, bodies: 1, axis: [0, 0, 1] };
+    const r: StuffReport = { asked: 0.08, stretch: 0.08, width: 68.4, height: 69.2, volume: 1, crossings: 0, sewn: false, leftOut: [], hung: [], bunched: [], flaps: [], packed: false, bodies: 1, axis: [0, 0, 1] };
     const html = renderToStaticMarkup(<StuffedCard choice={STUFF0} onChange={() => {}} report={r} />);
     expect(html).toContain('About 6.8 cm across, 6.9 cm tall.');
     expect(html).toMatch(/Light \(3 %\) and firm \(8 %\)\s+are assumed until stuffed swatches are measured/);
@@ -53,6 +54,18 @@ describe('the Stuffed view', () => {
     expect(stuffedNotes({ ...r, hung: ['Skirt'] })).toEqual([expect.stringMatching(/^The skirt hangs .* weight of the fabric is not counted/)]);
     expect(stuffedNotes({ ...r, hung: ['Under', 'Cape'], bunched: ['Cape'] })).toEqual([expect.stringMatching(/^The under hangs/), expect.stringMatching(/^The cape is too narrow/)]);
     expect(stuffedSize({ ...r, bodies: 2 })).toMatch(/the 2 pieces side by side/);
+  });
+  it('says what it takes for granted about a flap on an open edge', () => {
+    const r: StuffReport = { asked: 0.03, stretch: 0.03, width: 170, height: 210, volume: 1, crossings: 0, sewn: true, leftOut: ['Right tie'], hung: [], bunched: [], flaps: ['Right flap', 'Left flap'], packed: false, bodies: 1, axis: [0, 0, -1] };
+    const t = stuffedNotes(r).join(' ');
+    expect(t).toContain('The right flap and left flap go straight on from the edge'); expect(t).toContain('Weight, what is inside, and the curl of the fabric are not counted'); expect(t).toContain('Not shown: right tie');
+    expect(stuffedNotes({ ...r, flaps: ['Flap'] }).join(' ')).toContain('The flap goes straight on');
+  });
+  it('a hat with long flaps has more rows than rounds, and still stands on its axis: its picture is not turned by its rows', () => {
+    // (it was, after the camera had been set, so the hat hung low in its frame)
+    const text = `yarn: medium-4\nhook: 5.0mm\nnotation: 2\n\npiece Hat:\nRnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: ch 1, 2 sc in each st around, join. (12)\nRnds 3-5: ch 1, sc in each st around, join. (12)\npiece Flap:\nRow 1: sc in next 5 sts of Rnd 5 of Hat, turn. (5)\nRows 2-6: ch 1, sc in each st across, turn. (5)\nmake Hat: Hat.\nmake Flap: Flap.\n`, g = compilePattern(text).pattern!.graph, k = pieceKind(g, null);
+    expect(k.rows).toBe(true); expect(turnedByRows(k, false)).toBe(true); expect(turnedByRows(k, true)).toBe(false);
+    expect(readFileSync(fileURLToPath(new URL('./SimView.tsx', import.meta.url)), 'utf8')).toContain('turnedByRows(kind, !!stuff)');
   });
   it('the gaps show cream stuffing unless a view asks for a dark inside', () => {
     expect(fillingColor('stuffing', false)).toBe(0xe9e5dc); expect(fillingColor('stuffing', true)).toBe(0xd8d4cc);

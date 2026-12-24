@@ -1,0 +1,49 @@
+title: Two-stripe beanie
+terms: US
+notation: 2
+yarn: medium-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+colors: A Slate #4f6272; B Oat #eadfc8
+source: generated (hat designer)
+license: CC0-1.0
+notes: For a 28 cm head. The band is 26 cm around before it stretches, 7 % smaller than the head. Crown to edge 9.9 cm along the fabric. Two earflaps, 4.5 cm wide and 5.1 cm deep. Gauge 15.4 sts x 8.1 rounds = 10 cm in dc (estimated, make a swatch). Joined rounds, right side facing you; the chain at the start of a round is not a stitch.
+
+piece Hat:
+shape: circle
+# Crown: a flat circle, worked from the middle out.
+Rnd 1 (A): mr, ch 2, 12 dc in ring, join. (12)
+Rnd 2: ch 2, 2 dc in same st, dc inc x11, join. (24)
+# The crown begins to turn down here.
+Rnd 3: ch 2, dc in same st, dc inc, *dc, dc inc* x11, join. (36)
+Rnd 4: ch 2, dc in same st, dc in each st around, join. (36)
+Rnd 5: ch 2, dc in same st, 5 dc, dc inc, *8 dc, dc inc* x3, 2 dc, join. (40)
+# Crown done: 40 stitches. Now work the sides, without increases.
+Rnds 6-7: ch 2, dc in same st, dc in each st around, join. (40)
+# Edge.
+Rnd 8: ch 1, sc in same st, sc in each st around, join. (40)
+Rnd 9: ch 1, sc in same st, sc in each st around, join, fasten off. (40)
+
+piece Right flap:
+# Earflaps, worked in rows from the edge down. The join of Rnd 9 is at the centre back. Hold the hat with the right side facing you and the edge up.
+# Right flap, as worn: from the centre back leave 5 sts free in the direction you worked, and join new yarn in the next one. (If you crochet left-handed this is the left flap. Both are alike.)
+Row 1 (A): sk next 5 sts of Rnd 9 of Hat, hdc in next 7 sts of Rnd 9 of Hat, turn. (7)
+Rows 2-4: ch 2, hdc in each st across, turn. (7)
+# Shape the end: one stitch fewer at both ends of a row.
+Row 5: ch 2, hdc2tog, hdc in next 3 sts, hdc2tog, turn. (5)
+Row 6: ch 2, hdc2tog, hdc in next st, hdc2tog, fasten off. (3)
+
+piece Left flap:
+# Left flap, the same as the right one. Count again from the centre back: 28 sts on, join new yarn in the next one. 16 sts stay free at the front and 5 sts after this flap.
+Row 1 (A): sk next 28 sts of Rnd 9 of Hat, hdc in next 7 sts of Rnd 9 of Hat, turn. (7)
+Rows 2-4: ch 2, hdc in each st across, turn. (7)
+# Shape the end: one stitch fewer at both ends of a row.
+Row 5: ch 2, hdc2tog, hdc in next 3 sts, hdc2tog, turn. (5)
+Row 6: ch 2, hdc2tog, hdc in next st, hdc2tog, fasten off. (3)
+
+# Finish: weave in the ends, and close the hole in the middle with the starting end.
+# For a baby: no ties, cords, buttons or pompoms that can come off, and take the hat off for sleep.
+
+make Hat: Hat.
+make Right flap: Right flap.
+make Left flap: Left flap.

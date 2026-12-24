@@ -1,0 +1,99 @@
+adult beanie with ties: 2053 stitches, edge 17.2 cm across, settled, 0 crossings, 2200 ms; shown Right flap, Left flap; LEFT OUT Right tie, Left tie
+  Right flap  wide 8.5 of 8.4 cm, long 9.3 of 9.3 cm, no row more than 0.0 % off its count; off the wall by 0.7 mm out, 0.7 mm in; tip -0.1 degrees round from the middle
+  Left flap   wide 8.5 of 8.4 cm, long 9.3 of 9.3 cm, no row more than 0.0 % off its count; off the wall by 0.9 mm out, 0.8 mm in; tip -0.1 degrees round from the middle
+    as the app              wide 8.5, long 9.3 cm, 0.7 mm out, 0.7 mm in, energy 2.0e-5, 347 steps, 25 ms
+    shaken 3 mm             wide 8.5, long 9.3 cm, 0.5 mm out, 1.0 mm in, energy 3.5e-5, 540 steps, 18 ms
+    leaning out 20 degrees  wide 8.5, long 8.4 cm, 23.2 mm out, -5.0 mm in, energy 9.6e-5, 1146 steps, 40 ms
+    leaning in 20 degrees   wide 8.5, long 8.8 cm, 2.6 mm out, 29.8 mm in, energy 3.1e-5, 1631 steps, 51 ms
+    a flat board            wide 8.5, long 9.2 cm, 4.9 mm out, 0.8 mm in, energy 1.6e-5, 1042 steps, 34 ms
+    sides curled in         wide 8.5, long 9.3 cm, -1.3 mm out, 4.1 mm in, energy 2.2e-5, 1354 steps, 44 ms
+adult beanie: 1811 stitches, edge 17.2 cm across, settled, 0 crossings, 1826 ms; shown Right flap, Left flap
+  Right flap  wide 8.5 of 8.4 cm, long 9.3 of 9.3 cm, no row more than 0.0 % off its count; off the wall by 0.7 mm out, 0.7 mm in; tip -0.1 degrees round from the middle
+  Left flap   wide 8.5 of 8.4 cm, long 9.3 of 9.3 cm, no row more than 0.0 % off its count; off the wall by 0.9 mm out, 0.8 mm in; tip -0.1 degrees round from the middle
+    as the app              wide 8.5, long 9.3 cm, 0.7 mm out, 0.7 mm in, energy 2.0e-5, 347 steps, 22 ms
+    shaken 3 mm             wide 8.5, long 9.3 cm, 0.5 mm out, 1.0 mm in, energy 3.5e-5, 540 steps, 35 ms
+    leaning out 20 degrees  wide 8.5, long 8.4 cm, 23.2 mm out, -5.0 mm in, energy 9.6e-5, 1146 steps, 67 ms
+    leaning in 20 degrees   wide 8.5, long 8.8 cm, 2.6 mm out, 29.8 mm in, energy 3.1e-5, 1631 steps, 62 ms
+    a flat board            wide 8.5, long 9.2 cm, 4.9 mm out, 0.8 mm in, energy 1.6e-5, 1042 steps, 44 ms
+    sides curled in         wide 8.5, long 9.3 cm, -1.3 mm out, 4.1 mm in, energy 2.2e-5, 1354 steps, 62 ms
+baby cap: 1603 stitches, edge 12.9 cm across, settled, 0 crossings, 1590 ms; shown Right flap, Left flap
+  Right flap  wide 6.5 of 6.5 cm, long 7.1 of 7.2 cm, no row more than 0.0 % off its count; off the wall by 0.6 mm out, 0.5 mm in; tip -0.1 degrees round from the middle
+  Left flap   wide 6.5 of 6.5 cm, long 7.1 of 7.2 cm, no row more than 0.0 % off its count; off the wall by 0.8 mm out, 0.7 mm in; tip -0.1 degrees round from the middle
+    as the app              wide 6.5, long 7.1 cm, 0.6 mm out, 0.6 mm in, energy 1.9e-5, 310 steps, 16 ms
+    shaken 3 mm             wide 6.5, long 7.1 cm, 2.7 mm out, 3.4 mm in, energy 1.3e-5, 1176 steps, 38 ms
+    leaning out 20 degrees  wide 6.5, long 6.4 cm, 17.6 mm out, -3.9 mm in, energy 7.9e-5, 1132 steps, 37 ms
+    leaning in 20 degrees   wide 6.5, long 6.7 cm, 1.8 mm out, 23.3 mm in, energy 1.6e-5, 1661 steps, 59 ms
+    a flat board            wide 6.5, long 7.1 cm, 3.9 mm out, 0.4 mm in, energy 1.8e-5, 835 steps, 48 ms
+    sides curled in         wide 6.5, long 7.1 cm, -1.0 mm out, 4.4 mm in, energy 1.4e-5, 1345 steps, 44 ms
+child textured rib: 1444 stitches, edge 15.7 cm across, settled, 0 crossings, 1171 ms; shown Right flap, Left flap
+  Right flap  wide 7.8 of 7.8 cm, long 8.4 of 8.5 cm, no row more than 0.0 % off its count; off the wall by 0.9 mm out, 0.9 mm in; tip -0.1 degrees round from the middle
+  Left flap   wide 7.8 of 7.8 cm, long 8.4 of 8.5 cm, no row more than 0.0 % off its count; off the wall by 1.0 mm out, 1.1 mm in; tip -0.1 degrees round from the middle
+    as the app              wide 7.8, long 8.4 cm, 0.9 mm out, 0.9 mm in, energy 4.2e-5, 282 steps, 11 ms
+    shaken 3 mm             wide 7.8, long 8.4 cm, 0.9 mm out, 1.2 mm in, energy 4.2e-5, 523 steps, 15 ms
+    leaning out 20 degrees  wide 7.8, long 7.5 cm, 19.5 mm out, -5.4 mm in, energy 8.4e-5, 1886 steps, 56 ms
+    leaning in 20 degrees   wide 7.8, long 7.9 cm, 2.2 mm out, 27.8 mm in, energy 1.6e-5, 1362 steps, 39 ms
+    a flat board            wide 7.8, long 8.4 cm, 4.2 mm out, 0.6 mm in, energy 2.4e-5, 770 steps, 22 ms
+    sides curled in         wide 7.8, long 8.4 cm, -1.0 mm out, 5.0 mm in, energy 1.4e-5, 1382 steps, 38 ms
+preemie in dc: 425 stitches, edge 8.5 cm across, settled, 0 crossings, 275 ms; shown Right flap, Left flap
+  Right flap  wide 3.9 of 3.9 cm, long 5.1 of 5.1 cm, no row more than 0.0 % off its count; off the wall by 1.6 mm out, 1.6 mm in; tip -0.1 degrees round from the middle
+  Left flap   wide 3.9 of 3.9 cm, long 5.1 of 5.1 cm, no row more than 0.0 % off its count; off the wall by 1.6 mm out, 0.6 mm in; tip -0.2 degrees round from the middle
+    as the app              wide 3.9, long 5.1 cm, 1.6 mm out, 1.5 mm in, energy 1.9e-5, 311 steps, 4 ms
+    shaken 3 mm             wide 3.9, long 5.1 cm, 1.2 mm out, 1.5 mm in, energy 1.8e-5, 468 steps, 5 ms
+    leaning out 20 degrees  wide 3.9, long 4.7 cm, 9.9 mm out, -5.9 mm in, energy 4.1e-5, 936 steps, 11 ms
+    leaning in 20 degrees   wide 3.9, long 4.8 cm, 0.9 mm out, 16.2 mm in, energy 2.4e-5, 515 steps, 7 ms
+    a flat board            wide 3.9, long 5.0 cm, 2.3 mm out, 0.3 mm in, energy 2.3e-5, 344 steps, 5 ms
+    sides curled in         wide 3.9, long 5.0 cm, 1.0 mm out, 2.7 mm in, energy 1.2e-5, 489 steps, 6 ms
+slouchy in dc rib: 3123 stitches, edge 18.4 cm across, settled, 0 crossings, 6082 ms; shown Right flap, Left flap
+  Right flap  wide 9.0 of 9.0 cm, long 11.7 of 11.7 cm, no row more than 0.0 % off its count; off the wall by 0.7 mm out, 4.2 mm in; tip -0.3 degrees round from the middle
+  Left flap   wide 9.0 of 9.0 cm, long 11.7 of 11.7 cm, no row more than 0.0 % off its count; off the wall by 0.5 mm out, 3.9 mm in; tip -0.1 degrees round from the middle
+    as the app              wide 9.0, long 11.7 cm, 0.6 mm out, 4.3 mm in, energy 3.4e-5, 1515 steps, 155 ms
+    shaken 3 mm             wide 9.0, long 11.6 cm, 3.5 mm out, 5.2 mm in, energy 3.3e-5, 3099 steps, 225 ms
+    leaning out 20 degrees  wide 9.0, long 10.6 cm, 36.2 mm out, 5.3 mm in, energy 1.9e-5, 1290 steps, 91 ms
+    leaning in 20 degrees   wide 9.0, long 11.2 cm, 2.5 mm out, 34.4 mm in, energy 3.1e-4, 2441 steps, 168 ms
+    a flat board            wide 9.0, long 11.6 cm, 2.1 mm out, 4.4 mm in, energy 3.5e-5, 2407 steps, 227 ms
+    sides curled in         wide 9.0, long 11.6 cm, -0.3 mm out, 7.5 mm in, energy 6.1e-5, 1576 steps, 169 ms
+spiral in sc: 2406 stitches, edge 17.6 cm across, settled, 0 crossings, 2883 ms; shown Right flap, Left flap
+  Right flap  wide 10.4 of 10.4 cm, long 9.1 of 9.3 cm, no row more than 0.0 % off its count; off the wall by 1.5 mm out, 2.7 mm in; tip 0.9 degrees round from the middle
+  Left flap   wide 10.4 of 10.4 cm, long 9.4 of 9.3 cm, no row more than 0.0 % off its count; off the wall by 0.2 mm out, 2.6 mm in; tip 0.8 degrees round from the middle
+    as the app              wide 10.4, long 9.1 cm, 0.7 mm out, 2.3 mm in, energy 2.9e-5, 1023 steps, 96 ms
+    shaken 3 mm             wide 10.4, long 9.1 cm, 0.4 mm out, 2.8 mm in, energy 3.0e-5, 967 steps, 51 ms
+    leaning out 20 degrees  wide 10.4, long 8.7 cm, 9.1 mm out, 6.7 mm in, energy 6.3e-5, 2591 steps, 125 ms
+    leaning in 20 degrees   wide 10.4, long 8.7 cm, -2.7 mm out, 26.1 mm in, energy 6.1e-5, 960 steps, 48 ms
+    a flat board            wide 10.4, long 9.1 cm, 2.3 mm out, 2.6 mm in, energy 8.3e-5, 2215 steps, 111 ms
+    sides curled in         wide 10.4, long 9.1 cm, -0.2 mm out, 5.3 mm in, energy 7.2e-5, 2149 steps, 105 ms
+by hand: baby: 1763 stitches, edge 12.9 cm across, settled, 0 crossings, 1593 ms; shown Left flap, Right flap
+  Left flap   wide 5.5 of 5.5 cm, long 3.9 of 3.9 cm, no row more than 0.0 % off its count; off the wall by 0.2 mm out, 0.2 mm in; tip -0.1 degrees round from the middle
+  Right flap  wide 5.5 of 5.5 cm, long 3.9 of 3.9 cm, no row more than 0.0 % off its count; off the wall by 0.2 mm out, 0.2 mm in; tip -0.1 degrees round from the middle
+    as the app              wide 5.5, long 3.9 cm, 0.2 mm out, 0.2 mm in, energy 6.1e-6, 120 steps, 3 ms
+    shaken 3 mm             wide 5.5, long 3.9 cm, 1.5 mm out, 2.2 mm in, energy 8.2e-6, 668 steps, 11 ms
+    leaning out 20 degrees  wide 5.5, long 3.7 cm, 8.6 mm out, -2.5 mm in, energy 1.7e-5, 616 steps, 11 ms
+    leaning in 20 degrees   wide 5.5, long 3.7 cm, 0.1 mm out, 10.8 mm in, energy 1.3e-5, 816 steps, 13 ms
+    a flat board            wide 5.5, long 3.9 cm, 0.7 mm out, 0.2 mm in, energy 6.9e-6, 438 steps, 8 ms
+    sides curled in         wide 5.5, long 3.9 cm, -0.8 mm out, 2.0 mm in, energy 1.1e-5, 509 steps, 8 ms
+by hand: child: 1662 stitches, edge 15.4 cm across, settled, 0 crossings, 2099 ms; shown Left flap, Right flap
+  Left flap   wide 7.8 of 7.8 cm, long 6.8 of 6.8 cm, no row more than 0.0 % off its count; off the wall by 0.3 mm out, 0.3 mm in; tip -0.1 degrees round from the middle
+  Right flap  wide 7.8 of 7.8 cm, long 6.8 of 6.8 cm, no row more than 0.0 % off its count; off the wall by 0.4 mm out, 0.4 mm in; tip -0.1 degrees round from the middle
+    as the app              wide 7.8, long 6.8 cm, 0.3 mm out, 0.3 mm in, energy 1.5e-5, 168 steps, 6 ms
+    shaken 3 mm             wide 7.8, long 6.8 cm, 0.4 mm out, 0.4 mm in, energy 1.9e-5, 355 steps, 10 ms
+    leaning out 20 degrees  wide 7.8, long 6.3 cm, 13.7 mm out, -4.0 mm in, energy 3.5e-5, 882 steps, 26 ms
+    leaning in 20 degrees   wide 7.8, long 6.4 cm, 1.9 mm out, 20.0 mm in, energy 1.7e-5, 938 steps, 27 ms
+    a flat board            wide 7.8, long 6.7 cm, 3.0 mm out, 0.8 mm in, energy 1.9e-5, 1184 steps, 40 ms
+    sides curled in         wide 7.8, long 6.7 cm, -0.9 mm out, 4.0 mm in, energy 2.2e-5, 805 steps, 22 ms
+by hand: adult: 2091 stitches, edge 17.2 cm across, settled, 0 crossings, 2754 ms; shown Left flap, Right flap
+  Left flap   wide 9.8 of 9.8 cm, long 7.6 of 7.6 cm, no row more than 0.0 % off its count; off the wall by 0.5 mm out, 0.5 mm in; tip -0.1 degrees round from the middle
+  Right flap  wide 9.8 of 9.8 cm, long 7.6 of 7.6 cm, no row more than 0.0 % off its count; off the wall by 0.6 mm out, 0.6 mm in; tip -0.1 degrees round from the middle
+    as the app              wide 9.8, long 7.6 cm, 0.5 mm out, 0.5 mm in, energy 1.6e-5, 198 steps, 7 ms
+    shaken 3 mm             wide 9.8, long 7.6 cm, 0.3 mm out, 1.1 mm in, energy 2.4e-5, 456 steps, 14 ms
+    leaning out 20 degrees  wide 9.8, long 7.1 cm, 14.0 mm out, -3.5 mm in, energy 3.2e-5, 1032 steps, 49 ms
+    leaning in 20 degrees   wide 9.8, long 7.2 cm, -3.7 mm out, 23.5 mm in, energy 2.6e-5, 833 steps, 38 ms
+    a flat board            wide 9.8, long 7.6 cm, 2.6 mm out, 0.8 mm in, energy 4.6e-5, 927 steps, 39 ms
+    sides curled in         wide 9.8, long 7.6 cm, -1.5 mm out, 5.5 mm in, energy 1.3e-5, 1318 steps, 57 ms
+by hand: adult sc: 2721 stitches, edge 17.5 cm across, settled, 0 crossings, 3613 ms; shown Left flap, Right flap
+  Left flap   wide 9.8 of 9.8 cm, long 6.8 of 6.8 cm, no row more than 0.0 % off its count; off the wall by 0.5 mm out, 0.8 mm in; tip -0.1 degrees round from the middle
+  Right flap  wide 9.8 of 9.8 cm, long 6.8 of 6.8 cm, no row more than 0.0 % off its count; off the wall by 0.8 mm out, 1.1 mm in; tip -0.2 degrees round from the middle
+    as the app              wide 9.8, long 6.8 cm, 0.6 mm out, 0.8 mm in, energy 2.2e-5, 289 steps, 12 ms
+    shaken 3 mm             wide 9.8, long 6.8 cm, 1.1 mm out, 1.2 mm in, energy 2.0e-5, 890 steps, 54 ms
+    leaning out 20 degrees  wide 9.8, long 6.8 cm, 0.7 mm out, 1.8 mm in, energy 3.9e-5, 1006 steps, 57 ms
+    leaning in 20 degrees   wide 9.8, long 6.5 cm, 2.3 mm out, 18.5 mm in, energy 6.0e-5, 1654 steps, 97 ms
+    a flat board            wide 9.8, long 6.8 cm, 0.7 mm out, 1.0 mm in, energy 2.9e-5, 1218 steps, 70 ms
+    sides curled in         wide 9.8, long 6.7 cm, -0.7 mm out, 7.1 mm in, energy 1.4e-5, 1490 steps, 57 ms

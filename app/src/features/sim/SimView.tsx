@@ -16,7 +16,7 @@ import { useSettings } from '@/store';
 import { SegmentedControl, ShapeBadge, Slider, buttonClass } from '@/ui';
 import type { MetricSummary } from './protocol';
 import {
-  blockedMessage, APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, CANT_JUDGE, flatIntended, largePieceText, modeText, STANDING_NOTE, pieceKind, regionsSentence, shapeMeasures, SIM_AUTO_MAX_NODES, VERDICT_WORD,
+  blockedMessage, APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, CANT_JUDGE, flatIntended, largePieceText, modeText, STANDING_NOTE, pieceKind, regionsSentence, shapeMeasures, SIM_AUTO_MAX_NODES, turnedByRows, VERDICT_WORD,
   type SimMode as ViewMode,
 } from './explain';
 import { chartStepLabel } from '@/features/chart/stepLabel';
@@ -115,6 +115,8 @@ export interface SimViewProps {
   inside?: Inside;
   /** With `stuff`, for a hat whose design says so: its first brim round (0-based). The filling ends at the round before (core/sim/brim.ts). */
   brim?: number;
+  /** Degrees round the piece from which the 3D view first shows it; default 0. A hat of the designer shows its right side at 0, its front at 95. */
+  turn?: number;
   /** The person asks for an open piece to be shown sewn onto something flat (needed with `stuff`). */
   onStuff?: (c: StuffChoice) => void;
   /** Explicit pins `{node, x, y}` (mm, any rigid frame) for the blocked state. Default: physics.md §6. */
@@ -265,8 +267,8 @@ export function SimView(props: SimViewProps) {
   const [upright, setUpright] = useState<number[] | null>(null);
   useEffect(() => { setUpright(null); }, [network, baseRotation]);
   useEffect(() => {
-    if (kind.rows && frame?.step.done && frame.step.shownRound === nRounds - 1) setUpright(uprightRows(pattern.graph.rounds, frame.positions, baseRotation));
-  }, [kind.rows, frame, nRounds, pattern.graph.rounds, baseRotation]);
+    if (turnedByRows(kind, !!stuff) && frame?.step.done && frame.step.shownRound === nRounds - 1) setUpright(uprightRows(pattern.graph.rounds, frame.positions, baseRotation));
+  }, [kind.rows, !!stuff, frame, nRounds, pattern.graph.rounds, baseRotation]); // eslint-disable-line react-hooks/exhaustive-deps
   const rotation = upright ?? baseRotation;
   // flat pieces (and blocked ones) are best seen from well above, 3D shapes from the side
   const [elevation, setElevation] = useState(55);
@@ -346,7 +348,7 @@ export function SimView(props: SimViewProps) {
             <GlBoundary fallback={svg} onError={() => setGlFailed(true)}>
               <Suspense fallback={svg}>
                 <Scene3D topology={topology} look={look} network={network ?? undefined} settled={done} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode}
-                  fitKey={fitKey} autoFit elevation={elev} distance={standing === true ? 1.2 : stuff ? 1.12 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} inside={props.inside} />
+                  fitKey={fitKey} autoFit elevation={elev} turn={props.turn} distance={standing === true ? 1.2 : stuff ? 1.12 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} inside={props.inside} />
               </Suspense>
             </GlBoundary>
           ) : svg

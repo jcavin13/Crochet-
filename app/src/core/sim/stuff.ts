@@ -25,6 +25,7 @@ import { Lbfgs, now, springEnergy, type SpringSet } from './lbfgs';
 import { npMean } from './detmath';
 import { BEND_COURSE, COURSE, WALE, type Network } from './network';
 import { Brim } from './brim';
+import { Flap, flapPart, type FlapPart } from './flap';
 import { Hanging, hungPart, type HungPart } from './skirt';
 import { gather, scatter, subProblem } from './solve';
 
@@ -335,6 +336,8 @@ export interface StuffReport {
   /** parts hung on a filled body (skirt.ts), and those of them too narrow for the body, which fold up */
   hung: string[];
   bunched: string[];
+  /** parts in rows that go on from an open edge (flap.ts): earflaps */
+  flaps: string[];
   /** the filling holds a wide flat ring in shape (`packedStiffness`) */
   packed: boolean;
   /** closed pieces filled (side by side when more than one) */
@@ -412,12 +415,17 @@ export function setupStuffing(net: Network, cfg: SimConfig, o: StuffOptions): St
   const { springs } = subProblem(net, new Uint8Array(net.nParticles).fill(1));
   // a skirt or brim worked all round a closed body is hung on it once it is filled (skirt.ts); any other piece
   // that does not close is left out. Meanwhile their springs pull on nothing.
-  const out = new Uint8Array(net.nParticles), leftOut: string[] = [], hung: HungPart[] = [];
+  const out = new Uint8Array(net.nParticles), leftOut: string[] = [], hung: HungPart[] = [], flaps: FlapPart[] = [];
   for (const P of net.graph.pieces ?? []) {
     if (P.firstNode < 0 || c.surfaces.some((s) => s.piece === P.id)) continue;
     const h = hungPart(net, P.id);
     // (the contact takes the body for round: not on an oval)
-    if (h && c.surfaces.some((s) => s.piece === h.into) && !net.project?.nets[h.into]?.net.stadium) hung.push(h); else leftOut.push(P.name);
+    if (h && c.surfaces.some((s) => s.piece === h.into) && !net.project?.nets[h.into]?.net.stadium) hung.push(h);
+    else {
+      // worked in rows into the edge of a piece shown as if sewn on: it goes on from there (flap.ts)
+      const f = flapPart(net, P.id);
+      if (f && c.surfaces.some((s) => s.piece === f.into && s.surface.end === 'sewn')) flaps.push(f); else leftOut.push(P.name);
+    }
     for (const p of net.project?.nets[P.id]?.toGlobal ?? []) out[p] = 1;
   }
   // a hat's brim: hung on the band afterwards (brim.ts)
@@ -469,11 +477,11 @@ export function setupStuffing(net: Network, cfg: SimConfig, o: StuffOptions): St
     const mu = own1.stadium ? 0 : o.mu ?? packedStiffness(flatRing(R, Z, surface.end === 'gathered'));
     return { surface, fabric, V0: 0, mu, flat: (own1.stadium || to < f.R.length) && surface.end === 'sewn' ? surface.rounds[surface.rounds.length - 1] : undefined, chords: mu ? chordsOf(ids, X, shift[k], R, Z, wbar) : undefined };
   });
-  // (a brim's stitches take no part in the filling: leaving them out of that solve halves its time)
-  const body = brim ? onlyThe(out, all, parts, X) : { springs: all, parts, x: X, idx: null };
+  // (a brim's or a flap's stitches take no part in the filling: leaving them out of that solve saves up to half its time)
+  const body = brim || flaps.length ? onlyThe(out, all, parts, X) : { springs: all, parts, x: X, idx: null };
   const filling = new Filling(body.springs, body.parts, body.x, o.stretch);
   // the filled bodies, and from then on the parts hung on them
-  let shown: Float64Array | null = null, hangs: (Hanging | Brim)[] = [], at = 0;
+  let shown: Float64Array | null = null, hangs: (Hanging | Brim | Flap)[] = [], at = 0;
   const bodies = () => {
     if (body.idx) { const P = new Float64Array(3 * net.nParticles).fill(NaN); scatter(P, body.idx, filling.x); return P; }
     const P = Float64Array.from(filling.x);
@@ -488,11 +496,10 @@ export function setupStuffing(net: Network, cfg: SimConfig, o: StuffOptions): St
       if (!shown) {
         const X = shown = bodies();
         hangs = c.surfaces.map(({ surface, piece }) => new Hanging(net, cfg, X, surface, hung.filter((h) => h.into === piece), yarn)).filter((_, k) => hung.some((h) => h.into === c.surfaces[k].piece));
-        if (brim) {
-          // across the band, away from round 1
-          const s = c.surfaces[0].surface, band = s.rounds[s.rounds.length - 1], a = axisOf(s, X), n = acrossOf(band, X), way = n[0] * a[0] + n[1] * a[1] + n[2] * a[2] < 0 ? -1 : 1;
-          hangs.push(new Brim(net, X, formOf(net, cfg)!, brim, band, n.map((v) => way * v)));
-        }
+        // the last round, and the direction across it, away from round 1
+        const edge = (s: ClosedSurface) => { const band = s.rounds[s.rounds.length - 1], a = axisOf(s, X), n = acrossOf(band, X), way = n[0] * a[0] + n[1] * a[1] + n[2] * a[2] < 0 ? -1 : 1; return { band, up: n.map((v) => way * v) }; };
+        if (brim) { const { band, up } = edge(c.surfaces[0].surface); hangs.push(new Brim(net, X, formOf(net, cfg)!, brim, band, up)); }
+        for (const f of flaps) { const { band, up } = edge(c.surfaces.find((s) => s.piece === f.into)!.surface); hangs.push(new Flap(net, X, f, band, up)); }
       }
       for (; at < hangs.length; at++) if (hangs[at].run(deadline) === 'running') return 'running';
       return 'done';
@@ -505,7 +512,7 @@ export function setupStuffing(net: Network, cfg: SimConfig, o: StuffOptions): St
       return {
         asked: o.stretch, stretch: npMean(filling.stretches()), ...sizeAlong(P, net.nNodes, axis),
         volume: parts.reduce((s, p) => s + volume(p.surface, P), 0), crossings: parts.reduce((s, p) => s + selfCrossings(p.surface, P), 0),
-        sewn: parts.some((p) => p.surface.end === 'sewn'), leftOut, hung: hung.map((h) => h.name), bunched: hangs.flatMap((h) => ('bunched' in h ? h.bunched : [])),
+        sewn: parts.some((p) => p.surface.end === 'sewn'), leftOut, hung: hung.map((h) => h.name), flaps: flaps.map((f) => f.name), bunched: hangs.flatMap((h) => ('bunched' in h ? h.bunched : [])),
         packed: parts.some((p) => !!p.mu), bodies: parts.length, axis,
       };
     },

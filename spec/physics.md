@@ -766,7 +766,7 @@ way. "On a table" sets the same shape down. Flat pieces, lace, `simulate()`, the
 
 ### 7.5 Stuffed (viewer only, TypeScript only)
 
-An estimate of a closed piece filled with stuffing (`stuff.ts`, `closedSurface.ts`, `skirt.ts`, `ovalStart.ts`, `brim.ts`). Not used by
+An estimate of a closed piece filled with stuffing (`stuff.ts`, `closedSurface.ts`, `skirt.ts`, `ovalStart.ts`, `brim.ts`, `flap.ts`). Not used by
 `simulate()`, the free, blocked or table states, or any verdict. No spring constant changes.
 
 **Which pieces.** Decided from the graph. The rounds must start at a magic ring, a ring of at most
@@ -776,7 +776,8 @@ A piece with a wider last round is open: it gets no stuffed state unless the per
 "as if sewn onto something flat". A flat fan then closes the opening, and the piece is shown standing
 on it. Every other piece is shown the way it was worked, round 1 down. In a project each piece that
 closes by itself is filled. A part worked in plain rounds all round one round of such a piece (a skirt, a brim,
-a frill; at least three stitches in four of that round used) is hung on it, see below. The others are left out.
+a frill; at least three stitches in four of that round used) is hung on it, see below, and so is a part worked in plain rows on
+the open last round of a piece shown as if sewn on (an earflap). The others are left out.
 
 **Surface.** A fan at the magic ring. Between rounds, stitch k is joined to its anchors, and each
 gap between neighbours is filled with triangles, so an increase shares an anchor and a decrease
@@ -861,6 +862,17 @@ an even slope, inside the 10 % that the flatness rule takes as flat.
 The edge comes out within 1.1 % of the counts (34 hats), its drop within 9 mm of an even cone's. From other starts the width stays within 6 mm.
 The height has more than one resting place: a nearly flat brim can as well be turned up, at the same energy. The start used gave
 the lowest energy found for every hat.
+
+**Flaps on an open edge** (`flap.ts`; found from the graph, nothing has to be asked for). A flap is a part whose rounds are all rows, without
+chain loops, with its first row on stitches of the last round of a piece that is shown as if sewn on, and every other
+row on the row before. The piece is filled and settled without it and then held still. The flap starts on the wall carried
+on straight down: each row centred over what it is worked into, its stitches side by side by their widths, one row height further on. Then
+every stitch is free under the flap's own springs; there is no contact and nothing else holds it.
+In eleven hats that start comes to rest in under 0.2 s a flap, with every row as long as its counts and the flap within 2 mm of the wall carried on (3 mm on a
+spiral, 4 mm on the longest). That is not luck: a straight row that keeps its length on a round edge can only go on along the wall, like a strip bent round a tube.
+**Assumed: that start.** The springs hardly resist a slight bend, so a flap started 20° inwards keeps 80 to 97 % of that lean, one started 20° outwards
+mostly 55 to 90 %, at an energy as near to nothing. Weight, a head inside and the curl of the fabric's own are not in it. A tie (a chain after the last
+stitch, or a part worked into a flap) is left out. An ear, in rows on an earlier round, is left out as before: the graph does not say which way it stands.
 
 **Start and order.** The surface of revolution of the piece's own stitch sizes (`formOf`; an oval's `ovalForm`), right
 side outside. Every piece is filled to 10 % first and then let down (or adjusted) to the asked
