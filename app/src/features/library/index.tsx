@@ -4,7 +4,7 @@ import { Badge, Button, ConfirmDialog, Dialog, EmptyState, Icon, Input, Menu, Pa
 import { builtins, isVintage, vintageSpan, type BuiltinRecord } from '@/app/builtins';
 import { patternHref, useAllPatterns } from '@/app/hooks';
 import { LabelWithNew } from '@/app/NewBadge';
-import { PIXEL_IS_NEW } from '@/app/newFeatures';
+import { BALLS_IS_NEW, PIXEL_IS_NEW } from '@/app/newFeatures';
 import { PatternGlyph } from '@/app/PatternGlyph';
 import { exportPattern, importPatterns } from '@/app/patternActions';
 import { deletePattern, toastWhenSaved } from '@/app/savedToast';
@@ -190,6 +190,9 @@ function Row({ r, mark, onDelete, onRename }: { r: PatternRecord | BuiltinRecord
             { label: 'Open in Counter', icon: 'counter', onSelect: () => navigate(patternHref('counter', r.id)) },
             ...(r.design?.settings?.designer === 'pixel'
               ? [{ label: <LabelWithNew label="Open in Pixel grid" isNew={PIXEL_IS_NEW} />, icon: 'pixel' as const, onSelect: () => navigate(`/pixel?saved=${encodeURIComponent(r.id)}`) }]
+              : []),
+            ...(r.design?.generator === 'ball'
+              ? [{ label: <LabelWithNew label="Open in Lace balls" isNew={BALLS_IS_NEW} />, icon: 'ball' as const, onSelect: () => navigate(`/balls?saved=${encodeURIComponent(r.id)}`) }]
               : []),
             'separator',
             ...(onRename ? [{ label: 'Rename…', icon: 'edit' as const, onSelect: onRename }] : []),

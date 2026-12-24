@@ -227,8 +227,8 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
   const cfg = opts.config ?? defaultConfig;
   const g0: Graph = 'graph' in input ? input.graph : input;
   // a large project is not assembled (grown) in the viewer; blocked from its reference embedding
-  // (physics.md §7) it needs no growth, so it is shown blocked
-  const oversize = !!g0.pieces?.length && g0.nodes.length > PROJECT_MAX_NODES;
+  // (physics.md §7) it needs no growth, so it is shown blocked. Lace on a balloon is not grown either (§7.6)
+  const oversize = !!g0.pieces?.length && g0.nodes.length > PROJECT_MAX_NODES && !opts.ball;
   const tooBig = () => new Error(`This project has ${g0.nodes.length} stitches; the 3D view assembles up to ${PROJECT_MAX_NODES}. `
     + 'Simulate a representative patch instead (for a blanket: the 3 × 3 corner with its border).');
   if (oversize && (!opts.blocked || opts.fromReference === false || opts.pins?.length)) throw tooBig();

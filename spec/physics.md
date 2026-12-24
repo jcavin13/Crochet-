@@ -907,6 +907,7 @@ Ball lace (an ornament) shown on the balloon it is stiffened on (`onBall.ts`). N
 stuffed states, or any verdict. No spring constant changes.
 
 **Which pieces** (`ballOf`), from the graph alone. In rounds from a ring, with chain loops, and either
+The limit of 4000 stitches for a project that is assembled does not hold here: nothing is grown on a balloon, and 4114 stitches settle in about 2 s.
 
 * two pieces, the second worked into the first one's last round in its own last round, and nowhere else, all the way round (no stretch
   of that edge longer than a third without a join); or
@@ -936,9 +937,15 @@ size); from there on the pull grows fast and evenly, by 0.7 to 0.9 of a balloon'
 Suggested: the size at which it is 2 % (`blocking.taut_strain`, what makes a pin taut in §7.3). The range begins where it is a quarter of that,
 and ends where a round's mean stretch reaches 10 % (`blocking.t1`, the limit of easy blocking). Found by bracketing, 7 to 24 solves.
 
+**The same in every browser.** The last digit of sines, arc tangents and logarithms is not the same in every JavaScript engine, and settling makes up to 0.14 %
+of the size out of it (measured on 24 balls, Node 22 against Chromium 158). The lace ball designer chooses by these sizes, so what goes into the solver (rest lengths, the
+start's directions, the sizes tried) is rounded to 2⁻²⁰; the solver itself adds, multiplies and takes roots only, which are exact everywhere. Since then the
+same 24 balls and 60 drawn ones come out alike to the last digit. The size shown for a ball changed by less than 0.15 % through this.
+
 **Rounds that do not fit.** At the suggested size a round stretched more than 6 %, on average or along itself, is *too narrow* for its place; one
 squeezed along itself by more than 2 % is *too full* (its stitches side by side; loose chains say nothing). Rounds with less than 2 % of the yarn, and a round drawn shut and the
-one before it, are not judged. **Assumed:** these limits and the quarter. A mesh of loops forgives a round too wide: the loops open the other way
+one before it, are not judged. A round is named only when it is 0.15 of a per cent beyond a limit: settled from starts a hair apart, stretches scatter by that
+much. (Round 7 of Merry-go-round is squeezed by 2.0 to 2.1 %: at the limit, not named.) **Assumed:** these limits and the quarter. A mesh of loops forgives a round too wide: the loops open the other way
 and the ball is bigger, still even.
 
 **Checks** (`onBall.test.ts`, `docs/audit/2026-12-24-on-a-ball/`): every stitch at its height; the pull against dE/d ln R by finite differences; right side out for both kinds of

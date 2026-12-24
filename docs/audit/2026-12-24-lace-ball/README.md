@@ -31,30 +31,36 @@ From `app/`: `npx tsx ../docs/audit/2026-12-24-lace-ball/measure.ts [ids | seeds
 | Merry-go-round | two halves | 7.2 | 7.3 (+0.9 %) | 7.0 to 7.7 | 1704 | 39 | 23.4 % |
 | Pineapple glass | two halves | 10 | 9.9 (-1.1 %) | 9.6 to 10.5 | 3584 | 51 | 10.0 % |
 | Feather crown | two halves | 8 | 7.9 (-1.6 %) | 7.6 to 8.4 | 2342 | 36 | 10.2 % |
-| Paper lantern | pole to pole | 8 | 7.9 (-1.7 %) | 7.5 to 8.6 | 2501 | 42 | 15.2 % |
-| Slow eddy | pole to pole | 8 | 7.8 (-2.4 %) | 7.6 to 8.3 | 2177 | 46 | 11.9 % |
-| Open fans | pole to pole | 9 | 9.0 (-0.1 %) | 8.6 to 10.3 | 3289 | 72 | 29.6 % |
+| Paper lantern | end to end | 8 | 7.9 (-1.7 %) | 7.5 to 8.6 | 2501 | 42 | 15.2 % |
+| Slow eddy | end to end | 8.5 | 8.5 (-0.2 %) | 8.3 to 9.1 | 2455 | 39 | 10.1 % |
+| Open fans | end to end | 9 | 9.0 (-0.1 %) | 8.6 to 10.3 | 3289 | 72 | 29.6 % |
 | One thread | one spiral | 8 | 8.0 (+0.5 %) | 7.9 to 8.5 | 2181 | 21 | 5.1 % |
-| Winding ribbon | one spiral | 8.5 | 8.6 (+1.1 %) | 8.3 to 9.0 | 2476 | 35 | 14.9 % |
+| Winding ribbon | one spiral | 8.5 | 8.6 (+1.3 %) | 8.4 to 9.1 | 2397 | 31 | 12.3 % |
 
 - No round of the eleven is named as too narrow or too full.
 - "Surprise me", seeds 1 to 40 in a row: -2.6 to +3.4 % against the size asked (39 of 40 within 3 %), no round named.
-- Every idea, way and form in three sizes and two or three numbers of repeats, 234 balls that nobody picked: 5 cannot be made and say so, 12 miss
-  the size by more than 3 % (-7.8 to +6.7 %), 60 have a round that lies too tight or too full, and the pattern warns of it. Most are 12 repeats, or close
-  fans over a small ball.
+- Every idea, way, variant, number of repeats and size from 5 to 12 cm in steps of half a centimetre, 2745 balls, by the pencil alone: all can be made
+  but pineapples under 8 cm, a star end to end at 12 cm with 9 or more repeats (it now comes out at about 11.5 cm, and says so) and three puff balls
+  from 11.5 cm. The page offers pineapples from 8 cm and puffs up to 10 cm. Not all of these were put on a balloon. Of 234 that were, before the last
+  changes to the swirl and the ribbon, 60 had a round that lies too tight or too full, most with 12 repeats: the page says so and offers the nearest
+  that lies well.
+- With the thicker thread (fingering, 2.75 mm hook) a ball needs 1.5 times the size, as its stitches are 1.5 times as wide.
+- The bands of Slow eddy slant by 41 to 53 degrees on the settled ball, from 43 to 152 degrees from its beginning (before 2026-12-24 evening: 39 at most, about 20
+  in the lower half). A round without a step shows at once.
 - The size written in a pattern is the view's own, so the two always agree. That says nothing about real thread.
-- A round lies within 0.7 mm (median) of where the pencil put it; 95 % within 2.4 mm, the most 3.2 mm.
+- A round lies within 0.7 mm (median) of where the pencil put it; 95 % within 2.4 mm, the most 3.2 mm (measured before Slow eddy and Winding ribbon
+  were changed).
 - Single links are stretched up to 30 %: starting chains, and stitches at the very poles.
 
 How the rounds lie by latitude, all eleven designs together (the last round of a whole ball, drawn together by hand, left out):
 
 | from the nearer pole | rounds | planned width, share of the room there | stretched on average | least to most |
 |---|---|---|---|---|
-| 0 to 20° | 36 | 92 to 142 %, mean 111 | 2.5 % | -0.1 to 13.7 % |
-| 20 to 40° | 50 | 98 to 133 %, mean 114 | 1.8 % | 0.1 to 12.7 % |
-| 40 to 60° | 44 | 101 to 158 %, mean 118 | 1.7 % | -0.9 to 3.9 % |
-| 60 to 80° | 45 | 101 to 137 %, mean 116 | 2.0 % | -0.6 to 5.2 % |
-| 80 to 90° | 22 | 105 to 160 %, mean 122 | 2.5 % | 0.5 to 4.6 % |
+| 0 to 20° | 36 | 88 to 142 %, mean 109 | 2.5 % | 0.0 to 13.7 % |
+| 20 to 40° | 49 | 98 to 137 %, mean 114 | 2.0 % | 0.1 to 12.7 % |
+| 40 to 60° | 44 | 101 to 158 %, mean 120 | 1.7 % | -0.9 to 3.9 % |
+| 60 to 80° | 43 | 101 to 137 %, mean 117 | 2.0 % | -0.6 to 4.2 % |
+| 80 to 90° | 23 | 105 to 160 %, mean 122 | 2.5 % | 0.5 to 4.6 % |
 
 The two rounds over 12 % are rounds 2 and 3 of Fir cone: few stitches at the pole carry the pull of the close shells below them. The view
 does not name them, because they hold less than 2 % of the yarn.
@@ -71,8 +77,7 @@ cpsc.gov and law.cornell.edu could not be opened from here. Check the wording at
 
 ## Open
 
-- A one-piece ball is drawn together at the end by hand; the notation cannot say that, so it is a comment.
-- "Surprise me" is not frozen: the same seed may give another ball in the next version.
-- Working out one of the designs took 0.5 to 3 s, a "Surprise me" 1 to 11 s (on a busy machine), because each is tried on. A page must do that
-  in a worker.
-- The first turns of Winding ribbon are crowded at the pole.
+- A ball made end to end or in a spiral is drawn together at the end by hand; the notation cannot say that, so it is a comment.
+- Working out one of the designs took 0.5 to 4 s, a "Surprise me" 1 to 11 s (on a busy machine), because each is tried on. The page does it in the
+  background, two surprises ahead.
+- The rules behind the designs: `docs/lace-balls/principles.md`.

@@ -16,6 +16,15 @@ import type { PatternRecord } from '@/store/types';
 import './gallery.css';
 import { plainYarnHook } from '@/store/headerWords';
 import { sameTitleMarks } from '@/features/library/titles';
+import { BALLS_IS_NEW } from '@/app/newFeatures';
+// (the designs and their words only: the lace ball designer itself stays out of Home)
+import { BALL_STYLES, showcase, type BallStyle } from '@/core/ball/styles';
+import { paramSetById } from '@/core/params';
+import { pictureOf } from '@/features/balls/pictures';
+import { across, balloonOf, WAY_WORDS } from '@/features/balls/words';
+
+/** Six lace balls that look different from one another; those that have a picture first. */
+const BALLS = showcase(6, [...BALL_STYLES].sort((a, b) => Number(!pictureOf(a.id)) - Number(!pictureOf(b.id))));
 
 /** The designers, in the order the Design tab lists them (Edgings included). */
 const DESIGNERS = NAV.filter((n) => n.tab === 'design' && n.sub);
@@ -86,6 +95,13 @@ export default function HomePage() {
         </div>
       </Section>
 
+      <Section title={<LabelWithNew label="Lace balls" isNew={BALLS_IS_NEW} />} actions={<Link className="gal-more" to="/balls">All {BALL_STYLES.length} <Icon name="chevron-right" size={16} /></Link>}>
+        <p className="muted small gal-vintage-note">Ornament balls in fine cotton, crocheted, starched and dried on a balloon: open one to change its size and colours, or let the designer surprise you.</p>
+        <div className="gal-patterns gal-balls">
+          {BALLS.map((s) => <BallCard key={s.id} s={s} />)}
+        </div>
+      </Section>
+
       {vintage.length > 0 && (
         <Section title="Vintage patterns" actions={<Link className="gal-more" to="/vintage">All {vintage.length} <Icon name="chevron-right" size={16} /></Link>}>
           <p className="muted small gal-vintage-note">
@@ -108,6 +124,21 @@ export default function HomePage() {
 
       <NewPatternDialog open={newOpen} onClose={() => setNewOpen(false)} />
     </Page>
+  );
+}
+
+function BallCard({ s }: { s: BallStyle }) {
+  const pic = pictureOf(s.id), d = s.design;
+  return (
+    <Card flush interactive className="gal-card">
+      <Link to={`/balls?design=${s.id}`} className="gal-card__top">
+        <span className="gal-card__glyph gal-ball" style={pic ? undefined : { background: balloonOf(s), color: d.color.hex }}>{pic ? <img src={pic} alt="" width={240} height={240} loading="lazy" decoding="async" /> : <Icon name="ball" size={56} />}</span>
+        <span className="gal-card__head">
+          <span className="gal-card__title">{s.label}</span>
+          <span className="gal-card__meta">{WAY_WORDS[d.construction].label}<br />{across(d.diameterCm, 'cm')} across<br />{paramSetById(d.threadId)?.label.split(',')[0]}</span>
+        </span>
+      </Link>
+    </Card>
   );
 }
 

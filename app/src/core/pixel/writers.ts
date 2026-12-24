@@ -12,7 +12,7 @@ import { C2C_TEXT, c2cBodyLines, c2cCell, c2cRows } from '../blanket/c2c';
 import { colorsHeader } from '../blanket/colors';
 import { mergeRuns, type RowLine, type Seg } from '../blanket/write';
 import { analyzeFlatness } from '../flatness';
-import { compilePattern, parse, print } from '../notation';
+import { compilePattern, parse, rewrite } from '../notation';
 import { copyIn } from '../notation/copyTerms';
 import { simConfig, stitchParam, type ParamSet } from '../params';
 import {
@@ -167,7 +167,10 @@ export function formatRowRanges(rows: RowLine[], word: 'Row' | 'Rnd'): string[] 
   return out;
 }
 
-/** Convert a canonical US `.cro` pattern to UK terms via the real parser + lossless AST printer. */
+/**
+ * Convert a canonical US `.cro` pattern to UK terms via the real parser + lossless AST printer. The notes between the rows stay where they
+ * are; they are the app's own words, so their stitch names change with the pattern's.
+ */
 function maybeConvertToUK(usText: string, terms: 'US' | 'UK'): string {
   if (terms === 'US') return usText;
   const parsed = parse(usText);
@@ -179,8 +182,9 @@ function maybeConvertToUK(usText: string, terms: 'US' | 'UK'): string {
       h.key === 'notes' ? { ...h, value: copyIn(h.value, 'UK') } : h,
     ),
   };
-  let uk = print(ast, { terms: 'UK' }).trimEnd();
-  if (!/fasten off\b/i.test(uk) && /fasten off\b/i.test(usText)) {
+  let uk = rewrite(usText, { terms: 'UK', ast, words: (c) => copyIn(c, 'UK') }).trimEnd();
+  const rows = (t: string) => t.replace(/^#.*$/gm, '');
+  if (!/fasten off\b/i.test(rows(uk)) && /fasten off\b/i.test(rows(usText))) {
     uk += '\nFasten off.';
   }
   return uk;
@@ -641,19 +645,13 @@ export function compactC2cRowText(text: string): string {
 /**
  * Lay out the finished text of a C2C piece, in US or UK terms: each colour of a row on a line of its
  * own (a round's text may wrap across lines, notation.md section 1). The UK printer writes every
- * row on one line, "next 2 sp" and without comments: the plural and the "Row N tiles" lines of
- * `usText` are put back.
+ * row on one line and "next 2 sp": the plural is put back.
  */
-function layOutC2cRows(text: string, usText: string): string {
-  const tiles = new Map([...usText.matchAll(/^# Row (\d+) tiles: .*$/gm)].map((m) => [m[1], m[0]]));
-  const hasTiles = /^# Row \d+ tiles: /m.test(text);
-  return text.replace(/^Row (\d+)\b.*$/gm, (row, n: string) => {
-    const lines = row
-      .replace(/ in each of next (\d+) sp\b/g, ' in each of next $1 sps')
-      .replace(/, (\*?change to )/g, ',\n  $1')
-      .replace(/( in next 2 chs?), (\*?\()/, '$1,\n  $2');
-    return !hasTiles && tiles.has(n) ? `${tiles.get(n)}\n${lines}` : lines;
-  });
+function layOutC2cRows(text: string): string {
+  return text.replace(/^Row \d+\b.*$/gm, (row) => row
+    .replace(/ in each of next (\d+) sp\b/g, ' in each of next $1 sps')
+    .replace(/, (\*?change to )/g, ',\n  $1')
+    .replace(/( in next 2 chs?), (\*?\()/, '$1,\n  $2'));
 }
 
 export function writeRectC2C(grid: RectGrid, opts: WritePixelOptions): WrittenPixelPattern {
@@ -697,7 +695,7 @@ export function writeRectC2C(grid: RectGrid, opts: WritePixelOptions): WrittenPi
   const headers = makeHeaders(grid, { ...opts, notes: opts.notes ? `${opts.notes} ${c2cNote}` : c2cNote }, used, dims);
   const body = formatRowRanges(rows, 'Row');
   const usText = [...headers, '', ...body, 'Fasten off.'].join('\n');
-  const text = layOutC2cRows(maybeConvertToUK(usText, terms), usText);
+  const text = layOutC2cRows(maybeConvertToUK(usText, terms));
 
   return {
     text,
