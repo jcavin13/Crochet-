@@ -1,0 +1,50 @@
+left out, very large: data/presets/blanket/circle-to-square.cro
+left out, very large: data/presets/blanket/edge-fit.cro
+left out, very large: data/presets/blanket/granny-stripe-baby.cro
+left out, very large: data/presets/blanket/mandala.cro
+left out, very large: data/presets/blanket/moss-throw.cro
+left out, very large: data/presets/blanket/motifs.cro
+337 library and corpus patterns; 43 would change (29 with chain loops, 14 solid)
+lace  data/corpus/vintage-beeton-doyley-rosette-11.cro: 5 steps, up to 11.4 times one step
+lace  data/corpus/vintage-beeton-doyley-mesh-wheel-8.cro: 5 steps, up to 10.7 times one step
+lace  data/corpus/vintage-beeton-doyley-point-star-6.cro: 2 steps, up to 9.6 times one step
+lace  data/corpus/vintage-kerzman-leaf-rosette-8.cro: 3 steps, up to 9.3 times one step
+lace  data/corpus/vintage-caulfeild-raised-rose-8.cro: 6 steps, up to 6.6 times one step
+lace  data/corpus/vintage-beeton-doyley-rosette-8.cro: 10 steps, up to 6.6 times one step
+lace  data/corpus/vintage-beeton-doyley-wheel-10.cro: 2 steps, up to 6.4 times one step
+lace  data/corpus/vintage-beeton-antimacassar-circle-8.cro: 6 steps, up to 6.3 times one step
+lace  data/corpus/vintage-beeton-doyley-fan-rosette-6.cro: 2 steps, up to 5.9 times one step
+lace  data/corpus/vintage-beeton-doyley-gap-wheel-28.cro: 3 steps, up to 5.5 times one step
+lace  data/corpus/vintage-coats-1920-medallion-9.cro: 4 steps, up to 4.8 times one step
+lace  data/corpus/vintage-rundall-point-medallion-8.cro: 1 steps, up to 4.4 times one step
+lace  data/corpus/vintage-beeton-doyley-trefoil-3.cro: 4 steps, up to 4.3 times one step
+lace  data/corpus/vintage-beeton-doyley-loop-rose-5.cro: 4 steps, up to 3.9 times one step
+lace  data/corpus/vintage-beeton-doyley-picot-rosette-6.cro: 2 steps, up to 3.9 times one step
+lace  data/corpus/vintage-beeton-doyley-wheel-24.cro: 2 steps, up to 3.9 times one step
+lace  data/corpus/vintage-caulfeild-wool-aster-12.cro: 6 steps, up to 3.4 times one step
+lace  data/corpus/vintage-caulfeild-raised-rose-6.cro: 4 steps, up to 3.2 times one step
+lace  data/corpus/vintage-lady-linked-ring-25.cro: 1 steps, up to 3.1 times one step
+lace  data/corpus/vintage-beeton-doyley-layered-rose-6.cro: 5 steps, up to 3.1 times one step
+lace  data/corpus/vintage-beeton-doyley-petal-5.cro: 2 steps, up to 3.1 times one step
+lace  data/corpus/vintage-beeton-doyley-petal-rosette-6.cro: 4 steps, up to 3.1 times one step
+lace  data/corpus/vintage-beeton-doyley-rosette-4.cro: 4 steps, up to 3.1 times one step
+lace  data/corpus/vintage-beeton-doyley-rosette-6.cro: 4 steps, up to 3.1 times one step
+lace  data/corpus/vintage-priscilla-gap-shell-rosette-6.cro: 2 steps, up to 2.2 times one step
+lace  data/corpus/vintage-beeton-doyley-star-16.cro: 7 steps, up to 1.8 times one step
+lace  data/corpus/spiral-sc-mat-fan-edge.cro: 6 steps, up to 1.7 times one step
+lace  data/corpus/vintage-priscilla-1912-layered-rose-6.cro: 4 steps, up to 1.1 times one step
+lace  data/corpus/vintage-riego-medieval-rose-6.cro: 1 steps, up to 1.1 times one step
+solid data/presets/amigurumi/mushroom.cro: 17 steps, up to 1.8 times one step
+solid data/presets/amigurumi/headbody.cro: 29 steps, up to 1.7 times one step
+solid data/presets/amigurumi/cone.cro: 15 steps, up to 1.7 times one step
+solid data/presets/amigurumi/pear.cro: 18 steps, up to 1.7 times one step
+solid data/presets/amigurumi/egg.cro: 15 steps, up to 1.7 times one step
+solid data/presets/amigurumi/bowl.cro: 12 steps, up to 1.7 times one step
+solid data/presets/amigurumi/bead.cro: 6 steps, up to 1.7 times one step
+solid data/presets/amigurumi/sphere.cro: 13 steps, up to 1.7 times one step
+solid data/corpus/vintage-dillmont-coloured-star-6.cro: 10 steps, up to 1.6 times one step
+solid data/presets/amigurumi/cylinder.cro: 16 steps, up to 1.5 times one step
+solid data/corpus/vintage-priscilla-tatting-butterfly-body.cro: 7 steps, up to 1.4 times one step
+solid data/corpus/vintage-lambert-star-bottom-7.cro: 19 steps, up to 1.4 times one step
+solid data/corpus/vintage-priscilla-tatting-ball.cro: 5 steps, up to 1.4 times one step
+solid data/corpus/vintage-priscilla-tatting-ornament.cro: 7 steps, up to 1.4 times one step

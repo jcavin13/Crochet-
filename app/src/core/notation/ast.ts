@@ -104,8 +104,12 @@ export type Place =
   | { kind: 'same'; unit: Unit; asJoin?: true; asFirstSlst?: true }
   | { kind: 'first'; unit: Unit }
   | { kind: 'topOf'; what: 'tch' | 'beg ch'; chains?: number }
-  /** [next] [n] unit; `n` = number of targets (default 1). */
-  | { kind: 'next'; n?: number; unit: Unit }
+  /**
+   * [next] [n] unit; `n` = number of targets (default 1). `corresponding`: written `corresponding ch-7
+   * sp of Rnd 11 of First half` (notation.md 3.13) — the place of a round of another piece, held back to
+   * back with this one, that lies against the place being worked: that round is met backwards.
+   */
+  | { kind: 'next'; n?: number; unit: Unit; corresponding?: true }
   /** each [of next n] unit [around|across|to end|across to corner] */
   | { kind: 'each'; n?: number; unit: Unit; extent?: Extent }
   /**
@@ -257,6 +261,8 @@ export interface SkipItem {
   round?: RoundRef;
   /** `sk other side of next ch of Rnd 4` (notation.md 3.13) */
   other?: boolean;
+  /** `sk corresponding ch-7 sp of Rnd 11 of First half` (notation.md 3.13); `round` then names a piece */
+  corresponding?: true;
   span: Span;
 }
 

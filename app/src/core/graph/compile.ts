@@ -106,6 +106,12 @@ export class TargetError extends Error {
   }
 }
 
+/**
+ * A piece named in a place or a join does not compile, which has been reported already: nothing more to say. The round
+ * compiler takes it as any place that is not there, and keeps quiet about an error without words.
+ */
+export class Silent extends TargetError { constructor() { super('E_UNKNOWN_PIECE', '', { line: 0, col: 0, endLine: 0, endCol: 0 }); } }
+
 interface ChainRun {
   nodes: number[];
   round: number;
@@ -146,10 +152,12 @@ interface EarlierCursor {
   chainCursor?: ChainCursor;
   /** the list runs against that round's working order (an odd number of turns since) */
   turned: boolean;
+  /** `corresponding …` (3.13): a stitch has been worked into that round, so a skip passes places for good */
+  begun?: boolean;
 }
 
 /** What a repeat body consumes: a unit, in the round just finished or (ref) in an earlier one. */
-interface Req { u: Unit; ref?: RoundRef; other?: boolean }
+interface Req { u: Unit; ref?: RoundRef; other?: boolean; /** `corresponding …` (3.13) */ back?: boolean }
 
 /** The other side of an earlier round's plain chains (`other side of next 10 ch of Rnd 4`, 3.13). */
 interface OtherSide {
@@ -253,6 +261,8 @@ interface RoundState {
   loopOnJoin?: boolean;
   /** cursors into earlier rounds (`… of Rnd 2`, notation.md 3.13), by round index */
   earlier?: Map<number, EarlierCursor>;
+  /** cursors into rounds of another piece met backwards (`corresponding … of Rnd 11 of First half`, 3.13) */
+  corresponding?: Map<number, EarlierCursor>;
   /** some target of an earlier round was worked into */
   usedEarlier?: boolean;
   /** cursors along the other side of earlier rounds' chains, by round index (3.13) */
@@ -836,7 +846,7 @@ class Compiler {
         this.compileItems(ast.items, undefined, true);
       } catch (e) {
         if (!(e instanceof TargetError)) throw e;
-        this.err(e.code, e.msg, e.span);
+        if (e.msg) this.err(e.code, e.msg, e.span); // (no words: a piece whose own error is reported, spec/project.md 3)
         this.cur.suppress = true; // the count / unworked checks of this round would be cascades
       }
     }
@@ -1018,12 +1028,13 @@ class Compiler {
     // chain): what is left of it is at most 2 stitches or spaces (open question 10c)
     const onlyBase = c.tchBase !== undefined && c.used.length === 1 && c.used[0] === c.tchBase && c.cursor === c.tchBase + 1;
     if (c.usedEarlier && ((c.used.length === 0 && c.cursor === 0) || onlyBase)) {
-      const around = [...(c.earlier?.values() ?? [])].some((k) => k.targets.length > 0 && k.targets.slice(k.cursor).filter((e) => e.kind === 'stitch' || e.kind === 'space').length <= 2) ||
+      const lists = [...(c.earlier?.values() ?? []), ...(c.corresponding?.values() ?? [])];
+      const around = lists.some((k) => k.targets.length > 0 && k.targets.slice(k.cursor).filter((e) => e.kind === 'stitch' || e.kind === 'space').length <= 2) ||
         [...(c.otherSide?.values() ?? [])].some((o) => o.list.length > 0 && o.list.length - o.pos <= 2);
       if (around) return;
       const rest = c.targets.slice(c.cursor).filter((e) => e.kind === 'stitch' || e.kind === 'space');
       if (rest.length === 0) return;
-      const earlier = [...(c.earlier?.values() ?? [])].map((k) => k.label);
+      const earlier = lists.map((k) => k.label);
       this.diag('warning', 'W_UNWORKED',
         `${c.label}: ${this.entriesText(rest)} of ${c.prevLabel} ${rest.length === 1 ? 'is' : 'are'} left unworked — the round works into ${earlier.length ? earlier.join(' and ') : 'an earlier round'} but not all the way round it, so it does not cover ${c.prevLabel}. Work into ${c.prevLabel} too, or skip its stitches with "${sk}".`,
         c.ast.label.span, c.index);
@@ -2277,7 +2288,8 @@ class Compiler {
     // (`first st of Rnd 2` still means that round's first stitch, not this round's)
     const cross = ref.kind === 'of' && !!ref.piece;
     if (idx === c.index - 1 && !c.inEarlier && t.place.kind !== 'first' && !cross) return this.resolve(plain, into);
-    const k = this.earlierCursor(idx, cross);
+    const k = t.place.kind === 'next' && t.place.corresponding ? this.correspondingCursor(idx, ref, t.place.unit, t.span) : this.earlierCursor(idx, cross);
+    if (c.corresponding?.get(idx) === k) k.begun = true;
     const from = into.length;
     const r = this.withCursor(k, () => this.resolve(plain, into));
     if (cross && this.ctx) { const set = this.ctx.crossAnchors ??= new Set(); for (let j = from; j < into.length; j++) set.add(anchorId(into[j])); }
@@ -2331,6 +2343,26 @@ class Compiler {
       if (turned) list.reverse();
       k = { index: idx, label: (this.ctx?.prefix ?? '') + R.label, targets: list, cursor: 0, used: [], workedSpaceLens: new Set(), turned };
       c.earlier.set(idx, k);
+    }
+    return k;
+  }
+
+  /**
+   * The cursor of `corresponding ch-7 sp of Rnd 11 of First half` (3.13): that round met backwards, as
+   * when the two pieces are held back to back. The first use takes the first such place of the round in
+   * its working order; the list then runs back from there, round the join, to the place after it.
+   */
+  correspondingCursor(idx: number, ref: RoundRef, u: Unit, span: Span): EarlierCursor {
+    const c = this.cur;
+    c.corresponding ??= new Map();
+    let k = c.corresponding.get(idx);
+    if (!k) {
+      const R = this.rounds[idx], of = ref.kind === 'of' && ref.piece ? ` of ${ref.piece.name}` : '';
+      if (R.kind === 'row') throw new TargetError('E_SYNTAX', `"corresponding … of ${R.label}${of}" — only a round goes all the way round, so that the two pieces meet place by place; for a row write "next … of ${R.label}${of}".`, span);
+      const list = buildTargetsWithSlsts(this.nodes, this.spaces, idx, R.first, R.last, !!c.picots, false, false, false, R.kind) as Entry[];
+      const i = Math.max(0, list.findIndex((e) => entryMatches(e, u, this.nodes, this.spaces)));
+      k = { index: idx, label: `${R.label}${of}`, targets: [...list.slice(0, i + 1).reverse(), ...list.slice(i + 1).reverse()], cursor: 0, used: [], workedSpaceLens: new Set(), turned: true };
+      c.corresponding.set(idx, k);
     }
     return k;
   }
@@ -2976,6 +3008,14 @@ class Compiler {
     // `sk next st of Rnd 1`: on that round's own cursor (notation.md 3.13); the round just
     // finished is the ordinary cursor
     const idx = it.round?.kind === 'of' ? this.roundOf(it.round, it.span) : c.index - 1;
+    if (it.corresponding && it.round) {
+      const k = this.correspondingCursor(idx, it.round, it.unit, it.span);
+      this.withCursor(k, () => { for (let j = 0; j < it.n; j++) this.take(it.unit, it.span, false); });
+      // before the first stitch into that round a skip only says where to begin: what it passes comes last
+      if (!k.begun) { k.targets = [...k.targets.slice(k.cursor), ...k.targets.slice(0, k.cursor)]; k.cursor = 0; k.used = []; }
+      c.usedEarlier = true;
+      return;
+    }
     // a round of another piece has its own cursor even when it is the one just before (resolveRound)
     const cross = it.round?.kind === 'of' && !!it.round.piece;
     if ((idx === c.index - 1 && !cross) || c.inEarlier) {
@@ -3234,6 +3274,12 @@ class Compiler {
       // a round of another piece always has its own cursor, even when it is the round just
       // before in the project (resolveRound)
       const cross = !!r.ref.piece;
+      if (r.back) {
+        // (asked before the first use too, which is what decides where the cursor starts)
+        const k = c.corresponding?.get(idx), R = this.rounds[idx];
+        if (k) return this.withCursor(k, () => this.hasRemaining(r.u));
+        return buildTargetsWithSlsts(this.nodes, this.spaces, idx, R.first, R.last, !!c.picots, false, false, false, R.kind).some((e) => entryMatches(e, r.u, this.nodes, this.spaces));
+      }
       if (idx !== c.index - 1 || cross) return this.withCursor(this.earlierCursor(idx, cross), () => this.hasRemaining(r.u));
     }
     return this.hasRemaining(r.u, limit);
@@ -3242,6 +3288,7 @@ class Compiler {
   /** Sum of the earlier-round cursors (repeat progress check). */
   earlierProgress(): number {
     let n = 0;
+    for (const k of this.cur.corresponding?.values() ?? []) n += k.cursor + 1;
     for (const k of this.cur.earlier?.values() ?? []) n += k.cursor + 1 + (k.chainCursor?.pos ?? 0);
     for (const k of this.cur.otherSide?.values() ?? []) n += k.pos;
     if (this.cur.ownSide) n += this.cur.ownSide.pos;
@@ -3260,7 +3307,7 @@ class Compiler {
           else if (!inSlot) out.push({ u: { kind: 'st' } });
           break;
         case 'skip':
-          out.push(it.other ? { u: it.unit, ref: it.round, other: true } : it.round ? { u: it.unit, ref: it.round } : { u: it.unit });
+          out.push(it.corresponding ? { u: it.unit, ref: it.round, back: true } : it.other ? { u: it.unit, ref: it.round, other: true } : it.round ? { u: it.unit, ref: it.round } : { u: it.unit });
           break;
         case 'group':
           if (it.target) out.push(...this.targetRequests(it.target));
@@ -3278,7 +3325,8 @@ class Compiler {
 
   targetRequests(t: Target): Req[] {
     if (t.other) return [{ u: { kind: 'ch' }, ref: t.round, other: true }];
-    return this.placeRequests(t.place).map((u) => (t.round ? { u, ref: t.round } : { u }));
+    const back = t.place.kind === 'next' && t.place.corresponding;
+    return this.placeRequests(t.place).map((u) => (back ? { u, ref: t.round, back } : t.round ? { u, ref: t.round } : { u }));
   }
 
   placeRequests(p: Place): Unit[] {

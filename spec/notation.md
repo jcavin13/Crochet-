@@ -130,7 +130,7 @@ chain       = "ch" , INT , [ countsas ] ;
 countsas    = "(" , "counts" , "as" , [ "first" ] , stname , [ ( "," | "+" | "and" ) , "ch" , INT ] , ")"
             | "(" , "does" , "not" , "count" , "as" , [ "a" ] , ( "st" | "stitch" ) , ")"
             | "(" , "counts" , "as" , [ "1" | "one" | "first" ] , "leg" , ")" ;      (* beginning cluster, 3.4 *)
-skip        = ( "sk" | "skip" | "miss" ) , [ sideof ] , ( INT , [ unit ] | [ "next" ] , [ INT ] , unit ) , [ roundref ] ;   (* 3.13; INT ≥ 1: "sk 0" is E_SYNTAX *)
+skip        = ( "sk" | "skip" | "miss" ) , [ INT ] , corresponding | ( "sk" | "skip" | "miss" ) , [ sideof ] , ( INT , [ unit ] | [ "next" ] , [ INT ] , unit ) , [ roundref ] ;   (* 3.13; INT ≥ 1: "sk 0" is E_SYNTAX *)
 join        = "join" , [ "with" , "sl st" ] , [ target ]
             | "join" , "with" , "drop" , ( "loop" | "lp" ) , [ ( "through" | "in" | "into" | "to" | "on" ) , place ]   (* 3.15 *)
             | ( "join" | "sl st in first ch" ) , ( "to form" | "into" | "to make" ) , [ "a" ] , "ring"
@@ -150,6 +150,7 @@ place       = "ring" , [ "just made" ]                                          
             | "first" , unit
             | "top of" , ( "tch" | "turning ch" | "beg ch" [ "-" INT ] | "ch" "-" INT )
             | [ "next" ] , [ INT ] , unit
+            | corresponding                                                       (* 3.13: two pieces held back to back *)
             | "each" , [ "of" ] , [ "next" , INT ] , unit , [ extent ]      (* 2 sc in each of next 8 row ends: 3.2 *)
             | ORDINAL , "ch from hook" , [ skipnote ] ;
 skipnote    = "(" , ( "skipped" | "sk" ) , "ch" , ( "count" , "as" , stname , [ "," , ( "sp" | "ch" , INT ) ]
@@ -1002,6 +1003,7 @@ target     += "between" , between , [ "of" , ( "Rnd" | "Round" | "R" | "Row" ) ,
 between     = "next" , "2" , gapunit | ORDINAL , "and" , ORDINAL , gapunit   (* consecutive ordinals *)
             | "same" , [ gapunit ] , "and" , "next" , gapunit ;                 (* the gap after the stitch just used, 3.3.1 *)
 gapunit     = "st" | "sts" | "stitch" | "stitches" | stname ;               (* not sl st *)
+corresponding = "corresponding" , ( stunit | spaceunit | picotunit ) , "of" , ( "Rnd" | "Round" | "R" ) , INT , "of" , piecename ;   (* not sl st *)
 unit       += "sl st" ;      (* next sl st [of Rnd N]: a slip stitch as a target, see below *)
 ```
 
@@ -1028,6 +1030,38 @@ unjoined (`W_PIECE_UNJOINED`). These stitches are not joins: they carry no `join
 keeps them, and no side join is derived from them (spec/project.md 3). The compiler does not check that the loop named is actually free
 (that no later round of the other piece used it); the pattern says so. Example:
 `spec/fixtures/extra/n10/skirt_free_loops.cro`.
+
+**Two pieces held back to back: `corresponding … of Rnd N of <piece>`** (2026-12-24). Two halves of
+a ball (or two flat rounds joined into a cushion) both have their right side outside, so they are
+held with their wrong sides together while the second is joined to the first, and the second one
+meets the first one's round **backwards**. `sl st in corresponding ch-7 sp of Rnd 11 of First half`
+says so with the word crocheters use:
+
+* the **first use in a round** takes the first such place of that round in its working order (the
+  first ch-7 sp of First half's Rnd 11);
+* **every further one** takes the nearest such place **before** the one just used, going back round:
+  the last ch-7 sp, the second last, and so on. The place may change on the way (`corresponding sc`
+  after `corresponding ch-7 sp` is the sc before that loop);
+* it is a cursor of its own: neither the round's ordinary cursor nor that of `next … of Rnd N of
+  <piece>` moves. `sk corresponding ch-7 sp of Rnd 11 of First half` passes one over, `sk 2
+  corresponding ch-7 sps of …` two. A skip made before the first stitch into that round only says
+  where to begin, and what it passes comes last (the two pieces are turned against each other until
+  their patterns meet); a later one passes the places for good;
+* after one time round nothing is left (`E_NO_SPACE` / `E_NO_TARGET`: "Rnd 11 of First half has none
+  left").
+
+The unit is one stitch (`st`, `dc`, …), one chain space or loop, or one picot; the round and the
+piece must be named (`E_SYNTAX` otherwise: within one piece the round below is not met backwards, so
+`next … of Rnd N` is the form), and the round must be a round, not a row (`E_SYNTAX`). The word is
+the same in US and UK terms. In a `*…* around` repeat the places left on this cursor count like
+those of any other. The graph is what the same text with `next` would give, but for the places the
+stitches go into: ordinary anchors into the other piece, listed in `worksInto`. `next … of Rnd N of
+<piece>` keeps its meaning (forwards), which is right for a piece that grows on out of another's
+round, and for a joining round worked with the other piece's right side facing. The rule takes both
+rounds to be worked on the same side of the fabric, as rounds are; if one of the two was turned, the
+two run the same way when held back to back and `next` is the word. Before this form every text with
+`corresponding` in a place or a skip was an error, so no text that compiled before changes. Example:
+`spec/fixtures/extra/earlier/back_to_back_halves.cro`.
 
 **An earlier round: `… of Rnd N`.** `sc in next st of Rnd 1`, `sc in blo of next st of Rnd 6`,
 `(sc, ch 3, sc) in next ch-5 sp of Rnd 3`, `*sc in next sc of Rnd 3, ch 5* x8`. The place is looked

@@ -1,0 +1,99 @@
+/**
+ * "Surprise me": a lace ball from a seed. The same seed and the same choices kept give the same ball within one version of
+ * the app; it is not frozen yet, so the next version may draw another. A draft with a fault is thrown away and drawn again.
+ */
+import { prng } from '../generate/random';
+import { planBall, sketchBall } from './plan';
+import { LOOPS_IN_TURN, RIBBON_TURNS } from './spiral';
+import { BallError, FORMS, PICOTS, WAYS, type BallColor, type BallDesign, type BallPlan, type Construction, type Idea } from './types';
+
+/** What the person has settled; everything else is drawn. */
+export type BallKeep = Partial<Pick<BallDesign, 'threadId' | 'hookMm' | 'diameterCm' | 'order' | 'construction' | 'idea' | 'color'>>;
+
+const COLORS: readonly BallColor[] = [
+  { name: 'White', hex: '#f6f3ec' }, { name: 'White', hex: '#f6f3ec' }, { name: 'Ecru', hex: '#eadfc6' }, { name: 'Holly red', hex: '#a83232' }, { name: 'Old gold', hex: '#cfa445' },
+  { name: 'Ice blue', hex: '#a9c3d6' }, { name: 'Pine', hex: '#3f6a55' }, { name: 'Silver grey', hex: '#c3c5c8' }, { name: 'Plum', hex: '#7b4a68' },
+];
+const NAMES: Readonly<Record<Idea, readonly string[]>> = {
+  star: ['Pole star', 'Frost flower', 'Clear night', 'Snow light'], leaves: ['Lantern', 'Orange peel', 'Hot-air balloon', 'Melon'], pineapple: ['Pineapple glass', 'Hothouse', 'Sugar pine'],
+  swirl: ['Eddy', 'Weathervane', 'Slow wind', 'Whirl'], fans: ['Feather', 'Fern', 'Shell walk', 'Plume'], puffs: ['Mistletoe', 'Snowberry', 'Hoar frost', 'Bead net'],
+  wheel: ['Merry-go-round', 'Mill wheel', 'Spinning top', 'Clockwork'], scales: ['Fir cone', 'Roof tiles', 'Owl', 'Artichoke'], net: ['One thread', 'Fishing float', 'Long way round'], ribbon: ['Ribbon', 'Barber pole', 'Winding path', 'Streamer'],
+};
+type Rand = () => number;
+const pick = <T,>(r: Rand, xs: readonly T[]): T => xs[Math.min(xs.length - 1, Math.floor(r() * xs.length))];
+function weighted<T>(r: Rand, xs: readonly (readonly [T, number])[]): T {
+  let x = r() * xs.reduce((s, [, w]) => s + w, 0);
+  for (const [v, w] of xs) { x -= w; if (x < 0) return v; }
+  return xs[xs.length - 1][0];
+}
+const LIKED: Readonly<Record<Idea, number>> = { star: 3, leaves: 2, pineapple: 1.5, swirl: 2.5, fans: 2, puffs: 2.5, wheel: 2.5, scales: 3, net: 1.5, ribbon: 2 };
+
+/** Repeats that suit an idea at a size: the wider ones need more of the ball for each. */
+function orders(idea: Idea, cm: number): readonly (readonly [number, number])[] {
+  const all: Readonly<Record<Idea, readonly number[]>> = {
+    star: cm < 7.5 ? [6] : [6, 7, 8], leaves: [6, 7, 8, 9, 10], pineapple: cm < 9.5 ? [6] : [6, 7], swirl: [6, 7, 8, 9, 10], fans: cm < 7.5 ? [6, 7, 8] : [8, 9, 10], puffs: cm < 7.5 ? [10, 11, 12] : [12, 11, 7, 8],
+    wheel: [6, 7, 8, 9, 10], scales: [6, 7, 10, 11, 12], net: [15, 16, 17, 18, 19, 20], ribbon: RIBBON_TURNS,
+  };
+  return all[idea].map((n) => [n, idea !== 'net' && idea !== 'ribbon' && n % 2 ? 0.35 : 1] as const);
+}
+
+/** Share of each round that is close stitches, not loops. */
+export const solidity = (p: BallPlan): number[] => p.rounds.map((r) => r.tier.spots.reduce((n, x) => n + (x.e.kind === 'st' && x.e.type !== 'sc' ? x.w : 0), 0) / r.tier.arc);
+
+/** What is wrong with a drawn ball, in words for tests; empty: it may be shown. */
+export function ballFaults(p: BallPlan): string[] {
+  const out: string[] = [], d = p.design, open = d.idea === 'net', body = p.rounds.slice(1, d.construction === 'halves' ? undefined : -2);
+  if (Math.abs(p.offPct) > 4) out.push('size');
+  if (p.warnings.some((w) => /pulled tight/.test(w))) out.push('tight');
+  if (p.warnings.some((w) => /a little full/.test(w))) out.push('full');
+  // (tried on its balloon, that has the last word on what is too full)
+  if (!p.balloon && body.some((r) => r.tier.width / r.tier.arc > 1.55)) out.push('ruffled');
+  if (p.rounds.some((r) => r.tier.crowd > 0.3)) out.push('crowded');
+  // one round after another of nothing but loops is a hole in the design
+  const solid = solidity(p), has = solid.map((x) => x > 0.08); let run = 0, longest = 0;
+  for (const x of has.slice(1)) { run = x ? 0 : run + 1; longest = Math.max(longest, run); }
+  if (!open && longest > (d.idea === 'wheel' ? 2 : 3)) out.push('empty');
+  const mean = solid.slice(1).reduce((s, x) => s + x, 0) / Math.max(1, solid.length - 1);
+  if (!open && mean < 0.09) out.push('dull');
+  if (mean > 0.86) out.push('heavy');
+  // loops so long that they hang from the ball or catch on the tree
+  if (p.rounds.some((r) => r.tier.spots.some((x) => x.e.kind === 'sp' && x.e.len > (d.construction === 'spiral' ? 12 : 9)))) out.push('long loops');
+  if (p.rounds.length < (d.construction === 'halves' ? 6 : 14)) out.push('too short');
+  return out;
+}
+
+/** The seed's own row of random numbers. */
+export const randomOf = (seed: number): Rand => prng((Math.imul(seed >>> 0, 0x9e3779b1) ^ 0xba11) >>> 0);
+/** One draw, not looked at yet. */
+export function drawBall(r: Rand, seed: number, keep: BallKeep = {}): BallDesign {
+  const cm = keep.diameterCm ?? 6 + 0.5 * Math.floor(9 * r());
+  const way: Construction = keep.construction ?? (keep.idea ? pick(r, WAYS[keep.idea]) : weighted(r, [['halves', 4], ['one-piece', 3], ['spiral', 1.6]] as const));
+  const ideas = (Object.keys(WAYS) as Idea[]).filter((i) => WAYS[i].includes(way) && (i !== 'pineapple' || cm >= 9)).map((i) => [i, LIKED[i]] as const);
+  const idea = keep.idea ?? weighted(r, ideas), spiral = way === 'spiral';
+  const kept = keep.order !== undefined && (spiral ? keep.order >= LOOPS_IN_TURN.least : keep.order <= 12) && (idea !== 'ribbon' || RIBBON_TURNS.includes(keep.order));
+  const order = kept ? keep.order! : weighted(r, orders(idea, cm)), forms = FORMS[idea]?.length ?? 1, form = Math.floor(r() * forms), picots = PICOTS.includes(idea) && r() < 0.35;
+  return {
+    title: pick(r, NAMES[idea]), threadId: keep.threadId ?? 'thread-10_1.5mm', ...(keep.hookMm ? { hookMm: keep.hookMm } : {}), diameterCm: cm, order, construction: way, idea,
+    ...(form ? { form } : {}), ...(picots ? { picots } : {}), color: keep.color ?? pick(r, COLORS), seed,
+  };
+}
+
+/** A design from a seed. `keep`: what the person has settled. */
+export const randomBall = (seed: number, keep: BallKeep = {}): BallDesign => randomPlan(seed, keep).design;
+/** The same, worked out and tried on its balloon already (`planBall` of the design gives the same again). */
+export function randomPlan(seed: number, keep: BallKeep = {}): BallPlan {
+  const r = randomOf(seed);
+  let least: { plan: BallPlan; faults: number } | undefined;
+  for (let tries = 0; tries < 14; tries++) {
+    const design = drawBall(r, seed, keep);
+    try {
+      // with the pencil first; then on the balloon
+      if (ballFaults(sketchBall(design)).some((x) => x !== 'size') && tries < 11) continue;
+      const plan = planBall(design), faults = ballFaults(plan).length;
+      if (!faults) return plan;
+      if (!least || faults < least.faults) least = { plan, faults };
+    } catch (e) { if (!(e instanceof BallError)) throw e; }
+  }
+  if (!least) throw new BallError('No ball could be made with these choices. Try another size, thread or construction.');
+  return least.plan;
+}

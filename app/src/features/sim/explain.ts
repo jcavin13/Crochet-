@@ -62,7 +62,7 @@ export function regionsSentence(rep: { overall: string; body: { class: string };
 
 
 /** The three things the 3D view can show. */
-export type SimMode = 'blocked' | 'table' | 'free' | 'stuffed';
+export type SimMode = 'blocked' | 'table' | 'free' | 'stuffed' | 'ball';
 
 /**
  * Is the piece meant to lie flat (so the viewer opens Blocked)? Not when any round closes the shape
@@ -80,6 +80,7 @@ export const MODE_TEXT: Record<SimMode, string> = {
   blocked: 'Blocked: pinned flat at its points, as you would on a blocking board — starts from a flat layout of its stitches, not from a loose, unblocked piece.',
   table: 'On a table: laid out flat and let go under a light weight — loose loops relax, cups and ruffles lift.',
   free: 'Free: grown round by round and let go in space, with nothing to hold it — a tendency, not a verdict; lace crumples here because thread has almost no stiffness.',
+  ball: 'On a ball: the finished lace on the balloon that fits it, as it is stiffened. Earlier rounds are shown as they lie on it.',
   stuffed: 'Stuffed: the finished piece filled until its stitches are stretched a little (light) or more (firm). Earlier rounds are shown as they sit in it.',
 };
 
@@ -124,7 +125,7 @@ export function modeText(mode: SimMode, k: PieceKind, hollow = false): string {
         : MODE_TEXT.blocked;
   }
   if (mode === 'table') return hollow ? STANDING_TEXT : MODE_TEXT.table;
-  if (mode === 'stuffed') return MODE_TEXT.stuffed;
+  if (mode === 'stuffed' || mode === 'ball') return MODE_TEXT[mode];
   const grown = k.rows ? (k.border ? 'grown row by row, then its border' : 'grown row by row') : 'grown round by round';
   const why = k.closed
     ? 'it has no stuffing, so a closed form relaxes like an empty bag'

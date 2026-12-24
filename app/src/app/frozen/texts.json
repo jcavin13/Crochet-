@@ -403,6 +403,7 @@
 "spec/fixtures/extra/blocking/vintage_rosette_8.cro": ["3047b506ef7ddfe3","d07b38ce106759af"],
 "spec/fixtures/extra/blocking/vintage_star_16.cro": ["45232b2b9dde2b50","1b26488a683bc98c"],
 "spec/fixtures/extra/blocking/vintage_star_petals_8.cro": ["59428410d72c950a","d4be42eeedd32329"],
+"spec/fixtures/extra/earlier/back_to_back_halves.cro": ["a3769e1a1e5529bf","75795c5411f84dde"],
 "spec/fixtures/extra/earlier/branched_snowflake.cro": ["6acc2dca996fb266","95c4dace61ca6db1"],
 "spec/fixtures/extra/earlier/cluster_fans.cro": ["de253ca2a10b1886","3697d53f549b3dab"],
 "spec/fixtures/extra/earlier/covered_loops.cro": ["b26e62e8c72d9c76","4f6e73859acb5445"],

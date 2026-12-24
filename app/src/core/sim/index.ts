@@ -39,6 +39,8 @@ export { mayStand, setDown, standsFree, wayUp } from './standing';
 export { BestStart, formOf, startFor, wrongSideOut, FORM_MIN_RISE } from './formStart';
 export type { TableOptions } from './table';
 export { closedParts, setupStuffing, STUFFED_STRETCH } from './stuff';
+export { ballOf, setupBall } from './onBall';
+export type { BallOptions, BallReport, BallResult, BallRound, NoBall } from './onBall';
 export type { Firmness, StuffOptions, StuffReport } from './stuff';
 export { closedSurface, GATHER_MAX } from './closedSurface';
 export type { ClosedSurface, OpenReason } from './closedSurface';

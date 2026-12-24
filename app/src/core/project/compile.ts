@@ -13,7 +13,7 @@
  *  3. Seams are seam pieces (one row of seam stitches), the border is a piece whose first round is
  *     worked into the assembly's perimeter (perimeter.ts).
  */
-import { Compiler, TargetError, type CompileOptions, type CompileResult, type ExtSide, type JoinPlan, type PieceContext } from '../graph/compile';
+import { Compiler, Silent, TargetError, type CompileOptions, type CompileResult, type ExtSide, type JoinPlan, type PieceContext } from '../graph/compile';
 import { anchorId, type Entry } from '../graph/targets';
 import type {
   Diagnostic, DiagnosticCode, Graph, JoinMethod, Node, Pattern, Piece, PieceJoin, PiecePlace, Severity,
@@ -613,8 +613,6 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
     : { format: 'crochet-pattern', version: '0.1', meta, graph };
   return { pattern, diagnostics };
 }
-
-class Silent extends Error {}
 
 /** A fractional touch position kept to 6 decimals (the compiled graph is JSON). */
 const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
