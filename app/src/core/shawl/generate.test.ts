@@ -21,16 +21,16 @@ describe('a shawl from a seed', () => {
     expect(SHAWL_GENERATOR_VERSION).toBe(1);
     expect(seeds.map((s) => `${s} ${fnv1a(plans.get(s)!.text)}`)).toMatchInlineSnapshot(`
       [
-        "1 e12bb19e",
-        "2 51a20048",
-        "3 0fb0d282",
-        "4 21ce27b9",
-        "5 19e8a10e",
-        "6 cd0e5ac3",
-        "7 476ce53d",
-        "8 0f7420ca",
-        "9 f7777a57",
-        "10 71716e2c",
+        "1 254aa423",
+        "2 cebe28cb",
+        "3 ab4fe507",
+        "4 6be1eed0",
+        "5 5e3e99f6",
+        "6 ca3eaa13",
+        "7 865b3e37",
+        "8 7fc7c9ff",
+        "9 74f84397",
+        "10 03410905",
       ]
     `);
   });
@@ -43,8 +43,10 @@ describe('a shawl from a seed', () => {
     const free = drawShawl(randomOf(5), 5), kept = drawShawl(randomOf(5), 5, { border: 'shells' });
     expect({ ...kept, border: free.border }).toEqual(free);
   });
-  it('two colours that are settled are seen: only ideas with stripes', () => {
-    for (let s = 1; s < 30; s++) expect(['clusters', 'bands']).toContain(drawShawl(randomOf(s), s, { colors: [{ name: 'A', hex: '#111111' }, { name: 'B', hex: '#eeeeee' }] }).idea);
+  it('two colours that are settled are both seen, as stripes or as a border of its own colour', () => {
+    const colors = [{ name: 'One', hex: '#224466' }, { name: 'Two', hex: '#ddbb88' }], ideas = new Set<string>();
+    for (let s = 1; s < 12; s++) { const p = randomShawl(s, { yarn: 'worsted', cm: 90, colors }), used = new Set(p.pattern.graph.nodes.map((n) => n.color).filter(Boolean)); ideas.add(p.design.idea); expect(used, `${s} ${p.design.idea}`).toEqual(new Set(['A', 'B'])); expect(p.yarn.byColor!.B.meters).toBeGreaterThan(5); }
+    expect([...ideas].some((i) => i !== 'clusters' && i !== 'bands')).toBe(true);
   });
   it('no yarn vanishes on the page, light or dark', () => {
     // relative luminance and contrast as WCAG has them; the lightest and the darkest place behind the 3D view in the two themes (ui/theme.css)

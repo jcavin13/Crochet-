@@ -108,6 +108,17 @@ The page (Design, Lace ornaments):
 - **Names** are weather, places and small everyday things: Bramble, Twigs, Low tide, Market day, Rosettes, Pineapple moon, Tree rings, Lantern row, Fishing boats, Dune grass, Thin moon, Night train.
 - **Every crescent bends alike:** the tips about 15 % of the width higher than the neck (small ones with figures 7 to 19 %), and a neck that stands 2 to 4 cm above the edge on either side of it (the first rows; blocking takes it out only in part). Other choice: a flatter one, more like a scarf, or a deeper one that closes round the shoulders.
 - **A crescent's increases stand the same number of groups apart in a row**, so that each row has one repeat to remember. They sit a little nearer the middle than if they were spread evenly. Its wings are drawn out by two groups in the first space of four rows in six; that is even enough to look right, though every row would be simpler.
+- **On the page the shape comes first**, as three outlines, before "Surprise me". Other choice: one row of designs with the shape as a filter.
+- **The quick drawing is the first thing seen**, not the shawl before with a spinner: it is the right shape at once, only not pinned out yet. The lace ornaments keep the last 3D picture instead.
+- **The pattern can be saved, printed and crocheted before the 3D picture is there.** Its rows do not change any more, only its measures by a few per cent. Other choice: wait, as the ornaments page does, where the stitches themselves may still change.
+- **Sizes by what they are for:** "Small, for the shoulders", "Medium", "Large, to wrap in", each with its width. The slider goes in the widths a design can really be made in, where border and figures come out whole; a crescent goes by fives.
+- **The width asked for is the width pinned out.** Lace gives when it is pinned; how much was read off 104 trials, so the number at once and the number after the trial differ by 1 % on average, 4 % at most.
+- **Fillings a shape does not have are shown crossed out with the reason.** Other choice: leave them out; then nobody learns that pineapples need a half circle.
+- **A second colour is offered for every filling**: stripes for groups and bands, the border alone for figures.
+- **Names of surprises:** a word from the number, then the look ("Harbour diamond crescent"), as for the ornaments. The poetic names ("Hoar frost") are gone.
+- **Wire and pins are shown in the 3D picture** and can be switched off. The wire is a thin line, not a pin at every row end.
+- **The rows on the page are set like a leaflet**, one paragraph for each, the row number in bold, notes first. The other designers show the plain text in a box. Other choice: the same box here.
+- **On paper the chart only comes where a row is at least 2.6 mm high** on a sheet laid sideways; larger shawls say that it is in the app.
 - **Yarn colours for surprises** stand out from the page in light and dark mode: no white, no cream, no black. Other choice: allow them and darken the page behind.
 
 

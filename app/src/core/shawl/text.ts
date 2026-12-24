@@ -49,6 +49,8 @@ export function blockingSteps(p: Pick<Made, 'design' | 'size' | 'points' | 'poin
 
 export function shawlText(p: Made): string {
   const d = p.design, set = paramsOf(d), yarn = YARNS.find((y) => y.id === d.yarn)!, { span, depth } = p.size, body = p.rows.length - p.borderRows, keys = ['A', 'B', 'C'];
+  // how high a row begins, as its last stitch: dc 3, tr 4, dtr 5 chains
+  const top = { 'half circle': '3rd', triangle: '4th', crescent: '5th' }[d.shape], has = (w: string) => p.rows.some((r) => new RegExp(`\\b${w}\\b`).test(r.text));
   const lines = [
     `title: ${d.title}`, 'terms: US', 'notation: 2', `yarn: ${set.yarn_weight}`, `hook: ${set.hook_mm}mm`, `params: ${set.id}`,
     `colors: ${d.colors.map((c, k) => `${keys[k]} ${c.name} ${c.hex}`).join('; ')}`, 'source: generated (lace shawl designer)', 'license: CC0-1.0', '',
@@ -56,7 +58,8 @@ export function shawlText(p: Made): string {
     `# Yarn: about ${p.metres} m of ${yarn.name === 'DK' ? 'DK' : yarn.name.toLowerCase()} weight, ${p.grams} g, with a tenth to spare. An estimate, 20 % more or less.`,
     `# ${START[d.shape]} Row 1 is the right side.`,
     `# ${GROW[d.shape]}`,
-    `# The number at the end of a row is its stitches, the turning chain as one, chains not counted; after a row that repeats others it is the last row's. "sp" is any chain space, long or short.${p.rows.some((r) => /\bcl\b/.test(r.text)) ? ' cl: 3 dc in the same place, drawn together.' : ''}`,
+    `# The number at the end of a row is its stitches, the turning chain as one, chains not counted; after a row that repeats others it is the last row's. "sp" is any chain space, long or short.`,
+    `# mr: magic ring. tch: the turning chain; its top is the last of the chains that stand for a stitch, as a rule the ${top}.${has('cl') ? ' cl: 3 dc in the same place, drawn together.' : ''}${has('picot') ? ' picot: ch 3, sl st in the top of the stitch before it.' : ''}`,
     ...(d.colors.length > 1 ? ['# The letter after the number of a row is its colour. Draw the last loop of the row before through with the new yarn, and carry the other one up the edge when it is wanted again within a few rows.'] : []), '',
   ];
   lines.push(...rowLines(p.rows, p.counts));
