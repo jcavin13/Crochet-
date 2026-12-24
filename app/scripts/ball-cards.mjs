@@ -17,6 +17,7 @@ try {
   br = await chromium.launch(); mkdirSync(OUT, { recursive: true });
   const page = await (await br.newContext({ viewport: { width: 1500, height: 1100 }, serviceWorkers: 'block', reducedMotion: 'reduce' })).newPage();
   await page.goto(`${url}#/balls`); await page.waitForSelector('.lb-card');
+  await page.addStyleTag({ content: '.lb-stage .sim-note, .lb-stage .lb-reset, .lb-stage__busy { display: none !important; }' });
   for (const id of await page.locator('.lb-card').evaluateAll((els) => els.map((e) => e.dataset.id))) {
     if (only.length && !only.includes(id)) continue;
     await page.locator(`.lb-card[data-id="${id}"]`).click();

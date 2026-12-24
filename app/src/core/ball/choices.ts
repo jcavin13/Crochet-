@@ -1,5 +1,6 @@
 /** What goes with what: the choices that can be offered, and the nearest ones that lie well. Read from the data of the ideas. */
 import { paramsFile, type ParamSet } from '../params';
+import { suited } from './generate';
 import { planBall, SIZES } from './plan';
 import { LOOPS_IN_TURN, RIBBON_TURNS } from './spiral';
 import { BallError, FORMS, IDEAS, LEAST_CM, PICOTS, WAYS, type BallDesign, type BallPlan, type Construction, type Idea } from './types';
@@ -36,17 +37,26 @@ export function withChoice(d: BallDesign, patch: Partial<BallDesign>): BallDesig
 /** No round too narrow or too full, and the size asked for to within 4 %. */
 export const liesWell = (p: BallPlan): boolean => !!p.balloon && !p.balloon.narrow.length && !p.balloon.full.length && Math.abs(p.offPct) <= 4;
 
-/** Designs like this one, the nearest first: another size by a little, one repeat more or fewer, another variant. */
+/**
+ * Designs like this one, the nearest first. A little larger or smaller comes first; but often it is the repeats that do not suit, whatever
+ * the size, so those that suit the idea (`suited`, what "Surprise me" draws from) come early, the closest first; then both, and another variant.
+ */
 export function nearBy(d: BallDesign): BallDesign[] {
-  const out: { d: BallDesign; far: number }[] = [], orders = ordersOf(d.idea, d.construction), at = orders.indexOf(d.order);
-  const add = (patch: Partial<BallDesign>, far: number) => out.push({ d: withChoice(d, patch), far });
-  for (const k of range(1, 6)) for (const by of [k, -k]) { const cm = d.diameterCm + by * SIZE_STEP; if (cm >= leastOf(d.idea) && cm <= SIZES.most) add({ diameterCm: cm }, k + (by < 0 ? 0.1 : 0)); }
-  for (const k of [1, 2]) for (const by of [k, -k]) if (orders[at + by] !== undefined) add({ order: orders[at + by] }, 2.5 * k + (by < 0 ? 0.1 : 0));
-  formsOf(d.idea).forEach((_, form) => { if (form !== (d.form ?? 0)) add({ form }, 3.5); });
-  return out.sort((a, b) => a.far - b.far).map((x) => x.d);
+  const out: BallDesign[] = [], seen = new Set<string>([JSON.stringify(withChoice(d, {}))]);
+  const add = (patch: Partial<BallDesign>) => { const n = withChoice(d, patch), k = JSON.stringify(n); if (!seen.has(k)) { seen.add(k); out.push(n); } };
+  const size = (k: number) => d.diameterCm + k * SIZE_STEP, good = suited(d.idea, d.diameterCm).map(([n]) => n).filter((n) => n !== d.order).sort((a, b) => Math.abs(a - d.order) - Math.abs(b - d.order));
+  for (const k of [1, -1]) add({ diameterCm: size(k) });
+  for (const order of good.slice(0, 2)) add({ order });
+  for (const k of [2, -2]) add({ diameterCm: size(k) });
+  for (const order of good.slice(0, 2)) for (const k of [1, -1, 2, -2]) add({ order, diameterCm: size(k) });
+  for (const order of good.slice(2)) add({ order });
+  formsOf(d.idea).forEach((_, form) => add({ form }));
+  for (const k of [3, -3, 4, -4]) add({ diameterCm: size(k) });
+  return out;
 }
-/** The nearest design that lies well, or null when none of those near by does. */
-export function nearestGood(d: BallDesign): BallPlan | null {
-  for (const x of nearBy(d)) { try { const p = planBall(x, 4); if (liesWell(p)) return p; } catch (e) { if (!(e instanceof BallError)) throw e; } }
+/** The nearest design that lies well, or null when none of those near by does; `within` seconds, then it gives up. */
+export function nearestGood(d: BallDesign, within = 45, now: () => number = () => performance.now() / 1000): BallPlan | null {
+  const end = now() + within;
+  for (const x of nearBy(d)) { if (now() > end) return null; try { const p = planBall(x, 3); if (liesWell(p)) return p; } catch (e) { if (!(e instanceof BallError)) throw e; } }
   return null;
 }

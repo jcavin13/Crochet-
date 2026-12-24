@@ -51,5 +51,5 @@ export const THREADS: readonly { key: 'color'; label: string }[] = [{ key: 'colo
 
 const r1 = (v: number) => (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '');
 /** "8 cm (3.1 in)": both units, the person's own first. */
-export const across = (cm: number, units: 'cm' | 'in'): string => (units === 'cm' ? `${r1(cm)} cm (${r1(cm / 2.54)} in)` : `${r1(cm / 2.54)} in (${r1(cm)} cm)`);
-export const oneUnit = (cm: number, units: 'cm' | 'in'): string => (units === 'cm' ? `${r1(cm)} cm` : `${r1(cm / 2.54)} in`);
+export const across = (cm: number, units: 'cm' | 'in'): string => (units === 'cm' ? `${r1(cm)}\u00a0cm (${r1(cm / 2.54)}\u00a0in)` : `${r1(cm / 2.54)}\u00a0in (${r1(cm)}\u00a0cm)`);
+export const oneUnit = (cm: number, units: 'cm' | 'in'): string => (units === 'cm' ? `${r1(cm)}\u00a0cm` : `${r1(cm / 2.54)}\u00a0in`);

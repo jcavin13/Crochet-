@@ -5,6 +5,7 @@ import { hash64 } from '@/app/frozen/key';
 import { compilePattern } from '@/core/notation';
 import { Button, Icon } from '@/ui';
 import { BallPicture } from './BallPicture';
+import { BALL_LABEL } from '@/features/sim/onBall';
 import type { Laid } from './OnBall';
 import type { Units } from './state';
 import { dressed, keyOf, type Shown } from './useBall';
@@ -23,14 +24,15 @@ export function Stage({ shown, tried, design, balloon, units }: { shown: Shown; 
   const [drawn, setDrawn] = useState<string | null>(null), plan = shown.plan;
   // the quick drawing: over the whole stage until there is a first ball, small in the corner while the next is on its way
   const behind = !laid || drawn !== keyOf(design), first = drawn === null, words = plan ? `${design.title}: ${oneUnit(plan.finishedCm, units)} across, drawn quickly` : undefined;
-  return (
+  return (<figure className="lb-figure">
     <div className="lb-stage" data-ball={tried ? markOf(tried) : undefined} data-state={shown.error ? 'error' : behind ? 'busy' : 'ready'} role="group" aria-label="The ball">
       {laid && <Suspense fallback={null}><OnBall laid={laid} balloon={balloon} color={design.color} onSettled={setDrawn} /></Suspense>}
       {first && <div className="lb-stage__sketch">{plan && <BallPicture plan={plan} balloon={balloon} label={words} />}</div>}
       {!first && behind && plan && shown.stage !== 'last' && <div className="lb-stage__next"><BallPicture plan={plan} balloon={balloon} label={words} /></div>}
       {behind && !shown.error && <p className="lb-stage__busy" role="status"><span className="sim-busy__spin" aria-hidden="true" /> {!plan || shown.stage === 'last' ? 'Working it out…' : shown.busy ? 'Trying it on its balloon…' : 'Drawing the ball…'}</p>}
     </div>
-  );
+    <figcaption className="ht-note">{BALL_LABEL} Drag to turn it.</figcaption>
+  </figure>);
 }
 
 /** "Blow the balloon up to 8 cm (3.1 in)", and what it may be. */
@@ -42,7 +44,7 @@ export function Facts({ shown, units, children }: { shown: Shown; units: Units; 
       <p className="lb-facts__line" aria-live="polite">{p && b && on
         ? <>Blow the balloon up to that size.{b.toCm ? <> The lace is taut from {oneUnit(b.fromCm, units)}; do not go beyond {oneUnit(b.toCm, units)}.</> : <> The lace is taut from {oneUnit(b.fromCm, units)}.</>}</>
         : p ? 'Being tried on its balloon. The size may still change a little.' : ' '}</p>
-      <p className="lb-facts__line">{p ? <>{WAY_WORDS[p.design.construction].label}. {p.stitches} stitches. About {Math.ceil(p.threadM)} m ({Math.ceil(p.threadM * 1.0936)} yd) of thread.</> : ' '}</p>
+      <p className="lb-facts__line">{p ? <>{WAY_WORDS[p.design.construction].label}. {p.stitches} stitches. About {Math.ceil(p.threadM)} m ({Math.ceil(p.threadM * 1.0936)} yd) of thread, some to spare.</> : ' '}</p>
       <p className="lb-facts__est"><strong>Estimated.</strong> The stitch sizes are usual ones, and how far your thread stretches is not measured. Go by the lace: it should be taut all round.</p>
       {children}
     </div>
@@ -57,7 +59,7 @@ export function Notes({ shown, near, design, units, onTake }: { shown: Shown; ne
     <div className={`lb-notes${bad ? ' lb-notes--bad' : ''}`} role={bad ? 'alert' : 'status'}>
       {shown.error ? <p><Icon name="alert" size={16} /> <span><strong>This ball cannot be made.</strong> {shown.error}</span></p> : list.map((w) => <p key={w}><Icon name={bad ? 'alert' : 'info'} size={16} /> <span>{w}</span></p>)}
       {near === 'looking' && <p className="lb-notes__near" role="status">Looking for the nearest ball that lies well…</p>}
-      {near === null && <p className="lb-notes__near">None of the sizes and repeats near this one lies well. Try another idea or size.</p>}
+      {near === null && <p className="lb-notes__near">No ball that lies well was found near this one. Other repeats or another idea may do better.</p>}
       {near && near !== 'looking' && <div className="lb-notes__near"><Button size="sm" variant="primary" onClick={() => onTake(near.design)}>Change to {difference(design, near.design, units)}</Button> <span>The nearest that lies well.</span></div>}
     </div>
   );

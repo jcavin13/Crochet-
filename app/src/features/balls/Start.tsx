@@ -12,7 +12,7 @@ import { balloonOf, filters, ideaWord, oneUnit, WAY_WORDS, type Filter } from '.
 const NO_PICTURE = BALL_STYLES.filter((s) => !pictureOf(s.id));
 
 export function Cards({ state, onPick, idle }: { state: BallsState; onPick: (s: BallStyle) => void; idle: boolean }) {
-  const [filter, setFilter] = useState<Filter>('all'), [all, setAll] = useState(false), drawn = useSketches(NO_PICTURE, idle), of = filters(BALL_STYLES), shown = BALL_STYLES.filter((s) => filter === 'all' || s.design.construction === filter), now = styleShown(state.design);
+  const [filter, setFilter] = useState<Filter>('all'), [all, setAll] = useState(false), drawn = useSketches(NO_PICTURE, idle), of = filters(BALL_STYLES), shown = BALL_STYLES.filter((s) => filter === 'all' || s.design.construction === filter), now = state.seed === undefined ? styleShown(state.design) : undefined;
   return (
     <section className="lb-start" aria-labelledby="lb-start">
       <div className="lb-start__head"><h2 id="lb-start" className="ht-h2">Start from a design</h2>
@@ -49,11 +49,11 @@ export function SurpriseBar({ state, lucky, onState, children }: { state: BallsS
   const kept = SETTLED.filter((k) => state.mine[k]);
   return (
     <section className="lb-lucky" aria-label="Surprise me">
-      <div className="lb-lucky__go">
-        <SurpriseButtons lucky={lucky} big />
+      <SurpriseButtons lucky={lucky} big />
+      <div className="lb-lucky__row">
         <p className="lb-lucky__what">{kept.length ? 'Draws everything but what you have chosen yourself:' : 'A new ball at every press. Whatever you choose yourself below is kept.'}</p>
+        {children}
       </div>
-      {children}
       {kept.length > 0 && <ul className="lb-kept" aria-label="Kept by Surprise me">{kept.map((k) => <li key={k}><button type="button" className="lb-chip" aria-label={`${keptWord(state, k)}: kept. Let Surprise me change it`} onClick={() => onState(settle(state, k, false))}>{keptWord(state, k)} <span aria-hidden="true">×</span></button></li>)}</ul>}
       {state.seed !== undefined && <SeedNote seed={state.seed} className="lb-seed" />}
     </section>
@@ -63,7 +63,7 @@ export function SurpriseButtons({ lucky, big }: { lucky: Lucky; big?: boolean })
   return (
     <div className="lb-lucky__btns">
       <Button variant={big ? 'primary' : 'default'} icon="sparkle" size={big ? undefined : 'sm'} aria-busy={lucky.busy || undefined} onClick={lucky.onNext}>{lucky.busy ? 'Drawing one…' : 'Surprise me'}</Button>
-      {lucky.onBack && <Button size={big ? undefined : 'sm'} onClick={lucky.onBack} aria-label="Back to the ball before"><Icon name="chevron-left" size={16} /> {big ? 'The one before' : 'Before'}</Button>}
+      <Button size={big ? undefined : 'sm'} disabled={!lucky.onBack} onClick={lucky.onBack} aria-label="Back to the ball before"><Icon name="chevron-left" size={16} /> {big ? 'The one before' : 'Before'}</Button>
     </div>
   );
 }

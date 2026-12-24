@@ -171,6 +171,13 @@ export function ballText(p: BallPlan): string {
   return lines.join('\n') + '\n';
 }
 
+/** For the chart: a ball in halves as its first half alone (the second is the same but for the joins); any other ball as it is. */
+export function chartText(p: BallPlan): string {
+  if (p.design.construction !== 'halves') return p.text;
+  const lines = p.text.split('\n'), a = lines.indexOf('piece First half:'), b = lines.indexOf('piece Second half:');
+  return [...lines.slice(0, a), ...lines.slice(a + 1, b).filter((l) => !l.startsWith('#'))].join('\n').trimEnd() + '\n';
+}
+
 /** The turn of a spiral in which its band begins. */
 const firstGroup = (p: BallPlan): number => p.rounds.findIndex((r, k) => k > 0 && r.ops.some((o) => o.k === 'into' && o.items.some((x) => x.k === 'st' && x.s.t === 'dc'))) + 1;
 
