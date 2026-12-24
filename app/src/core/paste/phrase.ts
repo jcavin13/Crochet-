@@ -133,7 +133,7 @@ export class Phrases {
     let times: Times | undefined;
     if (isW(c, 'around', 'across', 'to', 'until', 'till', 'til', 'all') && this.isExtent()) times = { ext: this.extent()! };
     else if ((c.k === 'num' && isW(this.peek(), 'times', 'x') && !(this.peek(2)?.k === 'stitch')) || (isW(c, 'x') && this.peek()?.k === 'num') || isW(c, 'twice')) times = this.times(false);
-    if (!times || (this.i < end && this.c && !(this.c.k === 'p' && !['(', '[', '*', '-', '–'].includes(this.c.v)) && !isW(this.c, 'and', 'then', 'join', 'turn', 'ending', 'end'))) { this.i = from; return undefined; }
+    if (!times || (this.i < end && this.c && !(this.c.k === 'p' && !['(', '[', '*', '-', '–'].includes(this.c.v)) && !isW(this.c, 'and', 'then', 'join', 'turn', 'ending', 'end', 'fo'))) { this.i = from; return undefined; }
     const items = out.slice(start);
     const item: Item = { i: 'rep', items, times, whole: true, at: { ...items[0].at, end: this.t[this.i - 1].line === items[0].at.line ? this.t[this.i - 1].end : items[0].at.end } };
     const e = this.ending(end); if (e) item.ending = e;
@@ -147,6 +147,8 @@ export class Phrases {
     let depth = 0;
     while (this.i < end) {
       const c = this.c!;
+      // "pull tight and ss to first dc"
+      if (quiet && depth === 0 && this.i > from && isW(c, 'and') && ((this.peek()?.k === 'stitch' && this.peek()!.v === 'slst') || isW(this.peek(), 'join', 'fo'))) break;
       if (c.k === 'p') {
         if (c.v === '(' || c.v === '[') depth++;
         else if (c.v === ')' || c.v === ']') { if (depth === 0) break; depth--; } else if (depth === 0 && this.i > from && (c.v === ',' || c.v === ';' || c.v === '.' || c.v === '*' || c.v === '**')) break;
@@ -527,7 +529,7 @@ export class Phrases {
     let guard = 0;
     while (this.c && guard++ < 12) {
       if (this.c.k === 'p' && (this.c.v === mark || this.c.v === '*' || this.c.v === '**')) { this.i++; if (isW(this.c, 's')) this.i++; continue; }
-      if (isW(this.c, 'from', 'between', 'the', 'instructions', 'pattern', 'steps', 'sequence', 'section', 'this', 'first', 'asterisk', 'asterisks', 'a', 'beg')) { this.i++; continue; }
+      if (isW(this.c, 'from', 'between', 'the', 'instructions', 'pattern', 'steps', 'sequence', 'section', 'this', 'first', 'asterisk', 'asterisks', 'star', 'stars', 'a', 'beg')) { this.i++; continue; }
       if (isW(this.c, 'to', 'and', 'until') && this.peek()?.k === 'p' && (this.peek()!.v === '*' || this.peek()!.v === '**')) { this.i += 2; continue; }
       break;
     }
@@ -610,7 +612,7 @@ export class Phrases {
       if (isW(this.c, 'in') && isW(this.peek(), 'each') && got) break;
       if (this.eat('all')) { if (isW(this.c, 'the') && isW(this.peek(), 'way')) this.i += 2; if (isW(this.c, 'around', 'across', 'rnd', 'along', 'round')) { this.i++; got = true; continue; } this.i = s; break; }
       if (isW(this.c, 'the') && isW(this.peek(), 'way')) { this.i += 2; continue; }
-      if (this.i > 0 && isW(this.c, 'after', 'thereafter', 'afterwards') && (!this.peek() || this.peek()!.k === 'p')) { this.i++; got = true; continue; } // "in every ch after"
+      if (this.i > 0 && isW(this.c, 'after', 'thereafter', 'afterwards') && (!this.peek() || this.peek()!.k === 'p' || (isW(this.peek(), 'that', 'this', 'it') && (!this.peek(2) || this.peek(2)!.k === 'p')))) { this.i += isW(this.peek(), 'that', 'this', 'it') ? 2 : 1; got = true; continue; } // "in every ch after that"
       if (isW(this.c, 'along', 'across') && isW(this.peek(), 'the') && isW(this.peek(2), 'top')) { this.i += 3; this.eat('edge', 'side', 'row'); this.eat('only'); got = true; continue; }
       if (this.eat('around', 'across')) { got = true; if (isW(this.c, 'the', 'this', 'entire', 'whole', 'outer', 'outside', 'edge', 'edges')) { while (isW(this.c, 'the', 'this', 'entire', 'whole', 'outer', 'outside', 'of')) this.i++; this.eat('rnd', 'row', 'ring', 'circle', 'work', 'piece', 'ch', 'square', 'blanket', 'edge', 'edges', 'motif', 'shape', 'hat', 'rectangle', 'scarf', 'potholder', 'cloth', 'dishcloth', 'coaster', 'side', 'sides'); } else if (isW(this.c, 'row', 'rnd') && !this.numberFollows()) this.i++; continue; }
       if (isW(this.c, 'in', 'of', 'for', 'along') && (isW(this.peek(), 'rnd', 'row') || (isW(this.peek(), 'the', 'this') && isW(this.peek(2), 'rnd', 'row')))) { this.i += isW(this.peek(), 'the', 'this') ? 3 : 2; got = true; continue; }
@@ -910,7 +912,7 @@ export class Phrases {
       it.at = this.span(from);
       return [it];
     }
-    if (c.k === 'word' && c.v === 'mr') { this.i++; return [{ i: 'mr', at: this.span(from) }]; }
+    if (c.k === 'word' && c.v === 'mr') { this.i++; if (isW(this.c, 'of', 'with') && this.peek()?.k === 'num') this.i++; return [{ i: 'mr', at: this.span(from) }]; }
     if (c.k !== 'stitch' && c.k !== 'tog' && c.k !== 'inc' && c.k !== 'special') return undefined;
     this.i++;
     // "work 6 sc": the count after the name: "sc 6"
@@ -989,6 +991,7 @@ export class Phrases {
     this.i = save;
     if (this.ringWords(end)) return [{ i: 'close', at: this.span(from) }];
     this.i = save;
+    // ("over to the corner space": into it; how many stitches are slipped over on the way is not said)
     const far = isW(this.c, 'across', 'along') && isW(this.peek(), 'to');
     if (far || (isW(this.c, 'over') && isW(this.peek(), 'to'))) this.i++;
     let w = this.where(true) ?? undefined;

@@ -121,6 +121,17 @@ export function readPattern(raw: string, opts: PasteOptions = {}): PasteResult {
   return assemble(raw, lines, sorted, facts, parts, reader, answers);
 }
 
+/** "– 27 dc, counting the skipped chains", "(25 sts including the turning ch)": the words behind a number are about the number. */
+function countingIn(t: Tok[]): Tok[] {
+  const i = t.findIndex((x, k) => k > 1 && x.k === 'word' && /^(?:counting|including|incl)$/i.test(x.raw) && t.slice(Math.max(0, k - 5), k).some((y) => y.k === 'num'));
+  if (i < 0) return t;
+  let e = i + 1;
+  while (e < t.length && t[e].k !== 'p') e++;
+  if (e - i > 9 || !t.slice(i, e).some((x) => isW(x, 'ch', 'tch', 'begch', 'st')) || (e < t.length && !['.', ')', ']', ','].includes(t[e].v))) return t;
+  const a = isP(t[i - 1], ',') ? i - 1 : i;
+  return [...t.slice(0, a), ...t.slice(e)];
+}
+
 class Reader {
   readonly questions = new Map<string, Question>();
   readonly remarks: Remark[] = [];
@@ -142,14 +153,14 @@ class Reader {
   private said(t: Tok[]): string { return t.map((x, i) => (i && !(x.tight && t[i - 1].line === x.line) ? ' ' : '') + x.raw).join(''); }
 
   private work(plain: Tok[], label: Label | undefined, lines: number[]): Work {
-    const toks = unalias(plain, this.f);
+    const toks = countingIn(unalias(plain, this.f));
     let count: Count | undefined;
     let t = toks;
     const fromLabel = label ? parseCount(label.paren) : undefined;
     // "Foundation:", "To begin:", "Border:" in front of the instructions
     let lead: string | undefined;
     let coloured: Item[] = [];
-    if (!label) { const c = t.findIndex((x) => isP(x, ':')); if (c > 0 && c <= 10 && !join(t.slice(0, c)).some((x, k, a) => stitchy(x) && !(isW(x, 'ch') && a[k + 1]?.k !== 'num' && a[k - 1]?.k !== 'num'))) { const pre = this.items(t.slice(0, c)).filter((x) => x.i === 'color'); if (pre.length) coloured = pre; else if (!t.slice(0, c).every((x) => x.k === 'word' && LEAD.has(x.v))) lead = this.said(t.slice(0, c)); t = t.slice(c + 1); } }
+    if (!label) { const c = t.findIndex((x) => isP(x, ':')); if (c > 0 && c <= 10 && !join(t.slice(0, c)).some((x, k, a) => stitchy(x) && !(isW(x, 'ch') && a[k + 1]?.k !== 'num' && a[k - 1]?.k !== 'num'))) { const pre = this.items(t.slice(0, c)).filter((x) => x.i === 'color'); const hue = this.onlyColour(t.slice(0, c)); if (pre.length) coloured = pre; else if (hue) coloured = [{ i: 'color', key: hue, at: { line: t[0].line, start: t[0].start, end: t[c - 1].line === t[0].line ? t[c - 1].end : t[0].end } }]; else if (!t.slice(0, c).every((x) => x.k === 'word' && LEAD.has(x.v))) lead = this.said(t.slice(0, c)); t = t.slice(c + 1); } }
     const plainToks = t;
     const got = takeCount(join(t));
     if (got.count) { count = got.count; t = got.toks; } else if (fromLabel) count = fromLabel;
@@ -225,6 +236,12 @@ class Reader {
   private pendingColour: { key: string; line: number } | undefined;
   private nextColour: { key: string; line: number } | undefined;
 
+  /** "Yellow:", "Light blue yarn:": nothing but the name of a colour */
+  private onlyColour(t: Tok[]): string | undefined {
+    const c = colourAt(this.f.palette, t, 0);
+    return c && t.slice(c.len).every((x) => isW(x, 'yarn', 'color')) ? c.key : undefined;
+  }
+
   private headColour(t: Tok[]): { key: string; line: number } | undefined {
     for (let i = 0; i < t.length; i++) { const c = colourAt(this.f.palette, t, i); if (c) return { key: c.key, line: t[i].line }; }
     return undefined;
@@ -234,6 +251,21 @@ class Reader {
   private free(b: Extract<Block, { t: 'free' }>, works: Work[], add: (w: Work) => void, notes: { text: string; line: number; more?: number[] }[], sofar: Work[], lastNo: () => number): void {
     const t = join(b.toks);
     const numbered = sofar.filter((w) => w.kind !== 'start');
+    const rounds = numbered.length ? undefined : this.roundsIn(b);
+    if (rounds) {
+      let no = lastNo();
+      for (const r of rounds) {
+        const w = this.work(r.toks, undefined, r.lines), even = this.evenRounds(join(r.toks));
+        const before = works[works.length - 1];
+        if (even && before) {
+          const st = this.mainOf(before.items), join0 = before.items.find((x) => x.i === 'join');
+          w.items = [{ i: 'st', st, where: { p: 'each', unit: { u: 'st' }, ext: {} }, at: w.at }, ...(join0 ? [join0] : []), ...w.items.filter((x) => x.i === 'fo')]; delete w.unused; delete w.other;
+        }
+        const n = r.times ?? even ?? 1;
+        add({ ...w, kind: 'round', from: no + 1, to: no + n }); no += n;
+      }
+      return;
+    }
     // "Repeat Rows 2 and 3 until …", "Rep Row 2 48 more times", "Repeat rows 3-4 six more times. (16 rows)"
     const like = this.repeatOf(t, numbered.reduce((m, w) => Math.max(m, w.to), 0));
     if (like && numbered.length) {
@@ -401,6 +433,54 @@ class Reader {
     return { from, to, ...(times !== undefined ? { times } : {}), ...(upto !== undefined ? { upto } : {}), ...(sts !== undefined ? { sts } : {}), say: rest };
   }
 
+  /**
+   * Rounds told one after the other without a number: "Magic ring of 6 sc. Increase in every stitch. *1 sc, 1 inc* to
+   * the end." or a line for each of them. Only when every sentence is a whole round or belongs to the one before it.
+   */
+  private roundsIn(b: Extract<Block, { t: 'free' }>): { toks: Tok[]; lines: number[]; times?: number }[] | undefined {
+    const segs: Tok[][] = [[]];
+    let deep = 0;
+    b.toks.forEach((x, k) => {
+      const last = b.toks[k - 1];
+      if (last && x.line !== last.line && deep === 0 && !(last.k === 'p' && [',', '*', '(', '['].includes(last.v)) && segs[segs.length - 1].length) segs.push([]);
+      segs[segs.length - 1].push(x);
+      if (x.k !== 'p') return;
+      if (x.v === '(' || x.v === '[') deep++; else if (x.v === ')' || x.v === ']') deep = Math.max(0, deep - 1);
+      else if (x.v === '.' && deep === 0) segs.push([]);
+    });
+    if (segs.length < 3) return undefined;
+    const whole = (its: Item[]): boolean => {
+      const first = its.findIndex((x) => x.i === 'mr' || x.i === 'close');
+      if (first >= 0) return its.slice(first + 1).some((x) => x.i === 'st' || x.i === 'rep' || x.i === 'group') || its.some((x) => 'where' in x && x.where?.p === 'ring');
+      return its.some((x) => ('where' in x && !!x.where && ((x.where.p === 'each' && !x.where.ext.last) || (x.where.p === 'ring' && !!x.where.make))) || (x.i === 'rep' && (!!x.times.ext || !!x.times.open || (x.times.n ?? 0) >= 3)));
+    };
+    const out: { toks: Tok[]; items: Item[]; times?: number }[] = [];
+    let ahead: Tok[] = [];
+    for (const s of segs) {
+      const j = join(s);
+      // "One round sc in the back loops only", "2 rounds of sc"
+      const of = j[0]?.k === 'num' && isW(j[1], 'rnd') ? (isW(j[2], 'of') ? 3 : 2) : 0;
+      if (of && j[of]?.k === 'stitch' && !this.evenRounds(j)) {
+        const z = j[j.length - 1], stop = z.k === 'p' ? j.slice(0, -1) : j;
+        const toks = [...stop.slice(of), ...(stop.some((x) => isW(x, 'around', 'each')) ? [] : [{ ...stop[stop.length - 1], k: 'word' as const, v: 'around', raw: 'around', tight: false }])];
+        out.push({ toks: [...ahead, ...toks], items: this.items(toks), times: j[0].n! }); ahead = []; continue;
+      }
+      // "Next round:" says nothing more
+      while (j.length && (isW(j[0], 'next', 'then', 'now', 'rnd', 'round', 'one', 'work') || isP(j[0], ':') || isP(j[0], ','))) { if (this.evenRounds(j) || j[0].k === 'num') break; j.shift(); }
+      const toks = s.filter((x) => !j.length || (x.line - 1) * 1e5 + x.start >= (j[0].line - 1) * 1e5 + j[0].start);
+      if (!j.length) continue;
+      const items = this.items(j).filter((x) => x.i !== 'told');
+      const real = items.filter((x) => x.i !== 'note');
+      if (this.evenRounds(j) || whole(items)) { out.push({ toks: [...ahead, ...toks], items }); ahead = []; continue; }
+      const p = out[out.length - 1];
+      if (real.every((x) => ['join', 'turn', 'fo', 'stay'].includes(x.i) || (x.i === 'st' && x.st === 'slst'))) { if (p) p.toks.push(...toks); else ahead.push(...toks); continue; }
+      if (real.every((x) => ['ch', 'mr', 'color', 'close', 'join'].includes(x.i))) { ahead.push(...toks); continue; }
+      return undefined;
+    }
+    if (out.length < 2 || ahead.length || !has(out[0].items, (x) => x.i === 'mr' || x.i === 'close' || ('where' in x && x.where?.p === 'ring'))) return undefined;
+    return out.map((x) => ({ toks: x.toks, lines: [...new Set(x.toks.map((y) => y.line))], ...(x.times ? { times: x.times } : {}) }));
+  }
+
   private evenRounds(t: Tok[]): number | undefined {
     if (!t.some((x) => isW(x, 'even', 'straight', 'plain')) || t.some((x) => x.k === 'inc' || x.k === 'tog')) return undefined;
     const i = t.findIndex((x, k) => x.k === 'num' && (isW(t[k + 1], 'rnd', 'row') || isW(t[k + 1], 'more')));
@@ -516,7 +596,7 @@ class Reader {
     const base = prev.rows.length;
     const label = kind === prev.kind;
     const last = prev.rows.filter((r) => r.kind !== 'Foundation').length ? Math.max(...prev.rows.map((r) => (r.kind === 'Foundation' ? 0 : r.no))) : 0;
-    works[0]?.before.unshift({ text: p.name, line: p.line ?? 0 });
+    if (!this.onlyColour(p.head)) works[0]?.before.unshift({ text: p.name, line: p.line ?? 0 });
     // its own numbers start again; the notation counts on
     const shift = label ? last : 0;
     if (shift) for (const w of works) if (w.kind !== 'start') { w.from += shift; w.to += shift; }
@@ -799,7 +879,9 @@ class Reader {
     const line = head.split('\n').length + base.length + 1;
     // (worked in the gaps between stitches, the stitches themselves are never "worked")
     const gaps = /\bbetween\b/.test(ro.text) || /^(?:sl st|ss) in next (?:\d+ )?(?:ch-\d+ )?sps?, ch \d/.test(ro.text) || onlySpaces(g, r);
-    const unworked = res.diagnostics.some((d) => d.code === 'W_UNWORKED' && d.line >= line && !(gaps && /: [12] stitch(?:es)? /.test(d.message)));
+    // "leave last st unworked"
+    const leaves = /\bleav(?:e|ing)\b[^.;*]*\bunworked\b|\bunworked\b[^.;*]*\bleft\b/i.test(w.said);
+    const unworked = !leaves && res.diagnostics.some((d) => d.code === 'W_UNWORKED' && d.line >= line && !(gaps && /: [12] stitch(?:es)? /.test(d.message)));
     const doubts = res.diagnostics.filter((d) => d.severity === 'warning' && d.line >= line && !['W_UNWORKED', 'W_PIECE_UNJOINED'].includes(d.code)).length;
     const m = madeIn(g, r);
     // stitches with nothing to go into: an edging for a piece that is not in the text

@@ -275,7 +275,7 @@ export class Writer {
     try {
       text = this.seq(items, true).join(', ');
       // a loop left over at the end of a round that works into the loops
-      if (!this.c.row && this.s.spaces > 0 && this.list.slice(this.s.at).some((x) => x.k === 'sp') && this.list.slice(this.s.at).filter((x) => x.k !== 'sp').length <= 1) this.doubt += 1.5;
+      if (!this.c.row && this.s.spaces > 0 && this.list.slice(this.s.at).some((x) => x.k === 'sp')) this.doubt += 1.5;
     } catch (e) {
       if (!(e instanceof Out)) throw e;
       this.problems.push(e.message);
@@ -1152,6 +1152,17 @@ export class Writer {
     if (!word) return '';
     const type = usType(word, this.c.terms); if (!type) return '';
     const t = tchHeight(type);
+    // "sc in 6th ch from hook, *ch 5, sk 3 ch, sc in next ch*": the chains passed over are the first loop
+    if (type === 'sc' && ord >= 5 && !this.told && has(this.all, (x) => x.i === 'ch' && x.n >= 3)) {
+      const p = this.c.pick({
+        key: 'skipped:loop', kind: 'chain', at: this.here, sure: false, prefer: 0, why: `one chain is enough for the way up to a ${word}, so ${ord - 1} of them make a loop like the others in the row`,
+        ask: `Do the ${ord - 1} chains skipped at the start make a loop?`,
+        options: [{ id: 'loop', label: 'Yes, a chain loop like the others' }, { id: 'no', label: 'No, they are only the way up' }],
+      });
+      if (p !== 'loop') return '';
+      this.merge = true;
+      return ` (skipped ch form a ch-${ord - 1} sp)`;
+    }
     if (type === 'sc' || ord - 1 < t) return '';
     const told = this.told;
     this.told = undefined;
@@ -1670,6 +1681,7 @@ export class Writer {
       const cut = this.cutShort(body);
       if (cut) {
         out.push(...cut);
+        this.doubt += 1.5;
         // a repeat with an increase in it that does not come out even: something is wrong, here or in the round below
         const odd = body.some((x) => x.i === 'inc' || x.i === 'tog' || (x.i === 'st' && (x.n ?? 1) > 1 && x.where?.p === 'next' && x.where.n === 1));
         if (odd) this.passed.push(`The repeat does not come out even on the ${this.c.row ? 'row' : 'round'} below: the last one is cut short.`);

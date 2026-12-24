@@ -4,7 +4,7 @@
  * rounds; every word keeps the place it came from.
  */
 import type { CleanLine } from './clean';
-import { colourName } from './colours';
+import { COLOURS, colourName } from './colours';
 import { isP, isW, join, ORDINALS, stitchy, tokenize, type Tok } from './words';
 import type { Place } from './types';
 
@@ -352,9 +352,22 @@ export function sortLines(lines: CleanLine[]): Sorted {
     // "Leaves: join green to any stitch, …": it goes on where the piece ended
     const joins = !!onto && /^\W*(?:(?:with|using)\b[^.,;]{2,25}?,?\s*)?(?:re)?(?:join|attach)\b/i.test(text.slice(onto[1].length + 1).replace(/^[\s:]+/, ''));
     if (onto && hasWork(part) && (ONWARD.test(onto[1]) || joins) && st > 0) {
-      part = newPart(onto[1].trim(), 1, [], l.line); part.onward = true; section = undefined;
+      part = newPart(onto[1].trim(), 1, joins ? tokenize(l, 0, onto[1].length) : [], l.line); part.onward = true; section = undefined;
       const b: Block & { t: 'free' } = { t: 'free', toks: tokenize(l, onto[1].length + 1), lines: [l.line] };
       part.blocks.push(b); open = b; return;
+    }
+    // "Nut (tan): magic ring of 6 sc. …", "Ears (make 2): ch 5, …": the name and the work in one line
+    const inl = !before && /^\W*([A-Z][A-Za-z' -]{2,28}?)\s*(\([^():]*\))?\s*:\s*(?=\S)/.exec(text);
+    if (inl && st > 0 && !NAMELESS.test(inl[1]) && !SECTION.some(([re]) => re.test(inl[1])) && !ONWARD.test(inl[1]) && !colourOnly(inl[1]) && (inl[2] || hasWork(part))) {
+      const j = join(tokenize(l, inl[0].length));
+      while (j.length && isW(j[0], 'start', 'beg', 'with', 'using', 'make', 'a', 'the', 'work', 'then', 'now')) j.shift();
+      const ch = j[0]?.k === 'num' ? j[1] : j[0], n = j[0]?.k === 'num' ? j[0] : j[1];
+      if (isW(j[0], 'mr') || (isW(ch, 'ch') && n?.k === 'num') || (j[0]?.k === 'num' && j[1]?.k === 'stitch' && j.slice(2, 6).some((x) => isW(x, 'mr')))) {
+        pending = { text: inl[1].trim(), line: l.line, make: makeOf(inl[2] ?? '') ?? 1, head: inl[2] ? tokenize(l, inl[0].indexOf('('), inl[0].indexOf(')') + 1).slice(1) : [] };
+        settle(undefined); section = undefined;
+        const b: Block & { t: 'free' } = { t: 'free', toks: tokenize(l, inl[0].length), lines: [l.line] };
+        part!.blocks.push(b); open = b; return;
+      }
     }
     // sections
     const sec = SECTION.find(([re]) => re.test(only));
@@ -493,6 +506,10 @@ function headingOf(l: CleanLine, only: string, toks: Tok[]): { name: string; mak
 }
 
 /** A first line that is work, not a title: "Ch 4, …", "6 sc in MR", "Make a magic ring", "With color A, ch 5". */
+/** in front of a colon, but no part of the piece */
+const NAMELESS = /^(?:foundation|start|starting|begin|beginning|to (?:begin|start)|base|ring|set|setup|set-up|rounds?|rnds?|rows?|note|next|first|then|step|pattern|instructions?|directions?|colou?r|with|using|repeat|rep|join|fasten|finish|(?:beg(?:inning)?\s+)?(?:picot|shell|v-?\s?st(?:itch)?|cluster|cl|bobble|popcorn|puff|fan|group|corner|spike|knot|crab|dec(?:rease)?|inc(?:rease)?|abbreviations?|special)s?)\b/i;
+const colourOnly = (s: string): boolean => { const w = s.toLowerCase().replace(/\b(?:yarn|colou?r)\b/g, '').trim().split(/\s+/); return w.length <= 2 && Object.hasOwn(COLOURS, w[w.length - 1]); };
+
 function instructs(j: Tok[]): boolean {
   let i = 0;
   // "With cream yarn, make 6 ch …"
