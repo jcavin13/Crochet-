@@ -76,6 +76,24 @@ export function cleanLine(raw: string, line: number): CleanLine {
   return { line, raw, text: text.slice(lead, end), map: [...map.slice(lead, end), map[end] ?? raw.length] };
 }
 
+/** `**Rnd 1:** 6 sc **(6)**`: bold marks round a label, a heading or a count, not repeats. */
+function unbold(l: CleanLine): CleanLine {
+  if (!/(\*\*|__)(?=\S)/.test(l.text)) return l;
+  const gone = new Set<number>();
+  for (const m of l.text.matchAll(/(\*\*|__)([^*_]+?)\1/g)) {
+    const inner = m[2].trim();
+    if (!/[:.]$/.test(inner) && !/^[([]?\s*\d+[^,]*[)\]]?$/.test(inner) && !/^(?:rnds?|rounds?|rows?|r)\s*\d+/i.test(inner) && m[0].length !== l.text.trim().length) continue;
+    const a = m.index, b = a + m[0].length;
+    gone.add(a); gone.add(a + 1); gone.add(b - 1); gone.add(b - 2);
+  }
+  if (!gone.size) return l;
+  let text = '';
+  const map: number[] = [];
+  for (let i = 0; i < l.text.length; i++) if (!gone.has(i)) { text += l.text[i]; map.push(l.map[i]); }
+  map.push(l.map[l.text.length]);
+  return { ...l, text, map };
+}
+
 export function cleanText(raw: string): CleanLine[] {
-  return raw.replace(/\r\n?|\u2028|\u2029/g, '\n').split('\n').map((l, i) => cleanLine(l, i + 1));
+  return raw.replace(/\r\n?|\u2028|\u2029/g, '\n').split('\n').map((l, i) => unbold(cleanLine(l, i + 1)));
 }

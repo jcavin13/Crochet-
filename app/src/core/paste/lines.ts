@@ -59,7 +59,10 @@ const UNITS = String.raw`(?:sc|dc|hdc|tr|htr|dtr|sts?|stitch(?:es)?|ch|chs|chain
 const LABEL_A = new RegExp(String.raw`^\W{0,3}(${KIND})\.?\s*#?\s*(${NUM})\b((?:(?:(?:-|–)(?:${KIND})?\.?(?:${NUM})\b|\s*(?:-|–|to|through|thru|till|&|and|,|\+)\s*(?:${KIND})?\.?\s*(?:${NUM})\b(?!\s*${UNITS})))*)`, 'i');
 const LABEL_B = new RegExp(String.raw`^\W{0,3}(?:the\s+)?((?:\d+(?:st|nd|rd|th|d))|${Object.keys(ORDINALS).join('|')})((?:\s*(?:-|–|to|and|&|,)\s*(?:(?:\d+(?:st|nd|rd|th|d))|${Object.keys(ORDINALS).join('|')}))*)\s+(${KIND})\b`, 'i');
 const LABEL_C = /^\W{0,2}(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?\s*(?:[.):|]|\s[-–]\s)(?!\d)\s*(?=\S)/;
-const EVERY = /^\W{0,3}(?:(?:rows?|rnds?|rounds?)\s*(\d+)\s*(?:and|&|,)\s*)?(?:all|every)\s+(?:other\s+)?(even|odd|ws|wrong side|rs|right side)(?:[- ]numbered)?\s*(?:rows?|rnds?|rounds?)\b/i;
+const EVERY = /^\W{0,3}(?:(?:rows?|rnds?|rounds?)\s*(\d+)\s*\(?\s*(?:and|&|,)\s*)?(?:all|every)\s+(?:other\s+)?(even|odd|ws|wrong side|rs|right side)(?:[- ]numbered)?\s*(?:rows?|rnds?|rounds?)\b(?:\s*(?:to|through|until|up to)\s*(?:rows?|rnds?|rounds?)?\s*(\d+))?\s*\)?/i;
+/** "Next round:", "Next 3 rounds:", "Last row:" */
+const LABEL_N = new RegExp(String.raw`^\W{0,3}(?:the\s+)?(?:next|following|last|final)\s+(?:(${NUM})\s+)?(rnds?|rounds?|rows?)\s*(?=[:(–-])`, 'i');
+const LABEL_S = /^\W{0,3}step\s*(\d{1,2})\s*(?=[.:)–-])/i;
 
 const JUNK = /^(?:rnd|round|row)s?\s*[|,]?\s*(?:instructions?|directions?|pattern|stitches|what to do)\b|^(?:page\s*\d+(?:\s*(?:of|\/)\s*\d+)?|\d+\s*\/\s*\d+|\d{1,3})$|https?:\/\/|www\.|©|\bcopyright\b|all rights reserved|\bposted (?:on|by|in)\b|\bcomments?\b.*\||share this|you (?:may|might) also like|advertisement|\bpin (?:it|this)\b|subscribe|newsletter|\bclick\b|\bprint this\b|table of contents|\bpage \d+ of \d+\b/i;
 
@@ -110,7 +113,7 @@ export function labelAt(l: CleanLine, from: number, numbered: number | undefined
   const at = (len: number): Place => ({ line: l.line, start: l.map[from], end: l.map[from + Math.max(0, len - 1)] + 1 });
   if ((m = EVERY.exec(s))) {
     const w = m[2].toLowerCase();
-    label = { kind: /row/i.test(m[0]) ? 'row' : 'round', from: m[1] ? parseInt(m[1], 10) : /even|ws|wrong/.test(w) ? 2 : 1, to: 0, every: /even|ws|wrong/.test(w) ? 'even' : 'odd', paren: [], at: at(m[0].length) };
+    label = { kind: /row/i.test(m[0]) ? 'row' : 'round', from: m[1] ? parseInt(m[1], 10) : /even|ws|wrong/.test(w) ? 2 : 1, to: m[3] ? parseInt(m[3], 10) : 0, every: /even|ws|wrong/.test(w) ? 'even' : 'odd', paren: [], at: at(m[0].length) };
     end = m[0].length;
   } else if ((m = LABEL_B.exec(s))) {
     const { cut: _cut, ...span } = spanOf(m[1], m[2] ?? ''); void _cut;
@@ -120,6 +123,13 @@ export function labelAt(l: CleanLine, from: number, numbered: number | undefined
     const { cut = 0, ...span } = spanOf(m[2], m[3] ?? '');
     label = { kind: kindOf(m[1]), ...span, paren: [], at: at(m[0].length - cut) };
     end = m[0].length - cut;
+  } else if (!mid && numbered !== undefined && (m = LABEL_N.exec(s))) {
+    const n = m[1] ? val(m[1]) : 1;
+    label = { kind: /^row/i.test(m[2]) ? 'row' : 'round', from: numbered, to: numbered + n - 1, paren: [], at: at(m[0].length) };
+    end = m[0].length;
+  } else if (!mid && (m = LABEL_S.exec(s)) && tokenize(l, from + m[0].length).some(stitchy)) {
+    label = { kind: undefined, from: parseInt(m[1], 10), to: parseInt(m[1], 10), paren: [], at: at(m[0].length) };
+    end = m[0].length;
   } else if (!mid && numbered !== undefined && (m = LABEL_C.exec(s)) && parseInt(m[1], 10) === numbered) {
     const a = parseInt(m[1], 10), b = m[2] ? parseInt(m[2], 10) : a;
     const rest = tokenize(l, from + m[0].length);

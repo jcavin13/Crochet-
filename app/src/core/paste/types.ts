@@ -45,7 +45,7 @@ export interface ReadingOption {
   detail?: string;
 }
 
-export type QuestionKind = 'terms' | 'chain' | 'repeat' | 'each' | 'stitch' | 'rows' | 'start' | 'words';
+export type QuestionKind = 'terms' | 'size' | 'chain' | 'repeat' | 'each' | 'stitch' | 'rows' | 'start' | 'words';
 
 export interface Question {
   id: string;

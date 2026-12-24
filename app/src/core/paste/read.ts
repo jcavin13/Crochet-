@@ -8,8 +8,10 @@ import type { Graph } from '../graph/types';
 import { compilePattern } from '../notation';
 import { cleanText } from './clean';
 import { colourAt } from './colours';
+import { unusedNumbers, unusedStitch } from './audit';
+import { takeSize } from './sizes';
 import { agrees, madeIn, parseCount, takeCount, writeCount, type Count } from './count';
-import { type Facts, gatherFacts, named } from './facts';
+import { type Facts, gatherFacts, named, unalias } from './facts';
 import { type Block, type Label, type Part, sortLines } from './lines';
 import { Phrases } from './phrase';
 import { signature } from './same';
@@ -39,6 +41,8 @@ interface Work {
   at: Place;
   /** notes that stand before it */
   before: { text: string; line: number }[];
+  /** numbers in the words that nothing was made of */
+  unused?: string;
   /** cannot be placed: why */
   bad?: string;
 }
@@ -82,10 +86,12 @@ export function readPattern(raw: string, opts: PasteOptions = {}): PasteResult {
   const answers = opts.answers ?? {};
   const lines = cleanText(raw);
   const sorted = sortLines(lines);
+  const size = takeSize(sorted, lines, answers);
   const facts = gatherFacts(lines, sorted);
   if (answers.terms === 'US' || answers.terms === 'UK') facts.terms = { ...facts.terms, terms: answers.terms };
 
   const reader = new Reader(facts, answers);
+  if (size) reader.questions.set('size', size);
   const parts: PartRead[] = [];
   const mk = /\bmake\s+(\d+|two|three|four)\b|\((?:x|×)\s*(\d+)\)/i.exec(sorted.title);
   if (mk && sorted.parts.length === 1 && sorted.parts[0].make === 1) sorted.parts[0].make = Math.max(1, Math.min(50, parseInt(mk[1] ?? mk[2], 10) || ({ two: 2, three: 3, four: 4 } as Record<string, number>)[(mk[1] ?? '').toLowerCase()] || 1));
@@ -110,12 +116,13 @@ class Reader {
 
   private items(t: Tok[]): Item[] {
     const f = this.f;
-    return Phrases.read(named(join(t), f), { colour: (w, i) => colourAt(f.palette, w, i) });
+    return Phrases.read(named(join(unalias(t, f)), f), { colour: (w, i) => colourAt(f.palette, w, i) });
   }
 
   private said(t: Tok[]): string { return t.map((x, i) => (i && !(x.tight && t[i - 1].line === x.line) ? ' ' : '') + x.raw).join(''); }
 
-  private work(toks: Tok[], label: Label | undefined, lines: number[]): Work {
+  private work(plain: Tok[], label: Label | undefined, lines: number[]): Work {
+    const toks = unalias(plain, this.f);
     let count: Count | undefined;
     let t = toks;
     const fromLabel = label ? parseCount(label.paren) : undefined;
@@ -126,6 +133,8 @@ class Reader {
     const got = takeCount(join(t));
     if (got.count) { count = got.count; t = got.toks; } else if (fromLabel) count = fromLabel;
     let items = this.items(t).filter((x) => { if (x.i !== 'told') return true; this.f.chains.push({ ...(x.n !== undefined ? { n: x.n } : {}), counts: x.counts, line: x.at.line }); return false; });
+    const lostNumbers = unusedNumbers(named(join(t), this.f), items);
+    const lostStitch = unusedStitch(named(join(t), this.f), items);
     if (coloured.length) items = [...coloured, ...items];
     if (lead) items = [{ i: 'note', text: lead, at: { line: lines[0], start: 0, end: 0 } }, ...items];
     for (const x of items) if (x.i === 'ch' && x.counts && !x.counts.ch && !this.f.chains.some((c) => c.n === x.n)) { const c = x.counts; this.f.chains.push({ n: x.n, counts: c, line: x.at.line + 1, said: true }); }
@@ -136,7 +145,7 @@ class Reader {
     const at: Place = label?.at ?? (first ? { line: first.line, start: first.start, end: toks.filter((x) => x.line === first.line).at(-1)!.end } : { line: lines[0] ?? 1, start: 0, end: 0 });
     return {
       id: this.ids++, items, ...(count ? { count } : {}), from: label ? label.from : 0, to: label ? label.to : 0,
-      kind: label ? (label.kind ?? 'round') : 'start', lines: [...lines], toks, said: this.said(toks), at, before: [],
+      kind: label ? (label.kind ?? 'round') : 'start', lines: [...lines], toks, ...(lostNumbers.length || lostStitch ? { unused: lostNumbers.length ? `The number ${lostNumbers.join(' and ')}` : `“${lostStitch}”` } : {}), said: this.said(toks), at, before: [],
     };
   }
 
@@ -156,12 +165,17 @@ class Reader {
       }
       if (b.t === 'free') { this.free(b, works, add, notes, [...carry, ...works], lastNo); continue; }
       const L = b.label;
-      if (L.every) { every = this.work(b.toks, L, b.lines); every.from = L.from; continue; }
+      if (L.every) { every = this.work(b.toks, L, b.lines); every.from = L.from; every.to = L.to; continue; }
       const nos = L.list ?? undefined;
       const w = this.work(b.toks, L, b.lines);
       // "Row 2 and all even rows: …" fills the gaps
-      if (every && !nos) { const last = lastNo(); if (L.from === last + 2 && (last + 1) % 2 === every.from % 2) add({ ...every, id: this.ids++, from: last + 1, to: last + 1, before: [] }); }
       if (nos) { for (const n of nos) add({ ...w, id: this.ids++, from: n, to: n, before: [] }); works.sort((a, c) => (a.kind === 'start' || c.kind === 'start' ? 0 : a.from - c.from)); } else add(w);
+    }
+    if (every) {
+      const most = Math.max(every.to, ...works.map((w) => w.to));
+      for (let n = every.from; n <= most; n += 2) if (!works.some((w) => w.kind !== 'start' && w.from <= n && n <= w.to)) works.push({ ...every, from: n, to: n, before: [], lines: every.lines });
+      const start = works.filter((w) => w.kind === 'start'), rest = works.filter((w) => w.kind !== 'start').sort((a, c) => a.from - c.from);
+      works.splice(0, works.length, ...start, ...rest);
     }
     return { works: this.link(works, carry), tail: notes, kind: this.kindOf(works, p, carry) };
   }
@@ -651,6 +665,7 @@ class Reader {
       for (const l of lost) { st.remarks.push({ line: l.at.line, kind: 'filled in', text: `“${l.text}” was not understood and is left out. The count agrees without it.` }); st.lostNotes.set(l.at.line, l.text); ro.notes.push(`Not understood: “${l.text}”`); }
       st.evidence += 3;
     }
+    if (w.unused && !st.remarks.some((x) => x.line === w.at.line && /was not used/.test(x.text))) { const t = `${w.unused} in this ${isRow ? 'row' : 'round'} was not used: compare the words with the reading.`; st.remarks.push({ line: w.at.line, kind: 'count', text: t }); ro.notes.push(t); }
     for (const t of out.passed) { st.remarks.push({ line: w.at.line, kind: 'count', text: t }); ro.notes.push(t); }
     for (const t of out.remarks) if (!st.remarks.some((x) => x.line === w.at.line && x.text === t)) st.remarks.push({ line: w.at.line, kind: 'filled in', text: t });
     if (unworked) { const d = res.diagnostics.find((x) => x.code === 'W_UNWORKED' && x.line >= line)!; const q = /(\d+) (stitch(?:es)?|foundation|chain spaces?|chains?)/.exec(d.message); st.remarks.push({ line: w.at.line, kind: 'count', text: q ? `Worked as written this ${isRow ? 'row' : 'round'} leaves ${q[1]} ${q[2] === 'foundation' ? 'chains' : q[2]} of the one below unworked.` : 'Worked as written this leaves stitches of the round below unworked.' }); }

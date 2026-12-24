@@ -16,7 +16,7 @@ walk(join(root, '../data/presets')); walk(join(root, '../data/corpus')); walk(jo
 const tally: Record<string, number> = { right: 0, asked: 0, said: 0, wrong: 0 };
 const by: Record<string, Record<string, number>> = {};
 const skipped: Record<string, number> = {};
-let quiet = 0, rounds = 0, read = 0;
+let alarms = 0, quiet = 0, rounds = 0, read = 0;
 const bad: string[] = [];
 let n = 0;
 for (const f of files) {
@@ -39,6 +39,7 @@ for (const f of files) {
     const group = name.split('/').slice(1, 3).join('/');
     (by[group] ??= { right: 0, asked: 0, said: 0, wrong: 0 })[r.outcome]++;
     if (r.outcome === 'right' && r.questions === 0) quiet++;
+    if (r.outcome === 'right') for (const q of r.result.remarks) if (q.kind === 'count') { alarms++; if (loud) console.log(`alarm ${name} ${seed}: ${q.line} ${q.text} | ${m.text.split('\n')[q.line - 1].slice(0, 300)}`); }
     rounds += r.result.total; read += r.result.read;
     if (r.outcome !== 'right') bad.push(`${r.outcome} ${name} ${seed}`);
     if (loud && r.outcome !== 'right') {
@@ -53,5 +54,6 @@ for (const f of files) {
 }
 console.log('\nby set', JSON.stringify(by, null, 0));
 console.log('left out of the measurement:', JSON.stringify(skipped));
-console.log(`${n} texts read; right ${tally.right} (${quiet} without a question), asked ${tally.asked}, said so ${tally.said}, WRONG WITHOUT ASKING ${tally.wrong}; rounds read ${read}/${rounds}`);
+console.log(`false alarms (a correct reading with a warning): ${alarms}`);
+console.log(`${tally.right + tally.asked + tally.said + tally.wrong} texts read; right ${tally.right} (${quiet} without a question), asked ${tally.asked}, said so ${tally.said}, WRONG WITHOUT ASKING ${tally.wrong}; rounds read ${read}/${rounds}`);
 if (out) writeFileSync(out, bad.join('\n') + '\n');

@@ -24,6 +24,8 @@ export interface Facts {
   terms: TermsFinding;
   palette: Palette;
   defs: Map<string, SpecialDef>;
+  /** one-word names for the plain stitches: X = sc, V = inc, A = dec (as written, capitals count) */
+  alias: Map<string, Pick<Tok, 'k' | 'v'>>;
   /** names of the definitions as words, longest first */
   names: { words: string[]; name: string }[];
   incBase?: string;
@@ -41,7 +43,7 @@ const GENERIC = ['cl', 'puff', 'pc', 'bobble', 'picot', 'shell', 'vst'];
 
 export function gatherFacts(lines: CleanLine[], sorted: Sorted): Facts {
   const palette = new Palette();
-  const facts: Facts = { terms: { terms: 'US', sure: false, why: '' }, palette, defs: new Map(), names: [], chains: [] };
+  const facts: Facts = { terms: { terms: 'US', sure: false, why: '' }, palette, defs: new Map(), alias: new Map(), names: [], chains: [] };
   const all = lines.map((l) => l.text).join('\n');
 
   for (const f of sorted.facts) for (const def of definitions(f.toks)) define(facts, def.left, def.right);
@@ -67,6 +69,13 @@ function definitions(t: Tok[]): { left: Tok[]; right: Tok[] }[] {
   const out: { left: Tok[]; right: Tok[] }[] = [];
   let toks = t;
   // "Notes: Shell = …"
+  // "MC: navy, CC: cream"
+  const colons = toks.map((x, i) => (isP(x, ':') ? i : -1)).filter((i) => i >= 0);
+  if (colons.length > 1 && !toks.some((x) => isP(x, '=')) && colons.every((c, k) => k === 0 || [',', ';', '.'].includes(toks.slice(colons[k - 1] + 1, c).reverse().find((x) => x.k === 'p')?.v ?? ''))) {
+    let a = 0;
+    for (let k = 0; k < colons.length; k++) { let z = toks.length; if (k + 1 < colons.length) { z = colons[k + 1] - 1; while (z > colons[k] && toks[z].k !== 'p') z--; } out.push({ left: toks.slice(a, colons[k]), right: toks.slice(colons[k] + 1, z) }); a = z + 1; }
+    return out;
+  }
   const eq0 = toks.findIndex((x) => isP(x, '='));
   if (eq0 > 2 && toks.slice(0, 4).some((x, k) => isP(x, ':') && k < eq0) && !toks.slice(0, eq0).some((x) => isW(x, 'color', 'yarn') )) toks = toks.slice(toks.findIndex((x) => isP(x, ':')) + 1);
   if (isP(toks[1], ':') && isW(toks[0], 'notes', 'note', 'abbreviations', 'st', 'colors', 'color') && toks.length > 4) toks = toks.slice(2);
@@ -96,6 +105,13 @@ function define(f: Facts, left: Tok[], right: Tok[]): void {
   const L = join(left.filter((x) => x.raw !== 'the' && x.raw !== 'a'));
   const R = join(right);
   if (!L.length || !R.length) return;
+  // "X = single crochet", "V = increase"
+  if (left.length === 1 && left[0].k === 'word' && /^[A-Za-z]{1,4}$/.test(left[0].raw)) {
+    const plain = R.filter((x) => x.k !== 'p' && !isW(x, 'st', 'a', 'the', 'invisible'));
+    const one = plain.length === 1 ? plain[0] : undefined;
+    const known = ['ch', 'st', 'sp', 'sk', 'rnd', 'rep', 'tch', 'lp', 'mr', 'yo', 'beg', 'rs', 'ws', 'tog', 'fo', 'blo', 'flo', 'prev', 'next', 'row', 'turn', 'join'].includes(left[0].v);
+    if (one && !known && (one.k === 'stitch' || one.k === 'inc' || (one.k === 'word' && (one.v === 'ch' || one.v === 'mr')))) { f.alias.set(left[0].raw, { k: one.k, v: one.v }); return; }
+  }
   const colourish = L.some((x) => isW(x, 'color', 'yarn')) || (L.length === 1 && /^[A-Z][A-Z0-9]{0,2}$/.test(L[0].raw)) || (L.length === 4 && isP(L[2], ')') );
   // colours
   if ((L.some((x) => isW(x, 'color', 'yarn', 'main', 'contrast', 'contrasting')) || (L.length === 1 && /^[A-Z][A-Z0-9]{0,2}$/.test(L[0].raw) && L[0].k !== 'stitch')) && !R.some((x) => x.k === 'stitch')) {
@@ -166,6 +182,12 @@ function stripped(R: Tok[]): Tok[] {
 function set(f: Facts, names: Tok[][], name: string, d: SpecialDef, keep = false): void {
   if (!keep) f.defs.set(name, d);
   for (const n of names) f.names.push({ words: n.map((x) => x.v), name });
+}
+
+/** One-word names put back: 6X → 6 sc. */
+export function unalias(t: Tok[], f: Facts): Tok[] {
+  if (!f.alias.size) return t;
+  return t.map((x) => { const a = x.k === 'word' || x.k === 'num' ? f.alias.get(x.raw) : undefined; return a ? { ...x, ...a } : x; });
 }
 
 /** Named stitches of the pattern as one word each. */

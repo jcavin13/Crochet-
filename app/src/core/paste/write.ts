@@ -146,7 +146,7 @@ export function belowOf(graph: Graph | undefined, o: { row: boolean; turned: boo
     const j = 'node' in a ? T.findIndex((e) => e.kind === 'stitch' && e.node === a.node) : -1;
     if (j >= 0) { joined = true; l = [...list.slice(j + 1), ...list.slice(0, j), list[j]]; }
   }
-  if ((o.row || o.turned) !== !!o.back) l = joined ? [...l.slice(0, -1).reverse(), l[l.length - 1]] : [...l].reverse();
+  if (o.row || o.turned || o.back) l = joined ? [...l.slice(0, -1).reverse(), l[l.length - 1]] : [...l].reverse();
   return { ...none, label, joined: joined && !o.row, list: l };
 }
 
@@ -359,6 +359,7 @@ export class Writer {
       const rest = items.slice(i + 1);
       const got = this.one(it, rest, top, i === 0 || !items.slice(0, i).some((x) => x.i !== 'note' && x.i !== 'color' && x.i !== 'loops'));
       for (const g of got) if (g) { out.push(g); this.began = true; }
+      if (it.i === 'group' || it.i === 'special' || it.i === 'tog' || it.i === 'inc' || it.i === 'rep') this.s.at0sp = false;
       if (it.i === 'join' || it.i === 'st') this.s.at0sp = (it.i === 'join' || it.st === 'slst') && this.s.same === 'sp';
     }
     return out;

@@ -80,6 +80,7 @@ export class Phrases {
   /** Words that are no instruction: up to the next separator. */
   private lost(end: number, out: Item[]): void {
     const from = this.i;
+    const quiet = this.c && this.c.k !== 'p' && NOTE_START.has(this.c.v) && !isW(this.c, 'for', 'now');
     let depth = 0;
     while (this.i < end) {
       const c = this.c!;
@@ -87,6 +88,8 @@ export class Phrases {
         if (c.v === '(' || c.v === '[') depth++;
         else if (c.v === ')' || c.v === ']') { if (depth === 0) break; depth--; } else if (depth === 0 && this.i > from && (c.v === ',' || c.v === ';' || c.v === '.' || c.v === '*' || c.v === '**')) break;
       }
+      // "commence with 6 ch", "now for the petals ch 3": the instruction inside is still one
+      if (depth === 0 && this.i > from && !quiet && ((c.k === 'num' && (this.peek()?.k === 'stitch' || (isW(this.peek(), 'ch') && !isW(this.peek(2), 'sp', 'lp')))) || (isW(c, 'ch') && this.peek()?.k === 'num' && !isW(this.peek(2), 'sp', 'lp') && !isW(this.t[this.i - 1], 'of', 'in', 'to')))) break;
       this.i++;
     }
     if (this.i === from) this.i++;
@@ -170,7 +173,7 @@ export class Phrases {
     if (loop) return loop;
 
     // working along the other side of the chain
-    if (isW(c, 'working', 'work', 'on', 'along', 'rotate', 'turning', 'in', 'to')) {
+    if (isW(c, 'working', 'work', 'on', 'along', 'rotate', 'turning', 'in', 'to', 'continue', 'continuing', 'now', 'next')) {
       const save = this.i;
       const j = this.findAhead('side', end, 7);
       if (j !== undefined && this.t.slice(this.i, j).some((x) => isW(x, 'other', 'opposite', 'bottom', 'back', 'second'))) {
@@ -188,6 +191,15 @@ export class Phrases {
     if (like) return like;
 
     if (w === 'rep') return this.loneRepeat(from, end, before);
+    // "and keep going like that all the way round", "continue in this way to the end"
+    if (isW(c, 'keep', 'continue', 'carry', 'continuing') && before.some((x) => x.i === 'st' || x.i === 'tog' || x.i === 'inc' || x.i === 'group')) {
+      const save = this.i;
+      this.i++;
+      let guard = 0;
+      while (this.c && this.c.k !== 'p' && !this.isExtent() && guard++ < 8 && !stitchy(this.c)) this.i++;
+      if (this.isExtent()) { this.i--; return this.loneRepeat(from, end, before); }
+      this.i = save;
+    }
 
     // "making last dc in top of turning ch"
     if (isW(c, 'making', 'working', 'work', 'make', 'placing', 'with', 'putting', 'place') || w === 'last') {
@@ -476,7 +488,7 @@ export class Phrases {
       if (n !== undefined) { prev.times = { n }; this.i = close + 1; return []; }
     }
     // "(corner made)", "(picot made)", "(RS)", "(first petal made)"
-    if (inner.some((x) => isW(x, 'made', 'completed', 'complete')) || inner.every((x) => x.k !== 'p' && isW(x, 'rs', 'ws', 'right', 'wrong', 'side'))) { this.i = close + 1; return []; }
+    if (inner.some((x) => isW(x, 'made', 'completed', 'complete')) || (inner.length === 1 && isW(inner[0], 'corner', 'petal', 'point')) || inner.every((x) => x.k !== 'p' && isW(x, 'rs', 'ws', 'right', 'wrong', 'side'))) { this.i = close + 1; return []; }
     if (!inner.some(stitchy) && !inner.some((x) => isW(x, 'turn', 'fo'))) {
       // "(12)" in the middle, "(mark this stitch)"
       this.i = close + 1;
@@ -684,6 +696,8 @@ export class Phrases {
       this.i++;
       if (n === undefined) { if (this.c?.k === 'num') { n = this.c.n!; this.i++; } else if (this.c && this.c.k !== 'p' && !isW(this.c, 'and', 'turn', 'then', 'join')) { if (isW(this.c, 'a') || isW(this.c, 'loosely')) { this.i++; } if (this.t[this.i]?.k === 'num') { n = this.t[this.i].n!; this.i++; } else return undefined; } else n = 1; }
       this.eat('loosely');
+      // "ch 20 + 1 for turning"
+      if (this.c?.raw === '+' && this.peek()?.k === 'num' && !isW(this.peek(2), 'st') && this.peek(2)?.k !== 'stitch') { n += this.peek()!.n!; this.i += 2; if (this.eat('for')) { this.eatThe(); this.eat('tch'); this.eat('turning', 'turn'); this.eat('ch'); } else this.eat('tch'); }
       const it: Item = { i: 'ch', n, at: this.span(from) };
       this.chainNote(it, end);
       it.at = this.span(from);
@@ -908,6 +922,12 @@ export class Phrases {
           if (this.c?.k === 'special') { const nm = this.c.v; this.i++; return done({ p: 'next', n: 1, unit: { u: 'special', name: nm, part: n } }); }
           this.i = s3;
         }
+        if (n === 1 && u.u === 'ch' && isW(this.c, 'of', 'in')) {
+          const s4 = this.i; this.i++; this.eatThe(); this.eat('next', 'first', 'same');
+          const u2 = this.unit();
+          if (u2 && u2.u === 'sp') return { p: 'next', n: cnt, unit: { u: 'ch' } };
+          this.i = s4;
+        }
         if (n === 1) return done({ p: 'first', n: cnt, unit: u });
         return fail();
       }
@@ -1031,7 +1051,7 @@ export class Phrases {
   private unit(n?: number): (Unit & { tookNumber?: true }) | undefined {
     const c = this.c;
     if (!c || c.k === 'p') return undefined;
-    if (isW(c, 'corner')) { this.i++; if (this.eat('ch')) { if (this.c?.k === 'num') this.i++; } this.eat('sp', 'st', 'lp'); return { u: 'corner' }; }
+    if (isW(c, 'corner')) { this.i++; if (this.eat('ch')) { if (this.c?.k === 'num') this.i++; } this.eat('sp', 'st', 'lp'); if (this.t[this.i]?.k === 'stitch' && (!this.peek() || this.peek()!.k === 'p')) this.i++; return { u: 'corner' }; }
     if (isW(c, 'st')) { this.i++; return { u: 'st' }; }
     if (isW(c, 'sp', 'lp')) { this.i++; return { u: 'sp' }; }
     if (isW(c, 'v') || isW(c, "v's")) { this.i++; return { u: 'special', name: 'vst' }; }

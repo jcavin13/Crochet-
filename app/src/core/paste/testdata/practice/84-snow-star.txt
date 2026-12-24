@@ -1,0 +1,12 @@
+kind: doily
+---- pasted
+Frost star
+
+Rnd 1: In MR work ch 5 (counts as dc + 2 ch), (1 dc, 2 ch) 5 times. Join in 3rd ch of beg ch. 6 dc, 6 ch-2 sps
+Rnd 2: Sl st into next ch-2 sp. Ch 3, 1 dc, 3 ch, 2 dc all in the same sp. *2 dc, 3 ch, 2 dc all in next ch-2 sp* 5 times. Join.
+Rnd 3: Sl st to ch-3 sp. Ch 1, *(1 sc, 3 ch, 1 sc) in ch-3 sp, 5 ch* 6 times. Join in first sc. FO.
+---- means
+notation: 2
+Rnd 1: mr, ch 5 (counts as dc, ch 2), *dc in ring, ch 2* x5, join. (6 dc, 6 ch-2 sps)
+Rnd 2: sl st in next ch-2 sp, ch 3 (counts as dc), (dc, ch 3, 2 dc) in same sp, *(2 dc, ch 3, 2 dc) in next ch-2 sp* x5, join.
+Rnd 3: sl st in next st, sl st in next ch-3 sp, ch 1, (sc, ch 3, sc) in same sp, ch 5, *(sc, ch 3, sc) in next ch-3 sp, ch 5* x5, join. Fasten off.

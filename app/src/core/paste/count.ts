@@ -100,7 +100,7 @@ export function madeIn(g: Graph, r: number): Made {
     const n = g.nodes[i];
     const thing = n.type === 'popcorn' ? 'pc' : n.type === 'puff' ? 'puff' : n.type === 'picot' ? 'picot' : n.tag === 'cluster' || (n.into.length > 2 && n.type !== 'ch') ? 'cl' : undefined;
     if (thing) m.things[thing] = (m.things[thing] ?? 0) + 1;
-    if (nodeCounts(n)) { m.stitches++; const t = n.type === 'ch' ? n.countsAs! : n.type; m.by[t] = (m.by[t] ?? 0) + 1; } else if (n.type === 'ch' && n.role !== 'tch') m.chains++;
+    if (nodeCounts(n)) { m.stitches++; if (thing === 'cl') continue; const t = n.type === 'ch' ? n.countsAs! : n.type; m.by[t] = (m.by[t] ?? 0) + 1; } else if (n.type === 'ch' && n.role !== 'tch') m.chains++;
   }
   for (const s of g.spaces) if (s.round === r && s.kind === 'chsp') { m.allSpaces++; m.spaces[s.chains.length] = (m.spaces[s.chains.length] ?? 0) + 1; }
   return m;
@@ -124,7 +124,8 @@ export function agrees(c: Count, m: Made, terms: Terms): 'yes' | 'loose' | 'no' 
     }
     const t = usType(p.unit, terms);
     if (!t) { open = true; continue; }
-    const have = m.by[t] ?? 0;
+    const cl = m.things.cl ?? 0;
+    const have = (m.by[t] ?? 0) + (cl && !c.parts.some((q) => q.unit === '*cl') && (m.by[t] ?? 0) !== p.n ? cl : 0);
     if (have === p.n) { if (c.parts.filter((q) => q.unit !== 'sp').length === 1 && p.n !== m.stitches && !m.things.cl) loose = true; continue; }
     // "(24 dc)" for a round of dc and a few others is mostly the total
     if (c.parts.length === 1 && p.n === m.stitches) { loose = true; continue; }

@@ -36,7 +36,7 @@ export const STITCHES = new Set(['sc', 'hdc', 'htr', 'dc', 'tr', 'dtr', 'ttr', '
 
 const NUMBERS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
-  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
+  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
 };
 export const ORDINALS: Record<string, number> = {
   first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
@@ -53,7 +53,7 @@ const WORD: Record<string, string> = {
   skip: 'sk', skp: 'sk', miss: 'sk', skipping: 'sk', missing: 'sk', omitting: 'omit', omit: 'omit',
   repeat: 'rep', rpt: 'rep', repeating: 'rep', repeats: 'rep', reps: 'rep', repeated: 'rep',
   round: 'rnd', rounds: 'rnd', rnds: 'rnd', rounds2: 'rnd', rd: 'rnd', rds: 'rnd', rows: 'row', rw: 'row',
-  beginning: 'beg', begin: 'beg', begins: 'beg', starting: 'beg', start: 'beg', initial: 'beg', opening: 'beg', begining: 'beg',
+  beginning: 'beg', begin: 'beg', begins: 'beg', starting: 'beg', start: 'beg', initial: 'beg', opening: 'beg', begining: 'beg', commence: 'beg', commencing: 'beg', commences: 'beg',
   previous: 'prev', preceding: 'prev', prior: 'prev',
   nxt: 'next', following: 'next', foll: 'next', fol: 'next', subsequent: 'next',
   remaining: 'rem', remain: 'rem', remains: 'rem', rest: 'rem',
@@ -260,6 +260,8 @@ export function join(toks: Tok[]): Tok[] {
     const a = toks[i], p = t[t.length - 1], b = toks[i + 1];
 if (a.k === 'p' && a.v === '.' && a.tight && p && b && dotted(p) && (b.k === 'num' || /^[a-z]/.test(b.raw))) continue;
     if (a.k === 'p' && a.v === '-' && a.tight && b?.tight && p && !(p.k === 'num' && b.k === 'num')) continue;
+    // "thirty-two"
+    if (a.k === 'num' && p?.k === 'num' && /^[a-z]+$/i.test(a.raw) && /ty$/i.test(p.raw) && p.n! % 10 === 0 && a.n! < 10) { t[t.length - 1] = { ...p, n: p.n! + a.n!, raw: `${p.raw}-${a.raw}`, end: a.line === p.line ? a.end : p.end }; continue; }
     t.push(a);
   }
   const span = (a: Tok, b: Tok): Partial<Tok> => ({ raw: a.line === b.line ? undefined : undefined, line: a.line, start: a.start, end: a.line === b.line ? b.end : a.end, tight: a.tight });
