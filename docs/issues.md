@@ -419,4 +419,7 @@ Cycle 1: 130 varied pieces and a control set of 35.
 - **COUNT-skips** — The counter's steps left out a skip in 154 rounds of the 506 checked patterns (most often after a shell, next to a repeat, or beside a colour change), told "dc in next 7 sts" seven times over in some rounds, and read "6 dec" as "dec in next 6 sts". Found and mended with "Crochet along" (branch `crochet-along`, `core/counter/steps.ts`); on the live site until that is merged.
 - **HAT-saved-3d**, live, being fixed (branch `hats-3d`): a hat saved from the hat page and opened in Pattern, 3D, opens in Free: up to a minute of solving, then it stands upside down as an open basket with "tends to cup". It should open as on the hat page, filled out and the right way up.
 - **FORM-egg-join**, being looked at (branch `hats-3d`, not live): on lace eggs made in two halves the band where they meet looks untidy (slack threads across each other), for example surprises 791020 and 618459.
+- **HAT-reopen**: a hat is saved without its design, so it cannot be opened again in the hat designer, only as a pattern (found in the design audit, 2026-12-24).
+- **GRANNY-corner-3d**: the classic granny square shows a loose bit of yarn at one corner in 3D (found in the design audit, 2026-12-24).
+- **EXAMPLE-names**: example patterns have technical names, such as "Simple doily (16-fold, no pineapples)"; the title is part of the frozen data, so a friendlier shown name would have to stand beside it.
 
