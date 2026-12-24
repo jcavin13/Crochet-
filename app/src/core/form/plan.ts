@@ -103,7 +103,7 @@ export function planPiece(d: FormDesign, spec: FormSpec, tries = 10): FormPiece 
       const p = tryOn(d, { ...spec, to: x.foot }, params, roundsOf(x.b, d.order, x.foot, spec.kind === 'jar', !!d.second && d.idea === 'tiers'));
       if (!p) continue;
       left--; found.push(p.size); tugs.push(p.tug ?? 0);
-      const faults = p.narrow.length + p.full.length + (p.atLimit?.length ?? 0) + (p.worst > STRAINED ? 1 : 0), off = 100 * Math.abs(p.size - 1), short = p.tall === undefined ? 0 : 100 * Math.abs(p.tall / spec.high! - 1);
+      const faults = p.narrow.length + p.full.length + 0.4 * (p.atLimit?.length ?? 0) + (p.worst > STRAINED ? 1 : 0), off = 100 * Math.abs(p.size - 1), short = p.tall === undefined ? 0 : 100 * Math.abs(p.tall / spec.high! - 1);
       if (!faults && off < 2.5 && short < 5) return p;
       const bad = faults + 0.6 * Math.max(0, off - 2) + 0.2 * Math.max(0, short - 4) + 0.1 * (x.cost - list[0].cost);
       if (bad < least) { least = bad; best = p; }

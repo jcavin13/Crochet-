@@ -41,8 +41,9 @@ export class Chart {
   /**
    * `sharp`: a figure that gets narrower takes its last stitches together with the ones it leaves, so that its edge runs straight; else they are passed over.
    * `ease`: chains a little longer than the room, so that the uprights are not pulled. `clear`: an upright nearer to a figure than this is left out, mm.
+   * `holes`: a hole in a figure, a window in a house, is closed by stitches in its loop, not by more in the stitches beside it.
    */
-  constructor(readonly b: Build, readonly lines: readonly Line[], readonly ease = 1.06, readonly clear = 3.6, readonly sharp = true) {}
+  constructor(readonly b: Build, readonly lines: readonly Line[], readonly ease = 1.06, readonly clear = 3.6, readonly sharp = true, readonly holes = false) {}
   private get wide() { return this.b.g.params.stitches.dc.width; }
   private look(s: number, arc: number): RowAt { return { k: this.k, s, lat: this.b.lat(s), room: arc / this.wide }; }
   private reach(tall: High | 'puff') { const s = this.b.s + this.b.g.params.stitches[tall].height; return { s, arc: arcAt(this.b.g, Math.min(s, this.b.end)) }; }
@@ -121,7 +122,8 @@ export class Chart {
     // its own stitch below, or the middle one for a shell. A figure that grows by one or two on either side has them in the stitch at its edge, which keeps the edge sharp; one that begins at one go has them in the loops
     const ends = (xs: readonly Stitch[], line: number) => { const cols = xs.filter((p) => p.line === line).map((p) => p.col); return [Math.min(...cols), Math.max(...cols)]; };
     const slow = this.lines.map((_, l) => { const [a, z] = ends(this.row.sts, l), [c, y] = ends(sts, l); return !this.row.hoop && a - c <= 2 && y - z <= 2; });
-    const home = (p: Stitch) => (this.lines[p.line].shell ? own.get(key(p.line, 0)) : [0, ...(slow[p.line] ? [1, -1, 2, -2] : [])].map((d) => own.get(key(p.line, p.col + d))).find((x) => x !== undefined));
+    const inside = this.lines.map((_, l) => ends(this.row.sts, l)), gap = (p: Stitch) => this.holes && !own.has(key(p.line, p.col)) && p.col > inside[p.line][0] && p.col < inside[p.line][1];
+    const home = (p: Stitch) => gap(p) ? undefined : (this.lines[p.line].shell ? own.get(key(p.line, 0)) : [0, ...(slow[p.line] ? [1, -1, 2, -2] : [])].map((d) => own.get(key(p.line, p.col + d))).find((x) => x !== undefined));
     const taken = new Set(sts.flatMap((p) => home(p) ?? [])), reach = (0.62 * this.wide) / arcAt(this.b.g, this.b.s);
     let at = 0, last = -1;
     return sts.map((p): number => {

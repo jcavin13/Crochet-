@@ -12,7 +12,7 @@ const style = (shape: Shape, id: string, label: string, blurb: string, size: For
 const TREE = { wide: 80, high: 125 }, BELL = { ball: 50, wide: 82, high: 78 }, EGG = { wide: 60, high: 80 }, ICICLE = { wide: 26, high: 125 }, JAR = { around: 230, high: 85 }, DOLL = { ball: 24, wide: 78, high: 120 };
 
 export const FORM_STYLES: readonly FormStyle[] = [
-  style('tree', 'snowy-fir', 'Snowy fir', 'Rows of close fans like the boughs of a fir, twice as many below as above, with snow on every third row.', { wide: 84, high: 130 }, 'boughs', 6, 'loops', PINE, { second: WHITE }),
+  style('tree', 'snowy-fir', 'Snowy fir', 'Rows of close fans like the boughs of a fir, twice as many below as above, with snow on every third row.', { wide: 84, high: 128 }, 'boughs', 6, 'loops', PINE, { second: WHITE }),
   style('tree', 'garland-tree', 'Garland tree', 'A green net with garlands of red puffs, one below the other.', TREE, 'garland', 6, 'scallops', PINE, { second: RED }),
   style('tree', 'petticoat-tree', 'Petticoat tree', 'Five flounces over a plain net, each worked into loops left free for it.', TREE, 'tiers', 6, 'flounce', WHITE),
   style('tree', 'candy-tree', 'Candy tree', 'Close bands in two colours that wind from the tip to the foot.', TREE, 'twist', 4, 'points', WHITE, { second: RED }),

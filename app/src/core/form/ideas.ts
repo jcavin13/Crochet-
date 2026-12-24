@@ -162,7 +162,7 @@ const belt = (d: FormDesign, w: Where): Draft[] => {
     const picture = (s: { p: Rows; x: number }): Line => ({ x: s.x, at: (r) => { const q = r.k - from - (high - s.p.length); return q >= 0 && q < s.p.length ? columns(s.p[q]) : []; } });
     // above and below the belt a net of its own, close enough to carry the edges
     const beyond = (r: RowAt) => r.k < from || r.k > rows - after;
-    const c = new Chart(b, [spoke, ...set.map(picture), ...net(gap).slice(1).map((q): Line => ({ ...q, at: (r) => (beyond(r) ? q.at(r) : []) }))], ease, 3.6, false);
+    const c = new Chart(b, [spoke, ...set.map(picture), ...net(gap).slice(1).map((q): Line => ({ ...q, at: (r) => (beyond(r) ? q.at(r) : []) }))], ease, 3.6, false, true);
     if (w.sleeve) c.over(); else c.start(ringOf(b));
     for (let k = 1; k <= rows; k++) if (k === before || k === rows - after || k === rows) { close(b, k === rows ? hem : 'dc'); c.over(); } else c.next();
   } })))));

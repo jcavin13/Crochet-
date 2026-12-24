@@ -108,7 +108,7 @@ export interface FormFit {
 export interface FormReport { parts: FormFit[]; thread: number; solves: number; iterations: number }
 export interface FormOptions { forms: FormSpec[]; thread?: number; /** only the size that fits, not the range of sizes */ quick?: boolean }
 
-const SIDE = 0.15, FIRST = 0.25, NARROW = 3, FULL = -1, SCATTER = 0.0015, COUNTS = 0.02;
+const SIDE = 0.15, FIRST = 0.25, NARROW = 3, FULL = -1, /** a round is named only this much beyond a limit, and called near it this much before: rounds of tall posts come to rest up to 0.6 % apart from starts a hair apart */ SCATTER = 0.004, NEAR = 0.003, COUNTS = 0.02;
 /** An edge is pinned out at no more than 50° from upright, a flounce at no more than 65°: with more stitches than that takes its loops hang deeper, or it waves. */
 const EDGE = 0.87, FLOUNCE = 1.13;
 
@@ -202,14 +202,14 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
     const size = (v: number) => { const w = spec.kind === 'jar' ? spec.around! / Math.PI : spec.wide!; return (v * w - 2 * half) / w; };
     result = {
       piece: -1, named: spec, size: size(b.k), from: size(low || b.k), to: to === null ? null : size(to), fits: scaled(spec, size(b.k)), pull: b.pull.net, rounds: b.pull.rounds, worst: b.pull.worst, narrow, full,
-      atLimit: over(0).flat().filter((r) => !narrow.includes(r) && !full.includes(r)), ...(flare === undefined ? {} : { flare: (flare * 180) / Math.PI }), ...(spec.kind === 'jar' ? { tall: far(b.y, lie.foot) - far(b.y, 0) + net.height[stitches(0)[0]] } : {}), ...(lie.leaves.length ? { flounces: lie.leaves.map((round, q) => ({ round, angle: (angles[q] * 180) / Math.PI })) } : {}),
+      atLimit: over(-NEAR).flat().filter((r) => !narrow.includes(r) && !full.includes(r)), ...(flare === undefined ? {} : { flare: (flare * 180) / Math.PI }), ...(spec.kind === 'jar' ? { tall: far(b.y, lie.foot) - far(b.y, 0) + net.height[stitches(0)[0]] } : {}), ...(lie.leaves.length ? { flounces: lie.leaves.map((round, q) => ({ round, angle: (angles[q] * 180) / Math.PI })) } : {}),
     };
   }
   function done(X: Float64Array, v: Float64Array) {
     const pull = pullOf(X, v), at = { k, pull }; steps++;
     if (goal === 'size') {
       tries.push(at); y = v;
-      if (Math.abs(pull.net - want) < 0.05 * want || steps > 14) {
+      if (Math.abs(pull.net - want) < 0.02 * want || steps > 14) {
         if (Math.abs(pull.net - want) > 0.25 * want) converged = false;
         goal = 'settle';
         // the flounces leave the form where their rounds have come to lie
