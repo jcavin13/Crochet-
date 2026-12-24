@@ -962,7 +962,7 @@ behind, 0.3 stitch widths either side of the middle. A piece `laid flat` keeps i
 **Placing**, the piece it is sewn to first. The surface normal at the seam is the mean over the triangles within about the part's own radius.
 * *Open edge.* The part's axis lies along the normal. Each stitch of its last round moves along the normal until it lies 0.3 stitch widths off the surface; the mean of these moves
   shifts the whole part, the rest fades out over 2 radii.
-* *Pointing.* The middle line leaves the surface along the normal and turns smoothly to the direction asked for within 2·θ·ρ (θ the angle, ρ the radius at the seam, so that the inner side of the bend is not
+* *Pointing.* The middle line leaves the surface along the normal and turns smoothly to the direction asked for within 2.4·θ·ρ (θ the angle, ρ the radius at the seam, so that the inner side of the bend is not
   squeezed); a part more than five radii long turns over 0.7 of its length. If a stitch away from the seam came nearer to the piece it is sewn to than half a
   stitch, the part turns only as far as it can: it rests there (`resting`).
 * *Shut edge.* Near the seam the tube's section goes over into a flat edge half its stitches wide, and it folds over there within 0.6 of a round, like a hinge. When it hangs, its inner side goes nearly straight down from the seam.
