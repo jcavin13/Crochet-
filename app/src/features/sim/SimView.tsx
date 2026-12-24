@@ -289,7 +289,8 @@ export function SimView(props: SimViewProps) {
     if (fm && frame && frame.step.shownRound === nRounds - 1 && !blocked && !table) setAxis(fm.axis);
   }, [fm, frame, nRounds, blocked, table]);
   const stuffedAxis = frame?.stuffed?.axis;
-  useEffect(() => { if (stuffedAxis) setAxis(stuffedAxis); }, [stuffedAxis]);
+  // (again when the network has been built anew and the picture was solved before: the way up was forgotten with the old one just above)
+  useEffect(() => { if (stuffedAxis) setAxis(stuffedAxis); }, [stuffedAxis, network]);
   // (A4) blocked and on a table the piece lies in the plane z = 0, whatever the free state's axis was
   // (kept from Free, that axis tilted a blocked piece into perspective)
   // (a hollow piece on a table stands there in its free shape, already turned upright; until that is solved the picture is Free's)
