@@ -35,6 +35,6 @@
 /* on paper: every sheet on a page of its own, in millimetres */
 @media print {
   /* (a line at the very edge is drawn whole: there are margins round the sheet) */
-  .or-paper__sheet { display: block; width: 186mm; height: 254mm; overflow: visible; break-after: page; break-inside: avoid; }
+  .or-paper__sheet { display: block; width: 186mm; height: 254mm; margin-top: 0.4mm; overflow: visible; break-after: page; break-inside: avoid; }
   .or-paper__sheet:last-child { break-after: auto; }
 }

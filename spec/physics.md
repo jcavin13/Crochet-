@@ -983,7 +983,8 @@ over the form: there a narrow one would be just as much at ease, and a person wo
 has come to lie, 65 degrees at most; the step of the thread from the round before to a flounce begun elsewhere is not a link here.
 
 **For the designer** a draft is settled with the faster loop of 7.6 (`fastpass.ts`): the same numbers to the last bit (all designs come to the same texts), in about half the time. It gives a draft up after 12 million
-steps times stitches, where a good one comes to rest within 1 to 7 million. The picture on the designer's page needs only the size that fits, not the range of sizes (`quick`).
+steps times stitches, where a good one comes to rest within 1 to 7 million. The picture on the designer's page needs only the size that fits, not the range of sizes (`quick`). The yarn drawing puts the ring of the first round round the tip of a cone
+(`placeFrames`, `onTip`): drawn as wide as elsewhere it floated over the point as a small plate.
 
 **The ring of a sleeve** is chained loosely, as the pattern says: its chains count as long as the stitches worked into them are wide.
 

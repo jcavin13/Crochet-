@@ -32,4 +32,5 @@ The page (Design, Lace ornaments):
 - **One layout for A4 and Letter**, inside what both can print. Other choice: ask which paper; one more question that is easily answered wrong.
 - **Sizes start from what is there**: the ball for a bell, the length of the egg, the measure round the jar. The rest follows and is said. Other choice: every measure free, and most combinations impossible.
 - **"Surprise me" stays on the shape that is open.** Other choice: any shape; one asks for a bell and gets an egg.
+- **Icicles stay the colour of ice**, white and ice blue, also when they are drawn. Other choice: any two colours; a red one came up and looked like a sweet.
 - **The number of a surprise is not yet a promise** (version 0). It becomes one at the release, when the designs are frozen too.

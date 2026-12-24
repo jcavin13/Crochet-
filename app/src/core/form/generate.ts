@@ -36,6 +36,9 @@ const pick = <T,>(r: Rand, xs: readonly T[]): T => xs[Math.min(xs.length - 1, Ma
 const light = (c: BallColor) => { const [r, g, b] = [1, 3, 5].map((k) => parseInt(c.hex.slice(k, k + 2), 16)); return 0.3 * r + 0.6 * g + 0.1 * b; };
 const second = (r: Rand, first: BallColor): BallColor => pick(r, COLORS.filter((c, k) => Math.abs(light(c) - light(first)) > 60 && COLORS.findIndex((x) => x.name === c.name) === k));
 
+/** An icicle stays the colour of ice. */
+const icy = (first: BallColor): BallColor => named(first.name === 'White' ? 'Ice blue' : 'White')[0];
+
 /** The seed's own row of random numbers. */
 export const drawnFrom = (seed: number, shape: Shape): Rand => prng((Math.imul(seed >>> 0, 0x9e3779b1) ^ (0xf0 + shape.length * 257 + shape.charCodeAt(0))) >>> 0);
 /** Sizes that are drawn: usual ones, some larger, some smaller. */
@@ -50,7 +53,7 @@ export function drawForm(r: Rand, seed: number, keep: FormKeep): FormDesign {
   const idea: FormIdea = keep.idea ?? pick(r, from)[0], orders = from.find(([i]) => i === idea)?.[1] ?? [6], order = keep.order ?? pick(r, orders), forms = VARIANTS[idea]?.length ?? 1, form = keep.second && idea === 'web' ? 1 : Math.floor(r() * forms);
   const wish = pick(r, USUAL[shape]), size = keep.size ?? sizeFor(shape, Object.fromEntries(MEASURES[shape].map((m) => [m.key, Math.max(leastIn(m, threadId), wish[m.key]!)])));
   const edges = edgesFor({ shape, idea }), edge: Edge = keep.edge && edges.includes(keep.edge) ? keep.edge : pick(r, edges), color = keep.color ?? pick(r, HUES[shape]), lip = r() < 0.6;
-  const two = keep.second ?? (takesSecond({ shape, idea, form }) && (idea === 'garland' || idea === 'twist' || r() < 0.6) ? (shape === 'angel' ? pick(r, named('Old gold', 'Old gold', 'Silver grey')) : second(r, color)) : undefined);
+  const two = keep.second ?? (takesSecond({ shape, idea, form }) && (idea === 'garland' || idea === 'twist' || r() < 0.6) ? (shape === 'angel' ? pick(r, named('Old gold', 'Old gold', 'Silver grey')) : shape === 'icicle' ? icy(color) : second(r, color)) : undefined);
   return { ...withForm({ title: pick(r, NAMES[shape]), shape, size, idea, ...(form ? { form } : {}), order, edge, ...(shape === 'bell' && lip ? { flare: 1 } : {}), threadId, ...(keep.hookMm ? { hookMm: keep.hookMm } : {}), color, ...(two ? { second: two } : {}) }, {}), seed };
 }
 
