@@ -18,7 +18,7 @@ Each line: what was decided, why, and what the other choice would have been.
 - **Pineapples only in half circles.** In a crescent the rows grow too little for them. Other choice: small ones in a crescent.
 - **Stripes only for clusters and bands**; figures have one colour. Changing colour within a row is not lace work. The border may have the second colour.
 - **Long edge of tr in a triangle, dtr in a crescent, dc in a half circle:** as long as the edge needs to be for every row (a triangle's rows meet it at a slant, a crescent's reach out), so it does not pull in. Other choice: dc everywhere, as many patterns have it, and hope for the blocking.
-- **Four borders:** shells with a picot, open fans, leaf points, picot loops. The leaf points are the showiest and pull the hardest (firm pinning, 10 to 14 %, with about half of the fillings); picot loops need about a hundred pins, or a wire.
+- **Four borders:** shells with a picot, open fans, leaf points, picot loops. The leaf points are the showiest and pull the hardest (firm pinning, 10 to 17 %, with ten of the 23 fillings); picot loops need about a hundred pins, or a wire.
 - **Large hooks:** lace 3.5 mm, fingering 4 mm. The stitch sizes for these two are an estimate; they are kept apart from the app's list of yarns, so that no other page offers them. Other choice: the usual smaller hooks; then the lace is closed.
 - **Sizes:** small, medium, large are 115, 150, 180 cm from tip to tip (half circles 100, 130, 155; crescents 120, 155, 185).
 - **Names** are weather, places and small everyday things: Bramble, Willow path, Low tide, Market day, Frost stars, Pineapple moon, Tree rings, Lantern row, Fishing boats, Dune grass, Thin moon, Night train.

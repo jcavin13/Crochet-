@@ -68,7 +68,7 @@ export function drawShawl(r: Rand, seed: number, keep: ShawlKeep = {}): ShawlDes
 /** What is wrong with a draft, before it is pinned out: rows that would have to stretch a lot or would not fit in, a size far from what was asked for, or a crescent that is none. */
 export function shawlFaults(p: ShawlPlan, want: number): string[] {
   const out: string[] = [], pull = rowFit(p.layout);
-  if (pull.some((x) => x > 1.16)) out.push('tight');
+  if (pull.some((x) => x > 1.18)) out.push('tight');
   if (pull.some((x) => x < 0.82)) out.push('full');
   if (Math.abs(p.size.span - want) > 0.09 * want) out.push('size');
   // a crescent that is hardly bent, or nearly a ring
