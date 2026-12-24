@@ -115,15 +115,16 @@ const SOFT = 1.25;
 /**
  * A form as a curve the solver can read. `edge`: from the foot on the lace leaves the form and goes on outwards at this angle
  * from upright (radians); none: as the form does. `leave`: a second surface that leaves the form at a place `at` along it, at an
- * angle (a flounce).
+ * angle (a flounce). `past`: only what lies beyond that place; back over it one goes down the same way again, so that an edge hangs
+ * out and cannot lie turned up over the form, where a narrow one would be just as much at ease.
  */
 export class Profile {
   readonly from: number; readonly foot: number;
   private readonly r: Float64Array; private readonly z: Float64Array; private readonly dr: Float64Array; private readonly dz: Float64Array;
-  constructor(f: FormSpec, readonly long: number, o: { edge?: number; leave?: { at: number; angle: number } } = {}) {
+  constructor(f: FormSpec, readonly long: number, o: { edge?: number; leave?: { at: number; angle: number }; past?: boolean } = {}) {
     const b = bodyOf(f), stop = o.leave?.at ?? (o.edge === undefined ? Infinity : b.foot), angle = o.leave?.angle ?? o.edge ?? 0;
     this.from = b.from; this.foot = b.foot;
-    const [re, ze] = b.curve(Math.min(stop, 1e6)), raw = (s: number): [number, number] => { if (s < 0) { const [r, z] = b.curve(-s); return b.from ? b.curve(s) : [-r, z]; } return s <= stop ? b.curve(s) : [re + (s - stop) * Math.sin(angle), ze - (s - stop) * Math.cos(angle)]; };
+    const [re, ze] = b.curve(Math.min(stop, 1e6)), raw = (s0: number): [number, number] => { const s = o.past ? stop + Math.abs(s0 - stop) : s0; if (s < 0) { const [r, z] = b.curve(-s); return b.from ? b.curve(s) : [-r, z]; } return s <= stop ? b.curve(s) : [re + (s - stop) * Math.sin(angle), ze - (s - stop) * Math.cos(angle)]; };
     const soft = (s: number): [number, number] => { let r = 0, z = 0, w = 0; for (let k = -5; k <= 5; k++) { const v = 1 - (k / 6) ** 2, [a, c] = raw(s + (k * SOFT) / 5); r += v * a; z += v * c; w += v; } return [r / w, z / w]; };
     const n = Math.ceil(long / STEP) + 3;
     this.r = new Float64Array(n); this.z = new Float64Array(n); this.dr = new Float64Array(n); this.dz = new Float64Array(n);

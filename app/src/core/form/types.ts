@@ -35,14 +35,14 @@ export interface FormDesign {
 }
 
 /** A round as it is written: `text` without its label and count. */
-export interface FormRound { n: number; ops: Op[]; tier?: Tier; text: string; counted: string; count: number; ink?: Ink; /** notes before it */ before?: string[]; /** past the foot of the form */ edge?: boolean }
+export interface FormRound { n: number; ops: Op[]; tier?: Tier; text: string; counted: string; count: number; ink?: Ink; /** notes before it */ before?: string[]; /** past the foot of the form */ edge?: boolean; /** a flounce begins here, in a round worked long before */ flounce?: boolean }
 export interface FormPiece {
   /** Its name in the pattern; none: the pattern is this one piece. */
   name?: string;
   spec: FormSpec;
   rounds: FormRound[];
   /** Laid on its form (core/sim/onForm): the size it fits, as a share of the one asked for; rounds by their numbers. */
-  size: number; /** how much too far its last round is drawn down to the foot, mm */ tug?: number; narrow: number[]; full: number[]; worst: number; flare?: number;
+  size: number; /** how much too far its last round is drawn down to the foot, mm (a sleeve: how much of the height asked for is missing) */ tug?: number; /** a sleeve: how much of the height of its jar it covers, mm */ tall?: number; narrow: number[]; full: number[]; /** right at a limit: not named, but another draft is taken where there is one */ atLimit?: number[]; worst: number; flare?: number;
 }
 export interface FormPlan {
   design: FormDesign; params: ParamSet;

@@ -58,7 +58,7 @@ function lieOf(net: Network, p: BallPart, spec: FormSpec): Lie {
 }
 
 /** Lace settling on a form `k` times the size of the one named; resumable. y: every particle's distance along the form, laid out in the plane by its direction round it. */
-class FormSettle {
+export class FormSettle {
   readonly opt: Lbfgs;
   private readonly x: Float64Array;
   constructor(net: Network, readonly k: number, private readonly on: readonly Profile[], private readonly which: Int32Array, private readonly held: Float64Array, y0: Float64Array, gtol: number) {
@@ -100,7 +100,10 @@ export interface FormFit {
   worst: { stretch: number; node: number };
   narrow: number[]; full: number[]; atLimit?: number[];
   /** The edge past the foot, and each flounce: how far it stands out, degrees from upright. */
-  flare?: number; flounces?: { round: number; angle: number }[];
+  flare?: number;
+  /** A sleeve on a jar: how much of its height the lace covers, mm. */
+  tall?: number;
+  flounces?: { round: number; angle: number }[];
 }
 export interface FormReport { parts: FormFit[]; thread: number; solves: number; iterations: number }
 export interface FormOptions { forms: FormSpec[]; thread?: number; /** only the size that fits, not the range of sizes */ quick?: boolean }
@@ -114,11 +117,11 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
   const g = net.graph, p: BallPart = { piece: -1, first: 0, last: g.rounds.length - 1, south: false, insideOut: false }, lie = lieOf(net, p, spec), want = cfg.blocking.taut_strain, N = net.nParticles;
   const ids = Int32Array.from({ length: N }, (_, i) => i), d = fromPole(net, p, ids), E = referenceEmbedding(net, g.rounds.length - 1, cfg);
   const stitches = (r: number) => roundNodeIds(g, r).filter((i) => countsAsStitch(g.nodes[i])), mean = (r: number) => npMean((stitches(r).length ? stitches(r) : roundNodeIds(g, r)).map((i) => d[i]));
-  const L = Float64Array.from(net.L, same);
+  const L = Float64Array.from(net.L, same), ringed = new Set(g.spaces.find((s) => s.kind === 'ring' && s.round === 0)?.chains);
   for (const [q, l] of spiralSteps(net)) L[q] = l;
   if (spec.kind === 'jar') {
     // the pattern has the ring of a sleeve chained loosely, as long as the stitches worked into it are wide (at its usual size a chain is a third shorter than an sc)
-    const ring = new Set(g.spaces.find((s) => s.kind === 'ring' && s.round === 0)!.chains), wide = roundNodeIds(g, 0).filter((i) => !ring.has(i) && countsAsStitch(g.nodes[i])).reduce((s, i) => s + net.width[i], 0), loose = same(Math.max(1, wide / [...ring].reduce((s, i) => s + net.width[i], 0)));
+    const ring = ringed, wide = roundNodeIds(g, 0).filter((i) => !ring.has(i) && countsAsStitch(g.nodes[i])).reduce((s, i) => s + net.width[i], 0), loose = same(Math.max(1, wide / [...ring].reduce((s, i) => s + net.width[i], 0)));
     for (let q = 0; q < net.m; q++) if ((net.kind[q] === COURSE || net.kind[q] === BEND_COURSE) && ring.has(net.I[q]) && ring.has(net.J[q])) L[q] = same(L[q] * loose);
   }
   // a flounce is begun with the thread joined anew: the network has it run on from the end of the round before
@@ -131,20 +134,26 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
   const width = (r: number) => roundNodeIds(g, r).reduce((s, i) => s + (g.nodes[i].type === 'slst' ? 0 : net.width[i]), 0);
   /**
    * The angle from upright at which rounds worked beyond a place lie smooth: as wide as they are at the end against the round they leave (both laid
-   * straight). A last round of scallops says nothing: each is a bow on the loop below it.
+   * straight). A last round of scallops says nothing: each is a bow on the loop below it. An edge of loops goes on as the form
+   * does, for loops give that much; one of several rounds that do not grow hangs straight down, and a narrower one is drawn in under the foot (`hem`).
    */
-  const angleOf = (rs: number[], base: number, r0: number, d0: number, least: number, most: number) => { const wide = rs.length > 1 ? rs[rs.length - 2] : base, off = Math.max(1, mean(rs[rs.length - 1]) - d0), grow = Math.max(width(wide) / width(base), 1.04) - 1; return same(Math.max(least, Math.min(most, Math.asin(Math.min(1, (r0 * grow) / off))))); };
+  const angleOf = (rs: number[], base: number, r0: number, d0: number, least: number, most: number, hem = false) => {
+    const wide = rs.length > 1 ? rs[rs.length - 2] : base, off = Math.max(1, mean(rs[rs.length - 1]) - d0), by = width(wide) / width(base), grow = Math.max(by, 1.04) - 1;
+    if (hem && rs.length > 1 && by < 1.04) return same(by < 1 ? Math.max(-0.5, -Math.asin(Math.min(1, (r0 * (1 - by)) / off))) : Math.max(25 * (by - 1) * least, Math.asin(Math.min(1, (r0 * (by - 1)) / off))));
+    return same(Math.max(least, Math.min(most, Math.asin(Math.min(1, (r0 * grow) / off)))));
+  };
   const steep = spec.kind === 'cone' || spec.kind === 'bell' || spec.kind === 'doll' ? slope(spec) : 0, beyond = Array.from({ length: p.last - lie.foot }, (_, k) => lie.foot + 1 + k);
   const edge = beyond.filter((r) => lie.surface[r] === 0), long = foot + d.reduce((m, v) => (Number.isFinite(v) ? Math.max(m, v) : m), 0) + 60;
-  const flare = edge.length ? angleOf(edge, lie.foot, body.around(foot) / (2 * Math.PI), reach, steep, EDGE) : undefined;
+  const flare = edge.length ? angleOf(edge, lie.foot, body.around(foot) / (2 * Math.PI), reach, steep, EDGE, true) : undefined;
   let angles = lie.leaves.map(() => 0);
   const surfaces = (at: (r: number) => number): Profile[] => {
     const wide = new Profile(spec, long);
     angles = lie.leaves.map((r, k) => angleOf(beyond.filter((q) => lie.surface[q] === k + 1), r, wide.around(at(r)) / (2 * Math.PI), mean(r), steep + 0.12, FLOUNCE));
-    return [new Profile(spec, long, { edge: flare ?? steep }), ...lie.leaves.map((r, k) => new Profile(spec, long, { leave: { at: at(r), angle: angles[k] } }))];
+    return [new Profile(spec, long, { edge: flare ?? steep }), ...lie.leaves.map((r, k) => new Profile(spec, long, { leave: { at: at(r), angle: angles[k] } })), new Profile(spec, long, { edge: flare ?? steep, past: true })];
   };
   let on = surfaces(along);
-  const which = Int32Array.from(ids, (i) => lie.surface[net.particleRound[i]] ?? 0), pinned = new Set(spec.kind === 'jar' ? [] : stitches(lie.foot));
+  // (its edge has the last of the surfaces)
+  const which = Int32Array.from(ids, (i) => lie.surface[net.particleRound[i]] || (net.particleRound[i] > lie.foot ? lie.leaves.length + 1 : 0)), pinned = new Set(spec.kind === 'jar' ? [] : stitches(lie.foot));
   const Y0 = new Float64Array(2 * N);
   ids.forEach((i) => {
     const r = net.particleRound[i], a = bearing(E.P[2 * i + 1] - E.centre[1], E.P[2 * i] - E.centre[0]);
@@ -173,6 +182,8 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
     return { net: s ? w / s : 0, rounds, worst };
   }
   type Pull = ReturnType<typeof pullOf>;
+  /** How far along the form the stitches of a round lie. */
+  const far = (y: ArrayLike<number>, r: number) => npMean(stitches(r).filter((i) => !ringed.has(i)).map((i) => Math.sqrt(y[2 * i] ** 2 + y[2 * i + 1] ** 2)));
 
   let k = 1, y: Float64Array = Y0, now: FormSettle | null = null, last: { k: number; X: Float64Array; y: Float64Array; pull: Pull } | null = null, shown: Float64Array | null = null;
   let goal: 'size' | 'settle' | 'to' | 'from' = 'size', steps = 0, to: number | null = null, low = 0, result: FormFit | null = null, converged = true, solves = 0, iterations = 0;
@@ -191,7 +202,7 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
     const size = (v: number) => { const w = spec.kind === 'jar' ? spec.around! / Math.PI : spec.wide!; return (v * w - 2 * half) / w; };
     result = {
       piece: -1, named: spec, size: size(b.k), from: size(low || b.k), to: to === null ? null : size(to), fits: scaled(spec, size(b.k)), pull: b.pull.net, rounds: b.pull.rounds, worst: b.pull.worst, narrow, full,
-      atLimit: over(0).flat().filter((r) => !narrow.includes(r) && !full.includes(r)), ...(flare === undefined ? {} : { flare: (flare * 180) / Math.PI }), ...(lie.leaves.length ? { flounces: lie.leaves.map((round, q) => ({ round, angle: (angles[q] * 180) / Math.PI })) } : {}),
+      atLimit: over(0).flat().filter((r) => !narrow.includes(r) && !full.includes(r)), ...(flare === undefined ? {} : { flare: (flare * 180) / Math.PI }), ...(spec.kind === 'jar' ? { tall: far(b.y, lie.foot) - far(b.y, 0) + net.height[stitches(0)[0]] } : {}), ...(lie.leaves.length ? { flounces: lie.leaves.map((round, q) => ({ round, angle: (angles[q] * 180) / Math.PI })) } : {}),
     };
   }
   function done(X: Float64Array, v: Float64Array) {
@@ -304,10 +315,10 @@ export function placing(all: { spec: FormSpec; name: string }[], k: number, x?: 
   if (spec.kind === 'flat') {
     if (!doll) return (a, b, c) => [a, b, c];
     if (/halo/i.test(name)) return (a, b, c) => [a, 0.97 * b, doll.high! + 0.1 * doll.ball! + 0.24 * b + c];
-    // a wing points away from the ring it was begun on
-    let u = 0, v = 0; for (let i = 0; i + 2 < (x?.length ?? 0); i += 3) if (Number.isFinite(x![i])) { u += x![i]; v += x![i + 1]; }
-    const l = Math.sqrt(u * u + v * v) || 1, c = u / l, d = v / l, side = /left/i.test(name) ? -1 : 1, up = 0.42, z0 = doll.high! - neckDrop(doll) - 2, y0 = 0.29 * doll.ball!;
-    return (a, b) => { const along = a * c + b * d, across = b * c - a * d, out = along * dcos(up) - across * dsin(up); return [side * (1 + out), y0 + 0.28 * Math.max(0, out), z0 + along * dsin(up) + across * dcos(up)]; };
+    // a wing points away from the ring it was begun on, and is sewn on there
+    const [u0, v0] = x ? [x[0], x[1]] : [0, 0]; let u = 0, v = 0; for (let i = 0; i + 2 < (x?.length ?? 0); i += 3) if (Number.isFinite(x![i])) { u += x![i] - u0; v += x![i + 1] - v0; }
+    const l = Math.sqrt(u * u + v * v) || 1, c = u / l, d = v / l, side = /left/i.test(name) ? -1 : 1, up = 0.25, z0 = doll.high! - neckDrop(doll) - 3, y0 = 0.29 * doll.ball!;
+    return (a, b) => { const along = (a - u0) * c + (b - v0) * d, across = (b - v0) * c - (a - u0) * d, out = along * dcos(up) - across * dsin(up); return [side * (1 + out), y0 + 0.28 * Math.max(0, out), z0 + along * dsin(up) + across * dcos(up)]; };
   }
   if (spec.down) return (x, y, z) => [x, -y, -z];
   return (x, y, z) => [x, y, z + spec.high!];

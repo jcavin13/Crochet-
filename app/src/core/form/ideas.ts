@@ -156,11 +156,13 @@ const columns = (row: string): number[] => { const h = (row.length - 1) / 2; ret
 const belt = (d: FormDesign, w: Where): Draft[] => {
   const set: { p: Rows; x: number }[] = d.form === 1 ? [{ p: STAR, x: 0.5 }] : d.form === 2 ? [{ p: TULIP, x: 0.5 }] : [{ p: HOUSE, x: 0.33 }, { p: FIR, x: 0.8 }], high = Math.max(...set.map((s) => s.p.length));
   return range(1, 12).flatMap((before) => [0, 1].flatMap((air) => eases.flatMap((ease) => (['dc', 'hdc', 'sc'] as const).map((hem): Draft => ({ make: (b) => {
-    const h = b.g.params.stitches.dc, rows = Math.round(b.left / h.height), after = rows - before - high - 2 * air - 2;
+    const h = b.g.params.stitches.dc, rows = Math.round(b.left / h.height), after = rows - before - high - air - 1;
     if (after < 1 || Math.abs(after - before) > 2) throw new BallError('No belt fits here.');
-    const from = before + 1 + air, gap = 4.4;
-    const picture = (s: { p: Rows; x: number }): Line => ({ x: s.x, at: (r) => { const q = r.k - from - (high - s.p.length); return q >= 0 && q < s.p.length ? columns(s.p[q]) : r.k < from - 1 - air || r.k > from + high + air ? (r.room > 9 ? [0] : []) : r.room > 9 && (q < 0 && q > -1 - air) ? [] : [0]; } });
-    const c = new Chart(b, [spoke, ...set.map(picture), post(0.25, 4 * gap), post(0.75, 4 * gap), post(0.125, 8 * gap), post(0.625, 8 * gap)], ease, 3.6, false);
+    const from = before + 1 + air, gap = 3.6;
+    const picture = (s: { p: Rows; x: number }): Line => ({ x: s.x, at: (r) => { const q = r.k - from - (high - s.p.length); return q >= 0 && q < s.p.length ? columns(s.p[q]) : []; } });
+    // above and below the belt a net of its own, close enough to carry the edges
+    const beyond = (r: RowAt) => r.k < from || r.k > rows - after;
+    const c = new Chart(b, [spoke, ...set.map(picture), ...net(gap).slice(1).map((q): Line => ({ ...q, at: (r) => (beyond(r) ? q.at(r) : []) }))], ease, 3.6, false);
     if (w.sleeve) c.over(); else c.start(ringOf(b));
     for (let k = 1; k <= rows; k++) if (k === before || k === rows - after || k === rows) { close(b, k === rows ? hem : 'dc'); c.over(); } else c.next();
   } })))));

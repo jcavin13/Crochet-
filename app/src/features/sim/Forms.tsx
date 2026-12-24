@@ -2,7 +2,7 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { outline, scaled, type FormSpec } from '@/core/form/shape';
+import { outline, type FormSpec } from '@/core/form/shape';
 import { placing, type FormReport } from '@/core/sim';
 
 export interface ShownForms { report: FormReport; names: string[]; color: string }
@@ -35,4 +35,3 @@ export function Forms({ report, names, color, rotation }: ShownForms & { rotatio
     </mesh>
   ))}</>;
 }
-export { scaled };

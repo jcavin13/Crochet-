@@ -47,7 +47,7 @@ const round = (r: FormReport) => r.parts.filter((p) => p.named.kind !== 'flat');
 export function formSize(r: FormReport): string {
   const ps = round(r), [a, b] = ps;
   if (ps.length === 2 && a.named.kind === 'egg' && b.named.kind === 'egg') { const size = (k: (f: FormSpec) => number) => (k(a.fits) + k(b.fits)) / 2; return `It fits an egg ${cm(size((f) => f.wide!))} cm across and ${cm(size((f) => f.high!))} cm long.`; }
-  return `It fits ${ps.map((p) => SIZE(p.fits)).join(', and ')}.`;
+  return `It fits ${ps.map((p) => `${SIZE(p.fits)}${p.tall ? ` and covers ${cm(p.tall)} cm of its height` : ''}`).join(', and ')}.`;
 }
 /** What else there is to say about the lace on its form. */
 export function formNotes(r: FormReport, g: Pick<Graph, 'rounds' | 'pieces'>): string[] {
