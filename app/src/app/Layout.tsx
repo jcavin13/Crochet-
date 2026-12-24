@@ -62,14 +62,15 @@ function PatternViews({ pathname, className }: { pathname: string; className: st
 function useTitleInSight(where: string): boolean {
   const [seen, setSeen] = useState(true);
   useEffect(() => {
-    let frame = 0;
-    const look = () => { frame = 0; const h = document.querySelector('#main h1'); setSeen(!!h && h.getBoundingClientRect().bottom > 56); };
+    let frame = 0, wait: ReturnType<typeof setTimeout> | undefined;
+    // (a page that is still loading has no title yet: the bar waits a moment before it speaks for it)
+    const look = () => { frame = 0; clearTimeout(wait); const h = document.querySelector('#main h1'); if (h) setSeen(h.getBoundingClientRect().bottom > 56); else wait = setTimeout(() => setSeen(false), 900); };
     const soon = () => { frame ||= requestAnimationFrame(look); };
     // (pages load one after another and change under the same address)
     const seenBy = new MutationObserver(soon), main = document.getElementById('main');
     if (main) seenBy.observe(main, { childList: true, subtree: true });
     window.addEventListener('scroll', soon, { passive: true }); window.addEventListener('resize', soon); soon();
-    return () => { cancelAnimationFrame(frame); seenBy.disconnect(); window.removeEventListener('scroll', soon); window.removeEventListener('resize', soon); };
+    return () => { cancelAnimationFrame(frame); clearTimeout(wait); seenBy.disconnect(); window.removeEventListener('scroll', soon); window.removeEventListener('resize', soon); };
   }, [where]);
   return seen;
 }
@@ -105,7 +106,7 @@ export function Layout({ children }: { children: ReactNode }) {
               {tab === t.key && t.key !== 'pattern' && NAV.some((n) => n.tab === t.key && n.sub) && (
                 <div className="shell-side__sub">
                   {NAV.filter((n) => n.tab === t.key && n.sub).map((n) => (
-                    <Link key={n.key} to={n.path} className="shell-side__sublink" aria-current={page?.key === n.key ? 'page' : undefined}><LabelWithNew label={n.label} isNew={n.isNew} dot /></Link>
+                    <Link key={n.key} to={n.path} className="shell-side__sublink" aria-current={page?.key === n.key ? 'page' : undefined}><LabelWithNew label={n.label} isNew={n.isNew} /></Link>
                   ))}
                 </div>
               )}

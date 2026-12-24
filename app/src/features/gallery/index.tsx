@@ -7,7 +7,8 @@ import { builtinById, corpus, fixtures, vintage, vintageSpan, type BuiltinRecord
 import { patternHref, useAllPatterns } from '@/app/hooks';
 import { Find } from '@/app/Find';
 import { DESIGNERS } from '@/app/nav';
-import { LabelWithNew } from '@/app/NewBadge';
+import { NEW_WORDS } from '@/app/DesignerHeader';
+import { LabelWithNew, NewDot } from '@/app/NewBadge';
 import { PatternGlyph } from '@/app/PatternGlyph';
 import { NewPatternDialog } from '@/features/editor/NewPatternDialog';
 import { readHeaders, summaryLine, textSummary } from '@/store/text';
@@ -49,7 +50,7 @@ export default function HomePage() {
           <Find />
           <div className="row">
             <Button variant="primary" icon="plus" onClick={() => setNewOpen(true)}>New pattern</Button>
-            <Link className={buttonClass()} to="/paste"><Icon name="paste" size={18} /><LabelWithNew label="Paste one in" isNew={PASTE_IS_NEW} dot /></Link>
+            <Link className={buttonClass()} to="/paste"><Icon name="paste" size={18} /><LabelWithNew label="Paste one in" isNew={PASTE_IS_NEW} /></Link>
             <Link className={buttonClass()} to="/design"><Icon name="sparkle" size={18} />Design one</Link>
           </div>
         </div>
@@ -88,6 +89,7 @@ export default function HomePage() {
             </Link>
           ))}
         </div>
+        {DESIGNERS.some((d) => d.isNew) && <p className="gal-newline"><NewDot /> {NEW_WORDS}</p>}
       </Section>
 
       <Section title="Example patterns" actions={<Link className="gal-more" to="/library">All {all} <Icon name="chevron-right" size={16} /></Link>}>

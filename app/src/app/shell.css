@@ -160,7 +160,7 @@
 /* "New" badge after a navigation label (src/app/NewBadge.tsx) */
 .ui-badge.new-badge { height: 18px; padding: 0 6px; margin-left: 6px; font-size: 11px; vertical-align: middle; }
 
-/* the quiet form, in lists: a dot (the word is there for screen readers and on hover) */
+/* the small form, on tiles: a dot (the word is there for screen readers and on hover) */
 .new-dot { display: inline-block; width: 7px; height: 7px; margin-left: 1px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 
 /* ---- a designer's written pattern: header lines behind "Pattern details" ---- */

@@ -115,7 +115,8 @@ Status: **fixed** on `design-audit`; **moves** is proposed on `design-moves`; **
 ### "New"
 
 Five of ten designers said "New" in a red label, so it told one nothing. The owner's rule stands: the mark stays until a part is verified.
-In lists it is now a small dot, on the page itself the word, and under "How this works" what it means: checked by the app, not yet tried in yarn.
+The word stands in the menu, on the Design page and in the page titles. New is a line that says what it means (checked by the app, not yet tried in yarn), under the
+lists and in every "How this works", and on the small tiles of Home a dot in place of the word.
 
 ### Also found, not touched
 

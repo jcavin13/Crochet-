@@ -38,7 +38,8 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 - `src/app/find.ts` is the search on Home and the Design page: words people use, and where they lead. A new designer adds its own; the
   test asks for every designer, animal, hat, ornament and kind of lace. Links it uses: `#/hats?style=<id>`, `#/blanket?made=rect|round|motif`,
   `#/pixel?shape=flat|round`, `#/animals?animal=<name>`, `#/help/notation?at=<word>`.
-- A new part is marked with a dot in lists (`LabelWithNew … dot`) and with the word on its own page.
+- A new part is marked with the word "New" in the menu, on the Design page and on its own page; on small tiles with a dot
+  (`LabelWithNew … dot`), and one line beside them says what it means (`NEW_WORDS`).
 
 The three Pattern views share one set of tabs (Editor | Chart | 3D) drawn by the shell
 (`src/app/Layout.tsx`), so a page does not need its own buttons to reach the other two.

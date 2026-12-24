@@ -103,7 +103,6 @@
 }
 @media (min-width: 760px) and (max-width: 1099px) { .hub-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hub-group { grid-column: span min(var(--n), 2); } .hub-list { grid-template-columns: repeat(min(var(--n), 2), minmax(0, 1fr)); } }
 .hub-new { margin: var(--s-5) 0 0; font-size: var(--text-sm); color: var(--ink-2); }
-.hub-new .new-dot { margin: 0 4px 0 0; }
 .hub-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
 .hub-card__main { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); color: var(--ink); text-decoration: none; min-height: 64px; }
 .hub-card__main:hover { color: var(--ink); background: var(--surface-2); }
@@ -124,3 +123,7 @@
 .gal-ball img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 .gal-hero .find { margin-bottom: var(--s-3); }
+
+/* what the dot on the tiles means */
+.gal-newline { margin: var(--s-2) 0 0; font-size: var(--text-sm); color: var(--ink-2); }
+.gal-newline .new-dot { margin: 0 4px 0 0; }

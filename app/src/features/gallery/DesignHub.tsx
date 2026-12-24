@@ -6,7 +6,7 @@ import { Icon, Page, PageHeader } from '@/ui';
 import { NEW_WORDS } from '@/app/DesignerHeader';
 import { Find } from '@/app/Find';
 import { DESIGN_GROUPS, LACE_KINDS, navByKey } from '@/app/nav';
-import { LabelWithNew, NewDot } from '@/app/NewBadge';
+import { LabelWithNew } from '@/app/NewBadge';
 import './gallery.css';
 
 export default function DesignHub() {
@@ -27,7 +27,7 @@ export default function DesignHub() {
                     <Link to={d.path} className="hub-card__main">
                       <span className="gal-make__icon"><Icon name={d.icon} size={24} /></span>
                       <span className="hub-card__text">
-                        <span className="hub-card__name"><LabelWithNew label={d.label} isNew={d.isNew} dot /></span>
+                        <span className="hub-card__name"><LabelWithNew label={d.label} isNew={d.isNew} /></span>
                         <span className="hub-card__blurb">{d.blurb}</span>
                       </span>
                       <Icon name="chevron-right" className="hub-card__chev" />
@@ -44,7 +44,7 @@ export default function DesignHub() {
           </section>
         ))}
       </div>
-      {anyNew && <p className="hub-new"><NewDot /> {NEW_WORDS}</p>}
+      {anyNew && <p className="hub-new">{NEW_WORDS}</p>}
     </Page>
   );
 }
