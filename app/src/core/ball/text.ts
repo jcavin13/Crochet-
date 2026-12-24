@@ -1,6 +1,7 @@
 /** The written pattern of a lace ball. */
 import { countAnnotation, sectorEntries, stitchName } from '../generate/emit';
 import type { Entry, Item, Op, Stitch } from '../generate/types';
+import { copyIn, parse, print } from '../notation';
 import { paramSetById } from '../params';
 import { apart, mirrorOf } from './model';
 import { bandEvery, short } from './spiral';
@@ -174,14 +175,35 @@ export function ballText(p: BallPlan): string {
 const firstGroup = (p: BallPlan): number => p.rounds.findIndex((r, k) => k > 0 && r.ops.some((o) => o.k === 'into' && o.items.some((x) => x.k === 'st' && x.s.t === 'dc'))) + 1;
 
 /** What to do with the lace when the last round is done. */
-export function finishing(p: BallPlan): string[] {
+export interface Making { close: string; loop: string; /** the stiffening, step by step */ stiffen: string[] }
+export function makingUp(p: Pick<BallPlan, 'design' | 'finishedCm' | 'balloon'>): Making {
   const size = r1(p.finishedCm), whole = p.design.construction !== 'halves';
-  return [
-    ...(whole ? ['Cut the thread, draw it through the tops of the last round and pull them together. Weave the end in.'] : ['Weave the ends in. Close the two rings in the middle with their starting ends.']),
-    'Hanging loop: join the thread to a stitch of Rnd 1, ch 40, sl st in the same stitch, fasten off.',
-    `Stiffening: 1. Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips. 2. Push an empty round balloon through one of the holes, with its neck outside. 3. Blow it up slowly until the lace is taut all round, at about ${size} cm across${p.balloon?.toCm && p.balloon.toCm > p.finishedCm ? ` (not beyond ${r1(p.balloon.toCm)} cm)` : ''}, and tie it. 4. Pull the pattern straight, both poles in line, and hang the ball up to dry for a day. 5. When the lace is hard, loosen the balloon from it all round with a blunt needle or a finger, prick it beside the knot, let the air out slowly and draw it out through the hole.`,
-    BALLOON_WARNING,
-  ];
+  return {
+    close: whole ? 'Cut the thread, draw it through the tops of the last round and pull them together. Weave the end in.' : 'Weave the ends in. Close the two rings in the middle with their starting ends.',
+    loop: 'Hanging loop: join the thread to a stitch of Rnd 1, ch 40, sl st in the same stitch, fasten off.',
+    stiffen: [
+      'Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips.', 'Push an empty round balloon through one of the holes, with its neck outside.',
+      `Blow it up slowly until the lace is taut all round, at about ${size} cm across${p.balloon?.toCm && p.balloon.toCm > p.finishedCm ? ` (not beyond ${r1(p.balloon.toCm)} cm)` : ''}, and tie it.`,
+      'Pull the pattern straight, both poles in line, and hang the ball up to dry for a day.', 'When the lace is hard, loosen the balloon from it all round with a blunt needle or a finger, prick it beside the knot, let the air out slowly and draw it out through the hole.',
+    ],
+  };
+}
+/** The same as lines of the written pattern. */
+export function finishing(p: BallPlan): string[] {
+  const m = makingUp(p);
+  return [m.close, m.loop, `Stiffening: ${m.stiffen.map((s, k) => `${k + 1}. ${s}`).join(' ')}`, BALLOON_WARNING];
 }
 
 export const BALLOON_WARNING = 'Balloons are dangerous for small children: a balloon that is not blown up, or a piece of a burst one, can choke a child under 8. Blow it up yourself, keep balloons away from children, and throw every piece away at once.';
+
+/**
+ * The written pattern in UK terms. The printer leaves notes (`#`) out, and here they carry the starching steps and the balloon
+ * warning: they stay where they are, their stitch names changed too.
+ */
+export function inTerms(text: string, terms: 'US' | 'UK'): string {
+  if (terms === 'US') return text;
+  const plain = (l: string) => l.trim() !== '' && !l.startsWith('#'), lines = text.split('\n'), made = print(parse(text).ast, { terms }).split('\n').filter(plain);
+  if (made.length !== lines.filter(plain).length) throw new Error('This pattern cannot be written in UK terms.');
+  let k = 0;
+  return lines.map((l) => (plain(l) ? made[k++] : copyIn(l, terms))).join('\n');
+}

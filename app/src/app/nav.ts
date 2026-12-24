@@ -3,7 +3,7 @@
 // the right tab as active and the right title, including pages told apart by their query string
 // (#/designer?kind=snowflake is the snowflake designer, inside Design).
 import type { IconName } from '@/ui';
-import { HATS_IS_NEW, PIXEL_IS_NEW } from './newFeatures';
+import { BALLS_IS_NEW, HATS_IS_NEW, PIXEL_IS_NEW } from './newFeatures';
 
 export type TabKey = 'home' | 'design' | 'pattern' | 'counter' | 'settings';
 
@@ -68,6 +68,7 @@ export const NAV: NavItem[] = [
   // Design
   { key: 'design', tab: 'design', path: '/design', label: 'Design', icon: 'sparkle', blurb: 'Make a new pattern from a few choices', match: is('design') },
   { key: 'lace', tab: 'design', path: '/designer', label: 'Round lace', icon: 'doily', sub: true, blurb: 'Doilies, snowflakes and mandalas, worked in the round from the centre', match: is('designer') },
+  { key: 'balls', tab: 'design', path: '/balls', label: 'Lace balls', icon: 'ball', sub: true, isNew: BALLS_IS_NEW, blurb: 'Ornament balls in fine cotton, stiffened over a balloon: stars, scales, nets and spirals, sized to the ball', match: is('balls') },
   { key: 'motifs', tab: 'design', path: '/motifs', label: 'Motifs', icon: 'grid', sub: true, blurb: 'Granny squares, hexagons and other motifs, then laid out into a blanket, scarf or bunting', match: is('motifs') },
   { key: 'blanket', tab: 'design', path: '/blanket', label: 'Blankets', icon: 'blanket', sub: true, blurb: 'Blankets sized from your gauge: in rows with a border, in the round, or from motifs', match: is('blanket') },
   { key: 'edging', tab: 'design', path: '/edging', label: 'Edgings', icon: 'edging', sub: true, blurb: 'Lace edgings and insertions worked lengthwise, with repeats that fit your length', match: is('edging') },

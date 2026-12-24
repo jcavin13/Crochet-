@@ -7,6 +7,12 @@ import { planBall, sketchBall } from './plan';
 import { LOOPS_IN_TURN, RIBBON_TURNS } from './spiral';
 import { BallError, FORMS, PICOTS, WAYS, type BallColor, type BallDesign, type BallPlan, type Construction, type Idea } from './types';
 
+/**
+ * The version of "Surprise me". Within a version the same seed and the same choices kept give the same ball and the same text; a change
+ * that draws other balls needs the next number.
+ */
+export const BALL_GENERATOR_VERSION = 1;
+
 /** What the person has settled; everything else is drawn. */
 export type BallKeep = Partial<Pick<BallDesign, 'threadId' | 'hookMm' | 'diameterCm' | 'order' | 'construction' | 'idea' | 'color'>>;
 

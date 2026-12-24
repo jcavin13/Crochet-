@@ -11,6 +11,7 @@ import { generateSnowflake, type SnowflakeSpec } from '@/core/generate/snowflake
 import { generateEdging, type EdgingSpec } from '@/core/edging';
 import { designMotif, type MotifSpec } from '@/core/motif';
 import { revolve, type RevolveOptions } from '@/core/amigurumi';
+import { inTerms, planBall, type BallDesign } from '@/core/ball';
 import type { BlanketSpec } from '@/core/blanket';
 import { designWithProject, patternText } from '@/features/blanket/withProject';
 import type { GeneratorCall, GeneratorName } from './key';
@@ -26,6 +27,7 @@ const RUN: Record<GeneratorName, (input: never) => string> = {
   motif: ({ spec, params }: SpecIn<MotifSpec>) => designMotif(spec, params).text,
   amigurumi: ({ options }: { options: RevolveOptions }) => revolve(options).text,
   blanket: ({ spec }: { spec: BlanketSpec }) => patternText(designWithProject(spec)),
+  ball: ({ design, terms }: { design: BallDesign; terms?: 'US' | 'UK' }) => inTerms(planBall(design).text, terms ?? 'US'),
 };
 
 export const GENERATORS = Object.keys(RUN) as GeneratorName[];

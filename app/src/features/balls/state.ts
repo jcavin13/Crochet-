@@ -1,0 +1,111 @@
+/**
+ * The lace ball page's state: the design, the balloon's colour, units, terms, and what the person has settled. Pure.
+ * What is stored is read through `cleanBallsState`, so a file from another version, or a broken one, still opens.
+ */
+import {
+  BALL_STYLES, ballThreads, CONSTRUCTIONS, IDEAS, SIZES, withChoice,
+  type BallColor, type BallDesign, type BallKeep, type BallStyle, type Construction, type Idea,
+} from '@/core/ball';
+import { balloonFor, balloonOf, contrast } from './words';
+
+export const STATE_KEY = 'balls:state';
+export type Units = 'cm' | 'in';
+/** What can be settled: "Surprise me" leaves it as it is. */
+export const SETTLED = ['diameterCm', 'construction', 'idea', 'order', 'threadId', 'color'] as const;
+export type Settled = (typeof SETTLED)[number];
+
+export interface BallsState {
+  v: 1;
+  design: BallDesign;
+  /** The balloon's colour in the picture. */
+  balloon: string;
+  units: Units;
+  terms: 'US' | 'UK';
+  mine: Partial<Record<Settled, true>>;
+  /** The number of the variation, as long as it is shown unchanged. */
+  seed?: number;
+}
+
+const START: BallStyle = BALL_STYLES[0];
+export const initialBallsState = (): BallsState => ({ v: 1, design: structuredClone(START.design), balloon: balloonOf(START), units: 'cm', terms: 'US', mine: {} });
+
+/** A design to start from. Size, thread and colour the person has chosen stay; the rest is the design's. */
+export function withStyle(s: BallsState, style: BallStyle): BallsState {
+  const d = s.design, from = structuredClone(style.design);
+  const design = withChoice({ ...from, ...(s.mine.threadId ? { threadId: d.threadId } : {}), ...(s.mine.color ? { color: d.color } : {}) }, s.mine.diameterCm ? { diameterCm: d.diameterCm } : {});
+  // (its own size need not be a quarter of a centimetre)
+  if (!s.mine.diameterCm) design.diameterCm = from.diameterCm;
+  const { construction: _c, idea: _i, order: _o, ...mine } = s.mine;
+  return { ...s, design, balloon: s.mine.color ? balloonFor(d.color.hex) : balloonOf(style), mine, seed: undefined };
+}
+/** Which of the designs is shown, unchanged but for size, thread and colour. */
+export const styleShown = (d: BallDesign): string | undefined => BALL_STYLES.find((s) => s.design.idea === d.idea && s.design.construction === d.construction && s.design.order === d.order && (s.design.form ?? 0) === (d.form ?? 0) && !s.design.picots === !d.picots)?.id;
+
+/** A change by the person: the design is no longer the variation it came from, and what was changed is settled. */
+export function change(s: BallsState, patch: Partial<BallDesign>): BallsState {
+  const design = withChoice(s.design, patch), mine = { ...s.mine };
+  for (const k of SETTLED) if (k in patch) mine[k] = true;
+  // what had to give way is not settled any longer
+  for (const k of ['construction', 'idea', 'order'] as const) if (!(k in patch) && design[k] !== s.design[k]) delete mine[k];
+  const { seed: _s, ...plain } = design;
+  return { ...s, design: plain, mine, seed: undefined, ...(patch.color && !s.mine.color && patch.color.hex !== s.design.color.hex ? { balloon: stands(s.balloon, patch.color.hex) } : {}) };
+}
+/** The balloon as it is, unless the new thread cannot be seen on it. */
+const stands = (balloon: string, thread: string) => (seen(balloon, thread) ? balloon : balloonFor(thread));
+export const seen = (balloon: string, thread: string): boolean => contrast(balloon, thread) >= 1.8;
+
+export const settle = (s: BallsState, k: Settled, on: boolean): BallsState => { const mine = { ...s.mine }; if (on) mine[k] = true; else delete mine[k]; return { ...s, mine }; };
+/** What "Surprise me" keeps. */
+export function keepOf(s: BallsState): BallKeep {
+  const d = s.design, m = s.mine;
+  return {
+    ...(m.diameterCm ? { diameterCm: d.diameterCm } : {}), ...(m.construction ? { construction: d.construction } : {}), ...(m.idea ? { idea: d.idea } : {}),
+    // (repeats count something else in a spiral, so they are kept only together with the way it is made)
+    ...(m.order && (m.construction || m.idea) ? { order: d.order } : {}), ...(m.threadId ? { threadId: d.threadId } : {}), ...(m.color ? { color: d.color } : {}),
+  };
+}
+/** The variation with this number, drawn already. */
+export const surprised = (s: BallsState, seed: number, design: BallDesign): BallsState => { const { seed: _s, ...d } = design; return { ...s, design: d, balloon: s.mine.color ? s.balloon : balloonFor(d.color.hex, seed), seed }; };
+
+/** A name that the header line of a pattern can carry. */
+export const cleanName = (name: string) => name.replace(/[^\p{L}\p{N} '’-]/gu, '').replace(/\s+/g, ' ').slice(0, 24);
+export const cleanTitle = (t: string) => t.replace(/[\r\n#]+/g, ' ').slice(0, 60);
+/** The design to work out: names that are left empty get a plain one. */
+export const designOf = (s: BallsState): BallDesign => ({ ...s.design, title: s.design.title.trim() || 'Lace ball', color: { ...s.design.color, name: s.design.color.name.trim() || 'Colour A' }, ...(s.seed === undefined ? {} : { seed: s.seed }) });
+
+/* reading what was stored */
+type Obj = Record<string, unknown>;
+const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x);
+const num = (x: unknown, lo: number, hi: number): number | undefined => (typeof x === 'number' && Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : undefined);
+const HEX = /^#[0-9a-f]{6}$/i;
+const color = (x: unknown): BallColor | null => (isObj(x) && typeof x.hex === 'string' && HEX.test(x.hex) ? { name: cleanName(typeof x.name === 'string' ? x.name : '').trim() || 'Colour A', hex: x.hex.toLowerCase() } : null);
+
+/** A design from a file, or null when it is none. Numbers out of range are brought in; an idea this version does not know is refused. */
+export function cleanDesign(r: unknown): BallDesign | null {
+  if (!isObj(r) || !IDEAS.includes(r.idea as Idea) || !CONSTRUCTIONS.includes(r.construction as Construction)) return null;
+  const c = color(r.color), size = num(r.diameterCm, SIZES.least, SIZES.most); if (!c || size === undefined) return null;
+  const hook = num(r.hookMm, 0.6, 6), base: BallDesign = {
+    title: cleanTitle(typeof r.title === 'string' ? r.title : '').trim() || 'Lace ball', threadId: ballThreads().some((t) => t.id === r.threadId) ? (r.threadId as string) : START.design.threadId, ...(hook === undefined ? {} : { hookMm: hook }),
+    diameterCm: size, order: Math.round(num(r.order, 1, 40) ?? 8), construction: r.construction as Construction, idea: r.idea as Idea,
+    ...(typeof r.form === 'number' && Number.isInteger(r.form) && r.form > 0 ? { form: r.form } : {}), ...(r.picots === true ? { picots: true } : {}), color: c,
+  };
+  return { ...withChoice(base, {}), diameterCm: size };
+}
+export function cleanBallsState(raw: unknown): BallsState {
+  const base = initialBallsState();
+  if (!isObj(raw) || raw.v !== 1) return base;
+  const design = cleanDesign(raw.design);
+  if (!design) return base;
+  const m = isObj(raw.mine) ? raw.mine : {}, seed = num(raw.seed, 0, 0xffffffff);
+  return {
+    v: 1, design, balloon: typeof raw.balloon === 'string' && HEX.test(raw.balloon) ? raw.balloon.toLowerCase() : balloonFor(design.color.hex), units: raw.units === 'in' ? 'in' : 'cm', terms: raw.terms === 'UK' ? 'UK' : 'US',
+    mine: Object.fromEntries(SETTLED.filter((k) => m[k] === true).map((k) => [k, true])), ...(seed === undefined ? {} : { seed: Math.floor(seed) }),
+  };
+}
+
+/** The page as it was for a pattern saved from it, or null for any other pattern. The saved text is never changed by this. */
+export function savedBall(saved: { generator: string; input: unknown } | undefined, now: BallsState): BallsState | null {
+  if (saved?.generator !== 'ball' || !isObj(saved.input)) return null;
+  const i = saved.input, s = cleanBallsState({ v: 1, design: i.design, balloon: i.balloon, units: now.units, terms: i.terms, mine: {}, seed: isObj(i.design) ? i.design.seed : undefined });
+  return cleanDesign(i.design) ? s : null;
+}

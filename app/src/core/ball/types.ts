@@ -16,6 +16,8 @@ export const WAYS: Readonly<Record<Idea, readonly Construction[]>> = {
   star: ['halves', 'one-piece'], leaves: ['one-piece', 'halves'], pineapple: ['halves'], swirl: ['one-piece', 'halves'], fans: ['one-piece', 'halves'],
   puffs: ['halves'], wheel: ['halves'], scales: ['halves', 'one-piece'], net: ['spiral'], ribbon: ['spiral'],
 };
+/** Ideas that need a ball of some size to have room; the others can be made from the smallest on. */
+export const LEAST_CM: Readonly<Partial<Record<Idea, number>>> = { pineapple: 8 };
 /** The part of a ball a round belongs to, from the pole out. */
 export type Zone = 'pole' | 'middle' | 'equator' | 'lower middle' | 'lower pole';
 
