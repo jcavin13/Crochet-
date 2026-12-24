@@ -1150,7 +1150,7 @@ class RoundParser {
       this.i++;
       const item: SkipItem = { kind: 'skip', n, unit: this.correspondingUnit(), corresponding: true, span: this.spanFrom(start) };
       const ref = this.tryRoundRef();
-      if (ref?.kind === 'of') { this.tryPieceOfRound(ref, start); item.round = ref; }
+      if (ref?.kind === 'of') { this.pieceOfRound(ref, start); item.round = ref; }
       item.span = this.spanFrom(start);
       this.checkCorresponding(item.round, item.span);
       return item;
@@ -1178,10 +1178,23 @@ class RoundParser {
       throw new ParseError();
     }
     if (ref) {
+      // "sk next 12 sts of Rnd 7 of Body": a round of another piece, as for a target
+      this.pieceOfRound(ref, start);
       item.round = ref;
       item.span = this.spanFrom(start);
     }
     return item;
+  }
+
+  /** `… of Body` after `of Rnd 11`: the round belongs to another piece (notation.md 3.13, spec/project.md 3). */
+  private pieceOfRound(ref: NonNullable<Target['round']>, start: number): void {
+    if (ref.kind !== 'of' || !this.isWord(this.peek(), 'of') || this.isWord(this.peek(1), 'it')) return;
+    const save = this.i;
+    this.i++;
+    const nm = this.readName();
+    if (!nm) { this.i = save; this.fail('the name of a piece after "of Rnd N of", as in "sc in flo of each st of Rnd 11 of Body"'); }
+    ref.piece = { name: nm!.name, span: nm!.span };
+    ref.span = this.spanFrom(start);
   }
 
   /** ring-forming tail: "to form ring", "into ring", "to make ring". Returns tokens consumed or 0. */
@@ -1723,7 +1736,7 @@ class RoundParser {
     if (ref) {
       target.round = ref;
       // "sc in flo of each st of Rnd 11 of Body": a round of another piece (3.13, spec/project.md 3)
-      if (ref.kind === 'of') this.tryPieceOfRound(ref, start);
+      this.pieceOfRound(ref, start);
       // "sc in each st of Row 1 across": the extent may follow the round
       if (place.kind === 'each' && !place.extent) {
         const ext = this.tryExtent();
@@ -1747,17 +1760,6 @@ class RoundParser {
     target.span = this.spanFrom(start);
     if (place.kind === 'next' && place.corresponding) this.checkCorresponding(target.round, target.span);
     return target;
-  }
-
-  /** `… of Body` after `of Rnd 11`: the round is one of another piece (3.13). `start`: where the place begins. */
-  private tryPieceOfRound(ref: Extract<RoundRef, { kind: 'of' }>, start: number): void {
-    if (!this.isWord(this.peek(), 'of') || this.isWord(this.peek(1), 'it')) return;
-    const save = this.i;
-    this.i++;
-    const nm = this.readName();
-    if (!nm) { this.i = save; this.fail('the name of a piece after "of Rnd N of", as in "sc in flo of each st of Rnd 11 of Body"'); }
-    ref.piece = { name: nm!.name, span: nm!.span };
-    ref.span = this.spanFrom(start);
   }
 
   /** The unit after `corresponding`: one stitch, chain space or picot (notation.md 3.13). */

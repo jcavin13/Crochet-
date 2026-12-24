@@ -55,6 +55,41 @@ export interface HatDesign {
   /** Colours taken in turn, so many rounds each, from the first round of the sides (or of the crown) down to the brim. */
   repeat?: { colors: string[]; rounds: number[]; from: 'crown' | 'sides' };
   textures?: TextureBand[];
+  /** Earflaps, on a plain edge or a rib. */
+  flaps?: FlapDesign;
+}
+
+export interface FlapDesign {
+  /** Width and depth against the usual ones (1). */
+  width?: number;
+  depth?: number;
+  /** Colour of the flaps and their ties (default: that of the edge). */
+  color?: string;
+  /** Ties from the tips; grown heads only (`tiesAllowed`). */
+  ties?: boolean;
+}
+
+export interface FlapPlan {
+  stitch: AmiStitch;
+  /** Stitches along the edge, and in every row from there to the tip. */
+  stitches: number;
+  counts: number[];
+  /** Stitches of the hat's edge left free: from the centre back to a flap, and between the flaps at the front. */
+  back: number;
+  front: number;
+  /** Stitches of the last round before the right and the left flap, counted from the centre back. */
+  at: [number, number];
+  /** The round of the hat they are worked into. */
+  last: number;
+  color?: string;
+  /** Chains of a tie; 0: none. */
+  ties: number;
+  widthCm: number;
+  depthCm: number;
+  tipCm: number;
+  backCm: number;
+  frontCm: number;
+  rowMm: number;
 }
 
 export type HatPart = 'crown' | 'sides' | 'gather' | 'brim';
@@ -106,6 +141,7 @@ export interface HatPlan {
     /** Rolled up, folded up or standing out: the depth seen. */
     brimCm: number;
   };
+  flaps?: FlapPlan;
   /** How far the finished hat is from what was asked, percent. */
   off: { circumferencePct: number; lengthPct: number };
   /** Things the person should know before starting, in plain words. */

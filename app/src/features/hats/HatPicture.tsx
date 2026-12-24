@@ -1,10 +1,10 @@
 /** The side drawing of a hat (drawing.ts), coloured by its yarns. */
 import { useId, useMemo } from 'react';
 import type { HatPlan } from '@/core/hat';
-import { drawHat } from './drawing';
+import { drawHat, type HatView } from './drawing';
 
-export function HatPicture({ plan, label, className }: { plan: HatPlan; label?: string; className?: string }) {
-  const id = useId().replace(/[^\w-]/g, ''), D = useMemo(() => drawHat(plan), [plan]);
+export function HatPicture({ plan, label, className, view }: { plan: HatPlan; label?: string; className?: string; /** from where it is seen */ view?: HatView }) {
+  const id = useId().replace(/[^\w-]/g, ''), D = useMemo(() => drawHat(plan, view), [plan, view]);
   const hex = new Map(plan.design.colors.map((c) => [c.key, c.hex])), first = plan.design.colors[0]?.hex ?? '#b9ac98';
   const paint = (k?: string) => (k && hex.get(k)) || first;
   return (
@@ -33,7 +33,8 @@ export function HatPicture({ plan, label, className }: { plan: HatPlan; label?: 
               <ellipse cx={o.x - o.rx * 0.2} cy={o.y - o.ry * 0.3} rx={o.rx * 0.45} ry={o.ry * 0.38} fill="#fff" fillOpacity="0.32" />
             </g>
           ))}
-          <path d={L.part} fill={`url(#${id}s)`} stroke="#1a1410" strokeOpacity="0.35" strokeWidth="0.8" />
+          <path d={L.part} fill={L.shade === undefined ? `url(#${id}s)` : '#1a1410'} fillOpacity={L.shade} stroke="#1a1410" strokeOpacity="0.35" strokeWidth="0.8" />
+          {L.cords && <g fill="none" strokeLinecap="round"><path d={L.cords.d} stroke="#1a1410" strokeOpacity="0.45" strokeWidth="6.5" /><path d={L.cords.d} stroke={paint(L.cords.color)} strokeWidth="5" /></g>}
         </g>
       ))}
     </svg>

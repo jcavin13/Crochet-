@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Pattern } from '@/core/graph';
 import { simConfig, type ParamSet } from '@/core/params';
-import { buildNetwork, closedParts, mayStand, setDown, standsFree, wayUp, type BlockPin, type Network, type PinMode, type StuffOptions } from '@/core/sim';
+import { ballOf, buildNetwork, closedParts, mayStand, setDown, standsFree, wayUp, type BallOptions, type BlockPin, type Network, type PinMode, type StuffOptions } from '@/core/sim';
 import { createDriver } from './driver';
 import type { FromWorker, SimFrame, ToWorker } from './protocol';
 
@@ -77,6 +77,8 @@ export interface SimulationOptions {
   pinMode?: PinMode;
   /** Fill the closed piece (viewer option, see core/sim/stuff.ts). Nothing runs for a piece that does not close. */
   stuff?: StuffOptions;
+  /** Put ball lace on a balloon (viewer option, see core/sim/onBall.ts). Nothing runs for a piece that is no ball. */
+  ball?: BallOptions;
   /** false: build and run nothing (a large piece waiting for "Run anyway"). Default true. */
   enabled?: boolean;
 }
@@ -131,13 +133,14 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
   latest.current = { upto, blocked };
   const table = !!opts.table && !asFree;
   const pinsKey = (opts.pins?.length ? JSON.stringify(opts.pins) : '') + (opts.pinMode && opts.pinMode !== 'auto' ? `|${opts.pinMode}` : '')
-    + (opts.stuff ? `|stuffed ${opts.stuff.stretch} ${!!opts.stuff.sewn} ${opts.stuff.brim ?? ''}` : '');
+    + (opts.stuff ? `|stuffed ${opts.stuff.stretch} ${!!opts.stuff.sewn} ${opts.stuff.brim ?? ''}` : '') + (opts.ball ? `|ball ${opts.ball.diameter ?? ''} ${opts.ball.thread ?? ''}` : '');
   const extra = useRef(opts);
   extra.current = opts;
 
   useEffect(() => {
     if (!network) return;
     if (extra.current.stuff && !closedParts(network, extra.current.stuff.sewn, simConfig, extra.current.stuff.brim).ok) { jobRef.current = -1; setFrame(null); return; }
+    if (extra.current.ball && !ballOf(network).ok) { jobRef.current = -1; setFrame(null); return; }
     const job = ++jobSeq;
     jobRef.current = job;
     const cache = solvedFrames.get(graph) ?? new Map<string, SimFrame>();
@@ -171,7 +174,7 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
     };
     const init = (): ToWorker => ({
       type: 'init', job, graph, params, config: simConfig, uptoRound: latest.current.upto, blocked: latest.current.blocked,
-      table, pins: extra.current.pins?.length ? extra.current.pins : undefined, pinMode: extra.current.pinMode, start: 'form', stuff: extra.current.stuff,
+      table, pins: extra.current.pins?.length ? extra.current.pins : undefined, pinMode: extra.current.pinMode, start: 'form', stuff: extra.current.stuff, ball: extra.current.ball,
     });
     let client: Client | null = null;
     const fallback = () => {

@@ -1017,7 +1017,8 @@ in the new piece (a skirt or a brim worked into the free front loops a back-loop
 in the order that round was worked (turns in the new piece do not reverse it). Any place works
 (`next st`, `each st … around`, `next ch-3 sp`, `between next 2 sts`, a leg of a decrease), with
 `flo` / `blo` as usual, and an extent or count may follow the piece's name (`… of Rnd 3 of Body
-around`, `sc in next st of Rnd 3 of Body x6`). The definition that uses it is compiled per piece made from it, like one
+around`, `sc in next st of Rnd 3 of Body x6`). A skip moves the same cursor (2026-12-23): the second of two
+earflaps on a hat's edge starts `sk next 38 sts of Rnd 27 of Hat, sc in next 14 sts of Rnd 27 of Hat, turn`. The definition that uses it is compiled per piece made from it, like one
 that writes its own joins (spec/project.md 3).
 
 *What the graph records.* Each stitch worked this way has the other piece's node as its anchor

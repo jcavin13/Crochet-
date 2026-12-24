@@ -113,23 +113,64 @@ stand together, so that each round still reads as one repeat.
 
 On an sc hat one round of hdc comes before the rib, because sc posts are too short to work round.
 
-## 6. Yarns
+## 6. Earflaps
+
+On a plain edge or a single rib. Two flaps, each its own piece, worked into the last round of the hat in turned rows and
+with a round end. The round starts at the centre back, so both lie alike.
+
+**Measured by others** (figures as web searches quoted them on 2026-12-23; the pages could not be opened from here):
+
+| What | Men | Women | Source |
+|---|---|---|---|
+| Head around | 57.6 cm | 55.5 cm | ISO/TS 16976-2, the survey of respirator users of Zhuang and Bradtmiller (2005); 2543 men, 1454 women |
+| Ear hole to ear hole over the brow | 30.4 cm | 28.7 cm | the same |
+| Ear hole to ear hole over the top | 35.1 cm | 33.9 cm | the same |
+| Ear, width | 3.5 cm | 3.4 cm | Anthropometric Study of Human Ear (ResearchGate 355175057) |
+| Ear, length: at birth, at 20 | 5.2, 6.5 cm | 5.2, 6.1 cm | Berlin study of 1448 ears (PubMed 18196763) |
+
+**Worked out from them.** 52 to 53 % of the head lies in front of the ear holes. So, going round from the centre back, the
+ear hole is at 0.24 of the head and the back of the ear at 0.18. The ear hole is 17 to 17.5 cm below the crown.
+
+**Our judgement**
+
+- The middle of a flap is at 0.21, the middle of the ear. A flap is 18 % of the hat wide and as deep as 17 % of the
+  head: 9.1 by 9.3 cm for an adult M. That leaves about 24 % free at the back and 40 % at the front. Sliders: width 75 to
+  125 % and depth 60 to 150 % of that; the narrowest still covers the ear.
+- Straight at first, then a round end: half a circle as wide as the flap (owner, 2026-12-24; before, it drew in evenly to a
+  blunt tip). One stitch fewer at both ends of a row at first, two in the last rows. Adult M: 14 stitches for 8 rows, then
+  12, 10 and 6.
+- The hat itself is 15 % of the ear-covering length shorter (adult M: 19.1 instead of 22.5 cm). It then ends 1.5 to 2 cm
+  below the ear hole and above the lobe, with the flap over the rest.
+- **Children: the same shares.** No figures for where a child's ears lie were found. A child's ear is wide for its head
+  (at one year already about 94 % of its grown width, in a North American study), and the flap still covers it.
+- hdc rows on hdc and dc hats, because rows of dc stand open; sc rows on sc hats.
+
+**Ties** are 28 cm long (a judgement), off by default, and only for heads from "Teen, adult S" (54 cm) up; a measured
+head goes by its measure. For every smaller head there is no choice, no line in the pattern, and a stored design loses
+them. Why: cords at the neck can strangle a child. The United States treat drawstrings at the hood and neck of children's
+outerwear, sizes 2T to 12, as a substantial hazard (16 CFR part 1120, Consumer Product Safety Commission: 26 deaths from
+1985 to 2019). EN 14682 allows no cords there on clothes for children under 7 and limits them up to 14. Neither text
+could be opened here, and whether EN 14682 names the ties of a hat was not confirmed; we keep to its ages. A head of
+54 cm can also be a child's of ten or twelve, so page and pattern say "14 and over only".
+
+## 7. Yarns
 
 The app's own stitch sizes for fingering, DK and worsted, and two thicker yarns scaled from worsted to a typical
 11 sc (bulky, 6.5 mm hook) and 7.5 sc (super bulky, 9 mm hook) in 10 cm. All five are estimates, marked so on the
 page until the person enters a gauge. A gauge holds for the yarn and the stitch it was measured in, and is used for
 nothing else. Crochet cotton no. 10 is not offered.
 
-## 7. Surprise me
+## 8. Surprise me
 
-`core/hat/generate.ts`, version 1. A seed gives a style, a palette of three colours and one idea for the sides;
+`core/hat/generate.ts`, version 2: the hats of version 1, about one in eight of them with earflaps (never with ties).
+`randomHat(seed, keep, 1)` still gives version 1. A seed gives a style, a palette of three colours and one idea for the sides;
 drafts with a fault are drawn again: more than 3 % off in size, any warning, one colour with little texture,
 neighbouring colours that are hard to tell apart, a texture cut by a stripe, basket weave or raised lines in dark yarn,
 a single round of colour hidden by the posts after it, too many colour changes. It draws adult
 sizes unless the person has chosen another, and keeps the head, yarn and gauge that the person has entered. Same
-seed and same choices give the same text (golden hashes in `generate.test.ts`); a change to that needs version 2.
+seed and same choices give the same text (golden hashes in `generate.test.ts`); a change to that needs version 3.
 
-## 8. Babies
+## 9. Babies
 
 Every hat for a head under 46.5 cm carries one line: no ties, cords, buttons or pompoms that can come off, and take
 the hat off for sleep. The second half follows the safe-sleep advice of the American Academy of Pediatrics

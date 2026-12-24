@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { HAT_STYLES, planHat } from '@/core/hat';
+import { HAT_STYLES, HEAD_SIZES, planHat } from '@/core/hat';
 import { compilePattern } from '@/core/notation';
 import {
-  addColor, addStripe, cleanHatsState, designOf, edit, gaugeKey, initialHatsState, keepOf, length, refusal, removeColor, surprise, withStyle, type HatsState,
+  addColor, addStripe, cleanHatsState, designOf, edit, flapsWith, gaugeKey, initialHatsState, keepOf, length, refusal, removeColor, surprise, withStyle, type HatsState,
 } from './state';
 
 const ok = (s: HatsState) => { const c = compilePattern(planHat(designOf(s)).text); return c.diagnostics.filter((d) => d.severity !== 'info'); };
@@ -79,5 +79,28 @@ describe('the hat designer\'s state', () => {
     expect(refusal({ ...baby, size: 'preemie', stitch: 'dc', brim: 'folded' }, { textures: [{ kind: 'basket', at: 0.5, rows: 2 }] })).toMatch(/^There is no room/);
     expect(refusal(initialHatsState().design, { brim: 'sun' })).toBeNull();
     expect(length(52, 'cm')).toBe('52 cm'); expect(length(52, 'in')).toBe('20.5 in');
+  });
+  it('flaps: read with care, and never with ties on a small head, whatever was stored', () => {
+    const S = initialHatsState(), raw = (more: object, flaps: unknown) => cleanHatsState(JSON.parse(JSON.stringify({ ...S, design: { ...S.design, ...more, flaps } }))).design;
+    expect(raw({}, { width: 9, depth: 'x', color: 'Z', ties: 'yes' }).flaps).toEqual({ width: 1.25 });
+    expect(raw({}, { depth: 1.2, color: 'B', ties: true }).flaps).toEqual({ depth: 1.2, color: 'B', ties: true });
+    expect(raw({}, 'on').flaps).toBeUndefined(); expect('flaps' in raw({}, undefined)).toBe(false);
+    for (const z of HEAD_SIZES) {
+      const d = raw({ size: z.id }, { ties: true }), grown = z.headCm >= 54;
+      expect(d.flaps, z.id).toEqual(grown ? { ties: true } : {}); expect(/ tie:/.test(planHat(d).text), z.id).toBe(grown);
+      // a head measured smaller than that, under any name
+      for (const headCm of [z.headCm - 10, 53.9]) expect(raw({ size: 'adult-xl', headCm: Math.min(headCm, 53.9) }, { ties: true }).flaps, z.id).toEqual({});
+    }
+  });
+  it('flaps: a smaller head drops the ties, and they do not come back with a larger one', () => {
+    let s = edit(initialHatsState(), { flaps: flapsWith({}, { ties: true, width: 1.1 }) });
+    expect(s.design.flaps).toEqual({ width: 1.1, ties: true });
+    s = edit(s, { size: 'child' }); expect(s.design.flaps).toEqual({ width: 1.1 });
+    s = edit(s, { size: 'adult-m' }); expect(s.design.flaps).toEqual({ width: 1.1 });
+    s = edit(edit(s, { flaps: { ties: true } }), { headCm: 50 }); expect(s.design.flaps).toEqual({});
+    // the length follows: shorter with flaps, as a share of the usual one
+    const long = { ...edit(initialHatsState(), { flaps: {} }), long: 1.1 };
+    expect(designOf(long).lengthCm).toBeCloseTo(22.5 * 0.85 * 1.1, 1);
+    expect(removeColor({ ...s.design, colors: initialHatsState().design.colors, flaps: { color: 'B', depth: 1.2 } }, 'B').flaps).toEqual({ depth: 1.2 });
   });
 });

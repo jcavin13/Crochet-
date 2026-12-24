@@ -1,0 +1,24 @@
+455 patterns; taken: 0
+
+not taken: {"solid":46,"rows":79,"no pattern, or very large":6,"open":292,"start":17,"pieces":14,"apart":1}
+lace in one piece, last round against a flat circle at its distance, the smallest first:
+   0.31 data/corpus/vintage-caulfeild-wool-aster-12.cro
+   0.42 data/presets/doily/after-vintage-mee-doily-loop-wheel-10.cro
+   0.59 spec/fixtures/extra/earlier/gap_flower.cro
+   0.62 spec/fixtures/extra/earlier/branched_snowflake.cro
+   0.62 spec/fixtures/extra/earlier/ring_round.cro
+   0.64 spec/fixtures/extra/flatness/octagon_plain_round.cro
+   0.65 data/presets/snowflake/framed.cro
+   0.65 spec/fixtures/extra/blocking/snowflake_framed_6.cro
+   0.66 data/presets/doily/after-vintage-corticelli-1919-wedge-wheel-8.cro
+   0.70 spec/fixtures/extra/earlier/split_legs.cro
+   0.72 data/corpus/vintage-rundall-point-medallion-8.cro
+   0.74 data/presets/doily/after-vintage-clark-popcorn-belt.cro
+   0.76 spec/fixtures/extra/guided/arc_corner_square.cro
+   0.76 data/presets/doily/after-vintage-priscilla-plate-doily-15.cro
+asking takes at most:
+   15 ms data/presets/blanket/hexagon.cro (8630 stitches)
+   11 ms data/presets/blanket/giant-granny.cro (11656 stitches)
+   5 ms spec/fixtures/extra/notation1/vintage-priscilla-plate-doily-15.cro (5768 stitches)
+   4 ms data/corpus/vintage-hnm-1915-pinwheel-centrepiece-8.cro (8078 stitches)
+   3 ms data/presets/doily/after-vintage-priscilla-star-mesh-doily-5.cro (7488 stitches)

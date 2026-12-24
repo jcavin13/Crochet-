@@ -766,7 +766,7 @@ way. "On a table" sets the same shape down. Flat pieces, lace, `simulate()`, the
 
 ### 7.5 Stuffed (viewer only, TypeScript only)
 
-An estimate of a closed piece filled with stuffing (`stuff.ts`, `closedSurface.ts`, `skirt.ts`, `ovalStart.ts`, `brim.ts`). Not used by
+An estimate of a closed piece filled with stuffing (`stuff.ts`, `closedSurface.ts`, `skirt.ts`, `ovalStart.ts`, `brim.ts`, `flap.ts`). Not used by
 `simulate()`, the free, blocked or table states, or any verdict. No spring constant changes.
 
 **Which pieces.** Decided from the graph. The rounds must start at a magic ring, a ring of at most
@@ -776,7 +776,8 @@ A piece with a wider last round is open: it gets no stuffed state unless the per
 "as if sewn onto something flat". A flat fan then closes the opening, and the piece is shown standing
 on it. Every other piece is shown the way it was worked, round 1 down. In a project each piece that
 closes by itself is filled. A part worked in plain rounds all round one round of such a piece (a skirt, a brim,
-a frill; at least three stitches in four of that round used) is hung on it, see below. The others are left out.
+a frill; at least three stitches in four of that round used) is hung on it, see below, and so is a part worked in plain rows on
+the open last round of a piece shown as if sewn on (an earflap). The others are left out.
 
 **Surface.** A fan at the magic ring. Between rounds, stitch k is joined to its anchors, and each
 gap between neighbours is filled with triangles, so an increase shares an anchor and a decrease
@@ -820,6 +821,11 @@ The last round, when drawn shut, has course springs one yarn thickness long (a t
 width) and one more from its last stitch to its first. It is left out of the mean stretch.
 In a spiral, round 1 has one more course spring from its last stitch to its first (one stitch long): the two are
 neighbours in the fabric, and without it the first stitch sank up to 3 mm below the ring.
+From round 2 on, the step from the last stitch of a spiral's round to the first of the next is one stitch long, and the bending
+springs across it two (2026-12-24, `docs/audit/2026-12-24-spiral-seam/`). The reference lays every round as a ring of its own, so that
+step went one row up as well, 7.7 to 11.2 mm for a 6.5 mm stitch, and hats and balls gaped along it from pole to pole. A last round drawn
+shut is a closed ring like round 1, and the spiral stops before it. The step now measures 1.01 to 1.03 of a stitch elsewhere (1.40 before);
+widths change by -1.0 to +0.2 mm and heights by -0.8 to +2.1 mm (a hat, six amigurumi shapes), and the first stitch lies 0.9 to 2.3 mm low (0.5 to 2.5 before).
 
 **Ovals.** The network's lengths up and across the rounds of a piece begun on a chain come from the flat
 stadium layout (§4), where every round lies outside the one before. Where the rounds go straight up or draw in
@@ -862,13 +868,24 @@ The edge comes out within 1.1 % of the counts (34 hats), its drop within 9 mm of
 The height has more than one resting place: a nearly flat brim can as well be turned up, at the same energy. The start used gave
 the lowest energy found for every hat.
 
+**Flaps on an open edge** (`flap.ts`; found from the graph, nothing has to be asked for). A flap is a part whose rounds are all rows, without
+chain loops, with its first row on stitches of the last round of a piece that is shown as if sewn on, and every other
+row on the row before. The piece is filled and settled without it and then held still. The flap starts on the wall carried
+on straight down: each row centred over what it is worked into, its stitches side by side by their widths, one row height further on. Then
+every stitch is free under the flap's own springs; there is no contact and nothing else holds it.
+In eleven hats that start comes to rest in under 0.2 s a flap, with every row as long as its counts and the flap within 2 mm of the wall carried on (3 mm on a
+spiral, 4 mm on the longest). That is not luck: a straight row that keeps its length on a round edge can only go on along the wall, like a strip bent round a tube.
+**Assumed: that start.** The springs hardly resist a slight bend, so a flap started 20° inwards keeps 80 to 97 % of that lean, one started 20° outwards
+mostly 55 to 90 %, at an energy as near to nothing. Weight, a head inside and the curl of the fabric's own are not in it. A tie (a chain after the last
+stitch, or a part worked into a flap) is left out. An ear, in rows on an earlier round, is left out as before: the graph does not say which way it stands.
+
 **Start and order.** The surface of revolution of the piece's own stitch sizes (`formOf`; an oval's `ovalForm`), right
 side outside. Every piece is filled to 10 % first and then let down (or adjusted) to the asked
 stretch: filled lightly from the start, a piece can keep a fold.
 
 **Checks** (`stuff.test.ts`; `docs/audit/2026-12-23-stuffing/` and `…-stuffing-2/`): volume of a sphere and a prism;
 gradient against finite differences; an even net stays a sphere with wall tension p·R/2; a tube is
-pulled twice as hard round as along; one shape from different starts; bending 3× stiffer or softer;
+pulled twice as hard round as along; one shape from different starts (to 0.7 mm; in the pucker of a top drawn shut, single stitches differ by 1 to 3 mm); bending 3× stiffer or softer;
 the chords' gradient, G/P, and no pull on an even growth; no stitch of a hung part inside the body.
 
 **What the shape rests on.** With the stretch held, three times more or less bending or shear
@@ -883,3 +900,50 @@ heights in much the same range (`models.txt`).
 
 **Limits.** The filling cannot be packed harder in one place. A flat closed end (a base) still domes. A closed
 piece does not touch itself, and there is no gravity: a hanging part's edge sits lower in life, most of all a wide flat one.
+
+### 7.6 On a ball (viewer only, TypeScript only)
+
+Ball lace (an ornament) shown on the balloon it is stiffened on (`onBall.ts`). Not used by `simulate()`, the free, blocked, table or
+stuffed states, or any verdict. No spring constant changes.
+
+**Which pieces** (`ballOf`), from the graph alone. In rounds from a ring, with chain loops, and either
+
+* two pieces, the second worked into the first one's last round in its own last round, and nowhere else, all the way round (no stretch
+  of that edge longer than a third without a join); or
+* one piece that closes again: its last round, stitches and chains side by side, fills at most 0.2 of a flat circle at its distance from the
+  centre along the links (`CLOSED_AT`; an opening 60° wide fills 0.19). A last round of at most 8 stitches is drawn shut, as in §7.5.
+
+Flat lace fills that circle: 0.31 is the least of the 292 such pieces in the library and the fixtures, none of which is taken. Any other piece gets a reason: rows, not begun
+on a ring, solid (that is stuffed), open, two pieces not joined all round, other pieces.
+
+**Shape.** Every particle x_i stays on a sphere of radius R round the origin, x_i = R·y_i/|y_i|, and the spring energy of §3 is least over y (L-BFGS).
+The balloon only holds the stitches out: they slide over it, and no contact between threads is in it. The yarn's middle lies half a
+thread above the balloon, whose size is stated as 2R − thread. Start: down from its pole by a stitch's distance along the links, round by the
+piece's own flat layout; the second half turned over and round until its joins lie on the loops they are worked into. If they run backwards round the
+other half (`corresponding`), both right sides are outside. If they run forwards (`next`), one half can only lie there inside out, and the
+report says so.
+
+**A spiral's turns** (`spiralSteps`). In a piece worked without joins the last chain of a turn and the first stitch of the next are one step apart, as
+any two neighbours on the thread. The network measures that step over the closed ring of the reference layout, as a step up into a new round (N31): 8 to
+16 mm in a mesh whose other steps are 2 mm, so the last loop of every turn hung loose and a slit stood open from pole to pole. From round 3 on that link
+and the two bends across it get their length along the thread, here only: 43 library and corpus patterns have such turns (`spirals.txt`), and their flat
+results stay as they are until swatches are made. The drawing needed nothing: it leaves a strand out only where its ends lie over four stitches apart.
+
+**Which balloon.** The push of the balloon is dE/d ln R = Σ k_q e_q d_q / L_q over all springs (d the length now, e = d − L, 0 for a loose chain).
+The *pull* on the lace is that over Σ k_q d_q of its yarn links (course, wale): the even stretch that would push as hard. Squeezed links
+count against it. On a small balloon the lace carries nothing (0.0 % at 5 % below the suggested
+size); from there on the pull grows fast and evenly, by 0.7 to 0.9 of a balloon's own growth (`pull.txt`), so the size is well defined.
+Suggested: the size at which it is 2 % (`blocking.taut_strain`, what makes a pin taut in §7.3). The range begins where it is a quarter of that,
+and ends where a round's mean stretch reaches 10 % (`blocking.t1`, the limit of easy blocking). Found by bracketing, 7 to 24 solves.
+
+**Rounds that do not fit.** At the suggested size a round stretched more than 6 %, on average or along itself, is *too narrow* for its place; one
+squeezed along itself by more than 2 % is *too full* (its stitches side by side; loose chains say nothing). Rounds with less than 2 % of the yarn, and a round drawn shut and the
+one before it, are not judged. **Assumed:** these limits and the quarter. A mesh of loops forgives a round too wide: the loops open the other way
+and the ball is bigger, still even.
+
+**Checks** (`onBall.test.ts`, `docs/audit/2026-12-24-on-a-ball/`): every stitch at its height; the pull against dE/d ln R by finite differences; right side out for both kinds of
+join; one shape from up to seven starts (0.54 mm rms at most over all stitches; single loops flip, up to 8.5 mm); a spiral's turns close; rounds
+spoilt on purpose are named.
+
+**Limits.** The shape shown is on the balloon. Whether the ball keeps it once the balloon is gone depends on the stiffener, which is not in this, nor is the
+rubber giving way. How a thread stretches is not measured (swatch task 16). The height of the poles, where many threads lie over one another, is not modelled.

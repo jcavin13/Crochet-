@@ -2,9 +2,10 @@
  * The side drawing of a hat, seen from a little above: every round at its own height, in its own colour, with its
  * stripes, puffs, bobbles, raised lines and ribs where they are worked. It shows what the 3D view cannot: a rib
  * folded up, an edge rolled up. The outline is a drawing (a dome, or a flat top), not a simulation; the band is
- * as wide as the stitches make it before it stretches. Pure; millimetres in, SVG paths out.
+ * as wide as the stitches make it before it stretches. Earflaps hang straight down from the edge, at the stitches where
+ * they are worked. Pure; millimetres in, SVG paths out.
  */
-import { isSetOn, type HatPlan, type HatRound } from '@/core/hat';
+import { isSetOn, type FlapPlan, type HatPlan, type HatRound } from '@/core/hat';
 import { stitchParam } from '@/core/params';
 
 export interface Shape { d: string; color?: string }
@@ -22,6 +23,10 @@ export interface Layer {
   /** Lines of increases on the crown. */
   lines: string;
   dots: Dot[];
+  /** Ties. */
+  cords?: { d: string; color?: string };
+  /** One even shade over all of it (0 to 1) in place of the round one. */
+  shade?: number;
 }
 export interface HatDrawing {
   /** x, y, width, height of everything drawn */
@@ -73,18 +78,38 @@ function topCurve(R: number, flat: boolean, rise: number) {
   return along(pts);
 }
 
-interface Row { round: HatRound; from: Ring; to: Ring }
+/**
+ * A brim that stands out: one even slope from the band to the edge, as long as its rounds are high together and as wide at
+ * the edge as its last round's stitches make it. Read round by round the counts are a staircase (six more, six more, none),
+ * and drawn that way a brim comes out too flat; the 3D view (core/sim/brim.ts) lays it within 1 cm of this slope.
+ */
+export function brimSlope(rounds: Pick<HatRound, 'count' | 'height'>[], from: { r: number; z: number }, stitchWidth: number): { r: number; z: number }[] {
+  const long = rounds.reduce((t, r) => t + r.height, 0), out = (rounds[rounds.length - 1].count * stitchWidth) / (2 * Math.PI) - from.r;
+  const wide = Math.min(out, long * 0.985), drop = Math.sqrt(long * long - wide * wide);
+  let s = 0;
+  return rounds.map((r) => { s += r.height / long; return { r: from.r + s * wide, z: from.z - s * drop }; });
+}
+
+/** From where the hat is seen, as worn. Without one: turned a little, so that stripes, texture and one flap show. */
+export type HatView = 'front' | 'side' | 'back';
+/** The part of the hat that faces the eye, in turns from the centre back (the round goes on from there to the right side of the head). */
+const FACING: Readonly<Record<HatView, number>> = { front: 0.5, side: 0.25, back: 0 };
+/** Ties are far longer than the hat is high, so they are drawn at this share of their length (the page says so). */
+export const TIE_DRAWN = 0.4;
+const PLAIN = 0.25 + 0.2 / Math.PI, TURNED = 0.36;
+
+interface Row { round: HatRound; from: Ring; to: Ring; /** see FACING */ facing: number }
 
 /** Marks of one round between its two rings: columns of posts, puffs and bobbles, at the stitches where they are. */
 function marks(row: Row, tallMm: number, wide: number, layer: Layer) {
   const { text, count, color } = row.round, codes = stitchesOf(text, count);
   const seen = (a: number) => Math.cos(a) > 0.04;
   for (const t of row.round.lines ?? []) {
-    const a = 2 * Math.PI * t;
+    const a = 2 * Math.PI * (t - (row.facing === PLAIN ? 0 : row.facing));
     if (seen(a) || row.to.z > -row.to.r * 0.2) layer.lines += `M${at(row.from, a).map(f).join(' ')}L${at(row.to, a).map(f).join(' ')}`;
   }
   if (!codes) return;
-  const angle = (j: number) => (2 * Math.PI * (j + 0.5)) / count - Math.PI / 2 - 0.4;
+  const angle = (j: number) => 2 * Math.PI * ((j + 0.5) / count - row.facing);
   let runStart = -1;
   codes.forEach((c, j) => {
     const a = angle(j);
@@ -117,7 +142,8 @@ export function stitchesOf(text: string, count: number): string[] | null {
   return out.length === count ? out : null;
 }
 
-export function drawHat(p: HatPlan): HatDrawing {
+export function drawHat(p: HatPlan, view?: HatView): HatDrawing {
+  const facing = view ? FACING[view] : p.flaps ? TURNED : PLAIN;
   const TAU = 2 * Math.PI, d = p.design, setOn = isSetOn(d.brim);
   const R = (p.finished.circumferenceCm * 10) / TAU, wideR = (p.finished.sidesCm * 10) / TAU, slouch = wideR > R * 1.05;
   const wideOf = stitchParam(p.params, d.stitch).width;
@@ -143,7 +169,7 @@ export function drawHat(p: HatPlan): HatDrawing {
     L.part = poly(upTo[upTo.length - 1]);
     rs.forEach((r, k) => {
       if (whole || k < rs.length - 1) L.rounds += front(gs[k + 1]);
-      marks({ round: r, from: gs[k], to: gs[k + 1] }, tall(r), wideOf, L);
+      marks({ round: r, from: gs[k], to: gs[k + 1], facing }, tall(r), wideOf, L);
     });
     return L;
   };
@@ -151,7 +177,7 @@ export function drawHat(p: HatPlan): HatDrawing {
 
   if (d.brim === 'bucket' || d.brim === 'sun') {
     // each round as wide as its stitches make it, the rest of its height downwards
-    for (const r of brim) { const g = out[out.length - 1], wide = Math.min((r.count * wideOf) / TAU, g.r + r.height * 0.985); out.push({ r: wide, z: g.z - Math.sqrt(Math.max(0, r.height ** 2 - (wide - g.r) ** 2)), x: 0 }); }
+    for (const g of brimSlope(brim, brimFrom, wideOf)) out.push({ ...g, x: 0 });
     layers.push(layer(brim, out, true, tall), layer(body, rings, true, tall));
   } else if (d.brim === 'rolled') {
     // a roll as thick as it is deep, standing on the edge
@@ -168,7 +194,7 @@ export function drawHat(p: HatPlan): HatDrawing {
     const cuff: Ring[] = Array.from({ length: seen + 1 }, (_, k) => ({ r: k ? R2 : R + 0.5, z: bottom + deep - k * each, x: 0 }));
     const L: Layer = { areas: [], part: strip(cuff), rounds: '', ridges: '', hollows: '', lines: '', dots: [] };
     L.areas.push({ d: L.part, color: own[own.length - 1].color });
-    for (let k = 0; k < seen; k++) marks({ round: own[own.length - 1], from: cuff[k], to: cuff[k + 1] }, each, wideOf, L);
+    for (let k = 0; k < seen; k++) marks({ round: own[own.length - 1], from: cuff[k], to: cuff[k + 1], facing }, each, wideOf, L);
     L.rounds = front(cuff[0]);
     layers.push(L);
   } else if (brim.length) {
@@ -177,17 +203,64 @@ export function drawHat(p: HatPlan): HatDrawing {
     else layers.push(layer([...body, ...brim], [...rings, ...out.slice(1)], true, tall));
   } else layers.push(layer(body, rings, true, tall));
 
-  // a slouchy hat leans: everything above its band moves over, the top the most
-  const lean = slouch ? wideR * 0.42 : 0;
-  if (lean) {
+  if (p.flaps) {
+    const edge = out[out.length - 1], hung = p.flaps.at.map((n) => hangFlap(p.flaps!, n, p.stitches, { r: R, z: edge.z, x: 0 }, facing, stitchParam(p.params, 'ch').width));
+    layers.unshift(...hung.flatMap((h) => (h.far ? [h.far] : []))); layers.push(...hung.flatMap((h) => (h.near ? [h.near] : [])));
+  }
+
+  // a slouchy hat leans: everything above its band moves over, the top the most. With flaps it is plain where the face
+  // is, and the hat falls to the back: away from the face, or straight towards or away from the eye.
+  const lean = wideR * 0.42 * (!p.flaps ? 1 : view === 'front' || view === 'back' ? 0 : -1);
+  if (slouch) {
     const lower = -brimFrom.z * COS, upper = -rings[0].z * COS;
     const move = (x: number, y: number): Pt => { const t = Math.max(0, Math.min(1.2, (lower - y) / (lower - upper))); return [x + lean * t ** 1.7, y + wideR * 0.16 * t ** 2.4]; };
     for (const L of layers) moved(L, move);
   }
   const xs: number[] = [], ys: number[] = [];
-  for (const L of layers) for (const [, x, y] of L.part.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)) { xs.push(+x); ys.push(+y); }
+  for (const L of layers) for (const [, x, y] of `${L.part}${L.cords?.d ?? ''}`.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)) { xs.push(+x); ys.push(+y); }
   const x0 = Math.min(...xs) - 4, y0 = Math.min(...ys) - 4;
   return { box: [x0, y0, Math.max(...xs) + 4 - x0, Math.max(...ys) + 4 - y0], layers };
+}
+
+/** One flap, hanging straight down from the edge: the part on the near side of the hat, and the part on the far side, whose inside shows. */
+function hangFlap(F: FlapPlan, start: number, band: number, edge: Ring, facing: number, chain: number): { near?: Layer; far?: Layer } {
+  const TAU = 2 * Math.PI, mid = (start + F.stitches / 2) / band - facing, centre = TAU * (mid - Math.round(mid));
+  const widths = [F.counts[0], ...F.counts], ring = (k: number): Ring => ({ ...edge, z: edge.z - k * F.rowMm });
+  const half = (k: number) => (TAU * widths[k]) / band / 2;
+  // the edge as yarn lies, not as a saw: corners cut twice, from the hat's edge to the middle of the tip
+  let side: Pt[] = [...widths.map((_, k): Pt => [half(k), k]), [0, widths.length - 1]];
+  for (let n = 0; n < 2; n++) side = side.flatMap((q, k): Pt[] => {
+    const o = side[k + 1], mix = (t: number): Pt => [q[0] + t * (o[0] - q[0]), q[1] + t * (o[1] - q[1])];
+    return k === side.length - 1 ? [q] : k === 0 ? [q, mix(0.75)] : k === side.length - 2 ? [mix(0.25)] : [mix(0.25), mix(0.75)];
+  });
+  /** The flap between two angles, seen or not; the angle runs on past the side of the hat. */
+  const piece = (lo: number, hi: number, inside: boolean): Layer | undefined => {
+    const L: Layer = { areas: [], part: '', rounds: '', ridges: '', hollows: '', lines: '', dots: [], shade: inside ? 0.42 : 0.05 + 0.2 * Math.min(1, Math.abs(centre) / (Math.PI / 2)) };
+    const left: Pt[] = [], right: Pt[] = [];
+    const line = (k: number, h: number): Pt[] | undefined => {
+      const a = Math.max(lo, centre - h), b = Math.min(hi, centre + h);
+      return b - a < 1e-6 ? undefined : Array.from({ length: 9 }, (_, i) => at(ring(k), a + ((b - a) * i) / 8));
+    };
+    side.forEach(([h, k], n) => {
+      const l = line(k, h);
+      if (!l) return;
+      if (n === 0) left.push(...l.slice().reverse()); else { left.push(l[0]); right.push(l[8]); }
+    });
+    for (let k = 1; k < widths.length; k++) { const l = line(k, half(k)); if (l) L.rounds += `M${l.map((q) => q.map(f).join(' ')).join('L')}`; }
+    if (left.length < 10) return undefined;
+    L.part = poly([...left, ...right.reverse()]);
+    L.areas = [{ d: L.part, color: F.color }];
+    if (F.ties && centre >= lo && centre < hi) {
+      // a tie hangs from the middle of the tip
+      const [x, y] = at(ring(widths.length - 1), centre), long = F.ties * chain * COS * TIE_DRAWN, out = Math.sign(centre || 1) * 5;
+      L.cords = { d: `M${f(x)} ${f(y)}C${f(x + out)} ${f(y + long * 0.3)} ${f(x - out)} ${f(y + long * 0.65)} ${f(x + out * 0.4)} ${f(y + long)}`, color: F.color };
+    }
+    return L;
+  };
+  const H = Math.PI / 2, near = piece(-H, H, false);
+  const far = [piece(-3 * H, -H, true), piece(H, 3 * H, true)].filter((x): x is Layer => !!x);
+  // a flap at the very back of the view crosses the far middle: one piece on either side of it
+  return { near, far: far.length > 1 ? { ...far[0], part: far[0].part + far[1].part, areas: [...far[0].areas, ...far[1].areas], rounds: far[0].rounds + far[1].rounds, cords: far[0].cords ?? far[1].cords } : far[0] };
 }
 
 /** The near side between the first and the last ring, with the ends as the rings between them bulge. */

@@ -1,0 +1,69 @@
+title: Plain hat
+terms: US
+notation: 2
+yarn: medium-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+colors: A Moss #6f7f55
+source: generated (hat designer)
+license: CC0-1.0
+notes: For a 56 cm head. The band is 52.6 cm around before it stretches, 6 % smaller than the head. Crown to edge 19.1 cm along the fabric. Two earflaps, 11.1 cm wide and 9.3 cm deep. Gauge 15.4 sts x 16.2 rounds = 10 cm in sc (estimated, make a swatch). Worked in a spiral, right side facing you; mark the first stitch of each round.
+
+piece Hat:
+shape: circle
+# Crown: a flat circle, worked from the middle out.
+Rnd 1 (A): mr, 6 sc in ring. (6)
+Rnd 2: inc x6. (12)
+Rnd 3: *sc, inc* x6. (18)
+Rnd 4: *inc, 2 sc* x6. (24)
+Rnd 5: *3 sc, inc* x6. (30)
+Rnd 6: *sc, inc, 3 sc* x6. (36)
+Rnd 7: *5 sc, inc* x6. (42)
+Rnd 8: *2 sc, inc, 4 sc* x6. (48)
+Rnd 9: *7 sc, inc* x6. (54)
+Rnd 10: *3 sc, inc, 5 sc* x6. (60)
+# The crown begins to turn down here.
+Rnd 11: sc in each st around. (60)
+Rnd 12: *9 sc, inc* x6. (66)
+Rnd 13: sc in each st around. (66)
+Rnd 14: *4 sc, inc, 6 sc* x6. (72)
+Rnd 15: sc in each st around. (72)
+Rnd 16: *11 sc, inc* x6. (78)
+Rnd 17: sc in each st around. (78)
+Rnd 18: *5 sc, inc, 20 sc* x3. (81)
+# Crown done: 81 stitches. Now work the sides, without increases.
+Rnds 19-30: sc in each st around. (81)
+Rnd 31: sc in each st around, fasten off. (81)
+
+piece Right flap:
+# Earflaps, worked in rows from the edge down. The beginning of Rnd 31 is at the centre back. Hold the hat with the right side facing you and the edge up.
+# Right flap, as worn: from the centre back leave 9 sts free in the direction you worked, and join new yarn in the next one. (If you crochet left-handed this is the left flap. Both are alike.)
+Row 1 (A): sk next 9 sts of Rnd 31 of Hat, sc in next 17 sts of Rnd 31 of Hat, turn. (17)
+Rows 2-8: ch 1, sc in each st across, turn. (17)
+# Shape the end: one stitch fewer at both ends of a row.
+Row 9: ch 1, sc2tog, sc in next 13 sts, sc2tog, turn. (15)
+Row 10: ch 1, sc in each st across, turn. (15)
+Row 11: ch 1, sc2tog, sc in next 11 sts, sc2tog, turn. (13)
+Row 12: ch 1, sc2tog, sc in next 9 sts, sc2tog, turn. (11)
+Row 13: ch 1, sc2tog, sc in next 7 sts, sc2tog, turn. (9)
+Row 14: ch 1, sc2tog, sc in next 5 sts, sc2tog, turn. (7)
+Row 15: ch 1, sc2tog, sc in next 3 sts, sc2tog, fasten off. (5)
+
+piece Left flap:
+# Left flap, the same as the right one. Count again from the centre back: 55 sts on, join new yarn in the next one. 29 sts stay free at the front and 9 sts after this flap.
+Row 1 (A): sk next 55 sts of Rnd 31 of Hat, sc in next 17 sts of Rnd 31 of Hat, turn. (17)
+Rows 2-8: ch 1, sc in each st across, turn. (17)
+# Shape the end: one stitch fewer at both ends of a row.
+Row 9: ch 1, sc2tog, sc in next 13 sts, sc2tog, turn. (15)
+Row 10: ch 1, sc in each st across, turn. (15)
+Row 11: ch 1, sc2tog, sc in next 11 sts, sc2tog, turn. (13)
+Row 12: ch 1, sc2tog, sc in next 9 sts, sc2tog, turn. (11)
+Row 13: ch 1, sc2tog, sc in next 7 sts, sc2tog, turn. (9)
+Row 14: ch 1, sc2tog, sc in next 5 sts, sc2tog, turn. (7)
+Row 15: ch 1, sc2tog, sc in next 3 sts, sc2tog, fasten off. (5)
+
+# Finish: weave in the ends, and close the hole in the middle with the starting end.
+
+make Hat: Hat.
+make Right flap: Right flap.
+make Left flap: Left flap.

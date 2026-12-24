@@ -1,6 +1,6 @@
 // 3D page: the spring simulation of a pattern — watch it grow round by round, relaxed or blocked,
 // and compare the simulated shape with the analytic flatness check.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
 import type { Pattern } from '@/core/graph';
@@ -21,6 +21,7 @@ import { chartStepLabel } from '@/features/chart/stepLabel';
 import type { PinMode } from '@/core/sim';
 import { pieceColor, roundColor, toCss, type Palette } from './topology';
 import { LOOK_OPTIONS, useLook, type Look } from './look';
+import { BallCard } from './onBall';
 import { STUFF0, StuffedCard, type StuffChoice } from './stuffed';
 import './sim.css';
 
@@ -92,6 +93,9 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const [playing, setPlaying] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   const [status, setStatus] = useState<SimStatus | null>(null);
+  // ball lace opens on a ball, unless the person has chosen another view
+  const chosen = useRef(false), [balloon, setBalloon] = useState(true);
+  useEffect(() => { if (status?.isBall && !chosen.current) setMode('ball'); }, [status?.isBall]);
   const onStatus = useCallback((s: SimStatus) => setStatus(s), []);
 
   const analyticRound = flat.rounds[round];
@@ -143,14 +147,14 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
         <div className="sim-main">
           <div className="sim-toolbar">
             <SegmentedControl<SimMode> label="Show" value={mode}
-              onChange={(v) => { setPlaying(false); setMode(v); }}
-              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, status?.hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: 'Stuffed', title: modeText('stuffed', kind) }])]} />
+              onChange={(v) => { setPlaying(false); chosen.current = true; setMode(v); }}
+              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, status?.hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: 'Stuffed', title: modeText('stuffed', kind) }]), ...(status?.isBall ? [{ value: 'ball' as const, label: 'On a ball', title: modeText('ball', kind) }] : [])]} />
             {status?.renderer !== 'svg' && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
             <span className="spacer" />
             <IconButton icon="cube" label="Reset view" onClick={() => setResetKey((k) => k + 1)} />
           </div>
           <SimView pattern={pattern} params={params} uptoRound={round} blocked={blocked} colorBy={prefs.colorBy === 'piece' && !isProject ? 'round' : prefs.colorBy}
-            onStatus={onStatus} resetViewKey={resetKey} table={table} stuff={mode === 'stuffed' ? stuff : undefined} onStuff={setStuff} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />
+            onStatus={onStatus} resetViewKey={resetKey} table={table} stuff={mode === 'stuffed' ? stuff : undefined} onStuff={setStuff} ball={mode === 'ball'} balloon={balloon ? undefined : false} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />
           <p className="sim-mode-note small muted" data-testid="sim-mode-note">{modeText(mode, kind, status?.hollow)}</p>
           <div className="sim-roundbar">
             <Button className="sim-play" variant={playing ? 'default' : 'primary'} onClick={play} aria-pressed={playing}
@@ -233,7 +237,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             <label className="sim-check small"><input type="checkbox" checked={prefs.showPins} onChange={(e) => setPrefs({ ...prefs, showPins: e.target.checked })} /> Show the pins</label>
           </Card>
 
-          {mode === 'stuffed' ? <StuffedCard choice={stuff} onChange={setStuff} report={status?.stuffed} /> : <Card>
+          {mode === 'stuffed' ? <StuffedCard choice={stuff} onChange={setStuff} report={status?.stuffed} /> : mode === 'ball' ? <BallCard report={status?.ball} graph={pattern.graph} shown={balloon} onShown={setBalloon} /> : <Card>
             <h2 className="ui-card__title">Shape</h2>
             <dl className="sim-shape">
               <dt>{shapeRowLabel(mode, status?.hollow)}</dt>
@@ -310,17 +314,19 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             <ul className="sim-limits">
               <li>{asYarn ? 'Only the places of the stitches are calculated; the yarn is drawn on them. Its thickness is typical for the yarn, and it does not push back where stitches crowd.' : 'Stitch-level springs, not yarn: it shows the shape, not the drape or the texture.'}</li>
               <li>Typical stitch sizes for the chosen yarn and hook (estimated, not measured); your tension will differ.</li>
-              <li>{mode === 'stuffed'
+              <li>{mode === 'ball'
+                ? 'No gravity and no self-collision. The balloon only holds the stitches out: they slide over it freely, and neither starch nor the rubber giving way is part of it.'
+                : mode === 'stuffed'
                 ? 'No gravity and no self-collision. The filling pushes evenly, like air: it does not clump, and it cannot be packed tighter in one place.'
                 : 'No gravity, no stuffing, and no self-collision: strong ruffles may pass through themselves, and closed shapes relax like an empty bag.'}</li>
               {intended && <li>There is no Stuffed view: this piece is meant to lie flat, so it has no inside to stuff.</li>}
-              {mode !== 'stuffed' && <><li>It reacts to mismatches of a few percent; the stitch-count check allows ±{Math.round(simConfig.flatness.tol * 100)} %. When they differ, neither is the final word: the 3D shape is a tendency, not a verdict.</li>
+              {mode !== 'stuffed' && mode !== 'ball' && <><li>It reacts to mismatches of a few percent; the stitch-count check allows ±{Math.round(simConfig.flatness.tol * 100)} %. When they differ, neither is the final word: the 3D shape is a tendency, not a verdict.</li>
               <li>Ruffled and closed shapes have several stable forms; the one shown is one of them.</li></>}
             </ul>
             {status && (
               <p className="small muted">
                 {status.nNodes} stitches · {status.renderer === 'webgl' ? '3D' : 'flat projection'}
-                {status.accuracy === 'fast' && mode !== 'stuffed' && ' · large piece: solved to a looser tolerance, so the shape measures are approximate'}
+                {status.accuracy === 'fast' && mode !== 'stuffed' && mode !== 'ball' && ' · large piece: solved to a looser tolerance, so the shape measures are approximate'}
                 {status.converged === false && ' · did not fully settle'}
               </p>
             )}

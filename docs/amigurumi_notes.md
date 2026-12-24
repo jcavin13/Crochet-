@@ -194,6 +194,9 @@ wide flat brim or tutu waves and droops a little; in life its weight decides how
 that is narrower than the body below its join bunches up, and the view says so. Feet and muzzles begun on
 a chain are filled as well.
 
+A part in plain rows on the open last round of a piece shown as if sewn on (an earflap, a bag's flap) goes straight on from that edge.
+An ear in rows on an earlier round is still left out.
+
 Not covered: sewn-on limbs, firmer packing in one place, the weight of a skirt, and a skirt that points
 up: the pattern does not say so to the 3D view, which lets every part hang towards round 1. A skirt that hangs down
 shows its wrong side, because the pattern works it in the body's own direction (issue AM-skirt-side); the written
