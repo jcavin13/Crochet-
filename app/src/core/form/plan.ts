@@ -4,13 +4,14 @@ import type { Memory } from '../ball/build';
 import { each, inRing, inSt, st, tog } from '../ball/weave';
 import { roundText } from '../ball/text';
 import { compilePattern } from '../notation';
+import type { Tier } from '../ball/model';
 import type { Op } from '../generate/types';
 import { paramSetById, simConfig, type ParamSet } from '../params';
 import { buildNetwork } from '../sim/network';
 import { setupForm } from '../sim/onForm';
 import { categoryKey, diameterFor, estimateYarn } from '../yarn';
 import { FormBuild, profileOf, roundKey } from './build';
-import { finish, SHELLS, VEES, WIDER } from './edges';
+import { archOf, finish, SHELLS, VEES, WIDER } from './edges';
 import { draftsOn, fromBalls } from './ideas';
 import { formText, neckOf, type FormSpec } from './shape';
 import { formPatternText, headOf, lettered } from './text';
@@ -20,30 +21,37 @@ interface Candidate { b: FormBuild; foot: number; cost: number }
 /** A link stretched by more than this stands out, as on a ball. */
 const STRAINED = 0.4;
 
-/** Everything the design could be on this form, best first by the pencil. `more`: how much further than the pencil says the rounds reach, mm. */
-function candidates(d: FormDesign, spec: FormSpec, params: ParamSet, over: number, more: number, avoid: ReadonlySet<string> = new Set()): Candidate[] {
+const loopsIn = (t: Tier | undefined): number => (t?.spots ?? []).filter((x) => x.e.kind === 'sp').length;
+/** Everything the design could be on this form, best first by the pencil. `more`: how much further than the pencil says the rounds reach, mm; `like`: loops of a repeat in the last round of the half before. */
+function candidates(d: FormDesign, spec: FormSpec, params: ParamSet, over: number, more: number, avoid: ReadonlySet<string> = new Set(), like?: number): Candidate[] {
   const on = profileOf(spec), memory: Memory = new Map(), list: Candidate[] = [], seen = new Set<string>(), sleeve = spec.kind === 'jar', /** (an angel's second colour is that of its halo) */ idea: FormDesign = d.shape === 'angel' ? { ...d, second: undefined } : d, over_ = sleeve || spec.kind === 'doll'; let why = '';
   const first = new FormBuild(on, d.order, params, over);
-  for (const draft of draftsOn(idea, { sleeve: over_, design: idea }, first.end)) {
+  const half = spec.kind === 'egg', sc = params.stitches.sc;
+  // (loops of an egg's half over four stitches or over three: the lower ones leave more room for the lace)
+  for (const [draft, gap] of draftsOn(idea, { sleeve: over_, design: idea }, first.end).flatMap((x) => (half && !fromBalls(d.idea) ? [[x, 4], [x, 3]] as const : [[x, 4]] as const))) {
     const b = new FormBuild(on, d.order, params, over, memory); let own = 0, foot = 0;
     b.avoid = avoid;
     if (sleeve) b.past = -more;
-    if (spec.kind === 'egg' && !fromBalls(d.idea)) b.spare = params.stitches.sc.height;
+    // (before the loops of an egg's half the lace lies tauter than the pencil says)
+    if (half && !fromBalls(d.idea)) { b.spare = sc.height + (gap === 4 ? 1.45 : 1.05) * sc.width; b.hem = 1.065; }
     try {
       // a sleeve begins with a close round of sc in a ring of chains, just as long as the jar is round
       if (sleeve) b.put([inRing(st('sc', Math.max(4, Math.round((b.arc(3) * over) / params.stitches.sc.width))))]);
       if (spec.kind === 'doll') { head(b, neckOf(spec) / over); b.top = b.s; }
-      own = draft.make(b) || 0; foot = b.rounds.length; finish(b, d.edge, d.flare ?? 0);
+      own = draft.make(b) || 0; foot = b.rounds.length; finish(b, d.edge, d.flare ?? 0, gap);
       // (the loops of an egg's half reach to the line where the other half begins, not over it)
       if (spec.kind === 'egg') foot = b.rounds.length;
     } catch (e) { if (!(e instanceof BallError) && !/no such place|cannot start/.test(String(e))) throw e; why = e instanceof Error ? e.message : String(e); continue; }
     if (seen.has(b.id)) continue;
     seen.add(b.id);
-    const rs = b.rounds.slice(sleeve ? 1 : b.top ? b.rounds.findIndex((r) => r.tier.s > b.top + 0.1) : 0, foot), wide = rs.map((r) => r.tier.width / r.tier.arc), off = Math.abs(b.rounds[foot - 1].tier.s + (sleeve ? 0 : more) - b.end);
+    const rs = b.rounds.slice(sleeve ? 1 : b.top ? b.rounds.findIndex((r) => r.tier.s > b.top + 0.1) : 0, foot), wide = rs.map((r) => r.tier.width / r.tier.arc), off = Math.abs(b.rounds[foot - 1].tier.s + (half ? archOf(b) : 0) + (sleeve ? 0 : more) - b.end);
     const tight = wide.reduce((s, x) => s + Math.max(0, 1 - x), 0), full = rs.reduce((s, r, k) => s + Math.max(0, wide[k] - 1.35) + r.tier.crowd, 0), long = rs.reduce((s, r) => s + Math.max(0, ...r.tier.spots.map((x) => (x.e.kind === 'sp' ? x.e.len - 7 : 0))), 0);
     // (round a jar the close round at the foot, which all but rows of fans have, is to be as wide as it to within two or three hundredths: which stitch it is made of tells)
-    const last = wide[wide.length - 1], hemmed = sleeve && d.idea !== 'boughs' ? 8 * Math.max(0, 1.027 - last, last - 1.055) : 0;
-    list.push({ b, foot, cost: hemmed + (sleeve ? 0.3 : 1) * Math.max(0, off - 0.4) + 4 * tight + 6 * full + 0.12 * long + (draft.cost ?? 0) + own });
+    // (the same for the close round that the loops of an egg's half hang on)
+    const egg = spec.kind === 'egg' && !fromBalls(d.idea), last = wide[wide.length - (egg ? 2 : 1)], hemmed = egg ? 8 * Math.max(0, 1.03 - last, last - 1.1) : sleeve && d.idea !== 'boughs' ? 8 * Math.max(0, 1.027 - last, last - 1.055) : 0;
+    // (the ribbon goes to and fro through the loops of an egg's two halves: easier, and neater, where there are as many)
+    const uneven = like !== undefined && loopsIn(b.tier) !== like ? 3 : 0;
+    list.push({ b, foot, cost: uneven + hemmed + (sleeve ? 0.3 : 1) * Math.max(0, off - 0.4) + 4 * tight + 6 * full + 0.12 * long + (draft.cost ?? 0) + own });
   }
   if (!list.length) throw new FormError(`This cannot be worked out in this size.${why ? ` ${why}` : ''}`);
   const rank = (x: Candidate) => Math.round(1e7 * x.cost);
@@ -109,9 +117,9 @@ function tried(d: FormDesign, spec: FormSpec, params: ParamSet, rounds: FormRoun
 }
 
 /** The rounds with the pencil only: the best draft whose text compiles without a word of complaint, as if it fitted exactly. */
-function sketchPiece(d: FormDesign, spec: FormSpec): FormPiece {
+function sketchPiece(d: FormDesign, spec: FormSpec, like?: number): FormPiece {
   const params = paramSetById(d.threadId)!, usual = spec.kind === 'jar' ? 1.06 : 1.04;
-  for (const x of candidates(d, spec, params, usual, 0).slice(0, 12)) {
+  for (const x of candidates(d, spec, params, usual, 0, undefined, like).slice(0, 12)) {
     const to = { ...spec, to: x.foot }, rounds = roundsOf(x.b, d.order, x.foot, spec.kind === 'jar', !!d.second && d.idea === 'tiers'), { piece: name, ...alone } = to;
     const c = compilePattern([...headOf(d, params), `form: ${formText([alone])}`, '', ...lettered(rounds)].join('\n'));
     if (c.pattern && !c.diagnostics.some((q) => q.severity !== 'info')) return { ...(name ? { name } : {}), spec: to, rounds, size: 1, ...(spec.kind === 'jar' ? { tall: spec.high! } : {}), narrow: [], full: [], worst: 0 };
@@ -120,14 +128,14 @@ function sketchPiece(d: FormDesign, spec: FormSpec): FormPiece {
 }
 
 /** Of the drafts that look best the first that fits the form asked for with no round too narrow or too full; else the one that comes nearest. */
-export function planPiece(d: FormDesign, spec: FormSpec, tries = 10, patience = Infinity, late: () => boolean = () => false): FormPiece {
+export function planPiece(d: FormDesign, spec: FormSpec, tries = 10, patience = Infinity, late: () => boolean = () => false, like?: number): FormPiece {
   const params = paramSetById(d.threadId);
   if (!params) throw new FormError(`There are no stitch sizes for "${d.threadId}".`);
   let over = 1.03, more = 0, best: FormPiece | undefined, least = Infinity, left = tries;
   // rounds of fans that lay badly are not made again: the next pass looks for others in their place
   const avoid = new Set<string>(), learns = d.idea === 'boughs';
   for (let pass = 0; pass < (learns ? 6 : 4) && left > 0; pass++) {
-    const tugs: number[] = [], list = candidates(d, spec, params, over, more, avoid), found: number[] = [];
+    const tugs: number[] = [], list = candidates(d, spec, params, over, more, avoid, like), found: number[] = [];
     for (const x of list.slice(0, 14)) {
       if (left <= 0 || found.length >= Math.ceil(tries / 2)) break;
       const p = tryOn(d, { ...spec, to: x.foot }, params, roundsOf(x.b, d.order, x.foot, spec.kind === 'jar', !!d.second && d.idea === 'tiers'));
@@ -179,18 +187,19 @@ const WINGS: readonly string[][] = [
 ];
 
 /** The design worked out and written down. */
-export const planForm = (d: FormDesign, tries = 10): FormPlan => whole(d, (f) => planPiece(d, f, tries));
+export const planForm = (d: FormDesign, tries = 10): FormPlan => whole(d, (f, like) => planPiece(d, f, tries, Infinity, undefined, like));
 /**
  * The same plan, but only if one of the first few drafts of each piece is good; else it gives up. For looking through many designs: most of the
  * time goes into those that never come out well. `late`: there is no time for another draft.
  */
-export const planIfGood = (d: FormDesign, patience = 4, late?: () => boolean): FormPlan => whole(d, (f) => planPiece(d, f, 10, patience, late));
+export const planIfGood = (d: FormDesign, patience = 4, late?: () => boolean): FormPlan => whole(d, (f, like) => planPiece(d, f, 10, patience, late, like));
 /** The same with the pencil only: quick, its size good to a few per cent, nothing tried on. */
-export const sketchForm = (d: FormDesign): FormPlan => whole(d, (f) => sketchPiece(d, f));
-function whole(d: FormDesign, piece: (f: FormSpec) => FormPiece): FormPlan {
+export const sketchForm = (d: FormDesign): FormPlan => whole(d, (f, like) => sketchPiece(d, f, like));
+function whole(d: FormDesign, piece: (f: FormSpec, like?: number) => FormPiece): FormPlan {
   const params = paramSetById(d.threadId);
   if (!params) throw new FormError(`There are no stitch sizes for "${d.threadId}".`);
-  const pieces = formsOf(d).map(piece);
+  const pieces: FormPiece[] = [];
+  for (const f of formsOf(d)) { const before = d.shape === 'egg' ? pieces[0]?.rounds : undefined; pieces.push(piece(f, before && loopsIn(before[before.length - 1].tier))); }
   const extra = d.shape === 'angel' ? ['', '# Two wings, alike, worked in rows: turn after every row.', 'piece Wing:', ...WINGS[(d.form ?? 0) % WINGS.length], '', 'piece Halo:', `Rnd 1 (${d.second ? 'B' : 'A'}): ch 24, join to form ring, ch 1, 34 sc in ring, join, fasten off. (34)`, '', 'make Body: Body.', 'make Left wing: Wing.', 'make Right wing: Wing.', 'make Halo: Halo.'] : [];
   const p: FormPlan = { design: d, params, pieces, stitches: 0, threadM: 0, warnings: [], text: '' };
   if (d.shape === 'angel') p.pieces = p.pieces.map((x) => ({ ...x, name: 'Body', rounds: x.rounds.map((r) => (r.n === headClosed(x) ? { ...r, before: ['Put the ball into the head now, before it closes round it.'] } : r)) }));
