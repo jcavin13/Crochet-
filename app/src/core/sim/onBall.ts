@@ -9,6 +9,7 @@ import { stitchParam, type SimConfig } from '../params';
 import { GATHER_MAX } from './closedSurface';
 import { dsincos, npMean } from './detmath';
 import { referenceEmbedding } from './embedding';
+import { vectors, type Vectors } from './fastpass';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { BEND_COURSE, COURSE, countsAsStitch, roundNodeIds, WALE, type Network } from './network';
 
@@ -126,9 +127,12 @@ export function ballStart(net: Network, cfg: SimConfig, ball: Ball): Float64Arra
 export class BallSettle {
   readonly opt: Lbfgs;
   private readonly x: Float64Array;
-  constructor(net: Network, readonly R: number, Y: Float64Array, gtol = 1e-3) {
+  private readonly room: Vectors | null;
+  /** `fast`: with the faster loop where there is one (fastpass.ts); it is let go when the solver is done, so it has to be run to its end at once. */
+  constructor(net: Network, readonly R: number, Y: Float64Array, gtol = 1e-3, fast = false) {
     const N = net.nParticles, x = this.x = new Float64Array(3 * N), gx = new Float64Array(3 * N);
     const S: SpringSet = { n: N, m: net.m, I: net.I, J: net.J, L: net.L, kL: Float64Array.from(net.k, (k, q) => k / net.L[q]), slack: net.slack };
+    this.room = fast ? vectors(3 * N, 43) : null; // (20 pairs, the direction, and a pair on its way in)
     this.opt = new Lbfgs((y, gy) => {
       this.lay(y);
       const E = springEnergy(S, x, gx);
@@ -137,10 +141,10 @@ export class BallSettle {
         gy[o] = k * (gx[o] - t * a); gy[o + 1] = k * (gx[o + 1] - t * b); gy[o + 2] = k * (gx[o + 2] - t * c);
       }
       return E;
-    }, Y, { gtol: gtol * R, maxIter: 20000 });
+    }, Y, { gtol: gtol * R, maxIter: 20000, vectors: this.room });
   }
   private lay(y: ArrayLike<number>) { const { x, R } = this; for (let o = 0; o < x.length; o += 3) { const k = R / Math.sqrt(y[o] * y[o] + y[o + 1] * y[o + 1] + y[o + 2] * y[o + 2]); x[o] = k * y[o]; x[o + 1] = k * y[o + 1]; x[o + 2] = k * y[o + 2]; } }
-  run(deadline = Infinity) { return this.opt.run(deadline); }
+  run(deadline = Infinity) { const st = this.opt.run(this.room ? Infinity : deadline); this.room?.free(); return st; }
   /** positions on the sphere */
   positions(): Float64Array { this.lay(this.opt.x); return Float64Array.from(this.x); }
 }
@@ -240,7 +244,7 @@ export interface BallReport extends BallFit {
   insideOut: boolean;
   solves: number; iterations: number;
 }
-export interface BallOptions { /** a balloon of this size (mm across) instead of the one that fits */ diameter?: number; /** the thread's thickness, mm */ thread?: number }
+export interface BallOptions { /** a balloon of this size (mm across) instead of the one that fits */ diameter?: number; /** the thread's thickness, mm */ thread?: number; /** for work that is not cut in slices: about a third less time, the same numbers */ fast?: boolean }
 
 type Try = { R: number; pull: Pull };
 
@@ -308,7 +312,7 @@ export function setupBall(whole: Network, cfg: SimConfig, o: BallOptions = {}) {
     /** Goes on until all is known; with `fit` only until the lace has settled at the size suggested (`fit()`): the range of sizes takes about as long again. */
     run(deadline = Infinity, until: 'fit' | 'end' = 'end'): 'running' | 'done' {
       while (!result && !(until === 'fit' && best)) {
-        now ??= new BallSettle(net, R, Y, goal === 'settle' ? 2e-4 : 2e-3);
+        now ??= new BallSettle(net, R, Y, goal === 'settle' ? 2e-4 : 2e-3, o.fast);
         const st = now.run(deadline), X = now.positions();
         if (goal === 'size' || goal === 'settle') shown = X;
         if (st === 'running') return 'running';

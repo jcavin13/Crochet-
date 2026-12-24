@@ -106,11 +106,14 @@ function fitting(p: BallPlan, pattern: Pattern): Fitting | null {
   fittings.set(key, f);
   return f;
 }
+/** Told of every draft that has been put on its balloon: a sign of life for whoever waits. */
+let tell: () => void = () => {};
+export const onTried = (f: () => void): void => { tell = f; };
 function settled(p: BallPlan, pattern: Pattern): Fitting | null {
   const net = buildNetwork(pattern.graph, p.params, simConfig);
   if (!ballOf(net).ok) return null;
-  const job = setupBall(net, simConfig, { thread: diameterFor(categoryKey(p.params.yarn_weight)) }), per = pattern.graph.rounds.length / (p.design.construction === 'halves' ? 2 : 1);
-  job.run(Infinity, 'fit');
+  const job = setupBall(net, simConfig, { thread: diameterFor(categoryKey(p.params.yarn_weight)), fast: true }), per = pattern.graph.rounds.length / (p.design.construction === 'halves' ? 2 : 1);
+  job.run(Infinity, 'fit'); tell();
   const fit = job.fit()!, { worst } = fit.pull;
   return { fit, per, ...(worst.stretch > STRAINED ? { strained: (pattern.graph.nodes[worst.node].round % per) + 1 } : {}), report: () => { job.run(); return job.report()!; } };
 }
@@ -133,17 +136,16 @@ function worn(p: BallPlan, pattern: Pattern): { plan: BallPlan; whole(write: boo
 export function planOfText(d: BallDesign, text: string): BallPlan {
   const params = paramSetById(d.threadId), c = compilePattern(text);
   if (!params || !c.pattern) throw new BallError('This pattern could not be read.');
-  const rounds = roundsLike(d, text);
-  const p = worn({ design: d, params, rounds, stitches: c.pattern.graph.nodes.length, finishedCm: d.diameterCm, offPct: 0, ...threadOf(c.pattern, params), warnings: [], text }, c.pattern);
+  const p = worn({ design: d, params, rounds: [], stitches: c.pattern.graph.nodes.length, finishedCm: d.diameterCm, offPct: 0, ...threadOf(c.pattern, params), warnings: [], text }, c.pattern);
   if (!p) throw new BallError('This pattern does not close round a ball.');
-  return p.whole(false);
+  return { ...p.whole(false), rounds: roundsLike(d, text) };
 }
 /** The rounds as the designer has them in mind: of the draft that comes to this text; if none does any longer, of the one it would sketch. */
 function roundsLike(d: BallDesign, text: string): BallPlan['rounds'] {
   const has = new Set(text.split('\n').map((l) => l.replace(/^(Rnd \d+) \([AB]\):/, '$1:'))), same = (rounds: BallPlan['rounds']) => rounds.slice(0, -1).every((r) => has.has(`Rnd ${r.n}: ${r.text}. ${r.counted}`));
   try {
-    // (the size correction of `planned` goes in thousandths: the likely ones, the nearest first)
-    const usual = tautOver(d.idea), overs = [usual, ...Array.from({ length: 81 }, (_, k) => (Math.round(1000 * usual) + k - 40) / 1000).sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual))];
+    // (the size correction of `planned` goes in thousandths: a few on either side, the nearest first; no more, as each takes a moment)
+    const usual = tautOver(d.idea), overs = [usual, ...Array.from({ length: 11 }, (_, k) => (Math.round(1000 * usual) + k - 5) / 1000).sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual))];
     for (const over of overs) for (const x of candidates(d, over).list.slice(0, 20)) { const r = roundsOf(d, x.b); if (same(r)) return r; }
   } catch (e) { if (!(e instanceof BallError)) throw e; }
   try { return sketchBall(d).rounds; } catch { return []; }

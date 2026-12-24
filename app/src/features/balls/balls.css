@@ -9,6 +9,10 @@
 .lb-lucky__btns { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .lb-lucky__btns .ui-btn { justify-content: center; padding-inline: var(--s-3); }
 .lb-lucky__btns .ui-btn:first-child { min-width: 9.2em; }
+/* (as wide as the way back, whose place "Stop" takes) */
+.lb-lucky > .lb-lucky__btns .ui-btn:first-child { min-width: 11.8em; }
+.lb-lucky > .lb-lucky__btns .ui-btn:last-child { min-width: 10.9em; }
+.lb-facts .lb-lucky__btns .ui-btn:last-child { min-width: 6.4em; }
 .lb-lucky .lb-lucky__what { margin: 0; font-size: var(--text-sm); color: var(--ink); flex: 1; min-width: 0; line-height: 1.4; min-height: 2.8em; display: flex; align-items: center; }
 @media (max-width: 759px) { .lb-lucky .lb-lucky__what { min-height: 4.2em; } }
 .lb-kept { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
