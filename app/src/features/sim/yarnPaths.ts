@@ -522,8 +522,8 @@ export class StitchPen {
   }
 }
 
-/** Magic rings, and cords or rings the stitches are worked over. */
-export function drawRings(f: YarnFrames, out: Strands) {
+/** Magic rings, and cords or rings the stitches are worked over. `only`: those whose first stitch it says yes to. */
+export function drawRings(f: YarnFrames, out: Strands, only?: (first: number) => boolean) {
   const m = f.model, { pos, C, N } = f;
   for (let p = m.n; p < m.nParticles; p++) {
     if (!m.ring[p] || !Number.isFinite(pos[3 * p]) || !(f.ringR[p] > 0)) continue;
@@ -534,7 +534,7 @@ export function drawRings(f: YarnFrames, out: Strands) {
       if (!f.ok[i]) continue;
       for (let q = m.legStart[i]; q < m.legStart[i + 1]; q++) if (m.legAt[q] === p) { if (first < 0) first = i; x += N[3 * i]; y += N[3 * i + 1]; z += N[3 * i + 2]; }
     }
-    if (first < 0) continue;
+    if (first < 0 || (only && !only(first))) continue;
     const e = Math.hypot(x, y, z) || 1; x /= e; y /= e; z /= e;
     let ax = pos[3 * first] - pos[o], ay = pos[3 * first + 1] - pos[o + 1], az = pos[3 * first + 2] - pos[o + 2];
     const d = ax * x + ay * y + az * z; ax -= d * x; ay -= d * y; az -= d * z;
@@ -550,6 +550,7 @@ export function drawRings(f: YarnFrames, out: Strands) {
     out.end(first, m.ringPadded[p]);
   }
   for (const v of m.over) {
+    if (only && !only(v.nodes[0])) continue;
     const P: number[] = [];
     for (const i of v.nodes) {
       const q = m.legStart[i];
