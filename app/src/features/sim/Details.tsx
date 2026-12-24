@@ -19,8 +19,8 @@ export function marksOf(details: readonly ShownDetail[], R: readonly number[], w
     const color = (d.color && colours.get(d.color)) || '#1d1a19', key = `${d.kind}-${k}-${q}`;
     if (d.kind === 'eye') {
       const r = (d.mm ?? 8) / 2, out = turn(line[0].out).normalize(), g = new THREE.SphereGeometry(r, 32, 20);
-      // a bead stands half its size out of the fabric, an embroidered dot lies on it
-      return { key, geo: g, color: d.stitched ? color : '#0f0e0e', shine: !d.stitched, at: turn(line[0].at).addScaledVector(out, d.stitched ? 0.35 * wbar : 0.4 * wbar + 0.12 * r), turn: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), out), scale: [1, 1, d.stitched ? 0.35 : 0.62] };
+      // a bead stands half its size out of the fabric (a small one lies on the yarn, or its rim would sink between the stitches), an embroidered dot lies on it
+      return { key, geo: g, color: d.stitched ? color : '#0f0e0e', shine: !d.stitched, at: turn(line[0].at).addScaledVector(out, d.stitched ? 0.35 * wbar : Math.max(0.4 * wbar + 0.12 * r, 0.84 * wbar - 0.37 * r)), turn: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), out), scale: [1, 1, d.stitched ? 0.35 : 0.62] };
     }
     const t = (d.kind === 'filled' ? SATIN : LINE) * wbar, pts = line.map((p) => turn(p.at).addScaledVector(turn(p.out), 0.4 * wbar + 0.5 * t));
     return { key, geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(4, 3 * pts.length), t, 8), color, shine: false, at: new THREE.Vector3(), turn: new THREE.Quaternion(), scale: [1, 1, 1] };

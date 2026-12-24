@@ -16,6 +16,26 @@ export function eyes(g: Stage, s: Site, round: number, angle: number, mm: number
       : `Eyes: ${mm} mm safety eyes between Rnds ${round} and ${round + 1} of the ${piece}, ${n} stitches apart at the front. Put them in before you stuff the ${piece}.`);
   if (d.eyes === 'safety') early(s.def, round + 3, `Safety eyes go in now, before any stuffing: ${mm} mm, between Rnds ${round} and ${round + 1}, ${n} stitches apart, opposite the start of the rounds.`);
 }
+/** The rim of an eye may lie against the muzzle by this much (mm): both give way. */
+const TOUCH = 1.2;
+/** Free space (mm) between an eye and the seam of the muzzle, in straight lines from the middle of the muzzle; the seam lies on the curve of the head. */
+function free(g: Stage, round: number, angle: number, mm: number): number {
+  const { m, L, head, hw, d } = g, n = head.def.rings[round - 1].count, [l, r] = m.pair(head, round, angle, true), apart = Math.min(Math.abs(l - r), n - Math.abs(l - r));
+  const [z, x, y] = m.point(head, round, (Math.PI * apart) / n), c = m.point(head, m.slope(head, L.muzzleUp), 0);
+  const R = hw / 2, q = Math.min(R, (L.muzzleW * hw * d.proportions.muzzle) / 2), seam = Math.sqrt(2 * R * (R - Math.sqrt(R * R - q * q)));
+  return same(Math.sqrt((z - c[0]) ** 2 + (x - c[1]) ** 2 + (y - c[2]) ** 2) - seam - mm / 2 + TOUCH);
+}
+/** Where the eyes go: the animal's own place, or the nearest one higher or further out where a large muzzle leaves them room. */
+function besideMuzzle(g: Stage, mm: number): [round: number, angle: number] {
+  const { d, L, m, head } = g, spot = (up: number, out: number): [number, number] => [m.slope(head, L.eyeUp + up), (L.eyeOut + out) * RAD];
+  if (d.muzzle !== 'round' && d.muzzle !== 'pointed' && d.muzzle !== 'snout') return spot(0, 0);
+  let best = spot(0, 0), room = free(g, ...best, mm), far = 0;
+  for (let up = 0; up <= 36; up += 3) for (let out = 0; out <= 30; out += 3) {
+    const at = spot(up, out), r = free(g, ...at, mm), way = up * up + out * out;
+    if (room >= 0 ? r >= 0 && way < far : r > room) { best = at; room = r; far = way; }
+  }
+  return best;
+}
 /** A word before a round, for what has to be done while the piece is still open. */
 function early(def: Def, round: number, text: string) { const at = Math.min(def.rounds.length, round); ((def.notes ??= {})[at] ??= []).unshift(text); }
 
@@ -23,7 +43,7 @@ export function face(g: Stage) {
   const { d, L, m, head, H } = g, mm = eyeSize(L.eye * H * d.proportions.eyes);
   if (d.extras.includes('eyebumps')) bumps(g, mm);
   else if (d.extras.includes('eyepatches')) patches(g, mm);
-  else eyes(g, head, m.slope(head, L.eyeUp), L.eyeOut * RAD, mm);
+  else { const [round, angle] = besideMuzzle(g, mm); eyes(g, head, round, angle, mm); }
   muzzle(g);
   if (d.extras.includes('whiskers')) whiskers(g);
   if (d.extras.includes('cheeks')) cheeks(g);

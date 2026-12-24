@@ -159,6 +159,15 @@ describe('a design changed', () => {
     expect(rounds({ ...b, tail: 'long' }, 'Tail')).toBeGreaterThan(3 * rounds(b, 'Tail'));
     expect(rounds({ ...b, muzzle: 'trunk' }, 'Trunk')).toBeGreaterThan(2 * rounds(b, 'Muzzle'));
   });
+  it('large eyes and a large muzzle do not lie in each other: the eyes make room', () => {
+    for (const [s, muzzle, eyes] of [['dragon', 1.15, 1.3], ['dragon', 1.35, 1.35], ['dog', 1.35, 1.35], ['bear', 1.35, 1.35]] as [Species, number, number][]) {
+      const b = animal(s), { graph: g } = compiled(planAnimal({ ...b, proportions: { ...b.proportions, muzzle, eyes } }).text), net = buildNetwork(g, paramsFor({ graph: g, meta: { params: 'dk-3_4.0mm' } } as never), simConfig);
+      const job = setupToy(net, simConfig, { stretch: 0.08 }, setupStuffing); job.run(Infinity);
+      const X = job.positions(), M = g.pieces!.find((x) => x.name === 'Muzzle')!, eye = job.report().toy!.details.filter((x) => x.kind === 'eye').flatMap((x) => x.lines.map((l) => ({ at: l[0].at, r: x.mm! / 2 })));
+      expect(eye.length).toBe(2);
+      for (const e of eye) for (let r = M.firstRound; r <= M.lastRound; r++) for (let i = g.rounds[r].first; i <= g.rounds[r].last; i++) expect(Math.hypot(X[3 * i] - e.at[0], X[3 * i + 1] - e.at[1], X[3 * i + 2] - e.at[2]) - e.r, `${s} ${muzzle} ${eyes}`).toBeGreaterThan(-1.5);
+    }
+  }, 60000);
   it('the inside of an ear lies within the ear, for every ear that shows one', () => {
     for (const s of ['bear', 'bunny', 'cat', 'fox', 'mouse', 'elephant'] as Species[]) for (const ears of ['round', 'pointed', 'long', 'big', 'side'] as const) for (const size of [0.8, 1, 1.3]) {
       const b = animal(s, { ears }), p = planAnimal({ ...b, extras: [...new Set([...b.extras, 'innerears' as const])], proportions: { ...b.proportions, ears: size } });
