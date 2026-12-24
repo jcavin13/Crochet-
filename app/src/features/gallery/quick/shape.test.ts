@@ -15,7 +15,7 @@ describe('quick drawings', () => {
       const plan = planHat(s.design), p = compilePattern(plan.text).pattern!, q = quickShape(p)!; expect(q.kind, s.id).toBe('side');
       expect(q.bands.length, s.id).toBeGreaterThan(20); expect(new Set(q.bands.map((b) => b.color)).size, s.id).toBe(new Set(p.graph.nodes.map((n) => n.color).filter(Boolean)).size || 1);
       // about as wide as the hat is round (a brim or a rib makes it wider), and taller than flat
-      expect(q.box[2] / 10, s.id).toBeGreaterThan(plan.finished.circumferenceCm / Math.PI - 2); expect(q.box[3] / q.box[2], s.id).toBeGreaterThan(0.4);
+      expect(q.box[2] / 10, s.id).toBeGreaterThan(plan.finished.circumferenceCm / Math.PI - 2); expect(q.box[3] / q.box[2], s.id).toBeGreaterThan(0.35);
     }
   });
   it('balls, cones and bowls from the side; a bowl stands on the end it was begun at and is open above', () => {

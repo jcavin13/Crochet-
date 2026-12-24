@@ -52,9 +52,11 @@ export function quickShape(p: Pattern): Quick | null {
   let r0 = 0, z = 0; const rings: (Ring & { color?: string })[] = [];
   for (const r of round) { const s = sizeOf(g, r.first, r.last, params), R = (r.stitchCount * s.w) / (2 * Math.PI), dr = R - r0; z += Math.sqrt(Math.max(0, s.h * s.h - dr * dr)); rings.push({ r: R, z, color: r.color }); r0 = R; }
   const wide = Math.max(...rings.map((x) => x.r));
+  let wall = 0, run = 0; rings.forEach((x, i) => { run = i > 0 && x.r <= rings[i - 1].r * 1.01 ? run + 1 : 0; wall = Math.max(wall, run); });
   // How deep it is beside its half width: of the patterns in the app 0.77 and more for balls, bowls and hats, 0.45 and less for what lies flat.
+  // A hat with a wide brim is not deep, but it has a wall: rounds one after another that do not grow. Nothing flat has four of them.
   // (Lace is counted in loops as much as in stitches, so its counts say nothing about its shape.)
-  if (chains < 0.2 && z > DEEP * wide) {
+  if (chains < 0.2 && (z > DEEP * wide || wall >= 4)) {
     const stands = STANDS.test(p.meta.title ?? ''), all = stands ? [...rings].reverse().map((x) => ({ ...x, z: z - x.z })) : rings;
     const bands: Band[] = [], lines: string[] = [];
     // seen from a little above: the lowest first, every one above it covers what is behind
