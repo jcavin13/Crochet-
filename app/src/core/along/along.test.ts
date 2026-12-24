@@ -321,6 +321,16 @@ describe('the end of a round', () => {
     const change = c.graph.rounds.findIndex((R, r) => end(c, r).todo.some((t) => t.kind === 'colour') && R.first >= 0);
     expect(end(c, change).todo.find((t) => t.kind === 'colour')!.hex).toMatch(/^#/);
   });
+  it('a second piece: worked like the first, joined to it later, or begun in it', () => {
+    const ball = read('data/presets/ball/first-frost.cro');
+    expect(end(ball, ball.graph.pieces![0].lastRound).todo.map((t) => t.text)).toContain('In its round 15 it is joined to First half.');
+    for (const { name, p } of all) for (const P of p.graph.pieces ?? []) {
+      if (!P.worksInto?.length || P.id === 0) continue;
+      const said = end(p, p.graph.pieces![P.id - 1].lastRound).todo.map((t) => t.text).join(' ');
+      const first = p.graph.nodes.slice(P.firstNode, P.lastNode + 1).find((n) => n.into.some((a) => 'node' in a ? a.node < P.firstNode : p.graph.spaces[a.space].round < P.firstRound))!;
+      expect(said, `${name}: ${P.name}`).toMatch(first.round === P.firstRound ? /It begins in/ : /it is joined to/);
+    }
+  });
   it('mosaic rows: the yarn is cut and the work is not turned', () => {
     const m = read('data/pixel/rect-mosaic-linked-diamonds.cro');
     expect(end(m, 4).todo.map((t) => t.kind)).toEqual(expect.arrayContaining(['fasten', 'back']));

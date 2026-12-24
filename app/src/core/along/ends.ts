@@ -7,7 +7,7 @@ import type { Graph, Pattern, Terms } from '../graph/types';
 import { roundExpectation } from '../counter/steps';
 import { nameOf } from '../notation/vocab';
 import { pieceHeader, sameAsOf } from '../project/describe';
-import { roundName } from './say';
+import { reaches, roundName } from './say';
 import { fullName } from './words';
 
 export type TodoKind = 'turn' | 'spiral' | 'colour' | 'fasten' | 'piece' | 'sew' | 'back' | 'done';
@@ -77,8 +77,13 @@ export function roundEnd(pattern: Pick<Pattern, 'graph' | 'meta'>, r: number, te
     if (Q.role === 'seam') out.todo.push({ kind: 'sew', text: `Now join two pieces: ${pieceHeader(graph, there)}.` });
     else if (Q.role === 'border') out.todo.push({ kind: 'piece', text: 'Now the border, all the way round.' });
     else out.todo.push({ kind: 'piece', text: `${same !== undefined ? 'Now make the next one' : 'Now begin'}: ${pieceHeader(graph, there)}.${same !== undefined ? ` It is worked like ${pieces[same].name}${Q.joins?.length ? ', and joined to its neighbours on the last round' : ''}.` : ''}` });
+    // worked onto an earlier piece: from its first round, or joined to it later on
     const w = Q.worksInto?.[0];
-    if (w) out.todo.push({ kind: 'piece', text: `It begins in ${roundName(graph, w.round).replace(/^R/, 'r')}.` });
+    if (w) {
+      const at = graph.nodes.slice(Q.firstNode, Q.lastNode + 1).find((n) => reaches(graph, { first: n.id, last: n.id }).length > 0);
+      if (at && at.round === Q.firstRound) out.todo.push({ kind: 'piece', text: `It begins in ${roundName(graph, w.round).replace(/^R/, 'r')}.` });
+      else if (at) out.todo.push({ kind: 'piece', text: `In its ${graph.rounds[at.round].label.replace(/^Rnd/, 'round').replace(/^Row/, 'row')} it is joined to ${pieces[w.piece].name}.` });
+    }
   } else {
     // rows that all run the same way: each begins at the far edge, with the yarn joined there
     const same = N.kind === 'row' && R.kind === 'row' && !N.turned && !N.reversed;
