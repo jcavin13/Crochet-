@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BALL_STYLES, planBall, sketchBall } from '@/core/ball';
+import type { FrozenEntry } from '@/app/frozen/manifest';
+import { BALL_STYLES, dressText, planBall, planOfText, sketchBall } from '@/core/ball';
+import { ballCall } from './call';
+import { frozenTextOf, frozenTexts } from './frozen';
 import { besides, dressed, keyOf } from './useBall';
 import { answer, room, type Answer, type Ask } from './work';
 
@@ -41,5 +44,27 @@ describe('one ball or another', () => {
   });
   it('the choices beside a design are changes of one thing, and include what is there', () => {
     const near = besides(net); expect(near.map(keyOf)).toContain(keyOf(net)); expect(new Set(near.map((d) => d.construction)).size).toBe(3);
+  });
+});
+
+describe('designs open from their frozen texts', () => {
+  // as after `npm run presets:freeze -- --only ball`, for one design; its text is not what the designer of today makes
+  const own = planBall({ ...net, diameterCm: 7 }).text, entry = { file: 'ball/one-thread.cro' } as FrozenEntry, among = frozenTexts({ 'ball/one-thread.cro': own }, (c) => (c && JSON.stringify(c) === JSON.stringify(ballCall(net)) ? entry : undefined));
+  it('the design is found by what decides its stitches: in another colour it is still that design, in another size it is not', () => {
+    expect(among.size).toBe(1); expect(frozenTextOf(net, among)).toBe(own);
+    expect(frozenTextOf({ ...net, title: 'Mine', color: { name: 'Plum', hex: '#7b4a68' } }, among)).toBe(own);
+    expect(frozenTextOf({ ...net, diameterCm: 9 }, among)).toBeUndefined(); expect(frozenTextOf(BALL_STYLES[0].design, among)).toBeUndefined();
+  });
+  it('the pattern is the frozen text but for name and colours; size, balloon and thread are read off it, not off today\'s designer', () => {
+    const d = { ...net, title: 'Mine', color: { name: 'Plum', hex: '#7b4a68' } }, a = answer({ kind: 'text', design: d, text: own });
+    if (!a.ok || !a.plan) throw new Error('no plan');
+    const lines = (t: string) => t.split('\n').filter((l) => !/^(title|colors): /.test(l));
+    expect(lines(a.plan.text)).toEqual(lines(own)); expect(a.plan.text).toMatch(/^title: Mine$/m); expect(a.plan.text).toMatch(/^colors: A Plum #7b4a68$/m);
+    const seven = planBall({ ...net, diameterCm: 7 }), today = planBall(net); expect(a.plan.finishedCm).toBe(seven.finishedCm); expect(a.plan.threadM).toBe(seven.threadM); expect(a.plan.balloon).toEqual(seven.balloon); expect(a.plan.finishedCm).not.toBeCloseTo(today.finishedCm, 1);
+    expect(a.plan.offPct).toBeLessThan(-8); // seven centimetres where eight are asked for
+  });
+  it('a text that is no ball is refused', () => {
+    expect(() => planOfText(net, 'title: x\n\nRnd 1: mr, 6 sc in ring. (6)\n')).toThrow(/does not close round a ball/); expect(() => planOfText(net, 'Rnd 1: 6 zz.')).toThrow(/could not be read/);
+    expect(dressText('title: a\ncolors: A b #000000\nnotes: title: c\n', net)).toBe(`title: ${net.title}\ncolors: A ${net.color.name} ${net.color.hex}\nnotes: title: c\n`);
   });
 });

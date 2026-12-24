@@ -1,5 +1,7 @@
 /** What the lace ball page calls things, and the balloon that suits a thread. */
-import { CONSTRUCTIONS, type BallDesign, type BallStyle, type Construction, type Idea } from '@/core/ball';
+// (from the light parts of the core only: Home shows these words too, and must not load the designer for them)
+import type { BallStyle } from '@/core/ball/styles';
+import { CONSTRUCTIONS, type BallDesign, type Construction, type Idea } from '@/core/ball/types';
 
 /** The ideas by name. One that is not listed yet goes by its own word, so that a new idea shows up at once. */
 const IDEA_WORDS: Partial<Record<Idea, string>> = {

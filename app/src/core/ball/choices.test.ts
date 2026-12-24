@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALL_STYLES, ballThreads, CONSTRUCTIONS, formsOf, IDEAS, ideasOf, leastOf, liesWell, mostOf, nearBy, nearestGood, ordersOf, planBall, SIZES, SIZE_STEP, sketchBall, WAYS, withChoice, type BallDesign } from './index';
 
-const base = BALL_STYLES[0].design;
+const base = BALL_STYLES[0].design, T10 = 'thread-10_1.5mm', FINE = 'fingering-1_2.75mm';
 describe('what goes with what', () => {
   it('every idea has a way, repeats and names for its variants, and everything offered is accepted by the designer', () => {
     for (const idea of IDEAS) for (const way of WAYS[idea]) {
@@ -22,19 +22,26 @@ describe('what goes with what', () => {
     expect(withChoice(net, { idea: 'scales' })).toMatchObject({ idea: 'scales', construction: 'halves' }); expect(withChoice(net, { idea: 'scales' }).order).toBeLessThanOrEqual(12);
     expect(withChoice({ ...star, idea: 'scales', form: 1 }, { idea: 'puffs' }).form).toBeUndefined(); expect(withChoice({ ...star, idea: 'scales' }, { form: 1 }).form).toBe(1); expect(withChoice({ ...star, idea: 'scales', form: 1 }, { form: 0 }).form).toBeUndefined();
     expect(withChoice(star, { order: 7 })).toEqual({ ...star, order: 7 });
-    expect(withChoice(star, { diameterCm: 99 }).diameterCm).toBe(mostOf('star')); expect(withChoice(star, { diameterCm: 7.13 }).diameterCm).toBe(7.25);
+    expect(withChoice(star, { diameterCm: 99 }).diameterCm).toBe(SIZES.most); expect(withChoice(star, { diameterCm: 7.13 }).diameterCm).toBe(7.25);
   });
   it('a pineapple needs a ball with room for it: smaller ones are not offered, and would not work', () => {
     const d = withChoice(base, { idea: 'pineapple', diameterCm: 5 });
-    expect(d.diameterCm).toBe(leastOf('pineapple')); expect(leastOf('pineapple')).toBe(8); expect(leastOf('star')).toBe(SIZES.least);
+    expect(d.diameterCm).toBe(leastOf('pineapple', T10)); expect(leastOf('pineapple', T10)).toBe(8); expect(leastOf('star', T10)).toBe(SIZES.least);
     expect(() => sketchBall({ ...d, diameterCm: 6 })).toThrow(); for (const order of [6, 9, 12]) expect(sketchBall({ ...d, order }).rounds.length).toBeGreaterThan(8);
   });
-  it('the largest balls: an idea that does not come out there is not offered there', () => {
-    expect(withChoice(base, { diameterCm: 12 }).diameterCm).toBe(mostOf('star')); expect(mostOf('scales')).toBe(SIZES.most);
-    for (const [idea, construction, order] of [['star', 'one-piece', 12], ['star', 'one-piece', 9], ['puffs', 'halves', 9], ['puffs', 'halves', 10]] as const) {
-      const d: BallDesign = { ...base, idea, construction, order, diameterCm: 12 };
-      expect(() => sketchBall(d), `${idea} ${order}`).toThrow(); expect(sketchBall(withChoice(d, {})).rounds.length).toBeGreaterThan(8);
+  it('where the rounds do not divide at a size, the nearest that does is taken, and the plan says what it comes out at', () => {
+    for (const [idea, construction, order] of [['star', 'one-piece', 12], ['star', 'one-piece', 9]] as const) {
+      const p = sketchBall({ ...base, idea, construction, order, diameterCm: 12 });
+      expect(p.design.diameterCm, `${idea} ${order}`).toBe(12); expect(p.offPct, `${idea} ${order}`).toBeCloseTo(100 * (p.finishedCm / 12 - 1), 6); expect(p.offPct, `${idea} ${order}`).toBeLessThan(-0.5); expect(p.offPct, `${idea} ${order}`).toBeGreaterThan(-9);
+      expect(p.warnings.some((w) => /comes out at about/.test(w)), `${idea} ${order}`).toBe(Math.abs(p.offPct) > 5);
     }
+  });
+  it('the largest and smallest balls: what an idea or a thread does not reach is not offered', () => {
+    expect(mostOf('puffs', T10)).toBe(10); expect(withChoice(base, { idea: 'puffs', diameterCm: 12 }).diameterCm).toBe(10); expect(mostOf('star', T10)).toBe(SIZES.most);
+    expect(() => sketchBall({ ...base, idea: 'puffs', order: 9, diameterCm: 12 })).toThrow(); expect(sketchBall({ ...base, idea: 'puffs', order: 9, diameterCm: 10 }).rounds.length).toBeGreaterThan(8);
+    // stitches half as wide again need a ball half as large again
+    expect([leastOf('star', FINE), leastOf('pineapple', FINE), mostOf('puffs', FINE)]).toEqual([7.5, 12, 12]); expect(withChoice({ ...base, diameterCm: 6 }, { threadId: FINE }).diameterCm).toBe(7.5);
+    for (const order of [6, 9, 12]) { expect(() => sketchBall({ ...base, threadId: FINE, order, diameterCm: 5 }), `${order}`).toThrow(); expect(sketchBall({ ...base, threadId: FINE, order, diameterCm: 7.5 }).rounds.length, `${order}`).toBeGreaterThan(5); }
   });
   it('threads: thin ones only, those with stitch sizes', () => {
     expect(ballThreads().map((t) => t.id)).toContain('thread-10_1.5mm'); for (const t of ballThreads()) expect(t.stitches.sc.width).toBeLessThan(4);

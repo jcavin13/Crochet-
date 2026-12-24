@@ -3,11 +3,12 @@
  * makes the ball that is asked for; when another is asked for meanwhile, it is stopped and begun afresh, so only the latest counts.
  * A second one works ahead: the next surprises, which choices can be made, and the nearest that lies well.
  */
-import { BallError, nearestGood, planBall, randomPlan, sketchBall, type BallDesign, type BallKeep, type BallPlan } from '@/core/ball';
+import { BallError, dressText, nearestGood, planBall, planOfText, randomPlan, sketchBall, type BallDesign, type BallKeep, type BallPlan } from '@/core/ball';
 
 export type Ask =
   | { kind: 'sketch' | 'plan' | 'near'; design: BallDesign }
   | { kind: 'can'; design: BallDesign }
+  | { kind: 'text'; design: BallDesign; text: string }
   | { kind: 'surprise'; seed: number; keep: BallKeep };
 export type Answer = { ok: true; plan: BallPlan | null; can?: boolean } | { ok: false; message: string };
 
@@ -17,6 +18,7 @@ export function answer(a: Ask): Answer {
     switch (a.kind) {
       case 'sketch': return { ok: true, plan: sketchBall(a.design) };
       case 'plan': return { ok: true, plan: planBall(a.design) };
+      case 'text': return { ok: true, plan: planOfText(a.design, dressText(a.text, a.design)) };
       case 'near': return { ok: true, plan: nearestGood(a.design) };
       case 'surprise': return { ok: true, plan: randomPlan(a.seed, a.keep) };
       case 'can': { try { sketchBall(a.design); return { ok: true, plan: null, can: true }; } catch (e) { if (e instanceof BallError) return { ok: true, plan: null, can: false }; throw e; } }

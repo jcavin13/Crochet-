@@ -1,20 +1,22 @@
 /** What goes with what: the choices that can be offered, and the nearest ones that lie well. Read from the data of the ideas. */
-import { paramsFile, type ParamSet } from '../params';
+import { paramSetById, paramsFile, type ParamSet } from '../params';
 import { suited } from './generate';
 import { planBall, SIZES } from './plan';
 import { LOOPS_IN_TURN, RIBBON_TURNS } from './spiral';
 import { BallError, FORMS, IDEAS, LEAST_CM, MOST_CM, PICOTS, WAYS, type BallDesign, type BallPlan, type Construction, type Idea } from './types';
 import { range } from './weave';
 
-export const CONSTRUCTIONS: readonly Construction[] = ['halves', 'one-piece', 'spiral'];
 /** Sizes are chosen in steps of a quarter of a centimetre. */
 export const SIZE_STEP = 0.25;
 
 /** Repeats round the ball, or loops in a turn of a spiral, that an idea can have. */
 export const ordersOf = (idea: Idea, way: Construction): readonly number[] => (way !== 'spiral' ? range(6, 12) : idea === 'ribbon' ? RIBBON_TURNS : range(LOOPS_IN_TURN.least, LOOPS_IN_TURN.most));
-/** The smallest and the largest ball of an idea. */
-export const leastOf = (idea: Idea): number => LEAST_CM[idea] ?? SIZES.least;
-export const mostOf = (idea: Idea): number => MOST_CM[idea] ?? SIZES.most;
+/** How much wider the stitches of a thread are than those of cotton no. 10, which the sizes of the ideas are written down for. */
+const stouter = (threadId: string): number => { const w = (id: string) => paramSetById(id)?.stitches.sc.width, a = w(threadId), b = w('thread-10_1.5mm'); return a && b ? a / b : 1; };
+const step = (cm: number, round: (x: number) => number) => Math.min(SIZES.most, Math.max(SIZES.least, round(cm / SIZE_STEP - 1e-6) * SIZE_STEP));
+/** The smallest and the largest ball of an idea in a thread. */
+export const leastOf = (idea: Idea, threadId: string): number => step((LEAST_CM[idea] ?? SIZES.least) * stouter(threadId), Math.ceil);
+export const mostOf = (idea: Idea, threadId: string): number => step((MOST_CM[idea] ?? SIZES.most) * stouter(threadId), (x) => Math.floor(x + 2e-6));
 export const ideasOf = (way: Construction): readonly Idea[] => IDEAS.filter((i) => WAYS[i].includes(way));
 export const formsOf = (idea: Idea): readonly string[] => FORMS[idea] ?? [];
 /** Threads thin enough for a lace ball, of those the app has stitch sizes for. */
@@ -31,7 +33,7 @@ export function withChoice(d: BallDesign, patch: Partial<BallDesign>): BallDesig
   const orders = ordersOf(n.idea, n.construction);
   // (a turn of a spiral is counted in loops, a joined round in repeats: from one to the other there is no nearest)
   if (!orders.includes(n.order)) n.order = (was === 'spiral') !== (n.construction === 'spiral') ? orders[Math.floor(orders.length / 2)] : closest(orders, n.order);
-  n.diameterCm = Math.round(Math.min(mostOf(n.idea), Math.max(leastOf(n.idea), n.diameterCm)) / SIZE_STEP) * SIZE_STEP;
+  n.diameterCm = Math.round(Math.min(mostOf(n.idea, n.threadId), Math.max(leastOf(n.idea, n.threadId), n.diameterCm)) / SIZE_STEP) * SIZE_STEP;
   return n;
 }
 

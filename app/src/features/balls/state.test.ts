@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALL_STYLES, ballStyle } from '@/core/ball';
-import { STATE_KEY, change, cleanBallsState, cleanDesign, designOf, initialBallsState, keepOf, savedBall, seen, settle, styleShown, surprised, withStyle } from './state';
+import { STATE_KEY, change, cleanBallsState, cleanDesign, designOf, initialBallsState, keepOf, openDesign, savedBall, seen, settle, styleShown, surprised, withStyle } from './state';
 import { across, BALLOONS, balloonFor, balloonOf, contrast, filters, ideaWord, oneUnit, THREAD_COLORS } from './words';
 
 const S0 = initialBallsState();
@@ -10,6 +10,11 @@ describe('the state of the lace ball page', () => {
     for (const s of BALL_STYLES) { const x = withStyle(S0, s); expect(x.design).toEqual(s.design); expect(x.balloon).toBe(balloonOf(s)); expect(styleShown(x.design)).toBe(s.id); }
     const mine = change(change(S0, { diameterCm: 7 }), { color: THREAD_COLORS[5] }), x = withStyle(mine, ballStyle('slow-eddy')!);
     expect(x.design).toMatchObject({ idea: 'swirl', diameterCm: 7, color: THREAD_COLORS[5] }); expect(x.mine).toEqual({ diameterCm: true, color: true });
+  });
+  it('a design opened from Home comes as it is, whatever was settled before; units and terms are the person\'s', () => {
+    const before = { ...change(change(S0, { diameterCm: 7 }), { color: THREAD_COLORS[5] }), units: 'in' as const, terms: 'UK' as const, seed: 3 };
+    for (const s of BALL_STYLES) { const x = openDesign(s.id, before)!; expect(x.design).toEqual(s.design); expect(x).toMatchObject({ balloon: balloonOf(s), mine: {}, units: 'in', terms: 'UK' }); expect(x.seed).toBeUndefined(); }
+    expect(openDesign('nonsense', before)).toBeNull();
   });
   it('"Surprise me" keeps exactly what was chosen, until it is let go', () => {
     expect(keepOf(S0)).toEqual({});
@@ -49,7 +54,7 @@ describe('what was stored', () => {
   });
   it('numbers out of range and things that do not go together are brought in', () => {
     const s = cleanBallsState({ v: 1, design: { ...S0.design, diameterCm: 900, order: 77, form: 9, threadId: 'rope', title: 'a\n# b' }, balloon: 'nice', mine: { idea: true, nonsense: true }, seed: -5 });
-    expect(s.design).toMatchObject({ diameterCm: 11.5, order: 12, threadId: 'thread-10_1.5mm' }); expect(s.design.form).toBeUndefined(); expect(s.design.title).not.toMatch(/[\n#]/); expect(s.mine).toEqual({ idea: true }); expect(s.balloon).toMatch(/^#/); expect(s.seed).toBe(0);
+    expect(s.design).toMatchObject({ diameterCm: 12, order: 12, threadId: 'thread-10_1.5mm' }); expect(s.design.form).toBeUndefined(); expect(s.design.title).not.toMatch(/[\n#]/); expect(s.mine).toEqual({ idea: true }); expect(s.balloon).toMatch(/^#/); expect(s.seed).toBe(0);
     expect(cleanDesign({ ...S0.design, idea: 'net', construction: 'halves' })).toMatchObject({ idea: 'net', construction: 'spiral' });
   });
   it('a ball saved from this page opens again; any other pattern does not', () => {

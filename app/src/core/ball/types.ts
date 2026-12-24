@@ -8,6 +8,7 @@ import type { Tier } from './model';
  * unbroken spiral from pole to pole.
  */
 export type Construction = 'halves' | 'one-piece' | 'spiral';
+export const CONSTRUCTIONS: readonly Construction[] = ['halves', 'one-piece', 'spiral'];
 /** The idea a ball carries through. */
 export const IDEAS = ['star', 'leaves', 'pineapple', 'swirl', 'fans', 'puffs', 'wheel', 'scales', 'net', 'ribbon'] as const;
 export type Idea = (typeof IDEAS)[number];
@@ -16,10 +17,12 @@ export const WAYS: Readonly<Record<Idea, readonly Construction[]>> = {
   star: ['halves', 'one-piece'], leaves: ['one-piece', 'halves'], pineapple: ['halves'], swirl: ['one-piece', 'halves'], fans: ['one-piece', 'halves'],
   puffs: ['halves'], wheel: ['halves'], scales: ['halves', 'one-piece'], net: ['spiral'], ribbon: ['spiral'],
 };
-/** Ideas that need a ball of some size to have room; the others can be made from the smallest on. */
+/**
+ * Ideas that need a ball of some size to have room, and those that do not reach round a very large one; the others can be made in
+ * every size. In cotton no. 10: with a thicker thread all of it grows as the stitches do (`leastOf`, `mostOf` in choices.ts).
+ */
 export const LEAST_CM: Readonly<Partial<Record<Idea, number>>> = { pineapple: 8 };
-/** Ideas that do not come out in the very largest balls with every number of repeats. */
-export const MOST_CM: Readonly<Partial<Record<Idea, number>>> = { star: 11.5, puffs: 11 };
+export const MOST_CM: Readonly<Partial<Record<Idea, number>>> = { puffs: 10 };
 /** The part of a ball a round belongs to, from the pole out. */
 export type Zone = 'pole' | 'middle' | 'equator' | 'lower middle' | 'lower pole';
 

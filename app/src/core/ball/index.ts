@@ -8,10 +8,10 @@
  *   WAYS, FORMS, PICOTS       what goes with which idea; choices.ts: what a page may offer, and the nearest choice that lies well
  */
 export * from './types';
-export { planBall, sketchBall, SIZES, tautOver } from './plan';
-export { BALL_STYLES, ballStyle, type BallStyle } from './styles';
-export { ballThreads, CONSTRUCTIONS, formsOf, ideasOf, leastOf, liesWell, mostOf, nearBy, nearestGood, ordersOf, SIZE_STEP, withChoice } from './choices';
+export { planBall, planOfText, sketchBall, SIZES, tautOver } from './plan';
+export { BALL_STYLES, ballStyle, showcase, type BallStyle } from './styles';
+export { ballThreads, formsOf, ideasOf, leastOf, liesWell, mostOf, nearBy, nearestGood, ordersOf, SIZE_STEP, withChoice } from './choices';
 export { BALL_GENERATOR_VERSION, ballFaults, randomBall, randomPlan, solidity, type BallKeep } from './generate';
 export { LOOPS_IN_TURN, RIBBON_TURNS } from './spiral';
-export { ballText, BALLOON_WARNING, chartText, finishing, inTerms, makingUp } from './text';
+export { ballText, BALLOON_WARNING, dressText, chartText, finishing, inTerms, makingUp } from './text';
 export { around } from './model';

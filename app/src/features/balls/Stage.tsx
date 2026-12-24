@@ -17,7 +17,7 @@ const OnBall = lazy(() => import('./OnBall'));
 export const laidOf = (p: BallPlan): Laid | null => { const c = compilePattern(dressed(p, { ...p.design, title: 'Lace ball', color: { name: 'White', hex: '#ffffff' } }).text); return c.pattern ? { key: keyOf(p.design), pattern: c.pattern, params: p.params } : null; };
 
 /** Tells one ball from another by its rounds, for the pictures of the designs (scripts/ball-cards.mjs). */
-export const markOf = (p: BallPlan): string => hash64(p.rounds.map((r) => r.text).join('\n'));
+export const markOf = (p: BallPlan): string => hash64(p.text.split('\n').filter((l) => l.startsWith('Rnd ')).join('\n'));
 
 export function Stage({ shown, tried, design, balloon, units }: { shown: Shown; /** the last ball that has been on its balloon */ tried: BallPlan | null; design: BallDesign; balloon: string; units: Units }) {
   const laid = useMemo(() => (tried ? laidOf(tried) : null), [tried?.rounds, tried?.finishedCm]); // eslint-disable-line react-hooks/exhaustive-deps

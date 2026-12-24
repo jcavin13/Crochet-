@@ -1,12 +1,12 @@
 /** The ball for a design: the quick sketch at once, the ball tried on its balloon after it, the last one standing meanwhile. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ballText, CONSTRUCTIONS, formsOf, ideasOf, liesWell, ordersOf, WAYS, withChoice, type BallDesign, type BallKeep, type BallPlan } from '@/core/ball';
+import { CONSTRUCTIONS, dressText, formsOf, ideasOf, liesWell, ordersOf, WAYS, withChoice, type BallDesign, type BallKeep, type BallPlan } from '@/core/ball';
+import { frozenTextOf } from './frozen';
+import { keyOf } from './key';
 import { room, type Answer, type Room } from './work';
 
-/** What decides a ball's stitches: the name, the colours and the number of the variation do not. */
-export const keyOf = (d: BallDesign): string => { const { title: _t, color: _c, seed: _s, ...rest } = d; return JSON.stringify(Object.entries(rest).filter(([, v]) => v !== undefined && v !== false).sort(([a], [b]) => (a < b ? -1 : 1))); };
 /** The same stitches under this name and in these colours. */
-export const dressed = (p: BallPlan, d: BallDesign): BallPlan => { const q = { ...p, design: d }; return { ...q, text: ballText(q) }; };
+export const dressed = (p: BallPlan, d: BallDesign): BallPlan => ({ ...p, design: d, text: dressText(p.text, d) });
 
 /** Balls worked out before, in this session: going back to one is instant. */
 const known = new Map<string, BallPlan>(), KEEP = 60;
@@ -42,7 +42,7 @@ export function useBall(design: BallDesign): Shown & { near: Near | undefined } 
       const d = latest.current, s = await work.ask({ kind: 'sketch', design: d }); if (!on) return;
       if (!s.ok) { setAt({ key, error: s.message }); return; }
       if (s.plan) { setAt({ key, plan: s.plan, stage: 'sketch' }); setLast(s.plan); }
-      const p = await work.ask({ kind: 'plan', design: d }); if (!on) return;
+      const own = frozenTextOf(d), p = await work.ask(own ? { kind: 'text', design: d, text: own } : { kind: 'plan', design: d }); if (!on) return;
       if (!p.ok) { setAt((x) => ({ key, plan: x?.key === key ? x.plan : undefined, stage: 'sketch', error: p.message })); return; }
       if (p.plan) { remember(p.plan); setAt({ key, plan: p.plan, stage: 'tried' }); setLast(p.plan); }
     };
@@ -69,6 +69,7 @@ export function useBall(design: BallDesign): Shown & { near: Near | undefined } 
 /* ------------------------------------------------------------------ surprises, worked out ahead */
 
 const AHEAD = 2;
+export { keyOf };
 export const newSeed = () => Math.floor(Math.random() * 1_000_000);
 /**
  * "Surprise me" works ahead: while one ball is looked at, the next are made, so that pressing again shows one at once. What is

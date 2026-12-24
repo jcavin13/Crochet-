@@ -69,7 +69,7 @@ describe('the lace ball page', () => {
   it('what cannot be made is not offered: greyed out, with the reason, and never the choice that is set', () => {
     const only = (d: BallDesign) => d.order === 9 || d.order === 6, html = page(S0, { plan: plan(first) }, { barred: only });
     expect(html).toMatch(/aria-label="9" title="Not in this size\."[^>]*disabled=""/); expect(html).toMatch(/aria-checked="true" aria-label="6"/); expect(html).not.toMatch(/aria-label="6"[^>]*disabled=""/); expect(text(html)).toContain('9: not in this size.');
-    expect(text(page(change(S0, { idea: 'pineapple' }), { plan: plan('pineapple-glass') }))).toContain('need a ball of at least 8 cm');
+    expect(text(page(change(S0, { idea: 'pineapple' }), { plan: plan('pineapple-glass') }))).toContain('Pineapples: at least 8 cm');
   });
   it('UK terms: the stitches change their names, the steps and the balloon warning stay; the same ball', () => {
     for (const s of BALL_STYLES) {

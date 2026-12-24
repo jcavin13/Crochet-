@@ -24,11 +24,21 @@ import { initialState as edgingInitial, paramsOf as edgingParams } from '@/featu
 import { initialState as motifInitial } from '@/features/motif/design/state';
 import { INITIAL as SHAPE_INITIAL, fromPreset, revolveOptionsOf, shapeCall, shapeGauge, shapeTitle, type ShapeState } from '@/features/amigurumi/shapeState';
 import { DEMOS } from '@/features/blanket/demos';
+import { BALL_STYLES } from '@/core/ball/styles';
+import { ballCall } from '@/features/balls/call';
 import type { GeneratorCall } from './key';
 import { AFTER_PINS } from './after';
 
-export type Designer = 'doily' | 'mandala' | 'snowflake' | 'edging' | 'motif' | 'amigurumi' | 'blanket';
-export const DESIGNERS: Designer[] = ['doily', 'mandala', 'snowflake', 'edging', 'motif', 'amigurumi', 'blanket'];
+export type Designer = 'doily' | 'mandala' | 'snowflake' | 'edging' | 'motif' | 'amigurumi' | 'blanket' | 'ball';
+export const DESIGNERS: Designer[] = ['doily', 'mandala', 'snowflake', 'edging', 'motif', 'amigurumi', 'blanket', 'ball'];
+/**
+ * Designers whose presets are ready but may not be frozen yet: a frozen text is for ever, so the first freeze is done on purpose, by
+ * name (`npm run presets:freeze -- --only ball`). As soon as one of a designer's presets is frozen this no longer matters, and every
+ * check applies to it as to the others.
+ */
+export const AWAITING: readonly Designer[] = ['ball'];
+/** Nothing of this designer is frozen yet, on purpose. */
+export const waiting = (d: Designer, frozen: readonly { designer: string }[]): boolean => AWAITING.includes(d) && !frozen.some((p) => p.designer === d);
 
 export interface CatalogEntry {
   designer: Designer;
@@ -103,7 +113,11 @@ function blanket(): CatalogEntry[] {
   return DEMOS.map((d) => ({ designer: 'blanket', id: d.id, label: d.name, file: fileOf(d.id), call: { generator: 'blanket', input: { spec: d.spec } } }));
 }
 
-const BUILD: Record<Designer, () => CatalogEntry[]> = { doily, mandala, snowflake, edging, motif, amigurumi, blanket };
+function ball(): CatalogEntry[] {
+  return BALL_STYLES.map((s) => ({ designer: 'ball', id: s.id, label: s.label, file: fileOf(s.id), call: ballCall(s.design) }));
+}
+
+const BUILD: Record<Designer, () => CatalogEntry[]> = { doily, mandala, snowflake, edging, motif, amigurumi, blanket, ball };
 
 /** Every curated preset, designer by designer (or one designer's). */
 export function presetCatalog(only?: Designer): CatalogEntry[] {

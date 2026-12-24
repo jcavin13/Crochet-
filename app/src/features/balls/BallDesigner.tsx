@@ -24,8 +24,8 @@ const TOGETHER_MS = 900;
 /** What a saved ball keeps beside its text: the design with its number, and the version of the designer that made it. */
 export const callOf = (s: BallsState): GeneratorCall => ({ generator: 'ball', input: { design: designOf(s), terms: s.terms, version: BALL_GENERATOR_VERSION, balloon: s.balloon } });
 
-export function BallDesigner({ state, setState }: { state: BallsState; setState: (s: BallsState) => void }) {
-  const [hist, setHist] = useState<History<BallsState>>(() => historyOf(state)), histRef = useRef(hist); histRef.current = hist;
+export function BallDesigner({ state, setState, before }: { state: BallsState; setState: (s: BallsState) => void; /** the page before this design was opened, for Undo */ before?: BallsState }) {
+  const [hist, setHist] = useState<History<BallsState>>(() => (before ? record(historyOf(before), state) : historyOf(state))), histRef = useRef(hist); histRef.current = hist;
   const last = useRef<{ key?: string; at: number }>({ at: 0 });
   const go = useCallback((h: History<BallsState>) => { histRef.current = h; setHist(h); setState(h.present); }, [setState]);
   const commit = useCallback((next: BallsState, key?: string) => {

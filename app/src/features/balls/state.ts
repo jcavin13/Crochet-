@@ -38,6 +38,11 @@ export function withStyle(s: BallsState, style: BallStyle): BallsState {
   const { construction: _c, idea: _i, order: _o, ...mine } = s.mine;
   return { ...s, design, balloon: s.mine.color ? balloonFor(d.color.hex) : balloonOf(style), mine, seed: undefined };
 }
+/** One of the designs as it is, with its own size, thread, colour and balloon, whatever was settled before; null when there is none of that name. */
+export function openDesign(id: string, now: BallsState): BallsState | null {
+  const s = BALL_STYLES.find((x) => x.id === id);
+  return s ? { ...initialBallsState(), units: now.units, terms: now.terms, design: structuredClone(s.design), balloon: balloonOf(s) } : null;
+}
 /** Which of the designs is shown, unchanged but for size, thread and colour. */
 export const styleShown = (d: BallDesign): string | undefined => BALL_STYLES.find((s) => s.design.idea === d.idea && s.design.construction === d.construction && s.design.order === d.order && (s.design.form ?? 0) === (d.form ?? 0) && !s.design.picots === !d.picots)?.id;
 
@@ -91,7 +96,7 @@ export function cleanDesign(r: unknown): BallDesign | null {
   };
   // (a design's own size need not be a quarter of a centimetre)
   const d = withChoice(base, {});
-  return { ...d, diameterCm: Math.min(mostOf(d.idea), Math.max(leastOf(d.idea), size)) };
+  return { ...d, diameterCm: Math.min(mostOf(d.idea, d.threadId), Math.max(leastOf(d.idea, d.threadId), size)) };
 }
 export function cleanBallsState(raw: unknown): BallsState {
   const base = initialBallsState();

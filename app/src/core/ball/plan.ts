@@ -1,4 +1,5 @@
 /** A lace ball: the design worked out round by round, its size, its thread, and the written pattern. */
+import type { Pattern } from '../graph';
 import { compilePattern } from '../notation';
 import { paramSetById, simConfig, type ParamSet } from '../params';
 import { buildNetwork } from '../sim/network';
@@ -50,30 +51,74 @@ function candidates(d: BallDesign, over: number): { params: ParamSet; list: Cand
   return { params, list: list.sort((x, y) => x.cost - y.cost) };
 }
 
+/**
+ * Where the rounds do not divide at the size asked for, the nearest size at which they do, up to a twelfth away. The plan says what
+ * it comes out at (`offPct`), and warns when that is much.
+ */
+function nearestSize(d: BallDesign, make: (d: BallDesign) => BallPlan): BallPlan {
+  let first: BallError | undefined;
+  for (const k of [1, 1.02, 0.98, 1.04, 0.96, 1.06, 0.94, 1.08, 0.92]) {
+    const cm = Math.min(SIZES.most, Math.max(SIZES.least, d.diameterCm * k));
+    try {
+      const p = make(k === 1 ? d : { ...d, diameterCm: cm });
+      if (k === 1) return p;
+      const q: BallPlan = { ...p, design: d, offPct: 100 * (p.finishedCm / d.diameterCm - 1) };
+      // (a ball a tenth larger or smaller is another ball, not this one)
+      if (Math.abs(q.offPct) < 10) return { ...q, warnings: warningsOf(q) };
+    } catch (e) { if (!(e instanceof BallError)) throw e; first ??= e; }
+  }
+  throw first ?? new BallError('This ball cannot be worked out in this size.');
+}
+
 /** The ball worked out with the pencil only: quick, its size good to about 5 %. The best draft whose written pattern compiles without a word of complaint. */
-export function sketchBall(d: BallDesign): BallPlan {
+export const sketchBall = (d: BallDesign): BallPlan => nearestSize(d, sketched);
+function sketched(d: BallDesign): BallPlan {
   const over = tautOver(d.idea), { params, list } = candidates(d, over);
   for (const x of list.slice(0, 12)) { const p = written(d, params, x.b, (2 * x.R * over) / 10); if (p) return p; }
   throw new BallError('This ball cannot be worked out in this size.');
 }
 
 /** The plan put on the balloon it fits (core/sim/onBall, what the "On a ball" view shows): its true size, and what it finds wrong. */
-function putOn(p: BallPlan): BallPlan | null {
-  const pattern = compilePattern(p.text).pattern!, net = buildNetwork(pattern.graph, p.params, simConfig);
+function putOn(p: BallPlan): BallPlan | null { const q = worn(p); return q && { ...q, text: ballText(q) }; }
+/** What the balloon says of the plan's text; the text is left as it is. */
+function worn(p: BallPlan): BallPlan | null {
+  const pattern = compilePattern(p.text).pattern!, per = pattern.graph.rounds.length / (p.design.construction === 'halves' ? 2 : 1), net = buildNetwork(pattern.graph, p.params, simConfig);
   if (!ballOf(net).ok) return null;
   const job = setupBall(net, simConfig, { thread: diameterFor(categoryKey(p.params.yarn_weight)) });
   job.run();
-  const r = job.report()!, own = (xs: number[]) => [...new Set(xs.map((k) => (k % p.rounds.length) + 1))];
-  const q: BallPlan = { ...p, finishedCm: r.diameter / 10, offPct: 10 * r.diameter / p.design.diameterCm - 100, balloon: { fromCm: r.from / 10, toCm: r.to === null ? null : r.to / 10, worst: r.pull.worst.stretch, narrow: own(r.narrow), full: own(r.full), stretch: r.pull.rounds.slice(0, p.rounds.length).map((x) => x.stretch) } };
-  q.warnings = warningsOf(q); q.text = ballText(q);
-  return q;
+  const r = job.report()!, own = (xs: number[]) => [...new Set(xs.map((k) => (k % per) + 1))];
+  const q: BallPlan = { ...p, finishedCm: r.diameter / 10, offPct: 10 * r.diameter / p.design.diameterCm - 100, balloon: { fromCm: r.from / 10, toCm: r.to === null ? null : r.to / 10, worst: r.pull.worst.stretch, narrow: own(r.narrow), full: own(r.full), stretch: r.pull.rounds.slice(0, per).map((x) => x.stretch) } };
+  return { ...q, warnings: warningsOf(q) };
 }
+
+/**
+ * The plan of a ball whose pattern is written already: a design's frozen text (data/presets/ball). The text is the pattern, whatever
+ * this version of the designer would make; its size, thread and warnings are read off it. The rounds are only for the quick drawing.
+ */
+export function planOfText(d: BallDesign, text: string): BallPlan {
+  const params = paramSetById(d.threadId), c = compilePattern(text);
+  if (!params || !c.pattern) throw new BallError('This pattern could not be read.');
+  const rounds = roundsLike(d, text);
+  const p = worn({ design: d, params, rounds, stitches: c.pattern.graph.nodes.length, finishedCm: d.diameterCm, offPct: 0, threadM: threadOf(c.pattern, params), warnings: [], text });
+  if (!p) throw new BallError('This pattern does not close round a ball.');
+  return p;
+}
+/** The rounds as the designer has them in mind: of the draft that comes to this text; if none does any longer, of the one it would sketch. */
+function roundsLike(d: BallDesign, text: string): BallPlan['rounds'] {
+  const has = new Set(text.split('\n')), same = (rounds: BallPlan['rounds']) => rounds.slice(0, -1).every((r, k) => has.has(`Rnd ${r.n}${k ? '' : ' (A)'}: ${r.text}. ${r.counted}`));
+  try {
+    for (const over of [1, 1.03, 0.97, 1.05]) for (const x of candidates(d, over * tautOver(d.idea)).list.slice(0, 20)) { const r = roundsOf(d, x.b); if (same(r)) return r; }
+  } catch (e) { if (!(e instanceof BallError)) throw e; }
+  try { return sketchBall(d).rounds; } catch { return []; }
+}
+const threadOf = (pattern: Pattern, params: ParamSet): number => estimateYarn(pattern, params).total.meters + 0.5; // and the hanging loop
 
 /**
  * The ball, worked out and tried on: of the drafts that look best the first that comes out at the size asked with no round too
  * narrow or too full; else the one that comes nearest. `tries`: how many are put on the balloon (about half a second each).
  */
-export function planBall(d: BallDesign, tries = 8): BallPlan {
+export const planBall = (d: BallDesign, tries = 8): BallPlan => nearestSize(d, (x) => planned(x, tries));
+function planned(d: BallDesign, tries: number): BallPlan {
   let over = tautOver(d.idea), best: BallPlan | undefined, least = Infinity, left = tries;
   for (let pass = 0; pass < 3 && left > 0; pass++) {
     const { params, list } = candidates(d, over), grown: number[] = [];
@@ -96,13 +141,14 @@ export function planBall(d: BallDesign, tries = 8): BallPlan {
   return best;
 }
 
+const roundsOf = (d: BallDesign, b: Build): BallPlan['rounds'] => b.rounds.map((r, k) => ({ n: k + 1, zone: r.zone, ops: r.ops, tier: r.tier, ...(d.construction === 'spiral' ? turnText(r.ops) : roundText(r.ops, d.order, k ? b.rounds[k - 1].ops : null)) }));
 function written(d: BallDesign, params: ParamSet, b: Build, finishedCm: number): BallPlan | null {
-  const rounds = b.rounds.map((r, k) => ({ n: k + 1, zone: r.zone, ops: r.ops, tier: r.tier, ...(d.construction === 'spiral' ? turnText(r.ops) : roundText(r.ops, d.order, k ? b.rounds[k - 1].ops : null)) }));
+  const rounds = roundsOf(d, b);
   const p: BallPlan = { design: d, params, rounds, stitches: 0, finishedCm, offPct: 100 * (finishedCm / d.diameterCm - 1), threadM: 0, warnings: [], text: '' };
   const c = compilePattern(ballText(p));
   if (!c.pattern || c.diagnostics.some((x) => x.severity !== 'info')) return null;
   p.stitches = c.pattern.graph.nodes.length;
-  p.threadM = estimateYarn(c.pattern, params).total.meters + 0.5; // and the hanging loop
+  p.threadM = threadOf(c.pattern, params);
   p.warnings = warningsOf(p);
   p.text = ballText(p);
   return p;

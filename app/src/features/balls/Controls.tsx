@@ -44,11 +44,11 @@ function Look({ state, commit, barred }: ControlsProps) {
 }
 
 function Size({ state, commit }: ControlsProps) {
-  const d = state.design, least = leastOf(d.idea), most = mostOf(d.idea);
+  const d = state.design, least = leastOf(d.idea, d.threadId), most = mostOf(d.idea, d.threadId), any = leastOf('star', d.threadId);
   return (
     <Section id="size" title="Size">
       <Slider label="Across" min={least} max={most} step={SIZE_STEP} value={d.diameterCm} aria-valuetext={across(d.diameterCm, state.units)} onChange={(diameterCm) => commit(change(state, { diameterCm }), 'size')} format={(v) => across(v, state.units)}
-        hint={least > SIZES.least ? `${ideaWord(d.idea)} need a ball of at least ${across(least, state.units)}.` : 'A Christmas tree ball is usually 6 to 10 cm (2.4 to 4 in).'} />
+        hint={least > any ? `${ideaWord(d.idea)}: at least ${across(least, state.units)}, or there is no room for them.` : most < SIZES.most ? `${ideaWord(d.idea)}: up to ${across(most, state.units)}.` : least > SIZES.least ? `With this thread a ball needs at least ${across(least, state.units)}.` : 'A Christmas tree ball is usually 6 to 10 cm (2.4 to 4 in).'} />
       <div className="ui-field"><span className="ui-field__label">Units</span>
         <SegmentedControl className="ht-left" label="Units" value={state.units} onChange={(units) => commit({ ...state, units })} options={[{ value: 'cm', label: 'cm' }, { value: 'in', label: 'inches' }]} /></div>
     </Section>

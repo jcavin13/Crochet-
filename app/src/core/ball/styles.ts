@@ -25,3 +25,12 @@ export const BALL_STYLES: readonly BallStyle[] = [
 ];
 
 export const ballStyle = (id: string): BallStyle | undefined => BALL_STYLES.find((s) => s.id === id);
+
+/** The designs shown first where there is room for a few only: unlike one another, and in every construction. */
+const FIRST: readonly string[] = ['first-frost', 'winding-ribbon', 'mistletoe', 'paper-lantern', 'fir-cone', 'slow-eddy'];
+/** So many designs that look different from one another: those above, and in place of one that is gone, others with an idea not shown yet. */
+export function showcase(n: number, of: readonly BallStyle[] = BALL_STYLES): BallStyle[] {
+  const out = FIRST.flatMap((id) => of.filter((s) => s.id === id)).slice(0, n);
+  for (const fresh of [true, false]) for (const s of of) if (out.length < n && !out.includes(s) && (!fresh || !out.some((o) => o.design.idea === s.design.idea))) out.push(s);
+  return out;
+}

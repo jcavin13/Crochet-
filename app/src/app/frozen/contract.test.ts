@@ -18,8 +18,8 @@ import { PRESETS } from '@/core/generate/presets';
 import { LATEST_ENGINE } from '@/core/generate/types';
 import type { MandalaSpec } from '@/core/generate/mandala';
 import { GEN_LATEST } from '@/core/edging/generate';
-import { DESIGNERS, presetCatalog, type Designer } from './catalog';
-import { chooseText, frozenEntry, type FrozenTexts } from './frozen';
+import { DESIGNERS, presetCatalog, waiting, type Designer } from './catalog';
+import { chooseText, frozenEntry, frozenManifest, type FrozenTexts } from './frozen';
 import { presetKey } from './key';
 import { regenerateAction, regenerateWithLatest } from './regenerate';
 import doilyTexts from './texts/doily';
@@ -29,6 +29,7 @@ import edgingTexts from './texts/edging';
 import motifTexts from './texts/motif';
 import amigurumiTexts from './texts/amigurumi';
 import blanketTexts from './texts/blanket';
+import ballTexts from './texts/ball';
 
 const CHANGED = 'title: What a later generator writes\nterms: US\n\nRnd 1: mr, 8 sc in ring. (8)\n';
 const runGenerator = vi.fn((_call: unknown) => CHANGED);
@@ -36,7 +37,7 @@ vi.mock('./generators', () => ({ runGenerator: (call: unknown) => runGenerator(c
 
 const TEXTS: Record<Designer, FrozenTexts> = {
   doily: doilyTexts, mandala: mandalaTexts, snowflake: snowflakeTexts, edging: edgingTexts,
-  motif: motifTexts, amigurumi: amigurumiTexts, blanket: blanketTexts,
+  motif: motifTexts, amigurumi: amigurumiTexts, blanket: blanketTexts, ball: ballTexts,
 };
 const DATA = fileURLToPath(new URL('../../../../data/presets/', import.meta.url));
 const snapshot = (file: string) => readFileSync(DATA + file, 'utf8');
@@ -65,7 +66,8 @@ async function reopen(): Promise<Record<string, PatternRecord>> {
 }
 
 describe('presets open from their frozen snapshots', () => {
-  it.each(DESIGNERS)('%s: the page shows the snapshot even when the generator now writes something else', (d) => {
+  // (a designer whose first presets are still to be frozen has nothing to open: presets.ball.test.ts)
+  it.each(DESIGNERS.filter((d) => !waiting(d, frozenManifest.presets)))('%s: the page shows the snapshot even when the generator now writes something else', (d) => {
     const entries = presetCatalog(d);
     for (const e of entries) {
       const file = `${d}/${e.file}.cro`;
