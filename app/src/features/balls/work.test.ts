@@ -29,6 +29,10 @@ describe('the work in the background', () => {
     void r.ask({ kind: 'plan', design: net }).then(told); r.drop(); expect(Fake.all[0].dead).toBe(true);
     const c = r.ask({ kind: 'plan', design: net }); expect(Fake.all).toHaveLength(2); Fake.all[0].say(2, plan('old')); Fake.all[1].say(0, plan('c')); expect(await c).toEqual(plan('c')); expect(told).not.toHaveBeenCalled();
   });
+  it('a draft that has been tried is told of beside the answers', async () => {
+    Fake.all = []; const r = room(() => new Fake() as unknown as Worker), told = vi.fn(); r.tried = told; const a = r.ask({ kind: 'plan', design: net });
+    Fake.all[0].onmessage!({ data: { tried: true } }); Fake.all[0].onmessage!({ data: { tried: true } }); Fake.all[0].say(0, plan('a')); expect(await a).toEqual(plan('a')); expect(told).toHaveBeenCalledTimes(2);
+  });
   it('a worker that fails says so; where there are none, the page does the work itself', async () => {
     Fake.all = []; const r = room(() => new Fake() as unknown as Worker), a = r.ask({ kind: 'plan', design: net }); Fake.all[0].onerror!({ preventDefault() {} });
     expect(await a).toMatchObject({ ok: false, message: expect.stringMatching(/Reload the page/) });

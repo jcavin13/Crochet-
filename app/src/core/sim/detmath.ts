@@ -99,6 +99,13 @@ function sinCosDD(r: DD): { s: DD; c: DD } {
   return { s, c };
 }
 
+/** [dsin(x), dcos(x)] from one series: the same two numbers for the price of one. */
+export function dsincos(x: number): [number, number] {
+  if (!Number.isFinite(x) || x === 0 || Math.abs(x) > 1e6) return [dsin(x), dcos(x)];
+  const { k, r } = reduce(x), { s, c } = sinCosDD(r), q = ((k % 4) + 4) % 4, S = s[0] + s[1], C = c[0] + c[1];
+  return q === 0 ? [S, C] : q === 1 ? [C, -S] : q === 2 ? [-S, -C] : [-C, S];
+}
+
 function trig(x: number, wantCos: boolean): number {
   if (!Number.isFinite(x)) return NaN;
   if (x === 0) return wantCos ? 1 : x;

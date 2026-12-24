@@ -46,7 +46,7 @@ export function BallDesigner({ state, setState, before }: { state: BallsState; s
   }, [back, again]);
 
   const design = useMemo(() => designOf(state), [state]), ball = useBall(design);
-  const settled = !ball.busy && ball.near !== 'looking', keep = useMemo(() => keepOf(state), [state]), { next, ready } = useSurprises(keep, settled), barred = useBarred(design, settled && ready >= 2);
+  const settled = !ball.busy && ball.near !== 'looking', keep = useMemo(() => keepOf(state), [state]), { next, stop, tried, calm } = useSurprises(keep, settled), barred = useBarred(design, settled && calm);
 
   // "Surprise me": what was on the page before each press, so that there is a way back however often it is pressed
   const [trail, setTrail] = useState<BallsState[]>([]), [drawing, setDrawing] = useState(false), pressed = useRef(false), now = useRef(state); now.current = state;
@@ -54,12 +54,13 @@ export function BallDesigner({ state, setState, before }: { state: BallsState; s
     if (pressed.current) return;
     pressed.current = true; setDrawing(true);
     const got = await next(); pressed.current = false; setDrawing(false);
-    if (!got) { toast('No ball could be drawn with these choices. Let one of the kept ones go.', { tone: 'error' }); return; }
+    if (got === 'stopped') return;
+    if (got === 'none') { toast('No ball could be drawn with these choices. Let one of the kept ones go.', { tone: 'error' }); return; }
     setTrail((t) => [...t.slice(-19), now.current]); commit(surprised(now.current, got.seed, got.plan.design));
   }, [next, commit]);
   const onBack = trail.length ? () => { const p = trail[trail.length - 1]; setTrail(trail.slice(0, -1)); commit(p); } : undefined;
 
-  return <BallPage state={state} commit={commit} ball={ball} barred={barred} idle={settled && ready >= 1} lucky={{ onNext: () => void onNext(), onBack, busy: drawing }}
+  return <BallPage state={state} commit={commit} ball={ball} barred={barred} idle={settled && calm} lucky={{ onNext: () => void onNext(), onBack, busy: drawing, tried, onStop: stop }}
     undo={hist.past.length ? back : undefined} redo={hist.future.length ? again : undefined} />;
 }
 

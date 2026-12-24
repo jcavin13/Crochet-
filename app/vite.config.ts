@@ -55,5 +55,6 @@ export default defineConfig({
   },
   server: { fs: { allow: ['..'] } },
   // generous timeout: the sim tests are CPU-bound and run slowly on a loaded machine
-  test: { environment: 'node', include: ['src/**/*.test.ts', 'src/**/*.test.tsx'], testTimeout: 60000 },
+  test: { environment: 'node', include: ['src/**/*.test.ts', 'src/**/*.test.tsx'], // (a minute was too little for whole balls and long searches on a busy machine: the same test took 45 s on one runner and 75 s on another)
+    testTimeout: 180000 },
 });
