@@ -954,3 +954,40 @@ spoilt on purpose are named.
 
 **Limits.** The shape shown is on the balloon. Whether the ball keeps it once the balloon is gone depends on the stiffener, which is not in this, nor is the
 rubber giving way. How a thread stretches is not measured (swatch task 16). The height of the poles, where many threads lie over one another, is not modelled.
+
+### 7.7 On a form (viewer only, TypeScript only)
+
+Stiffened lace on the cone, bell, egg or jar it is dried on (`onForm.ts`; the shapes: `core/form/shape.ts`; the header `form:`, notation.md 1). What 7.6 does
+for a ball, for any round body. Not used by `simulate()`, the other states or any verdict; no spring constant changes; `onBall.ts` is not touched, and balls
+come out as they were, bit for bit (24 designs, positions and texts hashed before and after).
+
+**Which patterns.** Those that say so. What kind of form lace fits cannot be read from its stitches: the first half of a ball, a wide bell and a flat doily
+with a rim differ by what the maker had in mind. Every piece needs a form of its own (`flat` for one that lies on the table), is worked in rounds, and begins on a
+magic ring, or, for a jar, on a ring of more than 24 chains. Anything else gets a reason.
+
+**The surface** is a curve turned round an axis: distance from the axis r(s) and height z(s) at a distance s along it from where the lace begins, in a table with a
+step of half a millimetre, corners rounded over 1.25 mm either way, all entries rounded to 2^-20; between two entries a cubic. The unknowns are planar, y_i: |y_i| is the distance
+along the form, its direction the angle round it, x_i = k (r cos, r sin, z) at |y_i|/k. Only sums, products and roots go into the solver, so a form comes out the same
+in every browser, as a ball does.
+
+**Which size.** All of the form scaled by k; the rest as in 7.6: suggested where the mean pull is 2 %, a range from a quarter of that to where a round is stretched 10 %, the same
+limits for a round too narrow (6 %) or too full (-2 %), the same margin. The pull here is measured on the links on the form alone. The stitches of the round that ends at the foot
+are held there, as by pins; on a jar nothing is held, and the lace is shown standing at its foot.
+
+**Past the foot** the surface goes on at an angle from upright found from the counts: as wide as the last but one of the edge's rounds is, laid straight, against the round
+at the foot; 50 degrees at most. An edge of loops alone goes on as the form does, one that does not grow hangs straight down, a narrower one is drawn in. An edge cannot lie turned up
+over the form: there a narrow one would be just as much at ease, and a person would turn it down. **Flounces**, rounds worked into an earlier round, get a surface each that leaves the form where that round
+has come to lie, 65 degrees at most; the step of the thread from the round before to a flounce begun elsewhere is not a link here.
+
+**The ring of a sleeve** is chained loosely, as the pattern says: its chains count as long as the stitches worked into them are wide.
+
+**Pieces beside each other.** The two ends of an egg are put together where they are widest. Pieces called flat beside a doll are an angel's: a wing on either side of the neck, by their
+names, and a halo over the head. They are laid there, not sewn: the joins of `spec/project.md` do not know wings yet.
+
+**Checks** (`onForm.test.ts`, `form.test.ts`): every stitch as far from the axis as the form is there; the slope against finite differences; a sleeve of close sc fits a jar as wide as
+its stitches side by side and 2 % more; rounds spoilt on purpose are named, and no others; an edge that grows more stands out further; a flounce does not pull the lace out of place;
+stopped and started again it comes to the same end; all 21 designs fit the form their header names within 1 %.
+
+**Limits.** As in 7.6: neither stiffener nor the lace after it is taken off is part of this. An edge is not held up by anything and does not wave. Flounces count
+for the pull through their first round only a little (up to 3 % of the size in a test with a heavy one); the designer looks for the size without them. A jar with a neck or a taper
+is not among the forms.

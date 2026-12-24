@@ -13,7 +13,7 @@ import { cardOf, fitted, FORM_STYLES, formsOf, makingUp, parseForms, planForm, S
 const plans = new Map<string, FormPlan>();
 const plan = (s: FormStyle): FormPlan => plans.get(s.id) ?? plans.set(s.id, planForm(s.design)).get(s.id)!;
 /** The rounds of the pattern's main pieces as a person reads them: the ring of a sleeve is a ring like any other, a loop at the back is a stitch. */
-const pieces = (text: string) => (text.includes('\npiece ') ? text.split(/^piece /m).slice(1).filter((t) => !/^(?:Wing|Halo):/.test(t)) : [text]).map((t) => t.replace(/ch (\d+), join to form ring, ch 1, sc in each ch of ring/, 'mr, ch 1, $1 sc in ring').replace(/ in blo of (next|same)/g, ' in $1').replace(/^# The flounces, from the top[^]*$/m, ''));
+const pieces = (text: string) => (text.includes('\npiece ') ? text.split(/^piece /m).slice(1).filter((t) => !/^(?:Wing|Halo):/.test(t)) : [text]).map((t) => t.replace(/ch (\d+), join to form ring, ch 1, sc in each ch of ring/, 'mr, ch 1, $1 sc in ring').replace(/ in blo of (next|same)/g, ' in $1').replace(/^Rnds (\d+)-(\d+): (.*)$/gm, (_, a, b, x) => Array.from({ length: b - a + 1 }, (_v, k) => `Rnd ${+a + k}: ${x}`).join('\n')).replace(/^# The flounces, from the top[^]*$/m, ''));
 
 describe('the designs', () => {
   it('three or more of each shape, two angels; no two alike', () => {

@@ -8,3 +8,17 @@ Each line: what was decided, why, and what the other choice would have been.
 - **Sampler:** the hearts read well close up; from a distance one sees a red belt. Kept for the belt.
 - **One-colour designs with large solid parts** (Harlequin, Water lilies, Chessboard) lose much without the balloon, because the far side shows through. Kept: at the tree one sees them against the dark. Other choice: offer them in two colours only.
 
+## Stiffened lace in other shapes
+- **The pattern names its form** in a header line (`form: cone, 80 mm wide, ...`), because it cannot be seen from the stitches what they are meant to go on. Other choice: guess it, and be wrong now and then.
+- **Eggs are two halves tied together with a ribbon.** In one piece the lace could not come off the egg. Tied, it opens for a small present. Other choice: join the halves for good after drying, or leave a plastic egg inside.
+- **A bell is dried on a ball in a paper cone**, both of which one has at home. A cup turned upside down is easier, but every cup is different and has a flat top. Other choice: measure a cup of your own, on the page later.
+- **An angel's head and skirt are one piece**, with a ball of cotton wool that stays in the head. Other choice: a head made apart and sewn on; more ends, and it wobbles.
+- **Angels have no arms and no face.** Plain and quick. Other choice: sleeves or a book sewn on in front.
+- **Lantern covers are open sleeves**, no bottom: they come off, the jar can be washed, and an LED light goes in from above. Other choice: a closed bottom, which hides the light less from below but is locked to one jar.
+- **Edges are drawn turned out** as far as their counts reach, 50 degrees at most, as one would pin them. Bells get a round of wider loops first, so that they have a lip. Other choice: straight edges on all but the bells.
+- **The form is shown in a quiet blue-grey**, under dark or blue thread in the colour of card. It is there to show the lace, not to look like the real thing. Other choice: white card and clear glass, on which white lace cannot be seen.
+- **Colours:** trees in green or white, icicles white and ice blue, eggs in pastels, bells white, gold and ice blue, lanterns white and ecru, because light shines through them best. Every colour can be changed.
+- **Snowy fir** has snow on every third row. In plain green the rows of fans ran together. Other choice: one colour.
+- **Little town** has a house and a fir by turns, three of each round a jar. A belt of stars and one of tulips are drawn as well and not among the designs: the star reads as a flower. Other choice: show the tulips.
+- **Nothing here is dried on a balloon**, so no pattern has the balloon warning. If you want eggs on a balloon, it comes back.
+

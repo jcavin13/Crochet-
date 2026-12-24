@@ -7,10 +7,17 @@ import { inkOf } from '../ball/ink';
 const mm = (v: number) => String(Math.round(v)), cm = (v: number) => String(Math.round(v) / 10);
 export const SHAPE_WORDS: Readonly<Record<Shape, string>> = { bell: 'bell', egg: 'egg', icicle: 'icicle', tree: 'tree', angel: 'angel', lantern: 'lantern cover' };
 
-/** The letter after a round's number: in the first round, and where the colour in hand is another. */
+/** The rounds as lines: the letter after a round's number in the first round, and where the colour in hand is another; rounds that are word for word the same in one line. */
 export function lettered(rs: readonly FormRound[]): string[] {
   const begun = (r: FormRound) => r.ink ?? r.ops.map(inkOf).find((x) => x) ?? 'A', ended = (r: FormRound) => (r.ops.length ? inkOf(r.ops[r.ops.length - 1]) : undefined) ?? begun(r);
-  return rs.flatMap((r, k) => [...(r.before ?? []).map((x) => `# ${x}`), `Rnd ${r.n}${!k || begun(r) !== ended(rs[k - 1]) ? ` (${begun(r)})` : ''}: ${r.text}${k === rs.length - 1 ? ', fasten off' : ''}. ${r.counted}`]);
+  const letter = (k: number) => (!k || begun(rs[k]) !== ended(rs[k - 1]) ? ` (${begun(rs[k])})` : ''), out: string[] = [];
+  for (let k = 0; k < rs.length; k++) {
+    const r = rs[k]; let to = k;
+    while (to + 2 < rs.length && !letter(k) && !letter(to + 1) && !rs[to + 1].before && !rs[to + 1].edge && rs[to + 1].text === r.text && rs[to + 1].counted === r.counted) to++;
+    out.push(...(r.before ?? []).map((x) => `# ${x}`), `${to > k ? `Rnds ${r.n}-${rs[to].n}` : `Rnd ${r.n}`}${letter(k)}: ${r.text}${k === rs.length - 1 ? ', fasten off' : ''}. ${r.counted}`);
+    k = to;
+  }
+  return out;
 }
 /** 0: one colour; 1: whole rounds take turns; 2: both in one round. */
 const colours = (rs: readonly FormRound[]): 0 | 1 | 2 => (rs.some((r) => r.ops.some((o) => inkOf(o) === 'B')) ? 2 : rs.some((r) => r.ink === 'B') ? 1 : 0);
