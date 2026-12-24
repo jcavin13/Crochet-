@@ -22,3 +22,9 @@ forwards, which draws one half inside out (it does not show in a symmetric desig
 made in a try-out branch that handed these positions to the yarn view.
 
 ![The try-out on two balloons, and without one](lace-ball.jpg)
+
+## One unbroken spiral
+
+`spiral.cro`: a net of 14 loops a turn, 23 turns, 2604 stitches, no join and no slip stitch, from pole to pole; taut at about 10 cm. It
+compiles without a warning when the stitch comes first and the chain after it (`*sc in next ch-4 sp, ch 5* x14`). In 3D a slit opens from
+pole to pole, because the springs do not tie a turn's last chain to the first stitch of the next turn (picture: `spiral.jpg`). To be closed in the ball view.
