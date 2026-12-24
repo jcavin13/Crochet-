@@ -11,7 +11,7 @@ import type { Stage } from './model';
 import { naturalRadius } from './size';
 import { LOOPS_IN_TURN, spirals } from './spiral';
 import { ballText, roundText, turnText } from './text';
-import { BallError, SECOND_SET, WAYS, type BallDesign, type BallPlan, type Idea } from './types';
+import { BallError, SECOND_SET, STRAINED, WAYS, type BallDesign, type BallPlan, type Idea } from './types';
 
 export const SIZES = { least: 5, most: 12 };
 
@@ -53,7 +53,9 @@ function candidates(d: BallDesign, over: number): { params: ParamSet; list: Cand
     list.push({ b, R, cost: bare + 30 * Math.abs(R / g.R - 1) + 4 * tight + 6 * full + 0.12 * long + (draft.cost ?? 0) + own });
   }
   if (!list.length) throw new BallError(`This ball cannot be worked out in this size.${why ? ` ${why}` : ''}`);
-  return { params, list: list.sort((x, y) => x.cost - y.cost) };
+  // (drafts that cost the same stay in their order: the last digits, which are not the same in every browser, do not decide)
+  const rank = (x: Candidate) => Math.round(1e7 * x.cost);
+  return { params, list: list.sort((x, y) => rank(x) - rank(y)) };
 }
 
 /**
@@ -92,7 +94,7 @@ function worn(p: BallPlan): BallPlan | null {
   const job = setupBall(net, simConfig, { thread: diameterFor(categoryKey(p.params.yarn_weight)) });
   job.run();
   const r = job.report()!, own = (xs: number[]) => [...new Set(xs.map((k) => (k % per) + 1))];
-  const q: BallPlan = { ...p, finishedCm: r.diameter / 10, offPct: 10 * r.diameter / p.design.diameterCm - 100, balloon: { fromCm: r.from / 10, toCm: r.to === null ? null : r.to / 10, worst: r.pull.worst.stretch, narrow: own(r.narrow), full: own(r.full), stretch: r.pull.rounds.slice(0, per).map((x) => x.stretch) } };
+  const q: BallPlan = { ...p, finishedCm: r.diameter / 10, offPct: 10 * r.diameter / p.design.diameterCm - 100, balloon: { fromCm: r.from / 10, toCm: r.to === null ? null : r.to / 10, worst: r.pull.worst.stretch, ...(r.pull.worst.stretch > STRAINED ? { strained: own([pattern.graph.nodes[r.pull.worst.node].round])[0] } : {}), narrow: own(r.narrow), full: own(r.full), ...(r.atLimit?.length ? { atLimit: own(r.atLimit) } : {}), stretch: r.pull.rounds.slice(0, per).map((x) => x.stretch) } };
   return { ...q, warnings: warningsOf(q) };
 }
 
@@ -112,7 +114,9 @@ export function planOfText(d: BallDesign, text: string): BallPlan {
 function roundsLike(d: BallDesign, text: string): BallPlan['rounds'] {
   const has = new Set(text.split('\n').map((l) => l.replace(/^(Rnd \d+) \([AB]\):/, '$1:'))), same = (rounds: BallPlan['rounds']) => rounds.slice(0, -1).every((r) => has.has(`Rnd ${r.n}: ${r.text}. ${r.counted}`));
   try {
-    for (const over of [1, 1.03, 0.97, 1.05]) for (const x of candidates(d, over * tautOver(d.idea)).list.slice(0, 20)) { const r = roundsOf(d, x.b); if (same(r)) return r; }
+    // (the size correction of `planned` goes in thousandths: the likely ones, the nearest first)
+    const usual = tautOver(d.idea), overs = [usual, ...Array.from({ length: 81 }, (_, k) => (Math.round(1000 * usual) + k - 40) / 1000).sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual))];
+    for (const over of overs) for (const x of candidates(d, over).list.slice(0, 20)) { const r = roundsOf(d, x.b); if (same(r)) return r; }
   } catch (e) { if (!(e instanceof BallError)) throw e; }
   try { return sketchBall(d).rounds; } catch { return []; }
 }
@@ -137,14 +141,15 @@ function planned(d: BallDesign, tries: number): BallPlan {
       const s = written(d, params, x.b, (2 * x.R * over) / 10), p = s && putOn(s);
       if (!p) continue;
       left--; grown.push((5 * p.finishedCm) / x.R);
-      const faults = p.balloon!.narrow.length + p.balloon!.full.length, off = Math.abs(p.offPct);
+      const faults = p.balloon!.narrow.length + p.balloon!.full.length + (p.balloon!.strained ? 1 : 0) + (p.balloon!.atLimit?.length ?? 0), off = Math.abs(p.offPct);
       if (!faults && off < 2.5) return p;
       const bad = faults + 0.5 * Math.max(0, off - 2) + 0.1 * (x.cost - list[0].cost);
       if (bad < least) { least = bad; best = p; }
       if (grown.length >= 2 && Math.abs(grown[grown.length - 1] / over - 1) > 0.03 && Math.abs(grown[0] / over - 1) > 0.03) break; // all of another size: correct that first
     }
     if (!grown.length) break;
-    over = grown.sort((a, b) => a - b)[Math.floor(grown.length / 2)];
+    // (to a thousandth: it is not known any better, and drafts that are as good as each other are then told apart by their order alone)
+    over = Math.round(1000 * grown.sort((a, b) => a - b)[Math.floor(grown.length / 2)]) / 1000;
   }
   if (!best) throw new BallError('This ball cannot be worked out in this size.');
   return best;
@@ -171,5 +176,6 @@ function warningsOf(p: BallPlan): string[] {
   const tight = p.balloon ? p.balloon.narrow : p.rounds.filter((r, k) => r.tier.width / r.tier.arc < 0.85 && !(d.construction !== 'halves' && k === p.rounds.length - 1)).map((r) => r.n), full = p.balloon?.full ?? [];
   if (tight.length) out.push(`${tight.length === 1 ? 'Round' : 'Rounds'} ${tight.join(', ')} will be pulled tight on the balloon.`);
   if (full.length) out.push(`${full.length === 1 ? 'Round' : 'Rounds'} ${full.join(', ')} will lie a little full on the balloon.`);
+  if (p.balloon?.strained) out.push(`In round ${p.balloon.strained} one place will be pulled much harder than the rest.`);
   return out;
 }

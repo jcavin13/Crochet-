@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BALL_STYLES, ballThreads, CONSTRUCTIONS, formsOf, IDEAS, ideasOf, leastOf, liesWell, mostOf, nearBy, nearestGood, ordersOf, planBall, SIZES, SIZE_STEP, sketchBall, WAYS, withChoice, type BallDesign } from './index';
+import { BALL_STYLES, ballStyle, ballThreads, CONSTRUCTIONS, formsOf, IDEAS, ideasOf, leastOf, liesWell, mostOf, nearBy, nearestGood, ordersOf, planBall, SIZES, SIZE_STEP, sketchBall, STRAINED, WAYS, withChoice, type BallDesign } from './index';
 
 const base = BALL_STYLES[0].design, T10 = 'thread-10_1.5mm', FINE = 'fingering-1_2.75mm';
 describe('what goes with what', () => {
@@ -52,6 +52,16 @@ describe('what goes with what', () => {
     expect(near.slice(2, 4).map((x) => [x.diameterCm, x.order])).toEqual([[9, 8], [9, 7]]);
     expect(new Set(near.map((x) => JSON.stringify(x))).size).toBe(near.length); expect(near).not.toContainEqual(d);
     for (const s of BALL_STYLES) for (const x of nearBy(s.design)) { expect(withChoice(x, {})).toEqual(x); expect(CONSTRUCTIONS).toContain(x.construction); expect(x.idea).toBe(s.design.idea); }
+  });
+  it('a round right at a limit is not named, but the planner knows of it', () => {
+    // squeezed by 2.0 to 2.1 %, from wherever the settling starts; the limit is 2 %
+    const b = planBall(ballStyle('merry-go-round')!.design).balloon!; expect(b).toMatchObject({ narrow: [], full: [], atLimit: [7] }); expect(planBall(base).balloon!.atLimit).toBeUndefined();
+  });
+  it('one place pulled much harder than the rest: the ball does not lie well, says where, and another draft is taken where there is one', () => {
+    // slanting bands in halves, where an sc at the join hangs between two long loops
+    const swirl = { ...base, idea: 'swirl', construction: 'halves', form: 1 } as const, p = planBall({ ...swirl, order: 7, diameterCm: 10 });
+    expect(p.balloon).toMatchObject({ narrow: [], full: [] }); expect(p.balloon!.worst).toBeGreaterThan(STRAINED); expect(p.balloon!.strained).toBe(p.rounds.length); expect(liesWell(p)).toBe(false); expect(p.warnings).toContain(`In round ${p.rounds.length} one place will be pulled much harder than the rest.`); expect(p.text).not.toMatch(/much harder/);
+    const q = planBall({ ...swirl, order: 6, diameterCm: 8.5 }); expect(q.balloon!.worst).toBeLessThan(STRAINED); expect(q.balloon!.strained).toBeUndefined(); expect(liesWell(q)).toBe(true); // (72 % before)
   });
   it('the nearest that lies well: from a star with twelve repeats, too full at 9 cm and a little more or less, to one with fewer', () => {
     const d = withChoice(base, { order: 12 }), was = planBall(d);

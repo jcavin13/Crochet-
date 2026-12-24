@@ -88,6 +88,9 @@ export interface BallRound {
   counted: string;
 }
 
+/** A link stretched by more than this share stands out: the ideas stay below 0.4, wherever they lie well. A guess, no thread was measured. */
+export const STRAINED = 0.4;
+
 export interface BallPlan {
   design: BallDesign;
   params: ParamSet;
@@ -107,7 +110,11 @@ export interface BallPlan {
     fromCm: number; toCm: number | null;
     /** the most stretched link, as a share */
     worst: number;
+    /** the round it is in, when that is much more than anywhere else (STRAINED); such a place shows, and may give */
+    strained?: number;
     narrow: number[]; full: number[];
+    /** rounds right at a limit, neither well inside nor to be named */
+    atLimit?: number[];
     /** mean stretch of every round of the piece */
     stretch: number[];
   };

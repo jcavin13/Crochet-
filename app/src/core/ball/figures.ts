@@ -73,10 +73,10 @@ export function argyle(d: BallDesign): Draft[] {
 export function chequers(_d: BallDesign): Draft[] {
   const out: Draft[] = [];
   for (const rows of range(5, 12)) for (const talls of [0, 1, 2]) for (const share of [0.44, 0.5]) for (const ease of [1.04, 1.1]) out.push({ make: (b) => {
-    // (as high as wide at the equator, a little more is allowed)
-    const high = b.end / rows, wide = share * b.arc(b.end / 2);
-    if (high < 8 || high / wide > 1.35 || high / wide < 0.75) throw new BallError('No chequers fit here.');
-    const band = (r: RowAt) => Math.min(rows - 1, Math.floor(r.lat * rows)), square = (r: RowAt) => { const n = share * r.room; return n < 2 ? [0] : span(n + 0.5); };
+    // (as high as wide at the equator, a little more is allowed; some come out at the limit exactly, and count as inside)
+    const high = b.end / rows, wide = share * b.arc(b.end / 2), hair = 1e-9;
+    if (high < 8 - hair || high / wide > 1.35 + hair || high / wide < 0.75 - hair) throw new BallError('No chequers fit here.');
+    const band = (r: RowAt) => Math.min(rows - 1, Math.floor(r.lat * rows + 1e-9)), square = (r: RowAt) => { const n = share * r.room; return n < 2 ? [0] : span(n + 0.5); };
     whole(b, [{ x: 0, at: (r) => (band(r) % 2 === 0 ? square(r) : [0]) }, { x: 0.5, at: (r) => (r.room < 2 * ALONE ? [] : band(r) % 2 ? square(r) : [0]) }], { ease, talls, sharp: false });
   } });
   return out;

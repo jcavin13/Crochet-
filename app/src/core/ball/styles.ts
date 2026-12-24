@@ -33,7 +33,8 @@ export const BALL_STYLES: readonly BallStyle[] = [
   style('jingle-bells', 'Jingle bells', 'The same belt with six bells in it, all in one colour.', 'belt', 'one-piece', 6, 9, WHITE, 1),
   style('winter-wood', 'Winter wood', 'Eight firs, each a pile of shells that grow wider and wider, with snow at their feet.', 'firs', 'one-piece', 8, 9, WHITE),
   style('candy-cane', 'Candy cane', 'Twelve stripes in two colours wind from end to end, with a line of holes between them.', 'stripes', 'one-piece', 6, 8, WHITE, 0, RED),
-  style('ric-rac', 'Ric-rac', 'Twelve stripes in zigzag, like the braid on an apron.', 'stripes', 'one-piece', 6, 9, WHITE, 2, PINE),
+  // (9 cm; at 9.000 another draft is as good, and this is the one that was looked at and approved)
+  style('ric-rac', 'Ric-rac', 'Twelve stripes in zigzag, like the braid on an apron.', 'stripes', 'one-piece', 6, 9.002, WHITE, 2, PINE),
   style('red-roofs', 'Red roofs', 'Rows of close fans, white and red by turns, like tiles after the first snow.', 'scales', 'one-piece', 10, 8, WHITE, 0, RED),
   style('snowball', 'Snowball', 'Puffs side by side all over the ball.', 'berries', 'halves', 8, 7, WHITE, 0),
   style('string-of-pearls', 'String of pearls', 'Ropes of puffs, two side by side, wind over bare chains from end to end.', 'ropes', 'one-piece', 6, 7.5, WHITE, 0),

@@ -4,6 +4,7 @@
  */
 import { prng } from '../generate/random';
 import { planBall, sketchBall } from './plan';
+import { leastOf, mostOf } from './reach';
 import { LOOPS_IN_TURN, RIBBON_TURNS } from './spiral';
 import { BallError, FORMS, PICOTS, TWO_COLOURS, WAYS, type BallColor, type BallDesign, type BallPlan, type Construction, type Idea } from './types';
 
@@ -51,7 +52,8 @@ export function suited(idea: Idea, cm: number): readonly (readonly [number, numb
     web: cm < 7.5 ? [6, 7, 8] : cm < 9 ? [8, 9, 10] : [9, 10, 11], lotus: cm < 8 ? [6] : [6, 7, 8], argyle: cm < 7.5 ? [6] : [6, 7, 8], chequers: cm < 7.5 ? [6] : [6, 7, 8], belt: cm < 9 ? [6] : [6, 7],
     firs: cm < 7.5 ? [6, 7] : [7, 8, 9], drops: cm < 7.5 ? [6, 7] : [6, 7, 8], stripes: cm < 7.5 ? [6] : [6, 7, 8], berries: [6, 7, 8, 9, 10], ropes: cm < 8 ? [6, 7, 8] : cm < 9 ? [7, 8, 9] : [8, 9, 10],
   };
-  return all[idea].map((n) => [n, idea !== 'net' && idea !== 'ribbon' && n % 2 ? 0.35 : 1] as const);
+  // (spokes between hoops lie well with six repeats, and only now and then with more: tried at 6.5, 8 and 9.5 cm)
+  return all[idea].map((n) => [n, (idea !== 'net' && idea !== 'ribbon' && n % 2 ? 0.35 : 1) * (idea === 'wheel' && n > 6 ? 0.3 : 1)] as const);
 }
 
 /** Share of each round that is close stitches, not loops. */
@@ -63,6 +65,7 @@ export function ballFaults(p: BallPlan): string[] {
   if (Math.abs(p.offPct) > 4) out.push('size');
   if (p.warnings.some((w) => /pulled tight/.test(w))) out.push('tight');
   if (p.warnings.some((w) => /a little full/.test(w))) out.push('full');
+  if (p.warnings.some((w) => /much harder/.test(w))) out.push('strained');
   // (tried on its balloon, that has the last word on what is too full)
   if (!p.balloon && body.some((r) => r.tier.width / r.tier.arc > 1.55)) out.push('ruffled');
   if (p.rounds.some((r) => r.tier.crowd > 0.3)) out.push('crowded');
@@ -85,18 +88,19 @@ export function ballFaults(p: BallPlan): string[] {
 export const randomOf = (seed: number): Rand => prng((Math.imul(seed >>> 0, 0x9e3779b1) ^ 0xba11) >>> 0);
 /** One draw, not looked at yet. */
 export function drawBall(r: Rand, seed: number, keep: BallKeep = {}): BallDesign {
-  const cm = keep.diameterCm ?? 6 + 0.5 * Math.floor(9 * r());
+  const wish = keep.diameterCm ?? 6 + 0.5 * Math.floor(9 * r()), thread = keep.threadId ?? 'thread-10_1.5mm';
   const way: Construction = keep.construction ?? (keep.idea ? pick(r, WAYS[keep.idea]) : weighted(r, ([['halves', 3.4], ['one-piece', 4.8], ['spiral', 1.4]] as const).filter(([w]) => !keep.second || TWO_COLOURS.some((i) => WAYS[i].includes(w)))));
-  const all = (Object.keys(WAYS) as Idea[]).filter((i) => WAYS[i].includes(way) && (i !== 'pineapple' || cm >= 9)), both = keep.second ? all.filter((i) => TWO_COLOURS.includes(i)) : [];
+  const all = (Object.keys(WAYS) as Idea[]).filter((i) => WAYS[i].includes(way) && (i !== 'pineapple' || wish >= 9) && (keep.diameterCm === undefined || (wish >= leastOf(i, thread) && wish <= mostOf(i, thread)))), both = keep.second ? all.filter((i) => TWO_COLOURS.includes(i)) : [];
   // (a second colour that is settled is to be seen; a spiral has no use for it)
   const ideas = (both.length ? both : all).map((i) => [i, LIKED[i]] as const);
-  const idea = keep.idea ?? weighted(r, ideas), spiral = way === 'spiral';
+  // (a size that is settled stays; one that is drawn is brought to what the idea has room for in this thread)
+  const idea = keep.idea ?? weighted(r, ideas), spiral = way === 'spiral', cm = keep.diameterCm ?? Math.min(mostOf(idea, thread), Math.max(leastOf(idea, thread), wish));
   const kept = keep.order !== undefined && (spiral ? keep.order >= LOOPS_IN_TURN.least : keep.order <= 12) && (idea !== 'ribbon' || RIBBON_TURNS.includes(keep.order));
   const order = kept ? keep.order! : weighted(r, suited(idea, cm)), forms = FORMS[idea]?.length ?? 1, form = Math.floor(r() * forms), picots = PICOTS.includes(idea) && r() < 0.35;
   // stripes need both colours; the others may have them
   const two = idea === 'stripes' || (TWO_COLOURS.includes(idea) && (!!keep.second || r() < 0.4)), color = keep.color ?? pick(r, COLORS);
   return {
-    title: pick(r, NAMES[idea]), threadId: keep.threadId ?? 'thread-10_1.5mm', ...(keep.hookMm ? { hookMm: keep.hookMm } : {}), diameterCm: cm, order, construction: way, idea,
+    title: pick(r, NAMES[idea]), threadId: thread, ...(keep.hookMm ? { hookMm: keep.hookMm } : {}), diameterCm: cm, order, construction: way, idea,
     ...(form ? { form } : {}), ...(picots ? { picots } : {}), color, ...(two ? { second: keep.second ?? second(r, color) } : {}), seed,
   };
 }
@@ -107,11 +111,11 @@ export const randomBall = (seed: number, keep: BallKeep = {}): BallDesign => ran
 export function randomPlan(seed: number, keep: BallKeep = {}): BallPlan {
   const r = randomOf(seed);
   let least: { plan: BallPlan; faults: number } | undefined;
-  for (let tries = 0; tries < 14; tries++) {
+  for (let tries = 0; tries < 18; tries++) {
     const design = drawBall(r, seed, keep);
     try {
       // with the pencil first; then on the balloon
-      if (ballFaults(sketchBall(design)).some((x) => x !== 'size') && tries < 11) continue;
+      if (ballFaults(sketchBall(design)).some((x) => x !== 'size') && tries < 15) continue;
       const plan = planBall(design), faults = ballFaults(plan).length;
       if (!faults) return plan;
       if (!least || faults < least.faults) least = { plan, faults };
