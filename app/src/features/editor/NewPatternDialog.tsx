@@ -39,7 +39,7 @@ function Ways({ onClose, write }: { onClose: () => void; write?: boolean }) {
   return (
     <div className="tpl-list">
       <Way icon="sparkle" name="Design one" say="Say what you want to make, in which size and yarn. The app writes the pattern." onClick={() => { onClose(); navigate('/design'); }} />
-      <Way icon="paste" name={<LabelWithNew label="Paste one in" isNew={PASTE_IS_NEW} dot />} say="From a web page, a PDF or your notes. It is read the way it was written." onClick={() => { onClose(); navigate('/paste'); }} />
+      <Way icon="paste" name={<LabelWithNew label="Paste one in" isNew={PASTE_IS_NEW} />} say="From a web page, a PDF or your notes. It is read the way it was written." onClick={() => { onClose(); navigate('/paste'); }} />
       <Way icon="edit" name="Write one" say="Round by round, checked as you type. Start empty or from a simple beginning." onClick={() => setWriting(true)} />
       <Way icon="upload" name="Open a file" say="A pattern you downloaded from this app (.cro or .crochet.json)." onClick={() => void file()} />
     </div>

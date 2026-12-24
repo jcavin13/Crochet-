@@ -93,11 +93,15 @@ export default function LibraryPage() {
       <DamagedItems />
 
       {!vintageOnly && !q && vintage.length > 0 && (
-        <Link to="/vintage" className="lib-vintage">
-          <img src={pictureFor('own:vintage')} alt="" width={88} height={88} loading="lazy" decoding="async" />
-          <span><b>Vintage patterns</b><span>{vintage.length} doilies, rosettes and stars from books of {vintageSpan}, with their original text</span></span>
-          <Icon name="chevron-right" size={18} />
-        </Link>
+        <div className="lib-more-ways">
+          <Link to="/vintage" className="lib-vintage">
+            <img src={pictureFor('own:vintage')} alt="" width={88} height={88} loading="lazy" decoding="async" />
+            <span><b>Vintage patterns</b><span>{vintage.length} doilies, rosettes and stars from books of {vintageSpan}, with their original text</span></span>
+            <Icon name="chevron-right" size={18} />
+          </Link>
+          <Link to="/techniques" className="lib-way"><Icon name="hook" size={20} /><span><b>Techniques</b><span>How the rounds of the vintage patterns are made</span></span><Icon name="chevron-right" size={18} /></Link>
+          <Link to="/help/notation?at=start" className="lib-way"><Icon name="help" size={20} /><span><b>How to write a pattern</b><span>Rounds, stitches and repeats, the way this app reads them</span></span><Icon name="chevron-right" size={18} /></Link>
+        </div>
       )}
 
       <div ref={examplesAt} className="lib-at" />

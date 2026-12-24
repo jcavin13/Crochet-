@@ -18,8 +18,9 @@
   .make__say { display: none; }
 }
 
-/* a new part: a dot in the corner of the picture, where it is on every card at the same place */
+/* a new part: the word in the corner of the picture, at the same place on every card; on the small ones a dot, explained below them */
 .make { position: relative; }
+.make .new-badge { position: absolute; top: 6px; right: 6px; margin: 0; box-shadow: 0 0 0 1px var(--surface); }
 .make .new-dot { position: absolute; top: 8px; right: 8px; width: 11px; height: 11px; margin: 0; border: 2px solid var(--surface); }
 
 /* ---- Design page: groups side by side in columns that are full: 3 + 3, a row of ornaments, 2 + 2 + 2 ---- */
@@ -27,7 +28,6 @@
 .hub-group { min-width: 0; }
 .hub-group__title { font-size: var(--text-xl); margin: 0 0 var(--s-3); }
 .hub-new { margin: var(--s-5) 0 0; font-size: var(--text-sm); color: var(--ink-2); }
-.hub-new .new-dot { margin: 0 4px 0 0; }
 @media (min-width: 760px) {
   .hub-groups { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); --cols: 3; }
   .hub-group { grid-column: span min(var(--n), var(--cols)); }
@@ -54,6 +54,8 @@
 .gal-makes .find { margin-bottom: var(--s-3); }
 .gal-makes .makes { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 .gal-makes__all { margin: var(--s-3) 0 0; }
+.gal-newline { margin: var(--s-2) 0 0; font-size: var(--text-sm); color: var(--ink-2); }
+.gal-newline .new-dot { margin: 0 4px 0 0; }
 @media (max-width: 1199px) { .gal-makes .makes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 759px) { .gal-makes .makes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .gal-makes .make__name { font-size: 12px; padding-inline: 2px; } }
 /* go on where it was */
@@ -99,3 +101,8 @@
 .gal-damaged { display: flex; align-items: flex-start; gap: var(--s-2); margin: var(--s-3) 0 0; font-size: var(--text-sm); color: var(--ink-2); }
 .gal-damaged > svg { flex: none; color: var(--warning); margin-top: 2px; }
 
+
+/* a quick drawing or a small chart of a pattern (quick/): it fills its card; charts are black, so they lie on paper in dark mode too */
+.pic-quick { display: block; width: 100%; height: 100%; border-radius: var(--radius); overflow: hidden; background: #f9f4ea; }
+.pic-quick[data-kind="chart"] { background: #fffcf5; }
+.pic-quick > svg, .pic-quick > img { display: block; width: 100%; height: 100%; object-fit: contain; }

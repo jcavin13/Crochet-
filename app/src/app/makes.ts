@@ -24,7 +24,7 @@ export const MAKES: readonly MakeGroup[] = [
   { title: 'Blankets and squares', items: [
     { label: 'Granny squares', to: '/motifs', designer: 'motifs', pic: 'own:granny', say: 'And hexagons, triangles, octagons, circles' },
     { label: 'Blankets', to: '/blanket?made=rect', designer: 'blanket', pic: 'own:blanket', say: 'In rows, with a border, in your size' },
-    { label: 'From squares', to: '/blanket?made=motif', designer: 'blanket', pic: 'own:squares', say: 'A blanket of granny squares or hexagons' },
+    { label: 'Blankets of squares', to: '/blanket?made=motif', designer: 'blanket', pic: 'own:squares', say: 'Granny squares or hexagons, joined' },
   ] },
   { title: 'Ornaments', items: [
     { label: 'Lace balls', to: '/balls', designer: 'balls', pic: 'ball:first-frost', say: 'Dried on a balloon' },

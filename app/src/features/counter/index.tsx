@@ -9,6 +9,7 @@ import { ALONG_IS_NEW } from '@/app/newFeatures';
 import { NewBadge } from '@/app/NewBadge';
 import { CounterScreen } from './CounterScreen';
 import { TallyScreen } from './Tally';
+import { whereWords } from './where';
 import { CtrIcon } from './icons';
 import { INDEX_KEY, checkpointKey, progressKey, removeIndexEntry, type CounterIndex } from './persist';
 import './counter.css';
@@ -57,7 +58,7 @@ function Landing() {
     <li key={e.id} className="ctr-cont">
       <Link to={patternHref('counter', e.id)} className="ctr-cont__link">
         <span className="ctr-cont__title">{e.title}</span>
-        <span className="ctr-cont__where">{e.where} · {ago(e.updatedAt)}</span>
+        <span className="ctr-cont__where">{whereWords(e.where)} · {ago(e.updatedAt)}</span>
         <span className="ctr-cont__bar" aria-hidden="true"><span style={{ width: `${Math.round(e.fraction * 100)}%` }} /></span>
       </Link>
       <span className="ctr-cont__pct">{Math.round(e.fraction * 100)}%</span>
@@ -75,7 +76,7 @@ function Landing() {
         <Section title="The pattern you were on">
           <Link to={patternHref('counter', offer.id)} className="ctr-offer" data-testid="ctr-offer">
             <span className="ctr-offer__icon"><Icon name="counter" size={24} /></span>
-            <span className="ctr-offer__text"><b>{offer.label}</b>{offer.where && <span className="ctr-muted"> · {offer.where}</span>}</span>
+            <span className="ctr-offer__text"><b>{offer.label}</b>{offer.where && <span className="ctr-muted"> · {whereWords(offer.where)}</span>}</span>
           </Link>
         </Section>
       )}

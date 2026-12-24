@@ -5,7 +5,6 @@ import { NEW_WORDS } from '@/app/DesignerHeader';
 import { Find } from '@/app/Find';
 import { MAKES } from '@/app/makes';
 import { DESIGNERS } from '@/app/nav';
-import { NewDot } from '@/app/NewBadge';
 import { MakeCards } from './MakeCards';
 import './gallery.css';
 
@@ -22,7 +21,7 @@ export default function DesignHub() {
           </section>
         ))}
       </div>
-      {DESIGNERS.some((d) => d.isNew) && <p className="hub-new"><NewDot /> {NEW_WORDS}</p>}
+      {DESIGNERS.some((d) => d.isNew) && <p className="hub-new">{NEW_WORDS}</p>}
     </Page>
   );
 }
