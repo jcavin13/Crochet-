@@ -905,7 +905,7 @@ export function PixelEditor({
 
             {state.grid.mode === 'color' && (
               <Select
-                label="Palette preset"
+                label="A set of colours"
                 value=""
                 onChange={(e) => {
                   const chosen = PALETTES.find((p) => p.id === e.target.value);
@@ -915,7 +915,7 @@ export function PixelEditor({
                   commitGrid(next, { activeColorKey: nextPal[1]?.key ?? 'A' });
                 }}
               >
-                <option value="">Choose a preset…</option>
+                <option value="">Choose one…</option>
                 {PALETTES.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
