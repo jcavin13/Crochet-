@@ -1,0 +1,30 @@
+kind: project of several parts
+---- pasted
+FLOWER BROOCH
+
+COLORS: Color A = coral, Color B = leaf green
+
+FLOWER
+With Color A:
+Rnd 1: Ch 4, sl st in first ch to form ring, ch 1, 10 sc in ring, sl st in first sc. (10 sc)
+Rnd 2: *Ch 3, 3 dc in next st, ch 3, sl st in next st*, repeat 4 more times. (5 petals)
+Fasten off.
+
+LEAF (Make 2)
+With Color B:
+Ch 8. Sl st in 2nd ch from hook, sc in next ch, hdc in next ch, dc in next 2 ch, hdc in next ch, sc in last ch. Fasten off.
+
+FINISHING
+Sew the leaves behind the flower. Glue on a pin back.
+---- means
+colors: A coral; B leaf green
+notation: 2
+piece Flower:
+Rnd 1 (A): ch 4, join to form ring, ch 1, 10 sc in ring, join. (10)
+Rnd 2: *ch 3 (loop), 3 dc in next st, ch 3, sl st in next st* x5. Fasten off.
+
+piece Leaf:
+Row 1 (B): ch 8, sl st in 2nd ch from hook, sc in next ch, hdc in next ch, dc in next 2 ch, hdc in next ch, sc in next ch. Fasten off.
+
+make Flower: Flower.
+make 2 Leaf: Leaf.

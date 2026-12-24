@@ -1,0 +1,19 @@
+kind: scarf in rows
+---- pasted
+Bumpy doll blanket
+
+ch 20, turn
+Row 1: sc in the 2nd ch from the hook and in every ch to the end (19 sc)
+Row 2: ch 1, turn. sc in every st (19 sc)
+Row 3: ch 2, turn. hdc in every st (19 hdc)
+Row 4: ch 1, turn. sc in every st (19 sc)
+Repeat rows 3-4 six more times. (16 rows)
+---- means
+notation: 2
+Foundation: ch 20.
+Row 1: sc in 2nd ch from hook and in each ch across. (19)
+Row 2: ch 1, sc in each st across. (19)
+Row 3: ch 2, hdc in each st across. (19)
+Row 4: ch 1, sc in each st across. (19)
+Rows 5-15 (odd): ch 2, hdc in each st across. (19)
+Rows 6-16 (even): ch 1, sc in each st across. (19)

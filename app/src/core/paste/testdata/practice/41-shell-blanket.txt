@@ -1,0 +1,17 @@
+kind: scarf in rows
+---- pasted
+Shell Stitch Doll Blanket
+
+Notes: Shell = 5 dc in the same stitch. Half shell = 3 dc in same stitch.
+
+Row 1: Ch 26, sc in 2nd ch from hook, *skip 2 ch, shell in next ch, skip 2 ch, sc in next ch; repeat from * 3 more times. Turn. 4 shells
+Row 2: Ch 3 (counts as dc), 2 dc in same st, *sc in 3rd dc of next shell, shell in next sc; repeat from * 2 more times, sc in 3rd dc of next shell, half shell in last sc. Turn.
+Row 3: Ch 1, sc in first dc, *shell in next sc, sc in 3rd dc of next shell; repeat from * across, ending with last sc in top of turning ch. Turn.
+Rows 4-9: Repeat Rows 2 and 3.
+---- means
+notation: 2
+Row 1: ch 26, sc in 2nd ch from hook, *sk next 2 ch, 5 dc in next ch, sk next 2 ch, sc in next ch* x4. 
+Row 2: ch 3 (counts as dc), 2 dc in same st, *sk next 2 sts, sc in next st, sk next 2 sts, 5 dc in next st* x3, sk next 2 sts, sc in next st, sk next 2 sts, 3 dc in next st.
+Row 3: ch 1, sc in next st, sk next 2 sts, 5 dc in next st, *sk next 2 sts, sc in next st, sk next 2 sts, 5 dc in next st* x3, sk next 2 sts, sc in next st.
+Rows 4-8 (even): ch 3 (counts as dc), 2 dc in same st, *sk next 2 sts, sc in next st, sk next 2 sts, 5 dc in next st* x3, sk next 2 sts, sc in next st, sk next 2 sts, 3 dc in next st.
+Rows 5-9 (odd): ch 1, sc in next st, sk next 2 sts, 5 dc in next st, *sk next 2 sts, sc in next st, sk next 2 sts, 5 dc in next st* x3, sk next 2 sts, sc in next st.
