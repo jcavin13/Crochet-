@@ -132,8 +132,8 @@ function Stage({ state, shown }: { state: AnimalsState; shown: Shown }) {
         {large && <p className="an-stage__busy">Too many stitches to draw here. The pattern below is complete.</p>}
         {seen && <>
           <button type="button" className="an-round an-reset" aria-label="Look from the front again" title="Look from the front again" onClick={() => setReset((n) => n + 1)}><Icon name="cube" size={18} /></button>
-          <button type="button" className="an-round an-turn an-turn--left" aria-label="Turn it to the left" title="Turn it to the left" onClick={() => setSpin((n) => n - TURN)}><Icon name="undo" size={18} /></button>
-          <button type="button" className="an-round an-turn an-turn--right" aria-label="Turn it to the right" title="Turn it to the right" onClick={() => setSpin((n) => n + TURN)}><Icon name="redo" size={18} /></button>
+          <button type="button" className="an-round an-turn an-turn--left" aria-label="Turn it to the left" title="Turn it to the left" onClick={() => setSpin((n) => n - TURN)}><Icon name="turn-left" size={24} /></button>
+          <button type="button" className="an-round an-turn an-turn--right" aria-label="Turn it to the right" title="Turn it to the right" onClick={() => setSpin((n) => n + TURN)}><Icon name="turn-right" size={24} /></button>
         </>}
       </div>
     </figure>
@@ -148,7 +148,7 @@ function About({ state, shown, ready, onUndo, onPattern }: { state: AnimalsState
       <p className="ht-hat__name">{d.title.trim() || 'Your animal'}</p>
       {error ? <div className="an-error" role="alert"><p><Icon name="alert" size={16} /> <span><strong>This one cannot be made.</strong> {error}</span></p>{onUndo && <Button size="sm" onClick={onUndo}>Undo the last change</Button>}</div>
         : <p className="an-about__line" aria-live="polite">{plan ? <><strong>About {length(plan.heightCm, u)} tall</strong>{how && `, ${how}`}. {plan.makes.length} parts, {plan.stitches.toLocaleString('en')} stitches, {needs!.stuffingG} g of stuffing.</> : 'Working it out…'}</p>}
-      <p className="ht-note">Estimated from {plan?.measured ? 'your gauge' : 'usual stitch sizes'}. Drag the picture to turn it, pinch or scroll to come closer.</p>
+      <p className="ht-note" role="status">{shown.unchanged && !error ? 'That change is smaller than one stitch or round, so the pattern stays the same.' : <>Estimated from {plan?.measured ? 'your gauge' : 'usual stitch sizes'}. Drag the picture to turn it, pinch or scroll to come closer.</>}</p>
       <div className="ht-btns"><Button variant="primary" size="sm" icon="pattern" onClick={() => onPattern('pattern')}>See the pattern</Button><Button size="sm" icon="library" onClick={() => onPattern('needs')}>What you need</Button></div>
       {state.seed !== undefined && <SeedNote seed={state.seed} what="Surprise" className="an-seed" />}
     </section>

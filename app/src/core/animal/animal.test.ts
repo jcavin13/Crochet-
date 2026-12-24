@@ -159,6 +159,11 @@ describe('a design changed', () => {
     expect(rounds({ ...b, tail: 'long' }, 'Tail')).toBeGreaterThan(3 * rounds(b, 'Tail'));
     expect(rounds({ ...b, muzzle: 'trunk' }, 'Trunk')).toBeGreaterThan(2 * rounds(b, 'Muzzle'));
   });
+  it('ears that hang down are in the colour of the animal; only the dog\u2019s own and a sheep\u2019s are in the darker one', () => {
+    const inks = (s: Species) => planAnimal(animal(s, { ears: 'floppy' })).defs.find((d) => d.name === 'Ear')!.rounds.map((r) => r.role);
+    for (const s of ['bear', 'bunny', 'cat', 'pig'] as Species[]) expect(new Set(inks(s)), s).toEqual(new Set(['main']));
+    for (const s of ['dog', 'sheep'] as Species[]) expect(new Set(inks(s)), s).toEqual(new Set(['dark']));
+  });
   it('mixes without parts in each other’s way', () => {
     let s = 7;
     const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; }, one = <T>(a: readonly T[]) => a[Math.floor(rnd() * a.length)];

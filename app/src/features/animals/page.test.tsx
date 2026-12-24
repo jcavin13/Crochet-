@@ -48,6 +48,11 @@ describe('the animal page', () => {
   it('too many stitches for a picture: said in the picture’s place, the pattern stays', () => {
     const st = pick(S0, 'bear'), m = madeOf(designOf(st)), t = text(page(st, shown({ ...m, plan: { ...m.plan, stitches: TOO_MANY + 1 } }))); expect(t).toContain('Too many stitches to draw here. The pattern below is complete.'); expect(t).toContain('Rnd 2 : inc x6. (12)');
   });
+  it('a change too small for a stitch is said to be one, or the control seems not to work', () => {
+    const st = change(pick(S0, 'turtle'), {}), m = madeOf(animal('turtle'));
+    expect(text(page(st, shown(m, { unchanged: true })))).toContain('That change is smaller than one stitch or round, so the pattern stays the same.');
+    expect(text(page(st, shown(m)))).not.toContain('smaller than one stitch');
+  });
   it('a surprise shows its number and what it means; there is a way back to the one before', () => { const t = text(page(surprised(S0, 4711))); expect(t).toContain('Surprise 4711 — this version of the app'); expect(page(surprised(S0, 4711), undefined, { lucky: { onNext: () => {}, onBack: () => {} } })).toMatch(/<button(?![^>]*disabled)[^>]*aria-label="Back to the animal before"/); });
 });
 

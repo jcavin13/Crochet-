@@ -61,6 +61,8 @@ export interface Shown {
   current: boolean;
   /** the picture of the animal chosen is still being worked out */
   drawing: boolean;
+  /** Another choice than the one before, but the same stitches: it is said, or the control seems not to work. */
+  unchanged?: boolean;
   /** Why this design cannot be made. */
   error?: string;
 }
@@ -69,11 +71,12 @@ const WAIT_MS = 90;
 export function useAnimal(design: AnimalDesign): Shown & { shop: () => Workshop } {
   const key = keyOf(design), shop = useRef<Workshop | null>(null), first = useRef(true), latest = useRef(design); latest.current = design;
   const [at, setAt] = useState<{ key: string; made?: Made; error?: string } | null>(() => (known.has(key) ? { key, made: known.get(key)! } : null)), [last, setLast] = useState<Made | null>(at?.made ?? null), [seen, setSeen] = useState<Made | null>(at?.made ?? null);
+  const [marks, setMarks] = useState<{ key: string; mark: string; same: boolean }>(() => ({ key: at?.key ?? '', mark: at?.made ? markOf(at.made) : '', same: false }));
   const get = useCallback(() => (shop.current ??= workshop()), []);
   useEffect(() => () => { shop.current?.close(); shop.current = null; }, []);
   useEffect(() => {
     let on = true;
-    const show = (made: Made) => { setAt({ key, made }); setLast(made); if (made.shape) setSeen(made); }, hit = known.get(key);
+    const show = (made: Made) => { setAt({ key, made }); setLast(made); setMarks((m) => (m.key === key ? m : { key, mark: markOf(made), same: m.mark === markOf(made) })); if (made.shape) setSeen(made); }, hit = known.get(key);
     if (hit) { remember(hit); show(hit); return; }
     // (the first one at once; after that a moment, for a slider that is still moving)
     const t = setTimeout(() => { void get().make(latest.current, (m) => { if (on) show(m); }).then((a) => { if (a.ok) remember(a.made); if (!on) return; if (a.ok) show(a.made); else setAt({ key, error: a.message }); }); }, first.current ? 0 : WAIT_MS);
@@ -83,8 +86,9 @@ export function useAnimal(design: AnimalDesign): Shown & { shop: () => Workshop 
   const now = at?.key === key ? at : null, raw = now?.made ?? last;
   // the animal before keeps its own design, in the colours chosen now (told by what they are: the same ones are not painted again)
   const inks = JSON.stringify(design.colours), made = useMemo(() => (raw ? dressed(raw, design) : null), [raw, design.title, inks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const unchanged = !!now?.made && marks.key === key && marks.same;
   const done = !!now?.made && (!!now.made.shape || now.made.plan.stitches > TOO_MANY);
-  return { made, drawn: seen, current: !!now?.made, drawing: !now?.error && !done, ...(now?.error ? { error: now.error } : {}), shop: get };
+  return { made, drawn: seen, current: !!now?.made, drawing: !now?.error && !done, ...(unchanged ? { unchanged } : {}), ...(now?.error ? { error: now.error } : {}), shop: get };
 }
 
 /* ------------------------------------------------------------------ surprises, worked out ahead */

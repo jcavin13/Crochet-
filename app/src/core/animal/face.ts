@@ -161,7 +161,7 @@ export function ears(g: Stage) {
   const P = m.params, k = d.proportions.ears, long = L.earL * hw * k, wide = Math.min(L.earW * hw * k, 0.92 * m.tall(head));
   const make = (counts: number[], role: Parameters<typeof m.def>[2], what: string) => { const def = m.def('Ear', counts, role, { flat: true, before: [what, FLAT] }), [l, r] = both(m, 'ear', def); return { def, l, r, edge: (def.rings[counts.length - 1].count / 2) * m.w }; };
   if (d.ears === 'floppy') {
-    const e = make(flatCounts(long, (t) => wide * (t < 0.35 ? Math.sin((t / 0.35) * 0.5 * Math.PI) ** 0.6 : 1 - 0.42 * ((t - 0.35) / 0.65)), P), 'dark', 'An ear, from its rounded tip up.');
+    const e = make(flatCounts(long, (t) => wide * (t < 0.35 ? Math.sin((t / 0.35) * 0.5 * Math.PI) ** 0.6 : 1 - 0.42 * ((t - 0.35) / 0.65)), P), d.species === 'dog' || d.extras.includes('wool') ? 'dark' : 'main', 'An ear, from its rounded tip up.');
     const r = m.slope(head, L.earUp), span = spanOf(m, head, e.def), a = along(m, head, r, (d.extras.includes('eyebumps') || d.extras.includes('horns') ? 108 : 88) * RAD, span);
     m.flat(e.l, head, [r, a.left[0]], [r, a.left[1]], { ways: ['down'] }, `Ears: sew the edge of each ear shut along Rnd ${r} of the head, over ${span} stitches at the side, so that it hangs down. ${a.apart} stitches lie between the ears at the front.`);
     m.flat(e.r, head, [r, a.right[0]], [r, a.right[1]], { ways: ['down'] });
