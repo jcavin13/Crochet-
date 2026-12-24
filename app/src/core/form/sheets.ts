@@ -88,12 +88,13 @@ function piece(s: Parameters<typeof on>[1], bars: Point, n: number, of: number, 
   const arc = (r: number, to: number, sweep: 0 | 1) => `A${f(r)} ${f(r)} 0 ${big} ${sweep} ${p(at(o, r, to))}`;
   const ticks = [0.2, 0.4, 0.6, 0.8].flatMap((k) => { const r = inner + k * (foot - inner), d = 2.5 / r; return [a, b].map((x) => `M${p(at(o, r, x === a ? x : x - d))}L${p(at(o, r, x === a ? x + d : x + d))}`); }).join('');
   const mid = (inner + foot) / 2, right = (x: number) => { let t = -x * R2D; while (t > 90) t -= 180; while (t <= -90) t += 180; return t; };
-  const glue = at(o, mid, b), away = { x: Math.cos(b), y: -Math.sin(b) };
+  // (words go across the piece, down the length of a slim one)
+  const glue = at(o, mid, b), across = 2 * half * mid > 48, away = { x: Math.cos(b), y: -Math.sin(b) };
   return {
     kind: 'card', n, of, apex: o, way, inner, outer, angle,
     cut: `M${p(at(o, inner, a))}L${p(at(o, outer, a))}${arc(outer, b, 0)}L${p(flap[2])}L${p(flap[1])}L${p(flap[0])}${arc(inner, a, 1)}Z`,
     fold: `M${p(at(o, inner, b))}L${p(at(o, outer, b))}`, foot: `M${p(at(o, foot, a))}${arc(foot, b, 0)}`, ticks,
-    title: { ...at(o, mid, way), turn: right(way) }, glue: { x: glue.x + 5.6 * away.x, y: glue.y + 5.6 * away.y, turn: right(b - Math.PI / 2) }, ends: { ...at(o, foot - 3, way), turn: right(way) }, bars,
+    title: { ...at(o, mid, way), turn: right(across ? way : way - Math.PI / 2) }, glue: { x: glue.x + 5.6 * away.x, y: glue.y + 5.6 * away.y, turn: right(b - Math.PI / 2) }, ends: { ...at(o, foot - 3, way), turn: right(way) }, bars,
   };
 }
 

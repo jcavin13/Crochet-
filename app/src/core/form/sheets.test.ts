@@ -40,7 +40,7 @@ describe('the card of a cone', () => {
       for (let u = 0; u <= BARS.wide; u += 2) for (let v = 0; v <= BARS.high; v += 2) expect(inside(e, { x: x.bars.x + u, y: x.bars.y + v })).toBe(false);
       expect(x.bars.x).toBeGreaterThanOrEqual(0); expect(x.bars.x + BARS.wide).toBeLessThanOrEqual(SHEET.wide); expect(x.bars.y + BARS.high).toBeLessThanOrEqual(SHEET.high);
       // the words lie on it, the glue's on its flap
-      expect(inside(e, x.title)).toBe(true); expect(inside(e, x.glue)).toBe(true); expect(inside(e, x.ends)).toBe(true); for (const w of [x.title, x.glue, x.ends]) expect(Math.abs(w.turn)).toBeLessThanOrEqual(90);
+      expect(inside(e, x.title)).toBe(true); expect(inside(e, x.glue)).toBe(true); expect(inside(e, x.ends)).toBe(true); for (const k of [-16, 16]) { const t = (x.title.turn * Math.PI) / 180; expect(inside(e, { x: x.title.x + k * Math.cos(t), y: x.title.y + k * Math.sin(t) }), 'its name').toBe(true); } for (const w of [x.title, x.glue, x.ends]) expect(Math.abs(w.turn)).toBeLessThanOrEqual(90);
     }
   });
   it('one sheet for the usual sizes, more only where it is larger than a sheet; the marks on both edges are at the same places', () => {

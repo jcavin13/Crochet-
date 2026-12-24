@@ -48,16 +48,16 @@ function Size({ state, units, commit, onUnits }: ControlsProps) {
 }
 
 function Look({ state, commit, barred }: ControlsProps) {
-  const d = state.design, forms = VARIANTS[d.idea] ?? [], edges = edgesFor(d), why = (patch: Partial<FormDesign>, mine: boolean) => (!mine && barred(withForm(d, patch)) ? NOT_HERE : null);
+  const d = state.design, forms = VARIANTS[d.idea] ?? [], orders = ordersFor(d.shape, d.idea, d), edges = edgesFor(d), why = (patch: Partial<FormDesign>, mine: boolean) => (!mine && barred(withForm(d, patch)) ? NOT_HERE : null);
   return (
     <Section id="look" title="How it looks">
       <div className="ui-field"><span className="ui-field__label">Idea</span>
         <Picks<FormIdea> label="Idea" className="lb-chips" value={d.idea} onChange={(idea) => commit(change(state, { idea }))} options={ideasFor(d.shape).map((value) => ({ value, label: ideaWord(value), name: ideaWord(value), className: 'lb-chip', why: why({ idea: value }, value === d.idea) }))} /></div>
       {forms.length > 1 && <div className="ui-field"><span className="ui-field__label">Variant</span>
         <Picks<string> label="Variant" className="lb-chips" value={String(d.form ?? 0)} onChange={(v) => commit(change(state, { form: Number(v) }))} options={forms.map((label, k) => ({ value: String(k), label, name: label, className: 'lb-chip', why: why({ form: k }, k === (d.form ?? 0)) }))} /></div>}
-      <div className="ui-field"><span className="ui-field__label">Repeats round the {d.shape === 'lantern' ? 'jar' : THING[d.shape]}</span>
-        <Picks<string> label="Repeats" className="lb-chips" value={String(d.order)} onChange={(v) => commit(change(state, { order: Number(v) }))} options={ordersFor(d.shape, d.idea).map((n) => ({ value: String(n), label: n, name: String(n), className: 'lb-chip lb-chip--n', why: why({ order: n }, n === d.order) }))} />
-        <span className="ui-field__hint">Fewer repeats are larger and easier to see; more make the pattern finer.</span></div>
+      {orders.length > 1 && <div className="ui-field"><span className="ui-field__label">Repeats round the {d.shape === 'lantern' ? 'jar' : THING[d.shape]}</span>
+        <Picks<string> label="Repeats" className="lb-chips" value={String(d.order)} onChange={(v) => commit(change(state, { order: Number(v) }))} options={orders.map((n) => ({ value: String(n), label: n, name: String(n), className: 'lb-chip lb-chip--n', why: why({ order: n }, n === d.order) }))} />
+        <span className="ui-field__hint">Fewer repeats are larger and easier to see; more make the pattern finer.</span></div>}
       {edges.length > 1 && <div className="ui-field"><span className="ui-field__label">Edge</span>
         <Picks<Edge> label="Edge" className="lb-chips" value={d.edge} onChange={(edge) => commit(change(state, { edge }))} options={edges.map((value) => ({ value, label: EDGE_WORDS[value], name: EDGE_WORDS[value], className: 'lb-chip', why: why({ edge: value }, value === d.edge) }))} /></div>}
       {d.shape === 'bell' && d.edge !== 'plain' && d.edge !== 'fans' && <Toggle label="A wide lip" checked={!!d.flare} onChange={(on) => commit(change(state, { flare: on ? 1 : 0 }))} />}

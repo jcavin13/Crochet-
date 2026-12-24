@@ -47,10 +47,18 @@ export const EDGES_OF: Readonly<Record<Shape, readonly Edge[]>> = {
 const TWO: readonly FormIdea[] = ['boughs', 'web', 'garland', 'tiers', 'twist', 'scales', 'berries'];
 export const takesSecond = (d: Pick<FormDesign, 'shape' | 'idea' | 'form'>): boolean => d.shape === 'angel' || (TWO.includes(d.idea) && (d.idea !== 'web' || d.form === 1));
 export const ideasFor = (shape: Shape): readonly FormIdea[] => suitedTo(shape).map(([i]) => i);
-export const ordersFor = (shape: Shape, idea: FormIdea): readonly number[] => suitedTo(shape).find(([i]) => i === idea)?.[1] ?? [];
-export const edgesFor = (d: Pick<FormDesign, 'shape' | 'idea'>): readonly Edge[] => (d.idea === 'tiers' ? ['flounce'] : EDGES_OF[d.shape]);
-
 const closest = (xs: readonly number[], x: number) => xs.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+/** Round a jar every round is as long as the first, and a repeat of fans side by side is as wide as it is: 25.6 mm in cotton no. 10. */
+const FANS = 25.6;
+/** The repeats an idea can have; with a size and a thread, those that go round it. */
+export function ordersFor(shape: Shape, idea: FormIdea, d?: Pick<FormDesign, 'size' | 'threadId'>): readonly number[] {
+  const all = suitedTo(shape).find(([i]) => i === idea)?.[1] ?? [];
+  if (shape !== 'lantern' || idea !== 'boughs' || !d?.size.around) return all;
+  const n = d.size.around / (FANS * stouter(d.threadId)), near = all.filter((k) => Math.abs(n / k - 1) < 0.06); return near.length ? near : [closest(all, n)];
+}
+/** (Under fans side by side round a jar the other edges pull at the last round.) */
+export const edgesFor = (d: Pick<FormDesign, 'shape' | 'idea'>): readonly Edge[] => (d.idea === 'tiers' ? ['flounce'] : d.shape === 'lantern' && d.idea === 'boughs' ? ['loops', 'fans', 'plain'] : EDGES_OF[d.shape]);
+
 const within = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 /** The design with something changed; what no longer goes with the change is put right. */
 export function withForm(d: FormDesign, patch: Partial<FormDesign>): FormDesign {
@@ -58,13 +66,13 @@ export function withForm(d: FormDesign, patch: Partial<FormDesign>): FormDesign 
   if (!ideas.includes(n.idea)) n.idea = ideas[0];
   if (n.idea !== d.idea && patch.form === undefined) delete n.form;
   if (n.form !== undefined && (!Number.isInteger(n.form) || n.form < 1 || n.form >= (VARIANTS[n.idea]?.length ?? 1))) delete n.form;
-  const orders = ordersFor(n.shape, n.idea); if (!orders.includes(n.order)) n.order = closest(orders, n.order);
   const edges = edgesFor(n); if (!edges.includes(n.edge)) n.edge = edges.includes('scallops') ? 'scallops' : edges[0];
   if (n.shape !== 'bell' || !n.flare || n.edge === 'plain' || n.edge === 'fans') delete n.flare; else n.flare = 1;
   // (a design's own size stays as it was drawn, in steps of its own, until one of its measures is changed, or does not go with the thread)
   const ms = MEASURES[n.shape], z = { ...n.size };
   for (const m of ms) { const v = z[m.key] ?? m.least; z[m.key] = within(v === d.size[m.key] ? v : Math.round(v / m.step) * m.step, leastIn(m, n.threadId), m.most); }
   if (ms.some((m) => z[m.key] !== d.size[m.key])) n.size = sizeFor(n.shape, z);
+  const orders = ordersFor(n.shape, n.idea, n); if (!orders.includes(n.order)) n.order = closest(orders, n.order);
   return n;
 }
 
@@ -77,7 +85,7 @@ export function formsNearBy(d: FormDesign): FormDesign[] {
   const add = (patch: Partial<FormDesign>) => { const n = withForm(d, patch), k = key(n); if (!seen.has(k)) { seen.add(k); out.push(n); } };
   // (a jar and a bought ball or egg are as large as they are: the repeats come before the size)
   const [m] = MEASURES[d.shape], given = d.shape === 'lantern' || d.shape === 'egg' || d.shape === 'bell', step = Math.max(m.step, Math.round((0.03 * d.size[m.key]!) / m.step) * m.step);
-  const size = (k: number): Partial<FormDesign> => ({ size: { [m.key]: d.size[m.key]! + k * step } }), orders = [...ordersFor(d.shape, d.idea)].filter((n) => n !== d.order).sort((a, b) => Math.abs(a - d.order) - Math.abs(b - d.order));
+  const size = (k: number): Partial<FormDesign> => ({ size: { [m.key]: d.size[m.key]! + k * step } }), orders = [...ordersFor(d.shape, d.idea, d)].filter((n) => n !== d.order).sort((a, b) => Math.abs(a - d.order) - Math.abs(b - d.order));
   const other = d.shape === 'tree' || d.shape === 'icicle' ? MEASURES[d.shape][1] : null, wide = (k: number): Partial<FormDesign> => ({ size: { [other!.key]: d.size[other!.key]! + k * other!.step } });
   const sizes = () => { for (const k of [1, -1, 2, -2]) { add(size(k)); if (other) add(wide(k)); } };
   if (!given) for (const k of [1, -1]) { add(size(k)); if (other) add(wide(k)); }

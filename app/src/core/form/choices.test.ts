@@ -8,7 +8,7 @@ const design = (id: string): FormDesign => FORM_STYLES.find((s) => s.id === id)!
 describe('what is offered', () => {
   it('every shape has ideas, repeats and edges; the designs are made of what is offered', () => {
     for (const shape of SHAPES) { expect(ideasFor(shape).length, shape).toBeGreaterThanOrEqual(5); expect(new Set(ideasFor(shape)).size).toBe(ideasFor(shape).length); for (const i of ideasFor(shape)) { expect(FORM_IDEAS).toContain(i); expect(ordersFor(shape, i).length).toBeGreaterThan(0); } }
-    for (const { id, design: d } of FORM_STYLES) { expect(ideasFor(d.shape), id).toContain(d.idea); expect(ordersFor(d.shape, d.idea), id).toContain(d.order); expect(edgesFor(d), id).toContain(d.edge); expect(withForm(d, {}), id).toEqual(d); if (d.second) expect(takesSecond(d), id).toBe(true); }
+    for (const { id, design: d } of FORM_STYLES) { expect(ideasFor(d.shape), id).toContain(d.idea); expect(ordersFor(d.shape, d.idea, d), id).toContain(d.order); expect(edgesFor(d), id).toContain(d.edge); expect(withForm(d, {}), id).toEqual(d); if (d.second) expect(takesSecond(d), id).toBe(true); }
   });
   for (const shape of SHAPES) it(`${shape}: every idea can be sketched, in its usual size`, { timeout: 60000 }, () => {
     for (const idea of ideasFor(shape)) { const orders = ordersFor(shape, idea), d = withForm(shape === 'icicle' ? design('twisted-icicle') : first(shape), { idea, order: orders[Math.floor(orders.length / 2)] }), p = sketchForm(d); expect(p.pieces.length, idea).toBe(formsOf(d).length); expect(p.stitches, idea).toBeGreaterThan(400); expect(p.warnings, idea).toEqual([]); }
@@ -31,6 +31,10 @@ describe('a change', () => {
     // the size follows its measures, and is kept as it is while none of them changes
     const b = design('chapel-bell'); expect(withForm(b, { size: { ball: 60 } }).size).toEqual({ ball: 60, wide: 98, high: 94 }); expect(withForm(design('feather-angel'), { order: 5 }).size).toEqual(design('feather-angel').size); expect(withForm(b, { size: { ball: 999 } }).size.ball).toBe(70);
     expect(withForm(design('garland-tree'), { threadId: 'fingering-1_2.75mm', size: { high: 70, wide: 50 } }).size.high).toBeGreaterThan(70);
+  });
+  it('rows of fans round a jar take as many repeats as go round it', () => {
+    const s = design('shell-lantern'), at = (around: number) => withForm(s, { size: { around, high: 85 } }).order; expect([at(180), at(205), at(230), at(256), at(360)]).toEqual([7, 8, 9, 10, 14]);
+    expect(withForm(design('little-town'), { idea: 'boughs' })).toMatchObject({ order: 9, edge: 'loops' }); expect(ordersFor('lantern', 'boughs', s)).toEqual([9]); expect(ordersFor('lantern', 'web', s)).toEqual(ordersFor('lantern', 'web'));
   });
   it('variants have names, and every one can be chosen', () => { for (const [i, names] of Object.entries(VARIANTS)) { expect(names.length, i).toBeGreaterThan(1); expect(new Set(names).size).toBe(names.length); } expect(withForm(first('lantern'), { idea: 'belt', form: 2 }).form).toBe(2); });
 });

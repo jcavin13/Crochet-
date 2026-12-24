@@ -4,7 +4,7 @@ import { hash64 } from '@/app/frozen/key';
 import { compilePattern } from '@/core/notation';
 import { fitted, LED_ONLY, NOT_A_TOY, type FormDesign, type FormPlan, type Shape } from '@/core/form';
 import type { Laid } from '@/features/balls/OnBall';
-import { FORM_LABEL } from '@/features/sim/onForm';
+import { formLabel } from '@/features/sim/onForm';
 import { Button, Icon } from '@/ui';
 import { FormPicture } from './FormPicture';
 import { keyOf, type Units } from './state';
@@ -32,7 +32,7 @@ export function Stage({ shown, tried, design, paint, units, onStop }: { shown: S
       {!first && behind && plan && shown.stage !== 'last' && <div className="lb-stage__next"><FormPicture plan={plan} paint={paint} label={words} /></div>}
       {behind && !shown.error && !(shown.busy === false && shown.stage !== 'tried') && <div className="lb-stage__busy or-busy"><p role="status"><span className="sim-busy__spin" aria-hidden="true" /> {!plan || shown.stage === 'last' ? 'Working it out…' : shown.busy ? trying(design.shape, shown.tried) : `Drawing the ${thing}…`}</p>{shown.busy && onStop && <button type="button" className="or-stop" onClick={onStop} aria-label="Stop working it out">Stop</button>}</div>}
     </div>
-    <figcaption className="ht-note or-caption"><span>{FORM_LABEL} Drag to turn it.</span>
+    <figcaption className="ht-note or-caption"><span>{formLabel(design.shape === 'lantern')} Drag to turn it.</span>
       <label className="or-check"><input type="checkbox" checked={!bare} onChange={(e) => setBare(!e.target.checked)} /> {design.shape === 'lantern' ? 'Show the jar' : 'Show the form'}</label></figcaption>
   </figure>);
 }

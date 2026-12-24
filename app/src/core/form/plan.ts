@@ -41,7 +41,9 @@ function candidates(d: FormDesign, spec: FormSpec, params: ParamSet, over: numbe
     seen.add(b.id);
     const rs = b.rounds.slice(sleeve ? 1 : b.top ? b.rounds.findIndex((r) => r.tier.s > b.top + 0.1) : 0, foot), wide = rs.map((r) => r.tier.width / r.tier.arc), off = Math.abs(b.rounds[foot - 1].tier.s + (sleeve ? 0 : more) - b.end);
     const tight = wide.reduce((s, x) => s + Math.max(0, 1 - x), 0), full = rs.reduce((s, r, k) => s + Math.max(0, wide[k] - 1.35) + r.tier.crowd, 0), long = rs.reduce((s, r) => s + Math.max(0, ...r.tier.spots.map((x) => (x.e.kind === 'sp' ? x.e.len - 7 : 0))), 0);
-    list.push({ b, foot, cost: (sleeve ? 0.3 : 1) * Math.max(0, off - 0.4) + 4 * tight + 6 * full + 0.12 * long + (draft.cost ?? 0) + own });
+    // (round a jar the close round at the foot, which all but rows of fans have, is to be as wide as it to within two or three hundredths: which stitch it is made of tells)
+    const last = wide[wide.length - 1], hemmed = sleeve && d.idea !== 'boughs' ? 8 * Math.max(0, 1.027 - last, last - 1.055) : 0;
+    list.push({ b, foot, cost: hemmed + (sleeve ? 0.3 : 1) * Math.max(0, off - 0.4) + 4 * tight + 6 * full + 0.12 * long + (draft.cost ?? 0) + own });
   }
   if (!list.length) throw new FormError(`This cannot be worked out in this size.${why ? ` ${why}` : ''}`);
   const rank = (x: Candidate) => Math.round(1e7 * x.cost);

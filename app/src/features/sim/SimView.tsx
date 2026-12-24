@@ -22,7 +22,7 @@ import {
 import { chartStepLabel } from '@/features/chart/stepLabel';
 import { reliabilityOf, SEWN_NOTE } from './BlockVerdict';
 import type { Inside } from './Filling';
-import { FORM_LABEL, formColor, formNotes, formOptions, formSize, FormToggle, NotOnAForm } from './onForm';
+import { formLabel, formColor, formNotes, formOptions, formSize, FormToggle, NotOnAForm } from './onForm';
 import { BALL_LABEL, BALLOON, ballNotes, ballOptions, BalloonToggle, balloonSize, NotABall } from './onBall';
 import { SvgView } from './SvgView';
 import { buildTopology, coveredRounds, tierOffset, hexRgb, readPalette, rotationToY, strainScale, uprightRows, type ColorBy, type ColorInputs, type Palette } from './topology';
@@ -393,7 +393,7 @@ export function SimView(props: SimViewProps) {
             {!useGl && '3D needs WebGL, which this browser does not offer — showing a flat projection. '}
             {stuff && <span data-testid="sim-stuffed-label">{STUFFED_LABEL}</span>}
             {onBall && <span data-testid="sim-ball-label">{BALL_LABEL}</span>}
-            {onForm && <span data-testid="sim-form-label">{FORM_LABEL}</span>}
+            {onForm && <span data-testid="sim-form-label">{formLabel(forms?.forms.every((f) => f.kind === 'jar'))}</span>}
           </p>
         )}
         {solving && (

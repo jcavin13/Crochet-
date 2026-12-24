@@ -75,7 +75,7 @@ export const useSurprises = (keep: FormKeep, idle: boolean) => useDrawn<FormPlan
 
 /** The other choices next to a design, each a change of one thing: what the page offers beside it. */
 export const besides = (d: FormDesign): FormDesign[] => [
-  ...ordersFor(d.shape, d.idea).map((order) => withForm(d, { order })), ...(VARIANTS[d.idea] ?? []).map((_, form) => withForm(d, { form })), ...edgesFor(d).map((edge) => withForm(d, { edge })), ...ideasFor(d.shape).map((idea) => withForm(d, { idea })),
+  ...ordersFor(d.shape, d.idea, d).map((order) => withForm(d, { order })), ...(VARIANTS[d.idea] ?? []).map((_, form) => withForm(d, { form })), ...edgesFor(d).map((edge) => withForm(d, { edge })), ...ideasFor(d.shape).map((idea) => withForm(d, { idea })),
 ].map((x) => (takesSecond(x) ? x : { ...x, second: undefined }));
 /** Which of the choices beside this design cannot be made in this size: found out one after the other while nothing else is to do. */
 export function useBarred(design: FormDesign, idle: boolean): (d: FormDesign) => boolean {

@@ -39,7 +39,7 @@ function Card({ s, design }: { s: CardSheet; design: FormDesign }) {
     <path d={s.ticks} fill="none" stroke={INK} strokeWidth="0.25" />
     <Word at={{ ...s.title, y: s.title.y }} size={5} bold>{design.title}</Word>
     <Word at={shift(s.title, 6)} size={3.6}>{many ? `Piece ${s.n} of ${s.of}` : design.shape === 'bell' ? 'The cone round the ball' : 'The cone'}</Word>
-    <Word at={s.ends} size={3.4}>The lace ends at this line</Word>
+    <Word at={s.ends} size={Math.min(3.4, ((s.outer - 10) * s.angle * Math.PI) / 180 / 13)}>The lace ends at this line</Word>
     <Word at={s.glue} size={3.4}>{many ? `Glue under piece ${(s.n % s.of) + 1}` : 'Glue under the other edge'}</Word>
     <Bars {...s.bars} />
   </>);

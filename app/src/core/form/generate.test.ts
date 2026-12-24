@@ -12,7 +12,7 @@ describe('a draw', () => {
   it('is made of what is offered, and every idea comes up', () => {
     for (const shape of SHAPES) {
       const all = draws(shape, 300); expect(new Set(all.map((d) => d.idea)).size, shape).toBe(ideasFor(shape).length);
-      for (const d of all) { expect(withForm(d, {})).toEqual(d); expect(ordersFor(shape, d.idea)).toContain(d.order); expect(edgesFor(d)).toContain(d.edge); if (d.second) expect(takesSecond(d)).toBe(true); expect(d.title.length).toBeGreaterThan(3); expect(MEASURES[shape].every((m) => d.size[m.key]! >= m.least && d.size[m.key]! <= m.most)).toBe(true); }
+      for (const d of all) { expect(withForm(d, {})).toEqual(d); expect(ordersFor(shape, d.idea, d)).toContain(d.order); expect(edgesFor(d)).toContain(d.edge); if (d.second) expect(takesSecond(d)).toBe(true); expect(d.title.length).toBeGreaterThan(3); expect(MEASURES[shape].every((m) => d.size[m.key]! >= m.least && d.size[m.key]! <= m.most)).toBe(true); }
     }
   });
   it('keeps what is settled', () => {

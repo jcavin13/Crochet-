@@ -7,7 +7,7 @@
  */
 import { BallError, type BallColor } from '../ball/types';
 import { prng } from '../generate/random';
-import { edgesFor, leastIn, MEASURES, sizeFor, takesSecond, VARIANTS, withForm } from './choices';
+import { edgesFor, leastIn, MEASURES, ordersFor, sizeFor, takesSecond, VARIANTS, withForm } from './choices';
 import { planForm, planIfGood, sketchForm } from './plan';
 import { suitedTo } from './suited';
 import { FormError, type Edge, type FormDesign, type FormIdea, type FormPlan, type Shape } from './types';
@@ -45,7 +45,7 @@ const USUAL: Readonly<Record<Shape, readonly FormDesign['size'][]>> = {
 };
 /** One draw, not looked at yet. */
 export function drawForm(r: Rand, seed: number, keep: FormKeep): FormDesign {
-  const { shape } = keep, threadId = keep.threadId ?? 'thread-10_1.5mm', all = suitedTo(shape).filter(([i, orders]) => (!keep.order || orders.includes(keep.order)) && (!keep.second || takesSecond({ shape, idea: i, form: i === 'web' ? 1 : 0 }))), from = all.length ? all : suitedTo(shape);
+  const { shape } = keep, threadId = keep.threadId ?? 'thread-10_1.5mm', all = suitedTo(shape).filter(([i, orders]) => (!keep.order || (keep.size ? ordersFor(shape, i, { size: keep.size, threadId }) : orders).includes(keep.order)) && (!keep.second || takesSecond({ shape, idea: i, form: i === 'web' ? 1 : 0 }))), from = all.length ? all : suitedTo(shape);
   // (every idea as often as any other: there are few enough of them for each shape)
   const idea: FormIdea = keep.idea ?? pick(r, from)[0], orders = from.find(([i]) => i === idea)?.[1] ?? [6], order = keep.order ?? pick(r, orders), forms = VARIANTS[idea]?.length ?? 1, form = keep.second && idea === 'web' ? 1 : Math.floor(r() * forms);
   const wish = pick(r, USUAL[shape]), size = keep.size ?? sizeFor(shape, Object.fromEntries(MEASURES[shape].map((m) => [m.key, Math.max(leastIn(m, threadId), wish[m.key]!)])));
@@ -72,6 +72,8 @@ export function randomForm(seed: number, keep: FormKeep): FormPlan {
   const r = drawnFrom(seed, keep.shape); let least: { plan: FormPlan; faults: number } | undefined;
   for (let tries = 0; tries < 16; tries++) {
     const d = drawForm(r, seed, keep);
+    // (kept repeats that do not go with the size that was drawn)
+    if (keep.order && d.order !== keep.order && tries < 13) continue;
     try {
       if (formFaults(sketchForm(d)).length && tries < 13) continue;
       const plan = tries < 12 ? planIfGood(d, 5) : planForm(d), faults = formFaults(plan).length;

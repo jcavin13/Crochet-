@@ -17,7 +17,7 @@ export function formOptions(pattern: Pattern, params: ParamSet): FormOptions | n
   const said = (pattern.meta.extra as Record<string, string> | undefined)?.form, forms = said ? parseForms(said) : undefined;
   return forms ? { forms, thread: diameterFor(categoryKey(params.yarn_weight)) } : null;
 }
-export const FORM_LABEL = 'Shown on its form. Estimated: how your thread stretches is not measured.';
+export const formLabel = (jar?: boolean): string => `Shown on its ${jar ? 'jar' : 'form'}. Estimated: how your thread stretches is not measured.`;
 
 /** Why a pattern is not shown on a form, in one plain sentence. */
 export function noFormText(reason: NoForm): string {
