@@ -25,12 +25,14 @@ export function Controls(p: ControlsProps) { return <><SizeOf {...p} /><Look {..
 export const nearest = (steps: readonly number[], cm: number): number => steps.reduce((b, x, k) => (Math.abs(x - cm) < Math.abs(steps[b] - cm) ? k : b), 0);
 function SizeOf({ state, units, commit, onUnits, steps, width }: ControlsProps) {
   const d = state.design, asked = d.cm ?? sizeSpan(d.shape, d.size), at = steps.length ? nearest(steps, d.cm ?? width ?? asked) : 0, bent = d.shape === 'crescent';
+  // (the width there is, once it is known: the trial on the board may find it a little wider or narrower than the step says)
+  const shows = (k: number) => both((k === at ? width : undefined) ?? steps[k] ?? asked, units);
   return (
     <Section id="size" title="Size">
       <div className="ui-field"><span className="ui-field__label">From tip to tip, pinned out</span>
         <Picks<Size | ''> label="Size" className="sh-sizes" value={d.cm === undefined ? d.size : ''} onChange={(size) => { if (size) commit(change(state, { size })); }}
           options={SIZES.map((value) => ({ value, name: `${SIZE_WORDS[value]}, about ${both(sizeSpan(d.shape, value), units)}`, className: 'sh-size', label: <><strong>{SIZE_WORDS[value]}</strong><span>about {both(sizeSpan(d.shape, value), units)}</span></> }))} /></div>
-      {steps.length > 1 && <Slider label="Or another width" min={0} max={steps.length - 1} step={1} value={at} aria-valuetext={both(steps[at], units)} onChange={(k) => commit(change(state, { cm: steps[k] }), 'cm')} format={(k) => both(steps[k] ?? asked, units)}
+      {steps.length > 1 && <Slider label="Or another width" min={0} max={steps.length - 1} step={1} value={at} aria-valuetext={shows(at)} onChange={(k) => commit(change(state, { cm: steps[k] }), 'cm')} format={shows}
         hint={bent ? 'A crescent comes out within a few centimetres of this: its rows have to end with a whole border.' : 'One step is as many rows as it takes until border and pattern come out whole again.'} />}
       <p className="ht-note"><strong>An estimate:</strong> make a swatch of the first rows, pin it out and measure. If yours is larger, stop a few rows earlier.</p>
       <div className="ui-field"><span className="ui-field__label">Units</span>

@@ -23,7 +23,8 @@ describe('the trial', () => {
   it('comes to the very places and verdict of the core, tells how far it is, and can be stopped', async () => {
     const plan = planShawl(small), k = remember(quickOf(plan)), steps: number[] = [], f = await new Promise<Parameters<Parameters<typeof startTrial>[2]['onDone']>[0]>((done, no) => { startTrial(k.pattern.graph, k.params, { onProgress: (x) => steps.push(x), onDone: done, onError: (m) => no(new Error(m)) }, false); });
     const { plan: core, blocked } = tryOut(plan), one = settled(k.sheet, f.block!.flat!); expect(one.verdict).toEqual(core.verdict); expect(one.size).toEqual(core.size); expect(one.text).toBe(core.text); expect(liesFlat(one)).toBe(true); expect(Array.from(f.positions.slice(0, 3000))).toEqual(Array.from(Float32Array.from(blocked.positions).slice(0, 3000)));
-    expect(steps.length).toBeGreaterThan(0); for (const x of steps) { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(1); }
+    // (more than the first word: it is asked again and again)
+    expect(steps.length).toBeGreaterThan(1); for (const x of steps) { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(1); }
     let after = 0; const stop = startTrial(k.pattern.graph, k.params, { onProgress: () => after++, onDone: () => after++, onError: () => after++ }, false); stop(); await new Promise((r) => setTimeout(r, 60)); expect(after).toBe(0);
   }, 120_000);
 });

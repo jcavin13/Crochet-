@@ -26,6 +26,8 @@ describe('the width asked for is the width it is pinned out to', () => {
       const all = shawlSteps(d); expect(all.length).toBeGreaterThan(8); for (let k = 1; k < all.length; k++) expect(all[k]).toBeGreaterThan(all[k - 1] + 1.4);
       for (const cm of [all[1], all[4], all[all.length - 2]]) expect(Math.abs(planShawl({ ...d, cm }).size.span - cm), `${d.shape} ${cm}`).toBeLessThan(0.015 * cm);
     }
+    // (a triangle to the millimetre: also one that gives a lot, whose width is not that of its drawing)
+    const net = { ...small, idea: 'net' } as ShawlDesign, all = shawlSteps(net); for (const cm of [all[2], all[7]]) { const p = planShawl({ ...net, cm }); expect(Math.abs(p.size.span - cm)).toBeLessThan(0.1); expect(p.size.span / p.drawn.span).toBeGreaterThan(1.1); }
     // (a crescent can be bent for nearly every width)
     const c = { ...small, shape: 'crescent' } as ShawlDesign; for (const cm of [90, 125, 160]) { expect(shawlSteps(c)).toContain(cm); expect(Math.abs(planShawl({ ...c, cm }).size.span - cm)).toBeLessThan(0.07 * cm); }
   }, 60_000);

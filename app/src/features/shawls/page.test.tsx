@@ -40,7 +40,9 @@ describe('the page', () => {
   });
   it('what does not go with the shape says why; sizes have names and measures; the slider has the widths it can be made in', () => {
     const t = text(page(S('bramble'))), c = text(page(S('dune-grass'))); expect(t).toContain('Pineapples: only as a half circle.'); expect(c).toContain('Twigs, Staircase, Rosettes: only as a triangle.'); expect(t).toMatch(/Small, for the shoulders about 115 cm \(45 in\) Medium about 150 cm \(59 in\) Large, to wrap in about 180 cm \(71 in\)/);
-    const html = page(change(S('bramble'), { cm: 121 })); expect(html).toMatch(/type="range"[^>]*min="0"[^>]*max="3"/); expect(text(html)).toContain('120 cm (47 in)'); expect(text(page(S('bramble'), { steps: [] }))).not.toContain('Or another width');
+    const html = page(change(S('bramble'), { cm: 121 })); expect(html).toMatch(/type="range"[^>]*min="0"[^>]*max="3"/); const w = change(S('bramble'), { cm: 121 }), wide = one(designOf(w)).sheet.size.span;
+    // the width there is, once it is known; before that the one of the step
+    expect(text(html)).toContain(`Or another width ${Math.round(wide)} cm (${Math.round(wide / 2.54)} in)`); expect(text(page(w, { now: false }))).toContain('Or another width 120 cm (47 in)'); expect(text(page(S('bramble'), { steps: [] }))).not.toContain('Or another width');
   });
   it('while it is worked on: the drawing, how far it is, a way to stop; the pattern can be used at once', () => {
     const html = page(S('bramble'), { progress: 0.42 }), t = text(html); expect(t).toContain('Pinning it out… 42 %'); expect(button(html, 'Stop pinning it out')).toHaveLength(1); expect(html).toContain('drawn quickly'); expect(t).toContain('Being tried on the blocking board.'); expect(button(html, 'Print')[0][1]).not.toContain('disabled=""');
