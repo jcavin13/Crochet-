@@ -13,8 +13,9 @@ describe('the work', () => {
   });
   it('a surprise is a plan with its number', () => { const a = answer({ kind: 'surprise', seed: 2, keep: { shape: 'tree', idea: 'web' } }); expect(a.ok && a.plan!.design.seed).toBe(2); });
   it('no two surprises in a row are called the same, whatever numbers come up', () => {
-    let k = 0; const often = () => [5, 37, 5, 69, 6, 101, 7, 38][k++ % 8] + 32 * Math.floor(k / 24), words = Array.from({ length: 200 }, () => nameWord(freshSeed(() => Math.floor(Math.random() * 1e6)))); words.forEach((w, i) => { for (let j = Math.max(0, i - 8); j < i; j++) expect(words[j]).not.toBe(w); });
-    const few = Array.from({ length: 3 }, () => nameWord(freshSeed(often))); expect(new Set(few).size).toBe(3);
+    // (three words only, some of them again and again: tried first, while the page remembers no name; after the drawn ones all three may just have been used)
+    let k = 0; const often = () => [5, 37, 5, 69, 6, 101, 7, 38][k++ % 8] + 32 * Math.floor(k / 24), few = Array.from({ length: 3 }, () => nameWord(freshSeed(often))); expect(new Set(few).size).toBe(3);
+    const words = Array.from({ length: 200 }, () => nameWord(freshSeed(() => Math.floor(Math.random() * 1e6)))); words.forEach((w, i) => { for (let j = Math.max(0, i - 8); j < i; j++) expect(words[j]).not.toBe(w); });
   });
   it('a fault of the program is said to be one', () => { expect(answer({ kind: 'plan', design: null as never })).toEqual({ ok: false, message: expect.stringMatching(/^Something went wrong: /) }); });
   it('in other colours it is the same pattern but for its header; the choices beside a design are each another one', () => {
