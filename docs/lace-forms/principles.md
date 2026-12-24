@@ -1,7 +1,7 @@
 # Stiffened lace on forms: what it is made on, how it comes off, and what is offered
 
 The rules behind `app/src/core/form/` and the 3D view "On a form". They follow those of the lace balls (`docs/lace-balls/principles.md`). Every design is our own;
-no published pattern was used. Pictures: the contact sheet made for the owner on 2026-12-24.
+no published pattern was used. Pictures of all of them: `designs.jpg` in this folder.
 
 **What is measured and what is not.** Nobody has made one of these pieces yet. Stitch sizes are the usual ones of `spec/stitch_params.json`, how far cotton
 stretches is a guess (2 % on average is called "taut"), thread is the app's estimate. The patterns say so.

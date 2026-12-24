@@ -9,6 +9,7 @@ Each line: what was decided, why, and what the other choice would have been.
 - **One-colour designs with large solid parts** (Harlequin, Water lilies, Chessboard) lose much without the balloon, because the far side shows through. Kept: at the tree one sees them against the dark. Other choice: offer them in two colours only.
 
 ## Stiffened lace in other shapes
+Pictures: `docs/lace-forms/designs.jpg`.
 - **The pattern names its form** in a header line (`form: cone, 80 mm wide, ...`), because it cannot be seen from the stitches what they are meant to go on. Other choice: guess it, and be wrong now and then.
 - **Eggs are two halves tied together with a ribbon.** In one piece the lace could not come off the egg. Tied, it opens for a small present. Other choice: join the halves for good after drying, or leave a plastic egg inside.
 - **A bell is dried on a ball in a paper cone**, both of which one has at home. A cup turned upside down is easier, but every cup is different and has a flat top. Other choice: measure a cup of your own, on the page later.
