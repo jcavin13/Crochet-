@@ -226,7 +226,7 @@ export function tokenize(l: CleanLine, from = 0, to = l.text.length): Tok[] {
       // decimals and fractions stay one number word: 3.5, 1/4
       if (/^\d+$/.test(s.slice(i, j)) && (s[j] === '.' || s[j] === '/') && /\d/.test(s[j + 1] ?? '')) {
         let q = j + 1; while (q < to && /\d/.test(s[q])) q++;
-        if (!/[a-z]/i.test(s[q] ?? '')) { push('word', s.slice(i, q), i, q); i = q; continue; }
+        if (!/[a-z]/i.test(s[q] ?? '') || /^\s?(?:mm|cm|in|oz|g|m|yd)/i.test(s.slice(q))) { push('word', s.slice(i, q), i, q); i = q; continue; }
       }
       word(s.slice(i, j), i, j); i = j; continue;
     }
@@ -239,7 +239,8 @@ export function tokenize(l: CleanLine, from = 0, to = l.text.length): Tok[] {
   return out;
 }
 
-const DOTTED = new Set(['ch', 'sl', 'st', 'sp', 'rnd', 'rep', 'beg', 'sk', 'prev', 'rem', 'tog', 'approx', 'lp', 'yd', 'yds', 'oz', 'in', 'cont', 'alt', 'foll', 'next', 'inc', 'dec']);
+const SHORT = new Set(['ch', 'chs', 'sl', 'st', 'sts', 'sp', 'sps', 'rnd', 'rnds', 'rep', 'beg', 'sk', 'prev', 'rem', 'tog', 'approx', 'lp', 'lps', 'yd', 'yds', 'oz', 'cont', 'alt', 'foll', 'inc', 'dec', 'sc', 'dc', 'hdc', 'tr', 'htr', 'dtr', 'ss']);
+const DOTTED = new Set(['sc', 'dc', 'hdc', 'tr', 'htr', 'dtr', 'ch', 'sl', 'st', 'sp', 'rnd', 'rep', 'beg', 'sk', 'prev', 'rem', 'tog', 'approx', 'lp', 'yd', 'yds', 'oz', 'in', 'cont', 'alt', 'foll', 'next', 'inc', 'dec']);
 
 /**
  * Join the words of a round (possibly from several lines) into names: "sl st" → slst, "half double
@@ -249,7 +250,7 @@ export function join(toks: Tok[]): Tok[] {
   let t: Tok[] = [];
   // a word this text writes with a dot nearly every time ("ch. 3, 1 sl. st."), not one that ends a sentence
   const dotted = (p: Tok): boolean => {
-    if (!/^[a-z]{1,6}$/.test(p.raw) || !DOTTED.has(p.v === 'slst' ? 'sl' : p.v)) return false;
+    if (!SHORT.has(p.raw) || !DOTTED.has(p.v === 'slst' ? 'sl' : p.v)) return false;
     let all = 0, dots = 0;
     toks.forEach((x, k) => { if (x.raw === p.raw && x.k !== 'p') { all++; const n = toks[k + 1]; if (n && n.k === 'p' && n.v === '.' && n.tight) dots++; } });
     return dots * 2 > all;
@@ -294,6 +295,7 @@ if (a.k === 'p' && a.v === '.' && a.tight && p && b && dotted(p) && (b.k === 'nu
     // N-dc cl / N dc cluster (only when the number belongs to the name: hyphen or "N dc cl")
     if (a.k === 'num' && b?.k === 'stitch' && STITCHES.has(b.v) && (c?.k === 'special' && c.v !== 'picot' && c.v !== 'vst')) { mk(3, { k: 'special', v: c.v, legs: a.n, base: b.v }); continue; }
     if (a.k === 'num' && a.n! > 1 && b?.tight && b.k === 'special' && ['puff', 'cl', 'pc', 'bobble'].includes(b.v)) { mk(2, { k: 'special', v: b.v, legs: a.n }); continue; }
+    if (a.k === 'num' && isW(b, 'lp') && c?.k === 'special' && c.v === 'puff') { mk(3, { k: 'special', v: 'puff', legs: a.n }); continue; }
     if (a.k === 'word' && a.v === 'ch' && b?.k === 'num' && c?.k === 'special' && c.v === 'picot') { mk(3, { k: 'special', v: 'picot', legs: b.n }); continue; }
     if (a.k === 'num' && b?.k === 'word' && b.v === 'ch' && b.tight && c?.k === 'special' && c.v === 'picot') { mk(3, { k: 'special', v: 'picot', legs: a.n }); continue; }
     if (a.k === 'stitch' && STITCHES.has(a.v) && b?.k === 'inc') { mk(2, { k: 'inc', v: b.v, base: a.v }); continue; }

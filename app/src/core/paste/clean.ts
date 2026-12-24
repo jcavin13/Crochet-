@@ -62,6 +62,7 @@ export function cleanLine(raw: string, line: number): CleanLine {
     }
     if (ch === '>') { put(']', i); i += len; continue; }
     if (DROP.test(ch) && !SPACE.test(ch)) { i += len; continue; }
+    if (ch === '\t') { put(' | ', i); i += len; continue; }
     if (SPACE.test(ch)) { put(' ', i); i += len; continue; }
     if (ch in ONE) { put(ONE[ch], i); i += len; continue; }
     if (PICTURE.test(ch) && !/[0-9#*©]/.test(ch)) { put(' ', i); i += len; continue; }
@@ -69,9 +70,9 @@ export function cleanLine(raw: string, line: number): CleanLine {
   }
   map.push(raw.length);
   // a bullet at the start of the line, and the spaces round it
-  const lead = /^\s*(?:(?:[•]|[-–](?=\s))\s*)*/.exec(text)![0].length;
+  const lead = /^\s*(?:(?:[•|]|[-–](?=\s))\s*)*/.exec(text)![0].length;
   let end = text.length;
-  while (end > lead && /[\s•]/.test(text[end - 1])) end--;
+  while (end > lead && /[\s•|]/.test(text[end - 1])) end--;
   return { line, raw, text: text.slice(lead, end), map: [...map.slice(lead, end), map[end] ?? raw.length] };
 }
 

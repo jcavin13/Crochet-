@@ -226,9 +226,14 @@ export class Phrases {
     }
 
     // the place first: "in next ch-2 sp work (3 dc, ch 2, 3 dc)", "in the ring: ch 3, 2 dc"
-    if (isW(c, 'in', 'on')) {
+    if (isW(c, 'in', 'on') || (isW(c, 'each', 'next') && before.length > 0)) {
       const save = this.i;
-      const wh = this.where();
+      const wh = isW(c, 'in', 'on') ? this.where() : this.whereAfter();
+      // "(skipped chs count as dc) and in each ch across": the stitch before it, in another place
+      if (wh && (!this.c || (this.c.k === 'p' && this.c.v !== '(' && this.c.v !== '[' && this.c.v !== ':'))) {
+        const prev = before[before.length - 1];
+        if (prev && (prev.i === 'st' || prev.i === 'tog' || prev.i === 'inc' || prev.i === 'special') && prev.where) { const { skipped: _s, ...again } = prev as typeof prev & { skipped?: Counts }; void _s; return [{ ...again, where: wh, at: at() } as Item]; }
+      }
       if (wh) {
         if (wh.p === 'ring' && wh.make) {
           const rest: Item[] = [{ i: 'mr', at: at() }];
@@ -423,7 +428,7 @@ export class Phrases {
       if (isW(this.c, 'in') && isW(this.peek(), 'each') && got) break;
       if (this.eat('all')) { if (isW(this.c, 'the') && isW(this.peek(), 'way')) this.i += 2; if (isW(this.c, 'around', 'across', 'rnd', 'along')) { this.i++; got = true; continue; } this.i = s; break; }
       if (isW(this.c, 'the') && isW(this.peek(), 'way')) { this.i += 2; continue; }
-      if (this.eat('around', 'across')) { got = true; if (isW(this.c, 'the', 'this', 'entire') && isW(this.peek(), 'rnd', 'row', 'ring', 'circle', 'work', 'piece', 'chain', 'ch')) this.i += 2; else if (isW(this.c, 'row', 'rnd') && !this.numberFollows()) this.i++; continue; }
+      if (this.eat('around', 'across')) { got = true; if (isW(this.c, 'the', 'this', 'entire', 'whole', 'outer', 'outside', 'edge', 'edges')) { while (isW(this.c, 'the', 'this', 'entire', 'whole', 'outer', 'outside', 'of')) this.i++; this.eat('rnd', 'row', 'ring', 'circle', 'work', 'piece', 'ch', 'square', 'blanket', 'edge', 'edges', 'motif', 'shape', 'hat', 'rectangle', 'scarf', 'potholder', 'cloth', 'dishcloth', 'coaster', 'side', 'sides'); } else if (isW(this.c, 'row', 'rnd') && !this.numberFollows()) this.i++; continue; }
       if (isW(this.c, 'in', 'of', 'for', 'along') && (isW(this.peek(), 'rnd', 'row') || (isW(this.peek(), 'the', 'this') && isW(this.peek(2), 'rnd', 'row')))) { this.i += isW(this.peek(), 'the', 'this') ? 3 : 2; got = true; continue; }
       // "down the side", "along the edge"
       if (isW(this.c, 'down', 'up', 'along', 'on')) {
@@ -580,7 +585,7 @@ export class Phrases {
     if (isP(this.c, ',')) this.i++;
     let form = false;
     while (this.i < end && isW(this.c, 'to', 'form', 'forming', 'make', 'making', 'in', 'a', 'the', 'and', 'create', 'creating', 'complete', 'beg', 'as')) { if (isW(this.c, 'form', 'forming', 'make', 'making', 'create', 'creating', 'in', 'complete')) form = true; this.i++; }
-    if (form && isW(this.c, 'ring', 'circle', 'lp')) { this.i++; return true; }
+    if (form && isW(this.c, 'ring', 'circle', 'lp') && !(this.t.slice(save, this.i).every((x) => x.k === 'p' || isW(x, 'in', 'the')))) { this.i++; return true; }
     if (form && isW(this.t[save], 'to') && isW(this.t[save + 1], 'form') && (!this.c || this.c.k === 'p')) return true;
     this.i = save;
     return false;
@@ -608,7 +613,7 @@ export class Phrases {
     if (this.eat('next')) { /* */ } else if (this.c?.k === 'ord' && this.c.n === 1) { first = true; this.i++; }
     this.eatThe();
     let n = 1;
-    if (this.c?.k === 'num') { n = this.c.n!; this.i++; }
+    if (this.c?.k === 'num' && !(isW(this.peek(), 'ch') && this.peek()!.tight && isW(this.peek(2), 'sp', 'lp'))) { n = this.c.n!; this.i++; }
     this.eat('next');
     const unit = this.unit() ?? { u: 'any' };
     this.eatOf();
@@ -689,7 +694,7 @@ export class Phrases {
     this.i++;
     // "work 6 sc": the count after the name: "sc 6"
     if (n === undefined && this.c?.k === 'num' && !isW(this.peek(), 'times', 'x', 'more')) { n = this.c.n!; this.i++; }
-    if (isW(this.c, 'st') && c.k === 'stitch') this.i++; // "12 single crochet stitches"
+    if (isW(this.c, 'st') && (c.k === 'stitch' || c.k === 'inc')) this.i++; // "12 single crochet stitches"
     this.eat('loosely');
     // "(3 loops)" and other small print is read as a note by the caller
     let loop: Loop | undefined;
@@ -721,9 +726,9 @@ export class Phrases {
     }
     if (evenly && where?.p === 'each' && n !== undefined) { /* "inc 6 sts evenly around" */ }
     if (where && !loop) { const s = this.i; if (takeLoop()) { /* "dc in next st blo" */ } else this.i = s; }
-    const wheres = where ? this.moreWheres(where) : [undefined];
+    const wheres: (Where | undefined)[] = where ? this.moreWheres(where) : [undefined];
     const ev = evenly || this.eat('evenly', 'spaced') ? true : undefined;
-    if (ev) { this.eat('spaced', 'spread'); const e2 = this.extent(); void e2; }
+    if (ev) { this.eat('spaced', 'spread'); const e2 = this.extent(); if (e2 && !wheres[0]) wheres[0] = { p: 'each', unit: { u: 'any' }, ext: e2 }; }
     const out: Item[] = wheres.map((w, k) => this.make(c, n, w, loop, k === 0 ? this.span(from) : this.span(from), ev));
     // "inc x6", "dc2tog twice", "sc in next st 6 times"
     const times = this.times(false);

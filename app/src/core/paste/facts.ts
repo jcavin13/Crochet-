@@ -28,7 +28,8 @@ export interface Facts {
   names: { words: string[]; name: string }[];
   incBase?: string;
   decBase?: string;
-  chains: { n?: number; counts: Counts }[];
+  /** `line`: from which line on it holds (a remark inside a round); without it everywhere */
+  chains: { n?: number; counts: Counts; line?: number; /** said of one round only, not "throughout" */ said?: boolean }[];
   hook?: string;
   params?: string;
   /** rows per centimetre, when a gauge is given */
@@ -66,6 +67,8 @@ function definitions(t: Tok[]): { left: Tok[]; right: Tok[] }[] {
   const out: { left: Tok[]; right: Tok[] }[] = [];
   let toks = t;
   // "Notes: Shell = …"
+  const eq0 = toks.findIndex((x) => isP(x, '='));
+  if (eq0 > 2 && toks.slice(0, 4).some((x, k) => isP(x, ':') && k < eq0) && !toks.slice(0, eq0).some((x) => isW(x, 'color', 'yarn') )) toks = toks.slice(toks.findIndex((x) => isP(x, ':')) + 1);
   if (isP(toks[1], ':') && isW(toks[0], 'notes', 'note', 'abbreviations', 'st', 'colors', 'color') && toks.length > 4) toks = toks.slice(2);
   // several on one line: "Y = yellow, B = black", "Shell = 5 dc in the same stitch. Half shell = 3 dc …"
   const eqs = toks.map((x, i) => (isP(x, '=') ? i : -1)).filter((i) => i >= 0);
@@ -90,12 +93,12 @@ function definitions(t: Tok[]): { left: Tok[]; right: Tok[] }[] {
 const plainCtx = { colour: () => undefined };
 
 function define(f: Facts, left: Tok[], right: Tok[]): void {
-  const L = join(left.filter((x) => !isW(x, 'the', 'a')));
+  const L = join(left.filter((x) => x.raw !== 'the' && x.raw !== 'a'));
   const R = join(right);
   if (!L.length || !R.length) return;
   const colourish = L.some((x) => isW(x, 'color', 'yarn')) || (L.length === 1 && /^[A-Z][A-Z0-9]{0,2}$/.test(L[0].raw)) || (L.length === 4 && isP(L[2], ')') );
   // colours
-  if (L.some((x) => isW(x, 'color', 'yarn', 'main', 'contrast', 'contrasting')) || (L.length === 1 && /^[A-Z][A-Z0-9]{0,2}$/.test(L[0].raw) && L[0].k !== 'stitch')) {
+  if ((L.some((x) => isW(x, 'color', 'yarn', 'main', 'contrast', 'contrasting')) || (L.length === 1 && /^[A-Z][A-Z0-9]{0,2}$/.test(L[0].raw) && L[0].k !== 'stitch')) && !R.some((x) => x.k === 'stitch')) {
     const keyTok = [...L].reverse().find((x) => /^[A-Z][A-Z0-9]{0,2}$/.test(x.raw) || (x.k === 'num' && L.length > 1));
     const at = R.findIndex((_, i) => colourName(R, i));
     const known = at >= 0;
@@ -220,6 +223,10 @@ export function findTerms(lines: CleanLine[], s: Sorted): TermsFinding {
   const all = lines.map((l) => l.text).join('\n');
   const us = /\b(?:US|U\.S\.A?\.?|USA|american)\b(?=[^.\n]{0,24}\b(?:terms?|terminology|stitch|crochet|abbrev|english|names?)|\s*[)\]!.,]|\s*$)|\b(?:terms?|terminology)\W{0,3}(?:US\b|USA\b|american)/im.exec(all);
   const uk = /\b(?:UK|U\.K\.|british)\b(?=[^.\n]{0,24}\b(?:terms?|terminology|stitch|crochet|abbrev|english|names?)|\s*[)\]!.,]|\s*$)|\b(?:terms?|terminology)\W{0,3}(?:UK\b|british)/im.exec(all);
+  // a word that only the other language has speaks against what is said
+  const stitchesSaid = new Set(join(s.parts.flatMap((p) => p.blocks).flatMap((b) => (b.t === 'note' ? [] : b.toks))).filter((x) => x.k === 'stitch' || x.k === 'tog').map((x) => x.v));
+  if (uk && !us && (stitchesSaid.has('sc') || stitchesSaid.has('hdc'))) return { terms: 'US', sure: false, why: `it says “${uk[0].trim()}”, but it uses ${stitchesSaid.has('sc') ? 'sc' : 'hdc'}, a word only US patterns have` };
+  if (us && !uk && stitchesSaid.has('htr') && !stitchesSaid.has('sc')) return { terms: 'UK', sure: false, why: `it says “${us[0].trim()}”, but it uses htr, a word only UK patterns have` };
   if (us && !uk) return { terms: 'US', sure: true, why: `it says “${us[0].trim()}”` };
   if (uk && !us) return { terms: 'UK', sure: true, why: `it says “${uk[0].trim()}”` };
   if (us && uk && us.index !== uk.index) { const f = us.index < uk.index ? us : uk; return { terms: f === us ? 'US' : 'UK', sure: false, why: `it names both, “${f[0].trim()}” first` }; }

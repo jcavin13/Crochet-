@@ -8,7 +8,7 @@ const { compilePattern } = await import(join(root, 'src/core/notation/index.ts')
 const set = process.argv[2] ?? 'practice';
 const only = process.argv[3] && !process.argv[3].startsWith('-') ? process.argv[3] : '';
 const loud = process.argv.includes('-v');
-const dir = join(root, 'src/core/paste/testdata', set);
+const dir = set.startsWith('/') ? set : join(root, 'src/core/paste/testdata', set);
 const tally: Record<string, number> = {};
 let read = 0, total = 0;
 for (const f of readdirSync(dir).filter((x) => x.endsWith('.txt') && x.includes(only)).sort()) {

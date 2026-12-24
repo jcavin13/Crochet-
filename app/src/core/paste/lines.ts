@@ -54,18 +54,20 @@ const KIND = String.raw`rnds?|rounds?|rows?|rds?|rw|r`;
 const NUM = String.raw`\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve`;
 const NUMW: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const val = (s: string): number => NUMW[s.toLowerCase()] ?? ORDINALS[s.toLowerCase()] ?? parseInt(s, 10);
-const LABEL_A = new RegExp(String.raw`^\W{0,3}(${KIND})\.?\s*#?\s*(${NUM})\b((?:\s*(?:-|–|to|through|thru|till|&|and|,|\+)\s*(?:${KIND})?\.?\s*(?:${NUM})\b(?!\s*(?:sc|dc|hdc|tr|htr|st|sts|ch|inc|dec|times|x|more|mm|cm)\b))*)`, 'i');
+const UNITS = String.raw`(?:sc|dc|hdc|tr|htr|dtr|sts?|stitch(?:es)?|ch|chs|chains?|inc|dec|times|x|more|mm|cm|sl|ss|slst|slip|single|double|half|treble|triple|picots?|cl|clusters?|puffs?|shells?|bobbles?|popcorns?|pc|rows?|rounds?|rnds?)\b`;
+/** "-7", " to 7", ", 6 & 8"; with spaces round the dash a stitch behind the number means it is no range: "R3 - 1 sl st" */
+const LABEL_A = new RegExp(String.raw`^\W{0,3}(${KIND})\.?\s*#?\s*(${NUM})\b((?:(?:(?:-|–)(?:${KIND})?\.?(?:${NUM})\b|\s*(?:-|–|to|through|thru|till|&|and|,|\+)\s*(?:${KIND})?\.?\s*(?:${NUM})\b(?!\s*${UNITS})))*)`, 'i');
 const LABEL_B = new RegExp(String.raw`^\W{0,3}(?:the\s+)?((?:\d+(?:st|nd|rd|th|d))|${Object.keys(ORDINALS).join('|')})((?:\s*(?:-|–|to|and|&|,)\s*(?:(?:\d+(?:st|nd|rd|th|d))|${Object.keys(ORDINALS).join('|')}))*)\s+(${KIND})\b`, 'i');
-const LABEL_C = /^\W{0,2}(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?\s*(?:[.):]|\s[-–]\s)(?!\d)\s*(?=\S)/;
+const LABEL_C = /^\W{0,2}(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?\s*(?:[.):|]|\s[-–]\s)(?!\d)\s*(?=\S)/;
 const EVERY = /^\W{0,3}(?:(?:rows?|rnds?|rounds?)\s*(\d+)\s*(?:and|&|,)\s*)?(?:all|every)\s+(?:other\s+)?(even|odd|ws|wrong side|rs|right side)(?:[- ]numbered)?\s*(?:rows?|rnds?|rounds?)\b/i;
 
-const JUNK = /^(?:page\s*\d+(?:\s*(?:of|\/)\s*\d+)?|\d+\s*\/\s*\d+|\d{1,3})$|https?:\/\/|www\.|©|\bcopyright\b|all rights reserved|\bposted (?:on|by|in)\b|\bcomments?\b.*\||share this|you (?:may|might) also like|advertisement|\bpin (?:it|this)\b|subscribe|newsletter|\bclick\b|\bprint this\b|table of contents|\bpage \d+ of \d+\b/i;
+const JUNK = /^(?:rnd|round|row)s?\s*[|,]?\s*(?:instructions?|directions?|pattern|stitches|what to do)\b|^(?:page\s*\d+(?:\s*(?:of|\/)\s*\d+)?|\d+\s*\/\s*\d+|\d{1,3})$|https?:\/\/|www\.|©|\bcopyright\b|all rights reserved|\bposted (?:on|by|in)\b|\bcomments?\b.*\||share this|you (?:may|might) also like|advertisement|\bpin (?:it|this)\b|subscribe|newsletter|\bclick\b|\bprint this\b|table of contents|\bpage \d+ of \d+\b/i;
 
 const SECTION: [RegExp, Section][] = [
   [/^(?:materials?|supplies|you(?:'ll| will)? need|what you(?:'ll| will)? need|things you need|yarn(?: weight| used)?|hooks?|notions|tools|equipment|needles?|thread(?: size)?|colou?rs?(?: used)?)\b/i, 'materials'],
   [/^(?:gauge|tension|finished (?:size|measurements|diameter)|(?:approx\.? |approximate )?(?:finished )?(?:size|measurements|dimensions)|measures|skill(?: level)?|level|difficulty)\b/i, 'gauge'],
   [/^(?:abbreviations?|stitch(?:es)? (?:used|key|abbreviations|glossary)|terms?|terminology|key|legend)\b/i, 'abbreviations'],
-  [/^(?:special (?:stitch(?:es)?|abbreviations|instructions)|stitch guide|stitch(?:es)? explanations?|pattern stitch(?:es)?)\b/i, 'special'],
+  [/^(?:special (?:st(?:itch(?:es)?|s)?|abbreviations|instructions)|stitch guide|stitch(?:es)? explanations?|pattern stitch(?:es)?)\b/i, 'special'],
   [/^(?:(?:pattern |general |design(?:er)?(?:'s)? )?notes?|tips?|about|before you (?:start|begin)|important|hints?|please note|nb)\b/i, 'notes'],
   [/^(?:finishing|assembly|assembling|making up|to make up|to assemble|sewing(?: up)?|putting it together|construction|to finish off|blocking|embroidery|face|joining the (?:parts|pieces))\b/i, 'finishing'],
 ];
@@ -73,8 +75,15 @@ const PLAIN_HEAD = /^(?:instructions?|directions?|pattern|the pattern|method|let
 const ONWARD = /^(?:the )?(?:border|edging|edge|trim|brim|band|finishing (?:round|row|edge)|final round|last round|outer edge)\b/i;
 
 /** Two or more numbers in a label tail: "-7", ", 6 & 8", "through 10". */
-function spanOf(first: string, tail: string): { from: number; to: number; list?: number[] } {
+function spanOf(first: string, tail: string): { from: number; to: number; list?: number[]; cut?: number } {
   const from = val(first);
+  // a smaller number behind it is no range ("R3 - 1 sl st")
+  let last = from;
+  for (const m of tail.matchAll(new RegExp(String.raw`(?:-|–|to|through|thru|till|&|and|,|\+)\s*(?:${KIND})?\.?\s*(${NUM}|${Object.keys(ORDINALS).join('|')}|\d+(?:st|nd|rd|th|d))\b`, 'gi'))) {
+    const n = val(m[1]);
+    if (!(n > last)) { const s = spanOf(first, tail.slice(0, m.index).replace(/\s+$/, '')); return { ...s, cut: tail.length - tail.slice(0, m.index).replace(/\s+$/, '').length }; }
+    last = n;
+  }
   const nums = [...tail.matchAll(new RegExp(String.raw`(-|–|to|through|thru|till|&|and|,|\+)\s*(?:${KIND})?\.?\s*(${NUM}|${Object.keys(ORDINALS).join('|')}|\d+(?:st|nd|rd|th|d))\b`, 'gi'))].map((m) => ({ sep: m[1].toLowerCase(), n: val(m[2]) }));
   if (!nums.length) return { from, to: from };
   const list = [from];
@@ -104,11 +113,13 @@ export function labelAt(l: CleanLine, from: number, numbered: number | undefined
     label = { kind: /row/i.test(m[0]) ? 'row' : 'round', from: m[1] ? parseInt(m[1], 10) : /even|ws|wrong/.test(w) ? 2 : 1, to: 0, every: /even|ws|wrong/.test(w) ? 'even' : 'odd', paren: [], at: at(m[0].length) };
     end = m[0].length;
   } else if ((m = LABEL_B.exec(s))) {
-    label = { kind: kindOf(m[3]), ...spanOf(m[1], m[2] ?? ''), paren: [], at: at(m[0].length) };
+    const { cut: _cut, ...span } = spanOf(m[1], m[2] ?? ''); void _cut;
+    label = { kind: kindOf(m[3]), ...span, paren: [], at: at(m[0].length) };
     end = m[0].length;
   } else if ((m = LABEL_A.exec(s))) {
-    label = { kind: kindOf(m[1]), ...spanOf(m[2], m[3] ?? ''), paren: [], at: at(m[0].length) };
-    end = m[0].length;
+    const { cut = 0, ...span } = spanOf(m[2], m[3] ?? '');
+    label = { kind: kindOf(m[1]), ...span, paren: [], at: at(m[0].length - cut) };
+    end = m[0].length - cut;
   } else if (!mid && numbered !== undefined && (m = LABEL_C.exec(s)) && parseInt(m[1], 10) === numbered) {
     const a = parseInt(m[1], 10), b = m[2] ? parseInt(m[2], 10) : a;
     const rest = tokenize(l, from + m[0].length);
@@ -134,7 +145,7 @@ export function labelAt(l: CleanLine, from: number, numbered: number | undefined
     const c = t.findIndex((x, i) => colourName(t, i) || /^[A-Z]{1,2}$/.test(x.raw));
     if (c >= 0 || t.every((x) => isW(x, 'rs', 'ws', 'right', 'wrong', 'side'))) { label.paren.push(...t); end += colour[0].length - 1; }
   }
-  const t = /^\s*(?:[:.)=]|[-–](?!\s*\d+\s*(?:$|[,.)])))[\s:.)=–-]*/.exec(s.slice(end));
+  const t = /^\s*(?:[:.)=|]|[-–](?!\s*\d+\s*(?:$|[,.)])))[\s:.)=|–-]*/.exec(s.slice(end));
   if (t) { hard = true; end += t[0].length; }
   if (mid && !(t && /[:)=]|[-–]/.test(t[0]))) { if (!t || !/^\s*\./.test(t[0]) || !tokenize(l, from + end).some(stitchy)) return undefined; }
   if (!hard) {
@@ -185,6 +196,8 @@ export function sortLines(lines: CleanLine[]): Sorted {
   /** the round or instruction a broken line may go on */
   let open: (Block & { t: 'round' | 'free' }) | undefined;
   let blankSince = false;
+  /** the section has its text on its own line ("Terms: US"): a blank line ends it */
+  let brief = false;
   let pending: { text: string; line: number; make: number; head: Tok[] } | undefined;
   /** next number in "1. … 2. …" lists */
   let next = 1;
@@ -198,7 +211,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
   const lastRound = (p: Part | undefined) => { for (let k = (p?.blocks.length ?? 0) - 1; k >= 0; k--) { const b = p!.blocks[k]; if (b.t === 'round') return b; } return undefined; };
   const hasWork = (p: Part | undefined) => !!p && p.blocks.some((b) => b.t !== 'note');
   /** the heading waiting for its first round becomes a part, or a note when the numbers just go on */
-  const settle = (from: number | undefined): void => {
+  const settle = (from: number | undefined, first?: { kind: Label['kind']; toks: Tok[] }): void => {
     const prev = part && lastRound(part);
     const goesOn = from !== undefined && prev && from === prev.label.to + 1;
     if (pending) {
@@ -209,15 +222,20 @@ export function sortLines(lines: CleanLine[]): Sorted {
       return;
     }
     if (!part) { part = newPart('', 1, []); return; }
-    // numbering starts again without a heading
-    if (from === 1 && prev && prev.label.to >= 1) part = newPart(`Part ${parts.length + 1}`, 1, []);
+    // numbering starts again without a heading: rounds after rows go round the piece, anything else is a new one
+    if (from === 1 && prev && prev.label.to >= 1) {
+      const ring = first && join(first.toks).slice(0, 8).some((x, k, a) => isW(x, 'mr') || (isW(x, 'ch') && a[k + 1]?.k === 'num' && a[k + 1].n! >= 3 && a.slice(k + 2).some((y) => isW(y, 'join', 'ring'))));
+      const onto = prev.label.kind === 'row' && first?.kind === 'round' && !ring;
+      part = newPart(onto ? 'Border' : `Part ${parts.length + 1}`, 1, []);
+      if (onto) part.onward = true;
+    }
   };
 
   const titles = new Set<string>();
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     let text = l.text;
-    if (!text.replace(/[\s*_=~.\-–#|]+/g, '')) { if (!text.trim()) blankSince = true; else why.set(l.line, 'a line of signs'); continue; }
+    if (!text.replace(/[\s*_=~.\-–#|]+/g, '')) { if (!text.trim()) { blankSince = true; if (brief) { section = undefined; brief = false; } } else why.set(l.line, 'a line of signs'); continue; }
     const bare = text.replace(/^[\s*_#=~–"-]+|[\s*_#=~–"-]+$/g, '').trim();
     if (JUNK.test(bare) && !labelAt(l, 0, next)) { why.set(l.line, /page/i.test(bare) || /^\d/.test(bare) ? 'a page number' : /©|copyright|rights/i.test(bare) ? 'a copyright line' : 'not part of the pattern'); section = /also like/i.test(bare) ? 'junk' : section; continue; }
     if (title && titles.has(bare.toLowerCase()) && l.line !== titleLine) { why.set(l.line, 'the title again'); continue; }
@@ -232,8 +250,8 @@ export function sortLines(lines: CleanLine[]): Sorted {
       const f = cuts[k].found;
       if (!f) continue;
       if (section !== 'finishing' || f.label.from === 1) section = undefined;
-      settle(f.label.every ? undefined : f.label.from);
       const end = cuts[k + 1]?.from ?? text.length;
+      settle(f.label.every ? undefined : f.label.from, { kind: f.label.kind, toks: tokenize(l, f.end, end) });
       const b: Block & { t: 'round' } = { t: 'round', label: f.label, toks: tokenize(l, f.end, end), lines: [l.line] };
       part!.blocks.push(b);
       open = b; next = (f.label.every ? f.label.from : f.label.to) + 1;
@@ -255,24 +273,33 @@ export function sortLines(lines: CleanLine[]): Sorted {
     if (open && hasWork(part) && section !== 'finishing' && section !== 'junk') {
       const unfinished = openStar(open.toks);
       const lastTok = open.toks[open.toks.length - 1];
-      const ended = lastTok && lastTok.k === 'p' && ['.', ':', ')', ']'].includes(lastTok.v);
+      const tailText = open.toks.slice(-12).map((x) => x.raw).join(' ');
+      const ended = lastTok && lastTok.k === 'p' && (['.', ':', '!'].includes(lastTok.v) || ([')', ']'].includes(lastTok.v) && /[([]\s*\d+[^()[\]]*[)\]]\s*$/.test(tailText) && !/[*]|\bch\b.*,|\bin\b/.test(tailText.slice(Math.max(tailText.lastIndexOf('('), tailText.lastIndexOf('['))))));
       const lower = /^[\s([*]*[a-z0-9([*]/.test(text) && !/^[A-Z]/.test(text);
-      const heading = headingOf(l, only, toks) !== undefined && st === 0;
+      const heading = !unfinished && /^[^a-z]*[A-Z]/.test(text) && headingOf(l, only, toks) !== undefined && st === 0;
+      const counted = /\(\s*\d+[^()]*\)\W*$|[–=-]\s*\d+(?:\s*\w+)?\W*$/.test(open.toks.slice(-9).map((x) => x.raw).join(' '));
       const goes = isW(toks[0], 'rep') && toks.some((x) => isP(x, '*'));
       const isCount = /^[\s([=–-]*\d+[\s)\]]*(?:sts?|stitches|sc|dc|hdc|tr|htr)?[\s).\]]*$/i.test(text);
-      if (!heading && !NOTEY.test(only) && ((unfinished && (st > 0 || /[*)\]]/.test(text) || lower)) || goes || (!blankSince && isCount && !ended) || (!blankSince && !ended && (lower || st > 0)) || (!blankSince && ended && lower && st > 0 && open.t === 'round' && !/[)\]]/.test(lastTok!.v)))) {
+      if (!heading && !NOTEY.test(only) && ((unfinished && (st > 0 || /[*)\]]/.test(text) || lower)) || goes || (!blankSince && isCount && !counted) || (!blankSince && !ended && (lower || st > 0)) || (!blankSince && ended && lower && st > 0 && open.t === 'round' && !/[)\]]/.test(lastTok!.v)))) {
         open.toks.push(...toks); if (!open.lines.includes(l.line)) open.lines.push(l.line);
         return;
       }
     }
 
+    // "Edging: Ch 1, sc evenly around, …"
+    const onto = /^([^:]{3,30}):\s*\S/.exec(text);
+    if (onto && hasWork(part) && ONWARD.test(onto[1]) && st > 0) {
+      part = newPart(onto[1].trim(), 1, [], l.line); part.onward = true; section = undefined;
+      const b: Block & { t: 'free' } = { t: 'free', toks: tokenize(l, onto[1].length + 1), lines: [l.line] };
+      part.blocks.push(b); open = b; return;
+    }
     // sections
     const sec = SECTION.find(([re]) => re.test(only));
     if (sec && !(sec[1] === 'materials' && /^colou?rs? [a-z0-9]\b/i.test(only) && st > 0)) {
       const rest = only.replace(sec[0], '').replace(/^[\s:–-]+/, '');
       const heading = headingOf(l, only, toks);
       if (sec[1] !== 'finishing' && !(heading && partAhead(i) && st === 0 && !/[:=]/.test(only) && sec[1] !== 'abbreviations' && sec[1] !== 'special' && sec[1] !== 'notes' && sec[1] !== 'materials' && sec[1] !== 'gauge')) {
-        section = sec[1];
+        section = sec[1]; brief = !!rest;
         facts.push({ toks, line: l.line, section });
         why.set(l.line, reason(section, rest));
         if (rest && section !== 'abbreviations' && section !== 'special' && !blankAhead(i)) { /* its own line may be all there is */ }
@@ -289,7 +316,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
 
     // the title: the first line that is no instruction
     const heading = headingOf(l, only, toks);
-    if (!title && !hasWork(part) && !parts.length && (st === 0 || (!toks.some((x) => x.k === 'num' || isP(x, '*') || isP(x, '.')) && !join(toks).some((x) => isW(x, 'mr', 'fo')))) && only.length <= 90 && !/[:=]/.test(only.slice(0, -1)) && !(before && false)) {
+    if (!title && !hasWork(part) && !parts.length && (st === 0 || !instructs(words)) && only.length <= 110 && !(/[:=]/.test(only.slice(0, -1)) && st > 0) && !before) {
       title = only.replace(/[\s:–.-]+$/, '').replace(/^(["'])(.*)\1$/, '$2').replace(/"/g, ''); titleLine = l.line; titles.add(bare.toLowerCase()); titles.add(title.toLowerCase());
       why.set(l.line, 'the title');
       return;
@@ -370,6 +397,7 @@ const reason = (s: Section, rest: string): string => s === 'materials' ? 'materi
 function headingOf(l: CleanLine, only: string, toks: Tok[]): { name: string; make: number; head: Tok[] } | undefined {
   if (only.length > 60 || /[.!?]$/.test(only.replace(/\.{2,}$/, '')) && only.split(' ').length > 3) return undefined;
   toks = join(toks);
+  if (/\b(?:terms?|terminology|written|level|size|finished|measures?|easy|beginner|intermediate|free|by|designed)\b/i.test(only)) return undefined;
   const words = only.replace(/\([^)]*\)/g, ' ').split(/\s+/).filter(Boolean);
   if (words.length > 7) return undefined;
   if (toks.some((t) => t.k === 'stitch' || t.k === 'tog' || t.k === 'inc' || (t.k === 'word' && (t.v === 'ch' || t.v === 'mr' || t.v === 'fo' || t.v === 'rep')))) return undefined;
@@ -386,11 +414,23 @@ function headingOf(l: CleanLine, only: string, toks: Tok[]): { name: string; mak
   return { name, make: Math.min(50, Math.max(1, make)), head: tokenize(l).slice(1) };
 }
 
+/** A first line that is work, not a title: "Ch 4, …", "6 sc in MR", "Make a magic ring", "With color A, ch 5". */
+function instructs(j: Tok[]): boolean {
+  let i = 0;
+  while (i < j.length && (isW(j[i], 'make', 'a', 'the', 'with', 'using', 'beg', 'to', 'in', 'work', 'foundation', 'color', 'then', 'form', 'create') || isP(j[i], '*') || isP(j[i], '(') || isP(j[i], ':') || isP(j[i], ',') || /^[A-Z]$/.test(j[i].raw))) i++;
+  const a = j[i], b = j[i + 1], c = j[i + 2];
+  if (!a) return false;
+  if (isW(a, 'mr') && (!b || b.k === 'p' || isW(b, 'and', 'with'))) return true;
+  if (isW(a, 'ch') && b?.k === 'num') return !c || c.k === 'p' || isW(c, 'and', 'join', 'turn', 'to', 'for') || c.k === 'stitch';
+  if (a.k === 'num' && isW(b, 'ch') && (!c || c.k === 'p' || isW(c, 'and', 'join', 'turn'))) return true;
+  return a.k === 'num' && b?.k === 'stitch' && isW(c, 'in');
+}
+
 /** Does this line start with something to do? "Ch 4, …", "With color A, ch 5", "Make a magic ring", "Foundation: ch 22". */
 function startsWork(t: Tok[]): boolean {
   const j = join(t);
   let i = 0;
-  if (j.slice(0, 5).some((x) => isP(x, ':'))) i = j.findIndex((x) => isP(x, ':')) + 1;
+  if (j.slice(0, 10).some((x) => isP(x, ':')) && !j.slice(0, j.findIndex((x) => isP(x, ':'))).some(stitchy)) i = j.findIndex((x) => isP(x, ':')) + 1;
   for (let guard = 0; guard < 14 && i < j.length; guard++, i++) {
     const x = j[i];
     if (x.k === 'num' && (isW(j[i + 1], 'ch') || (j[i + 1]?.k === 'stitch'))) return true;

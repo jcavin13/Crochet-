@@ -43,3 +43,14 @@ export function measure(pasted: string, means: string, opts: { rows?: number; co
   const told = r.lines.some((l) => l.status === 'not understood' || l.status === 'waiting') || r.remarks.some((x) => x.kind === 'count' || /missing in the text|not understood/.test(x.text));
   return { outcome: told ? 'said' : 'wrong', result: r, questions: open.length };
 }
+
+/** Where two texts part: the first round whose stitches differ, as each of them writes it. */
+export function parting(a: string, b: string): string {
+  const x = compilePattern(a).pattern, y = compilePattern(b).pattern;
+  if (!x || !y) return 'one of them does not compile';
+  const A = signature(x.graph, { colours: true }).split(' '), B = signature(y.graph, { colours: true }).split(' ');
+  let i = 0; while (i < A.length && i < B.length && A[i] === B[i]) i++;
+  const label = (g: Graph, t: string, k: number) => { const n = g.nodes[Math.min(k, g.nodes.length - 1)]; const r = g.rounds[n?.round ?? 0]; return `${r.label}: ${t.split('\n')[(r.src?.line ?? 1) - 1]?.trim()}`; };
+  const pre = A.slice(0, i).filter((s) => s === '|').length;
+  return `stitch ${i - pre} (${A[i]} / ${B[i]})\n        ${label(x.graph, a, i - pre)}\n        ${label(y.graph, b, i - pre)}`;
+}
