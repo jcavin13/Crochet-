@@ -147,7 +147,7 @@ export function ballText(p: BallPlan): string {
     ['title', d.title], ['terms', 'US'], ['notation', '2'], ['yarn', p.params.yarn_weight], ['hook', `${d.hookMm ?? p.params.hook_mm}mm`],
     ...(paramSetById(p.params.id) ? [['params', p.params.id] as [string, string]] : []),
     ['colors', `A ${d.color.name} ${d.color.hex}`], ['source', 'generated (lace ball designer)'], ['license', 'CC0-1.0'],
-    ['notes', `A stiffened lace ball, about ${size} cm across, for hanging up. ${spiral ? `Worked in one unbroken spiral from one pole to the other, ${d.order} loops to a turn.` : `${d.order} repeats round. ${whole ? 'Worked in one piece from one pole to the other.' : 'Two halves; the second is joined to the first in its last round.'}`} About ${Math.ceil(p.threadM)} m of thread (an estimate). Stitch sizes are estimates too: what counts is that the balloon is blown up until the lace is taut. Not a toy.`],
+    ['notes', `A stiffened lace ball, about ${size} cm across, for hanging up. ${spiral ? `Worked in one unbroken spiral from one end of the ball to the other, ${d.order} loops to a turn.` : `${d.order} repeats round. ${whole ? 'Worked in one piece from one end of the ball to the other.' : 'Two halves; the second is joined to the first in its last round.'}`} About ${Math.ceil(p.threadM)} m of thread (an estimate). Stitch sizes are estimates too: what counts is that the balloon is blown up until the lace is taut. Not a toy.`],
   ];
   for (const [k, v] of head) lines.push(`${k}: ${v}`);
   const pass = whole ? 0 : loopsToPass(p);
@@ -191,7 +191,7 @@ export function makingUp(p: Pick<BallPlan, 'design' | 'finishedCm' | 'balloon'>)
     stiffen: [
       'Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips.', 'Push an empty round balloon through one of the holes, with its neck outside.',
       `Blow it up slowly until the lace is taut all round, at about ${size} cm across${p.balloon?.toCm && p.balloon.toCm > p.finishedCm ? ` (not beyond ${r1(p.balloon.toCm)} cm)` : ''}, and tie it.`,
-      'Pull the pattern straight, both poles in line, and hang the ball up to dry for a day.', 'When the lace is hard, loosen the balloon from it all round with a blunt needle or a finger, prick it beside the knot, let the air out slowly and draw it out through the hole.',
+      'Pull the pattern straight, both ends of the ball in line, and hang the ball up to dry for a day.', 'When the lace is hard, loosen the balloon from it all round with a blunt needle or a finger, prick it beside the knot, let the air out slowly and draw it out through the hole.',
     ],
   };
 }

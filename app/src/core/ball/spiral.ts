@@ -66,7 +66,7 @@ export function spirals(d: BallDesign): SpiralDraft[] {
     const sps = b.tier.spots.flatMap((x) => (x.e.kind === 'sp' ? [x.e.len] : []));
     b.put(sps.map((l) => inSp(l, st('sc'))));
     b.put(closing(b.tier.spots.length));
-    if (Math.abs(b.left - 1.5) > 6) throw new BallError('The other pole is not met.');
+    if (Math.abs(b.left - 1.5) > 6) throw new BallError('The rounds do not come out at the far end.');
   } }));
 }
 

@@ -43,9 +43,9 @@ function anchored(b: Build, c: number, more: boolean): Op[] {
 /** The last round of a whole ball: the stitches of each repeat taken together, ready to be drawn up. */
 function drawUp(b: Build) {
   const n = spots(b).filter((x) => x.e.kind === 'st').length;
-  if (n > 4 || b.loops > 1) throw new BallError('The other pole does not close.');
+  if (n > 4 || b.loops > 1) throw new BallError('The far end does not close.');
   b.put(n === 1 ? lens(b).length ? [each('dc', 1), skSp(lens(b)[0])] : [each('dc', 1)] : [tog('dc', n)]);
-  if (Math.abs(b.left - 1.5) > 5) throw new BallError('The other pole is not met.');
+  if (Math.abs(b.left - 1.5) > 5) throw new BallError('The rounds do not come out at the far end.');
 }
 
 /** Go on with one block and its net along a line of solidity, to the end. */
@@ -191,7 +191,7 @@ function fans(d: BallDesign): Draft[] {
       const [c0] = lens(b);
       b.best([1, 2, 3].flatMap((k) => [1, 2].map((m) => [k, m] as const)), ([k, m]) => [c0 ? inSp(c0, st('dc', k), chs(m), st('dc', k)) : inSt(st('dc', k), chs(m), st('dc', k))], 1.05);
       while (whole ? b.left > 9 : b.left > until) shell(b, share, ease, loop, whole && b.left < 24 ? [1] : mids);
-      if (whole) { const [m] = lens(b); if (b.loops > 2) throw new BallError('The other pole does not close.'); b.put([inSp(m, st('dc')), skSt(spots(b).findIndex((x) => x.e.kind === 'sp'))]); if (Math.abs(b.left - 1.5) > 5) throw new BallError('The other pole is not met.'); } else lastLoops(b);
+      if (whole) { const [m] = lens(b); if (b.loops > 2) throw new BallError('The far end does not close.'); b.put([inSp(m, st('dc')), skSt(spots(b).findIndex((x) => x.e.kind === 'sp'))]); if (Math.abs(b.left - 1.5) > 5) throw new BallError('The rounds do not come out at the far end.'); } else lastLoops(b);
     } });
   }
   return out;

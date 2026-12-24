@@ -62,6 +62,8 @@ const OLD_ROUTES: Row[] = [
 
 const NEW_ROUTES: Row[] = [
   ['/hats', 'hats', '/hats', 'design'],
+  ['/balls', 'balls', '/balls', 'design'],
+  ['/balls?saved=p-1', 'balls', '/balls?saved=p-1', 'design'],
   ['/design', 'design', '/design', 'design'],
   ['/settings', 'settings', '/settings', 'settings'],
   ['/help/notation', 'help', '/help/notation', 'home'],

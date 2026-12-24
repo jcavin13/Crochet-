@@ -1,0 +1,124 @@
+// The lace ball page rendered as a reader gets it, in every state it can be in.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { BALL_STYLES, BALLOON_WARNING, ballStyle, inTerms, planBall, sketchBall, withChoice, type BallDesign, type BallPlan } from '@/core/ball';
+import { compilePattern } from '@/core/notation';
+import { BallPage, callOf, type BallPageProps } from './BallDesigner';
+import { pictured, pictureOf } from './pictures';
+import { PrintSheet } from './Results';
+import { difference, laidOf, markOf } from './Stage';
+import { change, designOf, initialBallsState, surprised, withStyle, type BallsState } from './state';
+import { dressed } from './useBall';
+
+const plans = new Map<string, BallPlan>(), plan = (id: string) => plans.get(id) ?? (plans.set(id, planBall(ballStyle(id)!.design)), plans.get(id)!);
+const S0 = initialBallsState(), first = BALL_STYLES[0].id;
+const page = (state: BallsState, ball: Partial<BallPageProps['ball']> = {}, more: Partial<BallPageProps> = {}) =>
+  renderToStaticMarkup(<MemoryRouter><BallPage state={state} commit={() => {}} ball={{ plan: null, stage: 'tried', busy: false, near: undefined, ...ball }} barred={() => false} idle={false} lucky={{ onNext: () => {}, busy: false }} {...more} /></MemoryRouter>);
+const text = (html: string) => html.replace(/<(style|defs)[\s\S]*?<\/\1>/g, '').replace(/<[^>]*>/g, ' ').replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
+const button = (html: string, name: string) => [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].filter((m) => text(m[2]).trim() === name || m[1].includes(`aria-label="${name}"`));
+
+describe('the lace ball page', () => {
+  it('every design: size in both units, the balloon with its range, thread, the estimate, the pattern', () => {
+    for (const s of BALL_STYLES) {
+      const p = plan(s.id), t = text(page(withStyle(S0, s), { plan: p }));
+      expect(t, s.id).toMatch(/\d+(\.\d)? cm \(\d(\.\d)? in\) across/); expect(t, s.id).toMatch(/The lace is taut from \d+(\.\d)? cm; do not go beyond \d+(\.\d)? cm\./);
+      expect(t, s.id).toContain(`${p.stitches} stitches`); expect(t, s.id).toMatch(/About \d+ m \(\d+ yd\) of thread/); expect(t, s.id).toContain('Estimated.'); expect(t, s.id).toContain('how far your thread stretches is not measured');
+      expect(t, s.id).toContain('Checked: every round counts out'); expect(t, s.id).toContain('Rnd 1 (A): mr'); expect(t, s.id).toContain('When the crochet is done'); expect(t, s.id).toContain('Wet the lace with fabric stiffener');
+      expect(t, s.id).toContain(BALLOON_WARNING); expect(t, s.id).not.toMatch(/undefined|NaN|\bnull\b/);
+    }
+  });
+  it('"Surprise me" is the first thing to press, stands beside the ball too, and says what it keeps; there is a way back', () => {
+    const none = page(S0, { plan: plan(first) }); expect(button(none, 'Surprise me')).toHaveLength(2);
+    expect(none.indexOf('Surprise me')).toBeLessThan(none.indexOf('Start from a design'));
+    for (const m of button(none, 'Back to the ball before')) expect(m[1]).toContain('disabled');
+    const s = change(change(S0, { diameterCm: 8 }), { construction: 'halves' }), html = page(s, { plan: plan(first) }, { lucky: { onNext: () => {}, onBack: () => {}, busy: false } });
+    expect(text(html)).toContain('everything but what you have chosen yourself'); expect(html).toContain('8\u00a0cm: kept. Let Surprise me change it'); expect(html).toContain('Two halves: kept.');
+    const back = button(html, 'Back to the ball before'); expect(back).toHaveLength(2); for (const m of back) expect(m[1]).not.toContain('disabled=""');
+    expect(text(page(surprised(S0, 12, S0.design), { plan: plan(first) }))).toContain('Variation 12'); expect(text(none)).not.toContain('Variation');
+    expect(text(page(S0, { plan: plan(first) }, { lucky: { onNext: () => {}, busy: true } }))).toContain('Drawing one…');
+  });
+  it('the cards are read from the designs: one for each, with a filter; the one shown is marked', () => {
+    const html = page(S0, { plan: plan(first) }); expect([...html.matchAll(/data-id="([^"]+)"/g)].map((m) => m[1])).toEqual(BALL_STYLES.map((s) => s.id));
+    expect(html).toMatch(new RegExp(`data-id="${first}" aria-pressed="true"`)); expect((html.match(/data-id="[^"]+" aria-pressed="true"/g) ?? []).length).toBe(1);
+    expect(text(html)).toContain(`All ${BALL_STYLES.length}`); expect(text(html)).toMatch(/One spiral \d+/);
+    expect((page(surprised(S0, 5, S0.design), { plan: plan(first) }).match(/data-id="[^"]+" aria-pressed="true"/g) ?? []).length).toBe(0);
+  });
+  it('while a ball is being worked out: the sketch with its size as a guess, and nothing to save or print yet', () => {
+    const p = sketchBall(S0.design), html = page(S0, { plan: p, stage: 'sketch', busy: true }), t = text(html);
+    expect(t).toMatch(/About \d+(\.\d)? cm/); expect(t).toContain('Being tried on its balloon'); expect(t).toContain('the stitches may still change'); expect(html).toMatch(/<fieldset[^>]*disabled=""[^>]*aria-label="Save and open"/);
+    for (const b of ['Print', 'Copy', 'Crochet it with the counter', 'Open in the editor']) expect(button(html, b)[0][1], b).toContain('disabled=""');
+    const done = page(S0, { plan: plan(first) }); expect(done).not.toMatch(/<fieldset[^>]*disabled=""/); for (const b of ['Print', 'Copy']) expect(button(done, b)[0][1]).not.toContain('disabled=""');
+    // nothing yet at all
+    expect(text(page(S0, { plan: null, stage: 'last', busy: true }))).toContain('Working it out…');
+  });
+  it('a ball that lies badly may be made, but says so, with one button to the nearest that lies well', () => {
+    const d = withChoice(S0.design, { order: 12 }), bad = planBall(d, 2), s = change(S0, { order: 12 }); expect(bad.warnings.length).toBeGreaterThan(0);
+    const looking = page(s, { plan: bad, near: 'looking' }); expect(looking).toContain('role="alert"'); expect(text(looking)).toContain(bad.warnings[0]); expect(text(looking)).toContain('Looking for the nearest ball that lies well');
+    const near = page(s, { plan: bad, near: plan(first) }); expect(button(near, 'Change to 6 repeats')).toHaveLength(1); expect(button(near, 'Print')[0][1]).not.toContain('disabled=""');
+    expect(text(page(s, { plan: bad, near: null }))).toContain('No ball that lies well was found near this one');
+    // unusual, but nothing wrong: a note, not an alarm
+    const seven = { ...plan(first), warnings: ['7 repeats are unusual: count the first rounds with care.'] }; expect(text(page(S0, { plan: seven }))).toContain('7 repeats are unusual'); expect(page(S0, { plan: seven })).not.toContain('lb-notes--bad');
+  });
+  it('a ball that cannot be made: why, the way back, and the last ball still there', () => {
+    const html = page(S0, { plan: plan(first), stage: 'last', error: 'This ball cannot be worked out in this size.', near: 'looking' }, { undo: () => {} }), t = text(html);
+    expect(t).toContain('This ball cannot be made.'); expect(button(html, 'Undo the last change')).toHaveLength(1); expect(t).toContain('Rnd 1 (A)'); expect(button(html, 'Print')[0][1]).toContain('disabled=""');
+  });
+  it('what cannot be made is not offered: greyed out, with the reason, and never the choice that is set', () => {
+    const only = (d: BallDesign) => d.order === 9 || d.order === 6, html = page(S0, { plan: plan(first) }, { barred: only });
+    expect(html).toMatch(/aria-label="9" title="Not in this size\."[^>]*disabled=""/); expect(html).toMatch(/aria-checked="true" aria-label="6"/); expect(html).not.toMatch(/aria-label="6"[^>]*disabled=""/); expect(text(html)).toContain('9: not in this size.');
+    expect(text(page(change(S0, { idea: 'pineapple' }), { plan: plan('pineapple-glass') }))).toContain('need a ball of at least 8 cm');
+  });
+  it('UK terms: the stitches change their names, the steps and the balloon warning stay; the same ball', () => {
+    for (const s of BALL_STYLES) {
+      const p = plan(s.id), uk = inTerms(p.text, 'UK'), notes = (x: string) => x.split('\n').filter((l) => l.startsWith('#')).length, bare = (x: string) => compilePattern(x).pattern!.graph.nodes.map(({ src: _, ...n }) => n);
+      expect(uk, s.id).toContain('terms: UK'); expect(uk, s.id).toContain(BALLOON_WARNING); expect(uk, s.id).toContain('Stiffening: 1. Wet the lace'); expect(notes(uk), s.id).toBe(notes(p.text)); expect(bare(uk), s.id).toEqual(bare(p.text));
+      expect(uk, s.id).not.toMatch(/\bsc\b|\bhdc\b/);
+    }
+    expect(text(page({ ...S0, terms: 'UK' }, { plan: plan(first) }))).toMatch(/11 tr in ring/);
+  });
+  it('on paper: the warning first, every round, the steps as a list, the estimate; no signs of the notation', () => {
+    for (const [id, terms] of [[first, 'US'], ['winding-ribbon', 'UK'], ['open-fans', 'US']] as const) {
+      const p = plan(id), t = text(renderToStaticMarkup(<PrintSheet plan={p} text={inTerms(p.text, terms)} units="cm" balloon="#a32626" terms={terms} />));
+      expect(t.indexOf(BALLOON_WARNING), id).toBeGreaterThan(0); expect(t.indexOf(BALLOON_WARNING), id).toBeLessThan(t.indexOf('Rnd 1:')); expect(t, id).toContain('Estimated.'); expect(t, id).toContain(`Written in ${terms} terms`);
+      expect((t.match(/Rnd \d+:/g) ?? []).length, id).toBe(p.rounds.length * (p.design.construction === 'halves' ? 2 : 1)); expect(t, id).toContain('Stiffening it on the balloon'); expect(t, id).not.toMatch(/#|params:|make First|piece (First|Second)/);
+    }
+    const src = readFileSync(fileURLToPath(new URL('Results.tsx', import.meta.url)), 'utf8'); expect(src).toContain('createPortal(children, document.body)');
+  });
+  it('a saved ball keeps its design, its number and the version of the designer', () => {
+    const call = callOf(surprised(S0, 31, ballStyle('fir-cone')!.design)); expect(call.generator).toBe('ball'); expect(call.input).toMatchObject({ version: 1, terms: 'US', design: { idea: 'scales', seed: 31, title: 'Fir cone' } }); expect(designOf(S0).seed).toBeUndefined();
+  });
+  it('the picture is of the ball that is saved, in any colour; the chart shows one half', () => {
+    const p = plan(first), red = dressed(p, { ...p.design, title: 'X', color: { name: 'Red', hex: '#aa2222' } }), a = laidOf(p)!, b = laidOf(red)!; expect(b.key).toBe(a.key); expect(b.pattern.graph.nodes.length).toBe(p.stitches);
+  });
+  it('every control has a name, groups of choices have one tab stop, and no name is given twice', () => {
+    for (const s of [S0, change(S0, { idea: 'scales' }), change(S0, { construction: 'spiral' })]) {
+      const html = page(s, { plan: plan(first) }), ids = new Set([...html.matchAll(/<label[^>]*for="([^"]+)"/g)].map((m) => m[1]));
+      for (const m of html.matchAll(/<(input|select|textarea)\b([^>]*)>/g)) { const id = /\bid="([^"]+)"/.exec(m[2])?.[1], before = html.slice(0, m.index), wrapped = before.lastIndexOf('<label') > before.lastIndexOf('</label>'); expect(/aria-label="[^"]+"/.test(m[2]) || (id && ids.has(id)) || wrapped, m[0]).toBeTruthy(); }
+      for (const m of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) expect(/aria-label="[^"]+"/.test(m[1]) || text(m[2]).trim().length > 0, m[0].slice(0, 160)).toBe(true);
+      for (const g of html.split('role="radiogroup"').slice(1)) { const own = g.slice(0, g.indexOf('</div>')); expect((own.match(/role="radio"[^>]*tabindex="0"/gi) ?? []).length, own.slice(0, 120)).toBe(1); }
+      const all = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]); expect(new Set(all).size).toBe(all.length);
+    }
+  });
+  it('touch targets, and a stage whose height does not depend on what is on it', () => {
+    const css = readFileSync(fileURLToPath(new URL('balls.css', import.meta.url)), 'utf8'), coarse = css.slice(css.indexOf('@media (pointer: coarse)'));
+    expect(coarse).toMatch(/\.lb-chip, \.lb-more, \.lb-page \.ui-btn, \.lb-page \.ui-seg__opt \{ min-height: var\(--tap\)/); expect(coarse).toMatch(/\.lb-reset \{ width: var\(--tap\); height: var\(--tap\)/); expect(css).toMatch(/\.lb-stage \{ position: relative; height: /);
+  });
+  it('plain words: no promise about stretch, and no jargon', () => {
+    const src = ['BallDesigner.tsx', 'Controls.tsx', 'Results.tsx', 'Stage.tsx', 'Start.tsx', 'words.ts'].map((f) => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8')).join('\n'), seen = BALL_STYLES.map((s) => text(page(withStyle(S0, s), { plan: plan(s.id) }))).join(' ');
+    expect(src).not.toMatch(/guarantee|perfect|\u2014/i); expect(seen).not.toMatch(/latitude|equator|graph|network|solver|\bpoles?\b/i);
+  });
+  it('how one ball differs from another, for the button', () => {
+    const d = S0.design; expect(difference(d, { ...d, diameterCm: 8.5 }, 'cm').replace('\u00a0', ' ')).toBe('8.5 cm'); expect(difference(d, { ...d, order: 7, diameterCm: 8 }, 'cm').replace('\u00a0', ' ')).toBe('8 cm, 7 repeats'); expect(difference(d, { ...d, form: 1 }, 'in')).toBe('the other variant');
+    // a quarter of a centimetre is no difference in inches with one decimal: then centimetres
+    expect(difference({ ...d, diameterCm: 9 }, { ...d, diameterCm: 9.01 }, 'in')).toBe('9.01 cm');
+  });
+  it('the pictures on the cards show the designs as they are now (after a change: npm run build && node scripts/ball-cards.mjs)', () => {
+    const shown = JSON.parse(readFileSync(fileURLToPath(new URL('pictures/shown.json', import.meta.url)), 'utf8')) as Record<string, string>;
+    for (const id of pictured()) { expect(ballStyle(id), `${id}: a picture without a design`).toBeDefined(); expect(shown[id], id).toBe(markOf(plan(id))); }
+    // one without a picture gets its quick drawing
+    expect(pictureOf('no-such-design')).toBeUndefined();
+  });
+});
