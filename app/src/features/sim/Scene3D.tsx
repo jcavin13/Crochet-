@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { OrbitControls as OrbitControlsImpl } from 'three/examples/jsm/controls/OrbitControls.js';
 import { boundsOf, nodeColor, picotLoops, PICOT_SEGS, roundColor, mix, segmentColor, type ColorInputs, type Segments, type Topology } from './topology';
 import type { ClosedSurface, Network } from '@/core/sim';
+import { Balloon } from './Balloon';
 import { Filling, type Inside } from './Filling';
 import { YarnPiece } from './YarnPiece';
 import type { Look } from './look';
@@ -40,6 +41,8 @@ export interface Scene3DProps {
   marks?: Float32Array | null;
   /** Stuffed: the closed surfaces the filling is drawn inside. */
   filling?: ClosedSurface[] | null;
+  /** On a ball: the balloon (mm, a colour), round the origin. */
+  balloon?: { radius: number; color: string } | null;
   /** what the gaps show; default the stuffing */
   inside?: Inside;
 }
@@ -335,6 +338,7 @@ export default function Scene3D(props: Scene3DProps) {
       <Piece topology={props.topology} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} />
       </>)}
       {props.filling && props.positions && <Filling surfaces={props.filling} positions={props.positions} rotation={props.rotation} inset={FILLING_INSET * props.topology.wbar} dark={palette.dark} inside={props.inside} />}
+      {props.balloon && <Balloon radius={props.balloon.radius} color={props.balloon.color} />}
       {props.overlay && <Overlay segs={props.overlay} rotation={props.rotation} color={props.colors.palette.flat} />}
       {props.marks && <Overlay segs={props.marks} rotation={props.rotation} color={props.colors.palette.highlight} opacity={1} lift={0.3} order={2} />}
       <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} elevation={props.elevation} turn={props.turn} distance={props.distance} />

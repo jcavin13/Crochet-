@@ -895,3 +895,42 @@ heights in much the same range (`models.txt`).
 
 **Limits.** The filling cannot be packed harder in one place. A flat closed end (a base) still domes. A closed
 piece does not touch itself, and there is no gravity: a hanging part's edge sits lower in life, most of all a wide flat one.
+
+### 7.6 On a ball (viewer only, TypeScript only)
+
+Ball lace (an ornament) shown on the balloon it is stiffened on (`onBall.ts`). Not used by `simulate()`, the free, blocked, table or
+stuffed states, or any verdict. No spring constant changes.
+
+**Which pieces** (`ballOf`), from the graph alone. In rounds from a ring, with chain loops, and either
+
+* two pieces, the second worked into the first one's last round in its own last round, and nowhere else, all the way round (no stretch
+  of that edge longer than a third without a join); or
+* one piece that closes again: its last round, stitches and chains side by side, fills at most 0.2 of a flat circle at its distance from the
+  centre along the links (`CLOSED_AT`; an opening 60° wide fills 0.19). A last round of at most 8 stitches is drawn shut, as in §7.5.
+
+Flat lace fills that circle: 0.31 is the least of the 292 such pieces in the library and the fixtures, none of which is taken. Any other piece gets a reason: rows, not begun
+on a ring, solid (that is stuffed), open, two pieces not joined all round, other pieces.
+
+**Shape.** Every particle x_i stays on a sphere of radius R round the origin, x_i = R·y_i/|y_i|, and the spring energy of §3 is least over y (L-BFGS).
+The balloon only holds the stitches out: they slide over it, and no contact between threads is in it. The yarn's middle lies half a
+thread above the balloon, whose size is stated as 2R − thread. Start: down from its pole by a stitch's distance along the links, round by the
+piece's own flat layout; the second half turned over and round until its joins lie on the loops they are worked into. If they run backwards round the
+other half (`corresponding`), both right sides are outside. If they run forwards (`next`), one half can only lie there inside out, and the
+report says so.
+
+**Which balloon.** The push of the balloon is dE/d ln R = Σ k_q e_q d_q / L_q over all springs (d the length now, e = d − L, 0 for a loose chain).
+The *pull* on the lace is that over Σ k_q d_q of its yarn links (course, wale): the even stretch that would push as hard. Squeezed links
+count against it. On a small balloon the lace carries nothing; from some size on the pull grows by about 0.6 for every unit of ln R.
+Suggested: the size at which it is 2 % (`blocking.taut_strain`, what makes a pin taut in §7.3). The range begins where it is a quarter of that,
+and ends where a round's mean stretch reaches 10 % (`blocking.t1`, the limit of easy blocking). Found by bracketing, 6 to 20 solves.
+
+**Rounds that do not fit.** At the suggested size a round stretched more than 6 %, on average or along itself, is *too narrow* for its place; one
+squeezed along itself by more than 2 % is *too full* (its stitches side by side; loose chains say nothing). Rounds with less than 2 % of the yarn, and a round drawn shut and the
+one before it, are not judged. **Assumed:** these limits and the quarter. A mesh of loops forgives a round too wide: the loops open the other way
+and the ball is bigger, still even.
+
+**Checks** (`onBall.test.ts`, `docs/audit/2026-12-24-on-a-ball/`): every stitch at its height; the pull against dE/d ln R by finite differences; right side out for both kinds of
+join; one shape from seven starts (0.4 mm rms at most); rounds spoilt on purpose are named.
+
+**Limits.** The shape shown is on the balloon. Whether the ball keeps it once the balloon is gone depends on the stiffener, which is not in this, nor is the
+rubber giving way. How a thread stretches is not measured (swatch task 16). The height of the poles, where many threads lie over one another, is not modelled.

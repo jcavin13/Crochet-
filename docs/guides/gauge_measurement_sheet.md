@@ -257,6 +257,16 @@ The Stuffed view assumes both. Use the yarn and hook of task 12.
 * **c. Droop.** Crochet a strip 5 sc wide and 25 rows long. Clamp one end flat on the edge of a table and let 10 cm hang
   over. Report how far the free end drops below the table top. This gives the weight a skirt or brim needs.
 
+## 16. Lace on a balloon (about 2 hours) — which balloon a lace ball needs
+
+The "On a ball" view suggests a size from typical stitch sizes. Crochet any lace ball in no. 10 cotton (the ball designer's, or
+one of your own) and put a balloon in it, unstiffened.
+
+* **a. First touch.** Blow until the lace just lies on the balloon all over. Measure round the widest place with a thread.
+* **b. Loops open.** Blow on until the loops stand open and the pattern shows. Measure again.
+* **c. Too much.** Blow on until a round looks strained or the shape is spoilt. Measure again, and say which round.
+* **d. Stiffened.** At size b, stiffen it, let it dry, take the balloon out. Measure round it once more, and across from pole to pole.
+
 ## What each task fixes
 
 Tasks 8 to 12 were proposed by the second independent audit (2026-12-08, section 6.2). No
@@ -279,6 +289,7 @@ further flatness or blocking constant is tuned until some of these are in.
 | 13 | yarn-length estimates (a); the inputs a yarn-level blocking model would need (b–e) |
 | 14 | which of the three models is wrong about too many stitches: A the wave limit of the blocked view, B how tightly stitches pack in a shell, C whether long chains hide extra stitches from every model |
 | 15 | mushroom caps, flat bases and skirts in the Stuffed view: how strongly packed filling keeps its shape (a, b), the droop of loose parts (c) |
+| 16 | the balloon's size in the On a ball view: where lace begins to be taut (a), at what stretch its pattern opens (b), how far it may go (c), and whether a stiffened ball keeps its size (d) |
 
 ### Predictions for task 14 (look after you have judged the pieces)
 
