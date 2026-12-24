@@ -64,7 +64,7 @@ Taps from Home on a phone; a word typed into the search is named. The computer n
 
 Tasks 3 to 5 cost a tap more on `design-audit` because my patterns now stand above the tiles there; the proposal has room for both.
 
-Page length on a phone (390 px): Home 10,235 → 4,832 → 2,149 px; Techniques 58,241 → 5,040 px; Library 10,818 → 10,818 → about 2,000 px.
+Page length on a phone (390 px): Home 10,235 → 4,832 → 2,149 px; Techniques 58,241 → 5,040 px; Library 10,818 → 10,818 → about 1,800 px.
 
 ## Findings
 
@@ -121,9 +121,8 @@ In lists it is now a small dot, on the page itself the word, and under "How this
 
 - **Motifs, a fault, fixed:** one press of Undo often did nothing, because the page counted its own tidying as a step.
 - **Hats** are saved without their design, so they cannot be opened again as a hat, and a saved hat has no picture but a disc of dots. Animals and lace balls do it right. (open)
-- **3D of a hat** opens on "Free" and shows a flat disc; "Stuffed" would be nearer to a hat on a head. (open)
 - **Printing from the Chart** prints one page of chart and nothing else; a sheet with words and chart together would be better. (open)
-- **The classic granny square** in 3D has a loose bit of yarn at one corner of the fourth round. It shows on the new card. (open, drawing)
+- **The classic granny square** in 3D has a loose bit of yarn at one corner. It shows on the new card. (open, drawing)
 - **Library, "Open in Lace balls"**: the menu calls the page "Lace ornaments". (open, low)
 
 ### Looks right, leave it
