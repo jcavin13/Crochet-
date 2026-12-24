@@ -2976,15 +2976,18 @@ class Compiler {
     // `sk next st of Rnd 1`: on that round's own cursor (notation.md 3.13); the round just
     // finished is the ordinary cursor
     const idx = it.round?.kind === 'of' ? this.roundOf(it.round, it.span) : c.index - 1;
-    if (idx === c.index - 1 || c.inEarlier) {
+    // a round of another piece has its own cursor even when it is the one just before (resolveRound)
+    const cross = it.round?.kind === 'of' && !!it.round.piece;
+    if ((idx === c.index - 1 && !cross) || c.inEarlier) {
       for (let k = 0; k < it.n; k++) this.take(it.unit, it.span, false);
       return;
     }
     let last: Anchor | undefined;
-    this.withCursor(this.earlierCursor(idx), () => {
+    this.withCursor(this.earlierCursor(idx, cross), () => {
       for (let k = 0; k < it.n; k++) last = this.take(it.unit, it.span, false);
     });
     c.usedEarlier = true;
+    if (cross) return;
     // before anything is worked: a counting turning chain made next stands over it (3.4)
     if (c.lastUsed === undefined && this.nodes.length === c.start) c.earlierSkip = last;
   }

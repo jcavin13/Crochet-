@@ -19,6 +19,10 @@ const EDGE_3D: Partial<Record<BrimKind, string>> = {
   folded: 'The rib is shown at its full depth, not folded up.', rolled: 'The edge is shown before it is rolled up.',
   bucket: BRIM_3D, sun: BRIM_3D,
 };
+/** Straight down is assumed (docs/audit/2026-12-23-hat-flaps/). */
+const FLAPS_3D = 'The earflaps are shown hanging straight down. In life their sides may curl in or out.', TIES_3D = 'The ties are left out.';
+/** Degrees round the hat from which it is first seen, so that both flaps show (0 is its right side, 95 its front). */
+const FLAPS_TURN = 60;
 const FilledOut = lazy(() => import('./FilledOut'));
 
 export type ResultTab = 'pattern' | 'chart' | '3d' | 'yarn' | 'heads';
@@ -34,7 +38,7 @@ export function HatCard({ plan, units, onShow, onNotes }: { plan: HatPlan; units
       <div className="ht-hat__text">
         <p className="ht-hat__name">{plan.design.title}</p>
         <p className="ht-hat__size" aria-live="polite"><strong><span>{length(f.circumferenceCm, units)} around,</span> <span>{length(f.lengthCm, units)} long</span></strong></p>
-        <p className="ht-hat__for">For a {length(plan.headCm, units)} head. {plan.stitches} stitches.</p>
+        <p className="ht-hat__for">For a {length(plan.headCm, units)} head. {plan.stitches} stitches.{plan.flaps && ` Flaps ${length(plan.flaps.widthCm, units)} by ${length(plan.flaps.depthCm, units)}.`}</p>
         <div className="ht-btns">
           <Button size="sm" onClick={() => onShow('pattern')}>Pattern</Button>
           <Button size="sm" icon="cube" aria-label="Show in 3D" onClick={() => onShow('3d')}>3D</Button>
@@ -91,11 +95,11 @@ export function Results({ plan, units, tab, onTab, compiled, title, onTitle, ope
       </>)}
       {panel('chart', tab === 'chart' && (pattern ? <>
         <div className="ht-chart"><ChartView pattern={pattern} params={plan.params} /></div>
-        <p className="ht-note">Seen from the top, laid flat: the sides stand up in the real hat, so their rounds are drawn too wide.</p>
+        <p className="ht-note">Seen from the top, laid flat: the sides stand up in the real hat, so their rounds are drawn too wide.{plan.flaps && ' The flaps are pieces of their own, beside it: choose one to see its stitches.'}</p>
       </> : wait))}
       {panel('3d', show3d && (pattern
         ? <Suspense fallback={<p className="ht-wait small muted" role="status">Loading the 3D view…</p>}>
-            <FilledOut key={plan.text} pattern={pattern} params={plan.params} brim={brimRound(plan)} note={EDGE_3D[d.brim]} />
+            <FilledOut key={plan.text} pattern={pattern} params={plan.params} brim={brimRound(plan)} turn={plan.flaps ? FLAPS_TURN : undefined} note={plan.flaps ? `${FLAPS_3D}${plan.flaps.ties ? ` ${TIES_3D}` : ''}` : EDGE_3D[d.brim]} />
           </Suspense>
         : wait))}
       {panel('yarn', tab === 'yarn' && (pattern

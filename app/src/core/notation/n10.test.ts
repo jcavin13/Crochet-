@@ -119,6 +119,31 @@ describe('a round of another piece (3.13, spec/project.md 3)', () => {
     expect(errs(`${base}make Body: Body.\nmake Skirt: Skirt.\n`.replace('Rnd 3 of Body.', 'Rnd 9 of Body.'))[0].message).toMatch(/Body has no Rnd 9/);
     expect(errs(`${HEAD}Rnd 1: mr, ch 1, 6 sc in ring. (6)\nRnd 2: sc in flo of each st of Rnd 1 of Body. (6)`)[0].message).toMatch(/needs a project/);
   });
+  it('`sk next 6 sts of Rnd 3 of Body` moves along that round: two flaps on one edge', () => {
+    const flap = (name: string, first: string) => `piece ${name}:\nRow 1: ${first}, turn. (3)\nRow 2: ch 1, sc in each st across, fasten off. (3)\n`;
+    const body = `${HEAD}piece Body:\nRnd 1: mr, ch 1, 6 sc in ring. (6)\nRnd 2: 2 sc in each st around. (12)\nRnd 3: sc in each st around. (12)\n`;
+    const make = 'make Body: Body.\nmake Left: Left.\nmake Right: Right.\n';
+    const right = 'sk next 6 sts of Rnd 3 of Body, sc in next 3 sts of Rnd 3 of Body';
+    const text = `${body}${flap('Left', 'sc in next 3 sts of Rnd 3 of Body')}${flap('Right', right)}${make}`;
+    const p = ok(text), r3 = roundNodes(p, 'Rnd 3', 'Body').map((n) => n.id);
+    const into = (q: Pattern, piece: string) => roundNodes(q, 'Row 1', piece).filter((n) => n.type === 'sc').map((n) => (n.into[0] as { node: number }).node);
+    expect(into(p, 'Left')).toEqual(r3.slice(0, 3));
+    expect(into(p, 'Right')).toEqual(r3.slice(6, 9));
+    expect(p.graph.pieces![2].worksInto).toEqual(p.graph.pieces![1].worksInto);
+    expect(validateGraph(p.graph)).toEqual([]);
+    // the round just before in the project too: with no Left made, the Body's Rnd 3 is that round
+    const one = ok(`${body}${flap('Right', right)}make Body: Body.\nmake Right: Right.\n`);
+    expect(into(one, 'Right')).toEqual(roundNodes(one, 'Rnd 3', 'Body').map((n) => n.id).slice(6, 9));
+    for (const terms of ['US', 'UK'] as const) {
+      const again = compilePattern(print(parse(text).ast, { terms }));
+      expect(again.diagnostics.filter((d) => d.severity !== 'info')).toEqual([]);
+      expect(stripSrc(again.pattern!).graph).toEqual(stripSrc(p).graph);
+    }
+    // the usual mistakes are named
+    expect(errs(text.replace('sk next 6 sts of Rnd 3 of Body', 'sk next 6 sts of Rnd 9 of Body'))[0].message).toMatch(/Body has no Rnd 9/);
+    expect(errs(text.replace('sk next 6 sts of Rnd 3 of Body', 'sk next 6 sts of Rnd 3 of Hat'))[0].code).toBe('E_UNKNOWN_PIECE');
+    expect(errs(text.replace('sk next 6 sts of Rnd 3 of Body', 'sk next 11 sts of Rnd 3 of Body'))[0].code).toBe('E_NO_TARGET');
+  });
   it('a piece joined only this way is not reported as unjoined', () => {
     const r = compilePattern(text());
     expect(r.diagnostics.some((d) => d.code === 'W_PIECE_UNJOINED')).toBe(false);

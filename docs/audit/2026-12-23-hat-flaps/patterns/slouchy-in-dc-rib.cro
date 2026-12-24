@@ -1,0 +1,75 @@
+title: Low tide slouchy
+terms: US
+notation: 2
+yarn: light-3
+hook: 4.0mm
+params: dk-3_4.0mm
+colors: A Sea #4e8a8b; B Sand #e3d3b0; C Deep water #2c5563
+source: generated (hat designer)
+license: CC0-1.0
+notes: For a 56 cm head. The band is 54 cm around before it stretches, 4 % smaller than the head. Crown to edge 23.8 cm along the fabric. Two earflaps, 9.5 cm wide and 11.7 cm deep. Gauge 20 sts x 10.5 rounds = 10 cm in dc (estimated, make a swatch). Joined rounds, right side facing you; the chain at the start of a round is not a stitch.
+
+piece Hat:
+shape: circle
+# Crown: a flat circle, worked from the middle out.
+Rnd 1 (A): mr, ch 2, 12 dc in ring, join. (12)
+Rnd 2: ch 2, 2 dc in same st, dc inc x11, join. (24)
+Rnd 3: ch 2, dc in same st, dc inc, *dc, dc inc* x11, join. (36)
+Rnd 4: ch 2, 2 dc in same st, 2 dc, *dc inc, 2 dc* x11, join. (48)
+Rnd 5: ch 2, dc in same st, dc inc, *3 dc, dc inc* x11, 2 dc, join. (60)
+Rnd 6: ch 2, dc in same st, dc, dc inc, *4 dc, dc inc* x11, 2 dc, join. (72)
+Rnd 7: ch 2, dc in same st, 2 dc, dc inc, *5 dc, dc inc* x11, 2 dc, join. (84)
+Rnd 8: ch 2, dc in same st, 4 dc, dc inc, *6 dc, dc inc* x11, dc, join. (96)
+# The crown begins to turn down here.
+Rnd 9: ch 2, dc in same st, dc in each st around, join. (96)
+Rnd 10: ch 2, dc in same st, 5 dc, dc inc, *7 dc, dc inc* x11, dc, join. (108)
+Rnd 11: ch 2, dc in same st, dc in each st around, join. (108)
+Rnd 12: ch 2, dc in same st, 7 dc, dc inc, *8 dc, dc inc* x11, join. (120)
+Rnd 13: ch 2, dc in same st, dc in each st around, join. (120)
+Rnd 14: ch 2, dc in same st, 9 dc, dc inc, *19 dc, dc inc* x5, 9 dc, join. (126)
+# Crown done: 126 stitches. Now work the sides, without increases.
+Rnd 15: ch 2, dc in same st, dc in each st around, join. (126)
+Rnd 16 (B): ch 2, dc in same st, dc in each st around, join. (126)
+Rnd 17 (A): ch 2, dc in same st, dc in each st around, join. (126)
+Rnd 18 (C): ch 2, dc in same st, dc in each st around, join. (126)
+Rnd 19 (A): ch 2, dc in same st, dc in each st around, join. (126)
+# Draw the hat in to the band.
+Rnd 20: ch 2, dc in same st, 4 dc, dc2tog, *5 dc, dc2tog* x17, join. (108)
+# Rib: 1 in front, 1 behind. Keep the right side facing you; do not turn.
+# A rib draws in and stretches. How much depends on yarn and hand and is not measured here: try the hat on as you go, and work more or fewer rounds.
+Rnds 21-24: ch 2, fpdc around same st, bpdc around next st, *fpdc around next st, bpdc around next st* x53, join. (108)
+Rnd 25: ch 2, fpdc around same st, bpdc around next st, *fpdc around next st, bpdc around next st* x53, join, fasten off. (108)
+# To change colour, draw the new yarn through in the slip stitch that joins the round before.
+
+piece Right flap:
+# Earflaps, worked in rows from the edge down. The join of Rnd 25 is at the centre back. Hold the hat with the right side facing you and the edge up.
+# Right flap, as worn: from the centre back leave 13 sts free in the direction you worked, and join new yarn in the next one. (If you crochet left-handed this is the left flap. Both are alike.)
+Row 1 (A): sk next 13 sts of Rnd 25 of Hat, hdc in next 19 sts of Rnd 25 of Hat, turn. (19)
+Rows 2-10: ch 2, hdc in each st across, turn. (19)
+# Shape the end: one stitch fewer at both ends of a row.
+Row 11: ch 2, hdc2tog, hdc in next 15 sts, hdc2tog, turn. (17)
+Rows 12-13: ch 2, hdc in each st across, turn. (17)
+Row 14: ch 2, hdc2tog, hdc in next 13 sts, hdc2tog, turn. (15)
+Row 15: ch 2, hdc2tog, hdc in next 11 sts, hdc2tog, turn. (13)
+Row 16: ch 2, hdc2tog, hdc in next 9 sts, hdc2tog, turn. (11)
+Row 17: ch 2, hdc2tog, hdc in next 7 sts, hdc2tog, turn. (9)
+Row 18: ch 2, hdc2tog, hdc in next 5 sts, hdc2tog, fasten off. (7)
+
+piece Left flap:
+# Left flap, the same as the right one. Count again from the centre back: 76 sts on, join new yarn in the next one. 44 sts stay free at the front and 13 sts after this flap.
+Row 1 (A): sk next 76 sts of Rnd 25 of Hat, hdc in next 19 sts of Rnd 25 of Hat, turn. (19)
+Rows 2-10: ch 2, hdc in each st across, turn. (19)
+# Shape the end: one stitch fewer at both ends of a row.
+Row 11: ch 2, hdc2tog, hdc in next 15 sts, hdc2tog, turn. (17)
+Rows 12-13: ch 2, hdc in each st across, turn. (17)
+Row 14: ch 2, hdc2tog, hdc in next 13 sts, hdc2tog, turn. (15)
+Row 15: ch 2, hdc2tog, hdc in next 11 sts, hdc2tog, turn. (13)
+Row 16: ch 2, hdc2tog, hdc in next 9 sts, hdc2tog, turn. (11)
+Row 17: ch 2, hdc2tog, hdc in next 7 sts, hdc2tog, turn. (9)
+Row 18: ch 2, hdc2tog, hdc in next 5 sts, hdc2tog, fasten off. (7)
+
+# Finish: weave in the ends, and close the hole in the middle with the starting end.
+
+make Hat: Hat.
+make Right flap: Right flap.
+make Left flap: Left flap.

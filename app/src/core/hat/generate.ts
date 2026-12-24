@@ -3,13 +3,18 @@
  * the same text, for as long as HAT_GENERATOR_VERSION is the same (golden hashes in generate.test.ts). A draft is a
  * style, a palette and one idea for the sides; drafts with a fault (see `hatFaults`) are thrown away and drawn again
  * from the same stream. Pure; no DOM.
+ *
+ * Version 2 (2026-12-23): the hats of version 1, some of them with earflaps. `randomHat(seed, keep, 1)` still gives the
+ * hats of version 1.
  */
 import { prng } from '../generate/random';
+import { flapsBarred } from './flaps';
 import { planHat } from './plan';
 import { headSize } from './sizes';
-import { HatError, type BrimKind, type CrownKind, type HatColor, type HatDesign, type HatPlan, type HatStitch, type Stripe, type TextureBand } from './types';
+import { HatError, type BrimKind, type CrownKind, type HatColor, type HatDesign, type HatPlan, type FlapDesign, type HatStitch, type Stripe, type TextureBand } from './types';
 
-export const HAT_GENERATOR_VERSION = 1;
+export const HAT_GENERATOR_VERSION = 2;
+export type HatGeneratorVersion = 1 | 2;
 
 /** What the person has settled; everything else is drawn. */
 export type HatKeep = Partial<Pick<HatDesign, 'size' | 'headCm' | 'yarnId' | 'hookMm' | 'gauge' | 'stitch'>>;
@@ -154,6 +159,8 @@ export function hatFaults(p: HatPlan): string[] {
   // colours that meet have to be told apart
   let changes = 0;
   for (let k = 1; k < rs.length; k++) if (rs[k].color !== rs[k - 1].color) { changes++; if (colorGap(hex.get(rs[k].color!)!, hex.get(rs[k - 1].color!)!) < 130) out.push('colours too alike'); }
+  const own = p.flaps?.color, edge = rs[rs.length - 1].color;
+  if (own && edge && own !== edge && colorGap(hex.get(own)!, hex.get(edge)!) < 130) out.push('colours too alike');
   if (changes < 2 && d.crown === 'round' && !d.textures?.length) out.push('dull');
   if (changes > 16) out.push('too many ends');
   // a texture keeps one colour, and leaves some of the hat plain
@@ -172,9 +179,26 @@ export function hatFaults(p: HatPlan): string[] {
   return out;
 }
 
+const stream = (seed: number, n: number): Rand => prng((Math.imul(seed >>> 0, 0x9e3779b1) ^ (0x4a7 + 977 * n)) >>> 0);
+
 /** A design from a seed. `keep`: what the person has settled (another size or yarn: the same idea again). */
-export function randomHat(seed: number, keep: HatKeep = {}): HatDesign {
-  const r = prng((Math.imul(seed >>> 0, 0x9e3779b1) ^ (0x4a7 + 977 * HAT_GENERATOR_VERSION)) >>> 0);
+export function randomHat(seed: number, keep: HatKeep = {}, version: HatGeneratorVersion = HAT_GENERATOR_VERSION): HatDesign {
+  const d = drawOne(seed, keep);
+  return version === 1 ? d : withFlaps(d, stream(seed, 2));
+}
+
+/** Earflaps now and then on a hat that can have them, less often on a slouchy one. Never with ties: those are for the person to choose. */
+function withFlaps(d: HatDesign, r: Rand): HatDesign {
+  const chance = r(), color = r() < 0.5 ? undefined : pick(r, d.colors).key, depth = weighted(r, [[1, 3], [1.2, 1], [0.85, 1]]), width = weighted(r, [[1, 3], [1.15, 1]]);
+  if (chance > (d.fit === 'slouchy' ? 0.2 : 0.45) || flapsBarred(d.brim)) return d;
+  const flaps: FlapDesign = { ...(width === 1 ? {} : { width }), ...(depth === 1 ? {} : { depth }), ...(color ? { color } : {}) };
+  const next = { ...d, title: `${d.title.split(' ')[0]} earflap hat`, flaps };
+  // the hat itself is shorter with flaps: what does not fit any more stays without them
+  return hatFaults(planHat(next)).length ? d : next;
+}
+
+function drawOne(seed: number, keep: HatKeep): HatDesign {
+  const r = stream(seed, 1);
   const size = keep.size ?? weighted(r, [['adult-s', 2], ['adult-m', 4], ['adult-l', 3], ['adult-xl', 1]] as const);
   const baby = keep.headCm === undefined ? !!headSize(size).baby : keep.headCm < 46.5;
   let least: { design: HatDesign; faults: number } | undefined, style: Style = 'beanie';

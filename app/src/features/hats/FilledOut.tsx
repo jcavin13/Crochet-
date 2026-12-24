@@ -10,10 +10,10 @@ import type { StuffChoice } from '@/features/sim/stuffed';
 const FILLED: StuffChoice = { firm: 'light', sewn: true };
 const stay = () => {};
 
-export default function FilledOut({ pattern, params, brim, note }: { pattern: Pattern; params: ParamSet; /** the first round of a brim that stands out (`brimRound`) */ brim?: number; /** what else to know about this hat's edge */ note?: string }) {
+export default function FilledOut({ pattern, params, brim, turn, note }: { pattern: Pattern; params: ParamSet; /** the first round of a brim that stands out (`brimRound`) */ brim?: number; /** degrees round the hat from which it is first seen */ turn?: number; /** what else to know about this hat's edge */ note?: string }) {
   return (
     <figure className="ht-3d">
-      <div className="ht-3d__stage"><SimView pattern={pattern} params={params} stuff={FILLED} onStuff={stay} brim={brim} inside="dark" /></div>
+      <div className="ht-3d__stage"><SimView pattern={pattern} params={params} stuff={FILLED} onStuff={stay} brim={brim} turn={turn} inside="dark" /></div>
       <figcaption className="ht-note">
         The hat filled out evenly, as an estimate. <strong>Not measured: how much your fabric stretches.</strong>{note && ` ${note}`} Drag to turn.
       </figcaption>

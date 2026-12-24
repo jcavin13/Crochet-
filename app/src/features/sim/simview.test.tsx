@@ -17,7 +17,7 @@ import type { SimFrame } from './protocol';
 import { BlockVerdict } from './BlockVerdict';
 import { ClosedAssembly } from './ClosedAssembly';
 import { LargePieceNotice } from './SimView';
-import { needsFit } from './Scene3D';
+import { cameraAt, needsFit } from './Scene3D';
 import {
   APPROX_FAST, BLOCKED_SHAPE_NOTE, CANT_JUDGE, checkAgrees, checkName, explainDisagreement, largePieceText, modeText, pieceKind, pinsSentence, SENSITIVITY_NOTE, STANDING_NOTE,
   shapeMeasures, shapeRowLabel, SIM_AUTO_MAX_NODES, sizeWords, verdictReliability,
@@ -165,6 +165,13 @@ describe('A4: pieces in rows get row words and are drawn upright', () => {
       const det = U[0] * (U[4] * U[8] - U[5] * U[7]) - U[1] * (U[3] * U[8] - U[5] * U[6]) + U[2] * (U[3] * U[7] - U[4] * U[6]);
       expect(det).toBeCloseTo(1, 9);
     }
+  });
+  it('the camera stands where it did unless a view asks for another side', () => {
+    const c = [3, -20, 7] as const, el = 0.31;
+    expect(cameraAt(c, 400, el)).toEqual([3, -20 + 400 * Math.sin(el), 7 + 400 * Math.cos(el)]);
+    // a quarter turn: from the right (+x), as far away and as high
+    const q = cameraAt(c, 400, el, Math.PI / 2);
+    expect(q[0]).toBeCloseTo(3 + 400 * Math.cos(el), 9); expect(q[1]).toBe(-20 + 400 * Math.sin(el)); expect(q[2]).toBeCloseTo(7, 9);
   });
   it('the camera fit made before the orbit controls mount is made again once they do', () => {
     // the one fit of a piece solved at once came before the controls, which then aimed the camera at

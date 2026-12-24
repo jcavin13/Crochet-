@@ -3,8 +3,8 @@
  * What is stored is read through `cleanHatsState`, so a file from another version, or a broken one, still opens.
  */
 import {
-  HEAD_SIZES, SIZE_IDS, TEXTURE_KINDS, TEXTURE_ROWS, colorGap, hatStyle, hatYarn, planHat, randomHat, usualLength,
-  type HatColor, type HatDesign, type HatKeep, type SizeId, type Stripe, type StyleId, type TextureBand,
+  FLAP_DEEP, FLAP_WIDE, HEAD_SIZES, SIZE_IDS, TEXTURE_KINDS, TEXTURE_ROWS, colorGap, hatStyle, hatYarn, planHat, randomHat, tiesAllowed, usualLength,
+  type FlapDesign, type HatColor, type HatDesign, type HatKeep, type SizeId, type Stripe, type StyleId, type TextureBand,
 } from '@/core/hat';
 
 export const STATE_KEY = 'hats:state';
@@ -67,8 +67,19 @@ export function surprise(s: HatsState, seed: number): HatsState {
   return { ...s, design, long: 1, seed };
 }
 
-/** An edit: the design is no longer the variation it came from. */
-export const edit = (s: HatsState, patch: Partial<HatDesign>): HatsState => ({ ...s, design: prune({ ...s.design, ...patch }), seed: undefined });
+/** An edit: the design is no longer the variation it came from. A smaller head loses its ties for good. */
+export const edit = (s: HatsState, patch: Partial<HatDesign>): HatsState => ({ ...s, design: safe(prune({ ...s.design, ...patch })), seed: undefined });
+
+function safe(d: HatDesign): HatDesign {
+  if (!d.flaps?.ties || tiesAllowed(d)) return d;
+  const { ties: _t, ...flaps } = d.flaps;
+  return { ...d, flaps };
+}
+/** The flaps with this changed; what is as usual is not written down. */
+export const flapsWith = (f: FlapDesign, patch: Partial<FlapDesign>): FlapDesign => {
+  const n = { ...f, ...patch };
+  return { ...(n.width && n.width !== 1 ? { width: n.width } : {}), ...(n.depth && n.depth !== 1 ? { depth: n.depth } : {}), ...(n.color ? { color: n.color } : {}), ...(n.ties ? { ties: true } : {}) };
+};
 
 /** Without the keys that are not set, so that equal designs are equal. */
 function prune(d: HatDesign): HatDesign {
@@ -91,6 +102,7 @@ export function removeColor(d: HatDesign, key: string): Partial<HatDesign> {
   return {
     colors, brimColor: d.brimColor === key ? first : d.brimColor, stripes: d.stripes?.filter((s) => s.color !== key),
     textures: d.textures?.map((t) => { if (t.color !== key) return t; const { color: _c, ...rest } = t; return rest; }),
+    ...(d.flaps?.color === key ? { flaps: flapsWith(d.flaps, { color: undefined }) } : {}),
     ...(repeat ? { repeat: new Set(repeat.map(([c]) => c)).size > 1 ? { ...d.repeat!, colors: repeat.map(([c]) => c), rounds: repeat.map(([, n]) => n) } : undefined } : {}),
   };
 }
@@ -139,8 +151,9 @@ export function cleanHatsState(raw: unknown): HatsState {
   });
   const rep = isObj(r.repeat) && Array.isArray(r.repeat.colors) && Array.isArray(r.repeat.rounds) ? r.repeat : null;
   const repColors = rep ? (rep.colors as unknown[]).filter(has).slice(0, 6) : [];
+  const flaps = isObj(r.flaps) ? flapsWith({}, { width: num(r.flaps.width, FLAP_WIDE.min, FLAP_WIDE.max), depth: num(r.flaps.depth, FLAP_DEEP.min, FLAP_DEEP.max), color: has(r.flaps.color) ? r.flaps.color : undefined, ties: r.flaps.ties === true }) : undefined;
   const head = num(r.headCm, 15, 80), ease = num(r.easePct, -20, 25), depth = num(r.brimDepth, 0.4, 1.8);
-  const design: HatDesign = {
+  const design: HatDesign = safe({
     title: cleanTitle(typeof r.title === 'string' ? r.title : '').trim() || base.design.title,
     size: one(r.size, SIZE_IDS as readonly SizeId[], 'adult-m'), ...(head === undefined ? {} : { headCm: head }),
     fit: one(r.fit, ['snug', 'regular', 'slouchy'] as const, 'regular'), ...(ease === undefined ? {} : { easePct: ease }),
@@ -149,7 +162,8 @@ export function cleanHatsState(raw: unknown): HatsState {
     ...(r.rib === 1 || r.rib === 2 ? { rib: r.rib } : {}), ...(depth === undefined ? {} : { brimDepth: depth }), colors,
     ...(has(r.brimColor) ? { brimColor: r.brimColor } : {}), ...(stripes.length ? { stripes } : {}), ...(textures.length ? { textures } : {}),
     ...(rep && repColors.length > 1 ? { repeat: { colors: repColors, rounds: repColors.map((_, i) => Math.round(num((rep.rounds as unknown[])[i], 1, 12) ?? 1)), from: rep.from === 'crown' ? 'crown' as const : 'sides' as const } } : {}),
-  };
+    ...(flaps ? { flaps } : {}),
+  });
   const gauges: Record<string, GaugeDraft> = {};
   if (isObj(raw.gauges)) for (const [k, g] of Object.entries(raw.gauges).slice(0, 40)) {
     if (!isObj(g) || !hatYarn(k.split(' ')[0]) || !/ (sc|hdc|dc)$/.test(k)) continue;

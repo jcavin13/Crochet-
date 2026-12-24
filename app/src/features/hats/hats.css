@@ -49,6 +49,11 @@
 .ht-brim[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .ht-brim:disabled { opacity: 0.45; cursor: not-allowed; }
 
+/* earflaps */
+.ht-views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+.ht-views figure { margin: 0; text-align: center; font-size: var(--text-xs); color: var(--ink-2); }
+.ht-views svg { width: 100%; height: 118px; }
+
 /* colours */
 .ht-colors { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
 .ht-colors li { display: flex; align-items: center; gap: var(--s-2); }
