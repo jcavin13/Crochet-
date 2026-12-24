@@ -12,12 +12,16 @@ import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { Lbfgs, type LbfgsStatus, now as clock, springEnergy2, type SpringSet } from './lbfgs';
 import { COURSE, FAN_ON_LOOP, WALE, countsAsStitch, type Network } from './network';
 import { onArm } from './spine';
+import { vectors, type Vectors } from './fastpass';
+import { rowFit } from './shawl';
 import { c2cUnlaid } from './c2c';
 import { analyzeFlatness, midRingCovers } from '../flatness';
 import { blockingConfig, pinRound, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
 
 /** setupFlatBlock's error when the reference embedding leaves the piece undrawn or unpinned. */
 export const NO_LAYOUT = 'blocking from the reference: the chart layout does not draw this piece (no verdict)';
+/** (7.9) the sizes a shawl is tried at, as shares of its drawing; how closely it is solved, in how many steps its size is found, and how many past steps the solver looks back on */
+export const SHAWL_S_MIN = 0.9, SHAWL_S_MAX = 1.2, SHAWL_GTOL = 3e-4, SHAWL_STEPS = 4, SHAWL_PAIRS = 8;
 
 /**
  * 'not judged' (audit 2026-12-08): no round of the piece could be judged — every round with stitches
@@ -128,6 +132,10 @@ export interface FlatBlockResult {
   convergence: FlatConvergence;
   /** (audit 2026-12-08) rounds not judged, and why; the message names them */
   notJudged: NotJudged[];
+  /** (7.9) a shawl: its rows are judged by how long they are for their place, those in `notJudged` too */
+  byLength?: true;
+  /** (7.9) a shawl: how many of `pins`, the last ones, are row ends on the wire along the long edge */
+  wire?: number;
   /**
    * (2026-12-09) where the blocked verdict and the analytic stitch-count rule (flatness v0.4.4)
    * disagree — the sim says the piece blocks (flat or with firm pinning) and the count rule classes a
@@ -907,6 +915,8 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   const inc = new Uint8Array(N);
   for (let p = 0; p < N; p++) inc[p] = Number.isNaN(emb.P[2 * p]) ? 0 : 1;
   const pins = selectPins(net, emb, mode, config);
+  // (7.9) a shawl has thousands of loops that hang free: it is solved to a tenth of a millimetre, in fewer steps
+  const gtol = pins.shawl ? SHAWL_GTOL : bc.gtol, steps = pins.shawl ? SHAWL_STEPS : bc.search_steps;
   const nodes = pins.nodes;
   // no verdict without a layout: a piece the reference embedding cannot draw (or pin) is not blocked
   let drawn = 0, stitches = 0;
@@ -921,7 +931,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // fewer than two pins hold nothing out (a project's too, audit 2026-12-08): no verdict
   if (nodes.length < 2) throw new Error(NO_LAYOUT);
   const c = emb.centre;
-  const T = pinTargets(pins, emb.P, c);
+  const T = pins.shawl ? pins.targets : pinTargets(pins, emb.P, c);
   // N54: the two ends of a strip that closes into a frame are drawn sewn together (the whole piece only): each two stitches that
   // meet are held as far apart as they are when the ends touch; two pins on such a pair stand at the seam likewise
   const sewn = net.outline?.sewn?.every((q) => inc[q.a] && inc[q.b]) ? net.outline.sewn : [];
@@ -1028,7 +1038,8 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // buckling or by the centre twisting round (a soft mode of a centre of chain loops), which the pull
   // reads as taut. The floor is the median over those pins of tip radius / pin radius (at most 1).
   const armFloor = armReachFloor(net, emb.P, c, nodes, T);
-  const tol = bc.compression_tol, wTol = bc.wave_tol, sLo = Math.max(bc.s_min * floor, armFloor), sHi = bc.s_max;
+  // (7.9) a shawl is drawn at the lengths of its own stitches: it is never taut much inside that
+  const tol = bc.compression_tol, wTol = bc.wave_tol, sLo = Math.max(bc.s_min * floor, armFloor, pins.shawl ? SHAWL_S_MIN : 0), sHi = pins.shawl ? SHAWL_S_MAX : bc.s_max;
   // fullness inside an edge the count rule calls flat is pressed out at the natural size, not pulled
   // out by stretching the whole piece (§7.3): within t2, a judged round other than the pinned one
   const absorbs = (r: SolveRec) => !!edge && !edge.full && r.compression[0] <= bc.t2 && r.compression[1] !== pr;
@@ -1036,11 +1047,12 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   let cur: { key: string; s: number; start: SolveRec | null; sStart: number; opt: Lbfgs | null; t: number; then: (r: SolveRec) => void } | null = null;
   let finished: FlatBlockResult | null = null;
   // the planned number of solves (for progress): 2 + search steps
-  const planned = 3 + 2 * bc.search_steps;
+  const planned = 3 + 2 * steps;
   // (2026-12-11) every solve made, by key: the search can ask for one twice (the natural size is the
   // reference size, then s_max from it again), and gets the same solve
   const made = new Map<string, FlatSolveRaw>();
 
+  let fast: Vectors | null = null;
   /** Set up the optimiser for size s from `start` (null: the reference embedding) at size sStart. */
   const makeOpt = (s: number, start: Float64Array | null, sStart: number): Lbfgs => {
     sNow = s;
@@ -1056,7 +1068,9 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     Y2.set(base);
     const x0 = new Float64Array(2 * free.length);
     free.forEach((p, q) => { x0[2 * q] = base[2 * p]; x0[2 * q + 1] = base[2 * p + 1]; });
-    return new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 40000, strict: true, maxLs: LINE_SEARCH_MAX });
+    // (7.9) (a shawl is large enough for the solver's inner loop to be worth doing in WebAssembly; the numbers are the same, bit for bit)
+    if (pins.shawl) { fast?.free(); fast = vectors(x0.length, 2 * SHAWL_PAIRS + 3); }
+    return new Lbfgs(fg, x0, { gtol, maxIter: 40000, strict: true, maxLs: LINE_SEARCH_MAX, ...(pins.shawl ? { vectors: fast, m: SHAWL_PAIRS } : {}) });
   };
   const keyOf = (s: number, start: SolveRec | null, sStart: number) => solveKey(s, start ? start.key : 'ref', sStart);
   const request = (s: number, start: SolveRec | null, sStart: number): FlatSolveRequest => ({ key: keyOf(s, start, sStart), s, start: start ? start.Y : null, sStart });
@@ -1071,16 +1085,29 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   };
   let pinArm = 0;
   nodes.forEach((_, k) => { pinArm += Math.sqrt((A[2 * k] - c[0]) ** 2 + (A[2 * k + 1] - c[1]) ** 2); });
+  // (7.9) A shawl is taut when its yarn is: how far its courses and wales are stretched on the whole, slack loops and all, as the force of a
+  // chain stretched so. (The mean pull on a pin says little there: the points of a border stand far apart and pull at their own shells,
+  // and half the pins are on the wire.)
+  const shawlTension = (Y: Float64Array): number => {
+    let d = 0, L = 0;
+    for (const q of sel) {
+      const a = net.I[q], b = net.J[q];
+      if ((net.kind[q] !== WALE && net.kind[q] !== COURSE) || a >= net.nNodes || b >= net.nNodes) continue;
+      d += Math.sqrt((Y[2 * a] - Y[2 * b]) ** 2 + (Y[2 * a + 1] - Y[2 * b + 1]) ** 2); L += net.L[q];
+    }
+    return config.k_course * (net.params.stitches.ch?.stiffness ?? 1) * (d / L - 1);
+  };
   /** The solve the optimiser reached (fg's state is this solve's: no other evaluation since). */
   const rawOf = (opt: Lbfgs, t: number): FlatSolveRaw => {
     // the pins' pull: dE/ds = sum over pins of dE/dx_pin . (A - c) (A = T but for pins on one ring)
     fg(opt.x, new Float64Array(opt.x.length));
     let dEds = 0;
     nodes.forEach((i, k) => { dEds += G2[2 * i] * (A[2 * k] - c[0]) + G2[2 * i + 1] * (A[2 * k + 1] - c[1]); });
-    const pull = pinArm > 0 ? dEds / pinArm : 0;
     const Y = Float64Array.from(base);
     free.forEach((p, q) => { Y[2 * p] = opt.x[2 * q]; Y[2 * p + 1] = opt.x[2 * q + 1]; });
     stand(Y);
+    fast?.free(); fast = null;
+    const pull = pins.shawl ? shawlTension(Y) : pinArm > 0 ? dEds / pinArm : 0;
     return { Y, iters: opt.iter, gnorm: opt.gnorm, status: opt.status, pull, ms: clock() - t };
   };
   const finishSolve = (raw: FlatSolveRaw) => {
@@ -1092,7 +1119,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     // within 10 × gtol counts as converged, and says so (`loose`)
     const strictOk = raw.status === 'converged';
     const rec: SolveRec = {
-      key, s, Y, converged: strictOk || gnorm <= 10 * bc.gtol, loose: !strictOk && gnorm <= 10 * bc.gtol, gnorm, iters: raw.iters, ms: raw.ms,
+      key, s, Y, converged: strictOk || gnorm <= 10 * gtol, loose: !strictOk && gnorm <= 10 * gtol, gnorm, iters: raw.iters, ms: raw.ms,
       status: STATUS_WORD[raw.status],
       rounds, compression: worst(rounds, skip, -1, loopsR), stretch: worst(rounds, skip, 1), pull: raw.pull, wave: waveOf(Y, rounds),
     };
@@ -1130,8 +1157,8 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     };
     const rec = r1!;
     if (taut(rec)) {
-      startSolve(sLo, rec, 1, (rlo) => { if (taut(rlo)) { natural = rlo; then(); } else bisectNat(sLo, rec, bc.search_steps); },
-        keepHi(sLo, rec, bc.search_steps, afterNatural));
+      startSolve(sLo, rec, 1, (rlo) => { if (taut(rlo)) { natural = rlo; then(); } else bisectNat(sLo, rec, steps); },
+        keepHi(sLo, rec, steps, afterNatural));
     } else {
       startSolve(sHi, rec, 1, (rhi) => {
         if (!taut(rhi)) { natural = rec; then(); return; }   // never taut: the reference size
@@ -1142,7 +1169,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
           startSolve(mid, hi, hi.s, (rm) => { if (taut(rm)) up(lo, rm, left - 1); else up(mid, hi, left - 1); },
             keepHi(mid, hi, left - 1, afterNatural));
         };
-        up(1, rhi, bc.search_steps);
+        up(1, rhi, steps);
       }, afterNatural(rec));
     }
   };
@@ -1161,7 +1188,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       if (nat.compression[0] <= tol || absorbs(nat)) { best = nat; finalize(); return; }
       if (nat.s >= sHi) { best = null; atHi = nat; finalize(); return; }
       startSolve(sHi, nat, nat.s, (rhi) => {
-        if (rhi.compression[0] > tol) { best = null; atHi = rhi; finalize(); } else bisect(nat.s, rhi, bc.search_steps);
+        if (rhi.compression[0] > tol) { best = null; atHi = rhi; finalize(); } else bisect(nat.s, rhi, steps);
       });
     });
   });
@@ -1307,7 +1334,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       } else { verdict = 'blocks flat'; reason = ''; message = 'Blocks flat.'; }
     }
     // (audit 2026-12-08) the rounds the verdict could not judge, named in the message; none judged at all: no verdict
-    const notJudged: NotJudged[] = [];
+    const notJudged: NotJudged[] = [], fit = net.shawl ? rowFit(net.shawl, opts.uptoRound) : [];
     let anyJudged = false;
     g.rounds.forEach((R, r) => {
       if (R.first < 0 || (opts.uptoRound !== undefined && r > opts.uptoRound)) return;
@@ -1335,9 +1362,18 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       const groups = new Map<NotJudged['why'], number[]>();
       for (const x of notJudged) { if (!groups.has(x.why)) groups.set(x.why, []); groups.get(x.why)!.push(x.round); }
       const list = `Not judged: ${[...groups].map(([w, rs]) => `${rs.map(lab).join(', ')} (${why[w]})`).join('; ')}.`;
-      if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = `${list} No round of this piece can be judged blocked.`; }
+      // (7.9) a shawl's rows are judged by their length, below
+      if (fit.length) message += ' Rows of groups worked into chain spaces and rows of chain loops are judged only by how long they are for their place.';
+      else if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = `${list} No round of this piece can be judged blocked.`; }
       else message += ` ${list}`;
     } else if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = 'Not judged: no round of this piece can be judged blocked.'; }
+    // (7.9) a shawl's rows against their places in the drawing: four rows on end with more stitches than room, by more than t2, ruffle,
+    // whatever the plane makes of them (a fan slides on its loop, so its row is not judged by its springs, N20)
+    const least = fit.indexOf(Math.min(...fit));
+    if (least >= 0 && fit[least] < 1 - bc.t2) {
+      verdict = 'will not block flat'; reason = 'ruffle'; needed = 1 / fit[least] - 1; needRound = least + 4;
+      message = `${lab(least + 4)} to ${lab(least + 7)} have ${pct(needed)} % more stitches than room: they would ruffle.`;
+    }
     // N23: a border round corner-to-corner tiles whose corners were not found starts from no layout of its
     // own: what it does then says nothing about the piece
     const unlaid = c2cUnlaid(g, net.c2c, net.outline?.roundKind);
@@ -1396,7 +1432,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       convergence: {
         converged: shown.converged, gradRel: fTaut > 0 ? shown.gnorm / fTaut : NaN, iters: shown.iters, status: shown.status,
         solves: solves.length, solvesConverged: solves.filter((r) => r.converged).length,
-      }, notJudged, disagrees, ms: clock() - t0, crossings: cross, embedding: emb,
+      }, notJudged, ...(fit.length ? { byLength: true as const } : {}), ...(pins.shawl ? { wire: nodes.length - pins.shawl.points } : {}), disagrees, ms: clock() - t0, crossings: cross, embedding: emb,
     };
   }
 

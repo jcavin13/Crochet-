@@ -7,6 +7,7 @@ import { simConfig, type ParamSet } from '@/core/params';
 import { ballOf, buildNetwork, closedParts, formParts, type Network } from '@/core/sim';
 import { hashText, patternHash } from '@/core/counter';
 import { flatIntended, SIM_AUTO_MAX_NODES } from '@/features/sim/explain';
+import { HAT_FILLED, hatView } from '@/features/sim/hat';
 import { ballOptions } from '@/features/sim/onBall';
 import { formOptions } from '@/features/sim/onForm';
 import { createDriver } from '@/features/sim/driver';
@@ -14,8 +15,8 @@ import type { FromWorker, SimFrame, ToWorker } from '@/features/sim/protocol';
 import { STUFF0, stuffOptions } from '@/features/sim/stuffed';
 import { idbKV, memoryKV, type KV } from '@/store/kv';
 
-/** What the finished piece is shown as: pinned flat, filled, on its balloon, on the form it names, or as it falls. */
-export type ShapeKind = 'flat' | 'stuffed' | 'ball' | 'form' | 'free';
+/** What the finished piece is shown as: pinned flat, filled, on its balloon, on the form it names, a hat filled out, or as it falls. */
+export type ShapeKind = 'flat' | 'stuffed' | 'ball' | 'form' | 'hat' | 'free';
 interface Stored { v: 1; kind: ShapeKind; axis: [number, number, number]; positions: Float32Array; at: number }
 
 export interface Shape { network: Network; kind: ShapeKind; axis: [number, number, number]; positions: Float32Array }
@@ -33,6 +34,7 @@ export const shapeKey = (pattern: Pattern, params: ParamSet) => `shape:${pattern
 export function kindOf(pattern: Pattern, params: ParamSet, net: Network): ShapeKind {
   const forms = formOptions(pattern, params);
   if (forms && formParts(net, forms.forms).ok) return 'form';
+  if (hatView(pattern, params)) return 'hat';
   if (ballOf(net).ok) return 'ball';
   let flat = false;
   try { flat = flatIntended(pattern.graph, analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }), params.id); } catch { /* not judged: as it falls */ }
@@ -52,7 +54,7 @@ async function keep(key: string, s: Stored) {
 function solve(pattern: Pattern, params: ParamSet, kind: ShapeKind, on: (f: SimFrame) => void, fail: () => void): () => void {
   const init: ToWorker = {
     type: 'init', job: 1, graph: pattern.graph, params, config: simConfig, uptoRound: pattern.graph.rounds.length - 1, blocked: kind === 'flat', start: 'form',
-    ...(kind === 'stuffed' ? { stuff: stuffOptions(STUFF0) } : {}), ...(kind === 'ball' ? { ball: ballOptions(params) } : {}), ...(kind === 'form' ? { form: { ...formOptions(pattern, params)!, quick: true } } : {}),
+    ...(kind === 'stuffed' ? { stuff: stuffOptions(STUFF0) } : {}), ...(kind === 'hat' ? { stuff: { ...stuffOptions(HAT_FILLED), brim: hatView(pattern, params)?.brim } } : {}), ...(kind === 'ball' ? { ball: ballOptions(params) } : {}), ...(kind === 'form' ? { form: { ...formOptions(pattern, params)!, quick: true } } : {}),
   };
   let stopped = false, stop = () => {};
   const got = (m: FromWorker) => { if (stopped) return; if (m.type === 'error') fail(); else on(m); };
@@ -92,8 +94,9 @@ export function useShape(pattern: Pattern, params: ParamSet): ShapeState {
       let network: Network, kind: ShapeKind;
       try {
         network = buildNetwork(pattern.graph, params, simConfig);
-        if (old?.v === 1 && old.positions.length === 3 * network.nParticles) { ready({ network, kind: old.kind, axis: old.axis, positions: old.positions }); return; }
         kind = kindOf(pattern, params, network);
+        // (one kept from before in another view is worked out again)
+        if (old?.v === 1 && old.kind === kind && old.positions.length === 3 * network.nParticles) { ready({ network, kind: old.kind, axis: old.axis, positions: old.positions }); return; }
       } catch { setS({ state: 'error' }); return; }
       const rounds = Math.max(1, pattern.graph.rounds.length);
       stop = solve(pattern, params, kind, (f) => {

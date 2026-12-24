@@ -512,7 +512,7 @@ export function DoilyDesigner({ state, setState: store, kindSwitch }: { state: D
         page="lace" kind="doily" line={kindLine('doily')} picker={kindSwitch}
         actions={!made.standIn && actions}
         start={{ pressed: state.mode === 'presets', onClick: () => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); } }}
-        surprise={{ pressed: state.mode === 'random', title: 'A new design: a random variation', onClick: () => patch({ mode: 'random', random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 9 } }) }}
+        surprise={{ pressed: state.mode === 'random', title: 'A new design: a random variation', onClick: () => setState({ ...state, mode: 'random', random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 9 } }, true) }}
         history={{ undo: doUndo, redo: doRedo }}
         how={<>
           <p>Build a doily layer by layer from the centre out: pick a kind of round for each layer, or take one of the suggestions for what fits next. For every round the designer works out the chain lengths, stitch counts and increases so that it should lie flat, and shows the alternatives it considered.</p>

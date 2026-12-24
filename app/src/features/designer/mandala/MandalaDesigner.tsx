@@ -417,7 +417,7 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch }: 
         page="lace" kind="mandala" line={kindLine('mandala')} picker={kindSwitch}
         actions={!made.standIn && actions}
         start={{ pressed: state.mode === 'presets', onClick: () => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); } }}
-        surprise={{ pressed: state.mode === 'random', title: 'A new mandala: a random variation', onClick: () => patch({ mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 6 }) }}
+        surprise={{ pressed: state.mode === 'random', title: 'A new mandala: a random variation', onClick: () => setState({ ...state, mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 6 }, true) }}
         history={{ undo: doUndo, redo: doRedo }}
         how={<>
           <p>{MANDALA_INTRO}</p>

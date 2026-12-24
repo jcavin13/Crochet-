@@ -1,6 +1,7 @@
 // "What do you want to make?": from the words people use to the page that makes it or explains it. A short list, searched on the
 // page itself; nothing leaves the device. The words are what a crocheter might type, not what the app calls things.
 import type { IconName } from '@/ui';
+import { SHAPES_NAME } from './nav';
 
 export interface Goal {
   /** what it is called in the list */
@@ -15,6 +16,7 @@ export interface Goal {
 
 const animal = (id: string, label: string, words = ''): Goal => ({ label, to: `/animals?animal=${id}`, icon: 'paw', say: 'Stuffed animals', words: `${words} toy stuffed animal plush softie amigurumi` });
 const hat = (id: string, label: string, words = ''): Goal => ({ label, to: `/hats?style=${id}`, icon: 'hat', say: 'Hats', words: `${words} hat cap wear head` });
+const shawl = (id: string, label: string, words = ''): Goal => ({ label, to: `/shawls?design=${id}`, icon: 'shawl', say: 'Lace shawls', words: `${words} shawl shawls wrap shoulders lace stole prayer shawlette wear` });
 const ornament = (shape: string, label: string, words = ''): Goal => ({ label, to: `/ornaments/${shape}`, icon: 'ball', say: 'Lace ornaments, stiffened', words: `${words} ornament decoration lace stiffened starched` });
 
 export const GOALS: readonly Goal[] = [
@@ -40,11 +42,15 @@ export const GOALS: readonly Goal[] = [
   hat('bucket', 'Bucket hat', 'summer brim'),
   hat('sun', 'Sun hat', 'summer brim wide garden'),
   hat('winter', 'Textured winter hat', 'bobble bobbles cable warm'),
+  { label: 'Lace shawl', to: '/shawls', icon: 'shawl', say: 'Lace shawls: triangle, half circle, crescent', words: 'shawls wrap wraps shawlette stole scarf scarves prayer shoulders lace wedding evening triangle crescent semicircle half circle wear neck' },
+  shawl('bramble', 'Triangle shawl', 'triangular three cornered kerchief diamonds'),
+  shawl('tree-rings', 'Half circle shawl', 'semicircle semi circular round'),
+  shawl('dune-grass', 'Crescent shawl', 'moon curved neck scarf'),
   animal('bear', 'Teddy bear', 'bears'), animal('bunny', 'Bunny', 'rabbit hare easter'), animal('cat', 'Cat', 'kitten kitty'), animal('dog', 'Dog', 'puppy'),
   animal('fox', 'Fox'), animal('pig', 'Pig', 'piglet'), animal('mouse', 'Mouse', 'mice rat'), animal('elephant', 'Elephant'),
   animal('sheep', 'Sheep', 'lamb'), animal('frog', 'Frog'), animal('dragon', 'Dragon', 'dinosaur dino'), animal('turtle', 'Turtle', 'tortoise'),
   animal('penguin', 'Penguin'), animal('duck', 'Duck', 'duckling bird chick'), animal('octopus', 'Octopus'), animal('whale', 'Whale', 'fish'),
-  { label: 'A shape of your own', to: '/amigurumi', icon: 'ami', say: 'Stuffed shapes: ball, egg, cone, body', words: 'amigurumi shape sphere ball egg cone cylinder bowl basket bead pear mushroom round stuffed toy doll body increases decreases' },
+  { label: 'A shape of your own', to: '/amigurumi', icon: 'ami', say: `${SHAPES_NAME}: ball, egg, cone, body`, words: 'amigurumi shape sphere ball egg cone cylinder bowl basket bead pear mushroom round stuffed toy doll body increases decreases' },
   { label: 'A picture in squares', to: '/pixel?shape=flat', icon: 'pixel', say: 'Pixel pictures, flat', words: 'pixel pixels art grid graph graphgan picture image photo chart tapestry corner to corner c2c mosaic filet cross stitch logo letters wall hanging flat' },
   { label: 'A round picture in squares', to: '/pixel?shape=round', icon: 'pixel', say: 'Pixel pictures, round', words: 'pixel pixels art circular circle round grid graph picture tapestry mosaic filet rug mandala' },
   // a pattern one has
@@ -58,7 +64,7 @@ export const GOALS: readonly Goal[] = [
   { label: 'US and UK stitch names', to: '/help/notation?at=terms', icon: 'help', say: 'How to change them', words: 'us uk terms american british english double single treble crochet convert change translate' },
   { label: 'Print a pattern', to: '/help/notation?at=print', icon: 'help', say: 'Where the button is', words: 'print printing printer paper pdf sheet' },
   { label: 'See a pattern in 3D', to: '/help/notation?at=3d', icon: 'help', say: 'Where the button is', words: '3d three dimensional preview model view shape look' },
-  { label: 'Gauge calculator', to: '/amigurumi?tab=gauge', icon: 'ami', say: 'Stuffed shapes', words: 'gauge tension swatch size measure calculate stitches rows' },
+  { label: 'Gauge calculator', to: '/amigurumi?tab=gauge', icon: 'ami', say: SHAPES_NAME, words: 'gauge tension swatch size measure calculate stitches rows' },
   { label: 'How to write a pattern', to: '/help/notation?at=start', icon: 'help', say: 'Rounds, stitches, repeats', words: 'write writing notation abbreviations symbols help guide learn' },
 ];
 

@@ -23,20 +23,23 @@
 .make .new-badge { position: absolute; top: 6px; right: 6px; margin: 0; box-shadow: 0 0 0 1px var(--surface); }
 .make .new-dot { position: absolute; top: 8px; right: 8px; width: 11px; height: 11px; margin: 0; border: 2px solid var(--surface); }
 
-/* ---- Design page: groups side by side in columns that are full: 3 + 3, a row of ornaments, 2 + 2 + 2 ---- */
-.hub-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5) var(--s-3); }
-.hub-group { min-width: 0; }
+/* ---- Design page: groups beside each other on shelves that are full, every card on a shelf as wide as the next ---- */
+.hub-shelf { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5) var(--s-3); }
+.hub-shelf + .hub-shelf { margin-top: var(--s-5); }
+.hub-group { min-width: 0; display: flex; flex-direction: column; }
+.hub-group .makes { flex: 1; }
 .hub-group__title { font-size: var(--text-xl); margin: 0 0 var(--s-3); }
 .hub-new { margin: var(--s-5) 0 0; font-size: var(--text-sm); color: var(--ink-2); }
 @media (min-width: 760px) {
-  .hub-groups { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); --cols: 3; }
-  .hub-group { grid-column: span min(var(--n), var(--cols)); }
-  .hub .makes { grid-template-columns: repeat(min(var(--n), var(--cols)), minmax(0, 1fr)); }
+  .hub-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hub-group:not([data-few]) { grid-column: span 2; }
+  .hub .makes { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
   .hub-group[data-many] .makes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (min-width: 1200px) {
-  .hub-groups { --cols: 6; }
-  .hub-group[data-many] .makes { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .hub-shelf { grid-template-columns: repeat(var(--of), minmax(0, 1fr)); }
+  .hub-group, .hub-group:not([data-few]) { grid-column: span var(--n); }
+  .hub-group[data-many] .makes { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
   .hub-group[data-many] .make__say { display: none; }
   .hub-group[data-many] .make__name { padding-bottom: var(--s-2); font-size: var(--text-sm); }
 }
@@ -105,4 +108,5 @@
 /* a quick drawing or a small chart of a pattern (quick/): it fills its card; charts are black, so they lie on paper in dark mode too */
 .pic-quick { display: block; width: 100%; height: 100%; border-radius: var(--radius); overflow: hidden; background: #f9f4ea; }
 .pic-quick[data-kind="chart"] { background: #fffcf5; }
+.pic-quick[data-kind="shawl"] { box-sizing: border-box; padding: 4%; }
 .pic-quick > svg, .pic-quick > img { display: block; width: 100%; height: 100%; object-fit: contain; }

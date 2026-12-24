@@ -4,7 +4,7 @@
 // the right tab as active and the right title, including pages told apart by their query string
 // (#/designer?kind=snowflake is the snowflake designer, inside Design).
 import type { IconName } from '@/ui';
-import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, ORNAMENTS_ARE_NEW, PASTE_IS_NEW, PIXEL_IS_NEW } from './newFeatures';
+import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, ORNAMENTS_ARE_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, SHAWLS_ARE_NEW } from './newFeatures';
 
 export type TabKey = 'home' | 'design' | 'pattern' | 'counter' | 'settings';
 
@@ -57,6 +57,14 @@ export const LACE_KINDS = [
 ] as const;
 export type LaceKind = (typeof LACE_KINDS)[number]['kind'];
 
+/**
+ * What the page of the amigurumi shapes (/amigurumi) is called in the menu, on its page, on the Design page and in the search. To call it
+ * "Amigurumi" again, write that here; the words beside the name follow by themselves.
+ */
+export const SHAPES_NAME: string = 'Stuffed shapes';
+/** What it makes, with the word "amigurumi" where the name does not say it. */
+export const SHAPES_SAY = /amigurumi/i.test(SHAPES_NAME) ? 'Balls, eggs, cones and bodies' : 'Amigurumi balls, eggs, cones and bodies';
+
 export const NAV: NavItem[] = [
   // Home
   { key: 'home', tab: 'home', path: '/', label: 'Home', icon: 'home', blurb: 'Your patterns, examples and the vintage collection', match: (p) => seg(p) === '' },
@@ -74,9 +82,10 @@ export const NAV: NavItem[] = [
   { key: 'balls', tab: 'design', path: '/ornaments', label: 'Lace ornaments', icon: 'ball', sub: true, isNew: BALLS_IS_NEW || ORNAMENTS_ARE_NEW, blurb: 'Balls, trees, bells, eggs, icicles, angels and lantern covers in stiffened lace.', match: is('balls', 'ornaments') },
   // To wear
   { key: 'hats', tab: 'design', path: '/hats', label: 'Hats', icon: 'hat', sub: true, isNew: HATS_IS_NEW, blurb: 'Beanies, caps, bucket and sun hats for any head, from the crown down.', match: is('hats') },
+  { key: 'shawls', tab: 'design', path: '/shawls', label: 'Lace shawls', icon: 'shawl', sub: true, isNew: SHAWLS_ARE_NEW, blurb: 'Triangles, half circles and crescents to wrap in, with a plan for pinning them out.', match: is('shawls') },
   // Toys
   { key: 'animals', tab: 'design', path: '/animals', label: 'Stuffed animals', short: 'Animals', icon: 'paw', sub: true, isNew: ANIMALS_IS_NEW, blurb: 'Bear, bunny, cat and thirteen more. Change ears, tail, size and colours.', match: is('animals') },
-  { key: 'amigurumi', tab: 'design', path: '/amigurumi', label: 'Stuffed shapes', short: 'Shapes', icon: 'ami', sub: true, blurb: 'Amigurumi balls, eggs, cones and bodies: draw the outline, get the count of every round.', match: is('amigurumi') },
+  { key: 'amigurumi', tab: 'design', path: '/amigurumi', label: SHAPES_NAME, short: SHAPES_NAME.replace(/^Stuffed s/, 'S'), icon: 'ami', sub: true, blurb: `${SHAPES_SAY}: draw the outline, get the count of every round.`, match: is('amigurumi') },
   // Pictures
   { key: 'pixel', tab: 'design', path: '/pixel', label: 'Pixel pictures', short: 'Pixels', icon: 'pixel', sub: true, isNew: PIXEL_IS_NEW, blurb: 'Pictures square by square, flat or round: tapestry, corner-to-corner, mosaic, filet.', match: is('pixel') },
   // Patterns: my own with the examples, the vintage collection, ways to bring one in

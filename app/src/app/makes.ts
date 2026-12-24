@@ -1,14 +1,13 @@
 // What one can make, as people name it, in the groups of the Design page. Home shows a choice of these, the menu the designers behind
 // them (nav.ts), in the same order. A new designer: one line in NAV, its things here, and a picture for each (features/gallery/pictures.ts).
-// "Lace shawls" (/shawls) goes into "To wear": { label: 'Lace shawls', to: '/shawls', designer: 'shawls', pic: 'own:shawl', say: '…' } in the place of
-// "Baby hats", so that the last row of the page stays full (2 + 2 + 2).
+import { SHAPES_NAME, SHAPES_SAY } from './nav';
 
 export interface Make {
   label: string;
   to: string;
   /** the page that makes it, by its key in nav.ts */
   designer: string;
-  /** its picture: 'own:' from features/gallery/pictures, 'ball:', 'form:' and 'animal:' from those designers */
+  /** its picture: 'own:' from features/gallery/pictures, 'ball:', 'form:', 'animal:' and 'shawl:' from those designers */
   pic: string;
   /** a few words, shown where there is room */
   say: string;
@@ -39,17 +38,18 @@ export const MAKES: readonly MakeGroup[] = [
   { title: 'To wear', items: [
     { label: 'Hats', to: '/hats', designer: 'hats', pic: 'own:hat', say: 'Beanies, caps, bucket and sun hats' },
     { label: 'Baby hats', to: '/hats?style=baby', designer: 'hats', pic: 'own:hat-baby', say: 'From newborn up' },
+    { label: 'Lace shawls', to: '/shawls', designer: 'shawls', pic: 'shawl:card', say: 'Triangles, half circles and crescents' },
   ] },
   { title: 'Toys', items: [
     { label: 'Stuffed animals', to: '/animals', designer: 'animals', pic: 'animal:bear', say: 'Bear, bunny, cat and thirteen more' },
-    { label: 'Stuffed shapes', to: '/amigurumi', designer: 'amigurumi', pic: 'own:shape', say: 'Amigurumi balls, eggs, cones and bodies' },
+    { label: SHAPES_NAME, to: '/amigurumi', designer: 'amigurumi', pic: 'own:shape', say: SHAPES_SAY },
   ] },
   { title: 'Pictures', items: [
-    { label: 'Flat pictures', to: '/pixel?shape=flat', designer: 'pixel', pic: 'own:pixel-flat', say: 'Square by square: tapestry, corner-to-corner, filet' },
+    { label: 'Flat pictures', to: '/pixel?shape=flat', designer: 'pixel', pic: 'own:pixel-flat', say: 'Tapestry, corner-to-corner, mosaic, filet' },
     { label: 'Round pictures', to: '/pixel?shape=round', designer: 'pixel', pic: 'own:pixel-round', say: 'Pixel art in a circle, from the centre' },
   ] },
 ];
 
 const ALL = MAKES.flatMap((g) => g.items);
 /** The few that Home shows first: one of each kind of thing. */
-export const FIRST_MAKES: readonly Make[] = ['Doilies', 'Stuffed animals', 'Lace balls', 'Hats', 'Granny squares', 'Blankets', 'Snowflakes', 'Round pictures'].map((l) => ALL.find((m) => m.label === l)!);
+export const FIRST_MAKES: readonly Make[] = ['Doilies', 'Stuffed animals', 'Lace shawls', 'Hats', 'Granny squares', 'Blankets', 'Lace balls', 'Round pictures'].map((l) => ALL.find((m) => m.label === l)!);

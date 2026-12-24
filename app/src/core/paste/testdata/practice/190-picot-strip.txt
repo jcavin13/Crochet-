@@ -1,0 +1,10 @@
+kind: edgings
+---- pasted
+Picot strip for a shelf
+Ch 26
+Row 1: sc in 2nd ch from hook and in each ch (25 sc). Turn.
+Row 2: ch 1, sc in first sc, *ch 3, sl st in third ch from hook (picot made), sc in next 3 sc; rep from * to end (8 picots)
+---- means
+notation: 2
+Row 1: ch 26, sc in 2nd ch from hook, sc in each ch across. (25)
+Row 2: ch 1, sc in next st, *picot, sc in next 3 sts* x8. (25)

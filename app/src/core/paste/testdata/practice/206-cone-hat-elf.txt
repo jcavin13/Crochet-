@@ -1,0 +1,22 @@
+kind: hats
+---- pasted
+Elf hat for a doll
+worked in spirals with dc (US)
+1. 6 dc in magic ring
+2. dc around
+3. dc 1, 2 dc in next st, around
+4. dc around
+5. dc 2, 2 dc in next st, around
+6. dc around
+7. dc 3, 2 dc in next st, around
+8. dc around, end with a sl st
+---- means
+notation: 2
+Rnd 1: mr, 6 dc in ring. (6)
+Rnd 2: dc in each st around. (6)
+Rnd 3: *dc in next st, 2 dc in next st* x3. (9)
+Rnd 4: dc in each st around. (9)
+Rnd 5: *dc in next 2 sts, 2 dc in next st* x3. (12)
+Rnd 6: dc in each st around. (12)
+Rnd 7: *dc in next 3 sts, 2 dc in next st* x3. (15)
+Rnd 8: dc in each st around, join. (15)

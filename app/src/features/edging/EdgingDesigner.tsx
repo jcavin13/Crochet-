@@ -440,7 +440,7 @@ export function EdgingDesigner({ state, setState: store }: { state: EdgingUiStat
       <DesignerHeader
         page="edging" kind={spec.kind === 'insertion' ? 'insertion' : undefined} actions={actions}
         start={{ pressed: state.mode === 'presets', onClick: () => { setState({ ...state, mode: state.mode === 'presets' ? 'build' : 'presets' }); setPane('design'); } }}
-        surprise={{ pressed: state.mode === 'random', title: 'A new edging: a random variation', onClick: () => setState(surprise(state, Math.floor(Math.random() * 1_000_000))) }}
+        surprise={{ pressed: state.mode === 'random', title: 'A new edging: a random variation', onClick: () => setState(surprise(state, Math.floor(Math.random() * 1_000_000)), true) }}
         history={{ undo, redo }}
         how={<>
           <p>An edging or an insertion is worked lengthwise: a heading row on the foundation chain, body rows, and a finishing row. The repeat is worked out so that every row divides evenly and keeps the length of the strip.</p>

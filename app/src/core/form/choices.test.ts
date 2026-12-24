@@ -45,10 +45,10 @@ describe('the nearest that lies well', () => {
     for (const xs of [tree, jar]) { expect(xs.length).toBeGreaterThan(6); expect(new Set(xs.map((x) => JSON.stringify(x))).size).toBe(xs.length); for (const x of xs) expect(withForm(x, {})).toEqual(x); }
   });
   it('is found, and lies well; it gives up in time', { timeout: 60000 }, () => {
-    const d = withForm(first('egg'), { idea: 'star', order: 7, size: { high: 60 } }), n = nearestForm(d); expect(n).not.toBeNull(); expect(formLiesWell(n!)).toBe(true); expect(planForm(n!.design).text).toBe(n!.text); let t = 0; expect(nearestForm(d, 1, () => (t += 2))).toBeNull();
+    const d = withForm(first('egg'), { idea: 'star', order: 7, size: { high: 60 } }), n = nearestForm(d, 1, () => 0); expect(n).not.toBeNull(); expect(formLiesWell(n!)).toBe(true); expect(planForm(n!.design).text).toBe(n!.text); let t = 0; expect(nearestForm(d, 1, () => (t += 2))).toBeNull();
   });
   it('a star is for the crown of a small bell: said at once, and the nearest is the largest that goes', { timeout: 60000 }, () => {
-    const d = withForm(first('bell'), { idea: 'star' }); expect(d.size.ball).toBe(50); expect(tooLarge(d)).toBe(true); expect(tooLarge(design('star-bell'))).toBe(false); expect(formsNearBy(d)[0].size.ball).toBe(45); expect(nearestForm(d)!.design.size.ball).toBe(45);
+    const d = withForm(first('bell'), { idea: 'star' }); expect(d.size.ball).toBe(50); expect(tooLarge(d)).toBe(true); expect(tooLarge(design('star-bell'))).toBe(false); expect(formsNearBy(d)[0].size.ball).toBe(45); expect(nearestForm(d, 1, () => 0)!.design.size.ball).toBe(45);
   });
   it('for every idea there is one that is known to lie well, to offer when none is found in time', () => {
     for (const shape of SHAPES) for (const idea of ideasFor(shape)) {

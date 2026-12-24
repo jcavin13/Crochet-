@@ -49,7 +49,7 @@ Taps from Home on a phone; a word typed into the search is named. The computer n
 | # | Task | Before | `design-audit` (small fixes) | `design-moves` (proposal) |
 |---|---|---|---|---|
 | 1 | A hat for a baby | 2 and a swipe | 2 and "baby hat"; the baby size is set | 2: Design, Baby hats |
-| 2 | A granny square blanket | 2 | 2 and "granny square blanket" | 2: Design, From squares |
+| 2 | A granny square blanket | 2 | 2 and "granny square blanket" | 2: Design, Blankets of squares |
 | 3 | A Christmas ornament | 1 | 2 and "christmas" (balls, trees, angels, snowflakes …) | 1, by picture |
 | 4 | Something round for the table | 1 | 2 and "doily", or 1 below the fold | 1, by picture |
 | 5 | A stuffed bear | 2 | 2 and "bear" | 2, by pictures |
@@ -121,7 +121,7 @@ lists and in every "How this works", and on the small tiles of Home a dot in pla
 ### Also found, not touched
 
 - **Motifs, a fault, fixed:** one press of Undo often did nothing, because the page counted its own tidying as a step.
-- **Hats** are saved without their design, so they cannot be opened again as a hat, and a saved hat has no picture but a disc of dots. Animals and lace balls do it right. (open)
+- **Hats** are saved without their design, so they cannot be opened again as a hat. Animals, lace balls and ornaments do it right. (open)
 - **Printing from the Chart** prints one page of chart and nothing else; a sheet with words and chart together would be better. (open)
 - **The classic granny square** in 3D has a loose bit of yarn at one corner. It shows on the new card. (open, drawing)
 - **Library, "Open in Lace balls"**: the menu calls the page "Lace ornaments". (open, low)
@@ -137,11 +137,12 @@ and shows sixteen pictures: the best start of a page in the app and the model fo
 
 | | Proposal | Recommendation |
 |---|---|---|
-| 1 | **Home** begins with what one was counting, then my patterns with pictures, then eight pictures of things to make with a search, then "Have a pattern already?" (paste, write, open a file), then short rows: examples, lace balls, vintage. For somebody new it begins with the question and the pictures | Take it. The other way, a Home that is only the pictures, hides one's own work |
-| 2 | **Design** shows 20 things in pictures, by the names people use (Doilies, Baby hats, Round pictures …), in six groups. One designer can stand there several times | Take it |
-| 3 | **The third tab is "Patterns"** and always leads to the list: mine, the examples, the vintage ones. Before, "Pattern" led to the one that was open last. That one is on Home, first in the list, and on a computer in the menu by its name | Take it. It costs one tap more when one goes back and forth between counter and pattern |
+| 1 | **Home** begins with what one was counting, then my patterns with pictures, then eight pictures of things to make with a search, then "Have a pattern already?" (paste, write, open a file), then short rows: examples, lace balls, vintage. For somebody new it begins with the question and the pictures. A saved pattern shows the piece: the picture of its design, that design's quick drawing, or a sketch from its stitch counts (a hat from the side, a blanket as its stripes); the disc of dots only where there is nothing else | Take it. The other way, a Home that is only the pictures, hides one's own work |
+| 2 | **Design** shows 21 things in pictures, by the names people use (Doilies, Baby hats, Lace shawls, Round pictures …), in six groups. One designer can stand there several times | Take it |
+| 3 | **The third tab is "Patterns"** and always leads to the list: mine, the examples, the vintage ones. Before, "Pattern" led to the one that was open last. That one is on Home, first in the list, and on a computer in the menu by its name. **Vintage patterns**, **Techniques** and **How to write a pattern** stand on this page, between mine and the examples; Vintage patterns also in the menu of a computer | Take it. It costs one tap more when one goes back and forth between counter and pattern |
 | 4 | **One "New pattern"**: design one, paste one in, write one, open a file | Take it |
-| 5 | **Three names**: "Motifs" becomes "Squares and motifs", "Pixel grid" "Pixel pictures", "Amigurumi" "Stuffed shapes" (beside "Stuffed animals") | Take the first two. The third is a matter of taste: "Amigurumi" is the word crocheters know, but they mean toys by it, and those are on the page beside it |
-| 6 | **Techniques** leaves the menu and is reached from the vintage patterns; help and words go to Settings | Take it |
+| 5 | **Three names**: "Motifs" becomes "Squares and motifs", "Pixel grid" "Pixel pictures", "Amigurumi" "Stuffed shapes" (beside "Stuffed animals") | Take the first two. The third is a matter of taste: "Amigurumi" is the word crocheters know, but they mean toys by it, and those are on the page beside it. The name stands in one place (`SHAPES_NAME` in `nav.ts`); the words beside it follow |
+| 6 | **Techniques** leaves the menu; it is on the Patterns page and with the vintage patterns. **Help and words** is in the menu under Settings | Take it |
 
-Lace shawls: one line in `nav.ts` and one card in "To wear" (`makes.ts` says where), with the shared header and a few search words.
+Lace shawls (joined on 24 December): a card in "To wear", beside Hats and Baby hats, and among the eight pictures on Home in the place of Snowflakes, which
+Doilies and Lace balls already stand for. Any shawl among my patterns, saved from the designer or pasted, is shown as the designer's quick drawing.

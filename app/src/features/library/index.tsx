@@ -67,7 +67,7 @@ export default function LibraryPage() {
 
       <div className="lib-search">
         <Icon name="search" />
-        <Input type="search" placeholder="Search mine, the examples and the vintage ones…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search patterns" />
+        <Input type="search" placeholder="Search all patterns…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search patterns" />
       </div>
 
       <Section title={<>Saved <span className="ui-count">{mine.length}</span></>}>
@@ -208,6 +208,9 @@ function Row({ r, mark, onDelete, onRename }: { r: PatternRecord | BuiltinRecord
               : []),
             ...(r.design?.generator === 'lace-form'
               ? [{ label: <LabelWithNew label="Open in Lace ornaments" isNew={ORNAMENTS_ARE_NEW} />, icon: 'ball' as const, onSelect: () => navigate(`/ornaments?saved=${encodeURIComponent(r.id)}`) }]
+              : []),
+            ...(r.design?.generator === 'lace-shawl'
+              ? [{ label: <LabelWithNew label={`Open in ${navByKey.shawls.label}`} isNew={navByKey.shawls.isNew} />, icon: navByKey.shawls.icon, onSelect: () => navigate(`${navByKey.shawls.path}?saved=${encodeURIComponent(r.id)}`) }]
               : []),
             ...(r.design?.generator === 'animal'
               ? [{ label: <LabelWithNew label={`Open in ${navByKey.animals.label}`} isNew={navByKey.animals.isNew} />, icon: navByKey.animals.icon, onSelect: () => navigate(`${navByKey.animals.path}?saved=${encodeURIComponent(r.id)}`) }]

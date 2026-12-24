@@ -1,0 +1,15 @@
+kind: edgings
+rows: 4
+---- pasted
+Easy lace edging, worked sideways
+Chain 6.
+Row 1: Dc in 6th ch from hook, turn.
+Row 2: Ch 3, 6 dc in the loop, turn.
+Row 3: Ch 5, skip 5 dc, dc in the top of ch 3, turn.
+Repeat rows 2 and 3 for the length you want.
+---- means
+notation: 2
+Row 1: ch 6, dc in 6th ch from hook (skipped ch form a ch-5 sp).
+Row 2: ch 3 (counts as dc), 6 dc in next ch-5 sp. (7)
+Row 3: ch 5 (counts as dc, ch 2), sk next 5 sts, dc in next st.
+Row 4: ch 3 (counts as dc), 6 dc in next ch-2 sp. (7)

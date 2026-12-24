@@ -15,6 +15,7 @@ const KEYS: Record<string, string[]> = {
   hats: ['hats:state'],
   balls: ['balls:state'],
   ornaments: ['ornaments:state'],
+  shawls: ['shawls:state'],
   pixel: ['pixel:state'],
 };
 

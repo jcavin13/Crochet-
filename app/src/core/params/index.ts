@@ -9,14 +9,14 @@ export interface ParamSet {
   status: 'nominal' | 'fitted'; provenance?: string;
   stitches: Record<string, StitchParam>;
 }
-export interface ParamsFile { version: string; units: string; default_set: string; sets: ParamSet[] }
+export interface ParamsFile { version: string; units: string; default_set: string; sets: ParamSet[]; /** for open lace on a large hook: found by their id, not offered in lists of yarns */ open_sets: ParamSet[] }
 
 export const paramsFile = paramsJson as unknown as ParamsFile;
 export const simConfig = simConfigJson;
 export type SimConfig = typeof simConfigJson;
 
 export function paramSetById(id?: string): ParamSet | undefined {
-  return paramsFile.sets.find((s) => s.id === id);
+  return paramsFile.sets.find((s) => s.id === id) ?? paramsFile.open_sets.find((s) => s.id === id);
 }
 /** Set named by the pattern's `params:` header, else the file's default set. */
 export function paramsFor(pattern?: Pattern): ParamSet {

@@ -72,6 +72,7 @@ import { offsetFrame, regularCore, type FrameSpec, type OffsetFrame } from './fr
 import { solveOrdered } from './solve';
 import { mergeInlineFoundation, splitInlineFoundation } from './foundation';
 import { applyEdging, planEdging } from './edging';
+import { applyShawl, planShawlChart } from './shawl';
 import { applyClosing, planClosing } from './closing';
 import { applySideRows, sideRowsOf } from './sideRows';
 import { fanAngles } from './fan';
@@ -196,6 +197,17 @@ function layOut(graph: Graph, params: ParamSet, opts: LayoutOptions, even: boole
       try { out = layoutChart(graph, params, opts); } finally { inEdging = false; }
       const unit = stitchParam(params, 'sc').width || 1;
       applyEdging(out, graph, plan, (n) => heightOf(params, n) / unit);
+      return out;
+    }
+  }
+  // a shawl in turned rows: the rows layout redrawn as it lies pinned out (shawl.ts)
+  if (opts.mode !== 'radial' && opts.shapes !== false && !inEdging && graph.rounds[0]?.kind === 'row') {
+    const plan = safe(() => planShawlChart(graph, params), null);
+    if (plan) {
+      inEdging = true;
+      let out: ChartLayout;
+      try { out = layoutChart(graph, params, opts); } finally { inEdging = false; }
+      applyShawl(out, graph, plan, stitchParam(params, 'sc').width || 1);
       return out;
     }
   }
