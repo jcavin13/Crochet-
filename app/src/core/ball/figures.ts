@@ -28,7 +28,7 @@ function whole(b: Build, lines: readonly Line[], o: Whole): Chart {
 /** Thin spokes from pole to pole and straight threads between them, like a spider's web; or with puffs on the spokes, like dew. */
 export function web(d: BallDesign): Draft[] {
   const out: Draft[] = [], dew = d.form === 1;
-  for (const ease of [1.04, 1.1, 1.16]) for (const talls of [0, 1, 2]) for (const room of [ALONE, 4, 5]) for (const every of dew ? [2, 3] : [0]) out.push({ cost: every === 3 ? 0.1 : 0, make: (b) => {
+  for (const ease of [1.04, 1.1, 1.16]) for (const talls of [0, 1, 2]) for (const room of [ALONE, 4, 5]) for (const every of dew ? [2, 3] : [0]) out.push({ cost: every === 2 ? 1 : 0, make: (b) => {
     // where the spokes would stand more than nine chains apart, others come in between
     const { dc, ch } = b.g.params.stitches, third = 2 * ((9.4 * ch.width) / ease / dc.width + 1), bead = every ? (r: RowAt) => r.k % every === 0 && r.lat > 0.1 && r.lat < 0.9 : undefined;
     whole(b, [{ ...spoke, ...(bead ? { bead } : {}) }, post(0.5, 2 * room, bead), post(0.25, third, bead), post(0.75, third, bead)], { ease, talls });
@@ -45,7 +45,7 @@ export function lotus(d: BallDesign): Draft[] {
   for (const most of slim ? [0.5, 0.58] : [0.72, 0.8]) for (const tip of slim ? [0.72, 0.78] : [0.62, 0.65, 0.7]) for (const talls of [0, 1, 2]) for (const ease of [1.04, 1.1]) out.push({ make: (b) => {
     // widest a third of the way down, then to a point
     const petal = (l: number, room: number) => (l > tip ? 1 : room * most * Math.min(0.55 + 1.5 * l, (tip - l) / (tip - 0.3)));
-    whole(b, [{ x: 0, at: (r) => span(petal(r.lat, r.room)) }, { x: 0.5, at: (r) => (r.room < 2 * ALONE ? [] : span(petal(1 - r.lat, r.room))) }], { ease, talls });
+    whole(b, [{ x: 0, at: (r) => span(petal(r.lat, r.room)) }, { x: 0.5, at: (r) => (r.lat < 0.28 || r.room < 2 * ALONE ? [] : span(petal(1 - r.lat, r.room))) }], { ease, talls });
   } });
   return out;
 }
@@ -84,13 +84,15 @@ export function chequers(_d: BallDesign): Draft[] {
 /** Firs all round: shells one below the other, wider and wider, each in the middle of the one above; their feet in lines of snow. */
 export function firs(d: BallDesign): Draft[] {
   const out: Draft[] = [];
-  for (const top of [0.12, 0.16, 0.2, 0.24]) for (const high of range(6, 13)) for (const wide of [5, 7, 9]) for (const trunk of [1, 2]) for (const snow of [1, 2]) for (const talls of [0, 1]) for (const ease of [1.04, 1.1]) out.push({ cost: -0.03 * high - 0.1 * wide, make: (b) => {
+  for (const top of [0.12, 0.16, 0.2, 0.24]) for (const high of range(6, 13)) for (const wide of [5, 7, 9]) for (const trunk of [1, 2]) for (const snow of [1, 2]) for (const talls of [0, 1]) for (const ease of [1.04, 1.1]) out.push({
+    // (a fir a little more than half as wide as it is high)
+    cost: 4 * Math.abs((0.85 * 2.4 * wide) / (5 * high) - 0.5) - 0.1 * wide, make: (b) => {
     if (b.arc(b.end / 2) / b.g.params.stitches.dc.width < wide + (wide < 7 ? 1.7 : 3)) throw new BallError('No firs fit here.');
     // the boughs: 3 dc at the top, `wide` at the foot
     const bough = (q: number) => span(q >= high ? 1 : 3 + ((wide - 3) * q) / (high - 1) + 0.7); let from = -1;
     const c = new Chart(b, [spoke, { x: 0.5, shell: true, at: (r) => { if (from < 0 && r.lat > top) from = r.k; return from < 0 ? (r.room > 2 * ALONE ? [0] : []) : bough(r.k - from); } }, post(0.25, 14.4), post(0.75, 14.4)], ease);
     c.start('tr');
-    for (let k = 1; k < 60 && (from < 0 || k < from + high + trunk); k++) c.next(wide === 9 && from >= 0 && k > from + high - 3 && k < from + high ? 'tr' : 'dc');
+    for (let k = 1; k < 60 && (from < 0 || k < from + high + trunk); k++) c.next(from >= 0 && k < from + high && bough(k - from).length > 6 ? 'tr' : 'dc');
     const ground = b.rounds.length;
     if (b.lat() < 0.56 || b.lat() > 0.76) throw new BallError('The firs do not stand right.');
     // snow: a close round, an open one, and so on

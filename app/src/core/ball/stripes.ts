@@ -31,7 +31,7 @@ const MOVES: readonly { sides: Sides; by: number }[] = EDGES.flatMap((start) => 
 /** Two stripes to a repeat that wind round the ball, go straight, or zigzag. */
 export function stripes(d: BallDesign): Draft[] {
   const out: Draft[] = [], form = d.form ?? 0;
-  for (const ease of [1.02, 1.05, 1.08]) for (const lean of form === 1 ? [0] : form === 2 ? [1.5, 2] : [0.8, 1, 1.4]) for (const turn of form === 2 ? [4, 5, 6] : [99]) for (const swing of form === 2 ? [0.5, 0] : [0]) out.push({ cost: form === 2 ? 0.8 * (2 - lean) : 0, make: (b) => {
+  for (const ease of [1.02, 1.05, 1.08]) for (const lean of form === 1 ? [0] : form === 2 ? [1.5, 2] : [0.8, 1, 1.4]) for (const turn of form === 2 ? [4, 5, 6] : [99]) for (const swing of form === 2 ? [0.5, 0] : [0]) out.push({ cost: form === 2 ? 0.8 * (2 - lean) + 0.4 * Math.abs(turn - 4) : 0, make: (b) => {
     b.put(d.second ? inks([inRing(st('dc')), ch(1), inRing(st('dc')), ch(1)]) : [inRing(st('dc'), chs(1), st('dc'), chs(1))]);
     let ink: Ink = 'A';
     for (let k = 1; k < 60 && b.left > 6; k++) {

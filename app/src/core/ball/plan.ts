@@ -10,7 +10,7 @@ import type { Stage } from './model';
 import { naturalRadius } from './size';
 import { LOOPS_IN_TURN, spirals } from './spiral';
 import { ballText, roundText, turnText } from './text';
-import { BallError, WAYS, type BallDesign, type BallPlan, type Idea } from './types';
+import { BallError, SECOND_SET, WAYS, type BallDesign, type BallPlan, type Idea } from './types';
 
 export const SIZES = { least: 5, most: 12 };
 
@@ -19,7 +19,7 @@ export const SIZES = { least: 5, most: 12 };
  * larger. A first guess, measured over the designs; `planBall` then puts the lace on the balloon and takes the size from there.
  */
 const TAUT: Readonly<Partial<Record<Idea, number>>> = { scales: 1.07, fans: 1.08, pineapple: 1.09, net: 1.06, ribbon: 1.06,
-  web: 1.05, lotus: 1.04, argyle: 1.045, chequers: 1.042, icicles: 1.035, stripes: 1.022, berries: 1.055, ropes: 0.985 };
+  web: 1.05, lotus: 1.04, argyle: 1.045, chequers: 1.042, firs: 1.055, icicles: 1.035, stripes: 1.022, berries: 1.055, ropes: 0.985 };
 export const tautOver = (idea: Idea): number => TAUT[idea] ?? 1.04;
 
 interface Candidate { b: Build; R: number; cost: number }
@@ -34,6 +34,8 @@ function candidates(d: BallDesign, over: number): { params: ParamSet; list: Cand
   if (!Number.isInteger(d.order) || d.order < (spiral ? LOOPS_IN_TURN.least : 6) || d.order > (spiral ? LOOPS_IN_TURN.most : 12)) throw new BallError(spiral ? `A turn has ${LOOPS_IN_TURN.least} to ${LOOPS_IN_TURN.most} loops.` : 'A ball has 6 to 12 repeats.');
   // (a spiral does not repeat within a turn: its turns are worked out whole)
   const g: Stage = { R: (5 * d.diameterCm) / over, order: spiral ? 1 : d.order, params }, list: Candidate[] = [], memory: Memory = new Map(), seen = new Set<string>();
+  // where a whole ball closes there is hardly any room, and any stitch is too much for it: the last two rounds say nothing (the first set of ideas was tuned with them, and stays as it is)
+  const judged = (b: Build) => (whole && SECOND_SET.includes(d.idea) ? b.rounds.length - 2 : b.rounds.length);
   let why = '';
   for (const draft of spiral ? spirals(d) : drafts(d)) {
     const b = new Build(g, whole, d.picots, memory);
@@ -41,10 +43,12 @@ function candidates(d: BallDesign, over: number): { params: ParamSet; list: Cand
     if (seen.has(b.id)) continue;
     seen.add(b.id);
     const R = naturalRadius(g, b.rounds.map((r) => r.ops), whole), wide = b.rounds.map((r) => r.tier.width / r.tier.arc);
-    const tight = wide.reduce((s, x) => s + Math.max(0, 1.02 - x), 0), full = b.rounds.reduce((s, r, k) => s + Math.max(0, wide[k] - 1.35) + r.tier.crowd, 0);
+    const tight = wide.reduce((s, x) => s + Math.max(0, 1.02 - x), 0), full = b.rounds.reduce((s, r, k) => s + (k < judged(b) ? Math.max(0, wide[k] - 1.35) : 0) + r.tier.crowd, 0);
     // loops of more than seven chains look bare and catch on things
     const long = spiral ? 0 : b.rounds.reduce((s, r) => s + Math.max(0, ...r.tier.spots.map((x) => (x.e.kind === 'sp' ? x.e.len - 7 : 0))), 0);
-    list.push({ b, R, cost: 30 * Math.abs(R / g.R - 1) + 4 * tight + 6 * full + 0.12 * long + (draft.cost ?? 0) });
+    // (more than nine may not be shown at all, generate.ts)
+    const bare = SECOND_SET.includes(d.idea) && b.rounds.some((r) => r.tier.spots.some((x) => x.e.kind === 'sp' && x.e.len > 9)) ? 3 : 0;
+    list.push({ b, R, cost: bare + 30 * Math.abs(R / g.R - 1) + 4 * tight + 6 * full + 0.12 * long + (draft.cost ?? 0) });
   }
   if (!list.length) throw new BallError(`This ball cannot be worked out in this size.${why ? ` ${why}` : ''}`);
   return { params, list: list.sort((x, y) => x.cost - y.cost) };

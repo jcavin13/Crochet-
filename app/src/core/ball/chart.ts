@@ -45,7 +45,7 @@ export class Chart {
   constructor(readonly b: Build, readonly lines: readonly Line[], readonly ease = 1.06, readonly clear = 3.6, readonly sharp = true) {}
   private get wide() { return this.b.g.params.stitches.dc.width; }
   private look(s: number, arc: number): RowAt { return { k: this.k, s, lat: s / (Math.PI * this.b.g.R), room: arc / this.wide }; }
-  private reach(tall: High) { const s = this.b.s + this.b.g.params.stitches[tall].height; return { s, arc: arcAt(this.b.g, Math.min(s, this.b.end)) }; }
+  private reach(tall: High | 'puff') { const s = this.b.s + this.b.g.params.stitches[tall].height; return { s, arc: arcAt(this.b.g, Math.min(s, this.b.end)) }; }
 
   /** The stitches of a round in working order, from the place where the round below begins. */
   private place(r: RowAt, arc: number): Stitch[] {
@@ -83,7 +83,8 @@ export class Chart {
 
   /** The next round. */
   next(tall: High = 'dc') {
-    const { s, arc } = this.reach(tall), r = this.look(s, arc), sts = this.place(r, arc), gaps = this.links(sts, arc), into = this.into(sts), places = this.places();
+    // (a round of nothing but puffs is lower)
+    const at = this.reach(tall), low = this.lines.every((l) => { const r = this.look(at.s, at.arc); return !l.at(r).length || l.bead?.(r); }), { s, arc } = low ? this.reach('puff') : at, r = this.look(s, arc), sts = this.place(r, arc), gaps = this.links(sts, arc), into = this.into(sts), places = this.places();
     const ops: Op[] = []; let done = 0;
     const pass = (to: number) => { for (; done < to; done++) ops.push(places[done].st ? skSt(1) : skSp(places[done].len!)); };
     // stitches of the same figure below, one or two, that are left out right beside place t (`way`: before or after it)

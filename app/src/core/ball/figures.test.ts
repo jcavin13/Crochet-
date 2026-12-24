@@ -113,6 +113,18 @@ describe('petals and diamonds', () => {
       all.forEach((t, i) => { expect(wide[1 - t.q][t.k], `round ${t.k + 1}`).toBeLessThanOrEqual(3); if (i) expect(t.q, `diamond ${i}`).toBe(1 - all[i - 1].q); });
     }
   });
+  it('their edges are sharp: a figure grows in the stitches at its edge and shrinks by stitches taken together, not in the loops beside it', () => {
+    for (const [idea, form] of [['lotus', 0], ['lotus', 1], ['argyle', 0], ['argyle', 1]] as const) {
+      const p = ball(idea, { form, diameterCm: 9 }), g = graphOf(p), read = followed(p.text); let taken = 0;
+      for (let k = 4; k < read.length - 1; k++) {
+        const own = inRound(g, k), loose = own.filter((n) => n.into.some((a) => 'space' in a)).length;
+        // (the second figure of a repeat begins in a loop, with three stitches at most)
+        if (loose) { expect(read[k].sts.length - read[k - 1].sts.length, `${idea} ${form} round ${k + 1}`).toBeGreaterThanOrEqual(loose); expect(loose / p.design.order).toBeLessThanOrEqual(3); }
+        taken += own.filter((n) => n.into.length > 1).length;
+      }
+      expect(taken, `${idea} ${form}`).toBeGreaterThanOrEqual(8 * p.design.order);
+    }
+  });
   it('chequers: a block over every hole', () => {
     const p = ball('chequers', { order: 7 }), rows = open(followed(p.text)).map((r) => repeat(p, r)).slice(4, -4), at = rows.map((r) => (r[0] > 1 && (r[1] ?? 1) === 1 ? 0 : r[0] === 1 && r[1] > 1 ? 1 : -1));
     expect(at).not.toContain(-1);

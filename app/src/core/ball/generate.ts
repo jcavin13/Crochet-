@@ -33,7 +33,7 @@ function weighted<T>(r: Rand, xs: readonly (readonly [T, number])[]): T {
   return xs[xs.length - 1][0];
 }
 const LIKED: Readonly<Record<Idea, number>> = { star: 3, leaves: 2, pineapple: 1.5, swirl: 2.5, fans: 2, puffs: 2.5, wheel: 2.5, scales: 3, net: 1.5, ribbon: 2,
-  web: 2, lotus: 2, argyle: 2, chequers: 1.5, belt: 1.5, firs: 2.5, icicles: 1.5, stripes: 3, berries: 2, ropes: 1.5 };
+  web: 2.5, lotus: 2.5, argyle: 2.5, chequers: 1.5, belt: 2.5, firs: 3, icicles: 1.5, stripes: 3.5, berries: 2, ropes: 2.5 };
 
 /** Repeats that suit an idea at a size: the wider ones need more of the ball for each. */
 function orders(idea: Idea, cm: number): readonly (readonly [number, number])[] {
@@ -79,7 +79,7 @@ export const randomOf = (seed: number): Rand => prng((Math.imul(seed >>> 0, 0x9e
 /** One draw, not looked at yet. */
 export function drawBall(r: Rand, seed: number, keep: BallKeep = {}): BallDesign {
   const cm = keep.diameterCm ?? 6 + 0.5 * Math.floor(9 * r());
-  const way: Construction = keep.construction ?? (keep.idea ? pick(r, WAYS[keep.idea]) : weighted(r, [['halves', 4], ['one-piece', 3], ['spiral', 1.6]] as const));
+  const way: Construction = keep.construction ?? (keep.idea ? pick(r, WAYS[keep.idea]) : weighted(r, [['halves', 3.4], ['one-piece', 4.8], ['spiral', 1.4]] as const));
   const ideas = (Object.keys(WAYS) as Idea[]).filter((i) => WAYS[i].includes(way) && (i !== 'pineapple' || cm >= 9)).map((i) => [i, LIKED[i]] as const);
   const idea = keep.idea ?? weighted(r, ideas), spiral = way === 'spiral';
   const kept = keep.order !== undefined && (spiral ? keep.order >= LOOPS_IN_TURN.least : keep.order <= 12) && (idea !== 'ribbon' || RIBBON_TURNS.includes(keep.order));

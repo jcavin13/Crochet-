@@ -13,6 +13,8 @@ export const IDEAS = ['star', 'leaves', 'pineapple', 'swirl', 'fans', 'puffs', '
   // the second set: figures.ts, stripes.ts, beads.ts
   'web', 'lotus', 'argyle', 'chequers', 'belt', 'firs', 'icicles', 'stripes', 'berries', 'ropes'] as const;
 export type Idea = (typeof IDEAS)[number];
+/** The ideas that came later. */
+export const SECOND_SET: readonly Idea[] = IDEAS.slice(IDEAS.indexOf('web'));
 /** The ways each idea can be worked. */
 export const WAYS: Readonly<Record<Idea, readonly Construction[]>> = {
   star: ['halves', 'one-piece'], leaves: ['one-piece', 'halves'], pineapple: ['halves'], swirl: ['one-piece', 'halves'], fans: ['one-piece', 'halves'],
