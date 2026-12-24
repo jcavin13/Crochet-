@@ -236,7 +236,7 @@ describe('in the chart', () => {
     const box = L.project!.pieces.map((P) => { const n = L.nodes.slice(P.firstNode, P.lastNode + 1), x = n.map((q) => q.x), y = n.map((q) => q.y); return { name: P.name, x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; });
     box.forEach((a, i) => box.slice(i + 1).forEach((b) => expect(a.x1 + 1 < b.x0 || b.x1 + 1 < a.x0 || a.y1 + 1 < b.y0 || b.y1 + 1 < a.y0, `${a.name} and ${b.name}`).toBe(true)));
     // an ear worked in two halves is not "almost 3-fold"
-    expect(analyzeSymmetry(g).defects).toEqual([]);
+    expect(analyzeSymmetry(g)).toMatchObject({ defects: [], sewn: true });
   });
 });
 

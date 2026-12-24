@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { describe, expect, it } from 'vitest';
-import { aim, cameraAt, glideOf } from './Scene3D';
+import { aim, cameraAt, follow, glideOf } from './Scene3D';
 
 const UP24 = cameraAt([0, 0, 0], 300, (24 * Math.PI) / 180), high = (c: THREE.Camera) => (180 * Math.atan2(c.position.y, Math.hypot(c.position.x, c.position.z))) / Math.PI;
 /** Controls as in the view, the camera 24 degrees up; `drag(deg)` is a drag that turns the ball by so much. */
@@ -36,5 +36,16 @@ describe('the camera of the 3D view', () => {
   it('at 60 frames a second and more nothing is new, and after a pause it does not jump', () => {
     expect(glideOf(1 / 60)).toBeCloseTo(0.12, 12); expect(glideOf(1 / 144)).toBe(glideOf(1 / 60)); expect(glideOf(90)).toBe(glideOf(1 / 60));
     expect(glideOf(1 / 10)).toBeGreaterThan(0.5); expect(glideOf(1)).toBeLessThan(1);
+  });
+  it('another piece in place of the one before: seen from the same side, as large, and a drag goes on', () => {
+    const { camera, controls, drag, run } = view(), small = { c: [0, 0, 0] as const, r: 100 }, big = { c: [0, 60, 5] as const, r: 200 };
+    drag(20); run(0.05, 60); const on = high(camera), dist = camera.position.distanceTo(controls.target);
+    expect(follow(camera, controls, small, big)).toBe(true);
+    const off = camera.position.clone().sub(controls.target);
+    expect((180 * Math.atan2(off.y, Math.hypot(off.x, off.z))) / Math.PI).toBeCloseTo(on, 6); expect(off.length()).toBeCloseTo(2 * dist, 6); expect(controls.target.toArray()).toEqual([0, 60, 5]);
+    // the turn that was under way comes to rest where it would have
+    run(3, 60); const end = camera.position.clone().sub(controls.target); expect((180 * Math.atan2(end.y, Math.hypot(end.x, end.z))) / Math.PI).toBeCloseTo(44, 1);
+    // the same piece again: nothing moves
+    expect(follow(camera, controls, big, big)).toBe(false);
   });
 });

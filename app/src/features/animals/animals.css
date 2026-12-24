@@ -83,13 +83,19 @@
 /* the pattern to read */
 .an-ink { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-sm); color: var(--ink-2); white-space: nowrap; }
 .an-ink i { flex: none; width: 13px; height: 13px; border-radius: 50%; border: 1px solid rgb(0 0 0 / 0.3); }
-.an-read { max-width: 78ch; line-height: 1.55; }
+.an-read { line-height: 1.55; }
 .an-read p { margin: 0 0 var(--s-2); }
+.an-read > p, .an-read__sew { max-width: 82ch; }
+.an-read__words { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: var(--s-3) 0 0; padding: var(--s-2) var(--s-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); font-size: var(--text-sm); }
+.an-read__words div { display: flex; gap: 6px; }
+.an-read__words dt { font-weight: 700; white-space: nowrap; }
+.an-read__words dd { margin: 0; color: var(--ink-2); }
+.an-read__parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 0 var(--s-6); align-items: start; }
 .an-read__part { margin-top: var(--s-5); }
 .an-read h3 { display: flex; align-items: baseline; gap: var(--s-2); margin: 0 0 var(--s-2); padding-bottom: 4px; border-bottom: 1px solid var(--border); font-family: var(--font-display); font-size: var(--text-lg); }
 .an-read__make { font-family: var(--font-body); font-size: var(--text-sm); font-weight: 600; color: var(--accent); }
 .an-read .an-read__rnd { margin: 0; padding: 3px 0; }
-.an-read__rnd b { margin-right: 2px; }
+
 .an-read .an-read__note { color: var(--ink-2); font-style: italic; }
 .an-read__rnd + .an-read__note { margin-top: var(--s-2); }
 .an-read .an-read__say { margin: var(--s-3) 0 2px; }
@@ -126,7 +132,7 @@
 /* on paper: the sheet alone, set as a leaflet */
 .an-sheet { display: none; }
 @media print {
-  body.an-printing { background: #fff; }
+  html:has(> body.an-printing), body.an-printing { background: #fff; }
   body.an-printing > *:not(.an-sheet) { display: none !important; }
   body.an-printing > .an-sheet { display: block; color: #000; font: 10pt/1.4 var(--font-body); }
   .an-sheet__top { display: flex; gap: 18pt; align-items: flex-start; margin-bottom: 8pt; }
@@ -139,7 +145,11 @@
   .an-sheet .an-ink i { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .an-sheet .an-warn { border: 1.5pt solid #000; background: #fff; color: #000; margin: 0 0 8pt; font-size: 10pt; break-inside: avoid; }
   .an-sheet .an-warn svg { color: #000; }
-  .an-sheet .an-read { max-width: none; columns: 2; column-gap: 20pt; }
+  .an-sheet .an-read { columns: 2; column-gap: 20pt; }
+  .an-sheet .an-read > p, .an-sheet .an-read__sew { max-width: none; }
+  .an-sheet .an-read__parts { display: block; }
+  .an-sheet .an-read__words { display: block; margin: 0 0 8pt; padding: 4pt 6pt; border-color: #000; background: #fff; font-size: 9pt; break-inside: avoid; }
+  .an-sheet .an-read__words dd { color: #000; }
   .an-sheet .an-read__part { margin-top: 0; padding-bottom: 8pt; }
   .an-sheet .an-read h3 { font: 600 12.5pt var(--font-display); margin: 0 0 3pt; border-color: #000; break-after: avoid; }
   .an-sheet .an-read__make, .an-sheet .an-read .an-read__note, .an-sheet .an-ink, .an-sheet .an-read .an-read__place { color: #000; }

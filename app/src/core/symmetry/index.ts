@@ -83,6 +83,8 @@ export interface SymmetryReport {
    */
   pieces?: PieceSymmetryEntry[];
   assembly?: AssemblySymmetry;
+  /** The pieces are sewn together in space (a stuffed animal): there is no arrangement on the page to speak of. */
+  sewn?: true;
   /** The declared group (SymmetryOptions.intended) and how the stitches bear it out. */
   intended?: IntendedSymmetry;
 }
@@ -494,7 +496,7 @@ function analyzeProject(graph: Graph, opts: SymmetryOptions): SymmetryReport {
     ...pieces.flatMap((e) => (e.variants ?? []).map((x) => `${all[x.piece].name} differs from the other copies of ${e.def}: ${x.group}.`)),
     ...defects.filter((d) => !assembly?.defects.some((a) => a.message === d.message)).map((d) => d.message),
   ];
-  return { order, mirror, group: `${mirror ? 'D' : 'C'}${order}`, rounds, defects, summary, applicable: true, pieces, ...(assembly ? { assembly } : {}) };
+  return { order, mirror, group: `${mirror ? 'D' : 'C'}${order}`, rounds, defects, summary, applicable: true, pieces, ...(assembly ? { assembly } : {}), ...(graph.sewing ? { sewn: true as const } : {}) };
 }
 
 function analyzeSingle(graph: Graph, opts: SymmetryOptions = {}): SymmetryReport {
