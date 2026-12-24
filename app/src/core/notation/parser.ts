@@ -9,7 +9,7 @@ import type { Diagnostic, DiagnosticCode, Severity, Terms } from '../graph/types
 import type {
   BorderAst, PieceDefAst, ProjectAst, ProjectSection,
   BaseType, ChainItem, ColorItem, CountAnn, CountPart, CountUnit, CountsAs, Extent, GroupItem, HeaderAst, Item,
-  LegItem, LoopModAst, PaletteEntry, PatternAst, Place, RepeatItem, RoundAst, RoundLabel, SkipItem, SkippedNote, Span, StitchItem, StitchSpec,
+  LegItem, LoopModAst, PaletteEntry, PatternAst, Place, RepeatItem, RoundAst, RoundLabel, RoundRef, SkipItem, SkippedNote, Span, StitchItem, StitchSpec,
   Target, Times, Unit,
 } from './ast';
 import { colorLabel, COLOR_KEY_RE, paletteKey, parsePalette, parseShape, parseShapeFrom } from './headers';
@@ -1142,6 +1142,16 @@ class RoundParser {
     let sawSomething = false;
     // "sk other side of next ch of Rnd 4" (notation.md 3.13)
     const other = this.tryOtherSide();
+    // "sk corresponding ch-7 sp of Rnd 11 of First half" (notation.md 3.13)
+    if (!other && this.isWord(this.peek(), 'corresponding')) {
+      this.i++;
+      const item: SkipItem = { kind: 'skip', n: 1, unit: this.correspondingUnit(), corresponding: true, span: this.spanFrom(start) };
+      const ref = this.tryRoundRef();
+      if (ref?.kind === 'of') { this.tryPieceOfRound(ref, start); item.round = ref; }
+      item.span = this.spanFrom(start);
+      this.checkCorresponding(item.round, item.span);
+      return item;
+    }
     if (this.isWord(this.peek(), 'next')) { this.i++; sawSomething = true; }
     if (this.isInt(this.peek())) {
       n = this.peek()!.value!;
@@ -1663,7 +1673,7 @@ class RoundParser {
     const t = this.peek();
     if (!t) return false;
     if (t.kind === 'ordinal' || t.kind === 'int') return true;
-    if (this.isWord(t, 'flo', 'blo', 'ring', 'same', 'first', 'top', 'each', 'next', 'post', 'last')) return true;
+    if (this.isWord(t, 'flo', 'blo', 'ring', 'same', 'first', 'top', 'each', 'next', 'post', 'last', 'corresponding')) return true;
     const save = this.i;
     const u = this.tryUnit();
     this.i = save;
@@ -1710,14 +1720,7 @@ class RoundParser {
     if (ref) {
       target.round = ref;
       // "sc in flo of each st of Rnd 11 of Body": a round of another piece (3.13, spec/project.md 3)
-      if (ref.kind === 'of' && this.isWord(this.peek(), 'of') && !this.isWord(this.peek(1), 'it')) {
-        const save = this.i;
-        this.i++;
-        const nm = this.readName();
-        if (!nm) { this.i = save; this.fail('the name of a piece after "of Rnd N of", as in "sc in flo of each st of Rnd 11 of Body"'); }
-        ref.piece = { name: nm!.name, span: nm!.span };
-        ref.span = this.spanFrom(start);
-      }
+      if (ref.kind === 'of') this.tryPieceOfRound(ref, start);
       // "sc in each st of Row 1 across": the extent may follow the round
       if (place.kind === 'each' && !place.extent) {
         const ext = this.tryExtent();
@@ -1739,7 +1742,35 @@ class RoundParser {
       this.fail(`"of it" (or "of Motif 1") — "${place.kind === 'last' ? 'last' : ordinal(place.n)} ${'…'}" names a place along another piece's side`);
     }
     target.span = this.spanFrom(start);
+    if (place.kind === 'next' && place.corresponding) this.checkCorresponding(target.round, target.span);
     return target;
+  }
+
+  /** `… of Body` after `of Rnd 11`: the round is one of another piece (3.13). `start`: where the place begins. */
+  private tryPieceOfRound(ref: Extract<RoundRef, { kind: 'of' }>, start: number): void {
+    if (!this.isWord(this.peek(), 'of') || this.isWord(this.peek(1), 'it')) return;
+    const save = this.i;
+    this.i++;
+    const nm = this.readName();
+    if (!nm) { this.i = save; this.fail('the name of a piece after "of Rnd N of", as in "sc in flo of each st of Rnd 11 of Body"'); }
+    ref.piece = { name: nm!.name, span: nm!.span };
+    ref.span = this.spanFrom(start);
+  }
+
+  /** The unit after `corresponding`: one stitch, chain space or picot (notation.md 3.13). */
+  private correspondingUnit(): Unit {
+    const u = this.tryUnit();
+    if (!u || !(u.kind === 'st' || u.kind === 'space' || u.kind === 'picot' || (u.kind === 'stname' && u.type !== 'slst'))) {
+      this.fail('"st", a stitch name, "ch-7 sp" or "picot" after "corresponding", as in "sl st in corresponding ch-7 sp of Rnd 11 of First half"');
+    }
+    return u!;
+  }
+
+  /** `corresponding …` always says which round of which piece it means. */
+  private checkCorresponding(ref: RoundRef | undefined, span: Span): void {
+    if (ref?.kind === 'of' && ref.piece) return;
+    this.err('E_SYNTAX', '"corresponding" names the place that lies against this one when two pieces are held back to back, so it needs the round and the piece — write it as in "sl st in corresponding ch-7 sp of Rnd 11 of First half"; for a round of this piece write "next … of Rnd N".', span);
+    throw new ParseError();
   }
 
   /**
@@ -1787,7 +1818,7 @@ class RoundParser {
 
   /** Places that may follow "other side of": chains taken in order (next / each of next N / each … across). */
   private otherSidePlace(p: Place): boolean {
-    if (p.kind === 'next') return p.unit.kind === 'ch';
+    if (p.kind === 'next') return p.unit.kind === 'ch' && !p.corresponding;
     if (p.kind === 'each') return p.unit.kind === 'ch' && (p.n !== undefined || p.extent === undefined || p.extent === 'across');
     return false;
   }
@@ -2076,6 +2107,11 @@ class RoundParser {
       const po = this.tryPicotOf(1, true, u!);
       if (po) return po;
       return { kind: 'last', unit: u! };
+    }
+    // "corresponding ch-7 sp of Rnd 11 of First half": two pieces held back to back (notation.md 3.13)
+    if (this.isWord(t, 'corresponding')) {
+      this.i++;
+      return { kind: 'next', unit: this.correspondingUnit(), corresponding: true };
     }
     let explicitNext = false;
     if (this.isWord(t, 'next')) { this.i++; explicitNext = true; }

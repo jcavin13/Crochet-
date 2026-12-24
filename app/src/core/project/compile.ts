@@ -72,6 +72,7 @@ function usesWorksInto(items: Item[]): boolean {
   for (const it of items) {
     if ((it.kind === 'stitch' || it.kind === 'group') && it.target?.round?.kind === 'of' && it.target.round.piece) return true;
     if (it.kind === 'stitch' && it.legs?.some((l) => l.kind === 'leg' && l.target.round?.kind === 'of' && !!l.target.round.piece)) return true;
+    if (it.kind === 'skip' && it.round?.kind === 'of' && it.round.piece) return true;
     if ((it.kind === 'group' || it.kind === 'repeat') && usesWorksInto(it.items)) return true;
   }
   return false;

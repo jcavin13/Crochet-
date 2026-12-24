@@ -9,7 +9,7 @@
  */
 import type { Terms } from '../graph/types';
 import type {
-  CountAnn, CountPart, Extent, Item, PatternAst, Place, RoundAst, StitchSpec, Target, Times, Unit,
+  CountAnn, CountPart, Extent, Item, PatternAst, Place, RoundAst, RoundRef, StitchSpec, Target, Times, Unit,
 } from './ast';
 import { nameOf, skipWord } from './vocab';
 import { joinMethodText, parseJoinMethod } from './project';
@@ -152,6 +152,8 @@ class Printer {
         return s;
       }
       case 'skip':
+        // "sk corresponding ch-7 sp of Rnd 11 of First half" (notation.md 3.13)
+        if (it.corresponding && it.round?.kind === 'of') return `${skipWord(this.terms)} corresponding ${this.unit(it.unit, 1)}${this.ofRound(it.round)}`;
         return `${skipWord(this.terms)} ${it.other ? 'other side of ' : ''}${it.n} ${this.unit(it.unit, it.n)}${it.round?.kind === 'of' ? ` of ${it.round.row ? 'Row' : 'Rnd'} ${it.round.n}` : ''}`;
       case 'join':
         // a drop-loop join (notation.md 3.15)
@@ -243,11 +245,16 @@ class Printer {
     }
   }
 
+  /** ` of Rnd 11 of First half` */
+  ofRound(r: Extract<RoundRef, { kind: 'of' }>): string {
+    return ` of ${r.row ? 'Row' : 'Rnd'} ${r.n}${r.piece ? ` of ${r.piece.name}` : ''}`;
+  }
+
   target(t: Target): string {
     const of = t.of ? (t.of.kind === 'it' ? ' of it' : ` of ${t.of.name}`) : '';
     // an earlier round (notation.md 3.13)
     const r = t.round;
-    const ref = !r ? '' : r.kind === 'of' ? ` of ${r.row ? 'Row' : 'Rnd'} ${r.n}${r.piece ? ` of ${r.piece.name}` : ''}` : ` ${r.n} ${r.row ? 'row' : 'rnd'}${r.n === 1 ? '' : 's'} below`;
+    const ref = !r ? '' : r.kind === 'of' ? this.ofRound(r) : ` ${r.n} ${r.row ? 'row' : 'rnd'}${r.n === 1 ? '' : 's'} below`;
     const w = t.chain;
     const ch = w === undefined ? '' : `${w === 'each' ? 'each' : w === 'middle' ? 'middle' : ordinal(w)} ch of `;
     // "each st of Row 1 across": the extent after the round
@@ -280,6 +287,8 @@ class Printer {
       case 'next':
         // "3 sc in corner": the corner is always the next one
         if (p.unit.kind === 'corner' && (p.n ?? 1) === 1) return 'corner';
+        // two pieces held back to back (notation.md 3.13)
+        if (p.corresponding) return `corresponding ${this.unit(p.unit, 1)}`;
         return `next ${p.n !== undefined && p.n !== 1 ? `${p.n} ` : ''}${this.unit(p.unit, p.n ?? 1)}`;
       case 'each': {
         let s = 'each ';

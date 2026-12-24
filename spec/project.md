@@ -260,6 +260,19 @@ it does for any stitch worked into an earlier round. A piece attached this way i
 `W_PIECE_UNJOINED`. The placement solver (layout.ts) ignores it (pieces worked into each other are
 one object, not tiles side by side).
 
+Two pieces held **back to back** — the halves of a ball, the second joined to the first in its last
+round — meet each other's rounds backwards. There the second piece says `corresponding` for `next`:
+
+```
+piece Second half:
+…
+Rnd 4: …, sc in same sp, ch 3, sl st in corresponding ch-7 sp of Rnd 4 of First half, ch 3, *sc in next
+  ch-1 sp, ch 3, sl st in corresponding ch-7 sp of Rnd 4 of First half, ch 3* x7, join, fasten off.
+```
+
+The first one goes into the first ch-7 sp of that round, each further one into the ch-7 sp before it
+(notation.md 3.13). Everything else in this section holds for it as for `next`.
+
 These stitches are not joins (audit 2, 2026-12-08): they get no `node.joinAt` (that field is only
 on join-as-you-go slip stitches, 1), no side join (`as you go`) is derived from them even when the
 named round is the other piece's last, and the piece view (`pieceGraph`) keeps them as the piece's
