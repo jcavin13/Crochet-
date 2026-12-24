@@ -268,7 +268,7 @@ function attempt(d: HatDesign, textures: readonly TextureBand[]): { plan: HatPla
     design: d, params, gauge, measured: !!d.gauge, headCm, easePct, flatRate, stitches: band, sideStitches: sides, joined, rounds,
     target: { circumferenceCm: targetCm, lengthCm },
     finished: { circumferenceCm: circ, sidesCm: (sides * w) / 10, lengthCm: lengthMm / 10, crownDiameterCm, brimCm: seen / 10 },
-    ...(flaps ? { flaps: planFlaps({ ...flaps, ...(colored ? {} : { color: undefined }) }, { band, last: rounds.length, headCm, body: d.stitch, params, circumferenceCm: circ }) } : {}),
+    ...(flaps ? { flaps: planFlaps(colored ? flaps : { ...flaps, color: undefined }, { band, last: rounds.length, headCm, body: d.stitch, params, circumferenceCm: circ, color: rounds[rounds.length - 1].color }) } : {}),
     off: { circumferencePct: pct, lengthPct: 100 * (lengthMm / 10 / lengthCm - 1) }, warnings, text: '',
   };
   plan.text = hatText(plan);
@@ -371,7 +371,7 @@ export function hatText(p: HatPlan): string {
     i = j + 1;
   }
   if (rs.some((r, k) => k > 0 && r.color !== rs[k - 1].color)) lines.push('# To change colour, draw the new yarn through in the slip stitch that joins the round before.');
-  const makes = p.flaps ? flapLines(p.flaps, { band: p.stitches, joined: p.joined, ...(keys ? { color: d.colors[0].key } : {}) }) : [], cut = makes.lastIndexOf('');
+  const makes = p.flaps ? flapLines(p.flaps, p.joined) : [], cut = makes.lastIndexOf('');
   lines.push(...makes.slice(0, Math.max(0, cut)), ...(p.flaps ? [''] : []), ...finishing(p).map((c) => `# ${c}`), ...makes.slice(Math.max(0, cut)));
   return lines.join('\n') + '\n';
 }

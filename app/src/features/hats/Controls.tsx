@@ -1,17 +1,17 @@
 /** The choices of the hat designer: who it is for, yarn and stitch, shape, colours, stripes and textures. */
 import { useMemo, type ReactNode } from 'react';
 import {
-  HEAD_SIZES, TEXTURE_ROWS, easeFor, hatYarns, isSetOn, planHat, usualLength,
-  type BrimKind, type CrownKind, type Fit, type HatDesign, type HatPlan, type HatStitch, type SizeId, type TextureBand, type TextureKind,
+  FLAP_DEEP, FLAP_WIDE, HEAD_SIZES, TEXTURE_ROWS, easeFor, flapsBarred, hatYarns, isSetOn, planHat, tiesAllowed, usualLength,
+  type BrimKind, type CrownKind, type Fit, type FlapDesign, type HatDesign, type HatPlan, type HatStitch, type SizeId, type TextureBand, type TextureKind,
 } from '@/core/hat';
 import { gaugeFromParams } from '@/core/amigurumi';
 import { NumField } from '@/features/yarn/fields';
 import { useCopy } from '@/store';
-import { Button, IconButton, SegmentedControl, Select, Slider } from '@/ui';
+import { Button, IconButton, SegmentedControl, Select, Slider, Toggle } from '@/ui';
 import { HatPicture } from './HatPicture';
 import { Picks, Stepper, Swatches, whyNot } from './parts';
 import {
-  LONG, MAX_BANDS, MAX_COLORS, MAX_STRIPES, addColor, addStripe, cleanName, edit, fromUnits, gaugeDraft, gaugeKey, length, refusal, removeColor, toUnits, type GaugeDraft, type HatsState,
+  LONG, MAX_BANDS, MAX_COLORS, MAX_STRIPES, addColor, addStripe, cleanName, edit, flapsWith, fromUnits, gaugeDraft, gaugeKey, length, refusal, removeColor, toUnits, type GaugeDraft, type HatsState,
 } from './state';
 
 export interface ControlsProps {
@@ -38,7 +38,7 @@ export function Section({ id, title, children }: { id: string; title: string; ch
 }
 
 export function Controls(props: ControlsProps) {
-  return <><ForWhom {...props} /><YarnStitch {...props} /><Shape {...props} /><Colours {...props} /><Textures {...props} /></>;
+  return <><ForWhom {...props} /><YarnStitch {...props} /><Shape {...props} /><Flaps {...props} /><Colours {...props} /><Textures {...props} /></>;
 }
 
 function ForWhom({ state, plan, commit }: ControlsProps) {
@@ -109,7 +109,7 @@ function Shape({ state, plan, commit }: ControlsProps) {
   const brims = useMemo(() => (Object.keys(BRIM_WORDS) as BrimKind[]).map((value) => {
     let picture: HatPlan | null = null;
     // the brim alone is the choice here, so the pictures leave the rest of the hat plain
-    try { picture = planHat({ ...shown, brim: value, fit: value === 'bucket' || value === 'sun' ? 'regular' : shown.fit, crown: 'round', easePct: undefined, lengthCm: undefined, textures: undefined, stripes: undefined, repeat: undefined }); } catch { /* no picture */ }
+    try { picture = planHat({ ...shown, brim: value, fit: value === 'bucket' || value === 'sun' ? 'regular' : shown.fit, crown: 'round', easePct: undefined, lengthCm: undefined, textures: undefined, stripes: undefined, repeat: undefined, flaps: undefined }); } catch { /* no picture */ }
     return { value, label: <>{picture && <HatPicture plan={picture} className="ht-brim__pic" />}<span>{BRIM_WORDS[value]}</span></>, name: BRIM_WORDS[value], className: 'ht-brim', why: value === d.brim ? null : refusal(shown, { brim: value }) };
   }), [shown, d.brim]);
   const depth = plan.finished.brimCm;
@@ -125,6 +125,31 @@ function Shape({ state, plan, commit }: ControlsProps) {
       {d.brim !== 'plain' && <Slider label={d.brim === 'folded' ? 'Depth once folded' : d.brim === 'rolled' ? 'Depth of the roll' : 'Depth of the brim'} min={0.5} max={1.7} step={0.05} value={d.brimDepth ?? 1} aria-valuetext={length(depth, state.units)}
         onChange={(v) => commit(edit(state, { brimDepth: v === 1 ? undefined : v }), 'depth')} format={() => length(depth, state.units)} />}
       {ribbed && <p className="ht-note">A rib draws in and stretches. How much is not measured here, so try the hat on as you go.</p>}
+    </Section>
+  );
+}
+
+const VIEWS = [['front', 'Front'], ['side', 'Side'], ['back', 'Back']] as const;
+
+function Flaps({ state, plan, commit }: ControlsProps) {
+  const d = state.design, u = state.units, barred = flapsBarred(d.brim), f = barred ? undefined : d.flaps, F = plan.flaps;
+  const set = (patch: Partial<FlapDesign>, key?: string) => commit(edit(state, { flaps: flapsWith(f!, patch) }), key);
+  const size = (cm: number | undefined) => (cm === undefined ? '' : length(cm, u));
+  return (
+    <Section id="flaps" title="Earflaps">
+      <Toggle label="Add earflaps" checked={!!f} disabled={!!barred} onChange={(on) => commit(edit(state, { flaps: on ? {} : undefined }))} />
+      {barred && <p className="ht-note">{barred}</p>}
+      {f && <>
+        {F && <div className="ht-views">{VIEWS.map(([view, label]) => <figure key={view}><HatPicture plan={plan} view={view} label={`The hat with its flaps, ${label.toLowerCase()}`} /><figcaption>{label}</figcaption></figure>)}</div>}
+        <Slider label="Width of a flap" min={FLAP_WIDE.min} max={FLAP_WIDE.max} step={0.05} value={f.width ?? 1} aria-valuetext={size(F?.widthCm)} onChange={(width) => set({ width }, 'fw')} format={() => size(F?.widthCm)} />
+        <Slider label="Depth of a flap" min={FLAP_DEEP.min} max={FLAP_DEEP.max} step={0.05} value={f.depth ?? 1} aria-valuetext={size(F?.depthCm)} onChange={(depth) => set({ depth }, 'fd')} format={() => size(F?.depthCm)} />
+        {d.colors.length > 1 && <Swatches label="Colour of the flaps" colors={d.colors} value={f.color} none="As the edge" onChange={(color) => set({ color })} />}
+        {tiesAllowed(d) ? <>
+          <Toggle label="Ties" checked={!!f.ties} onChange={(ties) => set({ ties })} />
+          <p className="ht-note">For people of 14 and over only: a cord at the neck can strangle a child.{f.ties && ' The drawing shows the ties shorter than they are.'}</p>
+        </> : <p className="ht-note">No ties in this size: a cord at the neck can strangle a child.</p>}
+        <p className="ht-note">{F && `The flaps are ${size(F.backCm)} apart at the back and ${size(F.frontCm)} at the front, so that they lie over the ears. `}The hat itself is a little shorter, because the flaps cover the ears.</p>
+      </>}
     </Section>
   );
 }

@@ -48,7 +48,7 @@ export function flapsOf(d: Pick<HatDesign, 'size' | 'headCm' | 'brim' | 'flaps'>
 const within = (x: number | undefined, r: { min: number; max: number }) => Math.max(r.min, Math.min(r.max, x ?? 1));
 
 /** The flaps of a hat with `band` stitches in its last round, `last`. */
-export function planFlaps(f: FlapDesign, o: { band: number; last: number; headCm: number; body: AmiStitch; params: ParamSet; circumferenceCm: number }): FlapPlan {
+export function planFlaps(f: FlapDesign, o: { band: number; last: number; headCm: number; body: AmiStitch; params: ParamSet; circumferenceCm: number; /** of the edge */ color?: string }): FlapPlan {
   // rows of dc stand open; a flap is there to keep the wind off
   const stitch: AmiStitch = o.body === 'sc' ? 'sc' : 'hdc', p = stitchParam(o.params, stitch), one = o.circumferenceCm / o.band;
   const stitches = Math.max(4, Math.round(o.band * FLAP_WIDTH * within(f.width, FLAP_WIDE)));
@@ -57,7 +57,7 @@ export function planFlaps(f: FlapDesign, o: { band: number; last: number; headCm
   const counts = flapRows(stitches, rows), tip = counts[rows - 1];
   const ties = f.ties ? Math.max(10, 5 * Math.round((TIE_CM * 10) / stitchParam(o.params, 'ch').width / 5)) : 0;
   return {
-    stitch, stitches, counts, back, front, at: [back, o.band - back - stitches], last: o.last, ...(f.color ? { color: f.color } : {}), ties,
+    stitch, stitches, counts, back, front, at: [back, o.band - back - stitches], last: o.last, ...(f.color ?? o.color ? { color: f.color ?? o.color } : {}), ties,
     widthCm: stitches * one, depthCm: (rows * p.height) / 10, tipCm: tip * one, backCm: 2 * back * one, frontCm: front * one, rowMm: p.height,
   };
 }
@@ -78,19 +78,19 @@ export function flapRows(stitches: number, rows: number): number[] {
 
 const plural = (n: number) => (n === 1 ? 'st' : `${n} sts`);
 
-/** The lines of the pieces after the hat, and the `make` lines of them all. `hat`: the name of the hat's piece. */
-export function flapLines(f: FlapPlan, o: { band: number; joined: boolean; color?: string }): string[] {
-  const key = f.color ?? o.color, c = key ? ` (${key})` : '', st = f.stitch, lift = `ch ${LIFT[st]}`, edge = `Rnd ${f.last} of Hat`, out: string[] = [];
-  const start = o.joined ? `The join of Rnd ${f.last}` : `The beginning of Rnd ${f.last}`;
+/** The lines of the pieces after the hat, and the `make` lines of them all. `joined`: the hat's rounds are. */
+export function flapLines(f: FlapPlan, joined: boolean): string[] {
+  const c = f.color ? ` (${f.color})` : '', st = f.stitch, lift = `ch ${LIFT[st]}`, edge = `Rnd ${f.last} of Hat`, out: string[] = [];
+  const start = joined ? `The join of Rnd ${f.last}` : `The beginning of Rnd ${f.last}`;
   const names = ['Right flap', 'Left flap'], rows = f.counts;
   names.forEach((name, k) => {
     const at = f.at[k];
     out.push('', `piece ${name}:`);
     for (const line of k ? [
-      `Left flap, the same as the right one. Count again from the centre back: ${plural(at)} on, join new yarn in the next one. ${plural(f.front)} stay free at the front and ${plural(f.back)} after this flap.`,
+      `Left flap, made like the right one, again with the right side of the hat facing you. Count from the centre back: leave ${plural(at)}, and join yarn in the next one. ${f.front} stay free at the front between the flaps, and ${f.back} after this flap.`,
     ] : [
-      `Earflaps, worked in rows from the edge down. ${start} is at the centre back. Hold the hat with the right side facing you and the edge up.`,
-      `Right flap, as worn: from the centre back leave ${plural(at)} free in the direction you worked, and join new yarn in the next one. (If you crochet left-handed this is the left flap. Both are alike.)`,
+      `Earflaps, worked in turned rows from the edge down. ${start} is at the centre back. Hold the hat with the right side facing you and the edge up.`,
+      `Right flap, as worn: from the centre back leave ${plural(at)} free in the direction you worked, and join yarn in the next one${st === 'sc' ? '' : `, with ${LIFT[st]} chains that are not a stitch`}. If you crochet left-handed, this is the left flap. Both are alike.`,
     ]) out.push(`# ${line}`);
     for (let i = 0; i < rows.length;) {
       let j = i;

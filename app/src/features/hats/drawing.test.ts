@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HAT_STYLES, hatStyle, planHat } from '@/core/hat';
-import { drawHat, stitchesOf } from './drawing';
+import { drawHat, stitchesOf, TIE_DRAWN } from './drawing';
 
 const ys = (d: string) => [...d.matchAll(/-?[\d.]+ (-?[\d.]+)/g)].map((m) => +m[1]);
 
@@ -39,5 +39,34 @@ describe('the side drawing', () => {
     expect(Math.abs(Math.max(...ys(body.part)) - Math.max(...ys(cuff.part)))).toBeLessThan(2);
     const slouchy = planHat(hatStyle('slouchy').design);
     expect(drawHat(slouchy).box[2]).toBeGreaterThan((slouchy.finished.sidesCm * 10) / Math.PI);
+  });
+  it('flaps hang at the stitches where they are worked, from every side', () => {
+    const p = planHat({ ...hatStyle('beanie').design, flaps: {} }), F = p.flaps!, R = (p.finished.circumferenceCm * 10) / 2 / Math.PI, COS = Math.cos(0.27);
+    const xs = (d: string) => [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => +m[1]);
+    const a = (stitch: number, facing: number) => 2 * Math.PI * (stitch / p.stitches - facing);
+    // from the side: one whole flap in front, the other one behind it
+    const side = drawHat(p, 'side').layers, near = side[side.length - 1];
+    expect(side).toHaveLength(3); expect(side[0].shade).toBeGreaterThan(near.shade!);
+    expect(Math.min(...xs(near.part))).toBeCloseTo(R * Math.sin(a(F.back, 0.25)), 0);
+    expect(Math.max(...xs(near.part))).toBeCloseTo(R * Math.sin(a(F.back + F.stitches, 0.25)), 0);
+    expect(near.rounds.match(/M/g)).toHaveLength(F.counts.length);
+    // as deep as its rows
+    const mid = [...near.part.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => +m[2]);
+    expect(Math.max(...mid) - Math.min(...mid)).toBeGreaterThan(F.depthCm * 10 * COS - 1); expect(Math.max(...mid) - Math.min(...mid)).toBeLessThan(F.depthCm * 10 * COS + 8);
+    // from the front and the back: alike on both sides, and further apart at the front
+    const gap = (view: 'front' | 'back') => {
+      const L = drawHat(p, view).layers.filter((l) => l.shade !== undefined), all = L.map((l) => xs(l.part)), left = all.filter((x) => Math.max(...x) < 0), right = all.filter((x) => Math.min(...x) > 0);
+      expect(left).toHaveLength(right.length); expect(left.length).toBeGreaterThan(0);
+      expect(Math.min(...left.flat())).toBeCloseTo(-Math.max(...right.flat()), 0); expect(Math.max(...left.flat())).toBeCloseTo(-Math.min(...right.flat()), 0);
+      const seen = L.filter((l) => l.shade! < 0.4).map((l) => xs(l.part));
+      return Math.min(...seen.map((x) => Math.min(...x.map(Math.abs))));
+    };
+    expect(gap('front')).toBeGreaterThan(gap('back') + 5);
+  });
+  it('ties are drawn shorter than they are, from the tip down; without flaps the drawing is as before', () => {
+    const d = hatStyle('beanie').design, bare = drawHat(planHat({ ...d, flaps: {} }), 'side'), tied = drawHat(planHat({ ...d, flaps: { ties: true } }), 'side'), p = planHat({ ...d, flaps: { ties: true } });
+    expect(bare.layers.every((l) => !l.cords)).toBe(true); expect(tied.layers.filter((l) => l.cords)).toHaveLength(2);
+    expect(tied.box[3]).toBeGreaterThan(bare.box[3] + 60); expect(tied.box[3]).toBeLessThan(bare.box[3] + p.flaps!.ties * 6 * TIE_DRAWN);
+    expect(drawHat(planHat(d)).layers).toHaveLength(1);
   });
 });

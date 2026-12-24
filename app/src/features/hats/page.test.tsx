@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { brimRound, HAT_STYLES, planHat } from '@/core/hat';
+import { brimRound, HAT_STYLES, planHat, HEAD_SIZES } from '@/core/hat';
 import { compilePattern } from '@/core/notation';
 import { simConfig } from '@/core/params';
 import { buildNetwork, closedParts } from '@/core/sim';
@@ -76,6 +76,28 @@ describe('the hat page', () => {
     try { html = render(S0); } finally { initial.terms = before; }
     const t = text(html);
     expect(t).toContain('Your gauge in htr'); expect(html).toContain('data-terms-note'); expect(t).toMatch(/\bhdc in\b/);
+  });
+  it('earflaps: a switch, the hat from three sides, width and depth in centimetres; ties only for grown heads', () => {
+    const off = render(S0), on = (patch: object) => render(edit(S0, { flaps: {}, ...patch }));
+    expect(text(off)).toContain('Add earflaps'); expect(text(off)).not.toContain('Width of a flap');
+    const html = on({}), t = text(html);
+    for (const v of ['front', 'side', 'back']) expect(html).toContain(`The hat with its flaps, ${v}`);
+    expect(t).toMatch(/Width of a flap 9\.1 cm/); expect(t).toMatch(/Depth of a flap 9\.3 cm/); expect(t).toMatch(/13 cm apart at the back and 20\.8 cm at the front/); expect(t).toContain('Flaps 9.1 cm wide, 9.3 cm deep.');
+    expect(t).toMatch(/piece Left flap/);
+    const ties = (h: string) => /role="switch"[^>]*\/><span[^>]*><\/span><span>Ties<\/span>/.test(h);
+    for (const z of HEAD_SIZES) {
+      const h = on({ size: z.id }), grown = z.headCm >= 54;
+      expect(ties(h), z.id).toBe(grown); expect(text(h).includes('No ties in this size: a cord at the neck can strangle a child.'), z.id).toBe(!grown);
+    }
+    expect(ties(on({ headCm: 53 }))).toBe(false); expect(ties(on({ size: 'child', headCm: 55 }))).toBe(true);
+    // never on without being chosen
+    expect(on({})).not.toMatch(/checked=""[^>]*\/><span[^>]*><\/span><span>Ties/);
+  });
+  it('earflaps on an edge that does not take them: greyed out, with the reason', () => {
+    for (const brim of ['folded', 'rolled', 'bucket', 'sun'] as const) {
+      const h = render(edit(S0, { flaps: {}, brim }));
+      expect(h, brim).toMatch(/role="switch" disabled=""[^>]*\/><span[^>]*><\/span><span>Add earflaps/); expect(text(h), brim).toMatch(/A plain edge or a (single )?rib takes them\./); expect(text(h), brim).not.toContain('Width of a flap');
+    }
   });
   it('plain words: no figures on stretch, and the 3D view says so', () => {
     const src = ['HatDesigner.tsx', 'Controls.tsx', 'Results.tsx', 'FilledOut.tsx'].map((f) => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8')).join('\n');

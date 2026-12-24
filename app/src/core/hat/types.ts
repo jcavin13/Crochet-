@@ -63,7 +63,7 @@ export interface FlapDesign {
   /** Width and depth against the usual ones (1). */
   width?: number;
   depth?: number;
-  /** Colour of the flaps and their ties (default: the first). */
+  /** Colour of the flaps and their ties (default: that of the edge). */
   color?: string;
   /** Ties from the tips; grown heads only (`tiesAllowed`). */
   ties?: boolean;
