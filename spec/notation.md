@@ -39,6 +39,24 @@ Rnd 3: *sc, inc* x6. (18)
   nothing in the graph; the symmetry check compares it with what the stitches have and reports a
   declared `C<n>` as intended, not as a missing mirror. A value that does not start `C<n>` or
   `D<n>` is `W_UNKNOWN_HEADER`.
+* **The form lace is stiffened on** (informational, 2026-12-24). `form: cone, 80 mm wide, 125 mm high,
+  3 mm tip, to Rnd 25` names the round body that the finished lace is drawn over and dried on. It is
+  kept in `meta.extra.form` and changes nothing in the graph; the 3D view "On a form" reads it
+  (`spec/physics.md` 7.8). Sizes are in mm, in any order after the kind:
+
+  | kind | needs | may have |
+  |---|---|---|
+  | `cone` (a paper cone) | `wide` (across the foot), `high` | `tip` (across, where it is cut off) |
+  | `bell` (a ball pushed up into a cone) | `ball`, `wide`, `high` (of the whole) | |
+  | `egg` (one end of an egg, to where it is widest) | `wide`, `high` (of the whole egg), `blunt end` or `pointed end` | |
+  | `jar` (straight sides) | `around`, `high` | |
+  | `doll` (a small ball on a cone: a head and a skirt) | `ball`, `wide`, `high` (of the whole) | |
+  | `flat` | | |
+
+  `to Rnd 25` is the round that ends at the foot of the form; what follows is its edge. Without it that is the
+  last round. `tip down`: shown with its beginning at the bottom. In a pattern in pieces every piece has its own,
+  by name: `form: Body: doll, 24 mm ball, 78 mm wide, 120 mm high; Left wing: flat; Right wing: flat`. A value
+  that is not understood is `W_UNKNOWN_HEADER`, as any `form:` line was before.
 * **Notation version.** `notation: 2` (a header line, anywhere before the first round) reads the
   places after a join the way crocheters do: the hook sits on the join stitch (3.3.1). A file
   without the header is **notation 1** and compiles exactly as it always did (`notation: 1` says

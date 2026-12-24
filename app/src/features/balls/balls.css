@@ -108,6 +108,8 @@
   .lb-mini { display: none; }
   .lb-stage { height: 470px; }
   .lb-facts__size { font-size: var(--text-xl); }
+  /* one "Surprise me" is enough while both would be in sight (not taken away from under the keyboard) */
+  .lb-again[data-bar="seen"]:not(:focus-within) { display: none; }
 }
 @media (pointer: coarse) {
   .lb-chip, .lb-more, .lb-page .ui-btn, .lb-page .ui-seg__opt { min-height: var(--tap); }

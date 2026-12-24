@@ -138,6 +138,8 @@ const GUESS = 27;
 export interface YarnStats { stitches: number; groups: number; buildMs: number; bytes: number; triangles: number }
 
 export class YarnScene {
+  /** The piece lies on a form with a tip this wide from its middle; 0: none (placeFrames). */
+  tip = 0;
   readonly group = new THREE.Group();
   readonly model: YarnModel;
   readonly box = new THREE.Box3();
@@ -166,7 +168,7 @@ export class YarnScene {
    */
   place(positions: ArrayLike<number>, rotation: number[], settled: boolean) {
     const t0 = performance.now();
-    const f = (this.frames = placeFrames(this.model, positions, rotation));
+    const f = (this.frames = placeFrames(this.model, positions, rotation, this.tip));
     const live = !settled;
     const sets = live ? [groupNodes(f, Infinity)[0] ?? []] : groupNodes(f);
     if (this.live !== live || sets.length !== this.groups.length || !live) this.clear();

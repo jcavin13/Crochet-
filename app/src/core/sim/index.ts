@@ -42,6 +42,8 @@ export { closedParts, setupStuffing, STUFFED_STRETCH } from './stuff';
 export { isToy, setupToy } from './toy';
 export type { ShownDetail, ToyReport } from './toy';
 export { ballOf, setupBall } from './onBall';
+export { formParts, placing, setupForm } from './onForm';
+export type { FormFit, FormOptions, FormReport, NoForm } from './onForm';
 export type { BallOptions, BallReport, BallResult, BallRound, NoBall } from './onBall';
 export type { Firmness, StuffOptions, StuffReport } from './stuff';
 export { closedSurface, GATHER_MAX } from './closedSurface';

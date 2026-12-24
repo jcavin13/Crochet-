@@ -9,6 +9,7 @@ import { boundsOf, nodeColor, picotLoops, PICOT_SEGS, roundColor, mix, segmentCo
 import type { ClosedSurface, Network, ShownDetail } from '@/core/sim';
 import { Balloon } from './Balloon';
 import { Details } from './Details';
+import { Forms, type ShownForms } from './Forms';
 import { Filling, type Inside } from './Filling';
 import { YarnPiece } from './YarnPiece';
 import type { Look } from './look';
@@ -48,6 +49,10 @@ export interface Scene3DProps {
   filling?: ClosedSurface[] | null;
   /** On a ball: the balloon (mm, a colour), round the origin. */
   balloon?: { radius: number; color: string } | null;
+  /** On a form: the forms the lace lies on. */
+  forms?: ShownForms | null;
+  /** The lace lies on a form with a tip, shown or not: from its middle to its edge. */
+  tip?: number;
   /** what the gaps show; default the stuffing */
   inside?: Inside;
   /** A stuffed animal, worked too tightly for stuffing to show: its gaps are drawn in the yarn's own colour. */
@@ -377,7 +382,7 @@ export default function Scene3D(props: Scene3DProps) {
       style={{ touchAction: 'none' }}
     >
       {yarn ? (
-        <YarnPiece network={props.network!} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} settled={props.settled !== false} />
+        <YarnPiece network={props.network!} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} settled={props.settled !== false} tip={props.tip} />
       ) : (<>
       <hemisphereLight args={[palette.dark ? 0xc8ccd8 : 0xffffff, palette.dark ? 0x3a3128 : 0xb8a58a, palette.dark ? 1.5 : 1.7]} />
       <directionalLight position={[40, 80, 60]} intensity={palette.dark ? 1.4 : 1.6} />
@@ -387,6 +392,7 @@ export default function Scene3D(props: Scene3DProps) {
       {props.filling && props.positions && <Filling surfaces={props.filling} positions={props.positions} rotation={props.rotation} inset={FILLING_INSET * props.topology.wbar} dark={palette.dark} inside={props.inside} yarn={props.tight ? props.colors.yarn : undefined} />}
       {props.details && props.positions && <Details details={props.details.list} rotation={props.rotation} wbar={props.topology.wbar} colours={props.details.colours} />}
       {props.balloon && <Balloon radius={props.balloon.radius} color={props.balloon.color} />}
+      {props.forms && <Forms {...props.forms} rotation={props.rotation} />}
       {props.overlay && <Overlay segs={props.overlay} rotation={props.rotation} color={props.colors.palette.flat} />}
       {props.marks && <Overlay segs={props.marks} rotation={props.rotation} color={props.colors.palette.highlight} opacity={1} lift={0.3} order={2} />}
       <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} keepView={props.keepView} spin={props.spin} elevation={props.elevation} turn={props.turn} distance={props.distance} />

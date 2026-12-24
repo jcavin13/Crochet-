@@ -9,6 +9,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Pattern } from '@/core/graph';
 import type { Hand, Place } from '@/core/along';
 import { glideOf } from '@/features/sim/Scene3D';
+import { formOptions } from '@/features/sim/onForm';
 import { usePalette, webglAvailable } from '@/features/sim/SimView';
 import { hexRgb, rotationToY, tierOffset, buildTopology, type Palette, type RGB } from '@/features/sim/topology';
 import { plainYarn, yarnColors } from '@/features/sim/yarnColors';
@@ -18,7 +19,7 @@ import { Button, Icon } from '@/ui';
 import { useShape, type Shape } from './shape';
 import { Cannot } from './Picture';
 
-const KIND_NOTE = { flat: 'shown pinned out flat', stuffed: 'shown stuffed', ball: 'shown as on its balloon', free: 'shown as it falls' } as const;
+const KIND_NOTE = { flat: 'shown pinned out flat', stuffed: 'shown stuffed', ball: 'shown as on its balloon', form: 'shown as on its form', free: 'shown as it falls' } as const;
 /** How far the piece is tipped back, so that one sees it is a thing and not a drawing (radians). */
 const TIP = 0.42;
 const GLIDE_MS = 420;
@@ -53,7 +54,7 @@ export default function Along3D({ pattern, place, seatFrom, hand, overview, yarn
             gl.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (gl.domElement.isConnected) setLost(true); });
           }}
         >
-          <Piece shape={s} place={place} seatFrom={seatFrom} hand={hand} overview={overview} yarnOf={yarnOf} reduced={reduced} palette={palette} again={again} onFree={setFree} />
+          <Piece shape={s} tip={s.kind === 'form' ? (formOptions(pattern, params)?.forms.find((f) => f.kind === 'cone')?.tip ?? 0) / 2 : 0} place={place} seatFrom={seatFrom} hand={hand} overview={overview} yarnOf={yarnOf} reduced={reduced} palette={palette} again={again} onFree={setFree} />
         </Canvas>
       </div>
       <div className="al-pic__tools">
@@ -69,8 +70,8 @@ interface Pose { target: THREE.Vector3; q: THREE.Quaternion; dist: number }
 
 const linear = (c: RGB): [number, number, number] => { const f = (v: number) => Math.round(255 * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return [f(c[0]), f(c[1]), f(c[2])]; };
 
-function Piece({ shape, place, seatFrom, hand, overview, yarnOf, reduced, palette, again, onFree }: {
-  shape: Shape; place: Place; seatFrom?: number; hand: Hand; overview: boolean; yarnOf: (id: number) => string | undefined; reduced: boolean; palette: Palette; again: number; onFree: (v: boolean) => void;
+function Piece({ shape, tip, place, seatFrom, hand, overview, yarnOf, reduced, palette, again, onFree }: {
+  shape: Shape; /** of the form it lies on (yarnFrames.ts) */ tip: number; place: Place; seatFrom?: number; hand: Hand; overview: boolean; yarnOf: (id: number) => string | undefined; reduced: boolean; palette: Palette; again: number; onFree: (v: boolean) => void;
 }) {
   const { network, axis, kind } = shape;
   const gl = useThree((s) => s.gl), camera = useThree((s) => s.camera) as THREE.PerspectiveCamera, invalidate = useThree((s) => s.invalidate), size = useThree((s) => s.size);
@@ -81,9 +82,10 @@ function Piece({ shape, place, seatFrom, hand, overview, yarnOf, reduced, palett
   const positions = useMemo(() => (kind === 'flat' && topology.nLayers > 1 ? tierOffset(shape.positions, topology, rotation) : shape.positions), [shape.positions, kind, topology, rotation]);
   const yarn = useMemo(() => {
     const y = new YarnScene(network, matchMedia('(pointer: coarse)').matches ? TOUCH_BUDGET : TRIANGLE_BUDGET, true);
+    y.tip = tip;
     y.place(positions, rotation, true);
     return y;
-  }, [network, positions, rotation]);
+  }, [network, positions, rotation, tip]);
   useEffect(() => () => yarn.dispose(), [yarn]);
   useLayoutEffect(() => {
     const plain = plainYarn(palette);

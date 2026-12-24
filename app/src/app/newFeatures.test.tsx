@@ -42,7 +42,7 @@ describe('"New" labels for the pixel grid designer', () => {
     const hub = visible(renderToStaticMarkup(<MemoryRouter><DesignHub /></MemoryRouter>));
     expect(hub).toContain('Pixel grid New');
     expect(hub).toContain('Hats New');
-    expect(hub).toContain('Lace balls New');
+    expect(hub).toContain('Lace ornaments New');
     expect(hub).toContain('Stuffed animals New');
     expect(hub.match(/\bNew\b/g)?.length).toBe(4);
   });
@@ -65,7 +65,7 @@ describe('"New" labels for the pixel grid designer', () => {
 describe('with the flags off', () => {
   it('drops every badge and the note', async () => {
     vi.resetModules();
-    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false, HATS_IS_NEW: false, BALLS_IS_NEW: false, ANIMALS_IS_NEW: false, PASTE_IS_NEW: false }));
+    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false, HATS_IS_NEW: false, BALLS_IS_NEW: false, ORNAMENTS_ARE_NEW: false, ANIMALS_IS_NEW: false, PASTE_IS_NEW: false }));
     try {
       const nav = await import('./nav');
       expect(nav.NAV.some((n) => n.isNew)).toBe(false);

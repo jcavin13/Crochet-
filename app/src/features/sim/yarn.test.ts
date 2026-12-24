@@ -141,6 +141,18 @@ describe('yarn paths', () => {
     expect(finite(out.pts, 4 * out.count)).toBe(true);
   });
 
+  it('on the tip of a form the ring lies on the tip, and the stitches go down from it; flat work and everything else stays as it is', () => {
+    // a sleeve of six: the first round goes straight down from its ring
+    const { net, pos } = solved(make(['Rnd 1: mr, ch 3 (counts as dc), 5 dc in ring, join. (6)', ...[2, 3, 4, 5].map((n) => `Rnd ${n}: ch 3 (counts as dc), dc in next 5 sts, join. (6)`)].join('\n'))), m = buildYarnModel(net), p = m.ring.indexOf(1), o = 3 * p;
+    const first = Array.from({ length: net.nNodes }, (_, i) => i).filter((i) => Array.from(m.legAt.slice(m.legStart[i], m.legStart[i + 1])).includes(p)); expect(first.length).toBeGreaterThan(4);
+    first.forEach((i, k) => { const a = (2 * k * Math.PI) / first.length; pos.set([pos[o] + 3 * Math.cos(a), pos[o + 1] + 3 * Math.sin(a), pos[o + 2] - 12], 3 * i); });
+    const drawn = (tip?: number) => { const f = placeFrames(m, pos, ID, tip), out = new Strands(); drawRings(f, out); return { f, at: Array.from({ length: out.count }, (_, k) => [0, 1, 2].map((d) => out.pts[4 * k + d] - pos[o + d])) }; };
+    const on = drawn(1.5), off = drawn(); expect(off.f.onTip.size).toBe(0); expect(on.f.onTip.get(p)![2]).toBeCloseTo(1, 2); expect(on.f.ringR[p]).toBeCloseTo(1.5 + 0.4 * m.r, 5);
+    for (const [x, y, z] of on.at) { expect(Math.hypot(x, y)).toBeCloseTo(on.f.ringR[p], 3); expect(Math.abs(z)).toBeLessThan(m.r); }
+    const flat = solved(load('flat_dc_circle')), k = buildYarnModel(flat.net), points = (tip?: number) => { const f = placeFrames(k, flat.pos, ID, tip), out = new Strands(), pen = new StitchPen(f, out); for (let i = 0; i < flat.net.nNodes; i++) pen.draw(i, true); drawRings(f, out); return out.pts.slice(0, 4 * out.count); };
+    expect(points(1.5)).toEqual(points());
+  });
+
   it('shows raised stitches as bulges', () => {
     const { net, pos } = solved(load('flat_dc_circle'));
     const model = buildYarnModel(net), i = Array.from(model.kind).lastIndexOf(DRAW.post);

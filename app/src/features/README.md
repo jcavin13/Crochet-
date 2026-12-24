@@ -18,7 +18,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 | Design | `#/designer?kind=doily\|snowflake\|mandala` | `designer/` | Round lace designers (one route, told apart by `kind`) |
 | Design | `#/motifs`, `#/blanket`, `#/edging`, `#/amigurumi` | `motif/`, `blanket/`, `edging/`, `amigurumi/` | Other designers |
 | Design | `#/balls` | `balls/` | Lace balls (`core/ball`): works in Web Workers (`work.ts`, `useBall.ts`; the next surprise ahead of time: `ahead.ts`), shows the quick drawing (`drawing.ts`) at once and then the "On a ball" view; `?design=<id>` opens a design, `?saved=<id>` a saved ball |
-| Design | `#/balls` | `balls/` | Lace balls (`core/ball`): works in Web Workers (`work.ts`, `useBall.ts`), shows the quick drawing (`drawing.ts`) at once and then the "On a ball" view; `?design=<id>` opens a design, `?saved=<id>` a saved ball |
+| Design | `#/ornaments/:shape?` | `ornaments/` | The other lace ornaments, on a cone, a bell, an egg or a jar (`core/form`), one page with the lace balls: the choice of shape (`ShapeBar.tsx`) stands on both. Built as `balls/` is, whose styles, "Surprise me" and 3D layers it shares; the worker's room (`room.ts`) serves both. `FormSheets.tsx` prints the card of a cone at true size; `?design=<id>`, `?saved=<id>` as for the balls |
 | Design | `#/animals` | `animals/` | Stuffed animals (`core/animal`): plans, checks and shapes in a Web Worker (`work.ts`, `useAnimal.ts`), every part remembered by its rounds; one 3D picture for the whole visit (`AnimalView.tsx`, `Scene3D` `keepView`); `?animal=<name>` starts with one, `?saved=<id>` opens a saved one again. Pictures: `scripts/animal-cards.mjs` |
 | Design | `#/hats` | `hats/` | Hats from the crown down (`core/hat`); its own side drawing (`drawing.ts`) shows folded ribs, rolled edges, stripes and textures |
 | Pattern | `#/editor/:id?` (`#/pattern/:id?` redirects) | `editor/` | Workspace view "Editor" |
@@ -159,6 +159,7 @@ and re-read when the theme changes (`useSettings((s) => s.theme)` plus `prefers-
   as approximate when `converged === false` or `accuracy === 'fast'` (see `sim/explain.ts`).
   Without stuffing a closed piece relaxes like an empty bag; say so wherever a closed shape is shown.
   The Stuffed view (`sim/stuffed.tsx`) is an estimate on an assumed stretch; keep its label wherever it is shown.
+  "On a form" (`sim/onForm.tsx`, `sim/Forms.tsx`) is offered where a pattern names its form (`form:`, spec/notation.md 1) and opens there; `core/form` designs such patterns (`ornaments/`).
 
 ## Conventions
 
