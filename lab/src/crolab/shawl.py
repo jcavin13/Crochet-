@@ -405,9 +405,9 @@ def shawl_pins(s: Shawl, g, w, h, counting, last: int, spacing: float) -> ShawlP
     def every(t):
         return length / max(1, len(t))
 
-    def regular(t):
+    def regular(t, most=1.7):
         gap = max([0.0] + [s.v[t[k]] - s.v[t[k - 1]] for k in range(1, len(t))])
-        return len(t) >= 4 and every(t) >= 0.6 * spacing and gap * length < max(1.7 * every(t), spacing)
+        return len(t) >= 4 and every(t) >= 0.6 * spacing and gap * length < max(most * every(t), spacing)
 
     def place_of(i):
         x = g.nodes[i]["into"][0] if g.nodes[i]["into"] else None
@@ -447,9 +447,9 @@ def shawl_pins(s: Shawl, g, w, h, counting, last: int, spacing: float) -> ShawlP
             k = e
         return out
 
-    tips = next((t for t in ([i for i in ids if g.nodes[i]["type"] == "picot"], fans) if regular(t)), None)
-    tips = high() if tips is None else tips
-    pointed, points = regular(tips), list(tips)
+    sure = next((t for t in ([i for i in ids if g.nodes[i]["type"] == "picot"], fans) if regular(t, 2.6)), None)
+    tips = high() if sure is None else sure
+    pointed, points = sure is not None or regular(tips), list(tips)
     if not pointed:
         m = max(2, math.floor((0.5 * length) / spacing + 0.5))
         step, take = 1 / (2 * m), []

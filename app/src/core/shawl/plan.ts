@@ -23,6 +23,8 @@ const HEAD = (d: ShawlDesign) => `title: ${d.title}\nterms: US\nnotation: 2\npar
 /** The rows of a design, `count` of them before the border, and how they lie. */
 export function draftShawl(d: ShawlDesign, count: number, border: Border = d.border): Draft {
   const body = fillRows(d, count, border), edge = borderRows(border, body.below), color = edgeColor(d), rows = [...body.rows, ...edge.map((r) => (color ? { ...r, color } : r))];
+  // (one yarn: said once, in Row 1)
+  if (d.colors.length === 1) rows[0] = { ...rows[0], color: 'A' };
   const text = HEAD(d) + rows.map((r, k) => `Row ${k + 1}${r.color ? ` (${r.color})` : ''}: ${r.text}.`).join('\n') + '\n';
   const c = compilePattern(text), bad = c.diagnostics.find((x) => x.severity !== 'info');
   if (!c.pattern || bad) throw new ShawlError(`The rows do not add up: ${bad?.message ?? 'no pattern'}`);

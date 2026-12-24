@@ -65,7 +65,8 @@ export function shawlText(p: Made): string {
 /** The pattern in UK terms, its notes too, line for line. */
 export function inTerms(text: string, terms: 'US' | 'UK'): string {
   if (terms === 'US') return text;
-  const plain = (l: string) => l.trim() !== '' && !l.startsWith('#'), lines = text.split('\n'), made = print(parse(text).ast, { terms }).split('\n').filter(plain);
+  // (the printer puts "fasten off" into the last row; here it keeps its own line)
+  const plain = (l: string) => l.trim() !== '' && !l.startsWith('#') && l !== 'Fasten off.', lines = text.split('\n'), made = print(parse(text).ast, { terms }).split('\n').filter(plain).map((l) => l.replace(/, fasten off(?=\.)/, ''));
   if (made.length !== lines.filter(plain).length) throw new Error('This pattern cannot be written in UK terms.');
   let k = 0;
   return lines.map((l) => (plain(l) ? made[k++] : copyIn(l, terms))).join('\n');

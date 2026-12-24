@@ -319,14 +319,15 @@ export function shawlPins(s: Shawl, { g, w, h, counting }: Pick<ShawlInput, 'g' 
   // The points: the row's picots; else the middles of its fans (five stitches or more in one place); else what stands out from the
   // rest of the edge. Each only if they come at even distances, wide enough apart to have a pin each
   const every = (t: readonly number[]) => length / Math.max(1, t.length);
-  const regular = (t: readonly number[]) => { let gap = 0; for (let k = 1; k < t.length; k++) gap = Math.max(gap, s.v[t[k]] - s.v[t[k - 1]]); return t.length >= 4 && every(t) >= 0.6 * spacing && gap * length < Math.max(1.7 * every(t), spacing); };
+  // (picots and fans are points by their stitches: their distances may differ more, as the first drawing has them)
+  const regular = (t: readonly number[], most = 1.7) => { let gap = 0; for (let k = 1; k < t.length; k++) gap = Math.max(gap, s.v[t[k]] - s.v[t[k - 1]]); return t.length >= 4 && every(t) >= 0.6 * spacing && gap * length < Math.max(most * every(t), spacing); };
   const fans: number[] = [];
   for (let k = 0, e = 0; k < st.length; k = e) {
     const at = (i: number) => { const x = g.nodes[i].into[0]; return !x ? NaN : 'space' in x ? -1 - x.space : x.node; };
     for (e = k + 1; e < st.length && at(st[e]) === at(st[k]); e++);
     if (e - k >= 5) fans.push(st[(k + e - 1) >> 1]);
   }
-  const tips = [ids.filter((i) => g.nodes[i].type === 'picot'), fans].find(regular) ?? high(), each = every(tips), pointed = regular(tips);
+  const sure = [ids.filter((i) => g.nodes[i].type === 'picot'), fans].find((t) => regular(t, 2.6)), tips = sure ?? high(), each = every(tips), pointed = !!sure || regular(tips);
   /** The runs of the edge that stand in the upper half of its relief, each at its highest place; a dip narrower than two stitches does not end a run. */
   function high(): number[] {
     const out: number[] = [], dip = (2.5 * w[st[0]]) / length, near = (9 * w[st[0]]) / length;

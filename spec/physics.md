@@ -984,8 +984,8 @@ go into it. The network's wales take the stitches' own heights (not the slant th
 
 **Pins** (`shawlPins`). As a blocker pins: *a wire* through the row ends along the long edge, each held at its place in the drawing (left free
 to slide they bunch at the neck); *a pin in each wing tip, in every point of the border and at the end of the spine*. The points are the last row's picots, else the middles of
-its fans (five stitches or more in one place), else the runs that stand in the upper half of the edge's relief, if there are at least four, at even distances, and at least 0.6 of
-`pin_spacing` apart. An edge without points has a pin about every `pin_spacing`. Points stand at even distances, equally far out, the wings as each other's mirror image; the spine is one of the
+its fans (five stitches or more in one place), else the runs that stand in the upper half of the edge's relief, if there are at least four, at least 0.6 of `pin_spacing` apart on average, and at even distances (no gap over 1.7 of the usual one; 2.6 for picots
+and fans, which are points by their stitches). An edge without points has a pin about every `pin_spacing`. Points stand at even distances, equally far out, the wings as each other's mirror image; the spine is one of the
 points, or stands half way between two.
 
 **Solve and verdict.** §7.3, with three differences. *Taut* is read from the yarn: the mean stretch of all courses and wales, slack loops too, as the
