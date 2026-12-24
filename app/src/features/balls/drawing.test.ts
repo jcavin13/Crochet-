@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BALL_STYLES, inksAt, sketchBall } from '@/core/ball';
+import { BALL_STYLES, inksAt, sketchBall, type BallRound } from '@/core/ball';
 import { drawBall } from './drawing';
 
 const numbers = (d: string) => (d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
@@ -30,6 +30,10 @@ describe('the quick drawing', () => {
     }
     // whole rounds by turns
     const p = sketchBall(BALL_STYLES.find((s) => s.id === 'red-roofs')!.design); expect(new Set(p.rounds.map((r) => new Set(inksAt(r)).size))).toEqual(new Set([1])); expect(drawBall(p).threads).toHaveLength(2);
+  });
+  it('chains written one after another are one loop, in the colour of the stitch before them', () => {
+    const dc = (ink: 'A' | 'B') => ({ k: 'into', place: { to: 'st' }, items: [{ k: 'st', s: { t: 'dc' }, n: 1 }], ink }), round = { ops: [dc('B'), { k: 'ch', n: 2, ink: 'B' }, { k: 'ch', n: 1, ink: 'B' }, dc('A')], tier: { spots: ['st', 'sp', 'st'].map((kind) => ({ e: { kind } })) } } as unknown as BallRound;
+    expect(inksAt(round)).toEqual(['B', 'B', 'A']); expect(inksAt({ ...round, ops: round.ops.map(({ ...o }) => { delete (o as { ink?: string }).ink; return o; }), ink: 'B' })).toEqual(['B', 'B', 'B']);
   });
   it('a round worked with a second thread is drawn with it; a ball of one colour has one', () => {
     const p = sketchBall(BALL_STYLES[0].design), one = drawBall(p), two = drawBall({ ...p, rounds: p.rounds.map((r, k) => (k % 2 ? Object.assign({}, r, { ink: 'B' as const }) : r)) }), size = (d: typeof one) => d.threads.reduce((n, t) => n + Object.values(t.lines).join('').length, 0);
