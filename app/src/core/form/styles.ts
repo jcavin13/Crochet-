@@ -26,7 +26,7 @@ export const FORM_STYLES: readonly FormStyle[] = [
   style('egg', 'petal-egg', 'Petal egg', 'Six long petals at each end.', EGG, 'petals', 6, 'loops', BLUSH),
   style('icicle', 'twisted-icicle', 'Twisted icicle', 'Three close bands wind round it, a line of holes between them.', ICICLE, 'twist', 3, 'picots', WHITE),
   style('icicle', 'beaded-icicle', 'Beaded icicle', 'Three ropes of puffs wind over bare threads.', ICICLE, 'ropes', 3, 'scallops', ICE),
-  style('icicle', 'feather-icicle', 'Feather icicle', 'Bands that step on every round through an open net.', ICICLE, 'swirl', 3, 'points', WHITE),
+  style('icicle', 'dripping-icicle', 'Dripping icicle', 'Three close ribs, and between them a thread with drops on it.', ICICLE, 'ribs', 3, 'points', WHITE, { form: 1 }),
   style('lantern', 'little-town', 'Little town', 'Houses and firs by turns, between two close bands.', JAR, 'belt', 3, 'scallops', WHITE),
   style('lantern', 'church-windows', 'Church windows', 'Six tall windows with pointed arches.', { around: 236, high: 85 }, 'arches', 6, 'scallops', ECRU),
   style('lantern', 'diamond-panes', 'Diamond panes', 'Solid diamonds in rows, each row over the gaps of the one before.', JAR, 'diamonds', 5, 'points', WHITE),

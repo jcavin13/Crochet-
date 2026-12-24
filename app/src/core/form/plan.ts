@@ -165,11 +165,11 @@ const headClosed = (p: FormPiece): number => p.rounds.find((r, k) => k > 0 && r.
 function warningsOf(p: FormPlan): string[] {
   const out: string[] = [];
   for (const x of p.pieces) {
-    const of = x.name && p.pieces.length > 1 ? ` of ${x.name}` : '', off = 100 * (x.size - 1), names = (v: number[]) => `${v.length === 1 ? 'Round' : 'Rounds'} ${v.join(', ')}${of}`;
-    if (Math.abs(off) > 3) out.push(`It fits a form ${Math.abs(off).toFixed(1)} % ${off > 0 ? 'larger' : 'smaller'} than asked for${of}: the rounds do not divide any closer.`);
-    if (x.narrow.length) out.push(`${names(x.narrow)} will be pulled tight on the form.`);
-    if (x.full.length) out.push(`${names(x.full)} will lie a little full on the form.`);
-    if (x.worst > STRAINED) out.push(`One place${of} will be pulled much harder than the rest.`);
+    const off = 100 * (x.size - 1), names = (v: number[]) => `${v.length === 1 ? 'Round' : 'Rounds'} ${v.join(', ')}`, say = (t: string) => out.push(x.name && p.pieces.length > 1 ? `${x.name}: ${t[0].toLowerCase()}${t.slice(1)}` : t);
+    if (Math.abs(off) > 3) say(`It fits a form ${Math.abs(off).toFixed(1)} % ${off > 0 ? 'larger' : 'smaller'} than asked for; the rounds do not divide any closer.`);
+    if (x.narrow.length) say(`${names(x.narrow)} will be pulled tight on the form.`);
+    if (x.full.length) say(`${names(x.full)} will lie a little full on the form.`);
+    if (x.worst > STRAINED) say('One place will be pulled much harder than the rest.');
   }
   return out;
 }

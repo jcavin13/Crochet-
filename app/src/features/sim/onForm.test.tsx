@@ -54,7 +54,7 @@ describe('the On a form view', () => {
     for (const f of ['SimView.tsx', 'index.tsx']) { const src = readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8'); expect(src, f).toMatch(/\.\.\.\((fits\?\.ok|status\?\.hasForm) \? \[\{ value: 'form' as const, label: 'On a form'/); }
   });
   it('a form is light under dark or blue thread, blue-grey under light thread', () => {
-    const of = (hex: string) => formColor(compilePattern(TEXT.replace('notation: 2', `notation: 2\ncolors: A Test ${hex}`)).pattern!); expect(of('#f6f3ec')).toBe(of('#ecd98a')); expect(of('#3f6a55')).not.toBe(of('#f6f3ec')); expect(of('#a9c3d6')).toBe(of('#3f6a55'));
+    const of = (hex: string) => formColor(compilePattern(TEXT.replace('notation: 2', `notation: 2\ncolors: A Test ${hex}`)).pattern!); expect(of('#f6f3ec')).toBe(of('#ecd98a')); expect(of('#3f6a55')).not.toBe(of('#f6f3ec')); expect(of('#a9c3d6')).toBe(of('#3f6a55')); expect(of('#3f6a55; B White #f6f3ec')).toBe(of('#f6f3ec')); expect(of('#3f6a55; B Red #a83232')).toBe(of('#3f6a55'));
   });
 });
 

@@ -36,6 +36,12 @@ describe('the designs', () => {
     // followed with a hook, without the compiler, up to the flounces; counts as written
     pieces(p.text).forEach((t, k) => { const own = p.pieces[k].rounds, n = own.findIndex((r) => r.flounce); expect(followed(t).length).toBe(n < 0 ? own.length : n); });
   });
+  it('other sizes come out as asked, or say that they do not', { timeout: 60000 }, () => {
+    const at = (id: string, size: FormStyle['design']['size'], tries = 6) => planForm({ ...FORM_STYLES.find((s) => s.id === id)!.design, size }, tries);
+    for (const [id, size] of [['garland-tree', { wide: 60, high: 90 }], ['chapel-bell', { ball: 60, wide: 98, high: 95 }], ['petal-egg', { wide: 45, high: 60 }], ['twisted-icicle', { wide: 30, high: 160 }]] as const) { const p = at(id, size); expect(p.warnings, id).toEqual([]); for (const x of p.pieces) expect(Math.abs(x.size - 1), id).toBeLessThan(0.03); }
+    const odd = at('shell-egg', { wide: 45, high: 60 }, 2); expect(odd.pieces.some((x) => Math.abs(x.size - 1) > 0.03)).toBe(true); expect(odd.warnings.join(' ')).toMatch(/(Blunt|Pointed) half: it fits a form \d+\.\d % larger than asked for; the rounds do not divide any closer\./);
+    expect(() => at('star-bell', { ball: 60, wide: 98, high: 95 })).toThrow('This cannot be worked out in this size.');
+  });
   it('are as large as asked: card, ball, egg or jar', () => {
     for (const s of FORM_STYLES) for (const f of formsOf(s.design)) { const z = s.design.size; expect([f.wide ?? f.around, f.high]).toEqual([z.wide ?? z.around, z.high]); }
     for (const id of ['little-town', 'church-windows', 'diamond-panes', 'shell-lantern']) { const p = plan(FORM_STYLES.find((s) => s.id === id)!); expect(p.pieces[0].tall! / p.design.size.high!, id).toBeGreaterThan(0.93); expect(p.pieces[0].tall! / p.design.size.high!, id).toBeLessThan(1.05); }
@@ -65,6 +71,11 @@ describe('the written pattern', () => {
       const p = plan(s), k = p.pieces[0].rounds.findIndex((r) => r.before?.[0].startsWith('Put the ball')), n = p.pieces[0].rounds.map((r) => r.count);
       expect(k).toBeGreaterThan(3); expect(n[k]).toBeLessThan(n[k - 1]); expect(Math.max(...n.slice(0, k))).toBe(n[k - 1]); expect(p.text).toMatch(/make Left wing: Wing\.\nmake Right wing: Wing\.\nmake Halo: Halo\./);
     }
+  });
+  it('a picture on a lantern: its windows are closed by stitches in their loops, and it stands on the band below', () => {
+    const rs = plan(FORM_STYLES.find((s) => s.id === 'little-town')!).pieces[0].rounds, k = rs.findIndex((r) => /dc in next 2 sts, ch 5, sk next ch-5 sp, dc in next 3 sts, ch 5, sk next ch-5 sp, dc in next 2 sts/.test(r.text));
+    expect(k).toBeGreaterThan(4); expect(rs[k + 1].text).toContain('dc in next 2 sts, 3 dc in next ch-5 sp, dc in next 3 sts, 3 dc in next ch-5 sp, dc in next 2 sts'); expect(rs[k + 4].text).not.toMatch(/ch 5/); expect(rs[k + 4].count).toBeGreaterThan(80);
+    for (const r of rs) for (const m of r.text.matchAll(/ch (\d+)/g)) expect(Number(m[1])).toBeLessThan(r.n === 1 ? 100 : 21);
   });
   it('a flounce goes into loops that were left for it: the round after takes the back loops, and there are three to every shell', () => {
     const p = plan(FORM_STYLES.find((s) => s.design.idea === 'tiers')!), rs = p.pieces[0].rounds, at = rs.filter((r) => r.flounce).map((r) => Number(/flo of next st of Rnd (\d+)/.exec(r.text)![1]));

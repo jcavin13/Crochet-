@@ -7,10 +7,10 @@ import { categoryKey, diameterFor } from '@/core/yarn';
 import { Card } from '@/ui';
 import { roundNames } from './onBall';
 
-/** A form whose colour nobody chose: a quiet blue-grey under light thread, pale card under dark or blue thread. */
+/** A form whose colour nobody chose: pale card where all the thread is dark or blue, else a quiet blue-grey, on which light thread shows. */
 export function formColor(pattern: Pattern): string {
-  const hex = pattern.meta.palette?.[0]?.hex ?? '#ffffff', [r, g, b] = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
-  return 0.3 * r + 0.59 * g + 0.11 * b < 130 || b > r + 25 ? '#d9cdb6' : '#7f93a3';
+  const used = pattern.meta.palette ?? [], dark = (hex: string) => { const [r, g, b] = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16)); return 0.3 * r + 0.59 * g + 0.11 * b < 130 || b > r + 25; };
+  return used.length && used.every((c) => dark(c.hex ?? '#ffffff')) ? '#d9cdb6' : '#7f93a3';
 }
 /** The forms a pattern names in its header, or null. */
 export function formOptions(pattern: Pattern, params: ParamSet): FormOptions | null {
