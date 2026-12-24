@@ -8,8 +8,13 @@
 }
 .bk-p { margin: 0; }
 .bk-grow { flex: 1; }
-.bk-toolbar { display: flex; align-items: center; gap: var(--s-2); }
-.bk-undo { display: flex; gap: 2px; }
+/* designs to start from: the name, how it is made, its colours */
+.bk-starts__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s-2); }
+.bk-start { width: 100%; display: flex; align-items: center; gap: var(--s-3); min-height: 64px; padding: var(--s-2) var(--s-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.bk-start:hover { border-color: var(--accent); }
+.bk-start > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.bk-start__bands { flex: none; display: flex; flex-direction: column; width: 40px; height: 48px; border-radius: var(--radius-sm); overflow: hidden; }
+.bk-start__bands i { flex: 1; }
 
 /* steps */
 .bk-step { padding: 0; overflow: hidden; }
@@ -23,7 +28,7 @@
 .bk-step[open] .bk-step__chev { transform: rotate(90deg); }
 .bk-step__body { padding: 0 var(--s-3) var(--s-4); border-top: 1px solid var(--border); padding-top: var(--s-3); }
 .bk-seg { width: 100%; }
-.bk-seg .ui-seg__opt { flex: 1; }
+.bk-seg .ui-seg__opt { flex: 1 1 auto; padding-inline: 6px; white-space: nowrap; }
 
 .bk-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .bk-toggle, .bk-chip {

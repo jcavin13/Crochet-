@@ -1,0 +1,48 @@
+/* The shared top of the designer pages (DesignerHeader.tsx) */
+.dh { display: flex; flex-direction: column; gap: var(--s-2); margin-bottom: var(--s-4); }
+.dh-row { display: flex; align-items: center; gap: var(--s-2); }
+.dh-title { flex: 1; min-width: 0; margin: 0; font-size: var(--text-3xl); line-height: 1.1; }
+.dh-kind { color: var(--ink-2); }
+.dh-actions { display: flex; gap: var(--s-2); flex: none; }
+
+/* one line on what it does, and the rest on request: one control, so that it takes no row of its own */
+.dh-how { font-size: var(--text-md); color: var(--ink-2); }
+.dh-how > summary { min-height: var(--tap); padding-block: 10px; list-style: none; cursor: pointer; line-height: 1.5; }
+.dh-how > summary::-webkit-details-marker { display: none; }
+.dh-more { margin-left: var(--s-1); font-size: var(--text-sm); font-weight: 600; color: var(--accent); white-space: nowrap; }
+.dh-more::after { content: ''; display: inline-block; width: 0.4em; height: 0.4em; margin-left: 0.45em; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-25%) rotate(45deg); }
+.dh-how[open] .dh-more::after { transform: translateY(10%) rotate(225deg); }
+.dh-how__body { max-width: 70ch; padding: 0 0 var(--s-2); font-size: var(--text-sm); line-height: 1.5; }
+.dh-how__body p { margin: 0 0 var(--s-2); }
+
+/* start, surprise, undo, redo: always in this order */
+.dh-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
+.dh-tool {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: var(--tap); padding: 0 var(--s-3);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink);
+  font: inherit; font-size: var(--text-sm); font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.dh-tool svg { flex: none; color: var(--accent); }
+.dh-tool:hover { border-color: var(--accent); }
+.dh-tool[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.dh-tool--lucky { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, var(--accent-soft)); }
+.dh-tool--lucky[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.dh-undo { display: flex; gap: var(--s-1); }
+.dh-undo .ui-iconbtn { border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); }
+.dh-undo .ui-iconbtn:disabled { opacity: 0.45; }
+.dh-note { margin: 0; font-size: var(--text-sm); color: var(--ink-2); }
+
+@media (max-width: 759px) {
+  .dh { gap: var(--s-1); margin-bottom: var(--s-3); }
+  .dh-title { font-size: var(--text-xl); }
+  .dh-kind { font-size: var(--text-md); white-space: nowrap; }
+  /* a long name and its kind do not fit beside Save; the kind stands right below, in the choice or the picture */
+  .dh-title[data-long] .dh-kind { display: none; }
+  .dh-how { font-size: var(--text-sm); }
+  .dh-how > summary { padding-block: 4px; line-height: 1.4; }
+  .dh-tool { padding: 0 10px; }
+  .dh-undo { margin-left: auto; gap: 2px; }
+}
+@media (max-width: 380px) { .dh-tools { gap: 6px; } .dh-tool { padding: 0 8px; gap: 4px; } .dh-undo { gap: 0; } }

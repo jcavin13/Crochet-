@@ -21,7 +21,7 @@ import { analyzeFlatness, plainFlatness } from '@/core/flatness';
 import { compilePattern, copyIn } from '@/core/notation';
 import { paramsFile } from '@/core/params';
 import {
-  PIXEL_EXAMPLES,
+  type PixelExampleSpec,
   PIXEL_STITCH_KINDS,
   buildRowByRowGuide,
   checkPixelGrid,
@@ -58,7 +58,6 @@ import {
   Input,
   Menu,
   Page,
-  PageHeader,
   SegmentedControl,
   Select,
   ShapeBadge,
@@ -72,7 +71,9 @@ import { useSelectTool } from './SelectTool';
 import { useStampTool } from './StampPicker';
 import { MOSAIC_GUIDE, asMosaic, changedNote, changedOnly, settle } from './mosaicEdit';
 import { useMosaic, type MosaicBrush } from './useMosaic';
+import { DesignerHeader, SaveOpen } from '@/app/DesignerHeader';
 import { ShapeSwitch, TECHNIQUES_BY_SHAPE } from './ShapeSwitch';
+import { StartsDialog } from './Starts';
 import { samePicture } from './shapeSwitch';
 import { YarnPreview } from './preview/YarnPreview';
 import { YarnAmounts } from './amounts/YarnAmounts';
@@ -166,6 +167,7 @@ export function PixelEditor({
   const navigate = useNavigate();
 
   const [pane, setPane] = useState('canvas');
+  const [starts, setStarts] = useState(false);
   const [editingPalette, setEditingPalette] = useState(false);
   const [doneRows, setDoneRows] = useState<Set<number>>(() => new Set());
   const [importDither, setImportDither] = useState(false);
@@ -573,28 +575,44 @@ export function PixelEditor({
       : `≈ ${(dims.widthMm / 10).toFixed(1)} × ${(dims.heightMm / 10).toFixed(1)} cm (est., not measured)`;
 
   const headerActions = (
-    <>
-      <Button variant="primary" icon="library" onClick={handleSave}>
-        Save to my patterns
-      </Button>
-      <Menu
-        label="Open in…"
-        trigger={<Button icon="more">Open in…</Button>}
-        items={[
-          { label: 'Editor', icon: 'edit', onSelect: () => navigate(patternHref('editor', ensureSaved())) },
-          { label: 'Symbol chart', icon: 'chart', onSelect: () => navigate(patternHref('chart', ensureSaved())) },
-          {
-            label: tooBigForCounter ? 'Counter (too big — tally instead)' : 'Counter',
-            icon: 'counter',
-            onSelect: () =>
-              navigate(tooBigForCounter ? '/counter/tally' : patternHref('counter', ensureSaved())),
-          },
-          'separator',
-          { label: 'Copy share link', icon: 'copy', onSelect: () => copyShareLink(written.text) },
-        ]}
-      />
-    </>
+    <SaveOpen
+      onSave={handleSave}
+      items={[
+        { label: 'Editor', icon: 'edit', onSelect: () => navigate(patternHref('editor', ensureSaved())) },
+        { label: 'Chart', icon: 'chart', onSelect: () => navigate(patternHref('chart', ensureSaved())) },
+        {
+          label: tooBigForCounter ? 'Counter (too big — tally instead)' : 'Counter',
+          icon: 'counter',
+          onSelect: () =>
+            navigate(tooBigForCounter ? '/counter/tally' : patternHref('counter', ensureSaved())),
+        },
+        'separator',
+        { label: 'Copy share link', icon: 'copy', onSelect: () => copyShareLink(written.text) },
+      ]}
+    />
   );
+
+  /** One of the premade grids, as it was frozen. */
+  const loadExample = (ex: PixelExampleSpec) => {
+    const nextGrid = ex.build();
+    setHist((h) => pushHistory(h, nextGrid));
+    setState({
+      ...stateRef.current,
+      grid: nextGrid,
+      shapePair: undefined,
+      earlierPictures: undefined,
+      paramsId: ex.paramsId,
+      sourceKind: 'example',
+      activeColorKey: nextGrid.palette[1]?.key ?? nextGrid.palette[0]?.key ?? 'A',
+      roundSymOrder:
+        nextGrid.shape === 'round'
+          ? clampRoundSymOrder(nextGrid, state.roundSymOrder)
+          : state.roundSymOrder,
+    });
+    setDoneRows(new Set());
+    setStarts(false);
+    toast(`Loaded ${ex.title}`);
+  };
 
   const yarnView = { grid: workedGrid, params, pattern: compiled.pattern, effectivePlan: written.effectivePlan };
 
@@ -602,12 +620,7 @@ export function PixelEditor({
   const canvasPane = (
     <div className="px-col">
       <Card className="px-canvas-card">
-        <ShapeSwitch state={state} params={params} commitGrid={(g, patch) => { commitGrid(g, patch); setDoneRows(new Set()); }} patchState={patchState}>
-          <div className="px-history" role="group" aria-label="Undo and redo">
-            <IconButton icon="undo" label="Undo" disabled={!hist.past.length} onClick={doUndo} />
-            <IconButton icon="redo" label="Redo" disabled={!hist.future.length} onClick={doRedo} />
-          </div>
-        </ShapeSwitch>
+        <ShapeSwitch state={state} params={params} commitGrid={(g, patch) => { commitGrid(g, patch); setDoneRows(new Set()); }} patchState={patchState} />
         <div className="px-toolbar" ref={toolsRef}>
           <SegmentedControl<PaintTool>
             label="Canvas tool"
@@ -770,10 +783,6 @@ export function PixelEditor({
           onPoint={pointTool?.onPoint}
           overlay={pointTool?.overlay ?? mosaic.overlay}
           actions={
-            <>
-              <Button size="sm" icon="sparkle" title={seedWords(state.seed + 1)} onClick={handleSurprise}>
-                Surprise me
-              </Button>
               <Button
                 size="sm"
                 variant="ghost"
@@ -782,7 +791,6 @@ export function PixelEditor({
               >
                 Clear
               </Button>
-            </>
           }
         />
         <YarnPreview {...yarnView} place="under">{pointTool?.panel}</YarnPreview>
@@ -897,7 +905,7 @@ export function PixelEditor({
 
             {state.grid.mode === 'color' && (
               <Select
-                label="Palette preset"
+                label="A set of colours"
                 value=""
                 onChange={(e) => {
                   const chosen = PALETTES.find((p) => p.id === e.target.value);
@@ -907,7 +915,7 @@ export function PixelEditor({
                   commitGrid(next, { activeColorKey: nextPal[1]?.key ?? 'A' });
                 }}
               >
-                <option value="">Choose a preset…</option>
+                <option value="">Choose one…</option>
                 {PALETTES.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
@@ -1100,10 +1108,10 @@ export function PixelEditor({
         </div>
       </details>
 
-      {/* Examples, saved pixel designs (E5) & image import */}
+      {/* Saved pixel designs (E5) & image import (the premade ones open from the header) */}
       <details className="ui-card px-details">
         <summary>
-          <span>Examples, saved grids &amp; image import</span>
+          <span>Saved grids &amp; image import</span>
           <Icon name="chevron-down" size={18} />
         </summary>
         <div className="px-details__body">
@@ -1127,39 +1135,6 @@ export function PixelEditor({
               ))}
             </Select>
           )}
-
-          <Select
-            label="Load an original example"
-            value=""
-            onChange={(e) => {
-              const ex = PIXEL_EXAMPLES.find((x) => x.id === e.target.value);
-              if (!ex) return;
-              const nextGrid = ex.build();
-              setHist((h) => pushHistory(h, nextGrid));
-              setState({
-                ...state,
-                grid: nextGrid,
-                shapePair: undefined,
-                earlierPictures: undefined,
-                paramsId: ex.paramsId,
-                sourceKind: 'example',
-                activeColorKey: nextGrid.palette[1]?.key ?? nextGrid.palette[0]?.key ?? 'A',
-                roundSymOrder:
-                  nextGrid.shape === 'round'
-                    ? clampRoundSymOrder(nextGrid, state.roundSymOrder)
-                    : state.roundSymOrder,
-              });
-              setDoneRows(new Set());
-              toast(`Loaded ${ex.title}`);
-            }}
-          >
-            <option value="">Choose one of {PIXEL_EXAMPLES.length} examples…</option>
-            {PIXEL_EXAMPLES.map((ex) => (
-              <option key={ex.id} value={ex.id}>
-                {ex.title} — {copy(ex.matrixCell)}
-              </option>
-            ))}
-          </Select>
 
           <hr className="px-divider" />
 
@@ -1472,14 +1447,19 @@ export function PixelEditor({
 
   return (
     <Page wide className="px-page">
-      <PageHeader
-        kicker="Design studio"
-        title="Pixel grid"
-        description={copy(
-          'Paint tapestry, corner-to-corner, mosaic, filet lace or relief stitch pictures on flat or round grids. Every design builds a checked written pattern.',
-        )}
+      <DesignerHeader
+        page="pixel"
+        kind={state.grid.shape === 'round' ? 'round' : 'flat'}
         actions={headerActions}
+        start={{ onClick: () => setStarts(true) }}
+        surprise={{ onClick: handleSurprise, title: seedWords(state.seed + 1) }}
+        history={{ undo: hist.past.length ? doUndo : undefined, redo: hist.future.length ? doRedo : undefined }}
+        how={<>
+          <p>{copy('Paint a picture in tapestry, corner-to-corner, mosaic, filet lace or relief stitches, on a flat grid worked in rows or on a round one worked from the centre: choose Flat or Round above the drawing.')}</p>
+          <p>Every design makes a checked written pattern, square by square. Surprise me keeps the shape, the technique and the size you have.</p>
+        </>}
       />
+      <StartsDialog open={starts} onClose={() => setStarts(false)} shape={state.grid.shape} onPick={loadExample} />
       <SplitPane
         label="Pixel grid editor"
         className="px-split"

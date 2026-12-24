@@ -187,3 +187,11 @@
 .ami-whole { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-3); padding: var(--s-2) var(--s-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: var(--text-sm); }
 .ami-whole svg { flex: none; color: var(--accent); }
 .ami-whole a { font-weight: 650; }
+
+/* shapes to start from */
+.ami-shapename { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 600; }
+.ami-starts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--s-2); }
+.ami-start { width: 100%; height: 100%; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ami-start:hover, .ami-start[aria-pressed="true"] { border-color: var(--accent); }
+.ami-start > span { display: flex; flex-direction: column; min-width: 0; }
+.ami-start__pic { flex: none; width: 56px; height: 56px; }

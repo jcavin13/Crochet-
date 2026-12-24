@@ -1,0 +1,14 @@
+/* the written pattern on paper (PatternPaper.tsx) */
+.pp-sheet { display: none; }
+@media print {
+  body.pp-printing { background: #fff; }
+  body.pp-printing > *:not(.pp-sheet) { display: none !important; }
+  body.pp-printing > .pp-sheet { display: block; color: #000; font: 11pt/1.5 var(--font-body); }
+  .pp-sheet h1 { font: 600 20pt var(--font-display); margin: 0 0 8pt; }
+  .pp-sheet dl { margin: 0 0 10pt; padding: 0 0 8pt; border-bottom: 0.75pt solid #000; font-size: 9.5pt; }
+  .pp-sheet dl > div { display: flex; gap: 8pt; }
+  .pp-sheet dt { flex: none; width: 88pt; font-weight: 600; }
+  .pp-sheet dd { margin: 0; }
+  .pp-sheet p { margin: 0 0 3pt; break-inside: avoid; overflow-wrap: anywhere; }
+  .pp-sheet .pp-note { font-style: italic; }
+}
