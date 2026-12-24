@@ -355,7 +355,7 @@ function placeShut(net: Network, p: SewnPart, S: Shape, Q: Placed, firstOf: numb
   const A = placedSpot(net, Q, firstOf, p.from!), B = placedSpot(net, Q, firstOf, p.until!), u = unit(sub(B, A)), m = mean([A, B]);
   const n = unit(across(facing(Q, m, Math.max(len(sub(B, A)) / 2, 2 * S.w)), u)), c = add(m, n, land(Q, m, n) ?? 0), way = wayOf(p.ways, n), w0 = way && across(way, u);
   const { bend: ask, q: q0 } = angleTo(n, w0 && len(w0) > 0.05 ? unit(w0) : null), q = unit(across(q0, u)), k = cross(n, q), f: Frame = { o: c, n, q, k }, top = S.Z[S.Z.length - 1], N = S.X.length / 3;
-  const soft = Math.min(0.75 * top, 2.6 * S.rimR), over = 1.6 * S.h, X = new Float64Array(S.X.length);
+  const soft = Math.min(0.8 * top, 3.2 * S.rimR), over = 0.6 * S.h, X = new Float64Array(S.X.length);
   /** across (along −k) and out of the part's middle plane, near the edge pressed flat */
   const section = (v: V) => {
     const r = Math.hypot(v[0], v[1]), a = Math.atan2(v[1], v[0]), t = Math.max(0, top - v[2]) / soft, g = t >= 1 ? 0 : (1 - t * t * (3 - 2 * t));
@@ -368,8 +368,8 @@ function placeShut(net: Network, p: SewnPart, S: Shape, Q: Placed, firstOf: numb
   const side: V = [-k[0], -k[1], -k[2]], sec = Array.from({ length: N }, (_, i) => section(at(S.X, i)));
   const L = landing(Q, n, S.rim.map((i) => ({ x: sec[i].x, p: add(c, side, sec[i].x) })));
   const lay = (bend: number) => {
-    // a part that hangs has its inner side straight down from the seam, and all of its thickness outside that
-    const hang = Math.min(1, bend / (0.5 * Math.PI));
+    // a part that hangs has its inner side nearly straight down from the seam, and most of its thickness outside that
+    const hang = 0.6 * Math.min(1, bend / (0.5 * Math.PI));
     for (let i = 0; i < N; i++) {
       const t = top - S.X[3 * i + 2], M = middle({ ...f, o: add(c, n, L.mid + LIFT * S.w) }, bend, over, t), out: V = [-M.q[0], -M.q[1], -M.q[2]];
       const z = add(add(add(M.p, side, sec[i].x), out, sec[i].y + hang * sec[i].out), M.d, (L.at(sec[i].x) - L.mid) * fade(t, Math.max(4 * S.h, soft)));
@@ -551,12 +551,19 @@ function details(net: Network, placed: Map<number, Placed>): ShownDetail[] {
       });
       return pts;
     };
+    /** a smooth line through the places */
+    const curve = (P: V[]): V[] => P.flatMap((b, k): V[] => {
+      if (k + 1 === P.length) return [b];
+      const a = P[Math.max(0, k - 1)], c = P[k + 1], e = P[Math.min(P.length - 1, k + 2)];
+      return [0, 0.25, 0.5, 0.75].map((t) => [0, 1, 2].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - e[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + e[q]) * t * t * t)) as V);
+    });
     /** the point a share t of the way along a line of corners */
     const along = (P: V[], t: number): V => { const s = t * (P.length - 1), k = Math.min(P.length - 2, Math.floor(s)); return add(P[k], sub(P[k + 1], P[k]), s - k); };
     const lines = d.lines.flatMap((l): { at: V; out: V }[][] => {
       if (d.kind === 'eye') return [[on(spot(l[0]), Math.max(1.6 * w, d.mm ?? 0))]];
       const P = l.map(spot);
-      if (d.kind === 'line') return [run(P)];
+      // a line of several stitches is a curve (backstitch); one of two or three has its corners
+      if (d.kind === 'line') return [run(P.length < 4 ? P : curve(P))];
       // satin stitch: side by side from the first edge to the rest of the outline
       const rest = [P[0], ...P.slice(2).reverse(), P[1]], n = Math.max(3, Math.round(len(sub(P[1], P[0])) / (0.26 * w)));
       return Array.from({ length: n }, (_, k) => { const t = (k + 0.5) / n; return run([along([P[0], P[1]], t), along(rest, t)]); });

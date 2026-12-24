@@ -965,7 +965,7 @@ behind, 0.3 stitch widths either side of the middle. A piece `laid flat` keeps i
 * *Pointing.* The middle line leaves the surface along the normal and turns smoothly to the direction asked for within 2·θ·ρ (θ the angle, ρ the radius at the seam, so that the inner side of the bend is not
   squeezed); a part more than five radii long turns over 0.7 of its length. If a stitch away from the seam came nearer to the piece it is sewn to than half a
   stitch, the part turns only as far as it can: it rests there (`resting`).
-* *Shut edge.* Near the seam the tube's section goes over into a flat edge half its stitches wide, and it turns within 1.6 rounds, like a hinge. When it hangs, its inner side goes straight down from the seam.
+* *Shut edge.* Near the seam the tube's section goes over into a flat edge half its stitches wide, and it folds over there within 0.6 of a round, like a hinge. When it hangs, its inner side goes nearly straight down from the seam.
 * *Flat.* The sheet stands on the line between its two ends and turns only round that line. Pointing down it goes on step by step, half a stitch clear of the surface: it hangs over what
   is below. Cupped, it is bent round its middle line until its ends lie where the pattern says.
 * *Edge to edge.* Along the axis of the other piece; the two last rounds are brought to the same ring, fading over five rounds.

@@ -138,7 +138,7 @@ describe('a stuffed part with its edge sewn shut', () => {
     expect(s.r.toy!.buried).toEqual([]);
     for (const n of ['Left arm', 'Right arm']) {
       const top = mean(s.last(n)), tip = mean(s.round(n, 1));
-      expect(top[2] - tip[2]).toBeGreaterThan(40);
+      expect(top[2] - tip[2]).toBeGreaterThan(30);
       expect(Math.max(...onBody(s, n))).toBeLessThan(1.2 * s.w);
       const wide = (r: number) => { const R = s.round(n, r), y = R.map((p) => p[1]); return Math.max(...y) - Math.min(...y); }, deep = (r: number) => { const R = s.round(n, r), c = mean(R); return Math.min(...R.map((p) => far(p, c))); };
       // half its twelve stitches wide at the seam; as wide as deep near the end

@@ -178,7 +178,7 @@ function turtle(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
   m.make('Head', hd);
   const s = m.site('Head', hd, -1, Math.round(hd.rounds.length * 0.35)), round = m.slope(body, -16), o = m.open('Head', hd, body, round, m.mid(body, round), { ways: ['forwards', 'up'], turn: at(s.spot, 'top') });
   explain(m, `Head: sew the open neck to Rnds ${o.from} to ${o.to} of the body, in the middle of the front, so that the head looks forwards and a little up.`);
-  eyes({ ...g, head: s }, s, m.share(s, 0.26), L.eyeOut * RAD, eyeSize(L.eye * H * p.eyes));
+  eyes({ ...g, head: s }, s, m.share(s, 0.13), 57 * RAD, eyeSize(L.eye * H * p.eyes));
   const mr = Math.max(2, m.share(s, 0.1)), [a, b] = m.pair(s, mr + 1, 118 * RAD), low = whole(m, s, mr, Math.PI);
   m.say(`mouth on Head: in K, from st ${a} of Rnd ${mr + 1} to st ${low} of Rnd ${mr} to st ${b} of Rnd ${mr + 1}.`, 'Mouth: backstitch in a curve below the nose.');
   /* legs and tail under the rim */

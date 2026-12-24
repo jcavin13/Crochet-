@@ -4,7 +4,7 @@ import type { Def, Site } from './maker';
 import { along, at, both, CLOSE, explain, FIRM, FLAT, LIGHT, moved, RAD, spanOf, whole, type Placed, type Stage, type Ways } from './stage';
 import type { Role } from './types';
 
-export const eyeSize = (mm: number) => Math.max(4, Math.min(24, Math.round(mm)));
+export const eyeSize = (mm: number) => Math.max(5, Math.min(24, Math.round(mm)));
 const howEyes = (g: Stage, mm: number) => `${mm} mm, ${g.d.eyes === 'stitched' ? 'stitched in K, ' : ''}`;
 
 /** Two eyes, either side of the front. */
@@ -60,9 +60,9 @@ function muzzle(g: Stage) {
   switch (d.muzzle) {
     case 'none': {
       if (d.extras.includes('eyebumps') || d.posture === 'low' || d.posture === 'arms') { smile(g, head, d.extras.includes('eyebumps') ? 4 : d.species === 'whale' ? L.eyeUp - 17 : L.eyeUp - 12, d.extras.includes('eyebumps') ? 34 : d.species === 'whale' ? 24 : 11); return; }
-      const r = m.slope(head, L.eyeUp - 13), [l, q] = m.pair(head, r, 6 * RAD), low = Math.min(head.hi, head.down ? r + 2 : r - 2);
-      m.say(`nose on ${head.name}: in K, filled, from st ${l} of Rnd ${r} to st ${q} of Rnd ${r} to ${m.spotOn(head, low, m.mid(head, low))}.`, 'Nose: satin stitch, a small triangle with its point down.');
-      smile(g, head, L.eyeUp - 27, 12);
+      const down = head.down ? 1 : -1, r = m.slope(head, L.eyeUp - 13), mid = (k: number) => m.spotOn(head, r + k * down, m.mid(head, r + k * down)), [l, q] = m.pair(head, r, 7 * RAD), [a, b] = m.pair(head, r + 2 * down, 12 * RAD);
+      m.say(`nose on ${head.name}: in K, filled, from st ${l} of Rnd ${r} to st ${q} of Rnd ${r} to ${mid(1)}.`, 'Nose: satin stitch, a small triangle with its point down.');
+      m.say(`mouth on ${head.name}: in K, from ${mid(1)} to ${mid(3)} and from st ${a} of Rnd ${r + 2 * down} to ${mid(3)} to st ${b} of Rnd ${r + 2 * down}.`, 'Mouth: one straight stitch down from the nose, then a line up to either side.');
       return;
     }
     case 'round': case 'pointed': {
