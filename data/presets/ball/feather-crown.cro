@@ -1,0 +1,46 @@
+title: Feather crown
+terms: US
+notation: 2
+yarn: thread-10
+hook: 1.5mm
+params: thread-10_1.5mm
+colors: A Ice blue #a9c3d6
+source: generated (lace ball designer)
+license: CC0-1.0
+notes: A stiffened lace ball, about 7.9 cm across, for hanging up. 8 repeats round. Two halves; the second is joined to the first in its last round. About 36 m of thread (an estimate). Stitch sizes are estimates too: what counts is that the balloon is blown up until the lace is taut. Not a toy.
+
+# Right side facing you all the time; do not turn.
+piece First half:
+Rnd 1 (A): mr, ch 4 (counts as tr), ch 2, (tr, ch 2) in ring x7, join. (8 tr, 8 ch-2 sps)
+Rnd 2: sl st in next ch-2 sp, ch 3 (counts as dc), dc in same sp, ch 1, 2 dc in same sp, *(2 dc, ch 1, 2 dc) in next ch-2 sp* x7, join. (32 dc, 8 ch-1 sps)
+Rnd 3: sl st in next st, sl st in next ch-1 sp, ch 3 (counts as dc), ch 1, dc in same sp, ch 5, *(dc, ch 1, dc) in next ch-1 sp, ch 5* x7, join. (16 dc, 8 ch-1 sps, 8 ch-5 sps)
+Rnd 4: sl st in next ch-1 sp, ch 3 (counts as dc), dc in same sp, ch 1, 2 dc in same sp, ch 5, sk next ch-5 sp, *(2 dc, ch 1, 2 dc) in next ch-1 sp, ch 5, sk next ch-5 sp* x7, join. (32 dc, 8 ch-1 sps, 8 ch-5 sps)
+Rnd 5: sl st in next st, sl st in next ch-1 sp, ch 3 (counts as dc), dc in same sp, ch 1, 2 dc in same sp, ch 7, sk next ch-5 sp, *(2 dc, ch 1, 2 dc) in next ch-1 sp, ch 7, sk next ch-5 sp* x7, join. (32 dc, 8 ch-1 sps, 8 ch-7 sps)
+Rnd 6: sl st in next st, sl st in next ch-1 sp, ch 3 (counts as dc), dc in same sp, ch 1, 2 dc in same sp, ch 9, sk next ch-7 sp, *(2 dc, ch 1, 2 dc) in next ch-1 sp, ch 9, sk next ch-7 sp* x7, join. (32 dc, 8 ch-1 sps, 8 ch-9 sps)
+Rnd 7: sl st in next st, sl st in next ch-1 sp, ch 3 (counts as dc), dc in same sp, ch 1, 2 dc in same sp, ch 5, sc in next ch-9 sp, ch 5, *(2 dc, ch 1, 2 dc) in next ch-1 sp, ch 5, sc in next ch-9 sp, ch 5* x7, join. (40 sts, 8 ch-1 sps, 16 ch-5 sps)
+Rnd 8: sl st in next st, sl st in next ch-1 sp, ch 3 (counts as dc), dc in same sp, ch 1, 2 dc in same sp, ch 5, sk next ch-5 sp, sc in next st, ch 5, sk next ch-5 sp, *(2 dc, ch 1, 2 dc) in next ch-1 sp, ch 5, sk next ch-5 sp, sc in next st, ch 5, sk next ch-5 sp* x7, join. (40 sts, 8 ch-1 sps, 16 ch-5 sps)
+Rnd 9: sl st in next st, sl st in next ch-1 sp, ch 3 (counts as dc), 2 dc in same sp, ch 1, 3 dc in same sp, ch 3, sc in next ch-5 sp, ch 3, sc in next ch-5 sp, ch 3, *(3 dc, ch 1, 3 dc) in next ch-1 sp, ch 3, sc in next ch-5 sp, ch 3, sc in next ch-5 sp, ch 3* x7, join. (64 sts, 8 ch-1 sps, 24 ch-3 sps)
+Rnd 10: sl st in next 2 sts, sl st in next ch-1 sp, ch 3 (counts as dc), 2 dc in same sp, ch 1, 3 dc in same sp, ch 5, sk next ch-3 sp, sc in next ch-3 sp, ch 5, sk next ch-3 sp, *(3 dc, ch 1, 3 dc) in next ch-1 sp, ch 5, sk next ch-3 sp, sc in next ch-3 sp, ch 5, sk next ch-3 sp* x7, join. (56 sts, 8 ch-1 sps, 16 ch-5 sps)
+Rnd 11: sl st in next st, ch 1, sc in same st, ch 3, sc in next ch-1 sp, ch 3, sk next st, sc in next st, ch 3, sc in next ch-5 sp, ch 3, sc in next ch-5 sp, ch 3, *sk next st, sc in next st, ch 3, sc in next ch-1 sp, ch 3, sk next st, sc in next st, ch 3, sc in next ch-5 sp, ch 3, sc in next ch-5 sp, ch 3* x7, join, fasten off. (40 sc, 40 ch-3 sps)
+
+# The second half is the same but for its last round, which joins it on. Hold the two halves with their wrong sides together, so that both right sides are outside. The first half is then met backwards: the first join goes into the 4th last loop of its last round, the next one into the loop before that, and so on back round. That way the two patterns meet.
+piece Second half:
+Rnd 1 (A): mr, ch 4 (counts as tr), ch 2, (tr, ch 2) in ring x7, join. (8 tr, 8 ch-2 sps)
+Rnd 2: sl st in next ch-2 sp, ch 3 (counts as dc), dc in same sp, ch 1, 2 dc in same sp, *(2 dc, ch 1, 2 dc) in next ch-2 sp* x7, join. (32 dc, 8 ch-1 sps)
+Rnd 3: sl st in next st, sl st in next ch-1 sp, ch 3 (counts as dc), ch 1, dc in same sp, ch 5, *(dc, ch 1, dc) in next ch-1 sp, ch 5* x7, join. (16 dc, 8 ch-1 sps, 8 ch-5 sps)
+Rnd 4: sl st in next ch-1 sp, ch 3 (counts as dc), dc in same sp, ch 1, 2 dc in same sp, ch 5, sk next ch-5 sp, *(2 dc, ch 1, 2 dc) in next ch-1 sp, ch 5, sk next ch-5 sp* x7, join. (32 dc, 8 ch-1 sps, 8 ch-5 sps)
+Rnd 5: sl st in next st, sl st in next ch-1 sp, ch 3 (counts as dc), dc in same sp, ch 1, 2 dc in same sp, ch 7, sk next ch-5 sp, *(2 dc, ch 1, 2 dc) in next ch-1 sp, ch 7, sk next ch-5 sp* x7, join. (32 dc, 8 ch-1 sps, 8 ch-7 sps)
+Rnd 6: sl st in next st, sl st in next ch-1 sp, ch 3 (counts as dc), dc in same sp, ch 1, 2 dc in same sp, ch 9, sk next ch-7 sp, *(2 dc, ch 1, 2 dc) in next ch-1 sp, ch 9, sk next ch-7 sp* x7, join. (32 dc, 8 ch-1 sps, 8 ch-9 sps)
+Rnd 7: sl st in next st, sl st in next ch-1 sp, ch 3 (counts as dc), dc in same sp, ch 1, 2 dc in same sp, ch 5, sc in next ch-9 sp, ch 5, *(2 dc, ch 1, 2 dc) in next ch-1 sp, ch 5, sc in next ch-9 sp, ch 5* x7, join. (40 sts, 8 ch-1 sps, 16 ch-5 sps)
+Rnd 8: sl st in next st, sl st in next ch-1 sp, ch 3 (counts as dc), dc in same sp, ch 1, 2 dc in same sp, ch 5, sk next ch-5 sp, sc in next st, ch 5, sk next ch-5 sp, *(2 dc, ch 1, 2 dc) in next ch-1 sp, ch 5, sk next ch-5 sp, sc in next st, ch 5, sk next ch-5 sp* x7, join. (40 sts, 8 ch-1 sps, 16 ch-5 sps)
+Rnd 9: sl st in next st, sl st in next ch-1 sp, ch 3 (counts as dc), 2 dc in same sp, ch 1, 3 dc in same sp, ch 3, sc in next ch-5 sp, ch 3, sc in next ch-5 sp, ch 3, *(3 dc, ch 1, 3 dc) in next ch-1 sp, ch 3, sc in next ch-5 sp, ch 3, sc in next ch-5 sp, ch 3* x7, join. (64 sts, 8 ch-1 sps, 24 ch-3 sps)
+Rnd 10: sl st in next 2 sts, sl st in next ch-1 sp, ch 3 (counts as dc), 2 dc in same sp, ch 1, 3 dc in same sp, ch 5, sk next ch-3 sp, sc in next ch-3 sp, ch 5, sk next ch-3 sp, *(3 dc, ch 1, 3 dc) in next ch-1 sp, ch 5, sk next ch-3 sp, sc in next ch-3 sp, ch 5, sk next ch-3 sp* x7, join. (56 sts, 8 ch-1 sps, 16 ch-5 sps)
+Rnd 11: sk 4 corresponding ch-3 sps of Rnd 11 of First half, sl st in next st, ch 1, sc in same st, ch 1, sl st in corresponding ch-3 sp of Rnd 11 of First half, ch 1, sc in next ch-1 sp, ch 1, sl st in corresponding ch-3 sp of Rnd 11 of First half, ch 1, sk next st, sc in next st, ch 1, sl st in corresponding ch-3 sp of Rnd 11 of First half, ch 1, sc in next ch-5 sp, ch 1, sl st in corresponding ch-3 sp of Rnd 11 of First half, ch 1, sc in next ch-5 sp, ch 1, sl st in corresponding ch-3 sp of Rnd 11 of First half, ch 1, *sk next st, sc in next st, ch 1, sl st in corresponding ch-3 sp of Rnd 11 of First half, ch 1, sc in next ch-1 sp, ch 1, sl st in corresponding ch-3 sp of Rnd 11 of First half, ch 1, sk next st, sc in next st, ch 1, sl st in corresponding ch-3 sp of Rnd 11 of First half, ch 1, sc in next ch-5 sp, ch 1, sl st in corresponding ch-3 sp of Rnd 11 of First half, ch 1, sc in next ch-5 sp, ch 1, sl st in corresponding ch-3 sp of Rnd 11 of First half, ch 1* x7, join, fasten off. (40 sc)
+
+make First half: First half.
+make Second half: Second half.
+
+# Weave the ends in. Close the two rings in the middle with their starting ends.
+# Hanging loop: join the thread to a stitch of Rnd 1, ch 40, sl st in the same stitch, fasten off.
+# Stiffening: 1. Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips. 2. Push an empty round balloon through one of the holes, with its neck outside. 3. Blow it up slowly until the lace is taut all round, at about 7.9 cm across (not beyond 8.4 cm), and tie it. 4. Pull the pattern straight, both ends of the ball in line, and hang the ball up to dry for a day. 5. When the lace is hard, loosen the balloon from it all round with a blunt needle or a finger, prick it beside the knot, let the air out slowly and draw it out through the hole.
+# Balloons are dangerous for small children: a balloon that is not blown up, or a piece of a burst one, can choke a child under 8. Blow it up yourself, keep balloons away from children, and throw every piece away at once.
