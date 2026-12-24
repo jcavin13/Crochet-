@@ -1,7 +1,7 @@
 // What the page offers for each shape, and what goes with what.
 import { describe, expect, it } from 'vitest';
 import { cardSheets } from './sheets';
-import { cannot, edgesFor, FORM_IDEAS, FORM_STYLES, formLiesWell, formsNearBy, formsOf, formThreads, ideasFor, leastIn, MEASURES, nearestForm, ordersFor, planForm, SHAPES, sizeFor, sketchForm, takesSecond, VARIANTS, withForm, type FormDesign } from './index';
+import { cannot, edgesFor, FORM_IDEAS, FORM_STYLES, formLiesWell, formsNearBy, formsOf, formThreads, ideasFor, leastIn, MEASURES, nearestForm, ordersFor, planForm, SHAPES, sizeFor, sketchForm, takesSecond, tooLarge, VARIANTS, withForm, type FormDesign } from './index';
 
 const design = (id: string): FormDesign => FORM_STYLES.find((s) => s.id === id)!.design, first = (shape: string) => FORM_STYLES.find((s) => s.design.shape === shape)!.design;
 
@@ -46,6 +46,9 @@ describe('the nearest that lies well', () => {
   });
   it('is found, and lies well; it gives up in time', { timeout: 60000 }, () => {
     const d = withForm(first('egg'), { idea: 'star', order: 7, size: { high: 60 } }), n = nearestForm(d); expect(n).not.toBeNull(); expect(formLiesWell(n!)).toBe(true); expect(planForm(n!.design).text).toBe(n!.text); let t = 0; expect(nearestForm(d, 1, () => (t += 2))).toBeNull();
+  });
+  it('a star is for the crown of a small bell: said at once, and the nearest is the largest that goes', { timeout: 60000 }, () => {
+    const d = withForm(first('bell'), { idea: 'star' }); expect(d.size.ball).toBe(50); expect(tooLarge(d)).toBe(true); expect(tooLarge(design('star-bell'))).toBe(false); expect(formsNearBy(d)[0].size.ball).toBe(45); expect(nearestForm(d)!.design.size.ball).toBe(45);
   });
   it('what cannot be made is told from a fault of the program', () => { let e: unknown; try { sketchForm({ ...first('tree'), idea: 'star' }); } catch (x) { e = x; } expect(cannot(e)).toBe(true); expect(cannot(new TypeError('x'))).toBe(false); });
 });

@@ -1,6 +1,6 @@
 /** The design on the page: the quick sketch at once, the one tried on its form after it, the last one standing meanwhile. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { dressForm, edgesFor, formLiesWell, ideasFor, ordersFor, takesSecond, VARIANTS, withForm, type FormDesign, type FormKeep, type FormPlan } from '@/core/form';
+import { dressForm, edgesFor, formLiesWell, ideasFor, ordersFor, takesSecond, tooLarge, VARIANTS, withForm, type FormDesign, type FormKeep, type FormPlan } from '@/core/form';
 import { useDrawn } from '@/features/balls/useBall';
 import { keyOf } from './state';
 import { room, type Room } from './work';
@@ -84,11 +84,11 @@ export function useBarred(design: FormDesign, idle: boolean): (d: FormDesign) =>
   useEffect(() => {
     if (!idle) return;
     let on = true; const w = (work.current ??= room());
-    const go = async () => { for (const d of besides(latest.current)) { const k = keyOf(d); if (possible.has(k) || known.has(k)) continue; const a = await w.ask({ kind: 'can', design: d }); if (!on) return; if (a.ok) { possible.set(k, a.can !== false); if (a.can === false) tell((n) => n + 1); } } };
+    const go = async () => { for (const d of besides(latest.current)) { const k = keyOf(d); if (tooLarge(d) || possible.has(k) || known.has(k)) continue; const a = await w.ask({ kind: 'can', design: d }); if (!on) return; if (a.ok) { possible.set(k, a.can !== false); if (a.can === false) tell((n) => n + 1); } } };
     const t = setTimeout(() => void go(), 400);
     return () => { on = false; clearTimeout(t); w.drop(); };
   }, [key, idle]);
-  return useCallback((d: FormDesign) => possible.get(keyOf(d)) === false, []);
+  return useCallback((d: FormDesign) => tooLarge(d) || possible.get(keyOf(d)) === false, []);
 }
 
 /** Quick drawings of designs that have no photograph yet, one after the other, once the page is idle. */

@@ -46,6 +46,8 @@ export interface Scene3DProps {
   balloon?: { radius: number; color: string } | null;
   /** On a form: the forms the lace lies on. */
   forms?: ShownForms | null;
+  /** The lace lies on a form with a tip, shown or not: from its middle to its edge. */
+  tip?: number;
   /** what the gaps show; default the stuffing */
   inside?: Inside;
 }
@@ -346,7 +348,7 @@ export default function Scene3D(props: Scene3DProps) {
       style={{ touchAction: 'none' }}
     >
       {yarn ? (
-        <YarnPiece network={props.network!} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} settled={props.settled !== false} />
+        <YarnPiece network={props.network!} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} settled={props.settled !== false} tip={props.tip} />
       ) : (<>
       <hemisphereLight args={[palette.dark ? 0xc8ccd8 : 0xffffff, palette.dark ? 0x3a3128 : 0xb8a58a, palette.dark ? 1.5 : 1.7]} />
       <directionalLight position={[40, 80, 60]} intensity={palette.dark ? 1.4 : 1.6} />

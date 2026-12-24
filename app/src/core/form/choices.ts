@@ -1,7 +1,7 @@
 /** What goes with what on a form: the choices that can be offered for each shape, sizes the way a maker has them, and the nearest design that lies well. */
 import { BallError } from '../ball/types';
 import { paramSetById, paramsFile, type ParamSet } from '../params';
-import { planIfGood } from './plan';
+import { planForm, planIfGood } from './plan';
 import { suitedTo } from './suited';
 import { FormError, type Edge, type FormDesign, type FormIdea, type FormPlan, type Shape } from './types';
 
@@ -76,6 +76,10 @@ export function withForm(d: FormDesign, patch: Partial<FormDesign>): FormDesign 
   return n;
 }
 
+/** The star of the balls has rounds for a crown up to a size: on a larger ball its last round comes too high or too low. */
+const LARGEST: Readonly<Partial<Record<Shape, Partial<Record<FormIdea, number>>>>> = { bell: { star: 45 } };
+export const tooLarge = (d: FormDesign): boolean => d.size[MEASURES[d.shape][0].key]! > (LARGEST[d.shape]?.[d.idea] ?? Infinity);
+
 /** No warning at all: the size asked for to within 3 %, no round too narrow or too full, no place pulled much harder than the rest. */
 export const formLiesWell = (p: FormPlan): boolean => !p.warnings.length;
 
@@ -88,6 +92,7 @@ export function formsNearBy(d: FormDesign): FormDesign[] {
   const size = (k: number): Partial<FormDesign> => ({ size: { [m.key]: d.size[m.key]! + k * step } }), orders = [...ordersFor(d.shape, d.idea, d)].filter((n) => n !== d.order).sort((a, b) => Math.abs(a - d.order) - Math.abs(b - d.order));
   const other = d.shape === 'tree' || d.shape === 'icicle' ? MEASURES[d.shape][1] : null, wide = (k: number): Partial<FormDesign> => ({ size: { [other!.key]: d.size[other!.key]! + k * other!.step } });
   const sizes = () => { for (const k of [1, -1, 2, -2]) { add(size(k)); if (other) add(wide(k)); } };
+  if (tooLarge(d)) add({ size: { [m.key]: LARGEST[d.shape]![d.idea]! } });
   if (!given) for (const k of [1, -1]) { add(size(k)); if (other) add(wide(k)); }
   for (const order of orders.slice(0, 3)) add({ order });
   edgesFor(d).filter((e) => e !== d.edge).slice(0, 2).forEach((edge) => add({ edge }));
@@ -101,7 +106,8 @@ export function formsNearBy(d: FormDesign): FormDesign[] {
 export const cannot = (e: unknown): e is Error => e instanceof FormError || e instanceof BallError;
 /** The nearest design that lies well, or null when none of those near by does; `within` seconds, then it gives up. */
 export function nearestForm(d: FormDesign, within_ = 45, now: () => number = () => performance.now() / 1000): FormPlan | null {
-  const end = now() + within_;
-  for (const x of formsNearBy(d)) { if (now() > end) return null; try { const p = planIfGood(x); if (formLiesWell(p)) return p; } catch (e) { if (!cannot(e)) throw e; } }
+  // (the first three are worth all their drafts, those further away only a few)
+  const end = now() + within_; let k = 0;
+  for (const x of formsNearBy(d)) { if (now() > end) return null; try { const p = k++ < 3 ? planForm(x) : planIfGood(x); if (formLiesWell(p)) return p; } catch (e) { if (!cannot(e)) throw e; } }
   return null;
 }
