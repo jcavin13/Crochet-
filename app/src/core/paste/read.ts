@@ -9,8 +9,9 @@ import { compilePattern } from '../notation';
 import { cleanText } from './clean';
 import { colourAt } from './colours';
 import { unusedNumbers, unusedStitch } from './audit';
+import { flow, inRing } from './flow';
 import { takeSize } from './sizes';
-import { agrees, madeIn, parseCount, takeCount, thingsMissing, writeCount, type Count } from './count';
+import { agrees, madeIn, parseCount, takeCount, thingsMissing, uneven, writeCount, type Count } from './count';
 import { type Facts, gatherFacts, named, unalias } from './facts';
 import { type Block, type Label, makeOf, type Part, sortLines } from './lines';
 import { Phrases } from './phrase';
@@ -18,7 +19,7 @@ import { signature } from './same';
 import { PASTED_SOURCE } from './source';
 import type { Item } from './tree';
 import { has, walkItems } from './tree';
-import type { Answers, LineReport, PasteOptions, PasteResult, Place, Question, Remark } from './types';
+import type { Answers, LineReport, PasteOptions, PasteResult, RowCount, Place, Question, Remark } from './types';
 import { isP, isW, join, stitchy, type Tok } from './words';
 import { belowOf, type Pick, Writer, type Written, type WriteContext } from './write';
 
@@ -41,6 +42,10 @@ interface Work {
   hue?: Item;
   /** notes that stand before it */
   before: { text: string; line: number; more?: number[] }[];
+  /** the count of the round this one repeats: it holds here only as long as the number stays the same */
+  echo?: Count;
+  /** "repeat Row 3 until you have 10 sts": repeats of `size` rows, as many as that takes */
+  goal?: { id: number; n: number; size: number; k: number; line: number };
   /** the same with the count at its end read as work, when it may be either */
   other?: { items: Item[]; count?: Count };
   /** numbers in the words that nothing was made of */
@@ -58,6 +63,10 @@ interface RowOut {
   kind: 'Rnd' | 'Row' | 'Foundation';
   text: string;
   count: string;
+  /** stitches it makes */
+  made: number;
+  /** does the pattern itself say how many? yes: the same number; no: another one */
+  check?: 'yes' | 'no';
   colour?: string;
   fasten: boolean;
   notes: string[];
@@ -72,6 +81,8 @@ interface State {
   out: RowOut[];
   picks: Map<string, { pick: Pick; option: string; row: number }>;
   evidence: number;
+  /** the part of it that comes from numbers printed in the pattern */
+  counts: number;
   prior: number;
   remarks: Remark[];
   lostNotes: Map<number, string>;
@@ -111,6 +122,17 @@ export function readPattern(raw: string, opts: PasteOptions = {}): PasteResult {
   return assemble(raw, lines, sorted, facts, parts, reader, answers);
 }
 
+/** "– 27 dc, counting the skipped chains", "(25 sts including the turning ch)": the words behind a number are about the number. */
+function countingIn(t: Tok[]): Tok[] {
+  const i = t.findIndex((x, k) => k > 1 && x.k === 'word' && /^(?:counting|including|incl)$/i.test(x.raw) && t.slice(Math.max(0, k - 5), k).some((y) => y.k === 'num'));
+  if (i < 0) return t;
+  let e = i + 1;
+  while (e < t.length && t[e].k !== 'p') e++;
+  if (e - i > 9 || !t.slice(i, e).some((x) => isW(x, 'ch', 'tch', 'begch', 'st')) || (e < t.length && !['.', ')', ']', ','].includes(t[e].v))) return t;
+  const a = isP(t[i - 1], ',') ? i - 1 : i;
+  return [...t.slice(0, a), ...t.slice(e)];
+}
+
 class Reader {
   readonly questions = new Map<string, Question>();
   readonly remarks: Remark[] = [];
@@ -132,14 +154,14 @@ class Reader {
   private said(t: Tok[]): string { return t.map((x, i) => (i && !(x.tight && t[i - 1].line === x.line) ? ' ' : '') + x.raw).join(''); }
 
   private work(plain: Tok[], label: Label | undefined, lines: number[]): Work {
-    const toks = unalias(plain, this.f);
+    const toks = countingIn(unalias(plain, this.f));
     let count: Count | undefined;
     let t = toks;
     const fromLabel = label ? parseCount(label.paren) : undefined;
     // "Foundation:", "To begin:", "Border:" in front of the instructions
     let lead: string | undefined;
     let coloured: Item[] = [];
-    if (!label) { const c = t.findIndex((x) => isP(x, ':')); if (c > 0 && c <= 10 && !join(t.slice(0, c)).some((x, k, a) => stitchy(x) && !(isW(x, 'ch') && a[k + 1]?.k !== 'num' && a[k - 1]?.k !== 'num'))) { const pre = this.items(t.slice(0, c)).filter((x) => x.i === 'color'); if (pre.length) coloured = pre; else if (!t.slice(0, c).every((x) => x.k === 'word' && LEAD.has(x.v))) lead = this.said(t.slice(0, c)); t = t.slice(c + 1); } }
+    if (!label) { const c = t.findIndex((x) => isP(x, ':')); if (c > 0 && c <= 10 && !join(t.slice(0, c)).some((x, k, a) => stitchy(x) && !(isW(x, 'ch') && a[k + 1]?.k !== 'num' && a[k - 1]?.k !== 'num'))) { const pre = this.items(t.slice(0, c)).filter((x) => x.i === 'color'); const hue = this.onlyColour(t.slice(0, c)); if (pre.length) coloured = pre; else if (hue) coloured = [{ i: 'color', key: hue, at: { line: t[0].line, start: t[0].start, end: t[c - 1].line === t[0].line ? t[c - 1].end : t[0].end } }]; else if (!t.slice(0, c).every((x) => x.k === 'word' && LEAD.has(x.v))) lead = this.said(t.slice(0, c)); t = t.slice(c + 1); } }
     const plainToks = t;
     const got = takeCount(join(t));
     if (got.count) { count = got.count; t = got.toks; } else if (fromLabel) count = fromLabel;
@@ -188,13 +210,13 @@ class Reader {
     this.nextColour = undefined;
     const lastNo = () => { for (let k = works.length - 1; k >= 0; k--) if (works[k].kind !== 'start') return works[k].to; return carry.length ? carry[carry.length - 1].to : 0; };
     if (p.head.length) { const c = this.headColour(p.head); if (c) notes.push(); if (c) this.pendingColour = c; }
-    for (const b of p.blocks) {
+    for (const b of p.blocks.flatMap((x) => this.repeatBehind(x))) {
       if (b.t === 'note') {
         const late = works[works.length - 1];
         if (late && /^(?:fasten|finish|cut)/i.test(b.text)) { /* handled as words */ }
         notes.push({ text: b.text, line: b.line, ...(b.more ? { more: b.more } : {}) }); continue;
       }
-      if (b.t === 'free') { this.free(b, works, add, notes, [...carry, ...works], lastNo); continue; }
+      if (b.t === 'free') { this.free(b, works, add, notes, [...carry, ...works], lastNo, !!p.blocks.slice(p.blocks.indexOf(b) + 1).length && p.blocks.slice(p.blocks.indexOf(b) + 1).some((x) => x.t === 'round')); continue; }
       const L = b.label;
       if (L.every) { every = this.work(b.toks, L, b.lines); every.from = L.from; every.to = L.to; continue; }
       const nos = L.list ?? undefined;
@@ -215,15 +237,54 @@ class Reader {
   private pendingColour: { key: string; line: number } | undefined;
   private nextColour: { key: string; line: number } | undefined;
 
+  /** "Yellow:", "Light blue yarn:": nothing but the name of a colour */
+  private onlyColour(t: Tok[]): string | undefined {
+    const c = colourAt(this.f.palette, t, 0);
+    return c && t.slice(c.len).every((x) => isW(x, 'yarn', 'color')) ? c.key : undefined;
+  }
+
+  /** "Row 2: ch 3, turn, dc across. Repeat row 2 until 150 cm.": two instructions in one line */
+  private repeatBehind(b: Block): Block[] {
+    if (b.t !== 'round') return [b];
+    for (let k = 2; k < b.toks.length - 1; k++) {
+      const x = b.toks[k], p = b.toks[k - 1];
+      if (!/^(?:rep|repeat|continue)$/i.test(x.raw) || !(isP(p, '.') || isP(p, ';') || p.line !== x.line)) continue;
+      const rest = b.toks.slice(k);
+      if (rest.some((y) => isP(y, '*')) || !join(rest).some((y) => isW(y, 'until', 'till', 'til', 'times', 'more', 'for', 'x', 'twice', 'to'))) continue;
+      if (!join(b.toks.slice(0, k)).some((y) => y.k === 'stitch' || y.k === 'inc' || y.k === 'tog' || y.k === 'special') || !this.repeatOf(join(rest), b.label.to)) continue;
+      const lines = (t: Tok[]) => [...new Set(t.map((y) => y.line))];
+      const own = b.toks.slice(0, k);
+      return [{ ...b, toks: own, lines: [...new Set([b.lines[0], ...lines(own)])] }, { t: 'free', toks: rest, lines: lines(rest) }];
+    }
+    return [b];
+  }
+
   private headColour(t: Tok[]): { key: string; line: number } | undefined {
     for (let i = 0; i < t.length; i++) { const c = colourAt(this.f.palette, t, i); if (c) return { key: c.key, line: t[i].line }; }
     return undefined;
   }
 
   /** Instructions without a number. */
-  private free(b: Extract<Block, { t: 'free' }>, works: Work[], add: (w: Work) => void, notes: { text: string; line: number; more?: number[] }[], sofar: Work[], lastNo: () => number): void {
+  private free(b: Extract<Block, { t: 'free' }>, works: Work[], add: (w: Work) => void, notes: { text: string; line: number; more?: number[] }[], sofar: Work[], lastNo: () => number, /** numbered rounds follow */ ahead = false): void {
     const t = join(b.toks);
     const numbered = sofar.filter((w) => w.kind !== 'start');
+    const list = this.roundsIn(b, this.countAfter(sofar));
+    if (list) {
+      let no = lastNo();
+      for (const r of list.rounds) {
+        const w = this.work(r.toks, undefined, r.lines), even = this.evenRounds(join(r.toks));
+        const before = works[works.length - 1];
+        if (even && before) {
+          const st = this.mainOf(before.items), join0 = before.items.find((x) => x.i === 'join');
+          w.items = [...w.items.filter((x) => x.i === 'color'), { i: 'st', st, where: { p: 'each', unit: { u: 'st' }, ext: {} }, at: w.at }, ...(join0 ? [join0] : []), ...w.items.filter((x) => x.i === 'fo')]; delete w.unused; delete w.other;
+        }
+        const n = r.times ?? even ?? 1;
+        add({ ...w, kind: list.rows ? 'row' : 'round', from: no + 1, to: no + n }); no += n;
+        if (r.after) this.free({ t: 'free', toks: r.after, lines: [...new Set(r.after.map((x) => x.line))] }, works, add, notes, [...sofar, ...works.filter((x) => !sofar.includes(x))], lastNo);
+      }
+      if (list.rest) this.free({ t: 'free', toks: list.rest, lines: [...new Set(list.rest.map((x) => x.line))] }, works, add, notes, [...sofar, ...works.filter((w) => !sofar.includes(w))], lastNo);
+      return;
+    }
     // "Repeat Rows 2 and 3 until …", "Rep Row 2 48 more times", "Repeat rows 3-4 six more times. (16 rows)"
     const like = this.repeatOf(t, numbered.reduce((m, w) => Math.max(m, w.to), 0));
     if (like && numbered.length) {
@@ -236,6 +297,16 @@ class Reader {
         if (like.times !== undefined) rows = like.times * size;
         if (like.upto !== undefined) rows = Math.max(0, like.upto - done);
         const w0 = block[0];
+        // "until you have 10 sts": worked out row by row
+        if (rows === undefined && like.sts !== undefined) {
+          const id = this.ids++, most = Math.min(400, 60 * size + like.sts);
+          for (let k = 0; k < most; k++) {
+            const src = block[k % size];
+            const { count: _c, ...rest } = src; void _c;
+            add({ ...rest, id: src.id, said: this.said(t), ...(src.count ?? src.echo ? { echo: src.count ?? src.echo } : {}), from: n + 1 + k, to: n + 1 + k, lines: [...b.lines], before: [], goal: { id, n: like.sts, size, k, line: b.lines[0] } });
+          }
+          return;
+        }
         if (rows === undefined) {
           const q = this.howMany(b, t, like, done, size, w0);
           rows = q;
@@ -243,7 +314,8 @@ class Reader {
         for (let k = 0, no = n + 1; k < rows; no++, k++) {
           const src = block[k % block.length];
           const run = size === 1 ? rows : 1;
-          const w: Work = { ...src, id: src.id, count: size === 1 ? src.count : src.count, from: no, to: no + run - 1, lines: k < size ? [...b.lines] : [], before: [] };
+          const { count: said, ...bare } = src;
+          const w: Work = { ...bare, id: src.id, ...(said ?? src.echo ? { echo: said ?? src.echo } : {}), from: no, to: no + run - 1, lines: k < size ? [...b.lines] : [], before: [] };
           if (k >= size) w.lines = [...b.lines];
           add(w); no += run - 1; k += run - 1;
         }
@@ -253,6 +325,14 @@ class Reader {
     }
     // "Work even for 5 rounds"
     const even = this.evenRounds(t);
+    // (behind rounds that have no number either: they are in the order of the text)
+    const loose = !numbered.length ? sofar.filter((w) => w.items.some((x) => ['st', 'inc', 'tog', 'rep'].includes(x.i))).at(-1) : undefined;
+    if (even && loose) {
+      const w = this.work(b.toks, undefined, b.lines), join0 = loose.items.find((x) => x.i === 'join');
+      const items: Item[] = [{ i: 'st', st: this.mainOf(loose.items), where: { p: 'each', unit: { u: 'st' }, ext: {} }, at: w.at }, ...(join0 ? [join0] : [])];
+      for (let k = 0; k < even; k++) add({ ...w, id: this.ids++, kind: 'start', items, lines: [...b.lines] });
+      return;
+    }
     if (even && numbered.length) {
       const n = lastNo();
       const last = numbered[numbered.length - 1];
@@ -267,7 +347,9 @@ class Reader {
     }
     // "Sc around for 2 rounds", "sc in each st for the next 4 rows": as many of them
     let times = 1;
-    const f = t.findIndex((x, k) => isW(x, 'for') && t.slice(k + 1, k + 5).some((y, q, a) => y.k === 'num' && (isW(a[q + 1], 'rnd', 'row') || (isW(a[q + 1], 'more') && isW(t[k + 1 + q + 2], 'rnd', 'row')))));
+    const some = this.roundsOf(t);
+    if (some && some.n >= 1 && some.n <= 400) { b = { ...b, toks: some.toks }; times = some.n; }
+    const f = some ? -1 : t.findIndex((x, k) => isW(x, 'for') && t.slice(k + 1, k + 5).some((y, q, a) => y.k === 'num' && (isW(a[q + 1], 'rnd', 'row') || (isW(a[q + 1], 'more') && isW(t[k + 1 + q + 2], 'rnd', 'row')))));
     if (f > 0 && t.slice(0, f).some((x) => x.k === 'stitch' || x.k === 'inc' || x.k === 'tog')) {
       const e = t.findIndex((x, k) => k > f && isW(x, 'rnd', 'row'));
       const n = t.slice(f, e).find((x) => x.k === 'num')!.n!;
@@ -279,6 +361,12 @@ class Reader {
     const real = w.items.filter((x) => x.i !== 'note');
     const prev = works[works.length - 1] ?? undefined;
     if (!real.length) { notes.push({ text: w.said, line: b.lines[0] }); this.lineWhy.set(b.lines[0], { status: 'note', why: 'kept as a note' }); return; }
+    // "Use sc2tog or an invisible decrease, whatever you like best." before the first round: said to the reader. It must not hold up the rounds
+    if (!prev && ahead && real.some((x) => x.i === 'unknown') && !real.some((x) => ['ch', 'mr', 'close', 'join'].includes(x.i) || ('where' in x && !!x.where))) {
+      notes.push({ text: w.said, line: b.lines[0] });
+      for (const l of b.lines) this.lineWhy.set(l, { status: 'not understood', why: 'No instruction was found in it; it is kept as a comment' });
+      return;
+    }
     // the start of a piece, or what is done at the end of its last round
     if (prev && prev.kind !== 'start') {
       if (real.every((x) => x.i === 'stay')) { notes.push({ text: w.said, line: b.lines[0] }); this.lineWhy.set(b.lines[0], { status: 'note', why: 'kept as a note' }); return; }
@@ -288,7 +376,7 @@ class Reader {
         const c = real.find((x) => x.i === 'color');
         if (c && real.length === 1) { this.nextColour = { key: (c as Extract<Item, { i: 'color' }>).key, line: b.lines[0] }; prev.lines.push(...b.lines); return; }
         // "Rnds 2-10: … / Sl st in next st and fasten off.": that is done once, at the end of the last one
-        if (prev.to > prev.from && real.some((x) => x.i !== 'fo' && x.i !== 'color')) {
+        if (prev.to > prev.from && (real.some((x) => x.i !== 'fo' && x.i !== 'color') || w.items.some((x) => x.i === 'note'))) {
           const last: Work = { ...prev, id: this.ids++, from: prev.to, items: [...prev.items, ...w.items], lines: [...b.lines], before: [] };
           prev.to--; delete prev.other; works.push(last); return;
         }
@@ -342,7 +430,7 @@ class Reader {
   }
 
   /** "repeat rnds 2-3 five more times | until … | to end" */
-  private repeatOf(t: Tok[], done = 0): { from: number; to: number; times?: number; upto?: number; note?: string; say?: Tok[] } | undefined {
+  private repeatOf(t: Tok[], done = 0): { from: number; to: number; times?: number; upto?: number; sts?: number; note?: string; say?: Tok[] } | undefined {
     let i = 0;
     while (i < t.length && (t[i].k === 'p' || isW(t[i], 'then', 'now', 'continue', 'to', 'for', 'work', 'keep', 'pattern', 'in', 'this', 'way', 'going', 'on', 'like', 'as', 'established', 'manner', 'working', 'by', 'and', 'just'))) i++;
     // "Continue row 2 for 14 rows"
@@ -374,7 +462,115 @@ class Reader {
     if (times === undefined && rowsN >= 0 && !words.some((x) => isW(x, 'mine', 'my', 'i', 'was', 'about', 'approx'))) { const n = words[rowsN].n!; if (words.slice(0, rowsN).some((x) => isW(x, 'more', 'for', 'another', 'next')) || isW(words[rowsN + 1], 'more')) times = n; else upto = n; }
     if (times === undefined && upto === undefined && toRow >= 0 && words.slice(0, toRow).some((x) => isW(x, 'until', 'to', 'through', 'till'))) upto = words[toRow + 1].n!;
     // "(16 rows)" behind it says how many there are then
-    return { from, to, ...(times !== undefined ? { times } : {}), ...(upto !== undefined ? { upto } : {}), say: rest };
+    // "until you have 10 sts", "until 6 sts remain"
+    let sts: number | undefined;
+    if (times === undefined && upto === undefined && words.some((x) => isW(x, 'until', 'till', 'til'))) { const k = words.findIndex((x, i2) => x.k === 'num' && (isW(words[i2 + 1], 'st') || (words[i2 + 1]?.k === 'stitch' && words[i2 + 1].v !== 'slst') || (isW(words[i2 + 1], 'rem', 'left') && !isW(words[i2 + 2], 'row', 'rnd')))); if (k >= 0 && !words.some((x) => isW(x, 'cm', 'inch', 'inches', 'measures'))) sts = words[k].n!; }
+    return { from, to, ...(times !== undefined ? { times } : {}), ...(upto !== undefined ? { upto } : {}), ...(sts !== undefined ? { sts } : {}), say: rest };
+  }
+
+  /**
+   * Rounds told one after the other without a number: "Magic ring of 6 sc. Increase in every stitch. *1 sc, 1 inc* to
+   * the end." or a line for each of them. A line, or a sentence, is a round when it uses up exactly the round below
+   * (`below` stitches, as far as that is known), or says "around"; two that only do so together are one broken line.
+   * `rest`: from "repeat row 2 until …" on. Undefined when that cannot be told of every line.
+   */
+  private roundsIn(b: Extract<Block, { t: 'free' }>, known: number | undefined): { rounds: { toks: Tok[]; lines: number[]; times?: number; after?: Tok[] }[]; rows: boolean; rest?: Tok[] } | undefined {
+    const segs: Tok[][] = [[]];
+    let deep = 0;
+    b.toks.forEach((x, k) => {
+      const last = b.toks[k - 1];
+      if (last && x.line !== last.line && deep === 0 && !(last.k === 'p' && [',', '*', '(', '['].includes(last.v)) && segs[segs.length - 1].length) segs.push([]);
+      segs[segs.length - 1].push(x);
+      if (x.k !== 'p') return;
+      if (x.v === '(' || x.v === '[') deep++; else if (x.v === ')' || x.v === ']') deep = Math.max(0, deep - 1);
+      else if (x.v === '.' && deep === 0) segs.push([]);
+    });
+    if (segs.filter((s) => s.some((x) => x.k !== 'p')).length < 2) return undefined;
+    const whole = (its: Item[]): boolean => {
+      const first = its.findIndex((x) => x.i === 'mr' || x.i === 'close');
+      if (first >= 0) return its.slice(first + 1).some((x) => x.i === 'st' || x.i === 'rep' || x.i === 'group') || its.some((x) => 'where' in x && x.where?.p === 'ring');
+      return its.some((x) => ('where' in x && !!x.where && ((x.where.p === 'each' && !x.where.ext.last) || (x.where.p === 'ring' && !!x.where.make))) || (x.i === 'rep' && (!!x.times.ext || !!x.times.open || (x.times.n ?? 0) >= 3)));
+    };
+    const idle = (its: Item[]) => its.every((x) => ['join', 'turn', 'fo', 'stay', 'note'].includes(x.i) || (x.i === 'st' && x.st === 'slst') || (x.i === 'ch' && its.some((y) => y.i === 'turn')));
+    /** the words of one of them, without "Next round:" */
+    const bare = (s: Tok[]) => {
+      const j = join(s);
+      while (j.length && (isW(j[0], 'next', 'then', 'now', 'rnd', 'round', 'one', 'work') || isP(j[0], ':') || isP(j[0], ','))) { if (this.evenRounds(j) || j[0].k === 'num') break; j.shift(); }
+      return j;
+    };
+    const out: { toks: Tok[]; items: Item[]; times?: number; /** done once, when the last of them is worked */ after?: Tok[]; many?: boolean }[] = [];
+    let ahead: Tok[] = [], below = known, rest: Tok[] | undefined, unclear: { s: Tok[]; first: Tok[] } | undefined;
+    for (let q = 0; q < segs.length; q++) {
+      const s = segs[q], j0 = join(s);
+      // "One round sc in the back loops only", "2 rounds of sc"
+      const some = this.roundsOf(j0);
+      if (some) { out.push({ toks: [...ahead, ...some.toks], items: this.items(some.toks), times: some.n, many: true }); ahead = []; continue; }
+      const j = bare(s);
+      if (!j.length) continue;
+      if (out.length && this.repeatOf(j, 999)) { rest = segs.slice(q).flat(); break; }
+      const toks = s.filter((x) => (x.line - 1) * 1e5 + x.start >= (j[0].line - 1) * 1e5 + j[0].start);
+      const items = this.work(toks, undefined, []).items.filter((x) => x.i !== 'told');
+      const real = items.filter((x) => x.i !== 'note');
+      if (this.evenRounds(j)) { out.push({ toks: [...ahead, ...toks], items, many: true }); ahead = []; continue; }
+      const p = out[out.length - 1];
+      if (idle(real)) { if (p?.many) (p.after ??= []).push(...toks); else if (p) p.toks.push(...toks); else ahead.push(...toks); continue; }
+      if (real.every((x) => ['ch', 'mr', 'color', 'close', 'join'].includes(x.i))) { ahead.push(...toks); continue; }
+      const ring = real.some((x) => x.i === 'mr' || x.i === 'close' || ('where' in x && x.where?.p === 'ring')) || (!p && join(ahead).some((x) => isW(x, 'mr')));
+      const f = !ring && below !== undefined ? flow(real, below) : undefined;
+      // (a chain of two or more at the start may be the first stitch)
+      const up = real[0].i === 'ch' && real[0].n > 1 ? 1 : 0;
+      const full = f && (f.all || f.uses === below || (up > 0 && f.uses === below! - 1));
+      if (f && !full && f.uses < below!) {
+        // a round over two lines: only together do they come round
+        let sum = f.uses, made = f.makes, e = q;
+        while (sum < below! && e + 1 < segs.length) {
+          const g = flow(this.work(segs[e + 1], undefined, []).items, below! - sum);
+          if (!g || (g.uses === 0 && g.makes === 0)) break;
+          e++; sum += g.uses; made += g.makes;
+        }
+        if (sum === below) { const all = segs.slice(q, e + 1).flat(); out.push({ toks: [...ahead, ...all], items: this.work(all, undefined, []).items }); ahead = []; below = made; q = e; continue; }
+      }
+      if (!f && !whole(real) && !(ring && real.some((x) => x.i === 'st'))) return undefined;
+      // into a ring go as many as one likes: "MR, 6 sc" and "6 sc" could be twelve in the ring
+      if (f && full && f.plain && !f.all && out.length === 1 && !unclear && inRing(out[0].items) !== undefined) unclear = { s: toks, first: out[0].toks };
+      out.push({ toks: [...ahead, ...toks], items }); ahead = [];
+      below = ring ? inRing([{ i: 'mr', at: items[0].at }, ...real.filter((x) => x.i !== 'mr' && x.i !== 'close' && !(x.i === 'ch' && real.some((y) => y.i === 'close')))]) : f ? f.makes + (up && f.uses === below! - 1 ? 1 : 0) : undefined;
+    }
+    const rows = has(out[0]?.items ?? [], (x) => 'where' in x && x.where?.p === 'hook');
+    const starts = rows || known !== undefined || has(out[0]?.items ?? [], (x) => x.i === 'mr' || x.i === 'close' || ('where' in x && x.where?.p === 'ring')) || (out[0]?.toks.some((x) => /^(?:mr|magic|circle|ring)$/i.test(x.raw)) ?? false);
+    if ((out.length < 2 && !(rest && out.length)) || ahead.length || !starts) return undefined;
+    if (unclear) {
+      const at = { line: unclear.s[0].line, start: unclear.s[0].start, end: unclear.s[unclear.s.length - 1].line === unclear.s[0].line ? unclear.s[unclear.s.length - 1].end : unclear.s[0].end };
+      const id = `lines:${at.line}`, given = this.answers[id];
+      this.questions.set(id, {
+        id, kind: 'start', at, quote: this.said(unclear.s), ask: 'Is each of these lines a round of its own?',
+        options: [{ id: 'each', label: 'Yes, every line is a round' }, { id: 'one', label: `No, “${this.said(unclear.first)}” and “${this.said(unclear.s)}” are one round` }],
+        taken: given === 'one' ? 'one' : 'each', why: given ? 'your answer' : 'every line uses up exactly the round before it', answered: given !== undefined,
+      });
+      if (given === 'one') { out[0].toks.push(...out[1].toks); out.splice(1, 1); }
+    }
+    return { rounds: out.map((x) => ({ toks: x.toks, lines: [...new Set(x.toks.map((y) => y.line))], ...(x.times ? { times: x.times } : {}), ...(x.after ? { after: x.after } : {}) })), rows, ...(rest ? { rest } : {}) };
+  }
+
+  /** The stitches of the last round written so far, when plain arithmetic can tell. */
+  private countAfter(works: Work[]): number | undefined {
+    let n: number | undefined;
+    for (const w of works) {
+      const said = w.count?.parts.length === 1 && w.count.parts[0].unit === 'st' ? w.count.parts[0].n : undefined;
+      if (said !== undefined) { n = said; continue; }
+      if (w.items.some((x) => x.i === 'mr' || x.i === 'close' || ('where' in x && x.where?.p === 'ring'))) { n = inRing(w.items.some((x) => x.i === 'mr' || x.i === 'close') ? w.items : [{ i: 'mr', at: w.at }, ...w.items]); continue; }
+      if (!w.items.some((x) => ['st', 'inc', 'tog', 'rep', 'group', 'special'].includes(x.i))) continue;
+      for (let k = w.from; k <= Math.max(w.from, w.to) && n !== undefined; k++) { const f = flow(w.items, n); n = f && (f.all || f.uses === n) ? f.makes : undefined; if (f?.plain) break; }
+    }
+    return n;
+  }
+
+  /** "2 rounds of sc", "One round sc in the back loops only": the words for one of them, and how many */
+  private roundsOf(j: Tok[]): { toks: Tok[]; n: number } | undefined {
+    const of = j[0]?.k === 'num' && isW(j[1], 'rnd', 'row') ? (isW(j[2], 'of') ? 3 : 2) : 0;
+    if (!of || j[of]?.k !== 'stitch' || this.evenRounds(j)) return undefined;
+    const z = j[j.length - 1], stop = z.k === 'p' ? j.slice(0, -1) : j;
+    return { n: j[0].n!, toks: [...stop.slice(of), ...(stop.some((x) => isW(x, 'around', 'each')) ? [] : [{ ...stop[stop.length - 1], k: 'word' as const, v: 'around', raw: 'around', tight: false }])] };
   }
 
   private evenRounds(t: Tok[]): number | undefined {
@@ -486,11 +682,13 @@ class Reader {
 
   /** A border worked on the part before it. */
   goOn(prev: PartRead, p: Part): void {
-    const { works, tail, kind } = this.works(p, prev.works);
+    const got = this.works(p, prev.works), { works, tail } = got;
+    // petals round a piece in rounds are a round, though nobody says the word
+    const kind = got.kind === 'Row' && prev.kind === 'Rnd' && !p.blocks.some((b) => b.t === 'round' && b.label.kind === 'row') ? 'Rnd' : got.kind;
     const base = prev.rows.length;
     const label = kind === prev.kind;
     const last = prev.rows.filter((r) => r.kind !== 'Foundation').length ? Math.max(...prev.rows.map((r) => (r.kind === 'Foundation' ? 0 : r.no))) : 0;
-    works[0]?.before.unshift({ text: p.name, line: p.line ?? 0 });
+    if (!this.onlyColour(p.head)) works[0]?.before.unshift({ text: p.name, line: p.line ?? 0 });
     // its own numbers start again; the notation counts on
     const shift = label ? last : 0;
     if (shift) for (const w of works) if (w.kind !== 'start') { w.from += shift; w.to += shift; }
@@ -512,10 +710,14 @@ class Reader {
   private rowsOf(works: Work[]): Row[] {
     const rows: Row[] = [];
     let last = 0;
+    // (behind "repeat until you have 21 sts" the numbers go on where the count led to)
+    let counted = false;
     for (const w of works) {
       if (w.kind === 'start') continue;
+      if (w.goal) { counted = true; continue; }
       // a number missing in between
-      if (last && w.from > last + 1) this.remarks.push({ line: w.at.line, kind: 'count', text: `${w.from - last === 2 ? `Round ${last + 1} is` : `Rounds ${last + 1} to ${w.from - 1} are`} missing in the text; check that nothing got lost.` });
+      if (last && w.from > last + 1 && counted) counted = false;
+      else if (last && w.from > last + 1) this.remarks.push({ line: w.at.line, kind: 'count', text: `${w.from - last === 2 ? `Round ${last + 1} is` : `Rounds ${last + 1} to ${w.from - 1} are`} missing in the text; check that nothing got lost.` });
       last = w.to;
     }
     for (const w of works) {
@@ -530,13 +732,17 @@ class Reader {
     const i0 = works.findIndex((w) => has(w.items, (x) => x.i === 'close' || x.i === 'join'));
     if (i0 >= 0 && this.tubeAhead(works)) {
       const w = works[i0], k = w.items.findIndex((x) => x.i === 'close' || x.i === 'join');
-      if (w.items.slice(0, k).every((x) => x.i === 'ch' || x.i === 'color' || x.i === 'note') && w.items.slice(k + 1).some((x) => x.i !== 'note')) works.splice(i0, 1, { ...w, id: this.ids++, kind: 'start', items: w.items.slice(0, k + 1), count: undefined }, { ...w, items: w.items.slice(k + 1), before: [] });
+      if (w.items.slice(0, k).every((x) => x.i === 'ch' || x.i === 'color' || x.i === 'note') && w.items.slice(k + 1).some((x) => x.i !== 'note')) {
+        // (the other reading of the same words is cut at the same place)
+        const { other, ...one } = w, c = other ? other.items.findIndex((x) => x.i === 'close' || x.i === 'join') : -1;
+        works.splice(i0, 1, { ...one, id: this.ids++, kind: 'start', items: w.items.slice(0, k + 1), count: undefined }, { ...one, items: w.items.slice(k + 1), before: [], ...(other && c >= 0 ? { other: { ...other, items: other.items.slice(c + 1) } } : {}) });
+      }
     }
     this.trailingChains(works);
     if (this.pendingColour && works.length) { const w = works[0]; if (!w.items.some((x) => x.i === 'color')) w.items = [{ i: 'color', key: this.pendingColour.key, at: { ...w.at } }, ...w.items]; this.pendingColour = undefined; }
     const rows = this.rowsOf(works);
     const tube = this.tubeAhead(works);
-    let states: State[] = [from ? { ...from, i: 0, out: [...from.out], picks: new Map(from.picks), remarks: [...from.remarks], lostNotes: new Map(from.lostNotes) } : { i: 0, out: [], picks: new Map(), evidence: 0, prior: 0, remarks: [], lostNotes: new Map(), sig: '' }];
+    let states: State[] = [from ? { ...from, i: 0, out: [...from.out], picks: new Map(from.picks), remarks: [...from.remarks], lostNotes: new Map(from.lostNotes) } : { i: 0, out: [], picks: new Map(), evidence: 0, counts: 0, prior: 0, remarks: [], lostNotes: new Map(), sig: '' }];
     const done: State[] = [];
     let stop: { work: Work; why: string; states: State[] } | undefined;
     for (let i = 0; i < rows.length; i++) {
@@ -551,7 +757,7 @@ class Reader {
       for (const s of here) {
         const got = this.step(s, rows, i, kind, tube);
         if (got.why?.startsWith(TOO_BIG)) { full = true; why = got.why; break; }
-        for (const g of got.states) next.push(g);
+        for (const g of got.states) { const w2 = this.reach(g, rows, i); if (w2) { why ||= w2; } else next.push(g); }
         if (got.why && !why) { why = got.why; worst = { why }; }
       }
       void worst;
@@ -609,7 +815,7 @@ class Reader {
         if (r !== undefined || !('where' in x) || (x.i === 'st' && x.st === 'slst') || x.i === 'join') return;
         const w = x.where;
         if (!w) return;
-        if (w.p === 'ring') r = false;
+        if (w.p === 'ring' || (w.p === 'next' && w.bare && w.unit.u === 'sp' && w.unit.loop && w.unit.len === undefined)) r = false; // "14 dc in loop"
         else if ((w.p === 'each' || w.p === 'next' || w.p === 'first') && (w.unit.u === 'ch' || w.unit.u === 'st' || w.unit.u === 'any')) r = true;
       });
       return r;
@@ -631,6 +837,13 @@ class Reader {
     const best = Math.min(Infinity, ...usual.states.map((x) => x.evidence));
     const better = odd.states.filter((x) => x.evidence < best - 0.01);
     return better.length ? { states: better } : usual;
+  }
+
+  /** by how much the last round that grew or shrank did so */
+  private lastChange(s: State): number | undefined {
+    const m = s.out.filter((r) => r.kind !== 'Foundation').map((r) => r.made);
+    for (let k = m.length - 1; k > 0; k--) if (m[k] !== m[k - 1]) return m[k] - m[k - 1];
+    return undefined;
   }
 
   private stepWith(s: State, rows: Row[], i: number, kind: 'Rnd' | 'Row', tube: boolean, w: Work): { states: State[]; why?: string } {
@@ -655,12 +868,15 @@ class Reader {
       if (tried.has(sigA)) continue;
       tried.add(sigA); runs++;
       const used: { pick: Pick; option: string; fresh: boolean }[] = [];
+      const delta = this.lastChange(s);
       const ctx: WriteContext = {
         terms: this.f.terms.terms, row: isRow, below, defs: this.f.defs,
         ...(this.f.incBase ? { incBase: this.f.incBase } : {}), ...(this.f.decBase ? { decBase: this.f.decBase } : {}),
         ...(this.main ? { main: this.main } : {}),
+        ...(w.kind !== 'start' && !/\bunworked|\bleav(?:e|ing)\b|\bremaining\b|\bonly\b/i.test(w.said) ? { once: true } : {}),
+        ...(delta !== undefined ? { delta } : {}),
         ...(w.count ? { want: { ...(w.count.parts.some((p) => p.unit === 'st' || (p.unit !== 'sp' && p.unit !== 'other')) ? { stitches: w.count.parts.find((p) => p.unit === 'st')?.n ?? w.count.parts.filter((p) => p.unit !== 'sp' && p.unit !== 'other').reduce((a, p) => a + p.n, 0) } : {}), ...(w.count.parts.some((p) => p.unit === 'sp') ? { spaces: w.count.parts.filter((p) => p.unit === 'sp').reduce((a, p) => a + p.n, 0) } : {}) } } : {}),
-        stated: (n) => { const here = w.at.line; const ok = (x: { line?: number }) => x.line === undefined || x.line <= here; const c = this.f.chains.find((x) => x.n === n && ok(x)) ?? this.f.chains.find((x) => x.n === undefined && ok(x)); return c ? { ...c.counts, ...(c.said ? { said: true } : {}) } : undefined; },
+        stated: (n) => { const here = w.at.line; const ok = (x: { line?: number }) => x.line === undefined || x.line <= here; /* what was said last holds */ const newest = (v: typeof this.f.chains) => v.reduce<(typeof v)[number] | undefined>((a, x) => (!a || (x.line ?? -1) >= (a.line ?? -1) ? x : a), undefined); const c = newest(this.f.chains.filter((x) => x.n === n && ok(x))) ?? newest(this.f.chains.filter((x) => x.n === undefined && ok(x))); return c ? { ...c.counts, ...(c.said ? { said: true } : {}) } : undefined; },
         pick: (p) => {
           const old = used.find((u) => u.pick.key === p.key); if (old) return old.option;
           const answer = this.answers[p.key];
@@ -759,14 +975,16 @@ class Reader {
     const line = head.split('\n').length + base.length + 1;
     // (worked in the gaps between stitches, the stitches themselves are never "worked")
     const gaps = /\bbetween\b/.test(ro.text) || /^(?:sl st|ss) in next (?:\d+ )?(?:ch-\d+ )?sps?, ch \d/.test(ro.text) || onlySpaces(g, r);
-    const unworked = res.diagnostics.some((d) => d.code === 'W_UNWORKED' && d.line >= line && !(gaps && /: [12] stitch(?:es)? /.test(d.message)));
+    // "leave last st unworked"
+    const leaves = /\bleav(?:e|ing)\b[^.;*]*\bunworked\b|\bunworked\b[^.;*]*\bleft\b/i.test(w.said);
+    const unworked = !leaves && res.diagnostics.some((d) => d.code === 'W_UNWORKED' && d.line >= line && !(gaps && /: [12] stitch(?:es)? /.test(d.message)));
     const doubts = res.diagnostics.filter((d) => d.severity === 'warning' && d.line >= line && !['W_UNWORKED', 'W_PIECE_UNJOINED'].includes(d.code)).length;
     const m = madeIn(g, r);
     // stitches with nothing to go into: an edging for a piece that is not in the text
     if (m.stitches === 0 && has(w.items, (x) => x.i === 'st' && x.st !== 'slst' && x.where?.p !== 'hook')) return { why: 'the piece it is worked on is not in this text' };
     st.graph = g;
     st.sig = signature(g);
-    st.evidence += out.doubt + (unworked ? 6 : 0) + doubts;
+    st.evidence += out.doubt + (unworked ? 6 : 0) + doubts + /* "ch 3, 5 dc in next sp, *6 dc in next sp* x3": the parts of a round are mostly alike */ (!isRow && out.turns && uneven(g, r, out.turns) ? 2.5 : 0);
     for (const u of used) if (!st.picks.has(u.pick.key)) { st.picks.set(u.pick.key, { pick: u.pick, option: u.option, row: i }); if (u.option !== u.pick.options[u.pick.prefer].id) st.prior += u.pick.sure ? 2 : 0.5; }
     // the count
     let agree: ReturnType<typeof agrees> | undefined;
@@ -776,12 +994,15 @@ class Reader {
       agree = agrees(list ? { ...w.count, parts: [w.count.parts[row.no - w.from]] } : w.count, m, terms);
       if (agree === 'no' && !row.last && !list) agree = undefined;
     }
-    if (agree === 'no') { st.evidence += 10; st.remarks.push({ line: w.count!.line, kind: 'count', text: `Worked as written this ${isRow ? 'row' : 'round'} makes ${sayMade(m)}; the pattern says ${w.count!.text}.` }); ro.notes.push(`The pattern says ${w.count!.text} here; worked as written it makes ${sayMade(m)}.`); }
+    ro.made = m.stitches;
+    if (agree) ro.check = agree === 'no' ? 'no' : 'yes';
+    else if (w.echo && ['yes', 'loose'].includes(agrees(w.echo, m, terms))) ro.check = 'yes'; // the same round again, with the same number
+    if (agree === 'no') { st.counts += 10; st.evidence += 10; st.remarks.push({ line: w.count!.line, kind: 'count', text: `Worked as written this ${isRow ? 'row' : 'round'} makes ${sayMade(m)}; the pattern says ${w.count!.text}.` }); ro.notes.push(`The pattern says ${w.count!.text} here; worked as written it makes ${sayMade(m)}.`); }
     if (agree === 'open' && w.count) {
       const miss = thingsMissing(w.count, m, ro.text);
-      if (miss) { const say = `The pattern speaks of ${miss.n} ${miss.name}; the reading does not make that many.`; st.evidence += 6; st.remarks.push({ line: w.count.line, kind: 'count', text: say }); ro.notes.push(say); }
+      if (miss) { const say = `The pattern speaks of ${miss.n} ${miss.name}; the reading does not make that many.`; st.evidence += 6; st.counts += 6; ro.check = 'no'; st.remarks.push({ line: w.count.line, kind: 'count', text: say }); ro.notes.push(say); }
     }
-    if (agree === 'loose') st.evidence += 1.5;
+    if (agree === 'loose') { st.evidence += 1.5; st.counts += 1.5; }
     ro.count = writeCount(agree === 'yes' && !list ? w.count : undefined, m, terms);
     // the space slipped into at the start, and left empty while all the others are worked
     const idle = slippedOnly(g, r);
@@ -803,7 +1024,7 @@ class Reader {
   }
 
   private rowOut(row: Row, no: number, kind: RowOut['kind'], out: Written, text: string): RowOut {
-    return { row, no, kind, text: text || out.text, count: '', ...(out.colour ? { colour: out.colour } : {}), fasten: out.fasten, notes: out.notes.filter((n) => !n.after).map((n) => n.text), ...(out.notes.some((n) => n.after) ? { after: out.notes.filter((n) => n.after).map((n) => n.text) } : {}) };
+    return { row, no, kind, text: text || out.text, count: '', made: 0, ...(out.colour ? { colour: out.colour } : {}), fasten: out.fasten, notes: out.notes.filter((n) => !n.after).map((n) => n.text), ...(out.notes.some((n) => n.after) ? { after: out.notes.filter((n) => n.after).map((n) => n.text) } : {}) };
   }
 
   /** Rounds that come again and again with the same text: checked once, together. */
@@ -847,9 +1068,36 @@ class Reader {
 
   // --- choosing -----------------------------------------------------------------------------------
 
+  /** "Repeat Row 3 until you have 10 sts": is it reached? Then the rest of the repeats is left out. Says why when it never will be. */
+  private reach(s: State, rows: Row[], i: number): string | undefined {
+    const goal = rows[i].work.goal;
+    if (!goal || (goal.k + 1) % goal.size !== 0) return undefined;
+    // (rows that came out alike were written at one go)
+    const last = s.out[s.out.length - 1], before = s.out[s.out.length - 1 - goal.size];
+    if (!last || !before) return undefined;
+    const past = (last.made > goal.n) !== (before.made > goal.n) && last.made !== goal.n && before.made !== goal.n;
+    if (last.made === goal.n || past) {
+      let j = i + 1; while (j < rows.length && rows[j].work.goal?.id === goal.id) j++;
+      s.i = j;
+      if (past) {
+        const t = `Repeated like this there are ${before.made} and then ${last.made} stitches, never ${goal.n}; it stops at ${last.made} here.`;
+        s.remarks.push({ line: goal.line, kind: 'count', text: t }); last.notes = [...last.notes, t]; last.check = 'no';
+        return undefined;
+      }
+      const all = s.out.filter((r) => r.kind === last.kind).length, what = last.kind === 'Row' ? 'rows' : 'rounds';
+      s.remarks.push({ line: goal.line, kind: 'settled', text: `How many ${what} until there ${goal.n === 1 ? 'is 1 stitch' : `are ${goal.n} stitches`}? ${goal.k + 1} more, ${all} in all.` });
+      last.check = 'yes';
+      return undefined;
+    }
+    return Math.abs(last.made - goal.n) < Math.abs(before.made - goal.n) ? undefined : `Repeated like this it does not come to ${goal.n} stitches`;
+  }
+
   private prune(states: State[], i: number): State[] {
     const min = Math.min(...states.map((s) => s.evidence));
     let keep = states.filter((s) => s.evidence <= min + 9);
+    // a reading that goes because of a printed number: that is how it was settled
+    const first = this.bestOf(keep);
+    if (first) for (const s of states) if (s.evidence > min + 9 && s.counts - first.counts >= 5) for (const [k, v] of s.picks) if (first.picks.has(k) && first.picks.get(k)!.option !== v.option) this.byCount.add(k);
     // a choice in one place that three rounds have not settled is asked; it need not be carried on
     const keys = new Set<string>();
     for (const s of keep) for (const [k, v] of s.picks) if (/:\d+:\d+$/.test(k) && v.row <= i - 3) keys.add(k);
@@ -858,7 +1106,7 @@ class Reader {
       if (!best) continue;
       const o = best.picks.get(k)!.option;
       const rival = keep.filter((s) => s.picks.has(k) && s.picks.get(k)!.option !== o && s.evidence <= best.evidence + 0.05);
-      if (rival.length) this.ask(best.picks.get(k)!.pick, o, false); else this.tell(best, k, keep);
+      this.decide(best, k, rival, keep);
       keep = keep.filter((s) => !s.picks.has(k) || s.picks.get(k)!.option === o);
     }
     keep.sort((a, b) => a.evidence + a.prior - (b.evidence + b.prior));
@@ -874,11 +1122,27 @@ class Reader {
     for (const [k, v] of best.picks) {
       if (this.answers[k] !== undefined) { this.ask(v.pick, v.option, true); continue; }
       const rivals = states.filter((s) => s !== best && s.picks.get(k) && s.picks.get(k)!.option !== v.option && s.sig !== best.sig);
-      const open = rivals.some((s) => s.evidence <= best.evidence + 0.05);
-      if (open && !v.pick.sure) this.ask(v.pick, v.option, false);
-      else if (!open) this.tell(best, k, states);
+      this.decide(best, k, rivals.filter((s) => s.evidence <= best.evidence + 0.05), states);
     }
     return best;
+  }
+
+  /** settled by a number printed in the pattern */
+  private byCount = new Set<string>();
+
+  /** Is a choice settled, and by what? If not, it is asked. */
+  private decide(best: State, k: string, open: State[], all: State[]): void {
+    const { pick, option } = best.picks.get(k)!;
+    if (all.some((s) => s !== best && s.picks.get(k) && s.picks.get(k)!.option !== option && s.counts - best.counts >= 5)) this.byCount.add(k);
+    if (pick.clear === undefined) {
+      if (open.length ? !pick.sure : pick.sure && option !== pick.options[pick.prefer].id && !this.byCount.has(k)) this.ask(pick, option, false);
+      else if (!open.length) this.tell(best, k);
+      return;
+    }
+    // the pattern's own number, of this round or of a later one that rests on it
+    const row = best.out.find((r) => r.row.work.lines.includes(pick.at.line) && r.check);
+    if (this.byCount.has(k) || row?.check === 'yes') { this.byCount.add(k); this.tell(best, k); return; }
+    if (pick.clear && option === pick.options[pick.prefer].id) this.tell(best, k); else this.ask(pick, option, false);
   }
 
   private likes = new Map<string, string>();
@@ -900,15 +1164,14 @@ class Reader {
   }
 
   /** Two readings were possible and the pattern itself decided: say so once. */
-  private tell(s: State, key: string, all: State[]): void {
+  private tell(s: State, key: string): void {
     const v = s.picks.get(key);
     if (!v || this.told.has(key)) return;
     const usual = v.pick.options[v.pick.prefer].id === v.option;
     if (v.pick.sure && usual) return;
-    void all;
     this.told.add(key);
     const o = v.pick.options.find((x) => x.id === v.option)!;
-    s.remarks.push({ line: v.pick.at.line, kind: 'settled', text: `${v.pick.ask} ${o.label}. The counts and the rounds around it fit only this way.` });
+    s.remarks.push({ line: v.pick.at.line, kind: 'settled', text: `${v.pick.ask} ${o.label}. ${this.byCount.has(key) ? 'The numbers in the pattern fit only this way.' : usual && v.pick.because ? v.pick.because : 'The other way does not fit the rounds around it.'}` });
   }
   private told = new Set<string>();
 }
@@ -968,6 +1231,8 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
   const comment = (t: string) => `# ${t.replace(/\s+/g, ' ').replace(/#/g, '').trim()}`;
   let read = 0, total = 0;
   const readWorks = new Set<Work>();
+  const counts: RowCount[] = [];
+  const checks = { yes: 0, no: 0, open: 0 };
   // "Fasten off" between two rounds of a piece is a change of yarn: only the last round ends it
   for (const p of parts) p.rows.forEach((r, i) => { if (r.fasten && i < p.rows.length - 1) { r.fasten = false; const nx = p.rows[i + 1]; if (nx.row.work !== r.row.work) nx.notes = ['Fasten off the yarn before this round.', ...nx.notes]; } });
   // a colour is said where it changes, not again in every round
@@ -986,6 +1251,8 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
         const ln = [...new Set(g.rows.flatMap((r) => [...r.row.work.lines, ...(r.also ?? []).flatMap((w) => w.lines)]))].sort((a, b) => a - b);
         for (const n of notes) put(comment(n), []);
         put(g.text, ln);
+        const z = g.rows[g.rows.length - 1];
+        if (z.kind !== 'Foundation' && z.count) counts.push({ line: out.length, count: z.count.replace(/^\(|\)$/g, ''), check: g.rows.some((r) => r.check === 'no') ? 'no' : z.check === 'yes' ? 'yes' : 'open' });
         for (const n of new Set(g.rows.flatMap((r) => r.after ?? []))) put(comment(n), []);
         for (const r of g.rows) { readWorks.add(r.row.work); for (const w of r.also ?? []) readWorks.add(w); }
       }
@@ -997,9 +1264,17 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
       const first = !seenWork.has(key);
       seenWork.add(key);
       const worked = has(w.items, (x) => !['note', 'color', 'fo', 'turn', 'stay', 'loops', 'told', 'cut'].includes(x.i));
-      const ok = [...readWorks].some((x) => x === w || (x.lines === w.lines && x.said === w.said)) || (p.stopped === undefined && !worked && (w.kind === 'start' || has(w.items, (x) => ['fo', 'join', 'turn', 'color', 'stay'].includes(x.i))));
+      const halt = p.stopped?.work;
+      const ok = halt !== w && !(w.goal && halt?.goal?.id === w.goal.id) && [...readWorks].some((x) => x === w || (x.lines === w.lines && x.said === w.said)) || (p.stopped === undefined && !worked && (w.kind === 'start' || has(w.items, (x) => ['fo', 'join', 'turn', 'color', 'stay'].includes(x.i))));
       const isRound = w.kind !== 'start' || has(w.items, (x) => (x.i === 'st' && x.st !== 'slst') || x.i === 'inc' || x.i === 'tog' || x.i === 'special');
-      if (isRound && first) { total++; if (ok) read++; }
+      if (isRound && first) {
+        total++;
+        if (ok) {
+          read++;
+          const mine = p.rows.filter((r) => r.kind !== 'Foundation' && [r.row.work, ...(r.also ?? [])].some((x) => x === w || (x.lines.join() === w.lines.join() && x.said === w.said)));
+          if (mine.length) checks[mine.some((r) => r.check === 'no') ? 'no' : mine.some((r) => r.check === 'yes') ? 'yes' : 'open']++;
+        }
+      }
       if (ok) { for (const l of w.lines) status.set(l, { status: 'read' }); continue; }
       if (!first) continue;
       before(w);
@@ -1068,7 +1343,7 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
 
   const remarks = dedupe(reader.remarks).sort((a, b) => a.line - b.line);
   return {
-    text, ok, title, terms: facts.terms.terms, lines: report, questions, remarks, read, total,
+    text, ok, title, terms: facts.terms.terms, lines: report, questions, remarks, read, total, counts, checks,
     parts: many ? names.filter((_, k) => parts[k].rows.length > 0) : [],
   };
 }

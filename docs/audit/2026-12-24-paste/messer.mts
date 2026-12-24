@@ -1,5 +1,6 @@
 // Rewrites the app's own strict patterns in loose styles and reads them back.
-//   cd app && npx tsx --tsconfig tsconfig.json ../docs/audit/2026-12-24-paste/messer.mts [seeds per text] [first seed] [filter] [-v]
+//   cd app && npx tsx --tsconfig tsconfig.json ../docs/audit/2026-12-24-paste/messer.mts [seeds per text] [first seed] [filter] [-v] [--bare]
+//   --bare: without any counts, and plain lists written "sc 2, inc around"
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 const root = process.cwd();
@@ -8,7 +9,7 @@ const { mess, NoLooseWords } = await import(join(root, 'src/core/paste/messer.ts
 const { compilePattern } = await import(join(root, 'src/core/notation/index.ts'));
 const args = process.argv.slice(2).filter((x) => !x.startsWith('-'));
 const seeds = parseInt(args[0] ?? '1', 10), first = parseInt(args[1] ?? '1', 10), only = args[2] ?? '';
-const loud = process.argv.includes('-v');
+const loud = process.argv.includes('-v'), bare = process.argv.includes('--bare');
 const out = process.argv.find((x) => x.startsWith('--out='))?.slice(6);
 const files: string[] = [];
 const walk = (d: string) => { for (const f of readdirSync(d).sort()) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (f.endsWith('.cro')) files.push(p); } };
@@ -30,7 +31,7 @@ for (const f of files) {
     n++;
     const seed = (first + k) * 7919 + n * 104729;
     let m;
-    try { m = mess(strict, seed); } catch (e) { if (e instanceof NoLooseWords) { skipped[e.message] = (skipped[e.message] ?? 0) + 1; break; } throw e; }
+    try { m = mess(strict, seed, { bare }); } catch (e) { if (e instanceof NoLooseWords) { skipped[e.message] = (skipped[e.message] ?? 0) + 1; break; } throw e; }
     let r;
     const t0 = performance.now();
     try { r = measure(m.text, strict); } catch (e) { console.log(`CRASH ${name} seed ${seed}: ${(e as Error).stack?.split('\n').slice(0, 4).join(' | ')}`); tally.wrong++; continue; }

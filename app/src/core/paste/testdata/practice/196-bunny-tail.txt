@@ -1,0 +1,17 @@
+kind: amigurumi
+---- pasted
+Bunny tail
+r1 mr 8
+r2 inc all
+r3 1 sc 1 inc all
+r4 to r6 sc all
+r7 1 sc 1 dec all
+stuff a little, r8 dec all. leave a long tail for sewing
+---- means
+notation: 2
+Rnd 1: mr, 8 sc in ring. (8)
+Rnd 2: inc x8. (16)
+Rnd 3: *sc, inc* x8. (24)
+Rnds 4-6: sc in each st around. (24)
+Rnd 7: *sc, dec* x8. (16)
+Rnd 8: dec x8. (8)

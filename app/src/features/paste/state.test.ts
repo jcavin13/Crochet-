@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readPattern } from '@/core/paste';
 import { compilePattern } from '@/core/notation';
 import { PASTE_EXAMPLES } from './examples';
-import { cleanState, countWords, EMPTY, keepAnswers, ledger, placeWords, readLines, summary } from './state';
+import { checked, cleanState, countWords, EMPTY, keepAnswers, ledger, placeWords, readLines, settled, summary } from './state';
 
 describe('the paste page: words and rows', () => {
   it('the three examples are read completely, and one of them asks', () => {
@@ -20,6 +20,20 @@ describe('the paste page: words and rows', () => {
       expect(rows.flatMap((x) => x.lines.map((l) => l.line))).toEqual(n.map((_, i) => i + 1).filter((i) => n[i - 1].trim()));
       for (const x of rows) expect(x.status === 'read' ? x.to.length > 0 || x.why : x.why, `${e.id}: ${x.lines[0].text}`).toBeTruthy();
     }
+  });
+  it('how far the pattern confirms the reading', () => {
+    const R = 'Rnd 1: 6 sc in MR (6)\nRnd 2: inc around (12)\n';
+    expect(checked(readPattern(R))).toMatchObject({ kind: 'all', lead: 'The pattern gives the same number for both rounds.', text: '' });
+    expect(checked(readPattern(`${R}Rnd 3: sc around`))).toMatchObject({ kind: 'some', lead: '1 round has no number to check against.' });
+    expect(checked(readPattern(`${R}Rnd 3: sc around (14)`))).toMatchObject({ kind: 'all', text: 'In 1 round it gives another number; that is marked below.' });
+    expect(checked(readPattern(R.replace(/ \(\d+\)/g, '')))).toMatchObject({ kind: 'none', lead: 'This pattern gives no stitch counts.' });
+    expect(checked(readPattern('Dear all, it rains today.'))).toBeUndefined();
+  });
+  it('what was taken without a question is told once for all its rounds, with the reason', () => {
+    const r = readPattern('Rnd 1: 6 sc in MR\nRnd 2: inc around\nRnd 3: sc 1, inc around\nRnd 4: sc 2, inc around\nRnd 5: sc 3, inc around');
+    expect(settled(r)).toEqual([{ by: 'reason', ask: 'What is repeated here?', taken: 'The whole list, not only its last stitch.', why: 'It comes out even and goes on as the rounds before did.', lines: [3, 4, 5] }]);
+    const n = readPattern('Rnd 1: 6 sc in MR (6)\nRnd 2: inc around (12)\nRnd 3: sc 1, inc around (18)');
+    expect(settled(n)).toMatchObject([{ by: 'number', lines: [3] }]);
   });
   it('a round that runs on in the next line is shown once', () => {
     const r = readPattern('No. 2.--Make a chain of 7 stitches, and unite it. Round 1: *, 7 chain, 1\ndouble crochet into the circle, repeat from * twice more.\n\nRound 2: 12 long into the 7 chain, repeat.');

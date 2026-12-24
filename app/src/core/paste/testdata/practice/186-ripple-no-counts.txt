@@ -1,0 +1,12 @@
+kind: scarves in rows
+rows: 6
+---- pasted
+Ripple scarf
+Ch 38
+Row 1: sc in 2nd ch from hook and next 4 ch, 3 sc in next ch, sc in next 5 ch, *sk 2 ch, sc in next 5 ch, 3 sc in next ch, sc in next 5 ch; rep from * across, turn
+Row 2: ch 1, sk first st, sc in next 5 sts, 3 sc in next st, sc in next 5 sts, *sk 2 sts, sc in next 5 sts, 3 sc in next st, sc in next 5 sts; rep from * to last st, leave last st unworked, turn
+Rep row 2 to the length you like.
+---- means
+notation: 2
+Row 1: ch 38, sc in 2nd ch from hook, sc in next 4 ch, 3 sc in next ch, sc in next 5 ch, *sk 2 ch, sc in next 5 ch, 3 sc in next ch, sc in next 5 ch* x2. (39)
+Rows 2-6: ch 1, sk next st, sc in next 5 sts, 3 sc in next st, sc in next 5 sts, *sk next 2 sts, sc in next 5 sts, 3 sc in next st, sc in next 5 sts* x2. (39)

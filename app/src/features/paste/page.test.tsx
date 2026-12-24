@@ -29,6 +29,19 @@ describe('the paste page', () => {
     expect(t).toContain('Open the pattern');
     expect(t).not.toMatch(/undefined|NaN|\bnull\b/);
   });
+  it('a number the pattern gives too has a tick, one that is only read has none, and the top says how many', () => {
+    const html = render({ text: 'Rnd 1: 6 sc in magic ring (6)\nRnd 2: inc around (12)\nRnd 3: sc 1, inc around\nRnds 4-6: sc around', answers: {} }), t = text(html);
+    expect(t).toContain('2 rounds have no number to check against. Compare those with the paper. The ones with a tick have the same number in the pattern.');
+    const marks = [...html.matchAll(/<span class="pa-count( is-same)?"[^>]*>([\s\S]*?)(?:<span class="visually-hidden">([^<]*)<\/span>)?<\/span>/g)].map((m) => [text(m[2]).trim(), !!m[1], m[3] ?? '']);
+    expect(marks).toEqual([['6 stitches', true, ', the same as in the pattern'], ['12 stitches', true, ', the same as in the pattern'], ['18 stitches', false, ''], ['18 stitches', false, '']]);
+    expect(t).toContain('Taken without asking');
+  });
+  it('no number in the whole pattern: that is the first thing said, and nothing is green', () => {
+    const html = render({ text: 'Rnd 1: 6 sc in magic ring\nRnd 2: inc around\nRnd 3: sc 1, inc around', answers: {} }), t = text(html);
+    expect(t.indexOf('This pattern gives no stitch counts.')).toBeGreaterThan(0);
+    expect(t.indexOf('This pattern gives no stitch counts.')).toBeLessThan(t.indexOf('All 3 rounds read'));
+    expect(html).not.toMatch(/is-done|is-same/);
+  });
   it('an answered question leaves the way free, and can be looked at again', () => {
     const t = text(render({ text: PASTE_EXAMPLES[2].text, answers: { 'rows:8': '40' } }));
     expect(t).toContain('nothing left to ask');
