@@ -35,6 +35,8 @@ export interface Shawl {
   v: Float64Array;
   /** the point of row r at place v, as far out as rho */
   at: (r: number, v: number, rho: number) => [number, number];
+  /** the place v along row r that lies straight out over node i of an earlier row */
+  above: (r: number, i: number) => number;
 }
 
 /** Where a blocker holds the shawl: the two wing tips and the points of the lower edge, left to right, then the row ends on the wire along the long edge. */
@@ -44,11 +46,13 @@ export interface ShawlPins { nodes: number[]; targets: Float64Array; /** how man
 export const SHAWL_MIN_ROWS = 7;
 /** Row ends must lie on the ends of the row below in at least this share of the rows. */
 const EDGE_ROWS = 0.9;
+/** The rows before the border, which has points of its own: at most the last four, and never more than a quarter. */
+const body = (n: number) => n - Math.min(4, n >> 2);
 /** How much room a chain takes in its row: one or two lie straight between their stitches, longer runs hang in loops that the next row pulls open. */
 export const CHAIN_ROOM = [1, 0.95, 0.95, 0.85, 0.75] as const;
 const room = (m: number) => CHAIN_ROOM[Math.min(m, CHAIN_ROOM.length - 1)];
-/** How strongly a stitch is drawn to stand straight over its foot, against keeping its distance from its neighbours (a pull over one row height against one over one stitch). */
-const LEAN = 0.2;
+/** How strongly a stitch is drawn to stand straight over its foot, against keeping its distance from its neighbours (a pull over one row height against one over one stitch); the points of a border stand over their own middles. */
+const LEAN = 0.2, LEAN_EDGE = 2;
 /** A loop that the next row pulls open hangs down by this share of its chains: a short one is nearly straight. */
 const drop = (m: number) => (m < 3 ? 0 : m < 6 ? 0.2 : 0.33);
 
@@ -110,12 +114,11 @@ export function findShawl(inp: ShawlInput): { kind: ShawlKind; A: number; R0: nu
   }
   if (good < EDGE_ROWS * (rows.n - 1)) return null;
   // how the stitches stand over the row below: delta = H (A sgn y + y / R). A border's last rows skip and gather: they are left out
-  const body = rows.n - Math.min(4, rows.n >> 2);
-  let sumA = 0, sumH = 0, wider = 1, from = 0, to = 0, D = rows.H[0], wings = 0;
+  let sumA = 0, sumH = 0, wider = 1, from = 0, to = 0, D = rows.H[0], wings = 0, deep = D;
   for (let r = 1; r < rows.n; r++) {
     const H = rows.H[r], half = 0.5 * rows.W[r - 1];
     let s1 = 0, sy = 0, syy = 0, d1 = 0, dy = 0;
-    if (r < body && half > 2.5 * H) for (const i of rows.st[r]) {
+    if (r < body(rows.n) && half > 2.5 * H) for (const i of rows.st[r]) {
       const y0 = footOf(inp, rows, i, r), ay = Math.abs(y0);
       if (!(ay <= 0.8 * half) || ay < 0.6 * H) continue;
       const d = ((y0 < 0 ? -1 : 1) * (rows.y[i] - y0)) / H;
@@ -133,17 +136,18 @@ export function findShawl(inp: ShawlInput): { kind: ShawlKind; A: number; R0: nu
       to = D + H;
     }
     D += H;
+    if (r < body(rows.n)) deep = D;
   }
   if (!(sumH > 0)) return null;
-  const A = sumA / sumH, R0 = wider > 1 ? (to - wider * from) / (wider - 1) : Infinity, last = rows.W[rows.n - 1];
+  const A = sumA / sumH, R0 = wider > 1 ? (to - wider * from) / (wider - 1) : Infinity, last = rows.W[body(rows.n) - 1];
   const E = wings / sumH;
   if ((globalThis as any).DBG) console.log('fit A', A, 'R0', R0, 'E', E, 'D', D, 'W', last, 'rows', rows.n);
   if (A > 0.5) return A < 2.2 ? { kind: 'triangle', A: Math.abs(A - 1) < 0.3 ? 1 : A, R0: 0, rows } : null;
   if (A < -0.5) return null;
   // ends that go straight out from the start: half a turn about it; ends that reach out sideways: wings
-  if (E < 0.6) return R0 < 0.35 * D && Math.abs(last / (Math.PI * D) - 1) < 0.5 ? { kind: 'half circle', A: 0, R0: 0, rows } : null;
-  const bent = Math.max(R0, 0.3 * D);
-  return R0 < 5 * D && last > 1.6 * D && last / (bent + D) < 1.9 * Math.PI ? { kind: 'crescent', A: 0, R0: bent, rows } : null;
+  if (E < 0.6) return R0 < 0.35 * deep && Math.abs(last / (Math.PI * deep) - 1) < 0.5 ? { kind: 'half circle', A: 0, R0: 0, rows } : null;
+  const bent = Math.max(R0, 0.3 * deep);
+  return R0 < 5 * deep && last > 1.6 * deep && last / (bent + deep) < 1.9 * Math.PI ? { kind: 'crescent', A: 0, R0: bent, rows } : null;
 }
 
 /** The least squares of y = a + b x + c x x. */
@@ -163,12 +167,12 @@ export function shawlLayout(inp: ShawlInput): Shawl | null {
   const { g, w, h, counting, anchors } = inp, { kind, A, R0, rows } = found, n = g.nodes.length;
   const out: Shawl = {
     kind, A, R0, qx: new Float64Array(n).fill(NaN), qy: new Float64Array(n).fill(NaN), has: new Uint8Array(n), d: new Float64Array(rows.n),
-    ends: rows.st.map((st, r) => (rows.dir[r] > 0 ? [st[0], st[st.length - 1]] : [st[st.length - 1], st[0]])), rho: new Float64Array(n).fill(NaN), v: new Float64Array(n).fill(NaN), at: () => [NaN, NaN],
+    ends: rows.st.map((st, r) => (rows.dir[r] > 0 ? [st[0], st[st.length - 1]] : [st[st.length - 1], st[0]])), rho: new Float64Array(n).fill(NaN), v: new Float64Array(n).fill(NaN), at: () => [NaN, NaN], above: () => NaN,
   };
   if (kind === 'crescent') {
-    // the ends of the rows lie on a smooth line: half their lengths as a parabola of how far down they are, which the rows' own heights decide
-    draw((r, d) => (0.5 * rows.W[r]) / (R0 + d));
-    const half = parabola(out.d, rows.W.map((x) => 0.5 * x));
+    // the ends of the rows lie on a smooth line: half their lengths as a parabola of how far down they are, which the rows' own heights decide, carried on into the border
+    draw((r, d) => (0.5 * rows.W[Math.min(r, body(rows.n) - 1)]) / (R0 + d));
+    const n0 = body(rows.n), half = parabola(out.d.slice(0, n0), rows.W.slice(0, n0).map((x) => 0.5 * x));
     draw((_, d) => Math.max(0, half(d)) / (R0 + d));
   } else draw(() => 0.5 * Math.PI);
   return out;
@@ -205,7 +209,7 @@ export function shawlLayout(inp: ShawlInput): Shawl | null {
         foot.push(c ? 0.5 * L + q / c : NaN);
       });
       // one spring between every two neighbours, one from each stitch to its foot: three terms a line, solved straight through
-      const x = new Float64Array(m), p = new Float64Array(m), e = new Float64Array(m), t = L / sum, lean = LEAN / (rows.H[r] * rows.H[r]), wide = (sum * t) / (m - 1), k1 = (k: number) => 1 / (gap[k] * t * wide);
+      const x = new Float64Array(m), p = new Float64Array(m), e = new Float64Array(m), t = L / sum, lean = (r >= body(rows.n) ? LEAN_EDGE : LEAN) / (rows.H[r] * rows.H[r]), wide = (sum * t) / (m - 1), k1 = (k: number) => 1 / (gap[k] * t * wide);
       x[m - 1] = L;
       for (let k = 1; k < m - 1; k++) {
         const a = k1(k - 1), b = k1(k), f = Number.isNaN(foot[k]) ? 0 : lean, den = a + b + f - a * p[k - 1];
@@ -217,6 +221,11 @@ export function shawlLayout(inp: ShawlInput): Shawl | null {
     };
     let D = 0;
     out.at = (r, v, rho) => place(r, v, rho, out.d[r]);
+    out.above = (r, i) => {
+      const v = out.v[i], d = out.d[r], q = g.nodes[i].round;
+      if (kind === 'triangle') { const s = v < 0.5 ? -1 : 1; return Math.abs(v - 0.5) < 1e-3 ? 0.5 : 0.5 + (0.5 * s * (out.rho[i] * (Math.abs(2 * v - 1) * full - A) + A * d)) / (d * full); }
+      return 0.5 + (0.5 * (2 * v - 1) * turn(q, out.d[q])) / turn(r, d);
+    };
     for (let r = 0; r < rows.n; r++) {
       const st = rows.st[r], R = g.rounds[r], left = rows.dir[r] > 0 ? st : st.slice().reverse(), rho = new Float64Array(left.length);
       let d = D + rows.H[r], L = 0;
@@ -289,24 +298,39 @@ export function shawlPins(s: Shawl, { g, w, h, counting }: Pick<ShawlInput, 'g' 
   for (let i = R.first; i <= R.last; i++) if (g.nodes[i].type !== 'slst' && g.nodes[i].role !== 'tch' && i !== a && i !== b) ids.push(i);
   ids.sort((p, q) => s.v[p] - s.v[q] || p - q);
   const st = ids.filter((i) => counting[i]), hm = st.reduce((x, i) => x + h[i], 0) / Math.max(1, st.length), [ax, ay] = s.at(last, 0, s.d[last]);
-  let hi = -Infinity, lo = Infinity, length = 0;
-  for (const i of ids) { hi = Math.max(hi, s.rho[i]); lo = Math.min(lo, s.rho[i]); }
+  let length = 0;
   for (let k = 1, px = ax, py = ay; k <= 200; k++) { const [x, y] = s.at(last, k / 200, s.d[last]); length += Math.sqrt((x - px) * (x - px) + (y - py) * (y - py)); px = x; py = y; }
-  // the runs of the edge that stand in the upper half of its relief, each at its middle
-  const tips: number[] = [], mid = lo + 0.5 * (hi - lo);
-  if (hi - lo >= 0.5 * hm) for (let k = 0; k < ids.length;) {
-    if (!(s.rho[ids[k]] >= mid)) { k++; continue; }
-    let e = k, top = -Infinity;
-    for (; e < ids.length && s.rho[ids[e]] >= mid; e++) top = Math.max(top, s.rho[ids[e]]);
-    const at = ids.slice(k, e).filter((i) => s.rho[i] >= top - 0.02 * hm);
-    tips.push(at[(at.length - 1) >> 1]);
-    k = e;
+  // The points: the row's picots; else the middles of its fans (five stitches or more in one place); else what stands out from the
+  // rest of the edge. Each only if they come at even distances, wide enough apart to have a pin each
+  const every = (t: readonly number[]) => length / Math.max(1, t.length);
+  const regular = (t: readonly number[]) => { let gap = 0; for (let k = 1; k < t.length; k++) gap = Math.max(gap, s.v[t[k]] - s.v[t[k - 1]]); return t.length >= 4 && every(t) >= 0.6 * spacing && gap * length < Math.max(1.7 * every(t), spacing); };
+  const fans: number[] = [];
+  for (let k = 0, e = 0; k < st.length; k = e) {
+    const at = (i: number) => { const x = g.nodes[i].into[0]; return !x ? NaN : 'space' in x ? -1 - x.space : x.node; };
+    for (e = k + 1; e < st.length && at(st[e]) === at(st[k]); e++);
+    if (e - k >= 5) fans.push(st[(k + e - 1) >> 1]);
   }
-  let gap = 0;
-  for (let k = 1; k < tips.length; k++) gap = Math.max(gap, s.v[tips[k]] - s.v[tips[k - 1]]);
-  // points too close to have a pin each, or none to speak of: about `spacing` apart, on the highest stitch near each place
-  const each = length / Math.max(1, tips.length), pointed = tips.length >= 4 && each >= 0.6 * spacing && gap * length < Math.max(1.7 * each, spacing);
+  const tips = [ids.filter((i) => g.nodes[i].type === 'picot'), fans].find(regular) ?? high(), each = every(tips), pointed = regular(tips);
+  /** The runs of the edge that stand in the upper half of its relief, each at its highest place; a dip narrower than two stitches does not end a run. */
+  function high(): number[] {
+    const out: number[] = [], dip = (2.5 * w[st[0]]) / length, near = (9 * w[st[0]]) / length;
+    // (its relief there: over nine stitches either way, as wide as one point of a wide border)
+    const top = ids.filter((i, k) => {
+      let lo = s.rho[i], hi = lo;
+      for (let q = k - 1; q >= 0 && s.v[i] - s.v[ids[q]] <= near; q--) { lo = Math.min(lo, s.rho[ids[q]]); hi = Math.max(hi, s.rho[ids[q]]); }
+      for (let q = k + 1; q < ids.length && s.v[ids[q]] - s.v[i] <= near; q++) { lo = Math.min(lo, s.rho[ids[q]]); hi = Math.max(hi, s.rho[ids[q]]); }
+      return hi - lo >= 0.5 * hm && s.rho[i] >= 0.5 * (lo + hi);
+    });
+    for (let k = 0, e = 0; k < top.length; k = e) {
+      let hi = -Infinity;
+      for (e = k; e < top.length && (e === k || s.v[top[e]] - s.v[top[e - 1]] <= dip); e++) hi = Math.max(hi, s.rho[top[e]]);
+      const at = top.slice(k, e).filter((i) => s.rho[i] >= hi - 0.05 * hm);
+      out.push(at[(at.length - 1) >> 1]);
+    }
+    return out;
+  }
   let points = tips;
+  // without points: about `spacing` apart, on the highest stitch near each place
   if (!pointed) {
     const m = Math.max(2, Math.round((0.5 * length) / spacing)), step = 1 / (2 * m), take = new Set<number>();
     for (let q = 1; q < 2 * m; q++) {
@@ -320,16 +344,35 @@ export function shawlPins(s: Shawl, { g, w, h, counting }: Pick<ShawlInput, 'g' 
   let spine = -1;
   if (s.kind === 'triangle') {
     for (const i of ids) if (spine < 0 || Math.abs(s.v[i] - 0.5) < Math.abs(s.v[spine] - 0.5) - 1e-9) spine = i;
-    const near = points.filter((i) => Math.abs(s.v[i] - 0.5) * length < 0.45 * Math.min(each, spacing));
-    if (near.length === 1) spine = near[0];
-    points = [...points.filter((i) => !near.includes(i)), spine];
+    const mid = points.filter((i) => Math.abs(s.v[i] - 0.5) * length < 0.6 * (pointed ? each : spacing));
+    if (mid.length === 1) spine = mid[0];
+    points = [...points.filter((i) => !mid.includes(i)), spine];
   }
   points.sort((p, q) => s.v[p] - s.v[q]);
+  // a point stands straight out over the place its stitches grow from: the space they were worked into, and the one that was worked into
+  const over = (i: number): number => {
+    let f = -1;
+    for (let k = i; ;) {
+      while (k > 0 && !g.nodes[k].into.length && g.nodes[k - 1].round === g.nodes[k].round) k--;
+      const at = g.nodes[k].into[0];
+      if (!at || !('space' in at) || g.spaces[at.space].kind !== 'chsp' || !(g.nodes[k].round > last - 4)) break;
+      const c = g.spaces[at.space].chains;
+      f = c[c.length >> 1]; k = c[0];
+    }
+    return f < 0 ? s.v[i] : s.above(last, f);
+  };
   const usual = points.filter((i) => i !== spine), out = usual.reduce((x, i) => x + s.rho[i], 0) / Math.max(1, usual.length);
   const nodes = [a, ...points, b], m = nodes.length, T: number[] = [];
+  // points stand at even distances (on either side of the spine), as near over their places as that allows, and the wings alike:
+  // the place of the k-th from a wing's tip is x0 + k step, by least squares over both wings
+  const side = usual.length >> 1, both = (k: number) => 0.5 * (over(usual[k]) + 1 - over(usual[usual.length - 1 - k])), count = spine < 0 ? usual.length : side;
+  let sk = 0, sv = 0, skk = 0, skv = 0;
+  for (let k = 0; k < count; k++) { const y = both(k); sk += k; sv += y; skk += k * k; skv += k * y; }
+  const step = count > 1 ? (count * skv - sk * sv) / (count * skk - sk * sk) : 0, x0 = (sv - step * sk) / Math.max(1, count);
   nodes.forEach((i, k) => {
-    // its place and its mirror image's, their mean
-    const v = i === spine ? 0.5 : i === a ? 0 : i === b ? 1 : 0.5 * (s.v[i] + 1 - s.v[nodes[m - 1 - k]]);
+    const u = k - 1, w = spine < 0 || u < side ? x0 + u * step : 1 - x0 - (m - 3 - u) * step;
+    // (an edge without points: its place and its mirror image's, their mean)
+    const v = i === spine ? 0.5 : i === a ? 0 : i === b ? 1 : pointed ? w : 0.5 * (s.v[i] + 1 - s.v[nodes[m - 1 - k]]);
     T.push(...s.at(last, v, i === a || i === b ? s.d[last] : i === spine ? Math.max(s.rho[i], out) : out));
   });
   for (let r = 0; r < last; r++) for (const i of s.ends[r]) { nodes.push(i); T.push(s.qx[i], s.qy[i]); }

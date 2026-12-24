@@ -29,14 +29,10 @@ export function borderRows(b: Border, below: Below): RowText[] {
         : row('Border', a, 'sc in next sp', `*${shell}, sc in next sp* to end`, z)];
     }
     case 'open fans': {
-      const fan = '(dc, ch 1, dc, ch 1, dc, ch 1, dc, ch 1, dc) in next sp', a = 'ch 1, sc in same st', top = 'sc in next ch-1 sp, ch 3', arc = `(${top}) x3, sc in next ch-1 sp`;
-      const m = (n - 1) / 2;
+      const open = (n: number) => `(${Array<string>(n).fill('tr').join(', ch 1, ')})`, fan = `${open(7)} in next sp`, a = 'ch 1, sc in same st', z = 'sc in top of tch';
       return [wing
-        ? row('Border', a, 'sc in next sp', `*${fan}, sc in next sp* to ${tip}`, `(dc, ch 1, dc, ch 1, dc, ch 1, dc, ch 1, dc, ch 1, dc) in ${tip}`, 'sc in next sp', `*${fan}, sc in next sp* to end`, 'sc in top of tch')
-        : row('Border', a, 'sc in next sp', `*${fan}, sc in next sp* to end`, 'sc in top of tch'),
-      wing
-        ? row(undefined, a, 'sc in next sc', times(m, `${arc}, sc in next sc`), `(${top}) x4, sc in next ch-1 sp, sc in next sc`, times(m, `${arc}, sc in next sc`), 'sc in next sc')
-        : row(undefined, a, 'sc in next sc', times(m, `${arc}, sc in next sc`), 'sc in next sc')];
+        ? row('Border', a, 'sc in next sp', `*${fan}, sc in next sp* to ${tip}`, `${open(9)} in ${tip}`, 'sc in next sp', `*${fan}, sc in next sp* to end`, z)
+        : row('Border', a, 'sc in next sp', `*${fan}, sc in next sp* to end`, z)];
     }
     case 'leaf points': {
       const base = '(2 dc, ch 2, 2 dc)', first = (at: string) => `ch 5, sk next sp, ${base} in ${at}, ch 5, sk next sp, sc in next sp`, m = wing ? (n - 2) / 4 : (n - 1) / 4;
@@ -50,11 +46,11 @@ export function borderRows(b: Border, below: Below): RowText[] {
       ];
     }
     case 'picot loops': {
-      const loop = '(3 sc, picot, 3 sc) in next ch-7 sp', all = wing ? 2 * n + 1 : n - 1;
+      const all = wing ? 2 * n + 1 : n - 1, loop = 'ch 3, picot, ch 3, sc in next ch-5 sp';
       return [
-        wing ? row('Border', 'ch 6 (counts as tr, ch 2)', 'sc in next sp', times(n - 1, 'ch 7, sc in next sp'), `ch 7, (sc, ch 7, sc) in ${tip}`, times(n, 'ch 7, sc in next sp'), 'ch 2', 'tr in top of tch')
-          : row('Border', 'ch 5 (counts as dc, ch 2)', 'sc in next sp', times(n - 1, 'ch 7, sc in next sp'), 'ch 2', 'dc in top of tch'),
-        row(undefined, 'ch 1, sc in same st', '2 sc in next ch-2 sp', times(all, loop), '2 sc in next ch-2 sp', 'sc in top of tch'),
+        wing ? row('Border', 'ch 6 (counts as tr, ch 2)', 'sc in next sp', times(n - 1, 'ch 5, sc in next sp'), `ch 5, (sc, ch 5, sc) in ${tip}`, times(n, 'ch 5, sc in next sp'), 'ch 2', 'tr in top of tch')
+          : row('Border', 'ch 5 (counts as dc, ch 2)', 'sc in next sp', times(n - 1, 'ch 5, sc in next sp'), 'ch 2', 'dc in top of tch'),
+        row(undefined, 'ch 1, sc in same st', times(all, loop), 'ch 3, picot, ch 3', 'sc in top of tch'),
       ];
     }
   }

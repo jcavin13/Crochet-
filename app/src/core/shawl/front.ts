@@ -43,13 +43,15 @@ function line(lo: number, hi: number, dir: 1 | -1, band: Band, q: number): Cell[
 }
 /** A row is a little longer than its place: lace that has to stretch along its rows pulls the start together. */
 const EASE = 1.08;
+/** How far a crescent's last row goes round, in radians: a little over two fifths of a whole turn. */
+const TURN = 2.5;
 /**
  * `more` places among `room`, evenly and the same from either end. Where there is a choice they are the same number apart, so that the
  * row can be told in a few words; in a long row one more or fewer will do for that.
  */
-function spread(more: number, room: number, from = 0): number[] {
+function spread(more: number, room: number, from = 0, exact = room <= 24): number[] {
   if (more <= 0) return [];
-  for (const m of room > 24 ? [more, more + 1, more - 1] : [more]) {
+  for (const m of exact ? [more] : [more, more + 1, more - 1]) {
     const step = Math.floor(room / m), left = room - 1 - step * (m - 1);
     if (m > 1 && left % 2 === 0 && left / 2 <= step) return Array.from({ length: m }, (_, k) => from + left / 2 + k * step);
   }
@@ -61,21 +63,32 @@ function spread(more: number, room: number, from = 0): number[] {
  * The rows: `bands` in turn, over and over, until there are `count` of them. `last(n)`: does the border fit n spaces? The rows
  * end where it does (a few later, if need be); a figure is always finished.
  */
-export function workFront(shape: 'half circle' | 'crescent', bands: readonly Band[], count: number, edge: EdgeStitch, last: (spaces: number) => boolean, bend = 0.9): Front {
+export function workFront(shape: 'half circle' | 'crescent', bands: readonly Band[], count: number, edge: EdgeStitch, last: (spaces: number) => boolean): Front {
   const rows: RowText[] = [], from: Front['from'] = [], round = shape === 'half circle';
   let below: Even | null = null, lo = 0, hi = 0;
   // how far down the work is, and what the last row was like; the units the middle of a crescent has gained and not yet been given
   let d = 0, cloth = 1, wide = 3.7, owed = 0;
+  // a crescent bends about a point above the neck, so far above it that its last row goes through TURN: its wings gain 1.67 units in
+  // every row, and a row that is W long at distance d from the start needs W / (R0 + d) more for the next step down
+  const whole = bands.flatMap((x) => Array.from({ length: x.rows }, (_, q) => { const c = clothOf(x, q); return [rise(c, !!x.net) + sag(c, 4), unitWidth(c, !!x.net)]; })), mean = (k: number) => whole.reduce((t, x) => t + x[k], 0) / whole.length;
+  const deep = count * mean(0), R0 = deep / (Math.exp((TURN * mean(0)) / (1.67 * mean(1))) - 1);
   /** A row of `n` units (half ones at the ends counted) has been made. */
   const made = (n: number, c: number, netted: boolean) => {
     const H = rise(c, netted) + (rows.length > 1 ? sag(cloth, wide) : 0);
     d += H; cloth = netted ? 0 : c; wide = round ? (Math.PI * d) / n : unitWidth(c, netted);
-    if (!round) owed += (n * H) / (bend * count * HIGH + d);
+    if (!round) owed += (n * H) / (R0 + d);
   };
-  const clothOf = (band: Band, q: number) => { if (band.net || !band.fill) return 0; const m = 2 * Math.max(1, band.period ?? 1); let s = 0; for (let x = q % 2; x < q % 2 + 2 * m; x += 2) if (band.fill(q, x) === 'solid') s++; return s / m; };
   const done = () => rows.length >= count && last(below!.spaces) && !(round && !below!.half);
   for (let b = 0; !below || !done(); b++) {
     if (rows.length > count + 12) throw new Error('the border fits none of these rows');
+    // long enough, but not a number of spaces that the border goes on: open rows, the last with so many units more that it does
+    if (below && rows.length >= count) {
+      const S = round && below.half ? below.spaces - 2 : below.spaces, color = rows[rows.length - 1].color;
+      const free = !round || !below.half ? [0, 1, 2, 3, 4, 5, 6, 7].find((m) => m <= S && last(S + m + 1)) ?? 0 : Math.max(0, Math.round((EASE * Math.PI * (d + HIGH)) / unitWidth(0, false)) - S - 1);
+      const twice = spread(Math.min(S, free), S, 0, true), cells = Array<Cell>(S + twice.length).fill('post'), x: { text: string; next: Below | Even } = round ? evenRow(below, cells, 'post', 1, twice) : frontRow(below, cells, edge, 1, twice);
+      rows.push({ text: x.text, ...(color ? { color } : {}) }); below = { half: true, ...x.next }; made(below.half ? below.spaces - 1 : below.spaces, 0, false);
+      continue;
+    }
     const band = bands[b % bands.length], first = rows.length;
     if (band.pineapples) {
       // one or two open rows before them bring the spaces to 6 n + 1, as near to what the shape has there as can be
@@ -85,7 +98,7 @@ export function workFront(shape: 'half circle' | 'crescent', bands: readonly Ban
         const S = below.half ? below.spaces - 2 : below.spaces, ready = !below.half && below.spaces % PINEAPPLE_SPACES === 1;
         if (ready) break;
         const n = below.half ? Math.max(3, Math.round(((EASE * Math.PI * (d + 2 * HIGH)) / unitWidth(0, false) - 1) / PINEAPPLE_SPACES)) * PINEAPPLE_SPACES + 1 - 1 : Math.max(S, Math.round((EASE * Math.PI * (d + HIGH)) / unitWidth(0, false)));
-        const more = Math.min(S, Math.max(0, n - S)), cells = Array<Cell>(S + more).fill('post'), x: { text: string; next: Even } = evenRow(below, cells, 'post', 1, spread(more, S));
+        const more = Math.min(S, Math.max(0, n - S)), cells = Array<Cell>(S + more).fill('post'), x: { text: string; next: Even } = evenRow(below, cells, 'post', 1, spread(more, S, 0, true));
         rows.push({ text: x.text, ...color }); below = x.next; made(below.half ? below.spaces - 1 : below.spaces, 0, false);
       }
       const start = d, x: { rows: RowText[]; next: Even } = pineapples(below, (r) => (Math.PI * (start + (r + 1) * HIGH)) / ((below!.spaces - 1) / PINEAPPLE_SPACES), CHAIN);
@@ -113,7 +126,7 @@ export function workFront(shape: 'half circle' | 'crescent', bands: readonly Ban
       if (q === 0 || r < 6 || (period === 1 && q % 4 === 0)) {
         // (as many as the middle of the stretch until the next such row needs: too few and the rows draw the start together)
         const on = r < 6 ? 1 : 0.5 * (period === 1 ? Math.min(4, band.rows - q) : band.rows), c = clothOf(band, q), H = rise(c, !!band.net) + sag(c, 4);
-        const lack = round ? Math.round((EASE * Math.PI * (d + on * H)) / unitWidth(c, !!band.net) - (below.half ? S + 1 : S)) : Math.round(owed + ((S + 1) * on * H) / (bend * count * HIGH + d)), room = S - twice.length;
+        const lack = round ? Math.round((EASE * Math.PI * (d + on * H)) / unitWidth(c, !!band.net) - (below.half ? S + 1 : S)) : Math.round(owed + ((S + 1) * on * H) / (R0 + d)), room = S - twice.length;
         twice.push(...spread(Math.max(0, Math.min(lack, room)), room, twice.length));
         if (!round) owed -= Math.max(0, Math.min(lack, room));
       }
@@ -127,4 +140,7 @@ export function workFront(shape: 'half circle' | 'crescent', bands: readonly Ban
     if (rows.length > first) from.push({ band, first, last: rows.length - 1 });
   }
   return { rows, below: { spaces: below.spaces }, from };
+
+  /** The share of cloth among the units of row q of a band. */
+  function clothOf(band: Band, q: number): number { if (band.net || !band.fill) return 0; const m = 2 * Math.max(1, band.period ?? 1); let s = 0; for (let x = q % 2; x < q % 2 + 2 * m; x += 2) if (band.fill(q, x) === 'solid') s++; return s / m; }
 }
