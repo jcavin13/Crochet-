@@ -1,0 +1,305 @@
+/**
+ * Shawls made in turned rows from the middle of the long edge (spec/physics.md 7.9): the triangle with a spine, the half
+ * circle, the crescent. `findShawl` reads the shape off the stitches, `shawlLayout` draws it flat as it is pinned out, and
+ * `shawlPins` says where a blocker puts the wire and the pins. Port: `crolab.shawl`.
+ *
+ * The shape is read from how the columns of stitches move from row to row, not from a header. Take the row below, its middle
+ * at 0, and see how far each stitch stands from the one it is worked into, in row heights:
+ *   a triangle     as far on either side as A = tan(angle between the spine and the way the rows go), the same all along the half row
+ *   a half circle  in proportion to its place, 1 / the distance from the start
+ *   a crescent     the same, but 1 / (R0 + that distance): the rows bend about a point R0 above the neck
+ * Only sums, products and square roots go into the drawing besides `dsin` and `dcos`, so it is the same in every browser.
+ */
+import type { Graph } from '../graph';
+import { dcos, dsin } from './detmath';
+
+export type ShawlKind = 'triangle' | 'half circle' | 'crescent';
+
+/** What is known of the pattern when the shape is looked for: per node its width, height, whether it counts, and what it stands on (particles). */
+export interface ShawlInput { g: Graph; w: ArrayLike<number>; h: ArrayLike<number>; counting: ArrayLike<boolean>; anchors: number[][] }
+
+export interface Shawl {
+  kind: ShawlKind;
+  /** triangle: tan of the angle between the spine and the direction in which a half's rows are laid on (1: the spine and the long edge both at 45 degrees) */
+  A: number;
+  /** crescent: how far above the start the rows' centre lies; 0 for a half circle */
+  R0: number;
+  qx: Float64Array; qy: Float64Array; has: Uint8Array;
+  /** per row: the distance of its line from the start */
+  d: Float64Array;
+  /** per row: the stitches at its two ends, the left one first */
+  ends: [number, number][];
+  /** per node: how far out it stands from the start, along the way its part of the row is laid on */
+  rho: Float64Array;
+  /** per node: its place along its row, 0 at the left end, 1 at the right one */
+  v: Float64Array;
+  /** the point of row r at place v, as far out as rho */
+  at: (r: number, v: number, rho: number) => [number, number];
+}
+
+/** Where a blocker holds the shawl: the two wing tips and the points of the lower edge, left to right, then the row ends on the wire along the long edge. */
+export interface ShawlPins { nodes: number[]; targets: Float64Array; /** how many of `nodes` are wing tips and points; the others are on the wire */ points: number; /** the lower edge has points of its own (else it is pinned at even distances) */ pointed: boolean }
+
+/** The fewest rows that make a shawl: less is a motif or a swatch. */
+export const SHAWL_MIN_ROWS = 7;
+/** Row ends must lie on the ends of the row below in at least this share of the rows. */
+const EDGE_ROWS = 0.9;
+/** How much room a chain takes in its row: one or two lie straight between their stitches, longer runs hang in loops that the next row pulls open. */
+export const CHAIN_ROOM = [1, 0.95, 0.95, 0.85, 0.75] as const;
+const room = (m: number) => CHAIN_ROOM[Math.min(m, CHAIN_ROOM.length - 1)];
+/** A loop pulled open on the bias hangs down by this share of its chains. */
+const LOOP_DROP = 0.33;
+
+interface Rows {
+  n: number;
+  /** per row: its nodes from .. to, the stitches that count, its direction (+1: left to right), its width */
+  st: number[][]; dir: number[]; W: Float64Array;
+  /** per node: its middle, measured from the middle of its row, left to right */
+  y: Float64Array;
+  /** per row: the height it adds */
+  H: Float64Array;
+}
+
+function readRows({ g, w, h, counting, anchors }: ShawlInput): Rows | null {
+  const nR = g.rounds.length, n = g.nodes.length;
+  if (g.pieces?.length || nR < SHAWL_MIN_ROWS) return null;
+  if (g.rounds.some((r, k) => r.first < 0 || r.kind !== 'row' || r.short || r.reversed || (k > 0 && !r.turned))) return null;
+  const c = new Float64Array(n), run = new Int32Array(n);
+  for (let i = 0; i < n; i++) if (counting[i]) c[i] = w[i];
+  for (const s of g.spaces) if (s.kind === 'chsp') for (const k of s.chains) { run[k] = s.chains.length; if (!counting[k]) c[k] = w[k] * room(s.chains.length); }
+  const out: Rows = { n: nR, st: [], dir: [], W: new Float64Array(nR), y: new Float64Array(n), H: new Float64Array(nR) };
+  for (let r = 0; r < nR; r++) {
+    const R = g.rounds[r], st: number[] = [];
+    let cum = 0, H = 0;
+    for (let i = R.first; i <= R.last; i++) {
+      out.y[i] = cum + 0.5 * c[i]; cum += c[i];
+      if (!counting[i]) continue;
+      st.push(i);
+      const a = anchors[i][0];
+      H += h[i] + (a !== undefined && a < n && run[a] >= 3 && !counting[a] ? LOOP_DROP * run[a] * w[a] : 0);
+    }
+    if (st.length < 2) return null;
+    const dir = r % 2 ? -1 : 1;
+    for (let i = R.first; i <= R.last; i++) out.y[i] = dir * (out.y[i] - 0.5 * cum);
+    out.st.push(st); out.dir.push(dir); out.W[r] = cum; out.H[r] = H / st.length;
+  }
+  return out;
+}
+
+/** Where the anchors of stitch i lie in their row (their mean), or NaN when they are not all in the row below. */
+function footOf(inp: ShawlInput, rows: Rows, i: number, r: number): number {
+  let s = 0, k = 0;
+  for (const a of inp.anchors[i]) { if (a >= inp.g.nodes.length || inp.g.nodes[a].round !== r - 1) return NaN; s += rows.y[a]; k++; }
+  return k ? s / k : NaN;
+}
+
+/** The shape the rows make, or null when they make none of these. */
+export function findShawl(inp: ShawlInput): { kind: ShawlKind; A: number; R0: number; rows: Rows } | null {
+  const { g, anchors } = inp, rows = readRows(inp);
+  if (!rows) return null;
+  // the first row all worked into one place
+  const first = new Set(rows.st[0].map((i) => { const a = g.nodes[i].into[0]; return !a ? -1 : 'space' in a ? a.space : g.nodes.length + a.node; }));
+  if (first.size !== 1 || first.has(-1)) return null;
+  // each row runs from one end of the row below to the other
+  let good = 0;
+  for (let r = 1; r < rows.n; r++) {
+    const st = rows.st[r], half = 0.5 * rows.W[r - 1], a = footOf(inp, rows, st[0], r), b = footOf(inp, rows, st[st.length - 1], r), near = Math.max(0.12 * half, 2.2 * inp.w[st[0]]);
+    if (Math.abs(a) >= half - near && Math.abs(b) >= half - near && a * b < 0) good++;
+  }
+  if (good < EDGE_ROWS * (rows.n - 1)) return null;
+  // how the stitches stand over the row below: delta = H (A sgn y + y / R)
+  let sumA = 0, sumH = 0, up = 0, down = 0, D = rows.H[0];
+  for (let r = 1; r < rows.n; r++) {
+    const H = rows.H[r], half = 0.5 * rows.W[r - 1];
+    let s1 = 0, sy = 0, syy = 0, d1 = 0, dy = 0;
+    if (half > 2.5 * H) for (const i of rows.st[r]) {
+      const y0 = footOf(inp, rows, i, r), ay = Math.abs(y0);
+      if (!(ay <= 0.8 * half) || ay < 0.6 * H) continue;
+      const d = ((y0 < 0 ? -1 : 1) * (rows.y[i] - y0)) / H;
+      s1++; sy += ay; syy += ay * ay; d1 += d; dy += d * ay;
+    }
+    const det = s1 * syy - sy * sy;
+    if (s1 >= 6 && det > 1e-9 * s1 * syy) {
+      const a = (d1 * syy - dy * sy) / det, b = (s1 * dy - sy * d1) / det;
+      sumA += H * a; sumH += H;
+      // b = 1 / (R0 + D): the least squares of b (R0 + D) = 1
+      up += b * (1 - b * D); down += b * b;
+    }
+    D += H;
+  }
+  if (!(sumH > 0)) return null;
+  if ((globalThis as any).DBG) console.log('fit', sumA / sumH, up / down, 'D', D, 'W', rows.W[rows.n - 1], 'good', good, rows.n);
+  const A = sumA / sumH, R0 = down > 0 ? up / down : Infinity, last = rows.W[rows.n - 1];
+  if (A > 0.5) return A < 2.2 ? { kind: 'triangle', A: Math.abs(A - 1) < 0.25 ? 1 : A, R0: 0, rows } : null;
+  if (A < -0.5) return null;
+  // the last row against a half turn about the start
+  if (R0 < 0.25 * D && Math.abs(last / (Math.PI * D) - 1) < 0.3) return { kind: 'half circle', A: 0, R0: 0, rows };
+  if (R0 >= 0.25 * D && R0 < 4 * D && last > 1.6 * D && last / (R0 + D) < 1.9 * Math.PI) return { kind: 'crescent', A: 0, R0, rows };
+  return null;
+}
+
+/** The least squares of y = a + b x + c x x. */
+function parabola(xs: ArrayLike<number>, ys: ArrayLike<number>): (x: number) => number {
+  const s = [0, 0, 0, 0, 0], t = [0, 0, 0], k = 1 / xs[xs.length - 1];
+  for (let i = 0; i < xs.length; i++) { const x = xs[i] * k; let p = 1; for (let q = 0; q < 5; q++) { s[q] += p; if (q < 3) t[q] += p * ys[i]; p *= x; } }
+  const M = [[s[0], s[1], s[2], t[0]], [s[1], s[2], s[3], t[1]], [s[2], s[3], s[4], t[2]]];
+  for (let q = 0; q < 3; q++) for (let r = 0; r < 3; r++) if (r !== q) { const f = M[r][q] / M[q][q]; for (let e = q; e < 4; e++) M[r][e] -= f * M[q][e]; }
+  const [a, b, c] = [0, 1, 2].map((q) => M[q][3] / M[q][q]);
+  return (x) => a + (b + c * x * k) * x * k;
+}
+
+/** The shawl drawn flat, its long edge along the top and the rows going down; the start at the origin. Null when it is no shawl. */
+export function shawlLayout(inp: ShawlInput): Shawl | null {
+  const found = findShawl(inp);
+  if (!found) return null;
+  const { g, w, h, counting, anchors } = inp, { kind, A, R0, rows } = found, n = g.nodes.length;
+  const out: Shawl = {
+    kind, A, R0, qx: new Float64Array(n).fill(NaN), qy: new Float64Array(n).fill(NaN), has: new Uint8Array(n), d: new Float64Array(rows.n),
+    ends: rows.st.map((st, r) => (rows.dir[r] > 0 ? [st[0], st[st.length - 1]] : [st[st.length - 1], st[0]])), rho: new Float64Array(n).fill(NaN), v: new Float64Array(n).fill(NaN), at: () => [NaN, NaN],
+  };
+  // each stitch's place along its row, the end stitches at 0 and 1
+  for (let r = 0; r < rows.n; r++) {
+    const [a, b] = out.ends[r], y0 = rows.y[a], span = rows.y[b] - y0, R = g.rounds[r];
+    for (let i = R.first; i <= R.last; i++) out.v[i] = Math.min(1, Math.max(0, (rows.y[i] - y0) / span));
+  }
+  if (kind === 'crescent') {
+    // the ends of the rows lie on a smooth line: half their lengths as a parabola of how far down they are, which the rows' own heights decide
+    draw((r, d) => (0.5 * rows.W[r]) / (R0 + d));
+    const half = parabola(out.d, rows.W.map((x) => 0.5 * x));
+    draw((_, d) => Math.max(0, half(d)) / (R0 + d));
+  } else draw(() => 0.5 * Math.PI);
+  return out;
+
+  /** One pass, row by row. `turn(r, d)`: half the angle a curved row goes through. */
+  function draw(turn: (r: number, d: number) => number): void {
+    // triangle: each half's rows run along (tx, ty), laid on along (nx, ny); the spine at -tan1 of it, the edge at +tan2
+    const cos1 = 1 / Math.sqrt(1 + A * A), sin1 = A * cos1, full = A + 1 / A;
+    const put = (i: number, x: number, y: number) => { out.qx[i] = x; out.qy[i] = y; out.has[i] = 1; };
+    const place = (r: number, v: number, rho: number, d: number): [number, number] => {
+      if (kind === 'triangle') { const s = v < 0.5 ? -1 : 1, t = rho * (Math.abs(2 * v - 1) * full - A); return [s * (sin1 * rho + cos1 * t), -cos1 * rho + sin1 * t]; }
+      const th = (2 * v - 1) * turn(r, d);
+      return [(R0 + rho) * dsin(th), R0 - (R0 + rho) * dcos(th)];
+    };
+    const outward = (r: number, v: number, d: number): [number, number] => {
+      if (kind === 'triangle') return Math.abs(v - 0.5) < 1e-6 ? [0, -1] : [(v < 0.5 ? -1 : 1) * sin1, -cos1];
+      const th = (2 * v - 1) * turn(r, d);
+      return [dsin(th), -dcos(th)];
+    };
+    let D = 0;
+    out.at = (r, v, rho) => place(r, v, rho, out.d[r]);
+    for (let r = 0; r < rows.n; r++) {
+      const st = rows.st[r], R = g.rounds[r], left = rows.dir[r] > 0 ? st : st.slice().reverse(), rho = new Float64Array(left.length);
+      let d = D + rows.H[r];
+      for (let pass = 0; pass < 2; pass++) {
+        left.forEach((i, k) => {
+          const v = out.v[i], [nx, ny] = outward(r, v, d), [px, py] = place(r, v, d, d);
+          let ax = 0, ay = 0, m = 0, base = 0;
+          // (a stitch passes half of its own ups and downs on to the next row, a loop all of them)
+          for (const a of anchors[i]) { if (a < n && out.has[a]) { ax += out.qx[a]; ay += out.qy[a]; base += counting[a] ? 0.5 * (D + out.rho[a]) : out.rho[a]; } m++; }
+          ax /= m || 1; ay /= m || 1; base /= m || 1;
+          // the stitch stands up from its foot as far as its own height reaches when it leans over to its place
+          const across = (px - ax) * -ny + (py - ay) * nx;
+          rho[k] = base + Math.sqrt(Math.max(h[i] * h[i] - across * across, 0.1225 * h[i] * h[i]));
+        });
+        // the row's own line: its middle nine tenths, by width
+        let s = 0, W = 0;
+        left.forEach((i, k) => { if (Math.abs(out.v[i] - 0.5) <= 0.45) { s += w[i] * rho[k]; W += w[i]; } });
+        d = W > 0 ? s / W : D + rows.H[r];
+      }
+      // keep each repeat's own ups and downs, and take out what wanders along the row
+      const reach = 3 * rows.H[r], at = left.map((i) => rows.y[i]);
+      let lo = 0, hi = 0, s = 0, W = 0;
+      const level = new Float64Array(left.length);
+      for (let k = 0; k < left.length; k++) {
+        while (hi < left.length && at[hi] <= at[k] + reach) { s += w[left[hi]] * rho[hi]; W += w[left[hi]]; hi++; }
+        while (at[lo] < at[k] - reach) { s -= w[left[lo]] * rho[lo]; W -= w[left[lo]]; lo++; }
+        level[k] = s / W;
+      }
+      left.forEach((i, k) => { out.rho[i] = k === 0 || k === left.length - 1 ? d : Math.max(D + 0.2 * (d - D), d + rho[k] - level[k]); const [x, y] = place(r, out.v[i], out.rho[i], d); put(i, x, y); });
+      out.d[r] = d;
+      // the chains between two stitches hang in a bow as long as they are; a picot stands out from its stitch
+      let p = -1;
+      for (let i = R.first; i <= R.last; i++) {
+        if (!counting[i]) continue;
+        if (p >= 0 && i > p + 1) hang(r, p, i, d);
+        p = i;
+      }
+      // the turning chain stands beside the first stitch, or is it
+      const top = st[0], foot = anchors[top].length && anchors[top][0] < n && out.has[anchors[top][0]] ? anchors[top][0] : -1, fx = foot < 0 ? 0 : out.qx[foot], fy = foot < 0 ? 0 : out.qy[foot];
+      for (let i = R.first; i < top; i++) { const t = (i - R.first + 1) / (top - R.first + 1); put(i, fx + t * (out.qx[top] - fx), fy + t * (out.qy[top] - fy)); out.rho[i] = D + t * (d - D); }
+      for (let i = p + 1; i <= R.last; i++) { const [nx, ny] = outward(r, out.v[p], d); put(i, out.qx[p] + h[i] * nx, out.qy[p] + h[i] * ny); out.rho[i] = out.rho[p] + h[i]; }
+      D = d;
+    }
+
+    function hang(r: number, p: number, q: number, d: number) {
+      const px = out.qx[p], py = out.qy[p], dx = out.qx[q] - px, dy = out.qy[q] - py, chord = Math.sqrt(dx * dx + dy * dy);
+      let L = 0, prev = p;
+      const at = new Map<number, number>();
+      for (let i = p + 1; i <= q; i++) { if (g.nodes[i].type === 'picot') continue; L += 0.5 * (w[prev] + w[i]); at.set(i, L); prev = i; }
+      const v = 0.5 * (out.v[p] + out.v[q]), [nx, ny] = outward(r, kind === 'triangle' && Math.abs(v - 0.5) < 0.02 ? 0.5 : v, d), drop = L > chord ? 0.45 * Math.sqrt(L * L - chord * chord) : 0;
+      for (let i = p + 1; i < q; i++) {
+        if (g.nodes[i].type === 'picot') { const [ox, oy] = outward(r, out.v[i], d); put(i, out.qx[i - 1] + h[i] * ox, out.qy[i - 1] + h[i] * oy); out.rho[i] = out.rho[i - 1] + h[i]; continue; }
+        const t = at.get(i)! / L, b = drop * dsin(Math.PI * t);
+        put(i, px + t * dx + b * nx, py + t * dy + b * ny);
+        out.rho[i] = out.rho[p] + t * (out.rho[q] - out.rho[p]) + b;
+      }
+    }
+  }
+}
+
+/**
+ * The pins of the shawl up to row `last`: a pin in each wing tip, one in every point of the lower edge and one at the end of the
+ * spine; the row ends on a wire along the long edge, spread as the rows are deep. An edge without points has a pin about every
+ * `spacing` mm. The two wings are pinned as each other's mirror image, the points all as far out as they are on average.
+ */
+export function shawlPins(s: Shawl, { g, w, h, counting }: Pick<ShawlInput, 'g' | 'w' | 'h' | 'counting'>, last: number, spacing: number): ShawlPins {
+  const R = g.rounds[last], [a, b] = s.ends[last], ids: number[] = [];
+  for (let i = R.first; i <= R.last; i++) if (g.nodes[i].type !== 'slst' && g.nodes[i].role !== 'tch' && i !== a && i !== b) ids.push(i);
+  ids.sort((p, q) => s.v[p] - s.v[q] || p - q);
+  const st = ids.filter((i) => counting[i]), hm = st.reduce((x, i) => x + h[i], 0) / Math.max(1, st.length), [ax, ay] = s.at(last, 0, s.d[last]);
+  let hi = -Infinity, lo = Infinity, length = 0;
+  for (const i of ids) { hi = Math.max(hi, s.rho[i]); lo = Math.min(lo, s.rho[i]); }
+  for (let k = 1, px = ax, py = ay; k <= 200; k++) { const [x, y] = s.at(last, k / 200, s.d[last]); length += Math.sqrt((x - px) * (x - px) + (y - py) * (y - py)); px = x; py = y; }
+  // the runs of the edge that stand in the upper half of its relief, each at its middle
+  const tips: number[] = [], mid = lo + 0.5 * (hi - lo);
+  if (hi - lo >= 0.5 * hm) for (let k = 0; k < ids.length;) {
+    if (!(s.rho[ids[k]] >= mid)) { k++; continue; }
+    let e = k, top = -Infinity;
+    for (; e < ids.length && s.rho[ids[e]] >= mid; e++) top = Math.max(top, s.rho[ids[e]]);
+    const at = ids.slice(k, e).filter((i) => s.rho[i] >= top - 0.02 * hm);
+    tips.push(at[(at.length - 1) >> 1]);
+    k = e;
+  }
+  let gap = 0;
+  for (let k = 1; k < tips.length; k++) gap = Math.max(gap, s.v[tips[k]] - s.v[tips[k - 1]]);
+  // points too close to have a pin each, or none to speak of: about `spacing` apart, on the highest stitch near each place
+  const each = length / Math.max(1, tips.length), pointed = tips.length >= 4 && each >= 0.6 * spacing && gap * length < Math.max(1.7 * each, spacing);
+  let points = tips;
+  if (!pointed) {
+    const m = Math.max(2, Math.round((0.5 * length) / spacing)), step = 1 / (2 * m), take = new Set<number>();
+    for (let q = 1; q < 2 * m; q++) {
+      let best = -1;
+      for (const i of st) { const off = Math.abs(s.v[i] - q * step); if (off <= 0.35 * step && (best < 0 || s.rho[i] - 2 * off * length * 0.1 > s.rho[best] - 2 * Math.abs(s.v[best] - q * step) * length * 0.1 + 1e-9)) best = i; }
+      if (best >= 0) take.add(best);
+    }
+    points = [...take];
+  }
+  // the end of the spine: what stands in the middle of the row
+  let spine = -1;
+  if (s.kind === 'triangle') {
+    for (const i of ids) if (spine < 0 || Math.abs(s.v[i] - 0.5) < Math.abs(s.v[spine] - 0.5) - 1e-9) spine = i;
+    const near = points.filter((i) => Math.abs(s.v[i] - 0.5) * length < 0.45 * Math.min(each, spacing));
+    if (near.length === 1) spine = near[0];
+    points = [...points.filter((i) => !near.includes(i)), spine];
+  }
+  points.sort((p, q) => s.v[p] - s.v[q]);
+  const usual = points.filter((i) => i !== spine), out = usual.reduce((x, i) => x + s.rho[i], 0) / Math.max(1, usual.length);
+  const nodes = [a, ...points, b], m = nodes.length, T: number[] = [];
+  nodes.forEach((i, k) => {
+    // its place and its mirror image's, their mean
+    const v = i === spine ? 0.5 : i === a ? 0 : i === b ? 1 : 0.5 * (s.v[i] + 1 - s.v[nodes[m - 1 - k]]);
+    T.push(...s.at(last, v, i === a || i === b ? s.d[last] : i === spine ? Math.max(s.rho[i], out) : out));
+  });
+  for (let r = 0; r < last; r++) for (const i of s.ends[r]) { nodes.push(i); T.push(s.qx[i], s.qy[i]); }
+  return { nodes, targets: Float64Array.from(T), points: m, pointed };
+}

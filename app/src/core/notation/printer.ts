@@ -9,7 +9,7 @@
  */
 import type { Terms } from '../graph/types';
 import type {
-  CountAnn, CountPart, Extent, Item, PatternAst, Place, RoundAst, RoundRef, StitchSpec, Target, Times, Unit,
+  CountAnn, CountPart, Extent, Item, PatternAst, Place, RoundAst, RoundRef, StitchSpec, Stop, Target, Times, Unit,
 } from './ast';
 import { nameOf, skipWord } from './vocab';
 import { joinMethodText, parseJoinMethod } from './project';
@@ -146,11 +146,16 @@ class Printer {
   }
 
   round(r: RoundAst): string {
-    let s = `${this.label(r)}: ${this.items(r.items)}.`;
+    let s = `${this.label(r)}: ${r.like ? this.like(r.like) : this.items(r.items)}.`;
     if (r.count) s += ` ${this.count(r.count)}`;
     // "Rnds 2-3: …" then "Fasten off." on its own line: after the range's last round only
     if (r.fastenAfter) s += '\nFasten off.';
     return s;
+  }
+
+  /** `repeat Rows 3-6 4 times` (notation.md 3.18) */
+  like(l: NonNullable<RoundAst['like']>): string {
+    return `repeat ${l.word} ${l.from}${l.to > l.from ? `-${l.to}` : ''}${l.times ? ` ${l.times.n} ${l.times.more ? 'more ' : ''}${l.times.n === 1 ? 'time' : 'times'}` : ''}`;
   }
 
   items(items: Item[]): string {
@@ -229,7 +234,12 @@ class Printer {
 
   times(t: Times): string {
     if (t.kind === 'n') return `x${t.n}`;
-    return extentText(t.kind);
+    return this.extent(t.kind, t.stop);
+  }
+
+  extent(e: Extent, stop?: Stop): string {
+    if (e === 'stop' && stop) return stop.kind === 'last' ? `to last ${stop.n === 1 ? 'st' : `${stop.n} sts`}` : `to next ${this.unit(stop.unit, 1)}`;
+    return extentText(e);
   }
 
   stitchName(s: StitchSpec): string {
@@ -294,7 +304,7 @@ class Printer {
     // `working over next ch-7 sp` (notation.md 3.17)
     const prep = t.around ? 'working over' : t.prep;
     if (r && p.kind === 'each' && p.extent) {
-      return `${prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${t.other ? 'other side of ' : ''}${ch}${this.place({ ...p, extent: undefined })}${of}${ref} ${extentText(p.extent)}`;
+      return `${prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${t.other ? 'other side of ' : ''}${ch}${this.place({ ...p, extent: undefined })}${of}${ref} ${this.extent(p.extent, p.stop)}`;
     }
     const side = t.other ? 'other side of ' : '';
     return `${prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${side}${ch}${this.place(t.place)}${of}${ref}`;
@@ -326,7 +336,7 @@ class Printer {
         let s = 'each ';
         if (p.n !== undefined) s += `of next ${p.n} `;
         s += this.unit(p.unit, 1);
-        if (p.extent) s += ` ${extentText(p.extent)}`;
+        if (p.extent) s += ` ${this.extent(p.extent, p.stop)}`;
         return s;
       }
       case 'fromHook':

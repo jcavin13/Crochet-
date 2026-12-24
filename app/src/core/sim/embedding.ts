@@ -17,6 +17,7 @@ import { COURSE, FAN_ON_LOOP, WALE, countsAsStitch, roundNodeIds, type Network }
 import { applyRigid, fitRigid, placeRigid, type Rigid } from './project';
 import { roundLayers } from './layers';
 import { c2cPositions } from './c2c';
+import { shawlPins } from './shawl';
 import { spineTrees, type Spine } from './spine';
 
 const TAU = 2 * Math.PI;
@@ -103,6 +104,11 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     // E5c: corner-to-corner tiles on their grid (N23)
     kind = 'outline';
     c2cPositions(net.graph, net.c2c, (i, x, y) => { if (inc[i]) put(i, x, y); });
+  } else if (net.shawl) {
+    // 7.9: a shawl in turned rows, drawn as it is pinned out
+    kind = 'outline';
+    const s = net.shawl;
+    for (let i = 0; i < n; i++) if (inc[i] && s.has[i]) put(i, s.qx[i], s.qy[i]);
   } else if (!net.graph.rounds.some((rd) => rd.kind === 'round') || net.graph.rounds[0]?.kind === 'row') {
     // E5: rows with no outline (no foundation line: corner-to-corner, a row piece begun on its own
     // chains, also when a border round follows its rows) — not a circle: drawn by their own rest lengths
@@ -1161,6 +1167,8 @@ export type PinMode = 'auto' | 'points' | 'valleys' | 'every';
 export const PIN_MODES: PinMode[] = ['auto', 'points', 'valleys', 'every'];
 
 export interface Pins {
+  /** (7.9) a shawl: its pins stand at `targets` as they are; the first `points` of them hold it out, the others are row ends on the wire along the long edge */
+  shawl?: { points: number; pointed: boolean };
   nodes: number[];
   /** [2 · nodes.length] targets in the reference embedding (scale 1) */
   targets: Float64Array;
@@ -1542,6 +1550,14 @@ export function loopEdgePins(net: Network, seq: number[], want: number): number[
 /** The pins a blocker would put in (crolab.embedding.select_pins; physics.md §7.2). */
 export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto', config: SimConfig = defaultConfig): Pins {
   const cfg = blockingConfig(config);
+  if (net.shawl) {
+    let last = net.graph.rounds.length - 1;
+    while (last > 0 && Number.isNaN(emb.P[2 * net.graph.rounds[last].last])) last--;
+    if (last > 0) {
+      const { nodes, targets, points, pointed } = shawlPins(net.shawl, { g: net.graph, w: net.width, h: net.height, counting: net.graph.nodes.map(countsAsStitch) }, last, cfg.pin_spacing);
+      return { nodes, targets, shawl: { points, pointed }, centre: emb.centre, repeats: 0, symmetric: true, valleys: false, boundary: nodes, groups: [[nodes, 0]] };
+    }
+  }
   const spacing = cfg.pin_spacing, band = cfg.pin_point_band, smooth = cfg.smooth_relief, deep = cfg.deep_relief;
   const P = emb.P;
   const [cx, cy] = emb.centre;

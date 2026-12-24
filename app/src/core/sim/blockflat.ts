@@ -921,7 +921,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // fewer than two pins hold nothing out (a project's too, audit 2026-12-08): no verdict
   if (nodes.length < 2) throw new Error(NO_LAYOUT);
   const c = emb.centre;
-  const T = pinTargets(pins, emb.P, c);
+  const T = pins.shawl ? pins.targets : pinTargets(pins, emb.P, c);
   // N54: the two ends of a strip that closes into a frame are drawn sewn together (the whole piece only): each two stitches that
   // meet are held as far apart as they are when the ends touch; two pins on such a pair stand at the seam likewise
   const sewn = net.outline?.sewn?.every((q) => inc[q.a] && inc[q.b]) ? net.outline.sewn : [];
@@ -1070,18 +1070,20 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     if (opts.pool) opts.pool.want(ahead.filter((r) => r.key !== key && !made.has(r.key)), key);
   };
   let pinArm = 0;
-  nodes.forEach((_, k) => { pinArm += Math.sqrt((A[2 * k] - c[0]) ** 2 + (A[2 * k + 1] - c[1]) ** 2); });
+  // (7.9) the pull is what the points of a shawl hold, not the wire along its long edge
+  const pull = pins.shawl ? nodes.slice(0, pins.shawl.points) : nodes;
+  pull.forEach((_, k) => { pinArm += Math.sqrt((A[2 * k] - c[0]) ** 2 + (A[2 * k + 1] - c[1]) ** 2); });
   /** The solve the optimiser reached (fg's state is this solve's: no other evaluation since). */
   const rawOf = (opt: Lbfgs, t: number): FlatSolveRaw => {
     // the pins' pull: dE/ds = sum over pins of dE/dx_pin . (A - c) (A = T but for pins on one ring)
     fg(opt.x, new Float64Array(opt.x.length));
     let dEds = 0;
-    nodes.forEach((i, k) => { dEds += G2[2 * i] * (A[2 * k] - c[0]) + G2[2 * i + 1] * (A[2 * k + 1] - c[1]); });
-    const pull = pinArm > 0 ? dEds / pinArm : 0;
+    pull.forEach((i, k) => { dEds += G2[2 * i] * (A[2 * k] - c[0]) + G2[2 * i + 1] * (A[2 * k + 1] - c[1]); });
+    const force = pinArm > 0 ? dEds / pinArm : 0;
     const Y = Float64Array.from(base);
     free.forEach((p, q) => { Y[2 * p] = opt.x[2 * q]; Y[2 * p + 1] = opt.x[2 * q + 1]; });
     stand(Y);
-    return { Y, iters: opt.iter, gnorm: opt.gnorm, status: opt.status, pull, ms: clock() - t };
+    return { Y, iters: opt.iter, gnorm: opt.gnorm, status: opt.status, pull: force, ms: clock() - t };
   };
   const finishSolve = (raw: FlatSolveRaw) => {
     const { key, s, then } = cur!;
