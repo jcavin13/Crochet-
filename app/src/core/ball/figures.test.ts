@@ -247,7 +247,7 @@ describe('a second colour', () => {
     const p = ball('scales', { construction: 'one-piece', order: 10, second: RED }), one = ball('scales', { construction: 'one-piece', order: 10 });
     expect(p.text).toMatch(/^colors: A White #ffffff; B Red #aa3333$/m);
     expect(p.text).toMatch(/^# Two colours: \(A\) or \(B\) after the number of a round/m);
-    expect(p.text).toContain(`, ${Math.ceil(p.secondM!)} m of it in Red.`);
+    expect(p.text).toContain(`, ${Math.ceil(p.secondM!)} m of it in colour B.`);
     // rows of fans by turns, and the stitches are the same as in one colour
     const own = graphOf(p).rounds.map((r) => colorOf(graphOf(p), r.first)).slice(0, -1);
     own.forEach((c, k) => expect(c, `round ${k + 1}`).toBe(k % 2 ? 'B' : 'A'));
