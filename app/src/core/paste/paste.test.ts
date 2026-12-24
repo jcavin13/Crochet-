@@ -128,6 +128,79 @@ describe('questions and counts', () => {
   });
 });
 
+describe('a list before "around", "to end", "across", "rep"', () => {
+  const R18 = 'Rnd 1: 6 sc in MR\nRnd 2: 2 sc in each st around\nRnd 3: *sc in next st, 2 sc in next st* 6 times\n';
+  const R24 = `${R18}Rnd 4: *sc in next 2 sts, 2 sc in next st* 6 times\n`;
+  const grow = ['sc 2, inc', '2 sc, inc', 'sc in next 2 sts, 2 sc in next st', 'sc, sc, inc', 'inc, sc 2', 'sc in 2, inc in 1', '1 sc in each of next 2 sts, 2 sc in next st', 'sc 1 inc 1 sc 1'];
+  const shrink = ['sc 2, sc2tog', '2 sc, dec', 'dec, sc 2', 'sc in next 2 sts, dec', 'sc 1, dec, sc 1'];
+  const tails = [' around', ', around', ' to end', ' all the way around', ' repeat around', ', rep around', ', repeat', ' x6', ' 6 times', ', repeat 6 times'];
+  const last = (t: string) => { const r = readPattern(t); return { n: +(/\d+/.exec(r.counts.at(-1)?.count ?? '')?.[0] ?? 0), check: r.counts.at(-1)?.check, asked: r.questions.filter((q) => q.id !== 'terms').length, all: r.read === r.total }; };
+  for (const tail of tails) it(`…${tail}: the whole list, with a printed number and without`, () => {
+    for (const [below, lists, want] of [[R18, grow, 24], [R24, shrink, 18]] as const) for (const l of lists) {
+      const no = below.split('\n').length;
+      expect(last(`${below}Rnd ${no}: ${l}${tail}`), l).toEqual({ n: want, check: 'open', asked: 0, all: true });
+      expect(last(`${below}Rnd ${no}: ${l}${tail} (${want})`), l).toEqual({ n: want, check: 'yes', asked: 0, all: true });
+    }
+  });
+  it('what is not plainly the usual reading is asked, with the reason', () => {
+    // 12 stitches: (2 sc, inc) x4 comes out even, but adds 4 where the round before added 6
+    const q = (t: string) => readPattern(t).questions.filter((x) => x.id !== 'terms');
+    const four = q('Rnd 1: 6 sc in MR\nRnd 2: inc around\nRnd 3: sc 2, inc around');
+    expect(four).toHaveLength(1);
+    expect(four[0]).toMatchObject({ kind: 'repeat', taken: 'all', ask: 'What is repeated here?' });
+    expect(four[0].why).toBe('it comes out even, but the whole list adds 4 and the rounds before added 6');
+    expect(four[0].options.map((o) => o.label)).toEqual(['(2 sc, inc), all the way round', '2 sc once, then inc all the way round']);
+    // 18 stitches: (3 sc, inc) does not come out even
+    expect(q(`${R18}Rnd 4: sc 3, inc around`)).toHaveLength(1);
+    // nothing says "around" at all
+    const once = q(`${R18}Rnd 4: sc 2, inc`);
+    expect(once[0]).toMatchObject({ ask: 'Is this worked once, or over and over?', taken: 'all' });
+    // different stitches side by side
+    expect(q('Row 1: ch 21, sc in 2nd ch from hook and across.\nRow 2: ch 1, turn, sc 1, dc across')).toHaveLength(1);
+  });
+  it('a printed number settles it the other way, and an answer does too', () => {
+    const t = `${R18.replace('Rnd 3: *sc in next st, 2 sc in next st* 6 times\n', '')}Rnd 3: sc 3, inc around`;
+    expect(rounds(`${t} (21)`).at(-1)).toBe('Rnd 3: 3 sc, inc x9. (21)');
+    expect(readPattern(`${t} (21)`).questions).toHaveLength(0);
+    const k = readPattern(t).questions.find((x) => x.kind === 'repeat')!;
+    expect(rounds(t).at(-1)).toBe('Rnd 3: *3 sc, inc* x3. (15)');
+    expect(readPattern(t, { answers: { [k.id]: 'last' } }).text).toContain('Rnd 3: 3 sc, inc x9. (21)');
+  });
+  it('"dec, sc across" is one decrease and then plain stitches, "sc in first st" is worked once', () => {
+    const r = rounds('Row 1: ch 12, sc in 2nd ch from hook and across.\nRow 2: ch 1, turn, dec, sc to end\nRow 3: ch 1, turn, dec, sc to end\nRow 4: ch 1, turn, sc in first st, dc across');
+    expect(r.map((x) => /\((\d+)\)$/.exec(x)?.[1])).toEqual(['11', '10', '9', '9']);
+    expect(r[3]).toBe('Row 4: ch 1, sc in next st, dc in each st across. (9)');
+  });
+  it('a ball without a single number', () => {
+    const t = 'Little ball\nStart with a magic circle.\nRd 1: sc 6.\nRd 2: 2 sc in each.\nRd 3: sc 1, inc, repeat around.\nRd 4: sc 2, inc around.\nRds 5-8: sc in each st.\nRd 9: sc 2, sc2tog around.\nStuff.\nRd 10: sc 1, sc2tog around.\nRd 11: sc2tog around. Close.';
+    const r = readPattern(t);
+    expect(r.counts.map((c) => c.count)).toEqual(['6', '12', '18', '24', '24', '18', '12', '6']);
+    expect(r.checks).toEqual({ yes: 0, no: 0, open: 8 });
+    expect(r.text).toContain('Rnd 11: sc2tog x6. (6)\n# Close the hole');
+  });
+});
+
+describe('what the pattern itself confirms', () => {
+  it('the same number, another one, none; and the rounds that repeat it', () => {
+    const r = readPattern('Rnd 1: 6 sc in MR (6)\nRnd 2: inc around (12)\nRnd 3: sc in each st\nRnd 4: sc in each st (13)\nRepeat Rnd 2 once more.');
+    expect(r.counts.map((c) => c.check)).toEqual(['yes', 'yes', 'open', 'no', 'open']);
+    const rows = readPattern('Row 1: ch 11, sc in 2nd ch from hook and across (10)\nRow 2: ch 1, turn, sc in each st (10)\nRepeat row 2 5 more times.');
+    expect(rows.counts.map((c) => c.check)).toEqual(['yes', 'yes']);
+    expect(rows.checks).toEqual({ yes: 3, no: 0, open: 0 });
+  });
+  it('rows repeated until a number of stitches: worked out, listed, and the number of the row stays with the row', () => {
+    const t = 'Ch 2.\nRow 1: 2 sc in 2nd ch from hook. Ch 1, turn.\nRow 2: 2 sc in first st, sc in next. Ch 1, turn (3)\nRow 3: 2 sc in first st, sc to end. Ch 1, turn (4)\nRepeat row 3 until you have 10 sts.';
+    const r = readPattern(t);
+    expect(r.questions).toHaveLength(0);
+    expect(r.counts.map((c) => c.count)).toEqual(['2', '3', '4', '5', '6', '7', '8', '9', '10']);
+    expect(r.remarks.filter((m) => m.kind === 'count')).toHaveLength(0);
+    expect(r.remarks.some((m) => m.text === 'How many rows until there are 10 stitches? 6 more, 9 in all.')).toBe(true);
+    // never reached: the two numbers around it are said
+    const no = readPattern('Row 1: ch 3, 2 sc in 2nd ch from hook\nRow 2: ch 1, turn, inc, sc to last st, inc\nRepeat row 2 until you have 9 sts.');
+    expect(no.remarks.some((m) => m.kind === 'count' && /8 and then 10 stitches, never 9/.test(m.text))).toBe(true);
+  });
+});
+
 describe('one wording at a time', () => {
   const S = 'Rnd 1: 6 sc in MR (6)\n';
   const cases: [string, string][] = [
@@ -166,8 +239,41 @@ describe('one wording at a time', () => {
   });
 });
 
+describe('starts and rings', () => {
+  it('"make 8ch, ss into first ch to form a ring", a hook in front of it, a loop that is the ring', () => {
+    for (const t of ['Using 2.5mm hook make 8ch, ss into first ch to form a ring.', 'With 3.5 mm hook and cream yarn, make 8 ch and join with a ss to make a ring.', 'Begin with 8ch joined into a ring with ss.', 'Chain 8, slip stitch into the first chain to form a loop.']) {
+      const r = readPattern(`${t}\nRnd 1: 1ch, 12dc into ring, ss.`);
+      expect(r.read, t).toBe(1);
+      expect(r.text, t).toMatch(/Foundation(?: \(A\))?: ch 8, join to form ring\./);
+    }
+    expect(rounds('R1: magic loop, 10 dc in loop, pull tight, sl st to first dc.')).toEqual(['Rnd 1: mr, 10 dc in ring, join. (10)']);
+  });
+  it('a centre and its petals, each with a name and a colour in front', () => {
+    const r = readPattern('Centre: with yellow, magic loop, 10 dc in loop, pull tight, sl st to first dc. Break yarn.\nPetals: with pink join in any st. *(sc, hdc, dc, hdc, sc) in next st, sl st in next st* 5 times. Fasten off.');
+    expect(r.read).toBe(2);
+    expect(r.counts.map((c) => c.count)).toEqual(['10', '25']);
+    expect(r.text).toMatch(/Rnd 2 \(B\): sl st in next st, /);
+  });
+  it('words to the reader in front of the first round do not hold it up', () => {
+    const r = readPattern('Bear\nUse sc2tog or an invisible decrease, whatever you like best.\nRnd 1: 6 sc in magic ring (6)');
+    expect(r.read).toBe(1);
+    expect(r.text).toContain('# Use sc2tog or an invisible decrease');
+  });
+  it('rounds told in sentences', () => {
+    const r = readPattern('Start with a magic ring of 6 sc. Increase in every stitch. Next round: *1 sc, 1 increase*, repeat to the end. Work 5 rounds straight. *1 sc, 1 decrease* to the end. Stuff. Decrease all the way round, fasten off and close.');
+    expect(r.counts.map((c) => c.count)).toEqual(['6', '12', '18', '18', '12', '6']);
+  });
+});
+
 describe('the app\'s own patterns written loosely', () => {
   const dir = join(here, '../../../../data/presets/motif');
+  it('without any counts and with plain lists as well: stitch for stitch, asked, or said', () => {
+    const fixtures = join(here, '../../../../spec/fixtures');
+    for (const f of ['sc_sphere.cro', 'flat_sc_circle.cro', 'flat_dc_circle.cro', 'sc_cone.cro']) {
+      const strict = readFileSync(join(fixtures, f), 'utf8');
+      for (let k = 0; k < 4; k++) expect(measure(mess(strict, 500 + k, { bare: true }).text, strict).outcome, `${f} ${k}`).not.toBe('wrong');
+    }
+  }, 60_000);
   it('come back stitch for stitch, or the reader says so', () => {
     let right = 0, all = 0;
     for (const [k, f] of readdirSync(dir).filter((x) => x.endsWith('.cro')).sort().slice(0, 14).entries()) {

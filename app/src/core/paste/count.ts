@@ -85,7 +85,7 @@ export function takeCount(t: Tok[]): { toks: Tok[]; count?: Count; /** a sentenc
     if (!words.length) continue;
     let c = parseCount(words);
     // "-- 40 sts" at the end of a line, and other words on the next
-    if (!c || !quiet(b)) { let e = a + 1; while (e < b && t[e].line === t[a + 1].line) e++; if (e > a + 1 && e < b) { const d = parseCount(t.slice(a + 1, e)); if (d && quiet(e)) { c = d; b = e; words = t.slice(a + 1, e); } } }
+    if (!c || !quiet(b)) { let e = a + 1; while (e < b && t[e].line === t[a + 1].line) e++; if (e > a + 1 && e < b && !(t[e - 1].k === 'word' && /^(?:in|into|the|of|next|each|same|to)$/i.test(t[e - 1].raw))) { const d = parseCount(t.slice(a + 1, e)); if (d && quiet(e)) { c = d; b = e; words = t.slice(a + 1, e); } } }
     if (!c || !quiet(b)) { if (x.v === '-' || x.v === '–' || x.v === '=') continue; if (c) continue; if (words.length > 14) break; continue; }
     const strong = x.v === '–' || x.v === '|' || x.v === '=' || (x.v === '-' && !x.tight) || (x.v === ':' && a > 2);
     // ". 26 DC." — a sentence of its own that says how many there are now
@@ -109,6 +109,40 @@ export function madeIn(g: Graph, r: number): Made {
   }
   for (const s of g.spaces) if (s.round === r && s.kind === 'chsp') { m.allSpaces++; m.spaces[s.chains.length] = (m.spaces[s.chains.length] ?? 0) + 1; }
   return m;
+}
+
+/**
+ * "ch 3, 5 dc in next sp, *6 dc in next sp* x3" makes four parts of 6 when the chain counts, and three of 6 and one of 5
+ * when it does not. The parts of a round are mostly alike: is there one that is longer or shorter than the others?
+ */
+export function uneven(g: Graph, r: number, turns: number): boolean {
+  const R = g.rounds[r];
+  if (!R || R.first < 0) return false;
+  const T: string[] = [];
+  // the ring the first round is worked into is no part of it
+  let from = R.first;
+  while (from <= R.last && g.nodes[from].type === 'ch') from++;
+  if (from === R.first || g.nodes[from]?.type !== 'slst') from = R.first;
+  // (a run of chains is one thing with its length; slip stitches are ways, not work)
+  let run = 0;
+  for (let i = from; i <= R.last; i++) {
+    const n = g.nodes[i];
+    const chain = n.type === 'ch' && !(n.countsAs && nodeCounts(n));
+    if (chain && n.role !== 'tch') { run++; if (run > 1) T.pop(); T.push(`ch${run}`); continue; }
+    if (!chain && n.type !== 'slst') T.push(n.countsAs ?? n.type);
+    run = 0;
+  }
+  const N = T.length;
+  if (N > 800) return false;
+  let found = false;
+  for (let p = Math.floor(N / turns); p >= N / (turns + 2) && p > 1; p--) for (let a = 0; a + turns * p <= N; a++) {
+    let i = a; const end = a + (turns - 1) * p;
+    while (i < end && T[i] === T[i + p]) i++;
+    if (i < end) continue;
+    if (N % p === 0) return false;
+    found = true; break;
+  }
+  return found;
 }
 
 /** Do the stitches made agree with what is written? `loose`: only when its chains or spaces are counted along. */

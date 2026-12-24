@@ -1,0 +1,12 @@
+kind: scarves in rows
+---- pasted
+Openwork runner
+Chain 29.
+Row 1 (WS). Dc in fourth chain from hook and in every chain after that. Turn. — 27 dc, counting the skipped chains
+Row 2. Chain 4 (counts as dc + chain 1), skip one dc, dc in next dc, *chain 1, skip one dc, dc in next dc*; repeat between stars to the end, working the last dc into the turning chain. Turn. — 14 dc
+Row 3. Chain 3 (counts as dc), dc in each space and in each dc across. Turn. — 27 dc
+---- means
+notation: 2
+Row 1: ch 29, dc in 4th ch from hook (skipped ch count as dc), dc in each ch across. (27)
+Row 2: ch 4 (counts as dc, ch 1), sk next st, dc in next st, *ch 1, sk next st, dc in next st* x12. (14)
+Row 3: ch 3 (counts as dc), *dc in next ch-1 sp, dc in next st* x13. (27)

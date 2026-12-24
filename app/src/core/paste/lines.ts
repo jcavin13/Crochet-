@@ -4,7 +4,7 @@
  * rounds; every word keeps the place it came from.
  */
 import type { CleanLine } from './clean';
-import { colourName } from './colours';
+import { COLOURS, colourName } from './colours';
 import { isP, isW, join, ORDINALS, stitchy, tokenize, type Tok } from './words';
 import type { Place } from './types';
 
@@ -56,7 +56,7 @@ const NUMW: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 
 const val = (s: string): number => NUMW[s.toLowerCase()] ?? ORDINALS[s.toLowerCase()] ?? parseInt(s, 10);
 const UNITS = String.raw`(?:sc|dc|hdc|tr|htr|dtr|sts?|stitch(?:es)?|ch|chs|chains?|inc|dec|times|x|more|mm|cm|sl|ss|slst|slip|single|double|half|treble|triple|picots?|cl|clusters?|puffs?|shells?|bobbles?|popcorns?|pc|rows?|rounds?|rnds?)\b`;
 /** "-7", " to 7", ", 6 & 8"; with spaces round the dash a stitch behind the number means it is no range: "R3 - 1 sl st" */
-const LABEL_A = new RegExp(String.raw`^\W{0,3}(${KIND})\.?\s*#?\s*(${NUM})\b((?:(?:(?:-|–)(?:${KIND})?\.?(?:${NUM})\b|\s*(?:-|–|to|through|thru|till|&|and|,|\+)\s*(?:${KIND})?\.?\s*(?:${NUM})\b(?!\s*${UNITS})))*)`, 'i');
+const LABEL_A = new RegExp(String.raw`^\W{0,3}(${KIND})\.?\s*#?\s*(${NUM})\b((?:(?:(?:-|–)(?:${KIND})?\.?(?:${NUM})\b|\s*(?:-|–|to|through|thru|till|&|and|,|\+)\s*(?:(?:${KIND})\.?\s*(?:${NUM})\b|(?:${NUM})\b(?!\s*${UNITS}))))*)`, 'i');
 const LABEL_B = new RegExp(String.raw`^\W{0,3}(?:the\s+)?((?:\d+(?:st|nd|rd|th|d))|${Object.keys(ORDINALS).join('|')})((?:\s*(?:-|–|to|and|&|,)\s*(?:(?:\d+(?:st|nd|rd|th|d))|${Object.keys(ORDINALS).join('|')}))*)\s+(${KIND})\b`, 'i');
 const LABEL_C = /^\W{0,2}(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?\s*(?:[.):|]|\s[-–]\s)(?!\d)\s*(?=\S)/;
 const EVERY = /^\W{0,3}(?:(?:rows?|rnds?|rounds?)\s*(\d+)\s*\(?\s*(?:and|&|,)\s*)?(?:all|every)\s+(?:other\s+)?(even|odd|ws|wrong side|rs|right side)(?:[- ]numbered)?\s*(?:rows?|rnds?|rounds?)\b(?:\s*(?:to|through|until|up to)\s*(?:rows?|rnds?|rounds?)?\s*(\d+))?\s*\)?/i;
@@ -74,7 +74,7 @@ const SECTION: [RegExp, Section][] = [
   [/^(?:(?:pattern |general |design(?:er)?(?:'s)? )?notes?|tips?|about|before you (?:start|begin)|important|hints?|please note|nb)\b/i, 'notes'],
   [/^(?:finishing|assembly|assembling|making up|to make up|to assemble|sewing(?: up)?|putting it together|construction|to finish off|blocking|embroidery|face|joining the (?:parts|pieces))\b/i, 'finishing'],
 ];
-const PLAIN_HEAD = /^(?:instructions?|directions?|pattern|the pattern|method|let's (?:start|begin|go)|how to (?:make|do) (?:it|this)|to make)\W*$/i;
+const PLAIN_HEAD = /^(?:instructions?|directions?|pattern|the pattern|method|let's (?:start|begin|go)|how to (?:make|do) (?:it|this)|to make)\W*$|^(?:(?:now|then|next|here)\s+)?(?:we\s+)?(?:(?:start|begin|starts|begins)\s+)?(?:the\s+)?(?:increas|decreas|shap)(?:e|es|ing)\b[^\d,]{0,30}:\s*$/i;
 const ONWARD = /^(?:the )?(?:border|edging|edge|trim|brim|band|finishing (?:round|row|edge)|final round|last round|outer edge)\b/i;
 
 /** Two or more numbers in a label tail: "-7", ", 6 & 8", "through 10". */
@@ -193,6 +193,14 @@ function splitLine(l: CleanLine, numbered: number | undefined, fresh = false): {
     const f = labelAt(l, a, undefined, true);
     if (f) out.push({ from: a, found: f });
   }
+  // "stuff a little, r8 dec all": without a colon only the number that comes next, with work behind it
+  const last = out[out.length - 1];
+  const want = last.found ? last.found.label.to + 1 : numbered;
+  if (want !== undefined) {
+    const from = last.found ? last.found.end : last.from;
+    const m2 = new RegExp(String.raw`[.;,]\s+(?=(?:${KIND})\.?\s*${want}\s+(?:\d|[*([]|(?:sc|hdc|dc|tr|inc|dec|sl|ss|ch|single|double|half|treble|chain)\b))`, 'i').exec(l.text.slice(from));
+    if (m2) { const a = from + m2.index + m2[0].length, f = labelAt(l, a, want); if (f && f.label.from === want) out.push({ from: a, found: f }); }
+  }
   return out;
 }
 
@@ -268,7 +276,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
     // --- what stands before the first label of the line ---
     if (!cuts[0].found) {
       const end = cuts[1]?.from ?? text.length;
-      loose({ ...l, text: text.slice(0, end), map: [...l.map.slice(0, end), l.map[end]] }, bare, i, cuts.length > 1);
+      loose({ ...l, text: text.slice(0, end), map: [...l.map.slice(0, end), l.map[end]] }, cuts.length > 1 ? text.slice(0, end).replace(/^[\s*_#=~–"-]+|[\s*_#=~–",;-]+$/g, '').trim() : bare, i, cuts.length > 1);
     }
     for (let k = 0; k < cuts.length; k++) {
       const f = cuts[k].found;
@@ -289,6 +297,17 @@ export function sortLines(lines: CleanLine[]): Sorted {
     // "Make a slip knot. Chain 16.", "Start with a slip knot and ch 4"
     const knot = /^\W*(?:(?:make|start with|begin with|tie)\s+)?(?:a\s+)?slip\s?knot(?:\s+(?:on|onto)\s+(?:your|the)\s+hook)?\s*(?:[.,;:]|\band\b)?\s*(?:then\s+)?(?=\S)/i.exec(l.text);
     if (knot && instructs(join(tokenize(l, knot[0].length)))) { l = { ...l, text: l.text.slice(knot[0].length), map: l.map.slice(knot[0].length) }; bare = l.text; }
+    // "Using a 2.5 mm hook make 8ch, …", "With 3.5 mm hook and cream yarn, make 6 ch …": the hook goes, the colour stays
+    const tool = /^\W*(using|with|on)\s+((?:an?\s+|your\s+|the\s+)?[^.,:;()*]{0,28}?\bhook\b\s*(?:and\b|,)?\s*)(?=\S)/i.exec(l.text.replace(/(\d)\.(\d)/g, '$1_$2'));
+    if (tool) {
+      const at = tool.index + tool[0].length, rest = l.text.slice(at);
+      const yarn = /^((?:an?\s+|your\s+|the\s+)?(?:[a-z-]+\s+){0,3}(?:yarn|cotton|wool|thread|colou?r(?:\s+[a-z])?))\s*,?\s*(?=\S)/i.exec(rest);
+      const start = at + (yarn ? yarn[0].length : 0);
+      if (instructs(join(tokenize(l, start)))) {
+        const hue = !!yarn && /[a-z]{3,}/i.test(yarn[1].replace(/\b(?:an?|your|the|yarn|cotton|wool|thread|main|colou?r)\b/gi, ''));
+        l = { ...l, text: hue ? `${tool[1]} `.padEnd(at) + l.text.slice(at) : ' '.repeat(start) + l.text.slice(start) }; bare = l.text.trim();
+      }
+    }
     // "No. 10.–Make a chain of 8 stitches, and unite it.": the name of the pattern and its beginning in one line
     const run = /^\W*(?:(?:pattern\s+)?no\.?\s*\d+\w?|fig(?:ure)?s?\.?\s*\d+)[^–\d]{0,40}?\s*–\s*(?=\S)/i.exec(l.text);
     if (run && instructs(join(tokenize(l, run[0].length)))) {
@@ -328,7 +347,9 @@ export function sortLines(lines: CleanLine[]): Sorted {
       const chatty = !unfinished && st === 0 && /\b(?:i|i'm|i've|i'll|we|we're|we'll|you|you'll|you're|my|mine)\b/i.test(only) && !/\d|\beach\b|\baround\b|\bring\b|\btimes\b/i.test(only);
       // "Sc around for 12 more rounds." is an instruction of its own
       const more = !unfinished && /^\W*[A-Z]/.test(text) && /\bfor\s+(?:the\s+)?(?:next\s+)?\w+\s+(?:more\s+)?(?:rounds?|rnds?|rows?)\b/i.test(only);
-      if (!heading && !once && !more && !chatty && !NOTEY.test(only) && ((unfinished && (st > 0 || /[*)\]]/.test(text) || lower)) || goes || (!blankSince && isCount && !counted) || (!blankSince && !ended && (lower || st > 0)) || (!blankSince && ended && lower && st > 0 && open.t === 'round' && !/[)\]]/.test(lastTok!.v)))) {
+      // "… SL / ST to join": broken in the middle of a name
+      const cut = lastTok?.line === l.line - 1 && /^(?:sl|slip|double|half|treble|single)$/i.test(lastTok.raw) && /^\W*(?:st|stitch|crochet|double|treble)\b/i.test(text);
+      if (cut || !heading && !once && !more && !chatty && !NOTEY.test(only) && ((unfinished && (st > 0 || /[*)\]]/.test(text) || lower)) || goes || (!blankSince && isCount && !counted) || (!blankSince && !ended && (lower || st > 0)) || (!blankSince && ended && lower && st > 0 && open.t === 'round' && !/[)\]]/.test(lastTok!.v)))) {
         open.toks.push(...toks); if (!open.lines.includes(l.line)) open.lines.push(l.line);
         return;
       }
@@ -336,10 +357,25 @@ export function sortLines(lines: CleanLine[]): Sorted {
 
     // "Edging: Ch 1, sc evenly around, …"
     const onto = /^([^:]{3,30}):\s*\S/.exec(text);
-    if (onto && hasWork(part) && ONWARD.test(onto[1]) && st > 0) {
-      part = newPart(onto[1].trim(), 1, [], l.line); part.onward = true; section = undefined;
+    // "Leaves: join green to any stitch, …": it goes on where the piece ended
+    const joins = !!onto && /^\W*(?:(?:with|using)\b[^.,;]{2,25}?,?\s*)?(?:re)?(?:join|attach)\b/i.test(text.slice(onto[1].length + 1).replace(/^[\s:]+/, ''));
+    if (onto && hasWork(part) && (ONWARD.test(onto[1]) || joins) && st > 0) {
+      part = newPart(onto[1].trim(), 1, joins ? tokenize(l, 0, onto[1].length) : [], l.line); part.onward = true; section = undefined;
       const b: Block & { t: 'free' } = { t: 'free', toks: tokenize(l, onto[1].length + 1), lines: [l.line] };
       part.blocks.push(b); open = b; return;
+    }
+    // "Nut (tan): magic ring of 6 sc. …", "Ears (make 2): ch 5, …": the name and the work in one line
+    const inl = !before && /^\W*([A-Z][A-Za-z' -]{2,28}?)\s*(\([^():]*\))?\s*:\s*(?=\S)/.exec(text);
+    if (inl && st > 0 && !NAMELESS.test(inl[1]) && !SECTION.some(([re]) => re.test(inl[1])) && !ONWARD.test(inl[1]) && !colourOnly(inl[1]) && (inl[2] || hasWork(part))) {
+      const j = join(tokenize(l, inl[0].length));
+      while (j.length && isW(j[0], 'start', 'beg', 'with', 'using', 'make', 'a', 'the', 'work', 'then', 'now')) j.shift();
+      const ch = j[0]?.k === 'num' ? j[1] : j[0], n = j[0]?.k === 'num' ? j[0] : j[1];
+      if (isW(j[0], 'mr') || (isW(ch, 'ch') && n?.k === 'num') || (j[0]?.k === 'num' && j[1]?.k === 'stitch' && j.slice(2, 6).some((x) => isW(x, 'mr')))) {
+        pending = { text: inl[1].trim(), line: l.line, make: makeOf(inl[2] ?? '') ?? 1, head: inl[2] ? tokenize(l, inl[0].indexOf('('), inl[0].indexOf(')') + 1).slice(1) : [] };
+        settle(undefined); section = undefined;
+        const b: Block & { t: 'free' } = { t: 'free', toks: tokenize(l, inl[0].length), lines: [l.line] };
+        part!.blocks.push(b); open = b; return;
+      }
     }
     // sections
     const sec = SECTION.find(([re]) => re.test(only));
@@ -360,7 +396,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
         return;
       }
     }
-    if (PLAIN_HEAD.test(only)) { section = undefined; why.set(l.line, 'a heading'); open = undefined; return; }
+    if (PLAIN_HEAD.test(before ? l.text.trim() : only)) { section = undefined; why.set(l.line, 'a heading'); open = undefined; return; }
 
     // the title: the first line that is no instruction
     const heading = headingOf(l, only, toks);
@@ -478,8 +514,14 @@ function headingOf(l: CleanLine, only: string, toks: Tok[]): { name: string; mak
 }
 
 /** A first line that is work, not a title: "Ch 4, …", "6 sc in MR", "Make a magic ring", "With color A, ch 5". */
+/** in front of a colon, but no part of the piece */
+const NAMELESS = /^(?:foundation|start|starting|begin|beginning|to (?:begin|start)|base|ring|set|setup|set-up|rounds?|rnds?|rows?|note|next|first|then|step|pattern|instructions?|directions?|colou?r|with|using|repeat|rep|join|fasten|finish|(?:beg(?:inning)?\s+)?(?:picot|shell|v-?\s?st(?:itch)?|cluster|cl|bobble|popcorn|puff|fan|group|corner|spike|knot|crab|dec(?:rease)?|inc(?:rease)?|abbreviations?|special)s?)\b/i;
+const colourOnly = (s: string): boolean => { const w = s.toLowerCase().replace(/\b(?:yarn|colou?r)\b/g, '').trim().split(/\s+/); return w.length <= 2 && Object.hasOwn(COLOURS, w[w.length - 1]); };
+
 function instructs(j: Tok[]): boolean {
   let i = 0;
+  // "With cream yarn, make 6 ch …"
+  if (isW(j[0], 'with', 'using')) { const k = j.findIndex((x) => isP(x, ',')); if (k > 1 && k < 6 && !j.slice(0, k).some((x) => stitchy(x) || isW(x, 'hook'))) i = k + 1; }
   while (i < j.length && (isW(j[i], 'make', 'a', 'the', 'with', 'using', 'beg', 'to', 'in', 'work', 'foundation', 'color', 'then', 'form', 'create') || isP(j[i], '*') || isP(j[i], '(') || isP(j[i], ':') || isP(j[i], ',') || /^[A-Z]$/.test(j[i].raw))) i++;
   const a = j[i];
   const skip = isW(a, 'ch') && isW(j[i + 1], 'of') ? 1 : 0; // "a chain of 8 stitches"

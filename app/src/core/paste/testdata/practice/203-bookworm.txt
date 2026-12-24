@@ -1,0 +1,9 @@
+kind: amigurumi
+---- pasted
+Bookworm (a very quick one)
+Chain 41.
+Work 3 dc in the 4th chain from the hook, then 4 dc in every chain until 20 are left. Sc in the remaining chains. Fasten off.
+---- means
+notation: 2
+Row 1: ch 41, 3 dc in 4th ch from hook (skipped ch count as dc), 4 dc in each of next 17 ch, sc in next 20 ch.
+Fasten off.
