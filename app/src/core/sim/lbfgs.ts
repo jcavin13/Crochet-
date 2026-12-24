@@ -6,6 +6,8 @@
  * spread a solve over animation frames.
  */
 
+import type { Vectors } from './fastpass';
+
 /**
  * Arithmetic helpers that use only IEEE-754 exact operations (+ − × ÷ √), so results are
  * bit-identical across JS engines (Math.hypot and ** are not specified to be; the relaxed shapes
@@ -107,6 +109,8 @@ export interface LbfgsOptions {
    * - dcstep's cubic steps guard sqrt of a negative and the all-zero scale (no NaN step).
    */
   strict?: boolean;
+  /** (2026-12-24) Lists for the search direction and the memory (up to 2m + 1 of them) with a faster loop over them (fastpass.ts): the same numbers, bit for bit. */
+  vectors?: Vectors | null;
 }
 
 export type LbfgsStatus = 'running' | 'converged' | 'stalled' | 'maxiter';
@@ -139,6 +143,7 @@ export class Lbfgs {
   private xt: Float64Array;
   private gt: Float64Array;
   private alphaBuf: number[];
+  private readonly fast: Vectors | null;
 
   constructor(private readonly fg: Objective, x0: Float64Array, opts: LbfgsOptions = {}) {
     const n = x0.length;
@@ -148,15 +153,18 @@ export class Lbfgs {
     this.maxIter = opts.maxIter ?? 20000;
     this.maxLs = opts.maxLs ?? 20;
     this.strict = !!opts.strict;
+    this.fast = opts.vectors ?? null;
     this.x = Float64Array.from(x0);
     this.g = new Float64Array(n);
     this.f = fg(this.x, this.g);
-    this.d = new Float64Array(n);
+    this.d = this.list(n);
     this.xt = new Float64Array(n);
     this.gt = new Float64Array(n);
     this.alphaBuf = new Array(this.mMax).fill(0);
     if (n === 0 || maxAbs(this.g) <= this.gtol) this.status = 'converged';
   }
+
+  private list(n: number): Float64Array { return this.fast ? this.fast.make() : new Float64Array(n); }
 
   get gnorm(): number { return maxAbs(this.g); }
 
@@ -203,6 +211,8 @@ export class Lbfgs {
       if (fresh) {
         for (let i = 0; i < n; i++) { const v = -g[i] - a * y[i]; d[i] = v; acc += sn[i] * v; }
         fresh = false;
+      } else if (this.fast) {
+        acc = this.fast.pass(d, y, sn, -a);
       } else {
         for (let i = 0; i < n; i++) { const v = d[i] - a * y[i]; d[i] = v; acc += sn[i] * v; }
       }
@@ -227,7 +237,8 @@ export class Lbfgs {
       acc = 0;
       if (j + 1 < k) {
         const yn = Y[j + 1];
-        for (let i = 0; i < n; i++) { const v = d[i] + s[i] * c; d[i] = v; acc += yn[i] * v; }
+        if (this.fast) acc = this.fast.pass(d, s, yn, c);
+        else for (let i = 0; i < n; i++) { const v = d[i] + s[i] * c; d[i] = v; acc += yn[i] * v; }
       } else {
         for (let i = 0; i < n; i++) { const v = d[i] + s[i] * c; d[i] = v; dg += v * g[i]; dd += v * v; }
       }
@@ -253,7 +264,7 @@ export class Lbfgs {
     // accept: s = xt - x, y = gt - g
     // (2026-12-11) one pass: s, y, the copy of the new point, max|g|, s'y, y'y and s'(−g_new) (the next
     // direction's first dot product), each sum in index order as dot() / maxAbs() form it
-    const s = this.spare.pop() ?? new Float64Array(n), y = this.spare.pop() ?? new Float64Array(n);
+    const s = this.spare.pop() ?? this.list(n), y = this.spare.pop() ?? this.list(n);
     const { xt, gt } = this;
     let sy = 0, yy = 0, sgn = 0, gmax = 0;
     for (let i = 0; i < n; i++) {
