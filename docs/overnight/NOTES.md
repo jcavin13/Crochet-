@@ -19,6 +19,6 @@ Each line: what was decided, why, and what the other choice would have been.
 - **The form is shown in a quiet blue-grey**, under dark or blue thread in the colour of card. It is there to show the lace, not to look like the real thing. Other choice: white card and clear glass, on which white lace cannot be seen.
 - **Colours:** trees in green or white, icicles white and ice blue, eggs in pastels, bells white, gold and ice blue, lanterns white and ecru, because light shines through them best. Every colour can be changed.
 - **Snowy fir** has snow on every third row. In plain green the rows of fans ran together. Other choice: one colour.
-- **Little town** has a house and a fir by turns, three of each round a jar. A belt of stars and one of tulips are drawn as well and not among the designs: the star reads as a flower. Other choice: show the tulips.
+- **Little town** has a house and a fir by turns, three of each round a jar. A belt of stars and one of tulips can be made as well and are not among the designs: at this size one has to be told what they are. Other choice: a larger jar with room for larger pictures.
 - **Nothing here is dried on a balloon**, so no pattern has the balloon warning. If you want eggs on a balloon, it comes back.
 
