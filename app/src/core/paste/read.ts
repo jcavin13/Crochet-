@@ -729,7 +729,7 @@ class Reader {
         if (r !== undefined || !('where' in x) || (x.i === 'st' && x.st === 'slst') || x.i === 'join') return;
         const w = x.where;
         if (!w) return;
-        if (w.p === 'ring' || (w.p === 'next' && w.unit.u === 'sp' && w.unit.loop && w.unit.len === undefined)) r = false; // "14 dc in loop"
+        if (w.p === 'ring' || (w.p === 'next' && w.bare && w.unit.u === 'sp' && w.unit.loop && w.unit.len === undefined)) r = false; // "14 dc in loop"
         else if ((w.p === 'each' || w.p === 'next' || w.p === 'first') && (w.unit.u === 'ch' || w.unit.u === 'st' || w.unit.u === 'any')) r = true;
       });
       return r;

@@ -142,6 +142,13 @@ describe('a list before "around", "to end", "across", "rep"', () => {
       expect(last(`${below}Rnd ${no}: ${l}${tail} (${want})`), l).toEqual({ n: want, check: 'yes', asked: 0, all: true });
     }
   });
+  it('whatever stands between the stitches', () => {
+    for (const sep of [', ', '; ', ' and ', ' + ', ' then ', ', then ', ' & ']) for (const [below, l, want] of [[R18, `sc 2${sep}inc around`, 24], [R18, `1 sc in each of next 2 sts${sep}1 inc around`, 24], [R18, `2 sc${sep}inc, around`, 24], [R24, `sc 2${sep}sc2tog to end`, 18]] as const) {
+      expect(last(`${below}Rnd ${below.split('\n').length}: ${l}`), l).toEqual({ n: want, check: 'open', asked: 0, all: true });
+    }
+    // brackets round the whole of it are the round, not a count
+    expect(last(`${R18}Rnd 4: (1 inc, 2 sc), repeat`)).toEqual({ n: 24, check: 'open', asked: 0, all: true });
+  });
   it('what is not plainly the usual reading is asked, with the reason', () => {
     // 12 stitches: (2 sc, inc) x4 comes out even, but adds 4 where the round before added 6
     const q = (t: string) => readPattern(t).questions.filter((x) => x.id !== 'terms');

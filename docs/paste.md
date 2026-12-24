@@ -16,8 +16,10 @@ Code: `app/src/core/paste/` (the reader), `app/src/features/paste/` (the page). 
   text), left out (and why: materials, a page number, an introduction …), a note, not understood, or
   waiting for a round that was not understood;
 - `questions`: the place, the possible readings in plain words, the one taken for now and why;
-- `remarks`: what was settled by the counts, what does not add up, what was filled in or worded
-  differently.
+- `remarks`: what was settled by the counts or by what is plainly usual, what does not add up, what
+  was filled in or worded differently;
+- `counts` and `checks`: for every round whether the pattern itself gives the same number (`yes`),
+  another one (`no`) or none at all (`open`). The numbers in `text` are always the app's own.
 
 What is not understood stays in the new text as a comment in its original words, at its place. The
 rounds behind it wait: without the round below there is nothing to work into, so they are not
@@ -31,10 +33,34 @@ guessed at. The rest can be opened.
 4. **Facts** (`facts.ts`): US or UK, colours, stitches defined in the pattern, "counts as dc throughout", gauge, sizes (`sizes.ts`: the first size is read).
 5. **Phrases** (`phrase.ts`): a round as a loose tree. Nothing is decided here.
 6. **Writing** (`write.ts`): the tree is worked onto the round below, as a crocheter would. Where a wording has two readings, both are tried.
-7. **Choosing** (`read.ts`): every reading of every round is compiled together with the rounds before it. Errors, stitches left unworked and counts that do not agree speak against a reading. If one is left, it is taken and said ("settled by the counts"). If several are, the usual one is taken **and asked**.
+7. **Choosing** (`read.ts`): every reading of every round is compiled together with the rounds before it. Errors, stitches left unworked and counts that do not agree speak against a reading. If one is left, it is taken and said ("settled by the numbers"). If several are, the usual one is taken **and asked**.
 8. **A second look** (`audit.ts`, `count.ts`): numbers and stitch names of the original that the reading made nothing of are reported; "8 petals" is held against the repeats; a loop that only gets the slip stitch at the start is reported.
 
 A count that fits no reading is reported, and the pattern is never bent to it.
+
+### When the pattern gives no numbers
+
+Thousands of patterns for stuffed animals say "Rd 4: sc 2, inc around." and nothing else. Two readings
+of that compile: the list over and over, or two stitches and then only increases. The rule
+(`Writer.listOrLast`): both are worked, and the usual one is taken without a question only if it is
+plainly the usual one:
+
+- a list that ends in its increase or decrease is meant as a whole, if it comes out even on the round
+  below and the round grows or shrinks by the same number as the last one that did;
+- "dec, sc across" ends in a plain stitch: one decrease, then plain stitches, if the whole list does
+  not come out even or the rows before changed by one as well;
+- a printed number, of this round or of a later one that rests on it, settles it either way;
+- everything else is asked, with the reason ("it comes out even, but the whole list adds 4 and the
+  rounds before added 6").
+
+The same holds with commas, for "to end", "across", "all", "rep", "x6", and for a list with nothing
+behind it at all ("R4: sc 2, inc"), which is always asked. Other evidence that needs no number: the
+parts of a round are mostly alike ("ch 3, 5 dc in next sp, *6 dc in next sp* x3" makes four parts of six
+only if the chain counts); a loop or stitches left over at the end; a repeat that is cut short.
+
+The page shows the difference: a number that the pattern gives too has a tick, one that only the
+reading makes has a dashed edge, and one line at the top says how many rounds have nothing to check
+against. A pattern without any number says so before anything else, and nothing on its page is green.
 
 US or UK is taken from what the pattern says, then from words (sc, hdc, htr, miss, "long stitch"),
 turning chains and counts. It is asked when that does not settle it.
@@ -47,12 +73,13 @@ before or after the stitch; places ("in next 3 sts", "2 dc in same st", "in the 
 loops, post stitches, picots, clusters, popcorns, puffs, shells and V-stitches, defined in the
 pattern or asked about; `*…* rep from *`, `[ ] 6 times`, `6 times ( )`, `x6`, "3 more times (4 in all)",
 nested; "around", "to last 3 sts", "ending with …"; joins of all kinds; spirals; colours; several
-parts with "make 2"; "repeat Row 2 until 60 cm", "Rows 3-6 until you have 30 rows", "the last 2 rows"; "Ch a
-multiple of 6 + 1"; borders round a piece worked in rows; rounds told in sentences, if one line holds one round.
+parts with "make 2", also named in front of their work ("Centre: …", "Nut (tan): …"); "repeat Row 2 until 60 cm", "Rows 3-6
+until you have 30 rows", "until you have 10 sts" (worked out row by row), "the last 2 rows"; "Ch a multiple of 6 + 1"; borders
+round a piece worked in rows; rounds told in sentences or one to a line without numbers, from the ring on.
 
 ## What it cannot read yet
 
-- Several rounds in one sentence or list without labels ("mr 6, inc x6 (12), (sc, inc) x6 (18)"; "in round 2, work …").
+- Several rounds in one sentence without a full stop or a label between them ("mr 6, inc x6 (12), (sc, inc) x6 (18)"; "in round 2, work …").
 - "In every corner 3 dc, ch 2, 3 dc with a ch 1 in between": shapes told rather than worked.
 - Corner to corner, chainless foundations, short rows, joining motifs as you go, stitches into rounds further down than plain "of Rnd 3".
 - "Continue increasing in this way": it needs the rounds written out.
@@ -76,9 +103,9 @@ because a pattern that was bought is not to be passed on. Backups the person mak
 
 ```
 cd app
-npx tsx --tsconfig tsconfig.json ../docs/audit/2026-12-24-paste/patterns.mts practice [name] [-v]
+npx tsx --tsconfig tsconfig.json ../docs/audit/2026-12-24-paste/patterns.mts practice [name] [-v] [--no-counts]
 npx tsx --tsconfig tsconfig.json ../docs/audit/2026-12-24-paste/patterns.mts holdout          # the tally only
-npx tsx --tsconfig tsconfig.json ../docs/audit/2026-12-24-paste/messer.mts [texts per pattern] [seed] [filter] [-v]
+npx tsx --tsconfig tsconfig.json ../docs/audit/2026-12-24-paste/messer.mts [texts per pattern] [seed] [filter] [-v] [--bare]
 npx tsx --tsconfig tsconfig.json ../docs/audit/2026-12-24-paste/vintage.mts [folder of raw texts] [name] [-v]
 ```
 

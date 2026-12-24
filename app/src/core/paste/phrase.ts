@@ -69,12 +69,15 @@ export class Phrases {
     let guard = 0;
     /** where the sentence being read begins in `out` */
     let cut = 0;
+    /** the same for a semicolon: "ch 1, sc in same st; sc 2, inc around", but also "sc 2; inc around" */
+    let semi = 0;
     while (this.i < end && guard++ < 5000) {
       const c = this.c!;
-      if (c.k === 'p' && (c.v === '.' || c.v === ';')) cut = out.length;
+      if (c.k === 'p' && c.v === '.') cut = semi = out.length;
+      if (c.k === 'p' && c.v === ';') semi = out.length;
       if (c.k === 'p' && [',', ';', '.', ':', '-', '–', '=', '/', '"', '|', ')', ']', '$', '%', '^', '@', '!', '?'].includes(c.v)) { this.i++; continue; }
       const from = this.i;
-      const lone = this.loneTail(end, out, cut);
+      const lone = this.loneTail(end, out, cut, semi);
       if (lone) { out.splice(lone.start, out.length, lone.item); continue; }
       this.tail = undefined;
       const got = this.item(end, out);
@@ -82,7 +85,9 @@ export class Phrases {
       this.tail = undefined;
       if (got && tail && got.length === 1) {
         // "sc 2, inc around", "sc 2, dec x6": the list over and over, or only its last stitch? The round below tells
-        let start = this.listStart(out, cut);
+        let start = this.listStart(out, semi);
+        // nothing between the semicolon and this one: then it only separates the stitches of the list
+        if (semi > cut && !out.slice(start).some(works)) start = this.listStart(out, cut);
         // "sc in first st, dc across": the first one is worked once
         const b = tail.bare, more = b.i === 'inc' || b.i === 'tog' || (b.i === 'st' && (b.n ?? 1) > 1 && !!b.where);
         if (!more) for (let k = out.length - 1; k >= start; k--) { const x = out[k]; if ('where' in x && x.where?.p === 'first') { start = k + 1; break; } }
@@ -124,18 +129,24 @@ export class Phrases {
   }
 
   /** "…, 2 sc in next st, around", "…, sk 1 st to end", "…, inc, 6 times": repeat words that stand alone. */
-  private loneTail(end: number, out: Item[], cut: number): { start: number; item: Item } | undefined {
+  private loneTail(end: number, out: Item[], cut: number, semi = cut): { start: number; item: Item } | undefined {
     const from = this.i;
     const c = this.c;
     if (!c || c.k === 'p' || !out.length) return undefined;
-    const start = this.listStart(out, cut);
+    // ("sc 2; inc; around": nothing behind the last semicolon)
+    if (semi >= out.length) semi = cut;
+    let start = this.listStart(out, semi);
     if (!out.slice(start).some(works)) return undefined;
+    // "6 sc; inc, around": one stitch behind the semicolon is hardly the whole list
+    const near = start, far = this.listStart(out, cut);
+    if (semi > cut && out.slice(start).filter(works).length === 1 && out.slice(far, start).some(works)) start = far;
     let times: Times | undefined;
     if (isW(c, 'around', 'across', 'to', 'until', 'till', 'til', 'all') && this.isExtent()) times = { ext: this.extent()! };
     else if ((c.k === 'num' && isW(this.peek(), 'times', 'x') && !(this.peek(2)?.k === 'stitch')) || (isW(c, 'x') && this.peek()?.k === 'num') || isW(c, 'twice')) times = this.times(false);
     if (!times || (this.i < end && this.c && !(this.c.k === 'p' && !['(', '[', '*', '-', '–'].includes(this.c.v)) && !isW(this.c, 'and', 'then', 'join', 'turn', 'ending', 'end', 'fo'))) { this.i = from; return undefined; }
     const items = out.slice(start);
-    const item: Item = { i: 'rep', items, times, whole: true, at: { ...items[0].at, end: this.t[this.i - 1].line === items[0].at.line ? this.t[this.i - 1].end : items[0].at.end } };
+    const at = { ...items[0].at, end: this.t[this.i - 1].line === items[0].at.line ? this.t[this.i - 1].end : items[0].at.end };
+    const item: Item = { i: 'rep', items, times, whole: true, ...(start < near ? { alt: [...out.slice(start, near), { i: 'rep' as const, items: out.slice(near), times, whole: true, at }] } : {}), at: { ...items[0].at, end: this.t[this.i - 1].line === items[0].at.line ? this.t[this.i - 1].end : items[0].at.end } };
     const e = this.ending(end); if (e) item.ending = e;
     return { start, item };
   }

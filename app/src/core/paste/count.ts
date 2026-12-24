@@ -71,7 +71,10 @@ export function takeCount(t: Tok[]): { toks: Tok[]; count?: Count; /** a sentenc
     for (; a >= 0; a--) { if (isP(t[a], ')') || isP(t[a], ']')) d++; else if (isP(t[a], '(') || isP(t[a], '[')) { d--; if (d === 0) break; } }
     if (a < 0) break;
     const c = parseCount(t.slice(a + 1, b));
-    if (c && quiet(b + 1) && (a > 0 || b < t.length - 1 || true)) return { toks: [...t.slice(0, a), ...t.slice(b + 1)], count: c };
+    // "(1 inc, 1 sc), repeat" is the round itself, not a number behind it
+    const work = (x: Tok) => x.k === 'stitch' || x.k === 'inc' || x.k === 'tog' || x.k === 'special' || isW(x, 'ch', 'like', 'as', 'same');
+    const itself = !!c && c.parts.some((p) => p.unit !== 'st') && !t.slice(0, a).some(work) && t.slice(b + 1).some((x) => isW(x, 'rep', 'around', 'times', 'x', 'end', 'all'));
+    if (c && !itself && quiet(b + 1)) return { toks: [...t.slice(0, a), ...t.slice(b + 1)], count: c };
     b = a;
   }
   // "– 36 sts", "= 24", ": 16 sc"
@@ -90,6 +93,8 @@ export function takeCount(t: Tok[]): { toks: Tok[]; count?: Count; /** a sentenc
     const strong = x.v === '–' || x.v === '|' || x.v === '=' || (x.v === '-' && !x.tight) || (x.v === ':' && a > 2);
     // ". 26 DC." — a sentence of its own that says how many there are now
     const exhausted = t.slice(0, a).some((y) => isW(y, 'around', 'across', 'end', 'each', 'join', 'rep') || isP(y, '*') || isP(y, ')') || (y.k === 'stitch' && y.v === 'slst'));
+    // "…; 1 inc around" is work
+    if (!strong && words.some((y) => y.k === 'inc' || y.k === 'tog' || isW(y, 'around', 'across', 'rep', 'each', 'all'))) continue;
     if (strong || (x.v === '.' && exhausted && words.length >= 1 && (words.length > 1 || words[0].k === 'num')) || (x.v === ';' && exhausted && words.length > 1)) return { toks: [...t.slice(0, a), ...(b < t.length ? t.slice(b) : [])], count: c, ...(!strong && !words.some((y) => isW(y, 'total', 'have')) ? { weak: true } : {}) };
   }
   return { toks: t };

@@ -176,11 +176,11 @@ interface State {
 const plural = (n: number, w: string) => (n === 1 ? w : w === 'ch' ? 'ch' : `${w}s`);
 const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th'}`;
 
-/** "magic loop, 10 dc in loop": the loop is the ring */
+/** "magic loop, 10 dc in loop": the loop is the ring; "into 1 loop", "into the next loop" are old words for its chains */
 function intoRing(items: Item[]): Item[] {
   return items.map((x) => {
     let y = x;
-    if ('where' in y && y.where?.p === 'next' && y.where.n === 1 && y.where.unit.u === 'sp' && y.where.unit.loop && y.where.unit.len === undefined && y.where.ref === undefined) y = { ...y, where: { p: 'ring' } } as Item;
+    if ('where' in y && y.where?.p === 'next' && y.where.bare && y.where.n === 1 && y.where.unit.u === 'sp' && y.where.unit.loop && y.where.unit.len === undefined && y.where.ref === undefined) y = { ...y, where: { p: 'ring' } } as Item;
     if ('items' in y && y.items) y = { ...y, items: intoRing(y.items) } as Item;
     return y;
   });
