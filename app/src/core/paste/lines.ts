@@ -25,7 +25,7 @@ export type Block =
   | { t: 'round'; label: Label; toks: Tok[]; lines: number[] }
   /** instructions without a number: "Chain 26.", "Repeat Row 2 until …", "Fasten off." */
   | { t: 'free'; toks: Tok[]; lines: number[] }
-  | { t: 'note'; text: string; line: number };
+  | { t: 'note'; text: string; line: number; /** further lines of the same sentence */ more?: number[] };
 
 export interface Part {
   name: string;
@@ -209,6 +209,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
   /** the section has its text on its own line ("Terms: US"): a blank line ends it */
   let brief = false;
   let pending: { text: string; line: number; make: number; head: Tok[] } | undefined;
+  let lastNote: { line: number; block: Extract<Block, { t: 'note' }> } | undefined;
   /** next number in "1. … 2. …" lists */
   let next = 1;
 
@@ -244,7 +245,10 @@ export function sortLines(lines: CleanLine[]): Sorted {
   const titles = new Set<string>();
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
-    let text = l.text;
+    // "ROUND LITTLE BIRD          Page 1 of 2": the page number at the edge goes
+    const edge = /(?:\s{2,}|\s*\|\s*)page\s*\d+(?:\s*(?:of|\/)\s*\d+)?\s*$/i.exec(l.text);
+    if (edge && edge.index > 0 && l.text.slice(0, edge.index).trim()) { l.text = l.text.slice(0, edge.index); l.map = l.map.slice(0, edge.index + 1); }
+    const text = l.text;
     if (!text.replace(/[\s*_=~.\-–#|]+/g, '')) { if (!text.trim()) { blankSince = true; if (brief) { section = undefined; brief = false; } } else why.set(l.line, 'a line of signs'); continue; }
     const bare = text.replace(/^[\s*_#=~–"-]+|[\s*_#=~–"-]+$/g, '').trim();
     if (JUNK.test(bare) && !labelAt(l, 0, next)) { why.set(l.line, /page/i.test(bare) || /^\d/.test(bare) ? 'a page number' : /©|copyright|rights/i.test(bare) ? 'a copyright line' : 'not part of the pattern'); section = /also like/i.test(bare) ? 'junk' : section; continue; }
@@ -279,6 +283,11 @@ export function sortLines(lines: CleanLine[]): Sorted {
     const words = join(toks);
     const st = words.filter(stitchy).length;
     const only = bare.replace(/\s+/g, ' ');
+
+    // a side note over two lines: "Put the eyes five stitches / apart."
+    if (lastNote && lastNote.line === l.line - 1 && !blankSince && st === 0 && /^[a-z(]/.test(only) && !/[.!?:]$/.test(lastNote.block.text) && !startsWork(toks)) {
+      lastNote.block.text += ` ${only}`; lastNote.block.more = [...(lastNote.block.more ?? []), l.line]; lastNote.line = l.line; why.set(l.line, 'kept as a note'); return;
+    }
 
     // a round that is not finished: a broken line
     if (open && hasWork(part) && section !== 'finishing' && section !== 'junk') {
@@ -343,7 +352,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
       part!.blocks.push(b); open = undefined; return;
     }
     // a heading of a part
-    if (heading && partAhead(i)) { pending = { text: heading.name, line: l.line, make: heading.make, head: heading.head }; section = undefined; open = undefined; why.set(l.line, 'the name of a part'); return; }
+    if (heading && !(section && !blankSince && heading.make === 1 && listed(l.raw, only)) && partAhead(i)) { pending = { text: heading.name, line: l.line, make: heading.make, head: heading.head }; section = undefined; open = undefined; why.set(l.line, 'the name of a part'); return; }
 
     if (section === 'finishing') { part?.blocks.push({ t: 'note', text: only, line: l.line }); why.set(l.line, 'finishing: kept as a note'); return; }
 
@@ -374,7 +383,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
     }
     // what is left is said, not worked
     open = undefined;
-    if (hasWork(part)) { part!.blocks.push({ t: 'note', text: only, line: l.line }); why.set(l.line, 'kept as a note'); return; }
+    if (hasWork(part)) { lastNote = { line: l.line, block: { t: 'note', text: only, line: l.line } }; part!.blocks.push(lastNote.block); why.set(l.line, 'kept as a note'); return; }
     facts.push({ toks, line: l.line, section });
     why.set(l.line, section ? reason(section, only) : 'an introduction');
   }
@@ -401,6 +410,9 @@ export function sortLines(lines: CleanLine[]): Sorted {
 
   return { title, ...(titleLine !== undefined ? { titleLine } : {}), parts, facts, why };
 }
+
+/** An entry of a list of materials: "- a little cotton", "scissors, a needle", "5 mm hook". */
+const listed = (raw: string, only: string) => /^\s*[-–•*·]\s/.test(raw) || /,|\d\s*(?:mm|g|m|yds?|cm)\b|\b(?:hook|yarn|cotton|wool|needle|scissors|marker|stuffing|eyes)\b/i.test(only);
 
 const reason = (s: Section, rest: string): string => s === 'materials' ? 'materials' : s === 'gauge' ? 'size and gauge' : s === 'abbreviations' || s === 'special' ? 'an explanation of the stitches' : s === 'notes' ? (rest ? 'a note about the pattern' : 'a heading') : s === 'junk' ? 'not part of the pattern' : 'finishing';
 

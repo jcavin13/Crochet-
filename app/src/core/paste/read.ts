@@ -15,15 +15,13 @@ import { type Facts, gatherFacts, named, unalias } from './facts';
 import { type Block, type Label, type Part, sortLines } from './lines';
 import { Phrases } from './phrase';
 import { signature } from './same';
+import { PASTED_SOURCE } from './source';
 import type { Item } from './tree';
 import { has, walkItems } from './tree';
 import type { Answers, LineReport, PasteOptions, PasteResult, Place, Question, Remark } from './types';
 import { isP, isW, join, stitchy, type Tok } from './words';
 import { belowOf, type Pick, Writer, type Written, type WriteContext } from './write';
 
-/** The `source:` line of a pattern that came in by pasting; the share dialogs look for it. */
-export const PASTED_SOURCE = 'pasted in; your own copy, for your own use';
-export const isPasted = (text: string): boolean => /^source:\s*pasted in;/im.test(text);
 
 /** One line of instructions: a round, a run of equal rounds, or the start of a piece. */
 interface Work {
@@ -40,7 +38,7 @@ interface Work {
   said: string;
   at: Place;
   /** notes that stand before it */
-  before: { text: string; line: number }[];
+  before: { text: string; line: number; more?: number[] }[];
   /** the same with the count at its end read as work, when it may be either */
   other?: { items: Item[]; count?: Count };
   /** numbers in the words that nothing was made of */
@@ -61,6 +59,8 @@ interface RowOut {
   colour?: string;
   fasten: boolean;
   notes: string[];
+  /** said behind "fasten off": they stand after it */
+  after?: string[];
   /** instructions without a number that were written into this round: "Make a magic ring." */
   also?: Work[];
 }
@@ -81,7 +81,7 @@ interface State {
   dead?: { row: number; why: string; at?: Place };
 }
 
-interface PartRead { part: Part; name: string; rows: RowOut[]; works: Work[]; stopped?: { work: Work; why: string }; state?: State; tail: { text: string; line: number }[]; kind: 'Rnd' | 'Row' }
+interface PartRead { part: Part; name: string; rows: RowOut[]; works: Work[]; stopped?: { work: Work; why: string }; state?: State; tail: { text: string; line: number; more?: number[] }[]; kind: 'Rnd' | 'Row' }
 
 const WIDTH = 16;
 const LEAD = new Set(['foundation', 'ring', 'row', 'rnd', 'base', 'beg', 'to', 'setup', 'set', 'up', 'ch', 'finish', 'end', 'off', 'the', 'border', 'edging', 'edge', 'trim', 'brim', 'center', 'last', 'final', 'first', 'next', 'now', 'pattern', 'instructions', 'color']);
@@ -101,7 +101,7 @@ export function readPattern(raw: string, opts: PasteOptions = {}): PasteResult {
   if (mk && sorted.parts.length === 1 && sorted.parts[0].make === 1) sorted.parts[0].make = Math.max(1, Math.min(50, parseInt(mk[1] ?? mk[2], 10) || ({ two: 2, three: 3, four: 4 } as Record<string, number>)[(mk[1] ?? '').toLowerCase()] || 1));
   for (const p of sorted.parts) {
     const prev = parts[parts.length - 1];
-    if (!p.blocks.some((b) => b.t !== 'note')) { if (prev) prev.tail.push(...p.blocks.map((b) => (b as Extract<Block, { t: 'note' }>)).map((b) => ({ text: b.text, line: b.line }))); continue; }
+    if (!p.blocks.some((b) => b.t !== 'note')) { if (prev) prev.tail.push(...p.blocks.map((b) => (b as Extract<Block, { t: 'note' }>)).map((b) => ({ text: b.text, line: b.line, ...(b.more ? { more: b.more } : {}) }))); continue; }
     if (p.onward && prev) { if (prev.stopped) reader.waitFor(prev, p); else reader.goOn(prev, p); continue; }
     parts.push(reader.part(p, sorted.title));
   }
@@ -157,9 +157,9 @@ class Reader {
   }
 
   /** The works of a part, in order, with the notes between them. */
-  private works(p: Part, carry: Work[] = []): { works: Work[]; tail: { text: string; line: number }[]; kind: 'Rnd' | 'Row' } {
+  private works(p: Part, carry: Work[] = []): { works: Work[]; tail: { text: string; line: number; more?: number[] }[]; kind: 'Rnd' | 'Row' } {
     const works: Work[] = [];
-    let notes: { text: string; line: number }[] = [];
+    let notes: { text: string; line: number; more?: number[] }[] = [];
     let every: Work | undefined;
     const add = (w: Work) => { w.before = notes; notes = []; works.push(w); };
     const lastNo = () => { for (let k = works.length - 1; k >= 0; k--) if (works[k].kind !== 'start') return works[k].to; return carry.length ? carry[carry.length - 1].to : 0; };
@@ -168,7 +168,7 @@ class Reader {
       if (b.t === 'note') {
         const late = works[works.length - 1];
         if (late && /^(?:fasten|finish|cut)/i.test(b.text)) { /* handled as words */ }
-        notes.push({ text: b.text, line: b.line }); continue;
+        notes.push({ text: b.text, line: b.line, ...(b.more ? { more: b.more } : {}) }); continue;
       }
       if (b.t === 'free') { this.free(b, works, add, notes, [...carry, ...works], lastNo); continue; }
       const L = b.label;
@@ -194,7 +194,7 @@ class Reader {
   }
 
   /** Instructions without a number. */
-  private free(b: Extract<Block, { t: 'free' }>, works: Work[], add: (w: Work) => void, notes: { text: string; line: number }[], sofar: Work[], lastNo: () => number): void {
+  private free(b: Extract<Block, { t: 'free' }>, works: Work[], add: (w: Work) => void, notes: { text: string; line: number; more?: number[] }[], sofar: Work[], lastNo: () => number): void {
     const t = join(b.toks);
     const numbered = sofar.filter((w) => w.kind !== 'start');
     // "Repeat Rows 2 and 3 until …", "Rep Row 2 48 more times", "Repeat rows 3-4 six more times. (16 rows)"
@@ -378,6 +378,7 @@ class Reader {
       if (t.some((x) => isW(x, 'around'))) round += 1;
       if (t.some((x) => isW(x, 'turn'))) row += 1.5;
       if (t.some((x) => isW(x, 'across'))) row += 1;
+      if (t.some((x, k) => isW(x, 'top') && isW(t[k - 1], 'the') && isW(t[k - 2], 'along', 'across'))) row += 3;
       if (w.kind === 'row') row += 1.5; else if (w.kind === 'round' && p.blocks.some((b) => b.t === 'round' && b.label.kind === 'round')) round += 1.5;
     }
     if (round === row && plain.length) return plain.some((w) => w.kind === 'row') || works.some((w) => w.kind === 'start' && w.items.some((x) => x.i === 'ch')) ? 'Row' : 'Rnd';
@@ -688,6 +689,7 @@ class Reader {
     }
     if (w.unused && !st.remarks.some((x) => x.line === w.at.line && /was not used/.test(x.text))) { const t = `${w.unused} in this ${isRow ? 'row' : 'round'} was not used: compare the words with the reading.`; st.remarks.push({ line: w.at.line, kind: 'count', text: t }); ro.notes.push(t); }
     for (const t of out.passed) { st.remarks.push({ line: w.at.line, kind: 'count', text: t }); ro.notes.push(t); }
+    for (const n of out.notes) if (n.odd && !st.remarks.some((x) => x.line === n.at.line && x.text.includes(n.text))) st.remarks.push({ line: n.at.line, kind: 'filled in', text: `“${n.text}” names no stitch the reader knows; it is kept as a note and not worked.` });
     for (const t of out.remarks) if (!st.remarks.some((x) => x.line === w.at.line && x.text === t)) st.remarks.push({ line: w.at.line, kind: 'filled in', text: t });
     if (unworked) { const d = res.diagnostics.find((x) => x.code === 'W_UNWORKED' && x.line >= line)!; const q = /(\d+) (stitch(?:es)?|foundation|chain spaces?|chains?)/.exec(d.message); st.remarks.push({ line: w.at.line, kind: 'count', text: q ? `Worked as written this ${isRow ? 'row' : 'round'} leaves ${q[1]} ${q[2] === 'foundation' ? 'chains' : q[2]} of the one below unworked.` : 'Worked as written this leaves stitches of the round below unworked.' }); }
     st.out = [...base, ro];
@@ -697,7 +699,7 @@ class Reader {
   }
 
   private rowOut(row: Row, no: number, kind: RowOut['kind'], out: Written, text: string): RowOut {
-    return { row, no, kind, text: text || out.text, count: '', ...(out.colour ? { colour: out.colour } : {}), fasten: out.fasten, notes: out.notes.map((n) => n.text) };
+    return { row, no, kind, text: text || out.text, count: '', ...(out.colour ? { colour: out.colour } : {}), fasten: out.fasten, notes: out.notes.filter((n) => !n.after).map((n) => n.text), ...(out.notes.some((n) => n.after) ? { after: out.notes.filter((n) => n.after).map((n) => n.text) } : {}) };
   }
 
   /** Rounds that come again and again with the same text: checked once, together. */
@@ -832,7 +834,7 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
     if (many && good) put(`piece ${names[k]}:`, p.part.line ? [p.part.line] : []);
     else if (p.part.line && (many || p.part.name)) put(comment(p.part.name), [p.part.line]);
     const said = new Set<number>();
-    const before = (w: Work) => { for (const n of w.before) if (!said.has(n.line)) { said.add(n.line); put(comment(n.text), n.line ? [n.line] : []); if (n.line && !status.has(n.line)) status.set(n.line, { status: 'note', why: 'kept as a note' }); } };
+    const before = (w: Work) => { for (const n of w.before) if (!said.has(n.line)) { said.add(n.line); put(comment(n.text), n.line ? [n.line, ...(n.more ?? [])] : []); if (n.line && !status.has(n.line)) status.set(n.line, { status: 'note', why: 'kept as a note' }); } };
     if (good) {
       for (const g of compress(p.rows, reader)) {
         for (const r of g.rows) before(r.row.work);
@@ -840,6 +842,7 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
         const ln = [...new Set(g.rows.flatMap((r) => [...r.row.work.lines, ...(r.also ?? []).flatMap((w) => w.lines)]))].sort((a, b) => a - b);
         for (const n of notes) put(comment(n), []);
         put(g.text, ln);
+        for (const n of new Set(g.rows.flatMap((r) => r.after ?? []))) put(comment(n), []);
         for (const r of g.rows) { readWorks.add(r.row.work); for (const w of r.also ?? []) readWorks.add(w); }
       }
     }
@@ -873,7 +876,7 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
         for (const l of w.lines) if (!doneLines.has(l)) status.set(l, { status: 'waiting', why: `waits for ${p.stopped!.work.kind === 'start' ? 'the start' : `${p.kind === 'Row' ? 'row' : 'round'} ${p.stopped!.work.from}`}` });
       }
     }
-    for (const n of p.tail) { put(comment(n.text), [n.line]); if (!status.has(n.line)) status.set(n.line, { status: 'note', why: 'kept as a note' }); }
+    for (const n of p.tail) { put(comment(n.text), [n.line, ...(n.more ?? [])]); if (!status.has(n.line)) status.set(n.line, { status: 'note', why: 'kept as a note' }); }
   });
   if (many) {
     const good = parts.map((p, k) => ({ p, k })).filter(({ p }) => p.rows.length > 0);
@@ -940,7 +943,7 @@ function uniqueNames(parts: PartRead[], title: string): string[] {
 /** Equal rounds in a row as "Rnds 5-9:", two that take turns as "Rows 2-40 (even):". */
 function compress(rows: RowOut[], reader: Reader): { text: string; rows: RowOut[] }[] {
   const out: { text: string; rows: RowOut[] }[] = [];
-  const same = (a: RowOut, b: RowOut) => a.kind === b.kind && a.kind !== 'Foundation' && a.text === b.text && a.count === b.count && !b.notes.length;
+  const same = (a: RowOut, b: RowOut) => a.kind === b.kind && a.kind !== 'Foundation' && a.text === b.text && a.count === b.count && !b.notes.length && !a.after?.length;
   const plainNext = (a: RowOut, b: RowOut) => same(a, b) && !a.fasten && (b.colour ?? undefined) === undefined && !b.row.work.before.length;
   for (let i = 0; i < rows.length;) {
     // a, b, a, b, …

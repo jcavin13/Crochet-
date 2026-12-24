@@ -10,6 +10,9 @@ export const HATS_IS_NEW = true;
 /** The lace ball designer is new: a "New" badge wherever it is listed and on the page itself. */
 export const BALLS_IS_NEW = true;
 
+/** Pasting in patterns as people write them is new: a "New" badge wherever it is listed and on the page itself. */
+export const PASTE_IS_NEW = true;
+
 /** Shown in the pixel designer for round pieces while `PIXEL_IS_NEW` is on. */
 export const ROUND_PIXEL_UNTRIED_NOTE =
   "New: round pixel pieces haven't been tried in yarn yet, so how flat they lie is a prediction.";

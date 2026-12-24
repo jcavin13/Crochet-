@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { NAV, navByKey } from './nav';
-import { BALLS_IS_NEW, HATS_IS_NEW, PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE } from './newFeatures';
+import { BALLS_IS_NEW, HATS_IS_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE } from './newFeatures';
 import { LabelWithNew } from './NewBadge';
 
 const visible = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, ' ').trim();
@@ -25,7 +25,9 @@ describe('"New" labels for the pixel grid designer', () => {
     expect(navByKey.hats.isNew).toBe(HATS_IS_NEW);
     expect(BALLS_IS_NEW).toBe(true);
     expect(navByKey.balls.isNew).toBe(BALLS_IS_NEW);
-    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['balls', 'hats', 'pixel']);
+    expect(PASTE_IS_NEW).toBe(true);
+    expect(navByKey.paste.isNew).toBe(PASTE_IS_NEW);
+    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['paste', 'balls', 'hats', 'pixel']);
   });
 
   it('puts the badge after a label only when asked', () => {
@@ -60,7 +62,7 @@ describe('"New" labels for the pixel grid designer', () => {
 describe('with the flags off', () => {
   it('drops every badge and the note', async () => {
     vi.resetModules();
-    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false, HATS_IS_NEW: false, BALLS_IS_NEW: false }));
+    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false, HATS_IS_NEW: false, BALLS_IS_NEW: false, PASTE_IS_NEW: false }));
     try {
       const nav = await import('./nav');
       expect(nav.NAV.some((n) => n.isNew)).toBe(false);

@@ -14,6 +14,7 @@ import { ROUTE_TABLE, type PageKey, type RouteDef } from './routes';
 const page = (load: () => Promise<{ default: ComponentType }>) => lazy(load);
 const Gallery = page(() => import('@/features/gallery/index.tsx'));
 const Library = page(() => import('@/features/library/index.tsx'));
+const Paste = page(() => import('@/features/paste/index.tsx'));
 const Editor = page(() => import('@/features/editor/index.tsx'));
 const Chart = page(() => import('@/features/chart/index.tsx'));
 const Sim = page(() => import('@/features/sim/index.tsx'));
@@ -84,7 +85,7 @@ function NotFound() {
 }
 
 const PAGES: Record<PageKey, ComponentType> = {
-  home: Gallery, library: Library, vintage: Vintage, techniques: Techniques, help: NotationGuide,
+  home: Gallery, library: Library, paste: Paste, vintage: Vintage, techniques: Techniques, help: NotationGuide,
   design: DesignHub, lace: Designer, motifs: Motifs, blanket: Blanket, edging: Edging, amigurumi: Amigurumi, hats: Hats, balls: Balls, pixel: Pixel,
   editor: Editor, chart: Chart, sim: Sim, counter: Counter, settings: Settings, shared: Shared, notfound: NotFound,
 };

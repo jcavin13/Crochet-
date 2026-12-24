@@ -83,7 +83,7 @@ export interface Written {
   fasten: boolean;
   /** words with stitches in them that were not understood */
   lost: { text: string; at: Span }[];
-  notes: { text: string; at: Span }[];
+  notes: { text: string; at: Span; after?: true; odd?: true }[];
   remarks: string[];
   /** stitches passed over without a word about it */
   passed: string[];
@@ -420,7 +420,7 @@ export class Writer {
 
   private one(it: Item, rest: Item[], top: boolean, first: boolean): string[] {
     switch (it.i) {
-      case 'note': this.notes.push({ text: it.text, at: it.at }); return [];
+      case 'note': this.notes.push({ text: it.text, at: it.at, ...(this.fasten ? { after: true as const } : {}), ...(it.odd ? { odd: true as const } : {}) }); return [];
       case 'unknown': this.lost.push({ text: it.text, at: it.at }); return [];
       case 'like': this.lost.push({ text: 'work as another round, with changes', at: it.at }); return [];
       case 'color':

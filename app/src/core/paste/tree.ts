@@ -83,7 +83,7 @@ export type Item = Base & (
   /** "omit the last sl st in the last repeat" */
   | { i: 'cut' }
   | { i: 'like'; kind: 'round' | 'row' | undefined; from: number; to: number }
-  | { i: 'note'; text: string }
+  | { i: 'note'; text: string; /** words nobody expects in the middle of a round */ odd?: true }
   | { i: 'unknown'; text: string }
 );
 

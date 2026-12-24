@@ -81,8 +81,10 @@ export function unusedStitch(t: Tok[], items: Item[]): string | undefined {
   let missing = 0;
   // "(picot made)", "(corner made)"
   if (t.some((x) => isW(x, 'made', 'completed'))) slack++;
-  for (const x of t) {
+  for (const [i, x] of t.entries()) {
     if (x.k !== 'stitch' && x.k !== 'tog' && x.k !== 'inc' && x.k !== 'special') continue;
+    // "a shell of 5 dc": the 5 dc are the shell
+    if (x.k === 'special' && isW(t[i + 1], 'of')) continue;
     const n = have.get(x.v) ?? 0;
     if (n > 0) have.set(x.v, n - 1); else { missing++; first ??= x.raw; }
   }

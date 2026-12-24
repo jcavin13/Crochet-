@@ -3,7 +3,7 @@
 // the right tab as active and the right title, including pages told apart by their query string
 // (#/designer?kind=snowflake is the snowflake designer, inside Design).
 import type { IconName } from '@/ui';
-import { BALLS_IS_NEW, HATS_IS_NEW, PIXEL_IS_NEW } from './newFeatures';
+import { BALLS_IS_NEW, HATS_IS_NEW, PASTE_IS_NEW, PIXEL_IS_NEW } from './newFeatures';
 
 export type TabKey = 'home' | 'design' | 'pattern' | 'counter' | 'settings';
 
@@ -60,6 +60,7 @@ export const NAV: NavItem[] = [
   // Home
   { key: 'home', tab: 'home', path: '/', label: 'Home', icon: 'home', blurb: 'Your patterns, examples and the vintage collection', match: (p) => seg(p) === '' },
   { key: 'library', tab: 'home', path: '/library', label: 'Library', icon: 'library', sub: true, blurb: 'All your patterns and every built-in pattern, with search', match: is('library') },
+  { key: 'paste', tab: 'home', path: '/paste', label: 'Paste in', short: 'Paste in', icon: 'paste', sub: true, isNew: PASTE_IS_NEW, blurb: 'Read a pattern the way it was written, from a web page, a PDF or your notes, then count, chart and see it in 3D', match: is('paste') },
   { key: 'vintage', tab: 'home', path: '/vintage', label: 'Vintage patterns', short: 'Vintage', icon: 'vintage', sub: true, blurb: 'Doilies, rosettes and stars from old pattern books, with their original text', match: is('vintage') },
   { key: 'techniques', tab: 'home', path: '/techniques', label: 'Techniques', icon: 'hook', sub: true, blurb: 'The techniques found in the vintage patterns, and where each comes from', match: is('techniques') },
   { key: 'help', tab: 'home', path: '/help/notation', label: 'How to write a pattern', short: 'Notation guide', icon: 'help', blurb: 'The way patterns are written in this app, with examples', match: is('help') },

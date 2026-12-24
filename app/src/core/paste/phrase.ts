@@ -94,7 +94,11 @@ export class Phrases {
     }
     if (this.i === from) this.i++;
     const words = this.t.slice(from, this.i);
-    const text = this.text(from, this.i);
+    // a sentence that is no instruction is kept whole: "Put the kettle on"
+    let whole = from;
+    while (whole > 0 && this.t[whole - 1].k === 'word' && FILL.has(this.t[whole - 1].v)) whole--;
+    if (whole > 0 && !(this.t[whole - 1].k === 'p' && ['.', '!', '?'].includes(this.t[whole - 1].v))) whole = from;
+    const text = this.text(whole, this.i);
     const noStitch = !words.some(stitchy) && !(words.some((x) => isW(x, 'st', 'sp', 'corner')) && words.some((x) => isW(x, 'each', 'next', 'same')) && !(words[0].k !== 'p' && ['mark', 'marking', 'move', 'pm', 'insert', 'place', 'sew', 'use'].includes(words[0].v)));
     const starts = words[0] && words[0].k !== 'p' && NOTE_START.has(words[0].v);
     // words that hang on a stitch without a comma say something about it: not a note
@@ -103,7 +107,9 @@ export class Phrases {
     const prev = out[out.length - 1];
     if (prev && prev.i === 'note' && this.t[from - 1]?.v !== '.' && noStitch) { prev.text += `, ${text}`; return; }
     const note = noStitch || (starts && !words.some((w) => w.k === 'tog' || w.k === 'inc' || w.k === 'special') && !words.some((w, k) => w.k === 'stitch' && (words[k - 1]?.k === 'num' || words[k + 1]?.k === 'num' || isW(words[k + 1], 'in'))));
-    out.push({ i: note ? 'note' : 'unknown', text, at: this.span(from) });
+    // words nobody expects in the middle of a round: kept, and said
+    const odd = note && !starts && from > 0 && whole === from && !(this.t[from - 1].k === 'p' && ['.', '!', '?', '('].includes(this.t[from - 1].v)) && !isW(words[0], 'evenly', 'loosely', 'total', 'made', 'in', 'on', 'with', 'from', 'of', 'by');
+    out.push(note ? { i: 'note', text, ...(odd ? { odd: true as const } : {}), at: this.span(from) } : { i: 'unknown', text, at: this.span(from) });
   }
 
   // --- one instruction -----------------------------------------------------------------------
@@ -120,6 +126,14 @@ export class Phrases {
       return undefined;
     }
     const w = c.v;
+
+    // "a shell of 5 dc in next st", "a cluster of (dc, ch 1, dc)": what it is made of is said
+    if (c.k === 'special' && isW(this.peek(), 'of') && this.peek(2) && (this.peek(2)!.k === 'num' || isP(this.peek(2), '(')) && (c.v === 'shell' || c.v === 'vst')) {
+      this.i += 2;
+      const got = this.item(end, before);
+      if (got && got.length === 1 && (got[0].i === 'st' || got[0].i === 'group')) { got[0].at = at(); return got; }
+      this.i = from; while (this.c !== c) this.i++;
+    }
 
     // the magic ring
     if (w === 'mr' || (w === 'mc' && !this.ctx.colour(this.t, this.i)) || (w === 'magic')) { this.i++; return [{ i: 'mr', at: at() }]; }
@@ -267,7 +281,7 @@ export class Phrases {
         }
         if (this.i < end) {
           const got = this.item(end, before);
-          if (got && got.length === 1 && 'where' in got[0] && got[0].where === undefined && got[0].i !== 'join' && got[0].i !== 'lastin') { got[0].where = wh; got[0].at = at(); return got; }
+          if (got && got.length === 1 && (got[0].i === 'st' || got[0].i === 'tog' || got[0].i === 'inc' || got[0].i === 'special' || got[0].i === 'group') && got[0].where === undefined) { got[0].where = wh; got[0].at = at(); return got; }
           if (got && got.length && (wh.p === 'same' || wh.p === 'ring' || wh.p === 'next') && explicit) {
             // "in same sp: ch 3, 2 dc, ch 2, 3 dc" — everything up to the full stop goes there
             const items = [...got];
@@ -440,6 +454,7 @@ export class Phrases {
       if (isW(this.c, 'in') && isW(this.peek(), 'each') && got) break;
       if (this.eat('all')) { if (isW(this.c, 'the') && isW(this.peek(), 'way')) this.i += 2; if (isW(this.c, 'around', 'across', 'rnd', 'along')) { this.i++; got = true; continue; } this.i = s; break; }
       if (isW(this.c, 'the') && isW(this.peek(), 'way')) { this.i += 2; continue; }
+      if (isW(this.c, 'along', 'across') && isW(this.peek(), 'the') && isW(this.peek(2), 'top')) { this.i += 3; this.eat('edge', 'side', 'row'); this.eat('only'); got = true; continue; }
       if (this.eat('around', 'across')) { got = true; if (isW(this.c, 'the', 'this', 'entire', 'whole', 'outer', 'outside', 'edge', 'edges')) { while (isW(this.c, 'the', 'this', 'entire', 'whole', 'outer', 'outside', 'of')) this.i++; this.eat('rnd', 'row', 'ring', 'circle', 'work', 'piece', 'ch', 'square', 'blanket', 'edge', 'edges', 'motif', 'shape', 'hat', 'rectangle', 'scarf', 'potholder', 'cloth', 'dishcloth', 'coaster', 'side', 'sides'); } else if (isW(this.c, 'row', 'rnd') && !this.numberFollows()) this.i++; continue; }
       if (isW(this.c, 'in', 'of', 'for', 'along') && (isW(this.peek(), 'rnd', 'row') || (isW(this.peek(), 'the', 'this') && isW(this.peek(2), 'rnd', 'row')))) { this.i += isW(this.peek(), 'the', 'this') ? 3 : 2; got = true; continue; }
       // "down the side", "along the edge"

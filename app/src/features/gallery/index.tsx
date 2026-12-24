@@ -16,7 +16,7 @@ import type { PatternRecord } from '@/store/types';
 import './gallery.css';
 import { plainYarnHook } from '@/store/headerWords';
 import { sameTitleMarks } from '@/features/library/titles';
-import { BALLS_IS_NEW } from '@/app/newFeatures';
+import { BALLS_IS_NEW, PASTE_IS_NEW } from '@/app/newFeatures';
 // (the designs and their words only: the lace ball designer itself stays out of Home)
 import { BALL_STYLES, showcase, type BallStyle } from '@/core/ball/styles';
 import { paramSetById } from '@/core/params';
@@ -48,6 +48,7 @@ export default function HomePage() {
           </p>
           <div className="row">
             <Button variant="primary" icon="plus" onClick={() => setNewOpen(true)}>New pattern</Button>
+            <Link className={buttonClass()} to="/paste"><Icon name="paste" size={18} /><LabelWithNew label="Paste one in" isNew={PASTE_IS_NEW} /></Link>
             <Link className={buttonClass()} to="/design"><Icon name="sparkle" size={18} />Design one</Link>
           </div>
         </div>
