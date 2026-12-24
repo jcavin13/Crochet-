@@ -6,7 +6,7 @@ import { gaugeFromParams, paramsFromGauge } from '../amigurumi';
 import { hatYarn } from '../hat/yarns';
 import { stitchParam, type ParamSet } from '../params';
 import { settled, type LeftOut } from './choices';
-import { ears, eyes, eyeSize, face } from './face';
+import { eyes, eyeSize, face } from './face';
 import { arms, spout, backParts, belly, tail, uprightLegs } from './limbs';
 import { lookOf, type Look } from './looks';
 import { Maker } from './maker';
@@ -29,7 +29,7 @@ export function planAnimal(asked: AnimalDesign): AnimalPlan {
     built = build(d, params, H);
     if (Math.abs(built.tall - want) < Math.abs(best.tall - want)) best = built;
   }
-  const { m, tall } = best, notes: LeftOut[] = [...left], count = new Map(m.defs.map((x) => [x.name, x.rounds.reduce((s, r) => s + r.count, 0)])), widest = Math.max(...m.defs.flatMap((x) => x.rounds.map((r) => r.count)));
+  const { m, tall } = best, notes: LeftOut[] = [...left, ...m.notes], count = new Map(m.defs.map((x) => [x.name, x.rounds.reduce((s, r) => s + r.count, 0)])), widest = Math.max(...m.defs.flatMap((x) => x.rounds.map((r) => r.count)));
   if (widest < 30) notes.push({ by: 'size', what: 'size', why: 'At this size the animal has few stitches, so small parts lose their shape. A thinner yarn or a larger animal shows more.' });
   const plan: AnimalPlan = {
     design: d, params, gauge: d.gauge ?? gaugeFromParams(base, 'sc'), measured: !!d.gauge, defs: m.defs, makes: m.makes, sewing: m.sewing,
@@ -76,7 +76,7 @@ function upright(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
     tall = m.height(hd) + m.height(bd);
   }
   const g: Stage = { d, L, m, H, hw, head, body };
-  face(g); ears(g); arms(g);
+  face(g); arms(g);
   const legLow = uprightLegs(g);
   belly(g);
   backParts(g, tail(g));
@@ -96,7 +96,7 @@ function fours(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
   const on = m.share(body, 0.27), over = m.open('Head', hd, body, on, m.mid(body, on), { ways: ['up'], turn: at(head.spot, 'front') });
   explain(m, `Head: sew its open edge over Rnds ${over.from} to ${over.to} on top of the body, near its front end. Stuff the neck well before you close the last gap.`);
   const g: Stage = { d, L, m, H, hw, head, body };
-  face(g); ears(g);
+  face(g);
 
   const r = (L.legW * H) / 2, leg = m.def('Leg', solidCounts(limb(r * 1.1, r, L.legL * H * p.legs, 0.24), P), woolly ? 'dark' : d.species === 'fox' ? (i, k) => (i < k * 0.45 ? 'dark' : 'main') : 'main', { before: ['A leg, from the foot up.', FIRM] });
   const names = ['Left front leg', 'Right front leg', 'Left back leg', 'Right back leg'].map((x) => m.make(x, leg)), deg = 148 * RAD;

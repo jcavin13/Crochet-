@@ -45,7 +45,7 @@ export const LOOKS: Record<Species, Look> = {
   frog: { ...BASE, title: 'Frog', headW: 0.64, headH: 0.44, bodyW: 0.47, eyeUp: 48, eyeOut: 40, eye: 0.055, armW: 0.105, legL: 0.38, legW: 0.135 },
   dragon: { ...BASE, title: 'Dragon', headW: 0.5, headH: 0.45, bodyW: 0.5, muzzleW: 0.56, muzzleDeep: 0.44, muzzleUp: -17, eyeUp: 13, eyeOut: 27, tailL: 0.62, tailW: 0.24, earL: 0.34, earW: 0.2, legW: 0.17 },
   turtle: { ...BASE, title: 'Turtle', size: 9, headW: 0.62, headH: 0.7, bodyW: 1.5, eyeUp: 18, eyeOut: 52, eye: 0.09, legL: 0.46, legW: 0.34, tailL: 0.24, tailW: 0.13 },
-  penguin: { ...BASE, title: 'Penguin', headW: 0.5, headH: 0.42, bodyW: 0.58, neck: 0.86, eyeUp: 4, eyeOut: 25, muzzleW: 0.17, muzzleDeep: 0.85, muzzleUp: -8, armL: 0.38, armW: 0.17, legL: 0.17, legW: 0.15, tailL: 0.12, tailW: 0.12 },
+  penguin: { ...BASE, title: 'Penguin', headW: 0.5, headH: 0.42, bodyW: 0.58, neck: 0.86, eyeUp: 8, eyeOut: 24, muzzleW: 0.17, muzzleDeep: 0.85, muzzleUp: -21, armL: 0.38, armW: 0.17, legL: 0.17, legW: 0.15, tailL: 0.12, tailW: 0.12 },
   duck: { ...BASE, title: 'Duck', headW: 0.5, headH: 0.46, bodyW: 0.54, eyeUp: 8, eyeOut: 36, muzzleW: 0.4, muzzleDeep: 0.62, muzzleUp: -8, armL: 0.3, armW: 0.2, legL: 0.19, legW: 0.15, tailL: 0.15, tailW: 0.14 },
   octopus: { ...BASE, title: 'Octopus', size: 12, headW: 1, headH: 1, eyeUp: -14, eyeOut: 24, eye: 0.075, legL: 0.72, legW: 0.19 },
   whale: { ...BASE, title: 'Whale', size: 10, bodyW: 1.4, headW: 1.4, eyeUp: -2, eyeOut: 34, eye: 0.08, armL: 0.42, armW: 0.27, tailL: 0.78, tailW: 0.4 },

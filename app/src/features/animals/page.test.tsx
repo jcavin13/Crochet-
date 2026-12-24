@@ -48,6 +48,11 @@ describe('the animal page', () => {
   it('too many stitches for a picture: said in the picture’s place, the pattern stays', () => {
     const st = pick(S0, 'bear'), m = madeOf(designOf(st)), t = text(page(st, shown({ ...m, plan: { ...m.plan, stitches: TOO_MANY + 1 } }))); expect(t).toContain('Too many stitches to draw here. The pattern below is complete.'); expect(t).toContain('Rnd 2 : inc x6. (12)');
   });
+  it('what finds no room on the face is said under the picture, and beside the extras', () => {
+    const b = animal('dragon'), d = { ...b, extras: [...b.extras, 'cheeks' as const], proportions: { ...b.proportions, head: 0.7, muzzle: 1.4, eyes: 1.4 } }, st = change(pick(S0, 'dragon'), d), m = madeOf(d), why = /The [a-z, ]*leaves? no room for cheeks, so they are left out\./;
+    expect(text(page(st, shown(m)))).toMatch(why);
+    expect(text(page(st, shown(madeOf(b))))).not.toMatch(why);
+  });
   it('a change too small for a stitch is said to be one, or the control seems not to work', () => {
     const st = change(pick(S0, 'turtle'), {}), m = madeOf(animal('turtle'));
     expect(text(page(st, shown(m, { unchanged: true })))).toContain('That change is smaller than one stitch or round, so the pattern stays the same.');

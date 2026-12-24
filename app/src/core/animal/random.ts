@@ -19,10 +19,15 @@ export interface AnimalKeep {
   eyes?: AnimalDesign['eyes'];
 }
 
-/** Ears and tails that suit an animal beside its own: it stays the animal it is, but not every bear is the same bear. */
+/**
+ * What suits an animal beside its own, so that it is told at a glance whatever is drawn. A bear with pointed ears reads as a fox, a cat with round
+ * ones as a bear. Wings, horns, spikes and bobbles belong to the dragon and the sheep; on any other animal they are chosen by hand.
+ */
 const FURRY: readonly Species[] = ['bear', 'bunny', 'cat', 'dog', 'fox', 'pig', 'mouse', 'elephant', 'sheep'];
-const EARS_TOO: Partial<Record<Species, readonly EarKind[]>> = { bear: ['pointed'], bunny: ['floppy'], cat: ['round'], dog: ['pointed', 'round'], fox: ['round'], pig: ['floppy'], sheep: ['floppy'], dragon: ['pointed'] };
-const TAILS_TOO: Partial<Record<Species, readonly TailKind[]>> = { bear: ['stub'], cat: ['bushy', 'stub'], dog: ['bushy', 'curl', 'stub'], fox: ['long'], mouse: ['curl'], elephant: ['long'], sheep: ['stub'], frog: ['stub'], turtle: ['long'], dragon: ['long'] };
+const EARS_TOO: Partial<Record<Species, readonly EarKind[]>> = { bunny: ['floppy'], dog: ['pointed'], pig: ['floppy'], sheep: ['floppy'] };
+const TAILS_TOO: Partial<Record<Species, readonly TailKind[]>> = { bear: ['stub'], cat: ['bushy', 'stub'], dog: ['bushy', 'curl', 'stub'], mouse: ['curl'], sheep: ['stub'], turtle: ['long'] };
+/** On four legs a dragon has neither wings nor spikes nor a belly to show, and a frog is no frog. */
+const UPRIGHT: readonly Species[] = ['dragon', 'frog'];
 
 export function randomAnimal(seed: number, keep: AnimalKeep = {}): AnimalDesign {
   const r = prng(seed >>> 0), one = <T>(a: readonly T[]) => a[Math.floor(r() * a.length)], often = (p: number) => r() < p;
@@ -35,14 +40,15 @@ export function randomAnimal(seed: number, keep: AnimalKeep = {}): AnimalDesign 
   if (keep.eyes) d.eyes = keep.eyes;
   const set = one(setsOf(species)); d.colours = keep.colours ?? set.colours;
 
-  const own = d.posture, o = offersOf(d), wanted = often(0.6) ? own : one(o.postures.length ? o.postures : [own]);
+  const own = d.posture, o = offersOf(d), may = o.postures.filter((p) => p !== 'fours' || !UPRIGHT.includes(species)), wanted = often(0.6) ? own : one(may.length ? may : [own]);
   if (wanted !== own && !refusal(d, 'posture', wanted)) d = choose(d, { posture: wanted });
-  const ears = EARS_TOO[species], tails = TAILS_TOO[species], a = often(0.3), b = often(0.35), ear = one(ears ?? [d.ears]), tail = one(tails ?? [d.tail]);
+  const ears = EARS_TOO[species], tails = TAILS_TOO[species], a = often(0.45), b = often(0.35), ear = one(ears ?? [d.ears]), tail = one(tails ?? [d.tail]);
   if (a) d = choose(d, { ears: ear });
   if (b) d = choose(d, { tail });
   if (often(0.2)) d = choose(d, { onePiece: !d.onePiece });
 
-  const more: [Extra, number][] = [['belly', furry ? 0.35 : 0.2], ['cheeks', 0.3], ['innerears', d.ears === 'none' ? 0 : 0.3], ['whiskers', species === 'mouse' ? 0.5 : species === 'bunny' ? 0.25 : 0], ['wings', furry ? 0.08 : 0], ['wool', species === 'bear' || species === 'dog' ? 0.08 : 0], ['horns', furry && species !== 'sheep' ? 0.04 : 0], ['tusks', species === 'elephant' ? 0.45 : 0]];
+  // (broad ears that hang down lie where cheeks would go)
+  const more: [Extra, number][] = [['belly', furry ? 0.35 : 0.2], ['cheeks', d.ears === 'floppy' && species !== 'bunny' ? 0 : 0.3], ['innerears', d.ears === 'none' ? 0 : 0.3], ['whiskers', species === 'mouse' ? 0.5 : species === 'bunny' ? 0.25 : 0], ['tusks', species === 'elephant' ? 0.45 : 0]];
   const offered = offersOf(d).extras;
   for (const [x, p] of more) { const yes = often(p); if (yes && offered.includes(x) && !d.extras.includes(x) && !refusal(d, 'extras', x)) d = choose(d, { extras: [...d.extras, x] }); }
   // now and then one of its own is missing
