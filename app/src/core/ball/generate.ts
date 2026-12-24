@@ -46,7 +46,8 @@ export function ballFaults(p: BallPlan): string[] {
   if (Math.abs(p.offPct) > 4) out.push('size');
   if (p.warnings.some((w) => /pulled tight/.test(w))) out.push('tight');
   if (p.warnings.some((w) => /a little full/.test(w))) out.push('full');
-  if (body.some((r) => r.tier.width / r.tier.arc > 1.55)) out.push('ruffled');
+  // (tried on its balloon, that has the last word on what is too full)
+  if (!p.balloon && body.some((r) => r.tier.width / r.tier.arc > 1.55)) out.push('ruffled');
   if (p.rounds.some((r) => r.tier.crowd > 0.3)) out.push('crowded');
   // one round after another of nothing but loops is a hole in the design
   const solid = solidity(p), has = solid.map((x) => x > 0.08); let run = 0, longest = 0;

@@ -230,7 +230,7 @@ function pineapple(d: BallDesign): Draft[] {
   const out: Draft[] = [];
   const shell = (k: number, m = 1) => [st('dc', k), chs(m), st('dc', k)];
   for (const most of [2, 4, 6]) for (const nets of [0, 1, 2]) for (const f of range(5, 9)) for (const split of [2, 3, 4, 9]) for (const after of [0, 1, 2]) {
-    out.push({ cost: 0.06 * Math.abs(f - 7) + 0.5 * after + 0.4 * nets + (split === 9 ? 0 : 0.1), make: (b) => {
+    out.push({ cost: (f < 7 ? 1.2 : 0.1) * Math.abs(f - 7) + 0.8 * after + 0.5 * nets + (split === 9 ? 0 : 0.1), make: (b) => {
       starPole(b, most); b.net(1 + nets);
       const M = b.loops, row = spots(b), len = (i: number) => (row[i].e as { len: number }).len;
       if (M < 2) throw new BallError('No pineapple fits here.');

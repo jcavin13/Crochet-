@@ -1,6 +1,8 @@
 /**
  * Every design of the lace ball designer put on a balloon by the app's own "On a ball" view (core/sim/onBall.ts): the size it
- * comes out at against the size the pattern says, the rounds it finds too narrow or too full, the most stretched link.
+ * comes out at against the size asked for, the rounds it finds too narrow or too full, the most stretched link.
+ * (The designer takes the size it writes from the same view, so "said" and "balloon" must agree; that is a check of the text, not
+ * of the size. Whether real thread comes out so is not known: nobody has made one.)
  *
  * From `app/`:
  *   npx tsx ../docs/audit/2026-12-24-lace-ball/measure.ts              every design
@@ -22,7 +24,8 @@ export function onBalloon(p: BallPlan): BallReport | string {
   return job.report()!;
 }
 const pct = (x: number, d = 1) => (100 * x).toFixed(d);
-export const off = (p: BallPlan, r: BallReport) => r.diameter / 10 / p.finishedCm - 1;
+/** Against the size asked for. */
+export const off = (p: BallPlan, r: BallReport) => r.diameter / 10 / p.design.diameterCm - 1;
 function show(id: string, of: BallDesign | (() => BallPlan), long: boolean): { off: number; faults: number } | null {
   let p: BallPlan; try { p = typeof of === 'function' ? of() : planBall(of); } catch (e) { console.log(`${id.padEnd(17)} not made: ${(e as Error).message.slice(0, 90)}`); return null; }
   const d = p.design;
@@ -40,5 +43,5 @@ if (/measure\.ts$/.test(process.argv[1] ?? '')) {
   else if (what === 'all') { for (const idea of IDEAS) if (!a || a === idea) for (const construction of WAYS[idea]) for (let form = 0; form < (FORMS[idea]?.length ?? 1); form++) for (const diameterCm of [6.5, 8, 9.5]) for (const order of idea === 'ribbon' ? [15, 17] : idea === 'net' ? [16, 19] : [6, 8, 12]) all.push(show(`${idea} ${order}/${form}`, { ...BALL_STYLES[0].design, idea, construction, form, diameterCm, order }, false)); }
   else for (const s of BALL_STYLES) if (!what || process.argv.slice(2).includes(s.id)) all.push(show(s.id, s.design, !!what));
   const ok = all.filter((x) => x !== null), sizes = ok.map((x) => x.off).filter((x) => !Number.isNaN(x));
-  if (ok.length > 1) console.log(`${ok.length} balls: size against the pattern ${pct(sizes.reduce((s, x) => s + x, 0) / sizes.length)} % on average, ${pct(Math.min(...sizes))} to ${pct(Math.max(...sizes))} %; ${ok.filter((x) => x.faults).length} with a round named`);
+  if (ok.length > 1) console.log(`${ok.length} balls: size against the size asked ${pct(Math.min(...sizes))} to ${pct(Math.max(...sizes))} %, ${sizes.filter((x) => Math.abs(x) > 0.03).length} off by more than 3 %; ${ok.filter((x) => x.faults).length} with a round named`);
 }
