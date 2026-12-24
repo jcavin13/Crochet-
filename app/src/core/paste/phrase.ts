@@ -929,6 +929,7 @@ export class Phrases {
           this.i = s4;
         }
         if (n === 1) return done({ p: 'first', n: cnt, unit: u });
+        if ((u.u === 'st' || u.u === 'sp') && (!this.c || this.c.k === 'p' || isW(this.c, 'and'))) return { p: 'next', n: 1, unit: u, ord: n };
         return fail();
       }
       if (n === 1) { if (isW(this.c, 'of') ) return fail(); return { p: 'first', n: cnt, unit: { u: 'any' } }; }

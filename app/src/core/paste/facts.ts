@@ -298,7 +298,10 @@ export function findTerms(lines: CleanLine[], s: Sorted): TermsFinding {
     const n = isW(t[i], 'ch') && t[i + 1]?.k === 'num' ? t[i + 1].n : t[i]?.k === 'num' && isW(t[i + 1], 'ch') ? t[i].n : undefined;
     if (n === undefined) continue;
     const st = t.slice(i + 2, i + 14).find((y) => y.k === 'stitch' && y.v !== 'slst' && STITCHES.has(y.v));
-    if (st?.v === 'dc' && n === 3 && !seen.has('c3dc')) { seen.add('c3dc'); vote('US', 2.2, `ch 3 before a dc`); }
+    // "ch 3, 11 dc in ring, join to top of ch 3": the chain is as high as the stitch beside it
+    const top = t.slice(i + 2).some((y, q, a) => (isW(y, 'top') && a.slice(q, q + 5).some((z) => isW(z, 'ch', 'begch', 'tch'))) || (y.k === 'ord' && y.n === n && a.slice(q + 1, q + 3).some((z) => isW(z, 'ch', 'of'))));
+    if (top && st && !seen.has(`top${n}`)) { if (st.v === 'dc' && n === 3) { seen.add('top3'); vote('US', 3.5, 'ch 3 and dc side by side'); } if (st.v === 'tr' && n === 3) { seen.add('top3'); vote('UK', 3.5, '3 ch and tr side by side'); } if (st.v === 'tr' && n === 4) { seen.add('top4'); vote('US', 3.5, 'ch 4 and tr side by side'); } if (st.v === 'dtr' && n === 4) { seen.add('top4'); vote('UK', 3.5, '4 ch and dtr side by side'); } }
+    if (st?.v === 'dc' && n === 3 && !seen.has('c3dc')) { seen.add('c3dc'); vote('US', 1.4, `ch 3 before a dc`); }
     if (st?.v === 'dc' && n === 1 && !seen.has('c1dc')) { seen.add('c1dc'); vote('UK', 2.2, `1 ch before a dc`); }
     if (st?.v === 'tr' && n === 3 && !seen.has('c3tr')) { seen.add('c3tr'); vote('UK', 2.2, `3 ch before a tr`); }
     if (st?.v === 'tr' && n === 4 && !seen.has('c4tr')) { seen.add('c4tr'); vote('US', 2.2, `ch 4 before a tr`); }
@@ -311,7 +314,8 @@ export function findTerms(lines: CleanLine[], s: Sorted): TermsFinding {
   const t: Terms = k > u ? 'UK' : 'US';
   const gap = Math.abs(k - u);
   const list = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0] ?? '');
-  if (gap >= 2) return { terms: t, sure: true, why: `it says ${list(say[t])}` };
+  // one word that only one of the two has, or several that lean the same way
+  if (gap >= 2 && Math.max(u, k) >= 3 && Math.min(u, k) <= 2.3) return { terms: t, sure: true, why: `it says ${list(say[t])}` };
   return { terms: t, sure: false, why: say[t].length ? `it says ${list(say[t])}, which points to ${t} terms but does not settle it` : 'nothing in it says so; most patterns on the web are in US terms' };
 }
 

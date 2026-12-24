@@ -64,7 +64,7 @@ class Messer {
     const seen = new Map<number, string>();
     const odd = new Set<number>();
     const look = (items: Item[]) => { for (const i of items) { if (i.kind === 'chain') { const s = JSON.stringify(i.countsAs ?? null); if (seen.has(i.n) && seen.get(i.n) !== s) odd.add(i.n); seen.set(i.n, s); } else if (i.kind === 'group' || i.kind === 'repeat') look(i.items); } };
-    for (const R of rounds) { const first = R.items.findIndex((i) => i.kind === 'chain'); if (first >= 0) look([R.items[first]]); }
+    for (const R of rounds) { const first = R.items.findIndex((i) => i.kind === 'stitch' && i.target?.place.kind !== 'fromHook'); look(R.items.slice(0, first < 0 ? undefined : first).filter((i, k, a) => i.kind === 'chain' && a[k + 1]?.kind !== 'ringJoin')); }
     for (const n of seen.keys()) if (!odd.has(n)) this.steady.add(n);
   }
 
@@ -172,7 +172,7 @@ class Messer {
   private counts(n: number, c: CountsAs | undefined, before: string): string {
     if (!c) return '';
     const key = `${n}:${JSON.stringify(c)}`;
-    if (this.v.told === 'never' || (this.v.told === 'once' && this.steady.has(n) && this.said.has(key))) return '';
+    if ((this.v.told === 'never' && this.steady.has(n)) || (this.v.told === 'once' && this.steady.has(n) && this.said.has(key))) return '';
     this.said.add(key);
     const through = this.v.told === 'once' && this.steady.has(n) ? pick(this.r, ' here and throughout', ' throughout', ' now and throughout', '') : '';
     if (c.kind === 'notCount') return ` (${pick(this.r, 'does not count as a stitch', 'does not count as st', 'not counted as a st'.replace('not counted', 'does not count'))}${through})`;

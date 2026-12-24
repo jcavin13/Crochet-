@@ -14,6 +14,7 @@ export function unusedNumbers(t: Tok[], items: Item[]): number[] {
   const unit = (u: Unit) => { if (u.u === 'sp') { put(u.len); put(u.nth); } if (u.u === 'both' || u.u === 'special') put(u.len); if (u.u === 'special' && typeof u.part === 'number') put(u.part); };
   const where = (w: Where | undefined) => {
     if (!w) return;
+    if (w.p === 'next' && w.ord) put(w.ord);
     if (w.p === 'next' || w.p === 'first' || w.p === 'last') { put(w.n); unit(w.unit); }
     if (w.p === 'each') { unit(w.unit); if (w.ext.last) { put(w.ext.last.n); unit(w.ext.last.unit); } if (w.ext.upto) unit(w.ext.upto); }
     if (w.p === 'hook') put(w.n);

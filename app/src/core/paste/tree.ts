@@ -24,7 +24,7 @@ export type Extent = { last?: { n: number; unit: Unit }; upto?: Unit };
 
 export type Where =
   /** `bare`: "in the corner space", without the word next */
-  | { p: 'next'; n: number; unit: Unit; each?: boolean; ref?: number; bare?: boolean }
+  | { p: 'next'; n: number; unit: Unit; each?: boolean; ref?: number; bare?: boolean; /** "in the second st" */ ord?: number }
   | { p: 'each'; unit: Unit; ext: Extent; ref?: number }
   | { p: 'same' }
   | { p: 'first'; n: number; unit: Unit }

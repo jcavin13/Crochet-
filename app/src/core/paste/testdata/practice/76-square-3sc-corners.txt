@@ -9,4 +9,4 @@ Rnd 3: ch 1, sc in next sc, *3 sc in corner sc, sc in next 3 sc; rep from * 2 mo
 notation: 2
 Rnd 1: ch 3, join to form ring, ch 1, 8 sc in ring, join. (8)
 Rnd 2: ch 1, *3 sc in next st, sc in next st* x4, join. (16)
-Rnd 3: ch 1, sc in next st, *3 sc in next st, sc in next 3 sts* x3, 3 sc in next st, sc in next 2 sts, join. (24)
+Rnd 3: ch 1, sc in same st, *3 sc in next st, sc in next 3 sts* x3, 3 sc in next st, sc in next 2 sts, join. (24)

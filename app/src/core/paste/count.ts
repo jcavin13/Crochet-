@@ -49,7 +49,7 @@ export function parseCount(t: Tok[]): Count | undefined {
 }
 
 /** Take the count out of the words of a round. */
-export function takeCount(t: Tok[]): { toks: Tok[]; count?: Count } {
+export function takeCount(t: Tok[]): { toks: Tok[]; count?: Count; /** a sentence at the end that could be work as well: ". 2 sc." */ weak?: boolean } {
   // a bracket near the end with only "turn", "join", "fasten off" and the like behind it
   const quiet = (a: number): boolean => {
     for (let k = a; k < t.length; k++) {
@@ -85,7 +85,7 @@ export function takeCount(t: Tok[]): { toks: Tok[]; count?: Count } {
     const strong = x.v === '–' || x.v === '|' || x.v === '=' || (x.v === '-' && !x.tight) || (x.v === ':' && a > 2);
     // ". 26 DC." — a sentence of its own that says how many there are now
     const exhausted = t.slice(0, a).some((y) => isW(y, 'around', 'across', 'end', 'each', 'join', 'rep') || isP(y, '*') || isP(y, ')') || (y.k === 'stitch' && y.v === 'slst'));
-    if (strong || (x.v === '.' && exhausted && words.length >= 1 && (words.length > 1 || words[0].k === 'num')) || (x.v === ';' && exhausted && words.length > 1)) return { toks: [...t.slice(0, a), ...(b < t.length ? t.slice(b) : [])], count: c };
+    if (strong || (x.v === '.' && exhausted && words.length >= 1 && (words.length > 1 || words[0].k === 'num')) || (x.v === ';' && exhausted && words.length > 1)) return { toks: [...t.slice(0, a), ...(b < t.length ? t.slice(b) : [])], count: c, ...(!strong && !words.some((y) => isW(y, 'total', 'have')) ? { weak: true } : {}) };
   }
   return { toks: t };
 }

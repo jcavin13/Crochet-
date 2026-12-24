@@ -250,7 +250,8 @@ export function sortLines(lines: CleanLine[]): Sorted {
     if (JUNK.test(bare) && !labelAt(l, 0, next)) { why.set(l.line, /page/i.test(bare) || /^\d/.test(bare) ? 'a page number' : /©|copyright|rights/i.test(bare) ? 'a copyright line' : 'not part of the pattern'); section = /also like/i.test(bare) ? 'junk' : section; continue; }
     if (title && titles.has(bare.toLowerCase()) && l.line !== titleLine) { why.set(l.line, 'the title again'); continue; }
 
-    const cuts = splitLine(l, next);
+    const inside = open && balance(open.toks).d > 0;
+    const cuts = splitLine(l, inside ? undefined : next);
     // --- what stands before the first label of the line ---
     if (!cuts[0].found) {
       const end = cuts[1]?.from ?? text.length;
@@ -288,7 +289,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
       const lower = /^[\s([*]*[a-z0-9([*]/.test(text) && !/^[A-Z]/.test(text);
       const heading = !unfinished && /^[^a-z]*[A-Z]/.test(text) && headingOf(l, only, toks) !== undefined && st === 0;
       const counted = /\(\s*\d+[^()]*\)\W*$|[–=-]\s*\d+(?:\s*\w+)?\W*$/.test(open.toks.slice(-9).map((x) => x.raw).join(' '));
-      const goes = isW(toks[0], 'rep') && toks.some((x) => isP(x, '*'));
+      const goes = (isW(toks[0], 'rep') && toks.some((x) => isP(x, '*'))) || (!blankSince && /^(?:in|into|around|all in|x\s*\d+|\d+\s*(?:more\s+)?(?:times|x)|times|of|from)\b/.test(text));
       const isCount = /^[\s([=–-]*\d+[\s)\]]*(?:sts?|stitches|sc|dc|hdc|tr|htr)?[\s).\]]*$/i.test(text);
       if (!heading && !NOTEY.test(only) && ((unfinished && (st > 0 || /[*)\]]/.test(text) || lower)) || goes || (!blankSince && isCount && !counted) || (!blankSince && !ended && (lower || st > 0)) || (!blankSince && ended && lower && st > 0 && open.t === 'round' && !/[)\]]/.test(lastTok!.v)))) {
         open.toks.push(...toks); if (!open.lines.includes(l.line)) open.lines.push(l.line);

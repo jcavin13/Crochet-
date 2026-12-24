@@ -41,6 +41,8 @@ interface Work {
   at: Place;
   /** notes that stand before it */
   before: { text: string; line: number }[];
+  /** the same with the count at its end read as work, when it may be either */
+  other?: { items: Item[]; count?: Count };
   /** numbers in the words that nothing was made of */
   unused?: string;
   /** cannot be placed: why */
@@ -72,6 +74,8 @@ interface State {
   remarks: Remark[];
   lostNotes: Map<number, string>;
   graph?: Graph;
+  /** the colour said between two rounds */
+  nextColour?: string;
   /** the foundation chain waits to be written into the first row */
   sig: string;
   dead?: { row: number; why: string; at?: Place };
@@ -130,6 +134,7 @@ class Reader {
     let lead: string | undefined;
     let coloured: Item[] = [];
     if (!label) { const c = t.findIndex((x) => isP(x, ':')); if (c > 0 && c <= 10 && !join(t.slice(0, c)).some(stitchy)) { const pre = this.items(t.slice(0, c)).filter((x) => x.i === 'color'); if (pre.length) coloured = pre; else if (!t.slice(0, c).every((x) => x.k === 'word' && LEAD.has(x.v))) lead = this.said(t.slice(0, c)); t = t.slice(c + 1); } }
+    const plainToks = t;
     const got = takeCount(join(t));
     if (got.count) { count = got.count; t = got.toks; } else if (fromLabel) count = fromLabel;
     let items = this.items(t).filter((x) => { if (x.i !== 'told') return true; this.f.chains.push({ ...(x.n !== undefined ? { n: x.n } : {}), counts: x.counts, line: x.at.line }); return false; });
@@ -141,10 +146,12 @@ class Reader {
     if (label?.paren.length && !fromLabel) {
       for (let i = 0; i < label.paren.length; i++) { const c = colourAt(this.f.palette, label.paren, i); if (c) { items = [{ i: 'color', key: c.key, at: label.at }, ...items]; break; } }
     }
+    let other: Work['other'];
+    if (got.weak) { const more = this.items(join(plainToks)).filter((x) => x.i !== 'told'); if (more.length > items.length) other = { items: [...coloured, ...more], ...(fromLabel ? { count: fromLabel } : {}) }; }
     const first = toks[0];
     const at: Place = label?.at ?? (first ? { line: first.line, start: first.start, end: toks.filter((x) => x.line === first.line).at(-1)!.end } : { line: lines[0] ?? 1, start: 0, end: 0 });
     return {
-      id: this.ids++, items, ...(count ? { count } : {}), from: label ? label.from : 0, to: label ? label.to : 0,
+      id: this.ids++, items, ...(count ? { count } : {}), ...(other ? { other } : {}), from: label ? label.from : 0, to: label ? label.to : 0,
       kind: label ? (label.kind ?? 'round') : 'start', lines: [...lines], toks, ...(lostNumbers.length || lostStitch ? { unused: lostNumbers.length ? `The number ${lostNumbers.join(' and ')}` : `“${lostStitch}”` } : {}), said: this.said(toks), at, before: [],
     };
   }
@@ -380,6 +387,10 @@ class Reader {
   // --- rounds, one on the other -------------------------------------------------------------------
 
   part(p: Part, title: string): PartRead {
+    // the stitch most of it is worked in
+    const tally = new Map<string, number>();
+    for (const b of p.blocks) if (b.t !== 'note') for (const x of join(unalias(b.toks, this.f))) if (x.k === 'stitch' && x.v !== 'slst') tally.set(x.v, (tally.get(x.v) ?? 0) + 1);
+    this.main = [...tally].sort((a, b) => b[1] - a[1])[0]?.[0];
     const { works, tail, kind } = this.works(p);
     const name = p.name || title || 'Pattern';
     const read: PartRead = { part: p, name, rows: [], works, tail, kind };
@@ -522,8 +533,18 @@ class Reader {
 
   /** All readings of one round on one state. */
   private step(s: State, rows: Row[], i: number, kind: 'Rnd' | 'Row', tube: boolean): { states: State[]; why?: string } {
-    const row = rows[i];
-    const w = row.work;
+    const w = rows[i].work;
+    const usual = this.stepWith(s, rows, i, kind, tube, w);
+    if (!w.other || usual.states.some((x) => x.evidence <= s.evidence + 0.5)) return usual;
+    // ". 2 sc." at the end was taken for a count; perhaps it is work
+    const odd = this.stepWith(s, rows, i, kind, tube, { ...w, items: w.other.items, count: w.other.count });
+    const best = Math.min(Infinity, ...usual.states.map((x) => x.evidence));
+    const better = odd.states.filter((x) => x.evidence < best - 0.01);
+    return better.length ? { states: better } : usual;
+  }
+
+  private stepWith(s: State, rows: Row[], i: number, kind: 'Rnd' | 'Row', tube: boolean, w: Work): { states: State[]; why?: string } {
+    const row = { ...rows[i], work: w };
     if (w.bad) return { states: [], why: w.bad };
     const isRow = kind === 'Row' && w.kind !== 'start' ? true : kind === 'Row';
     const turned = w.items.some((x) => x.i === 'turn') && !isRow && (w.items.findIndex((x) => x.i === 'turn') <= 2) && !w.items.slice(0, w.items.findIndex((x) => x.i === 'turn')).some((x) => x.i === 'st' && x.st !== 'slst');
@@ -575,7 +596,7 @@ class Reader {
         }
         const m = new Map(asg); m.set(u.pick.key, u.option); tried.add([...m].map(([a, b]) => `${a}=${b}`).join('|'));
       });
-      const st = this.judge(s, rows, i, kind, out, used, isRow);
+      const st = this.judge(s, rows, i, kind, out, used, isRow, row);
       if ('why' in st) { why ??= st.why; continue; }
       const key = `${[...st.picks].filter(([k]) => !/:\d+:\d+$/.test(k)).map(([k, v]) => `${k}=${v.option}`).join('|')}#${st.sig}`;
       const old = seen.get(key);
@@ -590,8 +611,7 @@ class Reader {
   }
   private main: string | undefined;
 
-  private judge(s: State, rows: Row[], i: number, kind: 'Rnd' | 'Row', out: Written, used: { pick: Pick; option: string; fresh: boolean }[], isRow: boolean): State | { why: string } {
-    const row = rows[i];
+  private judge(s: State, rows: Row[], i: number, kind: 'Rnd' | 'Row', out: Written, used: { pick: Pick; option: string; fresh: boolean }[], isRow: boolean, row: Row): State | { why: string } {
     const w = row.work;
     if (out.problems.length) return { why: out.problems[0] };
     const lost = out.lost;
@@ -599,7 +619,7 @@ class Reader {
       // nothing to work: a colour, a note
       if (out.notes.length || out.colour || out.fasten) {
         const st = this.clone(s, i + 1);
-        if (out.colour) this.nextColour = out.colour;
+        if (out.colour) st.nextColour = out.colour;
         if (st.out.length && out.fasten) { st.out[st.out.length - 1] = { ...st.out[st.out.length - 1], fasten: true }; }
         return st;
       }
@@ -634,7 +654,8 @@ class Reader {
     }
     const ro = this.rowOut(row, no, label, out, text);
     if (base !== st.out && prev) ro.also = [prev.row.work, ...(prev.also ?? [])];
-    if (this.nextColour && !ro.colour) { ro.colour = this.nextColour; }
+    if (st.nextColour && !ro.colour) ro.colour = st.nextColour;
+    st.nextColour = undefined;
     const terms = this.f.terms.terms;
     const head = this.header(terms);
     const body = [...base, ro].map((r) => this.line(r, false)).join('\n');
@@ -669,13 +690,11 @@ class Reader {
     for (const t of out.passed) { st.remarks.push({ line: w.at.line, kind: 'count', text: t }); ro.notes.push(t); }
     for (const t of out.remarks) if (!st.remarks.some((x) => x.line === w.at.line && x.text === t)) st.remarks.push({ line: w.at.line, kind: 'filled in', text: t });
     if (unworked) { const d = res.diagnostics.find((x) => x.code === 'W_UNWORKED' && x.line >= line)!; const q = /(\d+) (stitch(?:es)?|foundation|chain spaces?|chains?)/.exec(d.message); st.remarks.push({ line: w.at.line, kind: 'count', text: q ? `Worked as written this ${isRow ? 'row' : 'round'} leaves ${q[1]} ${q[2] === 'foundation' ? 'chains' : q[2]} of the one below unworked.` : 'Worked as written this leaves stitches of the round below unworked.' }); }
-    if (lost.length === 0 && this.nextColour) this.nextColour = undefined;
     st.out = [...base, ro];
     // a run of the same rounds is written at one go
     this.runOn(st, rows, kind, head);
     return st;
   }
-  private nextColour: string | undefined;
 
   private rowOut(row: Row, no: number, kind: RowOut['kind'], out: Written, text: string): RowOut {
     return { row, no, kind, text: text || out.text, count: '', ...(out.colour ? { colour: out.colour } : {}), fasten: out.fasten, notes: out.notes.map((n) => n.text) };
@@ -773,8 +792,6 @@ class Reader {
     s.remarks.push({ line: v.pick.at.line, kind: 'settled', text: `${v.pick.ask} ${o.label}. The counts and the rounds around it fit only this way.` });
   }
   private told = new Set<string>();
-  /** the work's words when a stitch of the pattern is needed further on */
-  setMain(st: string | undefined): void { this.main = st; }
 }
 
 function rowHeight(st: string, f: Facts): number {
