@@ -16,7 +16,7 @@
 .al-bar span { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width var(--dur) var(--ease); }
 .al-bar--piece { height: 4px; }
 .al-bar--piece span { background: var(--indigo); }
-.al-where__piece { grid-column: 1 / -1; margin: 2px 0 0; display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); min-height: 1.3em; font-size: var(--text-xs); color: var(--ink-3); white-space: nowrap; }
+.al-where__piece { grid-column: 1 / -1; margin: 2px 0 0; display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); height: 20px; line-height: 20px; font-size: var(--text-xs); color: var(--ink-3); white-space: nowrap; }
 .al-where__piece > span { overflow: hidden; text-overflow: ellipsis; }
 .al-where__piece .ctr-colour { font-size: var(--text-sm); color: var(--ink-2); margin-left: auto; overflow: hidden; }
 .al-where__piece .ctr-rep { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
@@ -74,6 +74,8 @@
 }
 .ctr-tap.al-tap[data-state="checkpoint"], .ctr-tap.al-tap[data-state="finished"] { flex: 0 1 auto; min-height: 156px; }
 .al-pic:has(~ .al-tap[data-state="checkpoint"]) { min-height: 128px; }
+/* a piece is finished: what to do now matters more than the picture */
+@media (max-width: 899px) { .al-pic:has(~ .al-tap[data-long]) { display: none; } .ctr-tap.al-tap[data-long] { flex: 1 1 auto; } }
 .al[data-view="words"] .ctr-tap.al-tap { flex: 1 1 auto; }
 .al-tap > * { flex-shrink: 0; }
 .al-words { display: grid; gap: 3px; }
@@ -130,6 +132,8 @@
   border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font: 600 var(--text-sm)/1 var(--font-body);
 }
 .al-done span { white-space: nowrap; }
+.al-done[data-long] { font-size: 1.15rem; }
+.al-done[data-long] span { white-space: normal; text-wrap: balance; }
 .al-done:not(:last-child) { font-size: 1.2rem; }
 .al-back:disabled { opacity: 0.4; cursor: not-allowed; }
 .al-done {

@@ -331,7 +331,8 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const mixedTerms = textTerms !== terms;
   // (only where the pattern itself writes a repeat: a likeness the app finds by itself is no help in counting)
   const written = useMemo(() => { const i = step ? list.rounds[step.round] : undefined; return !list.fromNotation || (!!i && list.steps.slice(i.firstStep, i.lastStep + 1).some((x) => x.repeatSrc)); }, [list, step?.round]); // eslint-disable-line react-hooks/exhaustive-deps
-  const repeat = written ? step?.repeat : undefined;
+  // (the ring and the slip stitches before a round's first stitch belong to no repeat)
+  const repeat = written && step && step.countBefore + step.counts > 0 ? step.repeat : undefined;
   const notationText = pattern.notation ?? '';
 
   // colours (notation.md 3.10): the yarn of the current step, a change step, yarn left per colour
@@ -410,7 +411,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   ];
 
   const run = place.run;
-  const doneLabel = finished ? 'Finished' : checkpoint !== null ? (nextRound !== undefined ? `Start ${roundName(graph, nextRound).replace(/^R/, 'r').replace(/^F/, 'f')}` : 'Go on') : colorStep ? 'Yarn changed' : 'Done, next';
+  const doneLabel = finished ? 'Finished' : checkpoint !== null ? (nextRound !== undefined ? `Start ${roundName(graph, nextRound).replace(/^(Round|Row|Foundation)/, (w) => w.toLowerCase())}` : 'Go on') : colorStep ? 'Yarn changed' : 'Done, next';
 
   return (
     <div className="ctr-screen al" data-reduced={reduced || undefined} data-view={pictureView ?? 'words'} data-searching={searching || undefined} data-ready={(p && prefsRead) || undefined}>
@@ -491,7 +492,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
           </div>
         )}
 
-        <div className="ctr-tap al-tap" {...tap} data-state={finished ? 'finished' : checkpoint !== null ? 'checkpoint' : colorStep ? 'colour' : 'step'}>
+        <div className="ctr-tap al-tap" {...tap} data-state={finished ? 'finished' : checkpoint !== null ? 'checkpoint' : colorStep ? 'colour' : 'step'} data-long={(end && (end.todo.length > 2 || end.todo.some((t) => t.kind === 'piece' || t.kind === 'sew'))) || undefined}>
           {finished ? (
             <div className="ctr-done">
               <div className="ctr-done__badge"><Icon name="check" size={40} /></div>
@@ -528,7 +529,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
             <CtrIcon name="back" size={26} /><span>Back</span>
           </button>
           {!finished && (
-            <button type="button" className="al-done" onClick={(e) => { goNext(); if (e.detail) (e.currentTarget as HTMLButtonElement).blur(); }} disabled={!p}>
+            <button type="button" className="al-done" data-long={doneLabel.length > 16 || undefined} onClick={(e) => { goNext(); if (e.detail) (e.currentTarget as HTMLButtonElement).blur(); }} disabled={!p}>
               <Icon name="check" size={28} /><span>{doneLabel}</span>
             </button>
           )}

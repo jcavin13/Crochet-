@@ -31,8 +31,8 @@ export function startingChain(graph: Graph, r: number): { nodes: number[]; as?: 
   const R = graph.rounds[r];
   if (!R || R.first < 0) return undefined;
   let i = R.first;
-  // (slip stitches to the corner come before it)
-  while (i <= R.last && graph.nodes[i].type === 'slst') i++;
+  // (a ring of chains, and slip stitches to the corner, come before it)
+  while (i <= R.last && (graph.nodes[i].type === 'slst' || (graph.nodes[i].type === 'ch' && graph.nodes[i].role !== 'tch'))) i++;
   const nodes: number[] = [];
   for (; i <= R.last && graph.nodes[i].type === 'ch' && graph.nodes[i].role === 'tch'; i++) {
     nodes.push(i);
@@ -86,7 +86,7 @@ export function roundEnd(pattern: Pick<Pattern, 'graph' | 'meta'>, r: number, te
     if (N.turned) out.todo.push({ kind: 'turn', text: fasten ? 'Turn the work and join the yarn at the edge.' : 'Turn your work. The picture turns with it.' });
     else if (N.reversed) out.todo.push({ kind: 'back', text: 'Do not turn: the next round is worked backwards.' });
     else if (same) out.todo.push({ kind: 'back', text: 'Do not turn: go back to where this row began and join the yarn there.' });
-    else if (N.kind === 'round' && R.kind === 'round' && !R.joined && R.stitchCount > 0) out.todo.push({ kind: 'spiral', text: 'Do not join: go straight on, and move your stitch marker up to the first stitch of the next round.' });
+    else if (N.kind === 'round' && R.kind === 'round' && !R.joined && R.stitchCount > 0) out.todo.push({ kind: 'spiral', text: 'Do not join. Move your stitch marker up to the first stitch of the next round.' });
   }
   const from = colorOf(graph, R.last), to = colorOf(graph, N.first);
   if (to !== undefined && to !== from) {

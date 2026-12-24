@@ -99,7 +99,7 @@ function Piece({ shape, place, seatFrom, hand, overview, yarnOf, reduced, palett
     yarn.show(place.done);
     yarn.mark(nowNodes, linear(NOW[palette.dark ? 1 : 0]));
     const v = new THREE.Vector3(), out: [number, number, number][] = [];
-    for (const { anchor } of place.into.slice(0, 8)) {
+    for (const { anchor } of place.into.length > 8 ? place.into.slice(0, 1) : place.into) {
       if ('node' in anchor) { if (yarn.spot(anchor.node, v)) out.push([v.x, v.y, v.z]); continue; }
       const sp = graph.spaces[anchor.space], c = new THREE.Vector3();
       let k = 0;
@@ -156,9 +156,9 @@ function Piece({ shape, place, seatFrom, hand, overview, yarnOf, reduced, palett
     const near: number[] = [];
     const last = Math.min(place.now?.last ?? at, at + 12);
     // (a row is straight, but its edges lean: more of it is asked)
-    const reach = r.kind === 'round' ? 7 : 40;
+    const reach = r.kind === 'round' ? 6 : 40, soft = r.kind === 'round' ? 2.2 : 25;
     for (let i = Math.max(r.first, at - reach); i <= Math.min(r.last, last + reach); i++) near.push(i);
-    const wide = yarn.stand(near), here = yarn.stand(place.now ? Array.from({ length: last - at + 1 }, (_, k) => at + k) : [at]) ?? wide;
+    const wide = yarn.stand(near, (i) => Math.exp(-(((i < at ? at - i : i > last ? i - last : 0) / soft) ** 2))), here = yarn.stand(place.now ? Array.from({ length: last - at + 1 }, (_, k) => at + k) : [at]) ?? wide;
     if (!wide || !here) return null;
     const out = wide.out.normalize(), up = wide.up;
     // a round of crab stitch runs backwards without turning: the same side stays in front
@@ -198,6 +198,7 @@ function Piece({ shape, place, seatFrom, hand, overview, yarnOf, reduced, palett
     invalidate();
   }, [again, overview]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const ring = 0.4 * topology.wbar;
   const key = useRef<THREE.DirectionalLight>(null), fill = useRef<THREE.DirectionalLight>(null);
   useFrame((_, dt) => {
     const t = tween.current, c = controls.current;
@@ -210,11 +211,13 @@ function Piece({ shape, place, seatFrom, hand, overview, yarnOf, reduced, palett
     const off = (l: THREE.DirectionalLight | null, x: number, y: number, z: number) => { if (l && c) { l.position.set(x, y, z).applyQuaternion(camera.quaternion).multiplyScalar(100).add(c.target); l.target.position.copy(c.target); l.target.updateMatrixWorld(); } };
     off(key.current, -0.55, 0.75, 0.62); off(fill.current, 0.7, -0.35, 0.7);
     if (yarn.update(camera, size.height * gl.getPixelRatio())) invalidate();
-    for (const m of rings.current?.children ?? []) m.quaternion.copy(camera.quaternion);
+    // (never smaller than a fingertip can be shown: 8 pixels round, however far away)
+    const least = (8 * 2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(c?.target ?? ORIGIN)) / Math.max(1, size.height);
+    for (const m of rings.current?.children ?? []) { m.quaternion.copy(camera.quaternion); m.scale.setScalar(Math.max(ring, least)); }
     gl.domElement.dataset.yarn = JSON.stringify(yarn.stats);
   });
 
-  const dark = palette.dark, ring = 0.5 * topology.wbar;
+  const dark = palette.dark;
   return (
     <>
       <hemisphereLight args={[dark ? 0xf2f4ff : 0xffffff, dark ? 0x8a8078 : 0xcfc4b6, dark ? 1.15 : 1.25]} />
@@ -233,6 +236,7 @@ function Piece({ shape, place, seatFrom, hand, overview, yarnOf, reduced, palett
     </>
   );
 }
+const ORIGIN = new THREE.Vector3();
 /** The stitches being made (--accent), a little lighter than in the chart, for the light falls on them. */
 const NOW: [RGB, RGB] = [[0.76, 0.27, 0.16], [0.93, 0.52, 0.38]];
 /** The mark of the chart (--indigo), light and dark theme. */

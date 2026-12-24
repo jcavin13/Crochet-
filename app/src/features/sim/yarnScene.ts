@@ -253,17 +253,17 @@ export class YarnScene {
     this.now.mesh.geometry = this.now.points.geometry(2);
   }
 
-  /** Where some stitches stand, which way they go up and which way they face; undefined when not placed. */
-  stand(nodes: readonly number[]): { at: THREE.Vector3; up: THREE.Vector3; out: THREE.Vector3 } | undefined {
+  /** Where some stitches stand, which way they go up and which way they face (`weight`: how much each says); undefined when not placed. */
+  stand(nodes: readonly number[], weight: (i: number) => number = () => 1): { at: THREE.Vector3; up: THREE.Vector3; out: THREE.Vector3 } | undefined {
     const f = this.frames;
     if (!f) return undefined;
     const at = new THREE.Vector3(), up = new THREE.Vector3(), out = new THREE.Vector3(), v = new THREE.Vector3();
     let k = 0;
     for (const i of nodes) {
       if (!f.ok[i]) continue;
-      const o = 3 * i;
-      this.middle(i, v); at.add(v); k++;
-      up.x += f.U[o]; up.y += f.U[o + 1]; up.z += f.U[o + 2]; out.x += f.N[o]; out.y += f.N[o + 1]; out.z += f.N[o + 2];
+      const o = 3 * i, w = weight(i);
+      this.middle(i, v); at.addScaledVector(v, w); k += w;
+      up.x += w * f.U[o]; up.y += w * f.U[o + 1]; up.z += w * f.U[o + 2]; out.x += w * f.N[o]; out.y += w * f.N[o + 1]; out.z += w * f.N[o + 2];
     }
     if (!k) return undefined;
     return { at: at.divideScalar(k), up, out };

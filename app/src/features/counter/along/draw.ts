@@ -302,10 +302,11 @@ export function drawMarks(ctx: CanvasRenderingContext2D, w: number, h: number, d
     if (g.fill) { ctx.fill(g.fill); ctx.stroke(g.fill); }
   }
   // where the hook goes in: a ring, and the hook itself on the first of them
-  const spots = intoSpots(sheet.layout, sheet.graph, place.into, now);
+  // (a whole round in one tap: only where it begins)
+  const spots = intoSpots(sheet.layout, sheet.graph, place.into.length > 8 ? place.into.slice(0, 1) : place.into, now);
   const r = Math.max(0.3, 7 * px);
   // a space: its chains too, so that one sees it is the gap that is meant
-  for (const e of place.into) if ('space' in e.anchor) for (const id of sheet.graph.spaces[e.anchor.space]?.chains ?? []) {
+  for (const e of place.into.slice(0, 8)) if ('space' in e.anchor) for (const id of sheet.graph.spaces[e.anchor.space]?.chains ?? []) {
     if (id >= now.first && id <= now.last) continue;
     const g = sheet.glyphOf(id);
     if (g.stroke) { ctx.strokeStyle = C.mark; ctx.lineWidth = Math.max(0.1, 2 * px); ctx.stroke(g.stroke); }

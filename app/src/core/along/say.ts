@@ -137,7 +137,8 @@ export function sayPlace(graph: Graph, list: StepList, at: Place, terms: Terms):
     out.left = at.run.count - at.run.done;
     const into = (at.done - at.run.first) % at.run.unit;
     if (into) out.part = `${into} of ${at.run.unit} made`;
-  } else if (at.done > step.first) out.part = `${at.done - step.first} of ${step.last - step.first + 1} made`;
+  } else if (at.done > step.first && list.granularity === 'round') out.part = `${out.position!.made} of ${out.position!.total} stitches made`;
+  else if (at.done > step.first) out.part = `${at.done - step.first} of ${step.last - step.first + 1} made`;
   if (step.join) out.join = step.join;
   const n = at.nextStep;
   if (n) {
@@ -151,7 +152,8 @@ export function roundName(graph: Graph, r: number): string {
   const R = graph.rounds[r];
   if (!R) return '';
   const P = graph.pieces?.[R.piece ?? -1];
-  return P ? `${rounds(R.label)} of ${P.name}` : rounds(R.label);
+  // (a seam, or any piece of one round, is known by its own name)
+  return !P ? rounds(R.label) : P.firstRound === P.lastRound ? P.name : `${rounds(R.label)} of ${P.name}`;
 }
 
 /** The other pieces the nodes of a range reach into. */
