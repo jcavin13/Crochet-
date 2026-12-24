@@ -106,7 +106,8 @@ export function roundText(ops: Op[], order: number, below: Op[] | null): { text:
     parts.push(...stepsText(plain(rest), inkOf(o)), `*${stepsText(plain(ops), inkOf(ops[ops.length - 1])).join(', ')}* x${order - 1}`);
     // the stitches travelled over at the start: only the one of the join is still there, and a loop goes over it
     const worked = [...ops].reverse().find((x) => x.k === 'into' || x.k === 'each' || x.k === 'tog');
-    if (passed && !(worked?.k === 'into' && worked.place.to === 'sp')) parts.push('sk next st');
+    // (stitches named one by one after the last loop: that one has to be named too)
+    if (passed && (!(worked?.k === 'into' && worked.place.to === 'sp') || ops[ops.length - 1].k === 'skipSt')) parts.push('sk next st');
   }
   return { text: [...parts, 'join'].join(', '), counted: countAnnotation(e, whole, 'US', picots(ops) * (order / whole)), count: e.filter((x) => x.kind === 'st').length * whole };
 }
@@ -148,7 +149,7 @@ const begun = (r: BallRound): Ink => r.ink ?? r.ops.map(inkOf).find((x) => x) ??
 const colours = (p: BallPlan): 0 | 1 | 2 => (p.rounds.some((r) => begun(r) !== ended(r)) ? 2 : p.rounds.some((r) => begun(r) === 'B') ? 1 : 0);
 const COLOURS: Readonly<Record<1 | 2, string>> = {
   1: 'Two colours: (A) or (B) after the number of a round is the thread it is worked with, and so are the rounds after it up to the next letter. Close the join with the new thread; where the round begins with slip stitches you can join it where they end instead. Let the other one wait inside and take it up again when its turn comes, or cut it where it would run past more than three rounds.',
-  2: 'Two colours in every round: both threads are in work all the time, and the letter after the number is the one a round begins with. Draw the last loop before a change through with the new thread. Lay the thread that rests along the tops of the stitches below and work over it; behind the chains between two stripes it runs loose.',
+  2: 'Two colours in every round: both threads are in work all the time, and a letter after the number is the one the round begins with, where another was in hand. Draw the last loop before a change through with the new thread. Lay the thread that rests along the tops of the stitches below and work over it; behind the chains between two stripes it runs loose.',
 };
 
 export function ballText(p: BallPlan): string {

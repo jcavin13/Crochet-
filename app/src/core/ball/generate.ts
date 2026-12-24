@@ -23,7 +23,7 @@ const NAMES: Readonly<Record<Idea, readonly string[]>> = {
   wheel: ['Merry-go-round', 'Mill wheel', 'Spinning top', 'Clockwork'], scales: ['Fir cone', 'Roof tiles', 'Owl', 'Artichoke'], net: ['One thread', 'Fishing float', 'Long way round'], ribbon: ['Ribbon', 'Barber pole', 'Winding path', 'Streamer'],
   web: ['Cobweb', 'Morning dew', 'Attic window'], lotus: ['Water lilies', 'Clasped hands', 'Magnolia'], argyle: ['Harlequin', 'Kite tails', 'Card house'], chequers: ['Chessboard', 'Kitchen floor', 'Patchwork'],
   belt: ['Sampler', 'Gingerbread', 'Keepsake'], firs: ['Winter wood', 'Christmas Eve', 'Edge of the forest'], icicles: ['Icicles', 'Frozen gutter', 'January'], stripes: ['Candy cane', 'Sweet shop', 'Peppermint'],
-  berries: ['Snowball', 'Bramble', 'Hailstones'], trellis: ['String of pearls', 'Necklace', 'Climbing rose'],
+  berries: ['Snowball', 'Bramble', 'Hailstones'], ropes: ['String of pearls', 'Necklace', 'Beaded curtain'],
 };
 type Rand = () => number;
 const pick = <T,>(r: Rand, xs: readonly T[]): T => xs[Math.min(xs.length - 1, Math.floor(r() * xs.length))];
@@ -33,7 +33,7 @@ function weighted<T>(r: Rand, xs: readonly (readonly [T, number])[]): T {
   return xs[xs.length - 1][0];
 }
 const LIKED: Readonly<Record<Idea, number>> = { star: 3, leaves: 2, pineapple: 1.5, swirl: 2.5, fans: 2, puffs: 2.5, wheel: 2.5, scales: 3, net: 1.5, ribbon: 2,
-  web: 2, lotus: 2, argyle: 2, chequers: 1.5, belt: 1.5, firs: 2.5, icicles: 1.5, stripes: 3, berries: 2, trellis: 1.5 };
+  web: 2, lotus: 2, argyle: 2, chequers: 1.5, belt: 1.5, firs: 2.5, icicles: 1.5, stripes: 3, berries: 2, ropes: 1.5 };
 
 /** Repeats that suit an idea at a size: the wider ones need more of the ball for each. */
 function orders(idea: Idea, cm: number): readonly (readonly [number, number])[] {
@@ -42,7 +42,7 @@ function orders(idea: Idea, cm: number): readonly (readonly [number, number])[] 
     wheel: [6, 7, 8, 9, 10], scales: [6, 7, 10, 11, 12], net: [15, 16, 17, 18, 19, 20], ribbon: RIBBON_TURNS,
     // the spokes 12 to 17 mm apart, and pictures as large as there is room for
     web: cm < 7.5 ? [6, 7, 8] : cm < 9 ? [8, 9, 10] : [9, 10, 11], lotus: cm < 8 ? [6] : [6, 7, 8], argyle: cm < 7.5 ? [6] : [6, 7, 8], chequers: cm < 7.5 ? [6] : [6, 7, 8], belt: cm < 9 ? [6] : [6, 7],
-    firs: cm < 7.5 ? [6, 7] : [7, 8, 9], icicles: cm < 7.5 ? [6, 7] : [6, 7, 8], stripes: cm < 7.5 ? [6] : [6, 7, 8], berries: [6, 7, 8, 9, 10], trellis: cm < 7.5 ? [6, 7, 8] : [6, 7, 8, 9, 10],
+    firs: cm < 7.5 ? [6, 7] : [7, 8, 9], icicles: cm < 7.5 ? [6, 7] : [6, 7, 8], stripes: cm < 7.5 ? [6] : [6, 7, 8], berries: [6, 7, 8, 9, 10], ropes: cm < 7.5 ? [6, 7, 8] : [6, 7, 8, 9, 10],
   };
   return all[idea].map((n) => [n, idea !== 'net' && idea !== 'ribbon' && n % 2 ? 0.35 : 1] as const);
 }

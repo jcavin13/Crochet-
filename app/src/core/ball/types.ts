@@ -11,14 +11,14 @@ export type Construction = 'halves' | 'one-piece' | 'spiral';
 /** The idea a ball carries through. */
 export const IDEAS = ['star', 'leaves', 'pineapple', 'swirl', 'fans', 'puffs', 'wheel', 'scales', 'net', 'ribbon',
   // the second set: figures.ts, stripes.ts, beads.ts
-  'web', 'lotus', 'argyle', 'chequers', 'belt', 'firs', 'icicles', 'stripes', 'berries', 'trellis'] as const;
+  'web', 'lotus', 'argyle', 'chequers', 'belt', 'firs', 'icicles', 'stripes', 'berries', 'ropes'] as const;
 export type Idea = (typeof IDEAS)[number];
 /** The ways each idea can be worked. */
 export const WAYS: Readonly<Record<Idea, readonly Construction[]>> = {
   star: ['halves', 'one-piece'], leaves: ['one-piece', 'halves'], pineapple: ['halves'], swirl: ['one-piece', 'halves'], fans: ['one-piece', 'halves'],
   puffs: ['halves'], wheel: ['halves'], scales: ['halves', 'one-piece'], net: ['spiral'], ribbon: ['spiral'],
   web: ['one-piece'], lotus: ['one-piece'], argyle: ['one-piece'], chequers: ['one-piece'], belt: ['one-piece'], firs: ['one-piece'], icicles: ['one-piece'], stripes: ['one-piece'],
-  berries: ['halves'], trellis: ['halves'],
+  berries: ['halves'], ropes: ['one-piece'],
 };
 /** The part of a ball a round belongs to, from the pole out. */
 export type Zone = 'pole' | 'middle' | 'equator' | 'lower middle' | 'lower pole';
@@ -29,8 +29,8 @@ export const PICOTS: readonly Idea[] = ['star', 'puffs'];
 export const FORMS: Readonly<Partial<Record<Idea, readonly string[]>>> = {
   leaves: ['Even bands', 'Bands that swell in the middle'], swirl: ['A net between the bands', 'Bars between the bands'], fans: ['Close shells', 'Open shells'],
   puffs: ['Puffs', 'Clusters'], wheel: ['Straight spokes', 'Spokes in pairs', 'Spokes in threes'], scales: ['Close fans', 'Airy fans'], ribbon: ['Groups of three', 'Shells of five'],
-  web: ['A plain web', 'Dew on the web'], lotus: ['Broad petals', 'Slim petals'], argyle: ['Diamonds apart', 'Diamonds close together'], belt: ['Hearts', 'Bells'],
-  stripes: ['Winding stripes', 'Straight stripes', 'Zigzag stripes'], berries: ['Puffs', 'Clusters'], trellis: ['Lines that wind one way', 'Lines that cross'],
+  web: ['A plain web', 'Dew on the web'], lotus: ['Broad petals', 'Slim petals'], argyle: ['Diamonds apart', 'Diamonds close together'], belt: ['Hearts', 'Bells', 'Baubles'],
+  stripes: ['Winding stripes', 'Straight stripes', 'Zigzag stripes'], berries: ['Puffs', 'Clusters'], ropes: ['Ropes that wind', 'Ropes that zigzag'],
 };
 /** Ideas that can be worked in two colours (`second`): the rounds, or the stripes, take turns. */
 export const TWO_COLOURS: readonly Idea[] = ['stripes', 'scales', 'belt', 'firs', 'web', 'berries'];

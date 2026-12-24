@@ -27,16 +27,17 @@ export const BALL_STYLES: readonly BallStyle[] = [
   style('cobweb', 'Cobweb', 'Thin spokes from pole to pole and straight threads between them. Hardly any thread, and quick to work.', 'web', 'one-piece', 8, 8, SILVER),
   style('holly-berries', 'Holly berries', 'A white web with red puffs wherever a spoke crosses every third round.', 'web', 'one-piece', 8, 8, WHITE, 1, RED),
   style('water-lilies', 'Water lilies', 'A six-petalled flower at each pole. The petals reach far past the middle and stand between one another.', 'lotus', 'one-piece', 6, 9, WHITE),
-  style('harlequin', 'Harlequin', 'Solid diamonds in rows, each row over the gaps of the one before.', 'argyle', 'one-piece', 6, 9, GOLD),
+  style('harlequin', 'Harlequin', 'Solid diamonds in rows, each row over the gaps of the one before.', 'argyle', 'one-piece', 6, 9, GOLD, 1),
   style('chessboard', 'Chessboard', 'Close blocks and open ones that change places every few rounds.', 'chequers', 'one-piece', 7, 8.5, WHITE),
-  style('sampler', 'Sampler', 'Six hearts in a belt round the middle, between two hoops of close stitches.', 'belt', 'one-piece', 6, 9.5, RED, 0),
+  style('sampler', 'Sampler', 'Six red hearts in a red belt round the middle, between two hoops of close stitches, and a white web above and below.', 'belt', 'one-piece', 6, 9.5, WHITE, 0, RED),
+  style('jingle-bells', 'Jingle bells', 'The same belt with six bells in it, all in one colour.', 'belt', 'one-piece', 6, 9, WHITE, 1),
   style('winter-wood', 'Winter wood', 'Eight firs, each a pile of shells that grow wider and wider, their feet in two lines of snow.', 'firs', 'one-piece', 8, 9, WHITE),
   style('icicles', 'Icicles', 'A close cap that runs out into icicles, long and short, over an open web.', 'icicles', 'one-piece', 7, 8, ICE),
   style('candy-cane', 'Candy cane', 'Twelve stripes in two colours wind from pole to pole, with a line of holes between them.', 'stripes', 'one-piece', 6, 8, WHITE, 0, RED),
-  style('ric-rac', 'Ric-rac', 'The same stripes in zigzag, like the braid on an apron.', 'stripes', 'one-piece', 6, 8.5, WHITE, 2, PINE),
+  style('ric-rac', 'Ric-rac', 'The same stripes in zigzag, like the braid on an apron.', 'stripes', 'one-piece', 6, 8, WHITE, 2, PINE),
   style('red-roofs', 'Red roofs', 'Rows of close fans, white and red by turns, like tiles after the first snow.', 'scales', 'one-piece', 10, 8, WHITE, 0, RED),
   style('snowball', 'Snowball', 'Puffs side by side all over the ball.', 'berries', 'halves', 8, 7, WHITE, 0),
-  style('string-of-pearls', 'String of pearls', 'Pairs of puffs that wind through a close net from pole to pole.', 'trellis', 'halves', 8, 8, WHITE, 0),
+  style('string-of-pearls', 'String of pearls', 'Ropes of puffs, two side by side, wind over bare chains from pole to pole.', 'ropes', 'one-piece', 7, 8, WHITE, 0),
 ];
 
 export const ballStyle = (id: string): BallStyle | undefined => BALL_STYLES.find((s) => s.id === id);

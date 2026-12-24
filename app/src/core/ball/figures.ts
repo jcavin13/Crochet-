@@ -13,10 +13,10 @@ const ALONE = 3.2;
 const post = (x: number, room: number, bead?: Line['bead']): Line => ({ x, at: (r) => (r.room >= room ? [0] : []), ...(bead ? { bead } : {}) });
 const spoke: Line = { x: 0, at: () => [0] };
 
-interface Whole { ease?: number; clear?: number; /** rounds of tr near the end, to come out at the size wanted */ talls: number }
+interface Whole { ease?: number; clear?: number; sharp?: boolean; /** rounds of tr near the end, to come out at the size wanted */ talls: number }
 /** A whole ball in rounds of dc, one after another until the other pole. */
 function whole(b: Build, lines: readonly Line[], o: Whole): Chart {
-  const c = new Chart(b, lines, o.ease, o.clear);
+  const c = new Chart(b, lines, o.ease, o.clear, o.sharp);
   c.start('tr');
   for (let k = 0, t = o.talls; k < 60 && c.left > 6.4; k++) { const tall = t > 0 && c.left < 0.25 * b.end; if (tall) t--; c.next(tall ? 'tr' : 'dc'); }
   c.shut();
@@ -55,9 +55,9 @@ export function lotus(d: BallDesign): Draft[] {
 /** Solid diamonds in rows, each row over the gaps of the one before. */
 export function argyle(d: BallDesign): Draft[] {
   const out: Draft[] = [], close = d.form === 1;
-  for (const rows of range(4, 9)) for (const share of close ? [0.74, 0.8] : [0.54, 0.6]) for (const talls of [0, 1, 2]) for (const ease of [1.04, 1.1]) out.push({ cost: 0.06 * Math.abs(rows - d.order), make: (b) => {
+  for (const rows of range(4, 10)) for (const share of close ? [0.76, 0.82] : [0.6, 0.66]) for (const talls of [0, 1, 2]) for (const ease of [1.04, 1.1]) out.push({ cost: 0.06 * Math.abs(rows - 1.1 * d.order), make: (b) => {
     const step = 1 / rows;
-    if (step * b.end < 16) throw new BallError('No diamonds fit here.');
+    if (step * b.end < 15) throw new BallError('No diamonds fit here.');
     const row = (q: 0 | 1) => (l: number) => { let most = 0; for (let k = q; k <= rows; k += 2) most = Math.max(most, 1 - Math.abs(l - k * step) / step); return most * share; };
     whole(b, [{ x: 0, at: (r) => span(row(0)(r.lat) * r.room) }, { x: 0.5, at: (r) => (r.room < 2 * ALONE ? [] : span(row(1)(r.lat) * r.room)) }], { ease, talls });
   } });
@@ -74,7 +74,7 @@ export function chequers(_d: BallDesign): Draft[] {
     const high = b.end / rows, wide = share * b.arc(b.end / 2);
     if (high < 8 || high / wide > 1.35 || high / wide < 0.75) throw new BallError('No chequers fit here.');
     const band = (r: RowAt) => Math.min(rows - 1, Math.floor(r.lat * rows)), square = (r: RowAt) => { const n = share * r.room; return n < 2 ? [0] : span(n + 0.5); };
-    whole(b, [{ x: 0, at: (r) => (band(r) % 2 === 0 ? square(r) : [0]) }, { x: 0.5, at: (r) => (r.room < 2 * ALONE ? [] : band(r) % 2 ? square(r) : [0]) }], { ease, talls });
+    whole(b, [{ x: 0, at: (r) => (band(r) % 2 === 0 ? square(r) : [0]) }, { x: 0.5, at: (r) => (r.room < 2 * ALONE ? [] : band(r) % 2 ? square(r) : [0]) }], { ease, talls, sharp: false });
   } });
   return out;
 }
@@ -109,7 +109,9 @@ export function icicles(_d: BallDesign): Draft[] {
   const out: Draft[] = [];
   for (const cap of [0.26, 0.3, 0.34]) for (const long of [0.72, 0.78, 0.84]) for (const short of [0.5, 0.56]) for (const talls of [0, 1, 2]) for (const ease of [1.04, 1.1]) out.push({ make: (b) => {
     const at = b.arc(cap * b.end) / b.g.params.stitches.dc.width, ice = (tip: number) => (r: RowAt) => { const n = 0.5 * Math.min(r.room, at) - 0.6; return block(r.lat > tip ? 1 : r.lat < cap ? n : Math.max(1, (n * (tip - r.lat)) / (tip - cap))); };
-    whole(b, [{ x: 0, at: ice(long) }, { x: 0.5, at: (r) => (r.room < ALONE ? [] : ice(short)(r)) }], { ease, talls, clear: 0 });
+    // a drop at the tip: the first round below the ice
+    const drop = (tip: number) => { let at = -1; return (r: RowAt) => { if (r.lat > tip && at < 0) at = r.k; return r.k === at; }; };
+    whole(b, [{ x: 0, at: ice(long), bead: drop(long) }, { x: 0.5, at: (r) => (r.room < ALONE ? [] : ice(short)(r)), bead: drop(short) }], { ease, talls, clear: 0 });
   } });
   return out;
 }
@@ -120,11 +122,11 @@ type Rows = readonly string[];
 /** The pictures, small and large. One place is a stitch wide and a round high, so about half as wide as high; `x`: a dc, a gap: chains. The top row is worked first. */
 const HEART: readonly Rows[] = [
   ['xx xx', 'xxxxx', ' xxx ', '  x  '],
-  [' xx xx ', 'xxxxxxx', ' xxxxx ', '  xxx  ', '   x   '],
-  [' xxx xxx ', 'xxxxxxxxx', 'xxxxxxxxx', '  xxxxx  ', '   xxx   '],
-  ['  xx   xx  ', ' xxxx xxxx ', 'xxxxxxxxxxx', 'xxxxxxxxxxx', '  xxxxxxx  ', '    xxx    '],
-  ['   xx     xx   ', ' xxxxxx xxxxxx ', 'xxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxx', '  xxxxxxxxxxx  ', '    xxxxxxx    ', '      xxx      '],
-  ['   xxx     xxx   ', ' xxxxxxx xxxxxxx ', 'xxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxx', '  xxxxxxxxxxxxx  ', '    xxxxxxxxx    ', '      xxxxx      ', '        x        '],
+  [' x   x ', 'xxx xxx', 'xxxxxxx', ' xxxxx ', '  xxx  ', '   x   '],
+  [' x     x ', 'xxxx xxxx', 'xxxxxxxxx', ' xxxxxxx ', '   xxx   ', '    x    '],
+  ['  x     x  ', 'xxxxx xxxxx', 'xxxxxxxxxxx', ' xxxxxxxxx ', '   xxxxx   ', '     x     '],
+  ['   x       x   ', ' xxxxx   xxxxx ', 'xxxxxxx xxxxxxx', 'xxxxxxxxxxxxxxx', ' xxxxxxxxxxxxx ', '   xxxxxxxxx   ', '     xxxxx     ', '       x       '],
+  ['    x       x    ', '  xxxxx   xxxxx  ', 'xxxxxxxx xxxxxxxx', 'xxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxx', '  xxxxxxxxxxxxx  ', '    xxxxxxxxx    ', '      xxxxx      ', '        x        '],
 ];
 const BELL: readonly Rows[] = [
   [' xxx ', ' xxx ', 'xxxxx', '  x  '],
@@ -133,7 +135,14 @@ const BELL: readonly Rows[] = [
   ['    xxx    ', '   xxxxx   ', '  xxxxxxx  ', '  xxxxxxx  ', '  xxxxxxx  ', 'xxxxxxxxxxx', '    xxx    '],
   ['      xxx      ', '    xxxxxxx    ', '   xxxxxxxxx   ', '   xxxxxxxxx   ', '   xxxxxxxxx   ', ' xxxxxxxxxxxxx ', 'xxxxxxxxxxxxxxx', '      xxx      '],
 ];
-export const PICTURES: readonly (readonly Rows[])[] = [HEART, BELL];
+const BAUBLE: readonly Rows[] = [
+  ['  x  ', ' xxx ', 'xxxxx', ' xxx '],
+  ['   x   ', '  xxx  ', ' xxxxx ', 'xxxxxxx', ' xxxxx ', '  xxx  '],
+  ['    x    ', '   xxx   ', ' xxxxxxx ', 'xxxxxxxxx', 'xxxxxxxxx', ' xxxxxxx ', '   xxx   '],
+  ['     x     ', '    xxx    ', '  xxxxxxx  ', 'xxxxxxxxxxx', 'xxxxxxxxxxx', 'xxxxxxxxxxx', '  xxxxxxx  ', '    xxx    '],
+  ['      x      ', '      x      ', '    xxxxx    ', '  xxxxxxxxx  ', 'xxxxxxxxxxxxx', 'xxxxxxxxxxxxx', 'xxxxxxxxxxxxx', '  xxxxxxxxx  ', '    xxxxx    '],
+];
+export const PICTURES: readonly (readonly Rows[])[] = [HEART, BELL, BAUBLE];
 /** The stitches of a row of a picture, counted from its middle. */
 const stitchesOf = (row: string): number[] => { const h = (row.length - 1) / 2; return [...row].flatMap((x, i) => (x === 'x' ? [i - h] : [])); };
 
@@ -142,11 +151,13 @@ export function belt(d: BallDesign): Draft[] {
   const out: Draft[] = [];
   for (const pic of PICTURES[d.form ?? 0]) for (const before of range(3, 11)) for (const after of range(3, 11)) for (const air of [0, 1]) for (const talls of [0, 1, 2]) for (const ease of [1.04, 1.1]) {
     if (Math.abs(before - after) > 2) continue;
-    out.push({ cost: 0.1 * Math.abs(before - after) - 0.08 * pic[0].length + 0.05 * air, make: (b) => {
+    // a picture that fills about two thirds of its place stands clear of the next one
+    const place = (Math.PI * 10 * d.diameterCm) / 1.04 / d.order / 2.4;
+    out.push({ cost: 0.1 * Math.abs(before - after) + 0.05 * air + 2 * Math.abs(pic[0].length / place - 0.7), make: (b) => {
       const h = b.g.params.stitches, rows = before + after + pic.length + 2 * air + 2, off = ((rows * h.dc.height + talls * (h.tr.height - h.dc.height) + 1.5) / b.end) - 1;
       if (Math.abs(off) > 0.045) throw new BallError('No belt fits here.');
       const room = b.arc(b.end / 2) / h.dc.width, from = before + 1 + air, to = from + pic.length;
-      if (room < pic[0].length + 1.8 || room > pic[0].length + 9) throw new BallError('No picture fits here.');
+      if (room < pic[0].length + 1.8 || room > pic[0].length + 12) throw new BallError('No picture fits here.');
       const c = new Chart(b, [spoke, { x: 0.5, at: (r) => (r.k >= from && r.k < to ? stitchesOf(pic[r.k - from]) : r.room >= 2 * ALONE ? [0] : []) }, post(0.25, 14.4), post(0.75, 14.4)], ease);
       c.start(talls ? 'tr' : 'dc');
       for (let k = 1; k < rows; k++) if (k === before || k === rows - after) c.hoop(); else c.next(talls > 1 && k === rows - 1 ? 'tr' : 'dc');

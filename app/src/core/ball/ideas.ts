@@ -2,7 +2,7 @@
 import type { Item, Op } from '../generate/types';
 import { paramSetById } from '../params';
 import { Build, both, loopCost, range, uneven } from './build';
-import { berries, trellis } from './beads';
+import { berries, ropes } from './beads';
 import { argyle, belt, chequers, firs, icicles, lotus, web } from './figures';
 import { misfit, nearest } from './model';
 import { stripes } from './stripes';
@@ -361,7 +361,7 @@ export function drafts(d: BallDesign): Draft[] {
     case 'icicles': return icicles(d);
     case 'stripes': return stripes(d);
     case 'berries': return berries(d);
-    case 'trellis': return trellis(d);
+    case 'ropes': return ropes(d);
     default: return []; // the ideas of a spiral are worked out turn by turn (spiral.ts)
   }
 }

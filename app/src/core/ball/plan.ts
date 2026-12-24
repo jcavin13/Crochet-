@@ -19,7 +19,7 @@ export const SIZES = { least: 5, most: 12 };
  * larger. A first guess, measured over the designs; `planBall` then puts the lace on the balloon and takes the size from there.
  */
 const TAUT: Readonly<Partial<Record<Idea, number>>> = { scales: 1.07, fans: 1.08, pineapple: 1.09, net: 1.06, ribbon: 1.06,
-  web: 1.045, lotus: 1.015, argyle: 1.022, chequers: 1.03, firs: 1.035, icicles: 1.022, stripes: 1.02, berries: 1.055 };
+  web: 1.05, lotus: 1.04, argyle: 1.045, chequers: 1.042, icicles: 1.035, stripes: 1.022, berries: 1.055, ropes: 0.985 };
 export const tautOver = (idea: Idea): number => TAUT[idea] ?? 1.04;
 
 interface Candidate { b: Build; R: number; cost: number }
