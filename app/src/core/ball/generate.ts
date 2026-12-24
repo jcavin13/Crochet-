@@ -3,7 +3,7 @@
  * the app; it is not frozen yet, so the next version may draw another. A draft with a fault is thrown away and drawn again.
  */
 import { prng } from '../generate/random';
-import { planBall } from './plan';
+import { planBall, sketchBall } from './plan';
 import { LOOPS_IN_TURN, RIBBON_TURNS } from './spiral';
 import { BallError, FORMS, PICOTS, WAYS, type BallColor, type BallDesign, type BallPlan, type Construction, type Idea } from './types';
 
@@ -45,6 +45,7 @@ export function ballFaults(p: BallPlan): string[] {
   const out: string[] = [], d = p.design, open = d.idea === 'net', body = p.rounds.slice(1, d.construction === 'halves' ? undefined : -2);
   if (Math.abs(p.offPct) > 4) out.push('size');
   if (p.warnings.some((w) => /pulled tight/.test(w))) out.push('tight');
+  if (p.warnings.some((w) => /a little full/.test(w))) out.push('full');
   if (body.some((r) => r.tier.width / r.tier.arc > 1.55)) out.push('ruffled');
   if (p.rounds.some((r) => r.tier.crowd > 0.3)) out.push('crowded');
   // one round after another of nothing but loops is a hole in the design
@@ -76,7 +77,9 @@ export function randomBall(seed: number, keep: BallKeep = {}): BallDesign {
       ...(form ? { form } : {}), ...(picots ? { picots } : {}), color: keep.color ?? pick(r, COLORS), seed,
     };
     try {
-      const faults = ballFaults(planBall(design)).length;
+      // with the pencil first; then on the balloon
+      let faults = ballFaults(sketchBall(design)).filter((x) => x !== 'size').length;
+      if (!faults) faults = ballFaults(planBall(design)).length;
       if (!faults) return design;
       if (!least || faults < least.faults) least = { design, faults };
     } catch (e) { if (!(e instanceof BallError)) throw e; }

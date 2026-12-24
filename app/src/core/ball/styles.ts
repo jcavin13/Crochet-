@@ -14,7 +14,7 @@ export const BALL_STYLES: readonly BallStyle[] = [
   style('first-frost', 'First frost', 'A solid star at each pole, diamonds between its points, and an open net where the halves meet.', 'star', 'halves', 6, 9, WHITE),
   style('fir-cone', 'Fir cone', 'Rows of close fans like the scales of a cone, with a belt of open diamonds round the middle.', 'scales', 'halves', 12, 8, ECRU),
   style('mistletoe', 'Mistletoe', 'Puffs set like berries in a net, thickest at the poles.', 'puffs', 'halves', 12, 6.5, WHITE),
-  style('merry-go-round', 'Merry-go-round', 'Tall slanting spokes between hoops of close stitches.', 'wheel', 'halves', 8, 7.5, RED, 1),
+  style('merry-go-round', 'Merry-go-round', 'Tall slanting spokes between hoops of close stitches.', 'wheel', 'halves', 6, 7.5, RED, 1),
   style('pineapple-glass', 'Pineapple glass', 'Six pineapples in each half, narrowing towards the middle between columns of shells.', 'pineapple', 'halves', 6, 10, WHITE),
   style('feather-crown', 'Feather crown', 'Columns of shells that run from the poles to the middle like ribs of feathers.', 'fans', 'halves', 8, 8, ICE),
   style('paper-lantern', 'Paper lantern', 'Eight solid bands from pole to pole, a net between.', 'leaves', 'one-piece', 8, 8, WHITE),

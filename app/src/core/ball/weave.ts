@@ -1,6 +1,6 @@
 /** Rounds of lace as repeats: blocks of dc in a net of chain loops, and how one round grows from the round below. */
 import type { Item, Op, Stitch } from '../generate/types';
-import { lay, type Stage, type Tier } from './model';
+import { lay, misfit, type Stage, type Tier } from './model';
 
 type Tall = 'hdc' | 'dc' | 'tr' | 'dtr' | 'trtr';
 export const st = (t: 'sc' | Tall, n = 1): Item => ({ k: 'st', s: { t }, n });
@@ -126,7 +126,7 @@ export function fit<T>(g: Stage, below: Tier | null, choices: readonly T[], make
   for (const c of choices) {
     let ops: Op[], tier: Tier;
     try { ops = make(c); tier = lay(g, below, ops); } catch { continue; }
-    const ratio = tier.width / tier.arc, off = Math.abs(ratio - want) + (ratio < tight ? 1 : 0);
+    const ratio = tier.width / tier.arc, off = misfit(tier, want) + (ratio < tight ? 1 : 0);
     if (off < least - 1e-9) { least = off; best = { ops, tier, choice: c, ratio }; }
   }
   return best;

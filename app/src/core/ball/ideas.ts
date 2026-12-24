@@ -1,7 +1,7 @@
 /** The ideas a ball can carry through, each worked from the pole out. Every form is an original combination. */
 import type { Item, Op } from '../generate/types';
 import { Build, both, loopCost, range, uneven } from './build';
-import { nearest } from './model';
+import { misfit, nearest } from './model';
 import { BallError, type BallDesign } from './types';
 import { ch, chs, cluster, each, inRing, inSp, inSt, knob, of, PUFF, shapeOf, skSp, skSt, st, tog, weave, type Block, type Sides } from './weave';
 
@@ -15,9 +15,12 @@ const lens = (b: Build) => spots(b).flatMap((x) => (x.e.kind === 'sp' ? [x.e.len
 
 /** The last round of a half: loops with an odd number of chains, so that they can be joined in the middle. */
 function lastLoops(b: Build, make?: (c: number) => Op[]) {
-  if (make) b.best([3, 5, 7, 9], make, b.ease(1.2));
-  // where the loops alone would be too tight, the middles of the shells carry some too
-  else b.best([false, true].flatMap((more) => [3, 5, 7, 9].map((c) => ({ c, more }))), ({ c, more }) => anchored(b, c, more), b.ease(1.2));
+  // the two halves pull at each other here: the loops need room to hang
+  const want = b.ease(1.3), long = [3, 5, 7, 9], made: Op[][] = [];
+  if (make) made.push(...long.map(make));
+  // where the loops alone would be too tight, the middles of the shells carry some too, or every loop carries two
+  else for (const c of long) made.push(anchored(b, c, false), anchored(b, c, true), lens(b).flatMap((l) => [inSp(l, st('sc'), chs(c), st('sc')), ch(c)]));
+  b.least(made, (t) => misfit(t, want), (k) => loopCost(make ? long[k] : long[Math.floor(k / 3)], 5));
   if (b.s > b.end * 1.01 || b.s < b.end * 0.8) throw new BallError('The last round is too far from the equator.');
 }
 /** An sc in every loop, and in stitches of long blocks as far apart as the loops are. */
@@ -149,7 +152,7 @@ function shell(b: Build, share: number, ease: number, loop: number, mids: readon
     if (!c) ops.push(skSt(own)); // no loop to go over the rest of the shell below
     tried.push(ops); extra.push((c ? loopCost(c, loop) : 0) + 0.01 * m);
   }
-  b.least(tried, (t) => { const ratio = t.width / t.arc, solid = t.spots.reduce((x, p) => x + (p.e.kind === 'st' && p.e.type !== 'sc' ? p.w : 0), 0) / t.arc; return 9 * (ratio - want) ** 2 + 4 * (solid - share) ** 2 + (ratio < 0.87 ? 3 : 0) + uneven(t); }, (k) => extra[k]);
+  b.least(tried, (t) => { const solid = t.spots.reduce((x, p) => x + (p.e.kind === 'st' && p.e.type !== 'sc' ? p.w : 0), 0) / t.arc; return misfit(t, want) + 4 * (solid - share) ** 2 + uneven(t); }, (k) => extra[k]);
 }
 /** Columns of shells from the pole. */
 function fans(d: BallDesign): Draft[] {
@@ -192,8 +195,8 @@ function scales(d: BallDesign): Draft[] {
       };
       for (let k = 0; k < 40 && b.left > until; k++) {
         const tried: Op[][] = [], extra: number[] = [], want = b.ease(ease);
-        for (const f of [1, 3, 5, 7]) for (const a of [0, 1, 2, 3]) for (const gap of f >= 5 && open ? [true, false] : [false]) { tried.push(row(f, gap, a)); extra.push(0.05 * a + (f === 1 ? 0.3 : 0) + (gap ? 0 : open && f >= 5 ? 0.1 : 0)); }
-        b.least(tried, (t) => { const r = t.width / t.arc; return 9 * (r - want) ** 2 + (r < 0.87 ? 3 : 0) + 4 * t.crowd; }, (q) => extra[q]);
+        for (const f of [1, 3, 5, 7]) for (const a of [0, 1, 2, 3]) for (const gap of f >= 5 && open ? [true, false] : [false]) { tried.push(row(f, gap, a)); extra.push(0.01 * a + (f === 1 ? 0.1 : 0) + (gap ? 0 : open && f >= 5 ? 0.1 : 0)); }
+        b.least(tried, (t) => misfit(t, want) + 4 * t.crowd, (q) => extra[q]);
         first = false;
       }
       if (first) throw new BallError('No fans fit here.');
@@ -219,6 +222,7 @@ function pineapple(d: BallDesign): Draft[] {
       // the shell goes over the star's point, the pineapple between two points; each into a loop, or into the sc if one stands there
       const mid = nearest(b.tier, 0), over = nearest(b.tier, 0.5), into = (i: number, ...it: Item[]) => (row[i].e.kind === 'sp' ? inSp(len(i), ...it) : inSt(...it));
       if (mid >= over) throw new BallError('No pineapple fits here.');
+      // the bars beside the pineapple: one loop, or two when the long bar is caught in the middle by an sc
       let bar = b.best(range(1, 7), (c) => {
         const ops: Op[] = [];
         const pass = (from: number, to: number) => { for (let i = from; i < to; i++) ops.push(row[i].e.kind === 'sp' ? skSp(len(i)) : skSt(1)); };
@@ -227,18 +231,21 @@ function pineapple(d: BallDesign): Draft[] {
       }, b.ease(1.16), 0.8);
       // the fan opened out: a chain between every two stitches
       bar = b.best(range(1, 7), (c) => [...range(1, f).flatMap((i) => [...(i > 1 ? [ch(1)] : []), each('dc', 1)]), ch(c), ...(bar === 1 ? [skSp(1)] : []), inSp(1, ...shell(2)), ch(c), ...(bar === 1 ? [skSp(1)] : [])], b.ease(1.16), 0.8);
-      let shells = 1, gap = 0;
+      let shells = 1, gap = 0, bars = [bar];
       for (let p = f - 1, round = 1, mesh = 1; p > 0; p--, round++) {
-        const tried: Op[][] = [], next: [number, number, number][] = [], extra: number[] = [], over = mesh, sh = shells, g0 = gap, b0 = bar;
-        for (const c of [2, 3, 4, 5, 6, 7, 8, 9]) for (const g of sh === 1 ? [0] : [1, 2, 3, 5]) for (const k of [2, 3]) {
-          const two = sh === 1 && round === split;
+        const tried: Op[][] = [], next: { bars: number[]; shells: number; gap: number }[] = [], extra: number[] = [], over = mesh, sh = shells, g0 = gap, old = bars;
+        // a loop beside the pineapple is passed over; or it is caught by an sc, which makes two of it
+        const clash = (l: number) => l === 1 || l === over, pass = old.filter(clash).map((l) => skSp(l));
+        for (const c of [2, 3, 4, 5, 6, 7, 8, 9]) for (const caught of [false, true]) for (const g of sh === 1 ? [0] : [1, 2, 3, 5]) for (const k of [2, 3]) {
+          if (caught && (c % 2 === 0 || old[0] < 5)) continue;
+          const two = sh === 1 && round === split, side: Op[] = caught ? (old.length > 1 ? [ch(c), ...pass.slice(0, 1), inSt(st('sc')), ch(c), ...pass.slice(1)] : [ch(c), inSp(old[0], st('sc')), ch(c)]) : [ch(c), ...pass];
           const column: Op[] = two ? [inSp(1, ...shell(2), chs(1), st('dc', 2))]
             : sh === 1 ? [inSp(1, ...shell(k))] : [inSp(1, ...shell(k)), ch(g), ...(g0 === 1 ? [skSp(1)] : []), inSp(1, ...shell(k))];
-          tried.push([...range(1, p).flatMap((i) => [...(i > 1 ? [ch(3)] : []), inSp(over, st('sc'))]), ch(c), ...(b0 === 1 || b0 === over ? [skSp(b0)] : []), ...column, ch(c), ...(b0 === 1 || b0 === over ? [skSp(b0)] : [])]);
-          next.push([c, two ? 2 : sh, two ? 0 : g]); extra.push(0.05 * Math.abs(Math.log(c / 4)) + 0.05 * (k - 2) + 0.04 * Math.abs(g - 2));
+          tried.push([...range(1, p).flatMap((i) => [...(i > 1 ? [ch(3)] : []), inSp(over, st('sc'))]), ...side, ...column, ...side]);
+          next.push({ bars: caught ? [c, c] : [c], shells: two ? 2 : sh, gap: two ? 0 : g }); extra.push(0.05 * Math.abs(Math.log(c / 4)) + 0.05 * (k - 2) + 0.04 * Math.abs(g - 2) + (caught ? 0.06 : 0));
         }
-        const want = b.ease(1.16), at = b.least(tried, (t) => { const r = t.width / t.arc; return 9 * (r - want) ** 2 + (r < 0.87 ? 3 : 0) + uneven(t); }, (k) => extra[k]);
-        [bar, shells, gap] = next[at]; mesh = 3;
+        const want = b.ease(1.2), at = b.least(tried, (t) => misfit(t, want) + uneven(t), (k) => extra[k]);
+        ({ bars, shells, gap } = next[at]); mesh = 3;
       }
       b.net(after); lastLoops(b);
     } });
@@ -294,7 +301,7 @@ function wheel(d: BallDesign): Draft[] {
         }, 1.06);
         // a hoop: an sc in every spoke, a few in every space
         const over = spots(b);
-        if (k < seq.length - 1 || nets) b.best(range(1, 5), (c) => over.map((x) => (x.e.kind === 'sp' ? inSp(x.e.len, st('sc', x.e.len > 1 ? c : 1)) : inSt(st('sc')))), 1.0);
+        if (k < seq.length - 1 || nets) b.best(range(1, 5), (c) => over.map((x) => (x.e.kind === 'sp' ? inSp(x.e.len, st('sc', x.e.len > 1 ? c : 1)) : inSt(st('sc')))), 1.05);
       });
       // pairs of spokes: the loops hang in the middles of the pairs only
       const row = spots(b), mids = pairs && row.some((x) => x.e.kind === 'sp' && x.e.len > 1);

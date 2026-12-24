@@ -76,6 +76,16 @@ export interface BallPlan {
   finishedCm: number;
   offPct: number;
   threadM: number;
+  /** What the lace does on the balloon it fits (core/sim/onBall); not there in a sketch. Rounds by their number within the piece. */
+  balloon?: {
+    /** the lace begins to be taut; a round begins to be stretched too far (null: never below the size said) */
+    fromCm: number; toCm: number | null;
+    /** the most stretched link, as a share */
+    worst: number;
+    narrow: number[]; full: number[];
+    /** mean stretch of every round of the piece */
+    stretch: number[];
+  };
   /** Things to know before starting, in plain words. */
   warnings: string[];
   text: string;

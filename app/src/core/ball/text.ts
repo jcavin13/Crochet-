@@ -176,7 +176,7 @@ export function finishing(p: BallPlan): string[] {
   return [
     ...(whole ? ['Cut the thread, draw it through the tops of the last round and pull them together. Weave the end in.'] : ['Weave the ends in. Close the two rings in the middle with their starting ends.']),
     'Hanging loop: join the thread to a stitch of Rnd 1, ch 40, sl st in the same stitch, fasten off.',
-    `Stiffening: 1. Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips. 2. Push an empty round balloon through one of the holes, with its neck outside. 3. Blow it up slowly until the lace is taut all round, at about ${size} cm across, and tie it. 4. Pull the pattern straight, both poles in line, and hang the ball up to dry for a day. 5. When the lace is hard, loosen the balloon from it all round with a blunt needle or a finger, prick it beside the knot, let the air out slowly and draw it out through the hole.`,
+    `Stiffening: 1. Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips. 2. Push an empty round balloon through one of the holes, with its neck outside. 3. Blow it up slowly until the lace is taut all round, at about ${size} cm across${p.balloon?.toCm && p.balloon.toCm > p.finishedCm ? ` (not beyond ${r1(p.balloon.toCm)} cm)` : ''}, and tie it. 4. Pull the pattern straight, both poles in line, and hang the ball up to dry for a day. 5. When the lace is hard, loosen the balloon from it all round with a blunt needle or a finger, prick it beside the knot, let the air out slowly and draw it out through the hole.`,
     BALLOON_WARNING,
   ];
 }

@@ -39,10 +39,28 @@ export function roomOf(t: Tier, x: Spot): number {
   return chs > 0 ? Math.max(0.05 * x.w, ((t.arc - sts) * x.w) / chs) : 0;
 }
 
+/**
+ * How much of its width a fan fills: stitches from one place end on a curve, and the round goes straighter than that. Halfway
+ * between the curve and the straight line across it. `base`: how wide the feet stand.
+ */
+export function fanned(width: number, height: number, base: number): number {
+  const turn = Math.min(Math.PI, Math.max(0, width - base) / height);
+  return turn > 0 ? (1 + (2 * Math.sin(turn / 2)) / turn) / 2 : 1;
+}
+
 /** How far a chain `length` long hangs below its ends `room` apart when `k` stitches are worked into it. */
 export function dip(length: number, room: number, k: number): number {
   const foot = Math.min(room, (length * (k - 1)) / k);
   return Math.sqrt(Math.max(0, ((length - foot) / 2) ** 2 - ((room - foot) / 2) ** 2));
+}
+
+/**
+ * How badly a round fits: 0 where it is as wide as wanted. Too narrow is worse than too wide, which only hangs; and the
+ * closer the round, the less it may be either: chains give, stitches do not.
+ */
+export function misfit(t: Tier, want: number): number {
+  const loose = t.spots.reduce((x, p) => x + (p.e.kind === 'sp' ? p.w : 0), 0) / t.width, ratio = t.width / t.arc, d = ratio - (1.03 + (want - 1.03) * Math.min(1, loose / 0.35));
+  return (d < 0 ? 30 : 9) * d * d + (ratio < 0.87 ? 3 : 0) + 12 * Math.max(0, ratio - 1.12 - 0.7 * loose);
 }
 
 /** How far apart two places of a repeat are, round the repeat: 0 to 0.5. */
@@ -91,14 +109,14 @@ export function lay(g: Stage, below: Tier | null, ops: Op[]): Tier {
       const from = spots.length;
       items(o.items, foot);
       // stitches in one place spread out side by side
-      const own = spots.slice(from), all = own.reduce((x, y) => x + y.w, 0), arc = arcAt(g, Math.max(foot, ...own.map((y) => (Number.isNaN(y.s) ? 0 : y.s))));
-      let along = -all / 2; for (const y of own) { y.x = fx + (along + y.w / 2) / arc; along += y.w; }
-      const sts = o.items.flatMap((x) => (x.k === 'st' ? [x] : [])), n = count(o.items);
+      const own = spots.slice(from), n = count(o.items);
       if (n > 1 && p.to !== 'ring') {
-        const wide = o.items.reduce((x, y) => x + (y.k === 'st' ? y.n * widthOf(g, y.s) : y.k === 'ch' ? y.n * chain(g) : 0), 0);
-        const base = p.to === 'sp' ? p.len * chain(g) * ((n - 1) / n) : 0;
-        crowd = Math.max(crowd, wide / (Math.PI * Math.max(...sts.map((x) => heightOf(g, x.s))) + base) - 1);
+        const wide = own.reduce((x, y) => x + y.w, 0), high = Math.max(...o.items.flatMap((x) => (x.k === 'st' ? [heightOf(g, x.s)] : []))), base = p.to === 'sp' ? p.len * chain(g) * ((n - 1) / n) : 0, k = fanned(wide, high, base);
+        crowd = Math.max(crowd, wide / (Math.PI * high + base) - 1);
+        for (const y of own) if (y.e.kind === 'st') y.w *= k; // (a chain keeps its length)
       }
+      const all = own.reduce((x, y) => x + y.w, 0), arc = arcAt(g, Math.max(foot, ...own.map((y) => (Number.isNaN(y.s) ? 0 : y.s))));
+      let along = -all / 2; for (const y of own) { y.x = fx + (along + y.w / 2) / arc; along += y.w; }
     } else throw new Error(`a ball has no "${o.k}"`);
   }
   // a chain hangs from the stitches on either side of it, across the start of the repeat too

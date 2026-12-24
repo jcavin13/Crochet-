@@ -1,6 +1,6 @@
 /** A half (or a whole ball) growing round by round from the pole, always as wide as the ball there. */
 import type { Op } from '../generate/types';
-import { arcAt, lay, type Stage, type Tier } from './model';
+import { arcAt, lay, misfit, type Stage, type Tier } from './model';
 import { both, chs, fit, inRing, isBlock, range, shapeOf, st, weave, type Block, type Net, type Sides } from './weave';
 import { BallError, type Zone } from './types';
 
@@ -49,6 +49,8 @@ export class Build {
     try { work(); } catch (e) { if (e instanceof Error) this.memory.set(id, e); throw e; }
     this.memory.set(id, { laid: this.rounds[this.rounds.length - 1], key: this.key });
   }
+  /** The rounds in short: the same for two drafts that come to the same ball. */
+  get id() { return String(this.key); }
   get below(): Tier | null { return this.rounds[this.rounds.length - 1]?.tier ?? null; }
   get tier(): Tier { return this.below!; }
   get s() { return this.below?.s ?? 0; }
@@ -117,8 +119,8 @@ export class Build {
       tried.push({ ops, c, s: side });
     }
     this.least(tried.map((x) => x.ops), (t) => {
-      const solid = t.spots.reduce((n, x, i) => n + (isBlock(t, i) ? x.w : 0), 0) / t.arc, ratio = t.width / t.arc;
-      return solid ? 9 * (ratio - want) ** 2 + 5 * (solid - a.share) ** 2 + (ratio < 0.87 ? 3 : 0) + 12 * Math.max(0, ratio - 1.35) + uneven(t) : Infinity;
+      const solid = t.spots.reduce((n, x, i) => n + (isBlock(t, i) ? x.w : 0), 0) / t.arc;
+      return solid ? misfit(t, want) + 5 * (solid - a.share) ** 2 + uneven(t) : Infinity;
     }, (k) => (loopCost(tried[k].c, ideal) + loopCost(tried[k].s, ideal)) / 2);
   }
 }
