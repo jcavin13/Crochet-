@@ -328,15 +328,43 @@ describe('packed filling keeps its shape (a wide flat underside)', () => {
   it('is the same shape from different starts', () => {
     const j = setupStuffing(netOf(pattern(TOADSTOOL)), simConfig, { stretch: 0.03, sewn: true }), x0 = j.filling.x.slice();
     j.run(Infinity);
-    const own = j.surfaces[0].rounds.flat().filter((_, k) => k % 7 === 0), apart = (x: ArrayLike<number>) => own.flatMap((a, k) => own.slice(k + 1).map((b) => dist(x, a, b)));
-    const want = apart(j.filling.x);
+    // every stitch up to the last four rounds: the same to half a millimetre. Where the top is drawn shut, it depends on the start
+    // which stitches of the pucker stand up and which lie down, 1 to 3 mm (before the seam of the spiral was closed as well;
+    // the first version of this test looked at every seventh stitch and missed most of that)
+    const rs = j.surfaces[0].rounds, off = (x: ArrayLike<number>, ids: number[]) => ids.flatMap((a, k) => ids.slice(k + 1).filter((_, q) => q % 5 === 0).map((b) => Math.abs(dist(x, a, b) - dist(j.filling.x, a, b))));
+    const rms = (v: number[]) => Math.sqrt(v.reduce((a, b) => a + b * b, 0) / v.length);
     for (const start of [x0.map((v, i) => v * [0.7, 0.7, 1.4][i % 3]), x0.map((v, i) => v + 2 * Math.sin(3 * i))]) {
       const f = new Filling(j.filling.springs, j.filling.parts.map((q) => ({ ...q })), start, 0.03);
       f.run();
       expect(f.converged).toBe(true);
-      const d = apart(f.x).map((v, k) => v - want[k]);
-      expect(Math.sqrt(d.reduce((a, b) => a + b * b, 0) / d.length)).toBeLessThan(0.3);
+      const most = off(f.x, rs.slice(0, -4).flat());
+      expect(rms(most)).toBeLessThan(0.15); expect(Math.max(...most)).toBeLessThan(0.7);
+      expect(rms(off(f.x, rs.flat()))).toBeLessThan(0.5);
     }
+  });
+});
+
+describe('the seam of a spiral', () => {
+  const step = (w: Network) => {
+    const { X, j } = run(w, 0.03, true), rs = j.surfaces[0].rounds.map((q) => [...q].sort((a, b) => a - b));
+    let seam = 0, side = 0;
+    for (let r = 1; r + 2 < rs.length; r++) { seam += dist(X, rs[r].at(-1)!, rs[r + 1][0]); side += dist(X, rs[r][2], rs[r][3]); }
+    return { ratio: seam / side, j };
+  };
+  it('closes: from one round to the next is one stitch on, as anywhere else (it gaped by a third)', () => {
+    for (const n of ['sphere', 'pear', 'bowl']) { const { ratio, j } = step(netOf(preset(n))); expect(j.converged(), n).toBe(true); expect(ratio, n).toBeGreaterThan(0.95); expect(ratio, n).toBeLessThan(1.08); }
+  });
+  it('the first round stays a closed ring, and joined rounds and the network keep their lengths', () => {
+    const w = netOf(preset('sphere')), L = Float64Array.from(w.L), s = run(w, 0.03).j, own = s.filling.springs, first = s.surfaces[0].rounds[1].reduce((a, b) => Math.min(a, b));
+    expect(w.L).toEqual(L);
+    const at = (a: number, b: number) => { for (let q = 0; q < w.m; q++) if (w.kind[q] === 0 && w.I[q] === a && w.J[q] === b) return q; throw new Error('no link'); };
+    expect(own.L[at(first - 1, first)]).toBe(L[at(first - 1, first)]);
+    // and so does a last round drawn shut
+    const shut = Math.min(...s.surfaces[0].rounds.at(-1)!);
+    expect(s.surfaces[0].end).toBe('gathered'); expect(own.L[at(shut - 1, shut)]).toBe(L[at(shut - 1, shut)]);
+    const joined = netOf(pattern(`${HEAD}Rnd 1: mr, ch 1, 6 sc in ring, join. (6)\nRnd 2: ch 1, 2 sc in each st around, join. (12)\nRnds 3-6: ch 1, sc in each st around, join. (12)\n`)), J = setupStuffing(joined, simConfig, { stretch: 0.03, sewn: true });
+    expect(J.surfaces[0].spiral.some(Boolean)).toBe(false);
+    expect(Array.from(J.filling.springs.L.subarray(0, joined.m))).toEqual(Array.from(joined.L));
   });
 });
 

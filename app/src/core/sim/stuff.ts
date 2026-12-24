@@ -441,6 +441,17 @@ export function setupStuffing(net: Network, cfg: SimConfig, o: StuffOptions): St
     for (let q = 0; q < own.m; q++) { const L = ovalLength(own, form, q); if (L !== null) at.set(`${own.kind[q]} ${to ? to[own.I[q]] : own.I[q]} ${to ? to[own.J[q]] : own.J[q]}`, L); }
     for (let q = 0; q < net.m; q++) { const L = at.get(`${net.kind[q]} ${net.I[q]} ${net.J[q]}`); if (L !== undefined) setLength(q, L); }
   }
+  // a spiral runs on: the first stitch of a round stands beside the last one of the round before, one stitch on and not one
+  // round up. The reference lays every round as a ring of its own, which makes that step up to 1.7 times too long, and the
+  // fabric gapes there from the bottom to the top. (Round 1 is a closed ring pulled tight, and so is
+  // a last round drawn shut: the spiral runs between them.)
+  for (const { surface } of c.surfaces) for (let r = 2; r < surface.rounds.length - (surface.end === 'gathered' ? 1 : 0); r++) if (surface.spiral[r]) {
+    const f = Math.min(...surface.rounds[r]), e = f - 1, run = (a: number, b: number) => { let L = 0; for (let i = a; i < b; i++) L += (net.width[i] + net.width[i + 1]) / 2; return L; };
+    for (let q = 0; q < net.m; q++) {
+      const a = net.I[q], b = net.J[q];
+      if ((net.kind[q] === COURSE && a === e && b === f) || (net.kind[q] === BEND_COURSE && b === a + 2 && (a === e || a === e - 1))) setLength(q, run(a, b));
+    }
+  }
   // a last round drawn shut with the yarn end: its stitches sit one yarn thickness apart (a third of an
   // sc's width, as in the padded rounds), its last stitch beside its first
   const yarn = stitchParam(net.params, 'sc').width / 3;
