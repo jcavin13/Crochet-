@@ -2,7 +2,6 @@
 import type { FlatVerdict } from '../sim/blockflat';
 import type { Shawl, ShawlPins } from '../sim/shawl';
 import type { YarnEstimate } from '../yarn';
-import type { Network } from '../sim/network';
 import type { Pattern } from '../graph';
 import type { RowText } from './rows';
 import type { Border } from './border';
@@ -60,25 +59,37 @@ export interface Measures {
   /** crescent: how much the middle of the neck, where the work began, stands above the lowest places of the top edge on either side of it (0 for the others) */
   neck: number;
 }
-export interface ShawlPlan {
+/** What the blocking plan is drawn from, in mm of the drawing: x to the right, y up, the start at 0. */
+export interface Board {
+  /** the row ends along the top edge, left to right, without the tips */ wire: [number, number][];
+  /** the pins of the lower edge, left to right, both wing tips among them */ tips: [number, number][];
+  /** how some of the rows lie */ rows: [number, number][][];
+  /** from tip to tip, and from one pin of the lower edge to the next (the middle one of all the distances) */ span: number; gap: number;
+}
+/** A shawl worked out, as plain data: it can cross from a worker to the page. */
+export interface ShawlSheet {
   design: ShawlDesign;
   text: string;
-  pattern: Pattern;
   /** all rows, the border's included, and the border's alone */
   rows: number; borderRows: number;
   stitches: number;
-  layout: Shawl; pins: ShawlPins;
-  /** from one pin of the lower edge to the next, pinned out, cm: the usual distance (the two beside a tip may be nearer) */
+  /** the rows one by one, before they are told in repeats, and the stitches each comes to */
+  written: readonly RowText[]; counts: readonly number[];
+  board: Board;
+  /** pins along the lower edge, both tips among them; whether each stands in a point of the border */
+  points: number; pointed: boolean;
+  /** from one of them to the next, pinned out, cm: the usual distance (the two beside a tip may be nearer) */
   apart: number;
-  /** the rows one by one, before they are told in repeats, and their springs, for `tryOut` */
-  written: readonly RowText[]; net: Network;
-  /** pinned out */
-  size: Measures;
+  /** as it is drawn from its stitches' sizes; `size`: pinned out, the same until it has been tried on the board */
+  drawn: Measures; size: Measures;
   /** as it comes off the hook, laid out without pulling: a guess */
   loose: Measures;
+  /** the share of chain in its rows: how open the lace is */
+  open: number;
   yarn: YarnEstimate;
-  /** what the app's Blocked view says, once it has been asked (`tryOut`) */
+  /** what the app's Blocked view says, once it has been asked (`tryOut`, `settled`) */
   verdict?: { verdict: FlatVerdict; words: string; stretch: number };
 }
+export interface ShawlPlan extends ShawlSheet { pattern: Pattern; layout: Shawl; pins: ShawlPins }
 /** A shawl that cannot be made as asked; the message is for the person. */
 export class ShawlError extends Error {}

@@ -11,7 +11,7 @@
  * Only sums, products and square roots go into the drawing besides `dsin` and `dcos`, so it is the same in every browser.
  */
 import type { Graph } from '../graph';
-import { dcos, dsin } from './detmath';
+import { dsin, dsincos } from './detmath';
 
 export type ShawlKind = 'triangle' | 'half circle' | 'crescent';
 
@@ -184,16 +184,21 @@ export function shawlLayout(inp: ShawlInput): Shawl | null {
   function draw(turn: (r: number, d: number) => number): void {
     // triangle: each half's rows run along (tx, ty), laid on along (nx, ny); the spine at -tan1 of it, the edge at +tan2
     const cos1 = 1 / Math.sqrt(1 + A * A), sin1 = A * cos1, full = A + 1 / A;
+    // (asked for two or three times on end for the same stitch)
+    let angle = NaN, both: [number, number] = [0, 1];
+    const trig = (th: number) => (th === angle ? both : (angle = th, both = dsincos(th)));
     const put = (i: number, x: number, y: number) => { out.qx[i] = x; out.qy[i] = y; out.has[i] = 1; };
     const place = (r: number, v: number, rho: number, d: number): [number, number] => {
       if (kind === 'triangle') { const s = v < 0.5 ? -1 : 1, t = rho * (Math.abs(2 * v - 1) * full - A); return [s * (sin1 * rho + cos1 * t), -cos1 * rho + sin1 * t]; }
       const th = (2 * v - 1) * turn(r, d);
-      return [(R0 + rho) * dsin(th), R0 - (R0 + rho) * dcos(th)];
+      const [sin, cos] = trig(th);
+      return [(R0 + rho) * sin, R0 - (R0 + rho) * cos];
     };
     const outward = (r: number, v: number, d: number): [number, number] => {
       if (kind === 'triangle') return Math.abs(v - 0.5) < 1e-6 ? [0, -1] : [(v < 0.5 ? -1 : 1) * sin1, -cos1];
       const th = (2 * v - 1) * turn(r, d);
-      return [dsin(th), -dcos(th)];
+      const [sin, cos] = trig(th);
+      return [sin, -cos];
     };
     /**
      * Where the stitches of a row stand along it, from its left end, on a line of length L at distance d: spread by their own widths,

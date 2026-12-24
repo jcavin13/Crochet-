@@ -143,7 +143,7 @@ describe('pinned out', () => {
     expect(nodes(plan.text)).toEqual(nodes(p.text));
   }, 120_000);
   it('the words name the row that pulls or ruffles', () => {
-    const rows = [{ label: 'Row 1' }, { label: 'Row 2' }], size = { span: 150.4, depth: 75, rise: 0, neck: 0 }, b = (x: object) => ({ verdict: 'blocks flat', reason: '', needed: 0, neededRound: -1, ...x }) as unknown as Parameters<typeof verdictWords>[0];
+    const rows = 2, size = { span: 150.4, depth: 75, rise: 0, neck: 0 }, b = (x: object) => ({ verdict: 'blocks flat', reason: '', needed: 0, neededRound: -1, ...x }) as unknown as Parameters<typeof verdictWords>[0];
     expect(verdictWords(b({}), size, rows)).toBe('Lies flat when it is pinned to 150 cm.');
     expect(verdictWords(b({ verdict: 'firm pinning', needed: 0.12, neededRound: 1 }), size, rows)).toBe('Lies flat when it is pinned firmly to 150 cm: Row 2 has to stretch about 12 %.');
     expect(verdictWords(b({ verdict: 'will not block flat', reason: 'ruffle', needed: 0.4, neededRound: 1 }), size, rows)).toMatch(/Row 2 is too full and would ruffle/);
