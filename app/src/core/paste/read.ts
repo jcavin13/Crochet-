@@ -646,7 +646,11 @@ class Reader {
     const i0 = works.findIndex((w) => has(w.items, (x) => x.i === 'close' || x.i === 'join'));
     if (i0 >= 0 && this.tubeAhead(works)) {
       const w = works[i0], k = w.items.findIndex((x) => x.i === 'close' || x.i === 'join');
-      if (w.items.slice(0, k).every((x) => x.i === 'ch' || x.i === 'color' || x.i === 'note') && w.items.slice(k + 1).some((x) => x.i !== 'note')) works.splice(i0, 1, { ...w, id: this.ids++, kind: 'start', items: w.items.slice(0, k + 1), count: undefined }, { ...w, items: w.items.slice(k + 1), before: [] });
+      if (w.items.slice(0, k).every((x) => x.i === 'ch' || x.i === 'color' || x.i === 'note') && w.items.slice(k + 1).some((x) => x.i !== 'note')) {
+        // (the other reading of the same words is cut at the same place)
+        const { other, ...one } = w, c = other ? other.items.findIndex((x) => x.i === 'close' || x.i === 'join') : -1;
+        works.splice(i0, 1, { ...one, id: this.ids++, kind: 'start', items: w.items.slice(0, k + 1), count: undefined }, { ...one, items: w.items.slice(k + 1), before: [], ...(other && c >= 0 ? { other: { ...other, items: other.items.slice(c + 1) } } : {}) });
+      }
     }
     this.trailingChains(works);
     if (this.pendingColour && works.length) { const w = works[0]; if (!w.items.some((x) => x.i === 'color')) w.items = [{ i: 'color', key: this.pendingColour.key, at: { ...w.at } }, ...w.items]; this.pendingColour = undefined; }

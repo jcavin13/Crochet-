@@ -278,6 +278,8 @@ export class Writer {
       text = this.seq(items, true).join(', ');
       // a loop left over at the end of a round that works into the loops
       if (!this.c.row && this.s.spaces > 0 && this.list.slice(this.s.at).some((x) => x.k === 'sp')) this.doubt += 1.5;
+      // (stitches a closing chain could span: the notation lets them pass)
+      else if (!this.c.row && this.c.below.joined && this.over() >= 2) this.doubt += 1.5;
     } catch (e) {
       if (!(e instanceof Out)) throw e;
       this.problems.push(e.message);
@@ -604,10 +606,12 @@ export class Writer {
     }
     if (n > t && !extra) {
       // more chain than the stitch is high: a loop ("ch 5, sk 2, sc in next") or a tall start
+      // (worked into the ring beside tall stitches it is one of them, never a loop hanging in the air)
+      const loop = !(this.c.below.ring && type !== 'sc');
       const p = this.c.pick({
         key: `chain:${word}:${n}`, kind: 'chain', at: it.at, sure: type === 'sc', prefer: type === 'sc' ? 2 : rest[0]?.i === 'skip' ? 1 : 0, why: type === 'sc' ? `a ${word} needs only 1 chain, so this one is a loop` : `a chain at the start usually stands for the first ${word}`,
         ask: `What is the chain of ${n} at the start?`,
-        options: [{ id: 'counts', label: `The first ${word}` }, ...(type === 'sc' ? [] : [{ id: 'extra', label: `The first ${word} and a chain of ${n - t}` }]), { id: 'no', label: 'Only the way up; it does not count' }, { id: 'loop', label: 'A chain loop like the others in the round' }],
+        options: [{ id: 'counts', label: `The first ${word}` }, ...(type === 'sc' ? [] : [{ id: 'extra', label: `The first ${word} and a chain of ${n - t}` }]), { id: 'no', label: 'Only the way up; it does not count' }, ...(loop ? [{ id: 'loop', label: 'A chain loop like the others in the round' }] : [])],
       });
       if (p === 'counts') return counts(word!, 0);
       if (p === 'extra') return counts(word!, n - t);

@@ -85,7 +85,7 @@ export function takeCount(t: Tok[]): { toks: Tok[]; count?: Count; /** a sentenc
     if (!words.length) continue;
     let c = parseCount(words);
     // "-- 40 sts" at the end of a line, and other words on the next
-    if (!c || !quiet(b)) { let e = a + 1; while (e < b && t[e].line === t[a + 1].line) e++; if (e > a + 1 && e < b) { const d = parseCount(t.slice(a + 1, e)); if (d && quiet(e)) { c = d; b = e; words = t.slice(a + 1, e); } } }
+    if (!c || !quiet(b)) { let e = a + 1; while (e < b && t[e].line === t[a + 1].line) e++; if (e > a + 1 && e < b && !(t[e - 1].k === 'word' && /^(?:in|into|the|of|next|each|same|to)$/i.test(t[e - 1].raw))) { const d = parseCount(t.slice(a + 1, e)); if (d && quiet(e)) { c = d; b = e; words = t.slice(a + 1, e); } } }
     if (!c || !quiet(b)) { if (x.v === '-' || x.v === '–' || x.v === '=') continue; if (c) continue; if (words.length > 14) break; continue; }
     const strong = x.v === '–' || x.v === '|' || x.v === '=' || (x.v === '-' && !x.tight) || (x.v === ':' && a > 2);
     // ". 26 DC." — a sentence of its own that says how many there are now

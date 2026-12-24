@@ -322,6 +322,9 @@ export function findTerms(lines: CleanLine[], s: Sorted): TermsFinding {
     if (b.t !== 'round') continue;
     const t = join(b.toks);
     let i = 0; while (i < t.length && (t[i].k === 'p' || isW(t[i], 'mr', 'turn', 'in', 'with', 'work', 'make', 'a', 'the') || (t[i].k === 'stitch' && t[i].v === 'slst'))) i++;
+    // "ch 8, sl st in first ch to form ring, ch 3, 17 tr in ring": the chain behind the ring
+    const ring = t.slice(0, 18).findIndex((x) => isW(x, 'ring', 'circle'));
+    if (ring > 0 && t.slice(ring + 1, ring + 5).some((x) => isW(x, 'ch')) && !t.slice(0, ring).some((x) => x.k === 'stitch' && x.v !== 'slst')) { i = ring + 1; while (i < t.length && t[i].k === 'p') i++; }
     const n = isW(t[i], 'ch') && t[i + 1]?.k === 'num' ? t[i + 1].n : t[i]?.k === 'num' && isW(t[i + 1], 'ch') ? t[i].n : undefined;
     if (n === undefined) continue;
     const st = t.slice(i + 2, i + 14).find((y) => y.k === 'stitch' && y.v !== 'slst' && STITCHES.has(y.v));
@@ -331,7 +334,8 @@ export function findTerms(lines: CleanLine[], s: Sorted): TermsFinding {
     if (st?.v === 'dc' && n === 3 && !seen.has('c3dc')) { seen.add('c3dc'); vote('US', 1.4, `ch 3 before a dc`); }
     if (st?.v === 'dc' && n === 1 && !seen.has('c1dc')) { seen.add('c1dc'); vote('UK', 2.2, `1 ch before a dc`); }
     if (st?.v === 'tr' && n === 3 && !seen.has('c3tr')) { seen.add('c3tr'); vote('UK', 2.2, `3 ch before a tr`); }
-    if (st?.v === 'tr' && n === 4 && !seen.has('c4tr')) { seen.add('c4tr'); vote('US', 2.2, `ch 4 before a tr`); }
+    // ("ch 4, *tr in next st, ch 1*": a UK treble and the chain beside it)
+    if (st?.v === 'tr' && n === 4 && !seen.has('c4tr') && !t.slice(i + 2).some((y, q, a) => isW(y, 'ch') && ((a[q + 1]?.k === 'num' && a[q + 1].n === 1) || (a[q - 1]?.k === 'num' && a[q - 1].n === 1)))) { seen.add('c4tr'); vote('US', 2.2, `ch 4 before a tr`); }
   }
   const stitches = [...words].filter((x) => x.k === 'stitch' && x.v !== 'slst').length + words.filter((x) => x.k === 'tog' || x.k === 'inc' || x.k === 'special').length;
   if (!stitches) return { terms: 'US', sure: true, why: 'no stitch in it differs between US and UK terms' };
