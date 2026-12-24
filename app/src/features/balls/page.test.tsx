@@ -9,6 +9,7 @@ import { compilePattern } from '@/core/notation';
 import { BallPage, callOf, whatChanges, type BallPageProps } from './BallDesigner';
 import { pictured, pictureOf } from './pictures';
 import { PrintSheet } from './Results';
+import { looking } from './Start';
 import { difference, laidOf, markOf } from './Stage';
 import { change, designOf, initialBallsState, surprised, withStyle, type BallsState } from './state';
 import { dressed } from './useBall';
@@ -50,7 +51,9 @@ describe('the lace ball page', () => {
     expect(text(html)).toContain('everything but what you have chosen yourself'); expect(html).toContain('8\u00a0cm: kept. Let Surprise me change it'); expect(html).toContain('Two halves: kept.');
     const back = button(html, 'Back to the ball before'); expect(back).toHaveLength(2); for (const m of back) expect(m[1]).not.toContain('disabled=""');
     expect(text(page(surprised(S0, 12, S0.design), { plan: plan(first) }))).toContain('Variation 12'); expect(text(none)).not.toContain('Variation');
-    expect(text(page(S0, { plan: plan(first) }, { lucky: { onNext: () => {}, busy: true } }))).toContain('Drawing one…');
+    // while one is looked for: how far it is, and a way to stop, in the place of the way back
+    const wait = page(S0, { plan: plan(first) }, { lucky: { onNext: () => {}, onBack: () => {}, busy: true, tried: 7, onStop: () => {} } }); expect(text(wait)).toContain('Drawing one…'); expect(text(wait)).toContain('Looking for a ball that lies well: 7 drafts tried on a balloon so far…');
+    expect(button(wait, 'Stop looking and keep this ball')).toHaveLength(2); expect(button(wait, 'Back to the ball before')).toHaveLength(0); expect(looking(1)).toContain('1 draft tried'); expect(looking()).not.toMatch(/\d/);
   });
   it('the cards are read from the designs: one for each, with a filter; the one shown is marked', () => {
     const html = page(S0, { plan: plan(first) }); expect([...html.matchAll(/data-id="([^"]+)"/g)].map((m) => m[1])).toEqual(BALL_STYLES.map((s) => s.id));

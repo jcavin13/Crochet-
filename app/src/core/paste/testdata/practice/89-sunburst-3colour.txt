@@ -1,0 +1,14 @@
+kind: granny squares
+---- pasted
+Sunburst Granny
+Colors: Yellow, Orange, White
+
+Rd 1 (yellow): MC, ch 3 (counts as dc), 15 dc in circle. Join to top of ch-3. FO. [16 dc]
+Rd 2 (orange): Attach yarn between any 2 dc. Ch 3, dc in same space, 2 dc in each space between sts around. Join. FO. [32 dc]
+Rd 3 (white): Attach yarn between any two 2-dc groups. Ch 3, 2 dc in same space, 3 dc in each space between groups around. Join. FO. [48 dc]
+---- means
+colors: A yellow; B orange; C white
+notation: 2
+Rnd 1 (A): mr, ch 3 (counts as dc), 15 dc in ring, join. (16 dc)
+Rnd 2 (B): sl st between same st and next st, ch 3 (counts as dc), dc in same st, *2 dc between next 2 sts* x15, join. (32 dc)
+Rnd 3 (C): sl st between next 2 sts, ch 3 (counts as dc), 2 dc in same st, *3 dc between 2nd and 3rd sts* x15, join. (48 dc) Fasten off.

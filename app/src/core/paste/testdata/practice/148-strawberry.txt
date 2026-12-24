@@ -1,0 +1,30 @@
+kind: amigurumi
+---- pasted
+Strawberry charm 🍓
+Materials: red + green cotton, 2.25mm hook, stuffing
+
+Berry:
+Row 1: Make a slip knot, chain 2, 5 sc in second chain from hook (5)
+Row 2: 2 sc in each around (10)
+Row 3: sc in each around (10)
+Row 4: *sc in first, 2 sc in next* around (15)
+Row 5: sc in each around (15)
+Row 6: *sc in first 2, 2 sc in next* around (20)
+Rows 7-8: sc in each around (20)
+Row 9: *sc in next 2, sc2tog* around (15)
+Row 10: *sc in next, sc2tog* around (10)
+Stuff.
+Row 11: sc2tog around (5)
+Tie off and hide the end.
+---- means
+notation: 2
+Rnd 1: ch 2, 5 sc in 2nd ch from hook.
+Rnd 2: 2 sc in each st around. (10)
+Rnd 3: sc in each st around. (10)
+Rnd 4: *sc in next st, 2 sc in next st* x5. (15)
+Rnd 5: sc in each st around. (15)
+Rnd 6: *sc in next 2 sts, 2 sc in next st* x5. (20)
+Rnds 7-8: sc in each st around. (20)
+Rnd 9: *sc in next 2 sts, sc2tog* x5. (15)
+Rnd 10: *sc in next st, sc2tog* x5. (10)
+Rnd 11: sc2tog x5. (5) Fasten off.

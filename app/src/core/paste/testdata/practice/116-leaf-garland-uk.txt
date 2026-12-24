@@ -1,0 +1,10 @@
+kind: flowers
+---- pasted
+Leaf (UK)
+Start with 9 ch.
+1 dc in 2nd ch from hook, 1 htr in next ch, 1 tr in next ch, 1 dtr in each of next 2 ch, 1 tr in next ch, 1 htr in next ch, 3 dc in last ch. Turn to work along the other side of the ch: 1 htr in next ch, 1 tr in next ch, 1 dtr in each of next 2 ch, 1 tr in next ch, 1 htr in next ch, 1 dc in last ch. Ss to first dc. Fasten off.
+---- means
+terms: UK
+notation: 2
+Foundation: ch 9.
+Rnd 1: dc in 2nd ch from hook, htr in next ch, tr in next ch, dtr in next 2 ch, tr in next ch, htr in next ch, 3 dc in next ch, working along the other side of the chain, htr in next ch, tr in next ch, dtr in next 2 ch, tr in next ch, htr in next ch, dc in next ch, join. Fasten off.

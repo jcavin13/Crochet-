@@ -191,6 +191,15 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
     onChange(joinHeader(fold.header, v));
   }, [folded, fold.header, onChange]);
 
+  // a pattern pasted here in ordinary words: the strict checker cannot read it, the paste page can
+  const [loose, setLoose] = useState<string | null>(null);
+  const onPaste = (e: React.ClipboardEvent) => {
+    const t = e.clipboardData.getData('text/plain');
+    if (t.trim().split('\n').length < 2 || t.length > 60_000) return;
+    // the reader is only loaded when somebody pastes something
+    void import('@/core/paste/offer').then((m) => { if (m.wantsReading(t)) setLoose(t); }, () => {});
+  };
+
   const jump = useCallback((d: Pick<Diagnostic, 'line' | 'col'> & Partial<Diagnostic>) => {
     setPane('notation');
     if (folded && d.line <= fold.offset) {
@@ -259,6 +268,7 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
             label="Pattern actions"
             items={[
               { label: 'New pattern…', icon: 'plus', onSelect: onNew },
+              ...(rec.pasted ? [{ label: 'Show the words it was read from', icon: 'paste' as const, onSelect: () => navigate(`/paste?pattern=${encodeURIComponent(rec.id)}`) }] : []),
               { label: cur.readOnly ? 'Duplicate to My patterns' : 'Duplicate', icon: 'copy', onSelect: () => { const to = cur.duplicate(); if (to) void toastWhenSaved(to, 'Duplicated'); } },
               'separator',
               { label: 'Download notation (.cro)', icon: 'download', onSelect: () => exportPattern(rec, 'cro') },
@@ -294,8 +304,18 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
                 <div className="ed-toolbar">
                   <PatternPicker value={cur.id} label="Pattern" />
                 </div>
+                {loose !== null && (
+                  <div className="ed-banner ed-paste" role="note">
+                    <Icon name="paste" />
+                    <span>This looks like a pattern in ordinary words. The editor needs its own way of writing, but the app can read it for you.</span>
+                    <span className="row">
+                      <Button size="sm" variant="primary" onClick={() => navigate('/paste', { state: { pasted: loose } })}>Read it in</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setLoose(null)}>Not now</Button>
+                    </span>
+                  </div>
+                )}
                 {showV1 && <NotationVersionNote onUpdate={updateV2} onDismiss={hideV1} />}
-                <div className="ed-scroll">
+                <div className="ed-scroll" onPaste={onPaste}>
                   {folded && <PatternDetails header={fold.header} onEdit={() => setUnfolded(true)} />}
                   {!folded && unfolded && fold.offset > 0 && !headerHasProblems(cur.diagnostics, fold.offset) && <DetailsUnfolded onFold={() => setUnfolded(false)} />}
                   <NotationEditor ref={editor} value={shown} onChange={onEdit} diagnostics={shownDiags} stale={cur.pending} onSave={save} lineOffset={folded ? fold.offset : 0} />

@@ -13,16 +13,18 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 | Home | `#/vintage/:slug?`, `#/techniques` | `gallery/vintage/` | Vintage patterns and their techniques |
 | Home | `#/help/notation` (`#/help` redirects) | `about/NotationGuide.tsx` | How to write a pattern |
 | Home | `#/shared?p=…` | `shared/` | A pattern shared as a link: the link carries the text itself (`store/share.ts`, decision 67) |
+| Home | `#/paste` | `paste/` | Paste in a pattern written in ordinary words (`core/paste`, `docs/paste.md`); `?pattern=<id>` shows the words a saved pattern was read from |
 | Design | `#/design` | `gallery/DesignHub.tsx` | Design hub: one card per designer |
 | Design | `#/designer?kind=doily\|snowflake\|mandala` | `designer/` | Round lace designers (one route, told apart by `kind`) |
 | Design | `#/motifs`, `#/blanket`, `#/edging`, `#/amigurumi` | `motif/`, `blanket/`, `edging/`, `amigurumi/` | Other designers |
+| Design | `#/balls` | `balls/` | Lace balls (`core/ball`): works in Web Workers (`work.ts`, `useBall.ts`; the next surprise ahead of time: `ahead.ts`), shows the quick drawing (`drawing.ts`) at once and then the "On a ball" view; `?design=<id>` opens a design, `?saved=<id>` a saved ball |
 | Design | `#/balls` | `balls/` | Lace balls (`core/ball`): works in Web Workers (`work.ts`, `useBall.ts`), shows the quick drawing (`drawing.ts`) at once and then the "On a ball" view; `?design=<id>` opens a design, `?saved=<id>` a saved ball |
 | Design | `#/animals` | `animals/` | Stuffed animals (`core/animal`): plans, checks and shapes in a Web Worker (`work.ts`, `useAnimal.ts`), every part remembered by its rounds; one 3D picture for the whole visit (`AnimalView.tsx`, `Scene3D` `keepView`); `?animal=<name>` starts with one, `?saved=<id>` opens a saved one again. Pictures: `scripts/animal-cards.mjs` |
 | Design | `#/hats` | `hats/` | Hats from the crown down (`core/hat`); its own side drawing (`drawing.ts`) shows folded ribs, rolled edges, stripes and textures |
 | Pattern | `#/editor/:id?` (`#/pattern/:id?` redirects) | `editor/` | Workspace view "Editor" |
 | Pattern | `#/chart/:id?` | `chart/` | Workspace view "Chart" |
 | Pattern | `#/sim/:id?` | `sim/` | Workspace view "3D"; draws as yarn (`yarnFrames` → `yarnPaths` → `yarnScene`) or as a stitch map (`look.ts`) |
-| Counter | `#/counter/:id?` | `counter/` | Row counter |
+| Counter | `#/counter/:id?` | `counter/` | Counter and crochet along: the words, and beside them the chart or the piece in 3D as far as it is made (`counter/along/`, `core/along`, docs/crochet_along.md) |
 | Settings | `#/settings` (`#/about` redirects) | `about/` | Settings, My yarns, privacy, about |
 
 The three Pattern views share one set of tabs (Editor | Chart | 3D) drawn by the shell
@@ -81,8 +83,10 @@ Selection: the user's setting (About & settings) unless it is `'auto'`; then the
   is the one place that rewrites a pattern in the other terms, on request, through the printer
   (lossless: refused when the stitches would change; comments stay where they are, word for word,
   `core/notation/rewrite.ts`), and it does not change the setting.
-- **Everything the app writes itself follows Settings → Stitch terms**: chart legend and stitch
-  tips (and the SVG/PNG export), counter steps, round lines and counts, designer summaries and
+- **The counter speaks the pattern's own terms**, since it is read beside the pattern; Settings → UK, or
+  the switch in the counter's menu, changes that.
+- **Everything else the app writes itself follows Settings → Stitch terms**: chart legend and stitch
+  tips (and the SVG/PNG export), round lines and counts, designer summaries and
   preset descriptions, stitch names in labels and tooltips. App copy is written in US terms and
   shown through `useCopy()` (`copyIn` in `core/notation/copyTerms.ts`); generated step text comes
   from the printer with the setting's terms.

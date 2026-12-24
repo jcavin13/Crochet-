@@ -58,7 +58,11 @@ It may be made, but the page says which rounds lie too tight or too full, and of
 `randomBall(seed, keep)`: the same seed and the same choices kept give the same ball for as long as `BALL_GENERATOR_VERSION` is the same (golden
 hashes in `generate.test.ts`), in every browser: ties between drafts are never left to the last digit of a number (`spec/physics.md` 7.6). A second colour that is settled is seen in what is drawn, except
 in a spiral, which has none. A draw with a fault (`ballFaults`: too tight, too full, off its size, a belt of bare net, crowded stitches) is thrown away.
-The page works ahead, so that pressing again shows a ball at once. "The one before" goes back.
+The page works out one ball ahead (`features/balls/ahead.ts`), so that pressing again shows it at once; another choice settled throws it away. Not on a
+device that saves data or whose battery is low, where the browser tells. "The one before" goes back.
+
+What may be made faster, and what may not: every number decides which draft is taken, so a faster way has to give the same ones to the last digit
+(`sim/fastpass.ts` does). A draft is settled only as far as it is needed: how small and how large its balloon may be is worked out for the one that is taken.
 
 ## 6. What is kept
 

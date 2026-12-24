@@ -1,0 +1,21 @@
+kind: coaster
+---- pasted
+A Simple Round Coaster
+
+This pattern uses American terms.
+
+Begin with a magic ring.
+
+Round One: Chain one. Work eight single crochet stitches into the ring. Slip stitch into the first single crochet to join. (8 stitches)
+
+Round Two: Chain one. Work two single crochet into each stitch around. Slip stitch to join. (16 stitches)
+
+Round Three: Chain one. Single crochet in the same stitch, two single crochet in the next stitch. *Single crochet in the next stitch, two single crochet in the next stitch.* Repeat from * to * around. Slip stitch to join. (24 stitches)
+
+Round Four: Chain one. Slip stitch loosely in each stitch around. Fasten off.
+---- means
+notation: 2
+Rnd 1: mr, ch 1, 8 sc in ring, join. (8)
+Rnd 2: ch 1, 2 sc in each st around, join. (16)
+Rnd 3: ch 1, sc in same st, 2 sc in next st, *sc in next st, 2 sc in next st* around, join. (24)
+Rnd 4: ch 1, sl st in each st around. Fasten off.

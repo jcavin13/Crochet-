@@ -976,7 +976,8 @@ ends in the same shape (under 0.1 mm for heads and bodies; a long thin tube may 
   stitch, the part turns only as far as it can: it rests there (`resting`).
 * *Shut edge.* Near the seam the tube's section goes over into a flat edge half its stitches wide, and it folds over there within 0.6 of a round, like a hinge. When it hangs, its inner side goes nearly straight down from the seam.
 * *Flat.* The sheet stands on the line between its two ends and turns only round that line. Pointing down it goes on step by step, half a stitch clear of the surface: it hangs over what
-  is below. Cupped, it is bent round its middle line until its ends lie where the pattern says.
+  is below. If something is in its way it turns back, straight out at the most: a wide ear whose lower corners touch the head beside its own seam stays upright. Cupped, it is bent round its middle
+  line until its ends lie where the pattern says.
 * *Edge to edge.* Along the axis of the other piece; the two last rounds are brought to the same ring, fading over five rounds.
 * *Laid flat.* Every stitch as far along the surface from the middle as it is from the first ring.
 

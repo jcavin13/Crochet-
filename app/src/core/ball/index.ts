@@ -8,7 +8,7 @@
  *   WAYS, FORMS, PICOTS, TWO_COLOURS   what goes with which idea; choices.ts: what a page may offer, and the nearest choice that lies well
  */
 export * from './types';
-export { planBall, planOfText, sketchBall, SIZES, tautOver } from './plan';
+export { onTried, planBall, planOfText, sketchBall, SIZES, tautOver } from './plan';
 export { BALL_STYLES, ballStyle, showcase, type BallStyle } from './styles';
 export { ballThreads, formsOf, ideasOf, liesWell, nearBy, nearestGood, ordersOf, withChoice } from './choices';
 export { leastOf, mostOf, SIZE_STEP } from './reach';

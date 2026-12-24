@@ -597,12 +597,13 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   const fanArc = new Map<number, [number, number]>();   // space -> [Ct, Cb]
   const packF = new Float64Array(n).fill(1);   // fan stitch -> its fan's packing (outer arc / widths)
   const cand: [number, number[]][] = [];
+  /** per space: the counting stitches worked into it, in working order (not to be changed) */
+  const workedInto: readonly number[][] = members.map((M) => M.filter((i) => counting[i]));
   g.spaces.forEach((sp, k) => {
     // (rows keep their outline's flat layout, N8)
     if (sp.kind !== 'chsp' || !sp.chains.length || g.rounds[sp.round]?.kind === 'row') return;
-    const M: number[] = [];
     // worked into the space (`in next sp`), not into its chains one by one (`dc in each ch`)
-    for (let i = 0; i < n; i++) if (counting[i] && g.nodes[i].into.some((a) => 'space' in a && a.space === k)) M.push(i);
+    const M = workedInto[k];
     // a loop filled stitch for chain (`15 sc in next ch-15 sp`) lies along its chain as a foundation
     // does (N18): only a fan fuller than its loop (a scallop) opens into a sector
     if (M.length < FAN_SECTOR_MIN || M.length <= sp.chains.length) return;
@@ -1002,8 +1003,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     };
     g.spaces.forEach((sp, k) => {
       if (sp.kind !== 'chsp' || !sp.chains.length || g.rounds[sp.round]?.kind === 'row') return;
-      const M: number[] = [];
-      for (let i = 0; i < n; i++) if (counting[i] && g.nodes[i].into.some((a) => 'space' in a && a.space === k)) M.push(i);
+      const M = workedInto[k];
       if (M.length < FAN_ON_LOOP || M.length > sp.chains.length || M.some((i) => fillOf[i] !== -1 || standing.has(i))) return;
       // (a round the outline lays out — a polygon side, a border — keeps its layout's lengths, N8–N10)
       if (outline?.roundKind[g.nodes[M[0]].round]) return;

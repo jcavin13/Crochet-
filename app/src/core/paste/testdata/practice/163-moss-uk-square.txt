@@ -1,0 +1,12 @@
+kind: granny squares
+---- pasted
+Moss stitch square in the round, UK
+MR. 1 ch, (1 dc, 2 ch) 4 times into ring, ss to 1st dc. [4 dc, 4 2-ch corners]
+R2: ss into corner sp, 1 ch, (1 dc, 2 ch, 1 dc) in same sp, 1 ch, *(1 dc, 2 ch, 1 dc) in next corner, 1 ch; rep from * twice more, ss to 1st dc. [8 dc]
+R3: ss into corner sp, 1 ch, (1 dc, 2 ch, 1 dc) in same sp, 1 ch, 1 dc in 1-ch sp, 1 ch, *(1 dc, 2 ch, 1 dc) in next corner, 1 ch, 1 dc in 1-ch sp, 1 ch; rep from * twice more, ss to 1st dc. [12 dc]
+---- means
+terms: UK
+notation: 2
+Rnd 1: mr, ch 1, *dc in ring, ch 2* x4, join. (4)
+Rnd 2: sl st in next ch-2 sp, ch 1, (dc, ch 2, dc) in same sp, ch 1, *(dc, ch 2, dc) in next ch-2 sp, ch 1* x3, join. (8)
+Rnd 3: sl st in next ch-2 sp, ch 1, (dc, ch 2, dc) in same sp, ch 1, dc in next ch-1 sp, ch 1, *(dc, ch 2, dc) in next ch-2 sp, ch 1, dc in next ch-1 sp, ch 1* x3, join. (12)

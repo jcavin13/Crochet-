@@ -1,0 +1,15 @@
+kind: granny square
+---- pasted
+GRANNY SQUARE, no chains on the sides
+
+Colour 1: teal. Colour 2: mustard.
+
+Using teal, chain 4 and slip stitch into the first chain to make a ring.
+Round 1: chain 3 (this counts as a dc), 2 dc into ring, chain 2, *3 dc into ring, chain 2*, repeat from * to * 2 more times. Slip stitch to the top of the ch 3. Fasten off.
+Round 2: Join mustard in any chain-2 space. Chain 3, (2 dc, chain 2, 3 dc) into the same space. (3 dc, chain 2, 3 dc) into each of the next 3 chain-2 spaces. Slip stitch to top of ch 3. Fasten off.
+---- means
+colors: A teal; B mustard
+notation: 2
+Foundation (A): ch 4, join to form ring.
+Rnd 1: ch 3 (counts as dc), 2 dc in ring, ch 2, *3 dc in ring, ch 2* x3, join.
+Rnd 2: change to B, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, *(3 dc, ch 2, 3 dc) in next ch-2 sp* x3, join. Fasten off.

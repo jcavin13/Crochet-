@@ -1,0 +1,20 @@
+kind: hats
+---- pasted
+Newborn hat - H hook, worsted yarn
+
+Magic ring
+Rnd 1 - ch 2 (doesn't count as a stitch, here or anywhere), 9 hdc in ring, join w/ sl st to 1st hdc (9)
+Rnd 2 - ch 2, 2 hdc in ea st, join (18)
+Rnd 3 - ch 2, *2 hdc in 1st st, 1 hdc in next* around, join (27)
+Rnd 4 - ch 2, *2 hdc in 1st st, 1 hdc in next 2* around, join (36)
+Rnds 5-10 - ch 2, hdc in ea st, join (36)
+Rnd 11 - ch 1, sc in ea st, join (36)
+FO
+---- means
+notation: 2
+Rnd 1: mr, ch 2, 9 hdc in ring, join. (9)
+Rnd 2: ch 2, 2 hdc in each st around, join. (18)
+Rnd 3: ch 2, 2 hdc in same st, hdc in next st, *2 hdc in next st, hdc in next st* x8, join. (27)
+Rnd 4: ch 2, 2 hdc in same st, hdc in next 2 sts, *2 hdc in next st, hdc in next 2 sts* x8, join. (36)
+Rnds 5-10: ch 2, hdc in each st around, join. (36)
+Rnd 11: ch 1, sc in each st around, join. (36) Fasten off.

@@ -1,0 +1,17 @@
+kind: scarf in rows
+rows: 80
+---- pasted
+Cosy Cowl Scarf
+Yarn weight: aran / worsted. Hook 6 mm
+
+Foundation: chain 22
+
+Row 1: dc in 4th ch from hook (skipped chs count as first dc), dc in each ch across; 20 dc. ch 3, turn
+Row 2: skip first st (ch 3 counts as first dc), dc in each st to end, working last dc in top of turning ch; 20 dc. ch 3, turn.
+Rep Row 2 until piece measures approx. 150 cm or desired length.
+Fasten off.
+---- means
+notation: 2
+Row 1: ch 22, dc in 4th ch from hook (skipped ch count as dc), dc in each ch across. (20 dc)
+Rows 2-80: ch 3 (counts as dc), dc in each st across. (20 dc)
+Fasten off.
