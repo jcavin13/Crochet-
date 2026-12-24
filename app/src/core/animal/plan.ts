@@ -6,7 +6,7 @@ import { gaugeFromParams, paramsFromGauge } from '../amigurumi';
 import { paramSetById, stitchParam, type ParamSet } from '../params';
 import { ears, eyes, eyeSize, face } from './face';
 import { arms, backParts, belly, tail, uprightLegs } from './limbs';
-import { LOOKS, type Look } from './looks';
+import { lookOf, type Look } from './looks';
 import { Maker } from './maker';
 import { bodyUp, eggDown, flatCounts, GROWS, limb, solidCounts } from './shape';
 import { at, CLOSE, explain, FIRM, FLAT, LIGHT, RAD, whole, type Placed, type Stage } from './stage';
@@ -21,6 +21,11 @@ export function settled(d: AnimalDesign): { design: AnimalDesign; left: string[]
   if (d.muzzle !== 'trunk' && d.muzzle !== 'none') drop('tusks', 'Tusks go beside a trunk, so they are left out.');
   if (d.ears === 'none') drop('innerears', 'There are no ears to line.');
   if (d.ears === 'floppy') drop('innerears', 'The inside of ears that hang down does not show, so it is left out.');
+  if (d.species === 'whale' && d.tail !== 'none' && d.tail !== 'fluke') { out.tail = 'fluke'; left.push('A whale keeps its own tail with the fin.'); }
+  if (d.species !== 'whale' && d.tail === 'fluke') { out.tail = 'stub'; left.push('A tail fin needs the tail of a whale, so this is a short tail.'); }
+  if (d.extras.includes('wool')) drop('spikes', 'Spikes do not sit well on bobbles, so they are left out.');
+  if (d.extras.includes('eyebumps')) drop('horns', 'The bumps with the eyes sit where horns would go, so there are no horns.');
+  if (d.posture === 'arms' && d.muzzle !== 'none') { out.muzzle = 'none'; left.push('Eight arms leave no room for a muzzle, so it is left out.'); }
   if (d.extras.includes('eyebumps')) drop('eyepatches', 'The eyes sit on bumps, so there are no patches round them.');
   if (d.posture === 'fours') { drop('belly', 'The belly of an animal on four legs does not show, so its patch is left out.'); drop('wings', 'Wings are made for animals that sit or stand.'); drop('spikes', 'Spikes are made for animals that sit or stand.'); }
   if (out.onePiece && !(d.posture === 'sitting' || d.posture === 'standing')) out.onePiece = false;
@@ -53,7 +58,7 @@ export function planAnimal(asked: AnimalDesign): AnimalPlan {
 
 interface Built { m: Maker; tall: number }
 function build(d: AnimalDesign, params: ParamSet, H: number): Built {
-  const m = new Maker(params), L = LOOKS[d.species];
+  const m = new Maker(params), L = lookOf(d);
   return d.posture === 'fours' ? fours(d, L, m, H) : d.posture === 'arms' ? octopus(d, L, m, H) : d.posture === 'low' ? (d.species === 'turtle' ? turtle : whale)(d, L, m, H) : upright(d, L, m, H);
 }
 
@@ -159,7 +164,7 @@ function whale(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
   if (d.tail !== 'none') {
     const long = L.tailL * H * p.tail, r = (L.tailW * H) / 2, tl = m.def('Tail', solidCounts([{ r: 0, z: 0 }, { r: 0.3 * r, z: 0.03 * long }, { r: 0.42 * r, z: 0.3 * long }, { r: 0.68 * r, z: 0.7 * long }, { r, z: long }], P), 'main', { before: ['The tail, from its narrow end.', FIRM] });
     m.make('Tail', tl);
-    const round = m.slope(body, 4), n = body.def.rings[round - 1].count, st = ((m.mid(body, round) - 1 + n / 2) % n) + 1, s = m.site('Tail', tl, 1, 3), o = m.open('Tail', tl, body, round, st, { ways: ['out', 'up'], turn: at(s.spot, 'top') });
+    const round = m.slope(body, 4), n = body.def.rings[round - 1].count, st = ((m.mid(body, round) - 1 + n / 2) % n) + 1, s = m.site('Tail', tl, 1, Math.min(3, tl.rounds.length)), o = m.open('Tail', tl, body, round, st, { ways: ['out', 'up'], turn: at(s.spot, 'top') });
     explain(m, `Tail: sew the open edge to Rnds ${o.from} to ${o.to} of the body, in the middle of the back, so that it rises to its end.`);
     if (d.tail === 'fluke') {
       const fl = 0.42 * H * p.tail, wide = 0.26 * H * p.tail, f = m.def('Fluke', flatCounts(fl, (t) => wide * (t < 0.6 ? Math.sin((t / 0.6) * 0.5 * Math.PI) ** 0.85 : 1 - 0.5 * ((t - 0.6) / 0.4)), P), 'main', { flat: true, before: ['One half of the tail fin, from its tip in.', FLAT] });

@@ -84,5 +84,24 @@ export function animal(species: Species, over: Partial<AnimalDesign> = {}): Anim
     ...over,
   };
 }
+/** Whose part each kind is: chosen for another animal, it brings its measures along (long ears on a bear are a bunny's). */
+const OWNER = {
+  ears: { round: 'bear', pointed: 'cat', long: 'bunny', floppy: 'dog', big: 'elephant', side: 'sheep' },
+  muzzle: { round: 'bear', pointed: 'fox', snout: 'pig', beak: 'penguin', bill: 'duck', trunk: 'elephant' },
+  arms: { arms: 'bear', wings: 'duck', flippers: 'penguin' },
+  legs: { legs: 'bear', feet: 'penguin' },
+  tail: { ball: 'bear', long: 'cat', thin: 'mouse', bushy: 'fox', thick: 'dragon', curl: 'pig', stub: 'penguin', fluke: 'whale' },
+} as const satisfies Record<string, Record<string, Species>>;
+const MEASURES = { ears: ['earL', 'earW', 'earUp'], muzzle: ['muzzleW', 'muzzleDeep', 'muzzleUp'], arms: ['armL', 'armW'], legs: ['legL', 'legW'], tail: ['tailL', 'tailW'] } as const;
+export function lookOf(d: AnimalDesign): Look {
+  const out = { ...LOOKS[d.species] }, own = PRESETS[d.species];
+  for (const part of ['ears', 'muzzle', 'arms', 'legs', 'tail'] as const) {
+    if (d[part] === own[part] || d[part] === 'none') continue;
+    const from = LOOKS[(OWNER[part] as Record<string, Species>)[d[part]]];
+    for (const k of MEASURES[part]) out[k] = from[k];
+  }
+  return out;
+}
+
 /** Colour keys of the pattern. */
 export const ROLE_KEY: Record<Role, string> = { main: 'A', light: 'B', dark: 'C', accent: 'D', blush: 'E', thread: 'K' };

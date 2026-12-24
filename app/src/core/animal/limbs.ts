@@ -87,7 +87,8 @@ export function belly(g: Stage) {
 export function backParts(g: Stage, above: number) {
   const { d, m, body, head, H, hw } = g;
   if (d.extras.includes('wings')) {
-    const long = 0.42 * H, wide = 0.32 * H, def = m.def('Back wing', flatCounts(long, (t) => wide * (0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, 0.72 * t + 0.02)) ** 0.8), m.params), 'accent', { flat: true, before: ['A wing, from its tip in.', FLAT] }), names = both(m, 'back wing', def);
+    // no wider at the seam (0.83 of its width) than the back is high
+    const long = 0.42 * H, wide = Math.min(0.32 * H, (0.64 * m.tall(body)) / 0.83), def = m.def('Back wing', flatCounts(long, (t) => wide * (0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, 0.72 * t + 0.02)) ** 0.8), m.params), 'accent', { flat: true, before: ['A wing, from its tip in.', FLAT] }), names = both(m, 'back wing', def);
     const edge = (def.rings[def.rounds.length - 1].count / 2) * m.w, deg = 142 * RAD, top = m.roundAt(body, 0.86 * m.tall(body)), low = m.roundAt(body, Math.max(0.2 * m.tall(body), m.up(body, top) - edge)), line = m.slant(body, top, low, deg, edge, [1, 1]), ways: Ways = ['out', 'up'];
     m.flat(names[0], body, [top, line.left[0]], [low, line.left[1]], { ways }, `Wings on the back: sew the edge of each shut over Rnds ${low} to ${top} on the back, ${m.apart(body, top, Math.PI - deg, 0)} stitches apart at Rnd ${top}, so that they stand out to the sides.`);
     m.flat(names[1], body, [top, line.right[0]], [low, line.right[1]], { ways });

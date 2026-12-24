@@ -95,7 +95,26 @@ describe('a design changed', () => {
     for (const tail of TAILS) go({ tail });
     for (const e of EXTRAS) go({ extras: [e] });
     for (const posture of ['sitting', 'standing', 'fours'] as const) go({ posture });
+    // where parts were once in each other's way
+    for (const [s, over] of [['mouse', { extras: ['horns'] }], ['elephant', { extras: ['horns', 'tusks'] }], ['dragon', { extras: ['eyebumps'] }], ['bear', { posture: 'standing', extras: ['wings'], tail: 'thin' }], ['frog', { ears: 'big', muzzle: 'beak' }]] as [Species, Partial<AnimalDesign>][]) plain(animal(s, over), `${s} ${JSON.stringify(over)}`);
+  }, 20000);
+  it('a part taken from another animal has the size it has there', () => {
+    const b = animal('bear'), rounds = (d: AnimalDesign, name: string) => planAnimal(d).defs.find((x) => x.name === name)!.rounds.length;
+    expect(rounds({ ...b, ears: 'long' }, 'Ear')).toBeGreaterThan(2 * rounds(b, 'Ear'));
+    expect(rounds({ ...b, tail: 'long' }, 'Tail')).toBeGreaterThan(3 * rounds(b, 'Tail'));
+    expect(rounds({ ...b, muzzle: 'trunk' }, 'Trunk')).toBeGreaterThan(2 * rounds(b, 'Muzzle'));
   });
+  it('mixes without parts in each other’s way', () => {
+    let s = 7;
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; }, one = <T>(a: readonly T[]) => a[Math.floor(rnd() * a.length)];
+    for (let k = 0; k < 60; k++) {
+      const b = animal(one(SPECIES)), low = b.posture === 'low' || b.posture === 'arms';
+      const d = { ...b, posture: low ? b.posture : one(['sitting', 'standing', 'fours'] as const), ears: one(EARS), muzzle: one(MUZZLES), arms: one(ARMS), legs: one(LEGS), tail: one(TAILS), extras: EXTRAS.filter(() => rnd() < 0.3), onePiece: rnd() < 0.3 };
+      const p = planAnimal(d), c = compilePattern(p.text);
+      expect(c.diagnostics.map((x) => x.message), `${d.species} ${d.posture} ${d.ears} ${d.muzzle} ${d.arms} ${d.legs} ${d.tail} ${d.extras.join('+')}`).toEqual([]);
+      expect(Math.abs(p.heightCm / d.sizeCm - 1)).toBeLessThan(0.06);
+    }
+  }, 40000);
   it('follows its proportions', () => {
     const b = animal('bear'), most = (d: AnimalDesign, name: string) => Math.max(...planAnimal(d).defs.find((x) => x.name === name)!.rounds.map((r) => r.count));
     expect(most({ ...b, proportions: { ...b.proportions, head: 1.3 } }, 'Head')).toBeGreaterThan(most(b, 'Head'));
@@ -113,6 +132,12 @@ describe('a design changed', () => {
     const p = planAnimal(animal('bear', { extras: ['tusks'] }));
     expect(p.warnings.join()).toContain('Tusks go beside a trunk');
     expect(p.text).not.toContain('Tusk');
+    const names = (d: AnimalDesign) => planAnimal(d).defs.map((x) => x.name);
+    expect(names(animal('frog', { extras: ['eyebumps', 'horns', 'eyepatches'] }))).not.toContain('Horn');
+    expect(names(animal('octopus', { muzzle: 'beak' }))).not.toContain('Beak');
+    expect(names(animal('sheep', { extras: ['wool', 'spikes'] }))).not.toContain('Spike');
+    expect(names(animal('whale', { tail: 'ball' }))).toContain('Fluke');
+    expect(names(animal('bear', { tail: 'fluke' }))).not.toContain('Fluke');
     expect(() => planAnimal(animal('bear', { sizeCm: 200 }))).toThrow(AnimalError);
     expect(() => planAnimal(animal('bear', { posture: 'low' }))).toThrow(/made close to the ground/);
     expect(() => planAnimal(animal('whale', { posture: 'sitting' }))).toThrow(/does not sit or stand/);

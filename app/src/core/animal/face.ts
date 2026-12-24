@@ -33,9 +33,9 @@ export function face(g: Stage) {
 /** Eyes on small balls on top of the head. */
 function bumps(g: Stage, mm: number) {
   const { m, head, L, hw } = g, r = 0.17 * hw, def = m.def('Eye bump', atLeast(4, solidCounts(eggDown(r, 2 * r, 0.8 * r), m.params)), 'main', { before: ['A bump for an eye, from its top down.', FIRM] });
-  const names = both(m, 'eye bump', def), round = m.slope(head, L.eyeUp), [l, q] = m.pair(head, round, L.eyeOut * RAD), s = m.site('', def, 1, Math.min(def.rounds.length, 4), { down: true });
+  const names = both(m, 'eye bump', def), round = m.slope(head, Math.max(48, L.eyeUp)), out = Math.max(40, L.eyeOut), [l, q] = m.pair(head, round, out * RAD), s = m.site('', def, 1, Math.min(def.rounds.length, 4), { down: true });
   const over = m.open(names[0], def, head, round, l, { ways: ['up'], turn: at(s.spot, 'front') });
-  explain(m, `Eye bumps: sew them to Rnds ${over.from} to ${over.to} on top of the head, ${m.apart(head, round, L.eyeOut * RAD, m.radius(def))} stitches apart at the front.`);
+  explain(m, `Eye bumps: sew them to Rnds ${over.from} to ${over.to} on top of the head, ${m.apart(head, round, out * RAD, m.radius(def))} stitches apart at the front.`);
   m.open(names[1], def, head, round, q, { ways: ['up'], turn: at(s.spot, 'front') });
   const er = Math.max(2, Math.min(def.rounds.length - 1, m.slope(s, 22)));
   names.forEach((n, k) => m.say(`eye on ${n}: ${howEyes(g, mm)}at ${m.spotOn(s, er, m.mid(s, er))}.`, ...(k ? [] : [g.d.eyes === 'stitched' ? `Eyes: embroider a dot of about ${mm} mm on the front of each bump, at Rnd ${er}.` : `Eyes: one ${mm} mm safety eye in the front of each bump, at Rnd ${er}. Put it in before you stuff the bump.`])));
@@ -138,14 +138,15 @@ function cheeks(g: Stage) {
   m.say(`sew ${names[1]} to ${head.name}: laid flat, ${m.centred(head, round, q)}.`);
 }
 function horns(g: Stage) {
-  const { m, head, L, hw } = g, r = (L.earW * hw) / 2, def = m.def('Horn', solidCounts(horn(r, L.earL * hw), m.params), 'light', { before: ['A horn, from its point.', FIRM] }), names = both(m, 'horn', def);
+  // beside ears the horns stay slim, however large the ears are
+  const { m, head, L, hw } = g, r = (Math.min(0.22, L.earW) * hw) / 2, def = m.def('Horn', solidCounts(horn(r, Math.min(0.36, L.earL) * hw), m.params), 'light', { before: ['A horn, from its point.', FIRM] }), names = both(m, 'horn', def);
   const alone = g.d.ears === 'none', round = m.slope(head, alone ? 52 : 50), deg = alone ? 74 : 40, [l, q] = m.pair(head, round, deg * RAD), over = m.open(names[0], def, head, round, l, { ways: ['up'] });
   explain(m, `Horns: sew them to Rnds ${over.from} to ${over.to} on top of the head, ${m.apart(head, round, deg * RAD, m.radius(def))} stitches apart at the front.`);
   m.open(names[1], def, head, round, q, { ways: ['up'] });
 }
 function tusks(g: Stage) {
-  const { m, head, hw } = g, r = 0.05 * hw, def = m.def('Tusk', solidCounts(horn(r, 0.24 * hw), m.params, { ring: 5 }), 'light', { before: ['A tusk, from its point.', LIGHT] }), names = both(m, 'tusk', def);
-  const round = m.slope(head, -22), deg = 27, [l, q] = m.pair(head, round, deg * RAD), over = m.open(names[0], def, head, round, l, { ways: ['forwards'] });
+  const { m, head, L, hw } = g, r = 0.05 * hw, def = m.def('Tusk', solidCounts(horn(r, 0.33 * hw), m.params, { ring: 5 }), 'light', { before: ['A tusk, from its point.', LIGHT] }), names = both(m, 'tusk', def);
+  const round = m.slope(head, -22), beside = Math.asin(Math.min(0.8, L.muzzleW * g.d.proportions.muzzle)) / RAD + 11, deg = Math.max(27, g.d.muzzle === 'trunk' ? beside : 0), [l, q] = m.pair(head, round, deg * RAD), over = m.open(names[0], def, head, round, l, { ways: ['forwards'] });
   explain(m, `Tusks: sew them to Rnds ${over.from} to ${over.to} of the head, one on either side of the trunk.`);
   m.open(names[1], def, head, round, q, { ways: ['forwards'] });
 }
@@ -155,7 +156,7 @@ function tusks(g: Stage) {
 export function ears(g: Stage) {
   const { d, L, m, head, hw } = g;
   if (d.ears === 'none') return;
-  const P = m.params, k = d.proportions.ears, long = L.earL * hw * k, wide = L.earW * hw * k;
+  const P = m.params, k = d.proportions.ears, long = L.earL * hw * k, wide = Math.min(L.earW * hw * k, 0.92 * m.tall(head));
   const make = (counts: number[], role: Parameters<typeof m.def>[2], what: string) => { const def = m.def('Ear', counts, role, { flat: true, before: [what, FLAT] }), [l, r] = both(m, 'ear', def); return { def, l, r, edge: (def.rings[counts.length - 1].count / 2) * m.w }; };
   if (d.ears === 'floppy') {
     const e = make(flatCounts(long, (t) => wide * (t < 0.35 ? Math.sin((t / 0.35) * 0.5 * Math.PI) ** 0.6 : 1 - 0.42 * ((t - 0.35) / 0.65)), P), 'dark', 'An ear, from its rounded tip up.');
