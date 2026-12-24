@@ -14,7 +14,8 @@ function work(r: PatternRecord): Got {
   const p = r.graph ?? compilePattern(r.text).pattern;
   if (!p) return null;
   const q = quickShape(p), colors = new Map((p.meta.palette ?? []).flatMap((c) => (c.hex ? [[c.key, c.hex] as const] : [])));
-  if (q?.kind === 'side' || (q && p.graph.nodes.length > CHARTED)) return { quick: q, colors };
+  // a mandala is its colours: rings of yarn say more than a chart in black
+  if (q?.kind === 'side' || (q && (p.graph.nodes.length > CHARTED || (r.design?.generator === 'mandala' && colors.size > 1)))) return { quick: q, colors };
   const chart = !r.graph && p.graph.nodes.length <= 2 * CHARTED ? chartImage(r.text) : undefined;
   return chart ? { chart } : q ? { quick: q, colors } : null;
 }
