@@ -11,6 +11,11 @@ The lace ball page and the new ball designs come first (approved: merge when gre
 | 3 | **Paste in almost any pattern**: read patterns as people write them, ask about what is unclear, then count, chart, 3D | before and after on a set of loosely written patterns, the page | started (branch `paste-in`); before: none of six ordinary patterns could be read |
 | 4 | **Crochet along**: the counter shows the stitch being worked, in the chart and in 3D, and what comes next | pictures or a short recording, the page | done, reviewed and shown (branch `crochet-along`, 1c99943); waits for the owner's word to go live |
 | 5 | **Lace shawls**: triangles, half circles, crescents, with blocking | pictures, two full patterns, a working page | started (branch `shawls`): the core and pictures first, then the page |
+| 1 | **Animal builder**: parts, proportions, where to sew each part, the whole stuffed animal in 3D | pictures of several animals, two full patterns, a working page | sixteen animals, sewing lines, the 3D view and the page (`#/animals`) done on branch `animals`; to be seen by the owner before anything goes live. At release: number and golden hashes for "Surprise me" |
+| 2 | **Stiffened lace in other shapes**: bells, eggs, icicles, trees, angels, lantern covers, fitted over a form whose size is worked out | pictures of each shape, two full patterns, a working page | started (branch `lace-forms`) |
+| 3 | **Paste in almost any pattern**: read patterns as people write them, ask about what is unclear, then count, chart, 3D | before and after on a set of loosely written patterns, the page | |
+| 4 | **Crochet along**: the counter shows the stitch being worked, in the chart and in 3D, and what comes next | pictures or a short recording, the page | |
+| 5 | **Lace shawls**: triangles, half circles, crescents, with blocking | pictures, two full patterns, a working page | |
 | 6 | **Design audit of the whole app** (owner, 2026-12-24: "After everything do a general app design audit. Make sure the organization and placement makes sense"): where things are, what they are called, how they are grouped, whether a newcomer finds them; computer and phone | findings with pictures, clear fixes made, larger moves proposed with before and after | after 1 to 5 |
 
 Rules for all of them:

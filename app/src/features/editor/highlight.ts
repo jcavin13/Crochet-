@@ -8,7 +8,7 @@ const SEV_RANK: Record<Severity, number> = { info: 1, warning: 2, error: 3 };
 const STITCH_RE = /\b(?:ch|sl\s?st|slst|ss|sc|hdc|dc|tr|dtr|htr|trtr|inc|dec|invdec|picot|puff|pc|popcorn|cl|bobble|shell|v-st|vst|mr|join|sk|skip|miss|turn|fasten off|fo|[fb]p(?:sc|hdc|dc|tr)|(?:sc|hdc|dc|tr|dtr)\d+tog)\b/gi;
 const LABEL_RE = /^(\s*)((?:rnds?|rounds?|rows?|r)\s*\d+(?:\s*-\s*\d+)?|foundation|start|setup)(\s*:)/i;
 const HEADER_RE = /^(\s*)([A-Za-z][\w-]*)(\s*:)/;
-const PROJECT_RE = /^(\s*)(?:piece\s+[^:]+|make\s+[^:]+|seam(?:\s*\([^)]*\))?|assembly|border(?:\s*\([^)]*\))?)\s*:/i;
+const PROJECT_RE = /^(\s*)(?:piece\s+[^:]+|make\s+[^:]+|seam(?:\s*\([^)]*\))?|assembly|border(?:\s*\([^)]*\))?|sew\s+[^:]+?\s+to\s+[^:]+|hold\s+[^:]+|(?:eyes?|eyebrows?|nose|nostrils|mouth|whiskers|cheeks|embroidery)\s+on\s+[^:]+)\s*:/i;
 
 /** Token class for each UTF-16 unit of `line`. `inHeader`: we are still above the first round. */
 export function tokenizeLine(line: string, inHeader: boolean): Tok[] {
@@ -19,7 +19,7 @@ export function tokenizeLine(line: string, inHeader: boolean): Tok[] {
   if (hash >= 0) fill(hash, line.length, 'comment');
   const code = line.slice(0, codeEnd);
 
-  // project lines (spec/project.md): "piece Square:", "make Motif 2:", "seam (B):", "assembly:", "border (C):"
+  // project lines (spec/project.md): "piece Square:", "make Motif 2:", "seam (B):", "assembly:", "border (C):", "sew Left ear to Head:", "hold Body:", "eyes on Head:"
   const proj = PROJECT_RE.exec(code);
   if (proj) {
     fill(proj[1].length, proj[0].length, 'label');

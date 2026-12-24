@@ -70,7 +70,8 @@ export type SimMode = 'blocked' | 'table' | 'free' | 'stuffed' | 'ball';
  * rows, and anything the count rule calls flat in its last round.
  */
 export function flatIntended(graph: Graph, flat: { rounds: { closing?: boolean }[]; final: RoundClass }, paramsId?: string): boolean {
-  if (flat.rounds.some((r) => r.closing)) return false;
+  // pieces sewn together into one object
+  if (graph.sewing || flat.rounds.some((r) => r.closing)) return false;
   return graph.spaces.some((s) => s.kind === 'chsp') || !!paramsId?.startsWith('thread') || !!graph.pieces?.length
     || graph.rounds.some((r) => r.kind === 'row') || flat.final === 'flat';
 }
@@ -91,7 +92,7 @@ export const MODE_TEXT: Record<SimMode, string> = {
  * in crochet cotton, where the free state's crumpling is the thread's lack of stiffness (a moss-stitch
  * throw in worsted has chain spaces but is not thread).
  */
-export interface PieceKind { rows: boolean; border: boolean; closed: boolean; lace: boolean; thread?: boolean }
+export interface PieceKind { rows: boolean; border: boolean; closed: boolean; lace: boolean; thread?: boolean; /** its pieces are sewn together into one object */ sewn?: boolean }
 
 export function pieceKind(graph: Graph, flat: { rounds: { closing?: boolean }[] } | null, paramsId?: string): PieceKind {
   const kinds = graph.rounds.map((r) => r.kind);
@@ -99,9 +100,10 @@ export function pieceKind(graph: Graph, flat: { rounds: { closing?: boolean }[] 
   return {
     rows: nRows > 0 && nRows * 2 >= kinds.length,
     border: nRows > 0 && nRows < kinds.length,
-    closed: !!flat?.rounds.some((r) => r.closing),
+    closed: !!graph.sewing || !!flat?.rounds.some((r) => r.closing),
     lace: graph.spaces.some((s) => s.kind === 'chsp') || !!paramsId?.startsWith('thread'),
     thread: !!paramsId?.startsWith('thread'),
+    ...(graph.sewing ? { sewn: true } : {}),
   };
 }
 
@@ -116,6 +118,7 @@ const STANDING_TEXT = 'On a table: a hollow piece, drawn in the shape it has in 
  */
 export const turnedByRows = (k: PieceKind, filled: boolean) => k.rows && !filled;
 
+const SEWN_TEXT = 'Stuffed: every part filled and sewn on where the pattern says. Move the slider to see it put together, part by part.';
 export function modeText(mode: SimMode, k: PieceKind, hollow = false): string {
   if (mode === 'blocked') {
     return k.closed
@@ -125,6 +128,7 @@ export function modeText(mode: SimMode, k: PieceKind, hollow = false): string {
         : MODE_TEXT.blocked;
   }
   if (mode === 'table') return hollow ? STANDING_TEXT : MODE_TEXT.table;
+  if (mode === 'stuffed' && k.sewn) return SEWN_TEXT;
   if (mode === 'stuffed' || mode === 'ball') return MODE_TEXT[mode];
   const grown = k.rows ? (k.border ? 'grown row by row, then its border' : 'grown row by row') : 'grown round by round';
   const why = k.closed

@@ -11,7 +11,7 @@ import {
 import {
   buildSteps, colorStepAt, jumpToNode, jumpToRound, migrateProgress, newProgress, patternAst, patternHash, positionOf,
   reconcile, reset as resetProgress, setGranularity, setNote,
-  stepAt, undo as undoProgress, type CounterProgress, type Granularity, type Step, type StepList,
+  sewingSteps, stepAt, undo as undoProgress, type CounterProgress, type Granularity, type Step, type StepList,
 } from '@/core/counter';
 import { advance, back, placeAt, positionAt, roundEnd, roundName, sayPlace, stepSaid, type Hint, type Place } from '@/core/along';
 import type { Pattern } from '@/core/graph';
@@ -185,6 +185,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const finished = pos.finished;
   const place = useMemo(() => placeAt(list, graph, nodeIndex), [list, graph, nodeIndex]);
   const text = useMemo(() => sayPlace(graph, list, place, terms, hand), [graph, list, place, terms, hand]);
+  const toSew = useMemo(() => (finished ? sewingSteps(pattern) : []), [finished, pattern]);
   // the end-of-round prompt, stored so a reload at a checkpoint still asks to count (I4); it only
   // applies while the pointer is still where that round's last tap left it
   const [savedCp, setSavedCp] = usePersistentState<SavedCheckpoint | null>(checkpointKey(id), null);
@@ -501,7 +502,8 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
             <div className="ctr-done">
               {!pictureView && <div className="ctr-done__badge"><Icon name="check" size={40} /></div>}
               <p className="ctr-done__title">Finished!</p>
-              <p className="ctr-done__body">Fasten off and weave in the ends.{p && <> Worked over {fmtDuration(p.updatedAt - p.startedAt)}.</>}</p>
+              <p className="ctr-done__body">{toSew.length ? 'Every piece is made. Now sew them together:' : 'Fasten off and weave in the ends.'}{p && <> Worked over {fmtDuration(p.updatedAt - p.startedAt)}.</>}</p>
+              {toSew.length > 0 && <ol className="ctr-sew" data-testid="ctr-sew">{toSew.map((t) => <li key={t}>{t}</li>)}</ol>}
             </div>
           ) : checkpoint !== null && end ? (
             <EndWords end={end} name={roundName(graph, checkpoint)} note={p?.notes[checkpoint + 1]} banner={nextBanner} onDifferent={() => setCountOpen(checkpoint)} />

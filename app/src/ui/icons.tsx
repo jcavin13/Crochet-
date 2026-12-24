@@ -6,7 +6,7 @@ export type IconName =
   | 'sun' | 'moon' | 'auto' | 'plus' | 'search' | 'upload' | 'download' | 'trash' | 'copy'
   | 'more' | 'close' | 'check' | 'alert' | 'error' | 'chevron-right' | 'chevron-left' | 'grid' | 'hook'
   | 'pattern' | 'gear' | 'vintage' | 'help' | 'doily' | 'blanket' | 'edging' | 'pixel' | 'chevron-down'
-  | 'hat' | 'ball' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move' | 'paste';
+  | 'hat' | 'ball' | 'paw' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move' | 'turn-left' | 'turn-right' | 'paste';
 
 const paths: Record<IconName, string> = {
   home: 'M4 11l8-7 8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5z',
@@ -53,6 +53,8 @@ const paths: Record<IconName, string> = {
   pixel: 'M4 4h4v4H4zM10 10h4v4h-4zM16 4h4v4h-4zM4 16h4v4H4zM16 16h4v4h-4z',
   // a cap with a folded rib
   hat: 'M5 14.5C5 8.5 8 5 12 5s7 3.5 7 9.5M12 5V3M3.5 14.5h17V20h-17zM8 14.5V20M12 14.5V20M16 14.5V20',
+  // a paw print
+  paw: 'M12 11.5c-2.6 0-5 2.3-5 4.7 0 1.8 1.2 2.8 2.7 2.8.9 0 1.4-.5 2.3-.5s1.4.5 2.3.5c1.5 0 2.7-1 2.7-2.8 0-2.4-2.4-4.7-5-4.7zM5.2 13.2a1.6 2 0 1 0 0-4 1.6 2 0 0 0 0 4zM9.2 9a1.6 2.1 0 1 0 0-4.2 1.6 2.1 0 0 0 0 4.2zM14.8 9a1.6 2.1 0 1 0 0-4.2 1.6 2.1 0 0 0 0 4.2zM18.8 13.2a1.6 2 0 1 0 0-4 1.6 2 0 0 0 0 4z',
   // a lace ball on its loop, a net round it
   ball: 'M12 21a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15zM12 6V4.5M12 4.5a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4zM5.2 10.5c4 2.6 9.6 2.6 13.6 0M5.2 16.5c4-2.6 9.6-2.6 13.6 0M12 6c-3.4 4-3.4 11 0 15M12 6c3.4 4 3.4 11 0 15',
   'chevron-down': 'M5 9l7 7 7-7',
@@ -60,6 +62,9 @@ const paths: Record<IconName, string> = {
   redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
   'zoom-in': 'M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM16 16l4.5 4.5M11 8v6M8 11h6',
   'zoom-out': 'M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM16 16l4.5 4.5M8 11h6',
+  // a turntable, its front going to one side
+  'turn-left': 'M6.5 7.5C8 6.9 9.9 6.5 12 6.5c4.7 0 8.5 2 8.5 4.5s-3.8 4.5-8.5 4.5H8.5M11.5 12.5l-3 3 3 3',
+  'turn-right': 'M17.5 7.5C16 6.9 14.1 6.5 12 6.5c-4.7 0-8.5 2-8.5 4.5s3.8 4.5 8.5 4.5h3.5M12.5 12.5l3 3-3 3',
   move: 'M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20',
 };
 
