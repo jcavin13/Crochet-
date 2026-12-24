@@ -148,6 +148,11 @@ describe('one wording at a time', () => {
     const r = rounds('Row 1: Ch 21, sc in 2nd ch from hook and across. (20)\nRow 2: Ch 1, turn, *sc in next st, dc in next st* across. (20)\nRow 3: Ch 1, turn, sc in each dc and dc in each sc across. (20)');
     expect(r).toEqual(['Row 1: ch 21, sc in 2nd ch from hook, sc in each ch across. (20)', 'Rows 2-3: ch 1, *sc in next st, dc in next st* x10. (20)']);
   });
+  it('how many rounds, said behind them', () => {
+    const t = 'Rnd 1: 6 sc in MR\nRnd 2: inc around\nSc around for 3 more rounds.\nRnds 6-7: sc = 12';
+    expect(rounds(t).slice(2)).toEqual(['Rnds 3-7: sc in each st around. (12)']);
+    expect(rounds('Row 1: Ch 16. Sc in 2nd ch from hook and each ch across.\nRow 2: Ch 1, turn. Sc in each sc across.\nContinue row 2 for 14 rows.').at(-1)).toBe('Rows 2-16: ch 1, sc in each st across. (15)');
+  });
   it('what ends a run of equal rounds is done once', () => {
     expect(rounds('Rnd 1: 6 sc in MR\nRnd 2: inc around\nRnds 3-6: sc in each st around\nSl st in next st and fasten off.').slice(2)).toEqual(['Rnds 3-5: sc in each st around. (12)', 'Rnd 6: sc in each st around, join. (12) Fasten off.']);
   });

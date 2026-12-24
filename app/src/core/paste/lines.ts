@@ -323,7 +323,9 @@ export function sortLines(lines: CleanLine[]): Sorted {
       const isCount = /^[\s([=–-]*\d+[\s)\]]*(?:sts?|stitches|sc|dc|hdc|tr|htr)?[\s).\]]*$/i.test(text);
       // "in the next round we grow": said to the reader
       const chatty = !unfinished && st === 0 && /\b(?:i|i'm|i've|i'll|we|we're|we'll|you|you'll|you're|my|mine)\b/i.test(only) && !/\d|\beach\b|\baround\b|\bring\b|\btimes\b/i.test(only);
-      if (!heading && !once && !chatty && !NOTEY.test(only) && ((unfinished && (st > 0 || /[*)\]]/.test(text) || lower)) || goes || (!blankSince && isCount && !counted) || (!blankSince && !ended && (lower || st > 0)) || (!blankSince && ended && lower && st > 0 && open.t === 'round' && !/[)\]]/.test(lastTok!.v)))) {
+      // "Sc around for 12 more rounds." is an instruction of its own
+      const more = !unfinished && /^\W*[A-Z]/.test(text) && /\bfor\s+(?:the\s+)?(?:next\s+)?\w+\s+(?:more\s+)?(?:rounds?|rnds?|rows?)\b/i.test(only);
+      if (!heading && !once && !more && !chatty && !NOTEY.test(only) && ((unfinished && (st > 0 || /[*)\]]/.test(text) || lower)) || goes || (!blankSince && isCount && !counted) || (!blankSince && !ended && (lower || st > 0)) || (!blankSince && ended && lower && st > 0 && open.t === 'round' && !/[)\]]/.test(lastTok!.v)))) {
         open.toks.push(...toks); if (!open.lines.includes(l.line)) open.lines.push(l.line);
         return;
       }
@@ -359,7 +361,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
 
     // the title: the first line that is no instruction
     const heading = headingOf(l, only, toks);
-    if (!title && !hasWork(part) && !parts.length && !/^(?:\W*(?:foundation|start|begin|make|work|with|a)\b[^.]{0,20})?\bch(?:ain)?s?\b[^.]*\bmultiples?\s+of\b/i.test(only) && !(heading && heading.make > 1 && partAhead(i)) && (st === 0 || !instructs(words)) && only.length <= 110 && !(/[:=]/.test(only.slice(0, -1)) && st > 0) && !before) {
+    if (!title && !pending && !hasWork(part) && !parts.length && !words.some((x, k) => isW(x, 'mr') && words[k + 1]?.k === 'num') && !/^(?:\W*(?:foundation|start|begin|make|work|with|a)\b[^.]{0,20})?\bch(?:ain)?s?\b[^.]*\bmultiples?\s+of\b/i.test(only) && !(heading && heading.make > 1 && partAhead(i)) && (st === 0 || !instructs(words)) && only.length <= 110 && !(/[:=]/.test(only.slice(0, -1)) && st > 0) && !before) {
       title = only.replace(/[\s:–.-]+$/, '').replace(/^(["'])(.*)\1$/, '$2').replace(/"/g, ''); titleLine = l.line; titles.add(bare.toLowerCase()); titles.add(title.toLowerCase());
       why.set(l.line, 'the title');
       return;
@@ -397,6 +399,8 @@ export function sortLines(lines: CleanLine[]): Sorted {
       if (before0?.t === 'free' && !blankSince && /\b(?:remaining|rest of the|other)\b[^.]*\bch(?:ains?|s)?\b/i.test(only) && part!.blocks.every((x) => x.t !== 'round')) { before0.toks.push(...toks); before0.lines.push(l.line); open = before0; return; }
       if (!part || pending) settle(undefined);
       const b: Block & { t: 'free' } = { t: 'free', toks, lines: [l.line] };
+      // "Magic ring, 6 sc. (6)" is the first round, and the list goes on with 2.
+      if (!hasWork(part) && next === 1 && words.some((x) => isW(x, 'mr')) && words.some((x) => x.k === 'stitch' && x.v !== 'slst')) next = 2;
       part!.blocks.push(b); open = b; return;
     }
     if (hasWork(part) && !NOTEY.test(only) && words.some((x) => isW(x, 'rep', 'fo', 'turn', 'join')) && !isW(words[0], 'the', 'if')) {

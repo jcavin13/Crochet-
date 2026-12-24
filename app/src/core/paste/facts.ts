@@ -47,6 +47,7 @@ export function gatherFacts(lines: CleanLine[], sorted: Sorted): Facts {
   const all = lines.map((l) => l.text).join('\n');
 
   for (const f of sorted.facts) for (const def of definitions(f.toks)) define(facts, def.left, def.right);
+  inPassing(facts, sorted);
   colours(facts, sorted);
   for (const f of sorted.facts) chainFacts(facts, f.toks);
   facts.names.sort((a, b) => b.words.length - a.words.length);
@@ -171,6 +172,28 @@ function define(f: Facts, left: Tok[], right: Tok[]): void {
   const inner = items.length === 1 && items[0].i === 'group' ? items[0].items : items;
   const single = inner.length === 1 && (inner[0].i === 'tog' || inner[0].i === 'special');
   set(f, clean, name, { name, items: inner, single });
+}
+
+/** "5 dc in next sc (shell made)", "(2 dc, ch 2, 2 dc) in next sp (fan made)": the name is given in passing. */
+function inPassing(f: Facts, s: Sorted): void {
+  for (const b of s.parts.flatMap((p) => p.blocks)) {
+    if (b.t === 'note') continue;
+    const t = join(b.toks);
+    for (let i = 3; i < t.length - 1; i++) {
+      if (!isW(t[i], 'made', 'completed') || t[i - 1].k !== 'special' || !(isP(t[i - 2], '(') || isP(t[i - 3], '(')) || !isP(t[i + 1], ')')) continue;
+      const name = t[i - 1].v;
+      if (f.defs.has(name) || !['shell', 'vst'].includes(name)) continue;
+      // back to the place, and what goes into it
+      let a = i - 2; while (a > 0 && !isP(t[a], '(')) a--;
+      let p = a - 1; while (p > 0 && !(isW(t[p], 'in') && (t[p - 1].k === 'stitch' || isP(t[p - 1], ')')))) { if (isP(t[p], ',') || isP(t[p], '*') || isP(t[p], ';')) break; p--; }
+      if (!isW(t[p], 'in')) continue;
+      let q = p - 1;
+      if (isP(t[q], ')')) { while (q > 0 && !isP(t[q], '(')) q--; } else if (t[q - 1]?.k === 'num') q--; else continue;
+      const items = Phrases.read(t.slice(q, p), { colour: () => undefined });
+      const inner = items.length === 1 && items[0].i === 'group' ? items[0].items : items;
+      if (inner.length && inner.every((x) => x.i === 'st' || x.i === 'ch')) f.defs.set(name, { name, items: inner, single: false });
+    }
+  }
 }
 
 /** "(dc, ch 1, dc) all in the same st or space" — the tail about the place says nothing more. */

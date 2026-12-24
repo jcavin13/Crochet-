@@ -143,6 +143,12 @@ class Reader {
     const got = takeCount(join(t));
     if (got.count) { count = got.count; t = got.toks; } else if (fromLabel) count = fromLabel;
     let items = this.items(t).filter((x) => { if (x.i !== 'told') return true; this.f.chains.push({ ...(x.n !== undefined ? { n: x.n } : {}), counts: x.counts, line: x.at.line }); return false; });
+    // "Rnds 5-9: sc": in every stitch
+    if (label) {
+      const does = items.filter((x) => !['note', 'color', 'turn', 'stay', 'ch', 'join', 'fo', 'loops'].includes(x.i));
+      const one = does[0];
+      if (does.length === 1 && one.i === 'st' && one.st !== 'slst' && one.n === undefined && !one.where) one.where = { p: 'each', unit: { u: 'any' }, ext: {} };
+    }
     const lostNumbers = unusedNumbers(named(join(t), this.f), items);
     const lostStitch = unusedStitch(named(join(t), this.f), items);
     if (coloured.length) items = [...coloured, ...items];
@@ -155,6 +161,8 @@ class Reader {
     const makes = (x: Item): boolean => ('where' in x && x.where?.p === 'ring' && !!x.where.make) || (x.i === 'rep' && x.items.some(makes));
     const k0 = items.findIndex((x) => x.i !== 'ch' && x.i !== 'color' && x.i !== 'note' && x.i !== 'loops');
     if (k0 > 0 && makes(items[k0]) && items.slice(0, k0).some((x) => x.i === 'ch')) { const c0 = items.findIndex((x) => x.i === 'ch'); items = [...items.slice(0, c0), { i: 'mr', at: items[k0].at }, ...items.slice(c0)]; }
+    // "Rows 1-2: Ch 41, sc in 2nd ch … across. Ch 1, turn, sc across.": two rows told in one line, not one row worked twice
+    const told2 = !!label && label.to > label.from && has(items, (x) => 'where' in x && x.where?.p === 'hook') && items.some((x) => x.i === 'ch' && x.n > 5);
     let other: Work['other'];
     if (got.weak) { const more = this.items(join(plainToks)).filter((x) => x.i !== 'told'); if (more.length > items.length) other = { items: [...coloured, ...more], ...(fromLabel ? { count: fromLabel } : {}) }; }
     const first = toks[0];
@@ -162,6 +170,7 @@ class Reader {
     return {
       id: this.ids++, items, ...(count ? { count } : {}), ...(other ? { other } : {}), from: label ? label.from : 0, to: label ? label.to : 0,
       kind: label ? (label.kind ?? 'round') : 'start', lines: [...lines], toks, ...(lostNumbers.length || lostStitch ? { unused: lostNumbers.length ? `The number ${lostNumbers.join(' and ')}` : `“${lostStitch}”` } : {}), said: this.said(toks), at, before: [],
+      ...(told2 ? { bad: 'Several rows are told together here; give each a line of its own' } : {}),
     };
   }
 
@@ -255,6 +264,14 @@ class Reader {
       add({ ...w, items, kind: last.kind, from: n + 1, to: n + even, at: { ...at, line: b.lines[0] } });
       return;
     }
+    // "Sc around for 2 rounds", "sc in each st for the next 4 rows": as many of them
+    let times = 1;
+    const f = t.findIndex((x, k) => isW(x, 'for') && t.slice(k + 1, k + 5).some((y, q, a) => y.k === 'num' && (isW(a[q + 1], 'rnd', 'row') || (isW(a[q + 1], 'more') && isW(t[k + 1 + q + 2], 'rnd', 'row')))));
+    if (f > 0 && t.slice(0, f).some((x) => x.k === 'stitch' || x.k === 'inc' || x.k === 'tog')) {
+      const e = t.findIndex((x, k) => k > f && isW(x, 'rnd', 'row'));
+      const n = t.slice(f, e).find((x) => x.k === 'num')!.n!;
+      if (n >= 1 && n <= 400) { const a = t[f], z = t[e]; const at = (x: Tok) => (x.line - 1) * 1e5 + x.start; b = { ...b, toks: b.toks.filter((x) => at(x) < at(a) || at(x) > at(z)) }; times = n; }
+    }
     const w = this.work(b.toks, undefined, b.lines);
     const many = numbered.length ? undefined : this.multiple(b);
     if (many) { w.items = [{ i: 'ch', n: many, at: w.items[0]?.at ?? { line: b.lines[0], start: 0, end: 0 } }]; delete w.unused; delete w.count; delete w.other; }
@@ -277,9 +294,11 @@ class Reader {
         prev.items = [...prev.items, ...w.items]; prev.lines.push(...b.lines); return;
       }
       // a round without a number after the numbered ones
-      add({ ...w, kind: prev.kind, from: prev.to + 1, to: prev.to + 1 });
+      add({ ...w, kind: prev.kind, from: prev.to + 1, to: prev.to + times });
       return;
     }
+    // (the rounds of a piece without any numbers)
+    if (times > 1 && prev) { for (let k = 0; k < times; k++) add({ ...w, id: this.ids++, lines: [...b.lines] }); return; }
     add(w);
   }
 
@@ -288,6 +307,8 @@ class Reader {
     const text = this.said(b.toks);
     const m = /\bmultiples?\s+of\s+(\d+)(?:\s*(?:sts?|stitches|chs?|chains?)\b)?((?:[\s,(]*(?:\+|plus|and|add)\s*\d+)*)/i.exec(text);
     if (!m || !/\bch(?:s|ains?)?\b/i.test(text)) return undefined;
+    // "Ch 101 (multiple of 4 + 1)": the number is there
+    if (/\bch(?:ain)?s?\s*\d+|\b\d+\s*ch(?:ain)?s?\b/i.test(text.slice(0, m.index))) return undefined;
     const by = parseInt(m[1], 10), rest = [...m[2].matchAll(/\d+/g)].reduce((a, x) => a + parseInt(x[0], 10), 0);
     if (by < 2 || by > 200) return undefined;
     const fits = (n: number) => n > rest && (n - rest) % by === 0;
@@ -323,8 +344,10 @@ class Reader {
   private repeatOf(t: Tok[], done = 0): { from: number; to: number; times?: number; upto?: number; note?: string; say?: Tok[] } | undefined {
     let i = 0;
     while (i < t.length && (t[i].k === 'p' || isW(t[i], 'then', 'now', 'continue', 'to', 'for', 'work', 'keep', 'pattern', 'in', 'this', 'way', 'going', 'on', 'like', 'as', 'established', 'manner', 'working', 'by', 'and', 'just'))) i++;
-    if (!isW(t[i], 'rep')) return undefined;
-    i++;
+    // "Continue row 2 for 14 rows"
+    const going = i > 0 && t.slice(0, i).some((x) => isW(x, 'continue', 'keep')) && isW(t[i], 'row', 'rnd') && t[i + 1]?.k === 'num' && t.slice(i + 2).some((x) => isW(x, 'for', 'until', 'till', 'times', 'more'));
+    if (!isW(t[i], 'rep') && !going) return undefined;
+    if (!going) i++;
     const lead = i;
     while (isW(t[i], 'the', 'last', 'these', 'this', 'that', 'previous', 'pattern', 'of', 'for')) i++;
     let from: number | undefined, to: number | undefined;
@@ -729,8 +752,8 @@ class Reader {
     const r = g.rounds.length - 1;
     const line = head.split('\n').length + base.length + 1;
     // (worked in the gaps between stitches, the stitches themselves are never "worked")
-    const gaps = /\bbetween\b/.test(ro.text) || /^(?:sl st|ss) in next (?:\d+ )?(?:ch-\d+ )?sps?, ch \d/.test(ro.text);
-    const unworked = res.diagnostics.some((d) => d.code === 'W_UNWORKED' && d.line >= line && !(gaps && /: 1 stitch /.test(d.message)));
+    const gaps = /\bbetween\b/.test(ro.text) || /^(?:sl st|ss) in next (?:\d+ )?(?:ch-\d+ )?sps?, ch \d/.test(ro.text) || onlySpaces(g, r);
+    const unworked = res.diagnostics.some((d) => d.code === 'W_UNWORKED' && d.line >= line && !(gaps && /: [12] stitch(?:es)? /.test(d.message)));
     const doubts = res.diagnostics.filter((d) => d.severity === 'warning' && d.line >= line && !['W_UNWORKED', 'W_PIECE_UNJOINED'].includes(d.code)).length;
     const m = madeIn(g, r);
     // stitches with nothing to go into: an edging for a piece that is not in the text
@@ -886,6 +909,14 @@ function rowHeight(st: string, f: Facts): number {
   return ({ sc: 6.175, hdc: 8.45, dc: 12.35, tr: 18.2 } as Record<string, number>)[us]! * k || 6.175;
 }
 
+/** A round of lace worked into spaces alone: the stitches between them are never worked, and nobody says so. */
+function onlySpaces(g: Graph, r: number): boolean {
+  const R = g.rounds[r]; if (!R || R.first < 0) return false;
+  let n = 0;
+  for (let i = R.first; i <= R.last; i++) for (const a of g.nodes[i].into) { if ('space' in a) n++; else if (a.node < R.first && g.nodes[i].type !== 'slst') return false; }
+  return n > 0;
+}
+
 /** Does the round slip into a space of the round below and then work into every other one but that? */
 function slippedOnly(g: Graph, r: number): boolean {
   const R = g.rounds[r];
@@ -906,7 +937,7 @@ const sayMade = (m: ReturnType<typeof madeIn>): string => (m.stitches ? `${m.sti
 // ---------------------------------------------------------------------------------------------------
 
 function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: ReturnType<typeof sortLines>, facts: Facts, parts: PartRead[], reader: Reader, answers: Answers): PasteResult {
-  const title = (sorted.title || 'Pasted pattern').replace(/[#\n]/g, ' ').trim();
+  const title = (sorted.title || parts.find((p) => p.part.name)?.part.name || 'Pasted pattern').replace(/[#\n]/g, ' ').trim();
   const many = parts.length > 1 || parts.some((p) => p.part.make > 1);
   const names = uniqueNames(parts, title);
   const out: { text: string; from: number[] }[] = [];
@@ -983,6 +1014,14 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
   if (many) {
     const good = parts.map((p, k) => ({ p, k })).filter(({ p }) => p.rows.length > 0);
     if (good.length) { put(''); for (const { p, k } of good) put(p.part.make > 1 ? `make ${p.part.make} ${names[k]}: ${names[k]}.` : `make ${names[k]}: ${names[k]}.`, p.part.line ? [p.part.line] : []); }
+  }
+  // "Repeat Rows 2 and 3 to the length you like": does the piece keep its width?
+  for (const q of reader.questions.values()) if (q.kind === 'rows') for (const p of parts) {
+    const n = p.rows.filter((r) => r.row.work.lines.includes(q.at.line)).map((r) => parseInt(/\d+/.exec(r.count)?.[0] ?? '', 10));
+    const from = p.rows.filter((r) => r.kind !== 'Foundation').map((r) => parseInt(/\d+/.exec(r.count)?.[0] ?? '', 10));
+    if (n.length < 6 || n.some(Number.isNaN)) continue;
+    const a = from[1] ?? n[0], z = n[n.length - 1];
+    if (Math.abs(z - a) > 2 && Math.abs(z - a) * 6 > a) reader.remarks.push({ line: q.at.line, kind: 'count', text: `Repeated like this, the rows go from ${a} to ${z} stitches. If the piece keeps its width, look at how the rows begin and end.` });
   }
   let text = out.map((o) => o.text).join('\n') + '\n';
   let res = compilePattern(text);

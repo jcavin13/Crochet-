@@ -719,7 +719,9 @@ export class Writer {
     }
     if ('ref' in w && w.ref !== undefined && this.refNeeded(w.ref)) return this.earlier(name, n, w, lp, made);
     switch (w.p) {
-      case 'ring': made(n ?? 1); s.same = 'ring'; { const t = `${c}${name} in ring`; return w.make && !this.madeRing() ? ['mr', t] : [t]; }
+      case 'ring': made(n ?? 1); s.same = 'ring'; { const t = `${c}${name} in ring`;
+        // "Rnd 1: 12 dc in ring" and nothing before it
+        if (!w.make && !this.madeRing() && !this.c.below.ring && !this.c.below.list.length && s.made === (n ?? 1) && s.run === 0) { this.remarks.push('The pattern does not say how the ring is made; a magic ring is taken.'); this.c.below.ring = true; return ['mr', t]; } return w.make && !this.madeRing() ? ['mr', t] : [t]; }
       case 'hook': return this.hook(name, n, w.n, made);
       case 'same': {
         if (ringy) { made(n ?? 1); return [`${c}${name} in ring`]; }
