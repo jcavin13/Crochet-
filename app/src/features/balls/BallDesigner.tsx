@@ -1,13 +1,10 @@
 /** The lace ball designer (#/balls): an ornament ball in fine cotton, drawn at once, tried on its balloon, and written out. */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { LabelWithNew } from '@/app/NewBadge';
-import { BALLS_IS_NEW } from '@/app/newFeatures';
+import { DesignerHeader } from '@/app/DesignerHeader';
 import { BALL_GENERATOR_VERSION, inTerms, type BallDesign, type BallPlan, type BallStyle } from '@/core/ball';
 import type { GeneratorCall } from '@/app/frozen/key';
 import { useSaveOpen } from '@/features/designer/DoilyDesigner';
-import { DesignerHeader } from '@/features/designer/Header';
 import { historyOf, record, redo, undo, type History } from '@/features/designer/history';
-import { RedoIcon, UndoIcon } from '@/features/designer/icons';
 import { ShapeBar } from '@/features/ornaments/ShapeBar';
 import { Button, Page, toast } from '@/ui';
 import { BallPicture } from './BallPicture';
@@ -84,20 +81,16 @@ export function BallPage({ state, commit, ball, barred, idle, lucky, top, undo: 
   const pick = (s: BallStyle) => commit(withStyle(state, s));
   return (
     <Page wide className="dz-page ht-page lb-page">
-      <DesignerHeader title={<LabelWithNew label="Lace ornaments" isNew={BALLS_IS_NEW} />} kind={null}
+      <DesignerHeader page="balls" kind="ball" picker={top} toolsRef={bar}
+        surprise={{ onClick: lucky.onNext, busy: lucky.busy }} history={{ undo: onUndo, redo: onRedo }}
         actions={<fieldset className="lb-actions" disabled={!final} aria-label="Save and open">{actions}</fieldset>}
         how={<>
           <p>A lace ball is an ornament in fine cotton. The lace is crocheted, wetted with starch or fabric stiffener and dried on a balloon. Then the balloon is let down and taken out.</p>
           <p>Every round is made as wide as the ball is there. Each ball is tried on its balloon before the pattern is ready: that gives the size to blow the balloon up to, and shows which rounds would lie too tight or too full.</p>
           <p>Surprise me keeps what you have chosen yourself and draws the rest. Sizes come from usual stitch sizes, so they are estimates.</p>
-        </>} />
-      {top}
-      <SurpriseBar bar={bar} state={state} lucky={lucky} onState={commit}>
-        <div className="dz-undo" role="group" aria-label="Undo and redo">
-          <button type="button" className="dz-iconbtn" aria-label="Undo" title="Undo" disabled={!onUndo} onClick={onUndo}><UndoIcon /></button>
-          <button type="button" className="dz-iconbtn" aria-label="Redo" title="Redo" disabled={!onRedo} onClick={onRedo}><RedoIcon /></button>
-        </div>
-      </SurpriseBar>
+        </>}>
+        <SurpriseBar state={state} lucky={lucky} onState={commit} />
+      </DesignerHeader>
       <Cards state={state} onPick={pick} idle={idle} />
       <div className="lb-main">
         <div className="lb-show" ref={stage}>

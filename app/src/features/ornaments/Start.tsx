@@ -1,4 +1,5 @@
 /** The designs of a shape to start from, as cards. */
+import { START_WORDS } from '@/app/DesignerHeader';
 import type { FormStyle } from '@/core/form';
 import { FormPicture } from './FormPicture';
 import { pictureOf } from './pictures';
@@ -10,7 +11,7 @@ export function Cards({ state, onPick, idle }: { state: ShapeState; onPick: (s: 
   const all = stylesOf(state.design.shape), drawn = useSketches(all.filter((s) => !pictureOf(s.id)), idle), now = state.seed === undefined ? styleShown(state.design) : undefined;
   return (
     <section className="lb-start" aria-labelledby="lb-start">
-      <div className="lb-start__head"><h2 id="lb-start" className="ht-h2">Start from a design</h2></div>
+      <div className="lb-start__head"><h2 id="lb-start" className="ht-h2">{START_WORDS}</h2></div>
       <ul className="lb-cards or-cards">
         {all.map((s) => { const pic = pictureOf(s.id), sketch = drawn.get(s.id); return (
           <li key={s.id}><button type="button" className="lb-card" data-id={s.id} aria-pressed={now === s.id} title={s.blurb} onClick={() => onPick(s)}>

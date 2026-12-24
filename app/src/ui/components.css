@@ -413,3 +413,11 @@
   background: var(--surface-2); border: 1px solid var(--border); color: var(--ink-2);
   font-family: var(--font-body); font-size: var(--text-xs); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
 }
+
+/* longer words on a wide screen, shorter ones on a phone */
+.ui-wide-only { display: inline; }
+.ui-narrow-only { display: none; }
+@media (max-width: 759px) {
+  .ui-wide-only { display: none; }
+  .ui-narrow-only { display: inline; }
+}
