@@ -604,4 +604,7 @@ The realised drawing changed for every design (the fit), but no count or text de
   than on the other.
 - **Not covered.** Parts with a bend of their own (short rows), a head that is not round, two colours in one round, wire, weight in the seat. Sizes stand and fall with the gauge, and the app's
   stitch sizes are for ordinary fabric, not for the tight one a toy needs.
+- **What can be chosen** (`choices.ts`). `offersOf` lists what an animal can have as it stands now, `refusal` says why one of these cannot be had together with the rest, `settled` leaves out
+  what gives way and names the choice that caused it, `choose` changes one thing and what must follow. The page has no rules of its own. A test makes every choice offered and checks that the pattern changes.
+- **The same in every browser.** Sines, powers and logarithms may differ in their last digit; what is decided by them, or goes into the solver of `puff.ts`, is rounded first (`same`, `sim/detmath.ts`).
 

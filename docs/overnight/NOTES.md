@@ -25,8 +25,31 @@ Pictures: `docs/audit/2026-12-24-animals/animals.jpg` (all sixteen) and `choices
 | The words above a sewing line give rounds and distances ("13 stitches lie between the arms at the front"); the line itself gives exact stitches for the 3D view | In life the start of a spiral wanders, so a stitch number alone would turn the arms round the body. The pattern says to lay a thread up the front first | Only one of the two |
 | DK yarn, 20 cm (turtle 9, whale 10, octopus 12, pig and sheep 18 cm) | About 1500 to 4300 stitches; enough rounds for a face | Worsted: half the stitches, coarser faces |
 
-**Not decided, worth your eye:** whether the duck's and the penguin's feet should be flat; whether the dragon's wings should be larger; whether the
-whale needs a water spout; whether the sheep's face should be cream, brown (as now) or black.
+**The four you were asked about, each now a choice on the page** (pictures of both: `docs/audit/2026-12-24-animals/compare.jpg`)
+
+| Question | How it opens | Why | The other choice |
+|---|---|---|---|
+| Feet of the duck and the penguin | Flat, pressed and lying on the table | They look like a bird's feet, and the bird stands on its seat between them. The round ones looked like orange balls | Round and stuffed (Limbs, Feet) |
+| Wings of the dragon | Large: a third longer and wider, narrow where they are sewn on | They show from the front, and still weigh little, for they are not stuffed | Small (Extras, Wings on the back) |
+| Water spout on the whale | On: a short stem and two jets | It says "whale" at once, and it is quick to make. Take it off for a small child: thin parts are easy to pull | Without (Extras) |
+| Face of the sheep | Brown, as before; cream, black and grey wool with a black face are colour sets | Brown shows the black eyes and nose best. On the black face nose and mouth are stitched in cream | Any of the four, or your own colours |
+
+### The page
+
+| Decided | Why | The other choice |
+|---|---|---|
+| Name "Stuffed animals", in Design right after Amigurumi | Says what it is to someone who does not know the word amigurumi | "Animals", "Animal builder" (one line in `app/src/app/nav.ts`) |
+| It opens with one question, "Which animal?", and sixteen pictures. The choices come after the first pick | A newcomer has one thing to do | All in one page, with the animals in a row on top |
+| Choices in six tabs (Body, Face, Limbs, Extras, Colours, Size) | The picture and the choices fit on one screen, on a phone too | One long column |
+| Picking another animal starts from that animal as it comes. Yarn and kind of eyes stay; size and colours stay once you have chosen them yourself, and show as "kept" | You see each animal at its best first | Carry every change over |
+| "Surprise me" draws one of the sixteen, now and then with other ears or another tail that suits it, in one of its four colour sets. Never a duck's bill on a bear | Every draw should be something one would make. The odd mixtures are there to be chosen by hand | Mix everything |
+| The view never jumps: another animal stands in the place of the last one, seen from the same side. It starts a little from the side, not straight from the front | Ears, tail and belly show at once | Straight from the front |
+| The pattern on the page is set out for reading (parts side by side, colours by name, short words explained). The exact sewing lines stand small under the sentence that says the same | The sentence is for people, the line is what the 3D view reads | Show the text as it is saved |
+| Yarn from fingering to super bulky; thread is not offered | Plush-like thick yarn is popular for toys. In thread the counts run into the ten thousands | More |
+| Stuffing in grams assumes 0.04 g in a cubic centimetre, firmly filled | A plain guess for polyester fibre, said to be an estimate | Leave it out until one has been weighed |
+
+**Worth your eye:** the names of the choices ("Hanging" for a dog's ears, "Very big" for an elephant's, "Only feet"); whether the animals should also be shown
+on Home, next to the lace balls; which animals to add next (lion, owl, bee and giraffe would need a mane, stripes and a long neck).
 
 ## Lace balls (new designs)
 - **Icicles is not among the premade designs.** It reads as ribs with drops more than as icicles. The idea stays as a choice on the page. Other choice: keep it as a card.
