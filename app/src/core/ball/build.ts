@@ -2,9 +2,9 @@
 import type { Op } from '../generate/types';
 import { arcAt, lay, misfit, type Stage, type Tier } from './model';
 import { both, chs, fit, inRing, isBlock, range, shapeOf, st, weave, type Block, type Net, type Sides } from './weave';
-import { BallError, type Zone } from './types';
+import { BallError, type Ink, type Zone } from './types';
 
-export interface Laid { ops: Op[]; tier: Tier; zone: Zone }
+export interface Laid { ops: Op[]; tier: Tier; zone: Zone; ink?: Ink }
 
 /** What a round of blocks and loops should come to. */
 export interface Aim {
@@ -38,6 +38,8 @@ export type Memory = Map<string, { laid: Laid; key: number } | Error>;
 
 export class Build {
   rounds: Laid[] = [];
+  /** Rounds in the second colour, once the ball is worked out. */
+  tint(second: (k: number, all: number) => boolean) { this.rounds = this.rounds.map((r, k) => ({ ...r, ink: second(k, this.rounds.length) ? 'B' : 'A' })); }
   /** Number of the rounds made so far, the same for the same rounds. */
   private key = 0;
   constructor(readonly g: Stage, readonly whole: boolean, /** picots on the plain rounds of the net */ readonly picots = false, private readonly memory: Memory = new Map()) {}

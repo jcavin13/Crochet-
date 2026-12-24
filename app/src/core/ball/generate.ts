@@ -5,19 +5,25 @@
 import { prng } from '../generate/random';
 import { planBall, sketchBall } from './plan';
 import { LOOPS_IN_TURN, RIBBON_TURNS } from './spiral';
-import { BallError, FORMS, PICOTS, WAYS, type BallColor, type BallDesign, type BallPlan, type Construction, type Idea } from './types';
+import { BallError, FORMS, PICOTS, TWO_COLOURS, WAYS, type BallColor, type BallDesign, type BallPlan, type Construction, type Idea } from './types';
 
 /** What the person has settled; everything else is drawn. */
-export type BallKeep = Partial<Pick<BallDesign, 'threadId' | 'hookMm' | 'diameterCm' | 'order' | 'construction' | 'idea' | 'color'>>;
+export type BallKeep = Partial<Pick<BallDesign, 'threadId' | 'hookMm' | 'diameterCm' | 'order' | 'construction' | 'idea' | 'color' | 'second'>>;
 
 const COLORS: readonly BallColor[] = [
   { name: 'White', hex: '#f6f3ec' }, { name: 'White', hex: '#f6f3ec' }, { name: 'Ecru', hex: '#eadfc6' }, { name: 'Holly red', hex: '#a83232' }, { name: 'Old gold', hex: '#cfa445' },
   { name: 'Ice blue', hex: '#a9c3d6' }, { name: 'Pine', hex: '#3f6a55' }, { name: 'Silver grey', hex: '#c3c5c8' }, { name: 'Plum', hex: '#7b4a68' },
 ];
+/** Two colours that can be told apart across a room: a light one and a dark one. */
+const LIGHT = ['White', 'Ecru', 'Ice blue', 'Old gold'], DARK = ['Holly red', 'Pine', 'Plum'];
+const second = (r: Rand, first: BallColor): BallColor => { const light = LIGHT.includes(first.name) || !DARK.includes(first.name); return pick(r, COLORS.filter((c, i) => (light ? DARK : LIGHT).includes(c.name) && COLORS.findIndex((x) => x.name === c.name) === i)); };
 const NAMES: Readonly<Record<Idea, readonly string[]>> = {
   star: ['Pole star', 'Frost flower', 'Clear night', 'Snow light'], leaves: ['Lantern', 'Orange peel', 'Hot-air balloon', 'Melon'], pineapple: ['Pineapple glass', 'Hothouse', 'Sugar pine'],
   swirl: ['Eddy', 'Weathervane', 'Slow wind', 'Whirl'], fans: ['Feather', 'Fern', 'Shell walk', 'Plume'], puffs: ['Mistletoe', 'Snowberry', 'Hoar frost', 'Bead net'],
   wheel: ['Merry-go-round', 'Mill wheel', 'Spinning top', 'Clockwork'], scales: ['Fir cone', 'Roof tiles', 'Owl', 'Artichoke'], net: ['One thread', 'Fishing float', 'Long way round'], ribbon: ['Ribbon', 'Barber pole', 'Winding path', 'Streamer'],
+  web: ['Cobweb', 'Morning dew', 'Attic window'], lotus: ['Water lilies', 'Clasped hands', 'Magnolia'], argyle: ['Harlequin', 'Kite tails', 'Card house'], chequers: ['Chessboard', 'Kitchen floor', 'Patchwork'],
+  belt: ['Sampler', 'Gingerbread', 'Keepsake'], firs: ['Winter wood', 'Christmas Eve', 'Edge of the forest'], icicles: ['Icicles', 'Frozen gutter', 'January'], stripes: ['Candy cane', 'Sweet shop', 'Peppermint'],
+  berries: ['Snowball', 'Bramble', 'Hailstones'], trellis: ['String of pearls', 'Necklace', 'Climbing rose'],
 };
 type Rand = () => number;
 const pick = <T,>(r: Rand, xs: readonly T[]): T => xs[Math.min(xs.length - 1, Math.floor(r() * xs.length))];
@@ -26,13 +32,17 @@ function weighted<T>(r: Rand, xs: readonly (readonly [T, number])[]): T {
   for (const [v, w] of xs) { x -= w; if (x < 0) return v; }
   return xs[xs.length - 1][0];
 }
-const LIKED: Readonly<Record<Idea, number>> = { star: 3, leaves: 2, pineapple: 1.5, swirl: 2.5, fans: 2, puffs: 2.5, wheel: 2.5, scales: 3, net: 1.5, ribbon: 2 };
+const LIKED: Readonly<Record<Idea, number>> = { star: 3, leaves: 2, pineapple: 1.5, swirl: 2.5, fans: 2, puffs: 2.5, wheel: 2.5, scales: 3, net: 1.5, ribbon: 2,
+  web: 2, lotus: 2, argyle: 2, chequers: 1.5, belt: 1.5, firs: 2.5, icicles: 1.5, stripes: 3, berries: 2, trellis: 1.5 };
 
 /** Repeats that suit an idea at a size: the wider ones need more of the ball for each. */
 function orders(idea: Idea, cm: number): readonly (readonly [number, number])[] {
   const all: Readonly<Record<Idea, readonly number[]>> = {
     star: cm < 7.5 ? [6] : [6, 7, 8], leaves: [6, 7, 8, 9, 10], pineapple: cm < 9.5 ? [6] : [6, 7], swirl: [6, 7, 8, 9, 10], fans: cm < 7.5 ? [6, 7, 8] : [8, 9, 10], puffs: cm < 7.5 ? [10, 11, 12] : [12, 11, 7, 8],
     wheel: [6, 7, 8, 9, 10], scales: [6, 7, 10, 11, 12], net: [15, 16, 17, 18, 19, 20], ribbon: RIBBON_TURNS,
+    // the spokes 12 to 17 mm apart, and pictures as large as there is room for
+    web: cm < 7.5 ? [6, 7, 8] : cm < 9 ? [8, 9, 10] : [9, 10, 11], lotus: cm < 8 ? [6] : [6, 7, 8], argyle: cm < 7.5 ? [6] : [6, 7, 8], chequers: cm < 7.5 ? [6] : [6, 7, 8], belt: cm < 9 ? [6] : [6, 7],
+    firs: cm < 7.5 ? [6, 7] : [7, 8, 9], icicles: cm < 7.5 ? [6, 7] : [6, 7, 8], stripes: cm < 7.5 ? [6] : [6, 7, 8], berries: [6, 7, 8, 9, 10], trellis: cm < 7.5 ? [6, 7, 8] : [6, 7, 8, 9, 10],
   };
   return all[idea].map((n) => [n, idea !== 'net' && idea !== 'ribbon' && n % 2 ? 0.35 : 1] as const);
 }
@@ -55,7 +65,9 @@ export function ballFaults(p: BallPlan): string[] {
   if (!open && longest > (d.idea === 'wheel' ? 2 : 3)) out.push('empty');
   const mean = solid.slice(1).reduce((s, x) => s + x, 0) / Math.max(1, solid.length - 1);
   if (!open && mean < 0.09) out.push('dull');
-  if (mean > 0.86) out.push('heavy');
+  // (where a whole ball closes there is hardly any room, and any stitch is too much for it)
+  const close = d.construction === 'halves' ? mean : solid.slice(1, -2).reduce((s, x) => s + x, 0) / Math.max(1, solid.length - 3);
+  if (close > 0.86) out.push('heavy');
   // loops so long that they hang from the ball or catch on the tree
   if (p.rounds.some((r) => r.tier.spots.some((x) => x.e.kind === 'sp' && x.e.len > (d.construction === 'spiral' ? 12 : 9)))) out.push('long loops');
   if (p.rounds.length < (d.construction === 'halves' ? 6 : 14)) out.push('too short');
@@ -72,9 +84,11 @@ export function drawBall(r: Rand, seed: number, keep: BallKeep = {}): BallDesign
   const idea = keep.idea ?? weighted(r, ideas), spiral = way === 'spiral';
   const kept = keep.order !== undefined && (spiral ? keep.order >= LOOPS_IN_TURN.least : keep.order <= 12) && (idea !== 'ribbon' || RIBBON_TURNS.includes(keep.order));
   const order = kept ? keep.order! : weighted(r, orders(idea, cm)), forms = FORMS[idea]?.length ?? 1, form = Math.floor(r() * forms), picots = PICOTS.includes(idea) && r() < 0.35;
+  // stripes need both colours; the others may have them
+  const two = !!keep.second || idea === 'stripes' || (TWO_COLOURS.includes(idea) && r() < 0.4), color = keep.color ?? pick(r, COLORS);
   return {
     title: pick(r, NAMES[idea]), threadId: keep.threadId ?? 'thread-10_1.5mm', ...(keep.hookMm ? { hookMm: keep.hookMm } : {}), diameterCm: cm, order, construction: way, idea,
-    ...(form ? { form } : {}), ...(picots ? { picots } : {}), color: keep.color ?? pick(r, COLORS), seed,
+    ...(form ? { form } : {}), ...(picots ? { picots } : {}), color, ...(two ? { second: keep.second ?? second(r, color) } : {}), seed,
   };
 }
 

@@ -2,7 +2,10 @@
 import type { Item, Op } from '../generate/types';
 import { paramSetById } from '../params';
 import { Build, both, loopCost, range, uneven } from './build';
+import { berries, trellis } from './beads';
+import { argyle, belt, chequers, firs, icicles, lotus, web } from './figures';
 import { misfit, nearest } from './model';
+import { stripes } from './stripes';
 import { BallError, type BallDesign } from './types';
 import { ch, chs, cluster, each, inRing, inSp, inSt, knob, of, PUFF, shapeOf, skSp, skSt, st, tog, weave, type Block, type Sides } from './weave';
 
@@ -203,6 +206,7 @@ function scales(d: BallDesign): Draft[] {
         first = false;
       }
       if (first) throw new BallError('No fans fit here.');
+      if (d.second) b.tint((k) => k % 2 === 1);
       if (whole) { drawUp(b); return; }
       // the last loops are the only part of a close half that gives, so there are as many as fit: evenly round each fan and the sc beside it
       const all = spots(b), sts = all.map((x, i) => ({ x, i })).filter(({ x }) => x.e.kind === 'st'), N = sts.length / m, made: Op[][] = [], long: number[] = [];
@@ -348,6 +352,16 @@ export function drafts(d: BallDesign): Draft[] {
     case 'pineapple': return pineapple(d);
     case 'puffs': return puffs(d);
     case 'wheel': return wheel(d);
+    case 'web': return web(d);
+    case 'lotus': return lotus(d);
+    case 'argyle': return argyle(d);
+    case 'chequers': return chequers(d);
+    case 'belt': return belt(d);
+    case 'firs': return firs(d);
+    case 'icicles': return icicles(d);
+    case 'stripes': return stripes(d);
+    case 'berries': return berries(d);
+    case 'trellis': return trellis(d);
     default: return []; // the ideas of a spiral are worked out turn by turn (spiral.ts)
   }
 }

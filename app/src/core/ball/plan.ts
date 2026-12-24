@@ -18,7 +18,8 @@ export const SIZES = { least: 5, most: 12 };
  * The rounds just reach on the ball the pencil finds; blown up until the lace is taut (2 % stretch on average) it is a little
  * larger. A first guess, measured over the designs; `planBall` then puts the lace on the balloon and takes the size from there.
  */
-const TAUT: Readonly<Partial<Record<Idea, number>>> = { scales: 1.07, fans: 1.08, pineapple: 1.09, net: 1.06, ribbon: 1.06 };
+const TAUT: Readonly<Partial<Record<Idea, number>>> = { scales: 1.07, fans: 1.08, pineapple: 1.09, net: 1.06, ribbon: 1.06,
+  web: 1.045, lotus: 1.015, argyle: 1.022, chequers: 1.03, firs: 1.035, icicles: 1.022, stripes: 1.02, berries: 1.055 };
 export const tautOver = (idea: Idea): number => TAUT[idea] ?? 1.04;
 
 interface Candidate { b: Build; R: number; cost: number }
@@ -96,12 +97,14 @@ export function planBall(d: BallDesign, tries = 8): BallPlan {
 }
 
 function written(d: BallDesign, params: ParamSet, b: Build, finishedCm: number): BallPlan | null {
-  const rounds = b.rounds.map((r, k) => ({ n: k + 1, zone: r.zone, ops: r.ops, tier: r.tier, ...(d.construction === 'spiral' ? turnText(r.ops) : roundText(r.ops, d.order, k ? b.rounds[k - 1].ops : null)) }));
+  const rounds = b.rounds.map((r, k) => ({ n: k + 1, zone: r.zone, ops: r.ops, tier: r.tier, ...(r.ink ? { ink: r.ink } : {}), ...(d.construction === 'spiral' ? turnText(r.ops) : roundText(r.ops, d.order, k ? b.rounds[k - 1].ops : null)) }));
   const p: BallPlan = { design: d, params, rounds, stitches: 0, finishedCm, offPct: 100 * (finishedCm / d.diameterCm - 1), threadM: 0, warnings: [], text: '' };
   const c = compilePattern(ballText(p));
   if (!c.pattern || c.diagnostics.some((x) => x.severity !== 'info')) return null;
   p.stitches = c.pattern.graph.nodes.length;
-  p.threadM = estimateYarn(c.pattern, params).total.meters + 0.5; // and the hanging loop
+  const yarn = estimateYarn(c.pattern, params);
+  p.threadM = yarn.total.meters + 0.5; // and the hanging loop
+  if (yarn.byColor?.B) p.secondM = (yarn.total.meters * yarn.byColor.B.meters) / yarn.net.meters;
   p.warnings = warningsOf(p);
   p.text = ballText(p);
   return p;
