@@ -12,7 +12,9 @@
  * What it does not know: stitch sizes are nominal; the thread does not slip, touch itself or stiffen; the balloon is a
  * true sphere. A one-piece ball is drawn together at the end by springs that the pattern's graph does not have.
  */
+import { TEXT } from './ball';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { BALL_STYLES, planBall, randomBall, tautOver, type BallDesign } from '../../../app/src/core/ball';
 import { compilePattern } from '../../../app/src/core/notation';
 import { buildNetwork, COURSE, WALE, type Network } from '../../../app/src/core/sim/network';
 import { Lbfgs, springEnergy, type SpringSet } from '../../../app/src/core/sim/lbfgs';
@@ -81,7 +83,7 @@ export function start(b: Ball, R: number): Float64Array {
   return X;
 }
 
-export interface Settled { R: number; X: Float64Array; steps: number; status: string; mean: number; worst: number; worstAt: string; /** per 15° from the pole (both halves together): mean and largest stretch */ zones: { from: number; mean: number; worst: number; links: number }[] }
+export interface Settled { R: number; X: Float64Array; steps: number; status: string; mean: number; /** the most stretched link of the lace, and of the steps from round to round (starting chains, and the last round of a whole ball, drawn together) */ worst: number; worstAt: string; step: number; /** per 15° from the pole (both halves together): mean and largest stretch */ zones: { from: number; mean: number; worst: number; links: number }[] }
 
 /** Settle on a ball of radius R (the thread's middle): every particle stays on it. */
 export function settle(b: Ball, R: number, X0?: Float64Array): Settled {
@@ -101,18 +103,21 @@ export function settle(b: Ball, R: number, X0?: Float64Array): Settled {
   }, y0, { gtol: 2e-3, maxIter: 2500 });
   const status = o.run(Infinity); lay(o.x);
   // the thread itself: links along a round and up a stitch (not the helper springs); a loose chain counts as not stretched
-  let e = 0, l = 0, worst = -1, at = 0; const zones = Array.from({ length: 6 }, (_, k) => ({ from: 15 * k, e: 0, l: 0, worst: 0, links: 0 }));
+  const last = b.drawn.length ? g.nodes[b.drawn[0]].round : -1;
+  const stepping = (i: number) => { const n = g.nodes[i]; return !!n && (n.role === 'tch' || n.countsAs !== undefined || n.round === last || (n.type === 'slst' && !n.into.some((a) => 'space' in a && g.rounds[g.spaces[a.space].round].piece !== g.rounds[n.round].piece))); };
+  let e = 0, l = 0, worst = -1, step = 0, at = 0; const zones = Array.from({ length: 6 }, (_, k) => ({ from: 15 * k, e: 0, l: 0, worst: 0, links: 0 }));
   const len = (q: number) => { const a = 3 * net.I[q], c = 3 * net.J[q]; return Math.hypot(x[a] - x[c], x[a + 1] - x[c + 1], x[a + 2] - x[c + 2]); };
   for (let q = 0; q < net.m; q++) {
     if (net.kind[q] !== COURSE && net.kind[q] !== WALE) continue;
     const d0 = len(q) - net.L[q], d = net.slack[q] ? Math.max(0, d0) : d0, z = (x[3 * net.I[q] + 2] + x[3 * net.J[q] + 2]) / 2;
     const Z = zones[Math.min(5, Math.floor(Math.acos(Math.min(1, Math.abs(z) / R)) / (Math.PI / 12)))];
     e += d; l += net.L[q]; Z.e += d; Z.l += net.L[q]; Z.links++; Z.worst = Math.max(Z.worst, d / net.L[q]);
-    if (d / net.L[q] > worst) { worst = d / net.L[q]; at = q; }
+    if (stepping(net.I[q]) || stepping(net.J[q])) step = Math.max(step, d / net.L[q]);
+    else if (d / net.L[q] > worst) { worst = d / net.L[q]; at = q; }
   }
   const name = (i: number) => (i < g.nodes.length ? `${g.nodes[i].type} ${g.rounds[g.nodes[i].round].label}` : 'ring');
   return {
-    R, X: Float64Array.from(x.subarray(0, 3 * N)), steps: o.iter, status, mean: e / l, worst,
+    R, X: Float64Array.from(x.subarray(0, 3 * N)), steps: o.iter, status, mean: e / l, worst, step,
     worstAt: `${name(net.I[at])} to ${name(net.J[at])}, ${Math.round((180 / Math.PI) * Math.acos(Math.max(-1, Math.min(1, x[3 * net.I[at] + 2] / R))))} deg`,
     zones: zones.filter((z) => z.links).map((z) => ({ from: z.from, mean: z.e / z.l, worst: z.worst, links: z.links })),
   };
@@ -153,4 +158,26 @@ export function crooked(b: Ball, s: Settled, order: number): number {
 export function save(dir: string, id: string, b: Ball, s: Settled, text: string) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(`${dir}/${id}.json`, JSON.stringify({ R: +s.R.toFixed(3), X: Array.from(s.X, (v) => +v.toFixed(3)), text }));
+}
+
+const pct = (x: number) => (100 * x).toFixed(1);
+/** One ball: what the pattern says and what the springs say. */
+export function measure(id: string, d: BallDesign, dir?: string) {
+  const p = planBall(d), b = prepare(p.text), s = taut(b, 5 * p.finishedCm);
+  if (dir) save(dir, id, b, s, p.text);
+  return { p, b, s };
+}
+function show(id: string, d: BallDesign, long: boolean) {
+  const { p, b, s } = measure(id, d, process.env.SAVE), whole = d.construction === 'spiral' ? undefined : crooked(b, s, d.order);
+  console.log(`${id.padEnd(16)} ${d.construction.padEnd(9)} said ${p.finishedCm.toFixed(1)} taut ${(s.R / 5).toFixed(1)} cm (${((100 * s.R) / 5 / p.finishedCm - 100).toFixed(1).padStart(4)} %)  ${String(p.stitches).padStart(4)} sts ${String(Math.ceil(p.threadM)).padStart(3)} m  worst ${pct(s.worst).padStart(4)} % (steps ${pct(s.step).padStart(4)})  by 15 deg from the pole: ${s.zones.map((z) => pct(z.mean)).join(' ')}  ${whole === undefined ? '' : `crooked ${whole.toFixed(1)} deg`} ${s.status}`);
+  if (!long) return;
+  // the rounds against the ball: room 2 pi R sin(s/R), the width of the round laid straight, and where the springs put it
+  const R = (5 * p.finishedCm) / tautOver(d.idea), at = reach(b, s), k = R / s.R;
+  for (const r of p.rounds) console.log(`   ${String(r.n).padStart(2)} ${r.zone.padEnd(12)} ${((180 * r.tier.s) / (Math.PI * R)).toFixed(0).padStart(4)} deg  room ${(2 * Math.PI * R * Math.sin(r.tier.s / R)).toFixed(0).padStart(4)} mm  width ${pct(r.tier.width / r.tier.arc).padStart(5)} %  said ${r.tier.s.toFixed(1).padStart(5)} mm, settled ${(at[r.n - 1] * k).toFixed(1).padStart(5)}`);
+}
+if (/solve\.ts$/.test(process.argv[1] ?? '')) {
+  const [what, a, z] = process.argv.slice(2);
+  if (what === 'tryout') { const b = prepare(TEXT.replaceAll('in next ch-7 sp of Rnd 11', 'in corresponding ch-7 sp of Rnd 11')), s = taut(b, 40); console.log(`taut at ${(s.R / 5).toFixed(1)} cm, worst ${pct(s.worst)} % at ${s.worstAt}`); }
+  else if (what === 'seeds') for (let k = +a; k <= +z; k++) show(`seed ${k}`, randomBall(k), false);
+  else for (const st of BALL_STYLES) if (!what || process.argv.slice(2).includes(st.id)) show(st.id, st.design, !!what);
 }

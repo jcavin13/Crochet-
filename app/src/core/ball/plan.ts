@@ -2,7 +2,7 @@
 import { compilePattern } from '../notation';
 import { paramSetById, type ParamSet } from '../params';
 import { estimateYarn } from '../yarn';
-import { Build } from './build';
+import { Build, type Memory } from './build';
 import { drafts } from './ideas';
 import type { Stage } from './model';
 import { naturalRadius } from './size';
@@ -29,8 +29,9 @@ export function planBall(d: BallDesign): BallPlan {
   // (a spiral does not repeat within a turn: its turns are worked out whole)
   const g: Stage = { R: (5 * d.diameterCm) / tautOver(d.idea), order: spiral ? 1 : d.order, params };
   const good: { b: Build; R: number; cost: number }[] = []; let why = '';
+  const memory: Memory = new Map();
   for (const draft of spiral ? spirals(d) : drafts(d)) {
-    const b = new Build(g, whole, d.picots);
+    const b = new Build(g, whole, d.picots, memory);
     try { draft.make(b); } catch (e) { if (!(e instanceof BallError) && !/no such place|cannot start/.test(String(e))) throw e; why = e instanceof Error ? e.message : String(e); continue; }
     const R = naturalRadius(g, b.rounds.map((r) => r.ops), whole);
     const off = Math.abs(R / g.R - 1), tight = b.rounds.reduce((s, r) => s + Math.max(0, 1 - r.tier.width / r.tier.arc), 0), full = b.rounds.reduce((s, r) => s + Math.max(0, r.tier.width / r.tier.arc - 1.35) + r.tier.crowd, 0);

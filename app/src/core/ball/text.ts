@@ -42,6 +42,19 @@ function opsText(ops: readonly Op[]): string[] {
   return out;
 }
 
+/** The same step three times or more, one after another, in brackets: `[sc in next ch-5 sp, ch 5] x3`. */
+function stepsText(ops: readonly Op[]): string[] {
+  const steps = opsText(ops).reduce<string[]>((out, t) => { if (/^ch \d+$/.test(t) && out.length && !/, ch \d+$/.test(out[out.length - 1])) out[out.length - 1] += `, ${t}`; else out.push(t); return out; }, []), out: string[] = [];
+  for (let k = 0; k < steps.length;) { let n = 1; while (steps[k + n] === steps[k]) n++; if (n > 2) out.push(`[${steps[k]}] x${n}`); else for (let q = 0; q < n; q++) out.push(steps[k]); k += n; }
+  return out;
+}
+/** The shortest stretch that the repeat is made of. */
+function unitOf(ops: Op[]): Op[] {
+  const key = ops.map((o) => JSON.stringify(o));
+  for (let n = 1; n <= ops.length / 2; n++) if (ops.length % n === 0 && key.every((x, i) => x === key[i % n])) return ops.slice(0, n);
+  return ops;
+}
+
 /** The first stitch of a round and what is worked in the same place after it. `each`: that many more follow, one in a stitch. */
 function opening(items: Item[], where: string): string[] {
   const [a, ...more] = items;
@@ -56,7 +69,9 @@ function opening(items: Item[], where: string): string[] {
 
 /** A round and its count, in notation 2: after a join the hook is on the first stitch of the round below. */
 export function roundText(ops: Op[], order: number, below: Op[] | null): { text: string; counted: string; count: number } {
-  const e = sectorEntries(ops);
+  const e = sectorEntries(ops), whole = order;
+  // a repeat made of several alike is written as the shorter one, more often
+  if (below) { const unit = unitOf(ops); order *= ops.length / unit.length; ops = unit; }
   // spaces passed one after another are passed in one go; stitches left after the last space are passed together with those before the next one
   ops = ops.reduce<Op[]>((out, o) => { const p = out[out.length - 1]; if (o.k === 'skipSp' && p?.k === 'skipSp' && p.len === o.len) out[out.length - 1] = { ...p, n: (p.n ?? 1) + (o.n ?? 1) }; else out.push(o); return out; }, []);
   const end = ops[ops.length - 1], head = ops[0];
@@ -85,12 +100,12 @@ export function roundText(ops: Op[], order: number, below: Op[] | null): { text:
       else if (o.k === 'each') { parts.push(...opening([{ k: 'st', s: o.s, n: 1 }], 'same st')); if (o.count > 1) rest.unshift({ ...o, count: o.count - 1 }); }
       else parts.push(...opening((o as Extract<Op, { k: 'into' }>).items, 'same st'));
     }
-    parts.push(...opsText(plain(rest)), `*${opsText(plain(ops)).join(', ')}* x${order - 1}`);
+    parts.push(...stepsText(plain(rest)), `*${stepsText(plain(ops)).join(', ')}* x${order - 1}`);
     // the stitches travelled over at the start: only the one of the join is still there, and a loop goes over it
     const worked = [...ops].reverse().find((x) => x.k === 'into' || x.k === 'each' || x.k === 'tog');
     if (passed && !(worked?.k === 'into' && worked.place.to === 'sp')) parts.push('sk next st');
   }
-  return { text: [...parts, 'join'].join(', '), counted: countAnnotation(e, order, 'US', picots(ops)), count: e.filter((x) => x.kind === 'st').length * order };
+  return { text: [...parts, 'join'].join(', '), counted: countAnnotation(e, whole, 'US', picots(ops) * (order / whole)), count: e.filter((x) => x.kind === 'st').length * whole };
 }
 /** A turn of a spiral and its count: a stitch, then the chains after it, all the way round. */
 export function turnText(ops: Op[]): { text: string; counted: string; count: number } {
@@ -142,7 +157,7 @@ export function ballText(p: BallPlan): string {
   });
   if (spiral) {
     lines.push('', '# Work round and round without joining. The numbers only count the turns; keep a marker in the first stitch.',
-      ...(d.idea === 'ribbon' ? [`# The groups of dc come again after every ${bandEvery(d.order)} loops. That does not fit into a turn of ${d.order}, so each turn they stand one loop to the side, and the band winds round the ball.`] : ['# The loops grow a little at a time, and never all at the marker: that is why no turn shows.']), ...rounds(false));
+      ...(d.idea === 'ribbon' ? [`# The groups of dc come again after every ${bandEvery(d.order)} loops. That does not fit into a turn of ${d.order}, so each turn they come one loop earlier, right beside the group below, and the band winds round the ball.`] : ['# The loops grow a little at a time, and never all at the marker: that is why no turn shows.']), ...rounds(false));
   } else if (whole) lines.push('', '# Right side facing you all the time; do not turn.', ...rounds(false));
   else {
     lines.push('', '# Right side facing you all the time; do not turn.', 'piece First half:', ...rounds(false), '',

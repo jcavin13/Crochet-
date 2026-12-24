@@ -33,9 +33,22 @@ export function uneven(t: Tier): number {
 /** Loops far from the length wanted, and even ones a little. */
 export const loopCost = (c: number, ideal: number) => 0.12 * Math.abs(Math.log(c / ideal)) + (c % 2 || c === 2 ? 0 : 0.05);
 
+/** Rounds worked out before, by the rounds below them and what was asked: many drafts begin alike. */
+export type Memory = Map<string, { laid: Laid; key: number } | Error>;
+
 export class Build {
   rounds: Laid[] = [];
-  constructor(readonly g: Stage, readonly whole: boolean, /** picots on the plain rounds of the net */ readonly picots = false) {}
+  /** Number of the rounds made so far, the same for the same rounds. */
+  private key = 0;
+  constructor(readonly g: Stage, readonly whole: boolean, /** picots on the plain rounds of the net */ readonly picots = false, private readonly memory: Memory = new Map()) {}
+  /** A round that depends on the rounds below and on `asked` only: worked out once. */
+  private once(asked: string, work: () => void) {
+    const id = `${this.key} ${asked}`, known = this.memory.get(id);
+    if (known instanceof Error) throw known;
+    if (known) { this.rounds.push(known.laid); this.key = known.key; return; }
+    try { work(); } catch (e) { if (e instanceof Error) this.memory.set(id, e); throw e; }
+    this.memory.set(id, { laid: this.rounds[this.rounds.length - 1], key: this.key });
+  }
   get below(): Tier | null { return this.rounds[this.rounds.length - 1]?.tier ?? null; }
   get tier(): Tier { return this.below!; }
   get s() { return this.below?.s ?? 0; }
@@ -50,7 +63,12 @@ export class Build {
   ease(most = 1.18, s = this.s + 4) { return 1.04 + (most - 1.04) * Math.min(1, 1.25 * Math.sin(Math.PI * Math.min(1, this.lat(s)))); }
   /** How a round would lie, without keeping it. */
   look(ops: Op[]): Tier { return lay(this.g, this.below, ops); }
-  put(ops: Op[]): Tier { const tier = this.look(ops); this.rounds.push({ ops, tier, zone: 'pole' }); this.rounds[this.rounds.length - 1].zone = this.zone(); return tier; }
+  put(ops: Op[]): Tier { const tier = this.look(ops); this.rounds.push({ ops, tier, zone: 'pole' }); this.rounds[this.rounds.length - 1].zone = this.zone(); this.key = this.numberOf(ops); return tier; }
+  private numberOf(ops: Op[]): number {
+    const id = `${this.key} ${JSON.stringify(ops)}`, known = this.memory.get(id);
+    if (known && !(known instanceof Error)) return known.key;
+    const key = this.memory.size + 1; this.memory.set(id, { laid: this.rounds[this.rounds.length - 1], key }); return key;
+  }
   /** Put the choice that lies best, or say that there is none. */
   best<T>(choices: readonly T[], make: (c: T) => Op[], want = 1.08, tight = 0.87): T {
     const f = fit(this.g, this.below, choices, make, want, tight);
@@ -79,19 +97,20 @@ export class Build {
   centre(per?: number, tall?: 'dc' | 'tr', want = 1.03) {
     const cs = range(1, 3).flatMap((n) => [0, 1, 2].flatMap((c) => (['dc', 'tr'] as const).map((t) => ({ n, c, t }))))
       .filter((x) => (per === undefined || x.n === per) && (tall === undefined || x.t === tall) && (x.n === 1 || !x.c));
-    this.best(cs, ({ n, c, t }) => (c ? [inRing(st(t), chs(c))] : [inRing(st(t, n))]), want);
+    this.once(`centre ${per} ${tall} ${want}`, () => { this.best(cs, ({ n, c, t }) => (c ? [inRing(st(t), chs(c))] : [inRing(st(t, n))]), want); });
   }
 
   /** Every block and loop alike; the chains are chosen for the room there is. */
   plain(block: Block, net: Net = 'grow', want = this.ease(), seed?: { at: number; n: number }) {
     const blocks = this.blocks.map(() => block);
-    this.best(LOOPS, ([loop, side]) => weave(this.tier, { blocks, net, loop, side, ...(seed ? { seed } : {}), ...(this.picots && block === 'cap' ? { picot: true } : {}) }), want);
+    this.once(`plain ${JSON.stringify([block, net, want, seed])}`, () => { this.best(LOOPS, ([loop, side]) => weave(this.tier, { blocks, net, loop, side, ...(seed ? { seed } : {}), ...(this.picots && block === 'cap' ? { picot: true } : {}) }), want); });
   }
   /** Rounds of plain loops. */
   net(rounds: number, want?: number) { for (let k = 0; k < rounds; k++) this.plain('cap', 'grow', want); }
 
   /** The round that comes nearest the aim, of all moves of the block, nets and chain lengths. */
-  toward(a: Aim) {
+  toward(a: Aim) { this.once(`toward ${JSON.stringify(a)}`, () => this.towardNow(a)); }
+  private towardNow(a: Aim) {
     const want = a.want ?? this.ease(), ideal = a.loop ?? 5, tried: { ops: Op[] | null; c: number; s: number }[] = [];
     for (const m of a.moves) for (const net of a.nets ?? (['grow', 'hold', 'shrink'] as const)) for (const [c, side] of LOOPS) {
       let ops: Op[] | null = null; try { ops = weave(this.tier, { blocks: [m], net, loop: c, side }); } catch { /* not with this block */ }
@@ -99,7 +118,7 @@ export class Build {
     }
     this.least(tried.map((x) => x.ops), (t) => {
       const solid = t.spots.reduce((n, x, i) => n + (isBlock(t, i) ? x.w : 0), 0) / t.arc, ratio = t.width / t.arc;
-      return solid ? 9 * (ratio - want) ** 2 + 5 * (solid - a.share) ** 2 + (ratio < 0.87 ? 3 : 0) + uneven(t) : Infinity;
+      return solid ? 9 * (ratio - want) ** 2 + 5 * (solid - a.share) ** 2 + (ratio < 0.87 ? 3 : 0) + 12 * Math.max(0, ratio - 1.35) + uneven(t) : Infinity;
     }, (k) => (loopCost(tried[k].c, ideal) + loopCost(tried[k].s, ideal)) / 2);
   }
 }

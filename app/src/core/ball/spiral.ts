@@ -11,13 +11,14 @@ import { ch, inRing, inSp, inSt, range, st, tog } from './weave';
 export interface SpiralDraft { make: (b: Build) => void; cost?: number }
 
 export const LOOPS_IN_TURN = { least: 14, most: 20 };
-/** Turns that a band goes into three to five times with one loop over: these wind well. */
-export const RIBBON_TURNS: readonly number[] = [14, 15, 17, 19, 20];
+/** Turns that hold two to four bands with one loop over: these wind well. */
+export const RIBBON_TURNS: readonly number[] = [15, 16, 17, 19];
 /**
- * After how many loops the band comes again. A turn is one loop short of a whole number of repeats, so the band moves on by
- * a loop every turn; the net itself leans back by half a loop, and what is left is a steep, even winding.
+ * After how many loops the band comes again. A turn is one loop longer than a whole number of repeats, so each turn the
+ * band comes a loop earlier. The net itself leans the other way by half a loop, so that every group stands in the loop
+ * right beside the group below: the band is unbroken and winds steeply.
  */
-export const bandEvery = (loops: number): number => { for (const arms of [4, 3, 5]) if ((loops + 1) % arms === 0) return (loops + 1) / arms; throw new BallError(`A band winds well in turns of ${RIBBON_TURNS.join(', ')} loops.`); };
+export const bandEvery = (loops: number): number => { for (const arms of [4, 3, 2]) if ((loops - 1) % arms === 0) return (loops - 1) / arms; throw new BallError(`A band winds well in turns of ${RIBBON_TURNS.join(', ')} loops.`); };
 
 /** The step at the start of the first turn is taken up by stitches that grow: sc, hdc, dc, tr. */
 export function opening(n: number): Op[] {
@@ -31,7 +32,7 @@ export function closing(n: number): Op[] {
 }
 
 export function spirals(d: BallDesign): SpiralDraft[] {
-  const n = d.order, band = d.idea === 'ribbon', p = band ? bandEvery(n) : n, group = d.form === 1 ? 5 : 3;
+  const n = d.order, band = d.idea === 'ribbon', p = band ? bandEvery(n) : n, group = d.form === 1 ? 5 : 3, from = group > 3 ? 0.11 : 0.07;
   return range(0, 24).map((q) => ({ make: (b: Build) => {
     const ease = 1.08 + 0.018 * q, sc = b.g.params.stitches.sc.width, w = b.g.params.stitches.ch.width;
     b.put(opening(n));
@@ -43,7 +44,7 @@ export function spirals(d: BallDesign): SpiralDraft[] {
       for (let i = 0; i < n; i++, seen++) {
         // the way the thread has come in this turn
         const s = s0 + step * ((i + 0.5) / n + 0.5), room = b.arc(Math.min(s, b.end - 1)) / n, full = 1.02 + (ease - 1.02) * Math.min(1, 1.6 * Math.sin(Math.PI * b.lat(s)));
-        const set = band && seen % p === 0 && b.lat(s) > 0.07 && b.lat(s) < 0.93, next = band && (seen + 1) % p === 0;
+        const set = band && seen % p === 0 && b.lat(s) > from && b.lat(s) < 1 - from, next = band && (seen + 1) % p === 0;
         // with a band the chains change only where it comes, so that a group and the loops after it are all alike
         const due = Math.max(1, Math.round((room * full - sc) / w));
         // longer and longer to the middle, then shorter and shorter, never back; and no change within three loops of the marker

@@ -3,7 +3,7 @@ import type { Item, Op } from '../generate/types';
 import { Build, both, loopCost, range, uneven } from './build';
 import { nearest } from './model';
 import { BallError, type BallDesign } from './types';
-import { ch, chs, cluster, each, inSp, inSt, knob, of, PUFF, shapeOf, skSp, skSt, st, tog, weave, type Block, type Sides } from './weave';
+import { ch, chs, cluster, each, inRing, inSp, inSt, knob, of, PUFF, shapeOf, skSp, skSt, st, tog, weave, type Block, type Sides } from './weave';
 
 /** One way to work a design out. The plan takes the one that comes nearest the size asked, least `cost` first. */
 export interface Draft { make: (b: Build) => void; cost?: number }
@@ -49,7 +49,7 @@ function flow(b: Build, o: { share: (lat: number) => number; moves: readonly Sid
   for (let k = 0; k < 40; k++) {
     if (b.whole ? b.left < 8.5 : b.left < (o.until ?? 7)) return;
     // towards the other pole the loops have to go
-    const closing = b.whole && b.left < 24;
+    const closing = b.whole && b.left < 32;
     b.toward({
       share: o.share(b.lat(b.s + 4.6)), moves: closing ? [...o.moves, both(-1), { start: -2, end: 0 }, both(0)] : o.moves, want: b.ease(o.ease),
       loop: Math.max(2, Math.min(o.loop, b.arc(b.s + 4) / 4)), ...(closing ? { nets: b.loops > 1 || b.left < 15 ? ['shrink'] as const : ['hold', 'shrink'] as const } : o.steady ? { nets: ['grow'] as const } : {}),
@@ -273,12 +273,12 @@ type Tall = 'dc' | 'tr' | 'dtr';
 /** Rings of long spokes between hoops of sc. */
 function wheel(d: BallDesign): Draft[] {
   const out: Draft[] = [], pairs = d.form === 1, some: readonly Tall[] = ['dc', 'tr', 'dtr'];
-  const seqs = some.flatMap((a) => some.flatMap((b) => some.flatMap((c) => [[a, b, c], ...some.map((e) => [a, b, c, e])] as Tall[][])));
-  for (const seq of seqs) for (const nets of [0, 1]) for (const gap of [6, 8]) {
+  const seqs = some.flatMap((a) => some.flatMap((b) => some.flatMap((c) => [[a, b, c], ...some.map((e) => [a, b, c, e]), ...(d.diameterCm > 8 ? [[a, b, c, 'tr', 'dtr'], [a, b, c, 'dtr', 'dtr'], [a, b, c, 'dtr', 'tr']] : [])] as Tall[][])));
+  for (const seq of seqs) for (const nets of [0, 1]) for (const gap of [5, 6, 8]) {
     out.push({ cost: 0.05 * nets + 0.05 * seq.filter((x) => x === 'dc').length, make: (b) => {
-      b.centre(2);
+      b.best([1, 2].flatMap((n) => (['dc', 'tr'] as const).map((t) => [n, t] as const)), ([n, t]) => [inRing(st(t, n))], 1.03);
       // one stitch carries the first pair of spokes: the mirror goes through it
-      const mirror = pairs ? 2 * spots(b)[1].x : 1;
+      const mirror = pairs ? 2 * spots(b)[spots(b).length - 1].x : 1;
       seq.forEach((h, k) => {
         // spokes on the stitches, alone or in pairs, far enough apart to be seen
         const row = spots(b), n = row.length, reach = b.g.params.stitches[h].height, tried: [number, number][] = [];
@@ -296,7 +296,9 @@ function wheel(d: BallDesign): Draft[] {
         const over = spots(b);
         if (k < seq.length - 1 || nets) b.best(range(1, 5), (c) => over.map((x) => (x.e.kind === 'sp' ? inSp(x.e.len, st('sc', x.e.len > 1 ? c : 1)) : inSt(st('sc')))), 1.0);
       });
-      lastLoops(b);
+      // pairs of spokes: the loops hang in the middles of the pairs only
+      const row = spots(b), mids = pairs && row.some((x) => x.e.kind === 'sp' && x.e.len > 1);
+      lastLoops(b, mids ? (c) => row.flatMap((x) => (x.e.kind !== 'sp' ? [] : x.e.len === 1 ? [] : [inSp(x.e.len, st('sc')), ch(c)])) : undefined);
     } });
   }
   return out;

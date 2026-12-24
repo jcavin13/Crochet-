@@ -1,0 +1,214 @@
+import { describe, expect, it } from 'vitest';
+import { compilePattern, parse, print } from '../notation';
+import { stitchCounting, type Graph, type Pattern } from '../graph';
+import { paramsFor, stitchParam } from '../params';
+import { ballFaults, BALL_STYLES, ballStyle, BallError, FORMS, IDEAS, planBall, randomBall, RIBBON_TURNS, tautOver, WAYS, type BallDesign, type BallPlan } from './index';
+import { dip, lay } from './model';
+import { bandEvery, short } from './spiral';
+import { loopsToPass } from './text';
+import { ch, each, inSp, st } from './weave';
+import { paramSetById } from '../params';
+
+const T10 = 'thread-10_1.5mm';
+const base: BallDesign = { title: 'Test ball', threadId: T10, diameterCm: 8, order: 6, construction: 'halves', idea: 'star', color: { name: 'White', hex: '#ffffff' } };
+const compiled = (p: BallPlan, name = ''): Pattern => {
+  const c = compilePattern(p.text);
+  expect(c.diagnostics.filter((d) => d.severity !== 'info').map((d) => `${d.piece ?? ''} ${d.message}`), name).toEqual([]);
+  return c.pattern!;
+};
+const nodes = (g: Graph, r: number) => g.nodes.slice(g.rounds[r].first, g.rounds[r].last + 1);
+/** Width of a round laid straight, from the compiled stitches: every stitch and every chain of a loop. */
+const widthOf = (p: Pattern, r: number) => {
+  const g = p.graph, set = paramsFor(p), loose = new Set(g.spaces.filter((s) => s.round === r && s.kind === 'chsp').flatMap((s) => s.chains));
+  return nodes(g, r).reduce((n, x) => n + (stitchCounting(x) ? stitchParam(set, x.countsAs ?? x.type).width : loose.has(x.id) ? stitchParam(set, 'ch').width : 0), 0);
+};
+
+describe('every design', () => {
+  it('there are at least eight, no two alike, in all three constructions', () => {
+    expect(BALL_STYLES.length).toBeGreaterThanOrEqual(8);
+    expect(new Set(BALL_STYLES.map((s) => planBall(s.design).text.replace(/^(title|colors|notes):.*$/gm, ''))).size).toBe(BALL_STYLES.length);
+    expect(new Set(BALL_STYLES.map((s) => s.design.construction))).toEqual(new Set(['halves', 'one-piece', 'spiral']));
+    expect(new Set(BALL_STYLES.map((s) => s.design.idea)).size).toBeGreaterThanOrEqual(8);
+  });
+
+  for (const s of BALL_STYLES) it(s.label, () => {
+    const p = planBall(s.design), pat = compiled(p, s.id), g = pat.graph, per = p.rounds.length, R = (5 * p.finishedCm) / tautOver(s.design.idea);
+    expect(ballFaults(p)).toEqual([]);
+    expect(p.warnings).toEqual([]);
+    expect(Math.abs(p.finishedCm / s.design.diameterCm - 1)).toBeLessThan(0.02);
+    expect(p.stitches).toBe(g.nodes.length);
+    // rounds, counts and widths as planned, read off the compiled stitches; and as wide as the ball there
+    expect(g.rounds.length).toBe(s.design.construction === 'halves' ? 2 * per : per);
+    p.rounds.forEach((r, k) => {
+      expect(nodes(g, k).filter(stitchCounting).length, `${s.id} round ${r.n}`).toBe(r.count);
+      const wide = widthOf(pat, k), room = 2 * Math.PI * R * Math.sin(r.tier.s / R);
+      if (s.design.construction !== 'halves' && k === per - 1) return; // drawn together
+      expect(wide / room, `${s.id} round ${r.n} at ${r.tier.s.toFixed(1)} mm`).toBeGreaterThan(0.85);
+      expect(wide / room, `${s.id} round ${r.n} at ${r.tier.s.toFixed(1)} mm`).toBeLessThan(1.55);
+    });
+    // the rounds go all the way: a half to the equator, a whole ball to the other pole
+    const end = p.rounds[per - 1].tier.s / (Math.PI * R);
+    if (s.design.construction === 'halves') { expect(end).toBeGreaterThan(0.4); expect(end).toBeLessThan(0.5); } else { expect(end).toBeGreaterThan(0.94); expect(end).toBeLessThan(1); }
+  });
+});
+
+describe('two halves', () => {
+  const halves = BALL_STYLES.filter((s) => s.design.construction === 'halves');
+  it('every loop of the first half is caught once, going backwards round it', () => {
+    for (const s of halves) {
+      const g = compiled(planBall(s.design)).graph, [A, B] = g.pieces!, own = g.spaces.filter((x) => x.round === A.lastRound && x.kind === 'chsp').map((x) => x.id);
+      const met = nodes(g, B.lastRound).flatMap((n) => n.into).flatMap((a) => ('space' in a && own.includes(a.space) ? [own.indexOf(a.space)] : []));
+      expect([...met].sort((x, y) => x - y), s.id).toEqual(own.map((_, i) => i));
+      met.forEach((i, k) => { if (k) expect(i, s.id).toBe((met[k - 1] + own.length - 1) % own.length); });
+      // joined in the middle of the loop, as many chains on either side
+      for (const x of own) expect(g.spaces[x].chains.length % 2, s.id).toBe(1);
+    }
+  });
+  it('the second half is turned until the two mirror each other', () => {
+    // a design whose loops are not all alike: the loops over the blocks meet the loops over the blocks
+    const p = planBall(ballStyle('first-frost')!.design), last = p.rounds[p.rounds.length - 1].tier, xs = last.spots.filter((x) => x.e.kind === 'sp').map((x) => x.x);
+    const pass = loopsToPass(p), M = xs.length, near = (a: number) => Math.abs(a - Math.round(a));
+    // the block between the star's points lies at 0: loop k of the second half meets loop -pass - k of the first
+    for (let k = 0; k < M; k++) expect(near(xs[k] + xs[(((-pass - k) % M) + M) % M]), `loop ${k}`).toBeLessThan(0.05);
+    expect(p.text).toContain(pass ? `sk ${pass === 1 ? '' : `${pass} `}corresponding ch-` : 'piece Second half');
+  });
+  it('the picture of the joining is in words too', () => {
+    const t = planBall(base).text;
+    expect(t).toMatch(/Hold the two halves with their wrong sides together/);
+    expect(t).toMatch(/met backwards/);
+  });
+});
+
+describe('one unbroken spiral', () => {
+  const turns = (p: BallPlan) => p.rounds.map((r) => r.tier.spots.filter((x) => x.e.kind === 'sp').map((x) => (x.e as { len: number }).len));
+  it('has no joins and no slip stitches, and says so', () => {
+    for (const id of ['one-thread', 'winding-ribbon']) {
+      const p = planBall(ballStyle(id)!.design), g = compiled(p).graph;
+      expect(g.nodes.filter((n) => n.type === 'slst')).toEqual([]);
+      expect(g.rounds.every((r) => !r.joined)).toBe(true);
+      expect(p.text).toContain('Work round and round without joining. The numbers only count the turns; keep a marker in the first stitch.');
+      expect(p.text).not.toMatch(/join, |turn;/);
+    }
+  });
+  it('a plain net: loops change by one chain at a time, up to the middle and down again, never at the marker', () => {
+    for (const order of [15, 18, 20]) for (const diameterCm of [6.5, 8, 10]) {
+      const p = planBall({ ...base, idea: 'net', construction: 'spiral', order, diameterCm }), t = turns(p), all = t.flat(), most = Math.max(...all);
+      for (let k = 1; k < all.length; k++) expect(Math.abs(all[k] - all[k - 1]), `${order} ${diameterCm} loop ${k}`).toBeLessThanOrEqual(1);
+      const top = all.indexOf(most), end = all.lastIndexOf(most);
+      expect(all.every((c, k) => k === 0 || (k <= top ? c >= all[k - 1] : k <= end ? c === most : c <= all[k - 1]))).toBe(true);
+      t.forEach((c, r) => { if (r > 1 && c.length) expect(c.slice(0, 3).concat(t[r - 1].slice(-1)).every((x) => x === c[0]), `turn ${r + 1}`).toBe(true); });
+    }
+  });
+  it('a band comes one loop earlier every turn, right beside the group below', () => {
+    for (const order of RIBBON_TURNS) for (const form of [0, 1]) {
+      const p = planBall({ ...base, idea: 'ribbon', construction: 'spiral', order, form }), every = bandEvery(order), g = compiled(p).graph, tall = form ? 5 : 3;
+      const at = g.rounds.map((_, r) => { const seen = new Map<number, number>(); let i = -1; for (const n of nodes(g, r)) for (const a of n.into) if ('space' in a) { if (!seen.has(a.space)) seen.set(a.space, 0) && i++; seen.set(a.space, seen.get(a.space)! + 1); } return [...seen.values()].flatMap((n, k) => (n === tall ? [k] : [])); });
+      let moved = 0;
+      for (let r = 3; r < at.length - 5; r++) for (const k of at[r]) if (k > 0) { expect(at[r + 1], `turn ${r + 1} of ${order}`).toContain(k - 1); moved++; }
+      expect(moved).toBeGreaterThan(20);
+      expect(order % every).toBe(1);
+    }
+    expect(() => planBall({ ...base, idea: 'ribbon', construction: 'spiral', order: 18 })).toThrow(/winds well in turns of/);
+  });
+  it('begins with stitches that grow and ends with stitches that shrink', () => {
+    const p = planBall(ballStyle('one-thread')!.design);
+    expect(p.rounds[0].text).toMatch(/^mr, \(sc, hdc, 2 dc, \d+ tr\) in ring$/);
+    expect(p.rounds[p.rounds.length - 1].text).toMatch(/^\*dc2tog\* x\d+, hdc2tog, sc2tog$/);
+  });
+  it('steps are written short, and say the same', () => {
+    const s = (x: string) => x.split('');
+    expect(short(s('aaaa'))).toBe('*a* x4');
+    expect(short(s('baaabaaab'))).toBe('*b, [a] x3* x2, b');
+    expect(short(s('aabccbccb'))).toBe('*a* x2, *b, [c] x2* x2, b');
+    // written out again
+    const open = (t: string): string => { let u = t; for (let k = 0; k < 9; k++) u = u.replace(/\[([^[\]*]*)\] x(\d+)/g, (_, b, n) => Array(+n).fill(b).join(', ')); return u.replace(/\*([^*]*)\* x(\d+)/g, (_, b, n) => Array(+n).fill(b).join(', ')); };
+    for (const t of ['abababacacac', 'aabbaabbccaabb', 'xyzxyzxyzx', 'aaabaaabaaabaaac']) expect(open(short(s(t)))).toBe(s(t).join(', '));
+  });
+});
+
+describe('any size, idea and way', () => {
+  for (const idea of IDEAS) it(idea, () => {
+    let made = 0, asked = 0;
+    for (const construction of WAYS[idea]) for (const diameterCm of [6.5, 9.5]) for (const order of idea === 'ribbon' ? [16, 19] : idea === 'net' ? [14, 20] : [6, 9, 12]) for (let form = 0; form < (FORMS[idea]?.length ?? 1); form++) {
+      asked++;
+      let p: BallPlan;
+      try { p = planBall({ ...base, idea, construction, diameterCm, order, form }); } catch (e) { expect(e).toBeInstanceOf(BallError); continue; }
+      made++;
+      const name = `${idea} ${construction} ${diameterCm} ${order} ${form}`;
+      compiled(p, name);
+      if (Math.abs(p.finishedCm / diameterCm - 1) > 0.05) expect(p.warnings.join(), name).toMatch(/comes out at about/);
+      expect(p.warnings.some((w) => /unusual/.test(w)), name).toBe(construction !== 'spiral' && order === 9);
+      expect(p.text, name).toContain(`about ${Math.round(p.finishedCm * 10) / 10} cm across`);
+    }
+    // narrow ideas do not fit into many repeats; most choices have to work
+    expect(made / asked, `${idea}: ${made} of ${asked}`).toBeGreaterThan(idea === 'pineapple' ? 0.4 : 0.75);
+  });
+
+  it('the size said is the ball that the rounds just cover', () => {
+    let off = 0;
+    for (const s of BALL_STYLES) for (const diameterCm of [s.design.diameterCm, s.design.diameterCm + 0.7]) {
+      const p = planBall({ ...s.design, diameterCm }), whole = s.design.construction !== 'halves', set = paramSetById(T10)!, high = (t: string) => set.stitches[t].height;
+      const R = (5 * p.finishedCm) / tautOver(s.design.idea), g = { R, order: s.design.construction === 'spiral' ? 1 : s.design.order, params: set };
+      let t: ReturnType<typeof lay> | null = null; for (const r of p.rounds) t = lay(g, t, r.ops);
+      // the last loops hang to the equator; the last stitches of a whole ball are drawn together round the other pole
+      const loops = t!.spots.filter((x) => x.e.kind === 'sp'), chains = t!.width - t!.spots.reduce((n, x) => n + (x.e.kind === 'st' ? x.w : 0), 0), room = t!.arc - (t!.width - chains);
+      const end = whole ? t!.s : Math.max(...loops.map((x) => x.s + Math.sqrt(Math.max(0, (x.w / 2) ** 2 - ((room * x.w) / chains / 2) ** 2))));
+      expect(Math.abs(end - (whole ? Math.PI * R : (Math.PI * R) / 2)), `${s.id} ${diameterCm}`).toBeLessThan(whole ? high('sc') : 0.4);
+      off = Math.max(off, Math.abs(p.offPct));
+    }
+    expect(off).toBeGreaterThan(1); // not every size can be met, so the size said is not just the size asked
+  });
+
+  it('says what cannot be', () => {
+    const no = (d: Partial<BallDesign>) => () => planBall({ ...base, ...d });
+    expect(no({ order: 5 })).toThrow(/6 to 12 repeats/);
+    expect(no({ order: 13 })).toThrow(/6 to 12 repeats/);
+    expect(no({ order: 6, idea: 'net', construction: 'spiral' })).toThrow(/A turn has 14 to 20 loops/);
+    expect(no({ diameterCm: 3 })).toThrow(/5 to 12 cm/);
+    expect(no({ diameterCm: NaN })).toThrow(/5 to 12 cm/);
+    expect(no({ idea: 'pineapple', construction: 'one-piece' })).toThrow(/not made that way/);
+    expect(no({ threadId: 'string' })).toThrow(/no stitch sizes/);
+  });
+});
+
+describe('the written pattern', () => {
+  it('has the size, the loop, the starching and the balloon warning, whatever the way', () => {
+    for (const id of ['first-frost', 'paper-lantern', 'one-thread']) {
+      const p = planBall(ballStyle(id)!.design), cm = Math.round(p.finishedCm * 10) / 10;
+      expect(p.text).toMatch(/^# Hanging loop: .*ch 40/m);
+      expect(p.text).toContain(`at about ${cm} cm across`);
+      for (const step of [/stiffener/, /empty round balloon through one of the holes/, /Blow it up slowly/, /to dry/, /let the air out/]) expect(p.text).toMatch(step);
+      expect(p.text.match(/^# Balloons are dangerous.*under 8.*$/gm)).toHaveLength(1);
+      expect(p.text).toContain('Not a toy.');
+      expect(p.threadM).toBeGreaterThan(10);
+      expect(p.text).toContain(`About ${Math.ceil(p.threadM)} m of thread (an estimate)`);
+    }
+  });
+  it('is the same ball in UK terms', () => {
+    for (const s of BALL_STYLES) {
+      const p = planBall(s.design), uk = compilePattern(print(parse(p.text).ast, { terms: 'UK' })), bare = (x: Pattern) => x.graph.nodes.map(({ src: _, ...n }) => n);
+      expect(uk.diagnostics.filter((d) => d.severity !== 'info'), s.id).toEqual([]);
+      expect(bare(uk.pattern!), s.id).toEqual(bare(compiled(p)));
+    }
+  });
+});
+
+describe('laid on a ball, with a pencil', () => {
+  const g = { R: 40, order: 6, params: paramSetById(T10)! };
+  it('a loop hangs as deep as its length allows', () => {
+    expect(dip(10, 6, 1)).toBeCloseTo(4, 9);       // 5, 3, 4
+    expect(dip(10, 10, 1)).toBe(0);
+    expect(dip(10, 12, 1)).toBe(0);                // pulled straight
+    expect(dip(10, 6, 5)).toBeLessThan(dip(10, 6, 2));
+  });
+  it('a round reaches as far as the round below, its loops and its own height', () => {
+    const one = lay(g, null, [{ k: 'into', place: { to: 'ring' }, items: [st('dc', 2)] }]);
+    expect(one.s).toBeCloseTo(4.56, 9);
+    expect(one.arc).toBeCloseTo((2 * Math.PI * 40 * Math.sin(4.56 / 40)) / 6, 9);
+    expect(one.width).toBeCloseTo(4.8, 9);
+    const two = lay(g, one, [each('dc', 2), ch(3)]), three = lay(g, two, [inSp(3, st('sc')), ch(5)]);
+    expect(two.s).toBeCloseTo(9.12, 9);
+    expect(three.s).toBeCloseTo(9.12 + dip(3 * 1.68, two.arc - 4.8, 1) + 2.28, 9);
+    expect(() => lay(g, two, [inSp(5, st('sc'))])).toThrow(/no such place/);
+  });
+});
