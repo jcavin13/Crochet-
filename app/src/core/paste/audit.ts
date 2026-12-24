@@ -60,7 +60,7 @@ export function unusedStitch(t: Tok[], items: Item[]): string | undefined {
   const have = new Map<string, number>();
   const put = (v: string | undefined, n = 1) => { if (v) have.set(v, (have.get(v) ?? 0) + n); };
   let slack = 0;
-  const unit = (u: Unit) => { if (u.u === 'st') put(u.name); if (u.u === 'special') { put(u.name); slack++; } };
+  const unit = (u: Unit) => { if (u.u === 'both') slack++; if (u.u === 'st') put(u.name); if (u.u === 'special') { put(u.name); slack++; } };
   const words = (s: string) => { for (const w of s.toLowerCase().split(/[^a-z]+/)) put(w); slack += 1; };
   walkItems(items, (x) => {
     if (x.i === 'st') { put(x.st); if (x.skipped?.as) put(x.skipped.as); }

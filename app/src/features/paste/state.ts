@@ -26,7 +26,7 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 export function summary(r: PasteResult): { read: string; open: number } {
   const rows = /^Rows? /m.test(r.text), rounds = /^Rnds? /m.test(r.text);
   const what = rows && !rounds ? ['row', 'rows'] : rows && rounds ? ['line of instructions', 'rounds and rows'] : ['round', 'rounds'];
-  return { read: r.total === 0 ? 'No rounds found yet' : r.read === r.total ? (r.total === 1 ? `The one ${what[0]} is read` : `All ${r.total} ${what[1]} read`) : `${r.read} of ${r.total} ${what[1]} read`, open: r.questions.filter((q) => !q.answered).length };
+  return { read: r.total === 0 ? 'No rounds found yet' : r.read === r.total ? (r.total === 1 ? `The one ${what[0]} is read` : r.total === 2 ? `Both ${what[1]} read` : `All ${r.total} ${what[1]} read`) : `${r.read} of ${r.total} ${what[1]} read`, open: r.questions.filter((q) => !q.answered).length };
 }
 
 /** One line of the new text, taken apart for showing. */

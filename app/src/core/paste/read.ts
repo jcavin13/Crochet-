@@ -427,12 +427,15 @@ class Reader {
     void carry;
     let row = 0, round = 0;
     const plain = works.filter((w) => w.kind !== 'start');
+    // a long chain that is not joined is the edge of something flat
+    const ring = works.some((w) => has(w.items, (x) => x.i === 'mr' || x.i === 'close' || x.i === 'join' || ('where' in x && x.where?.p === 'ring')));
+    const edge = !ring && works.some((w) => w.items.some((x) => x.i === 'ch' && x.n > 6));
     for (const w of works) {
       const t = w.toks;
       if (has(w.items, (x) => x.i === 'mr' || x.i === 'close' || ('where' in x && x.where?.p === 'ring'))) round += 4;
       if (w.items.some((x) => x.i === 'join')) round += 2;
       // "2 sc in each around" is said of a round, whatever its label is; "around next st" and "around the four sides" are not
-      if (t.some((x, k) => isW(x, 'around') && !isW(t[k + 1], 'next', 'the', 'post', 'st', 'all', 'each', 'both', 'same') && t[k + 1]?.k !== 'stitch' && t[k + 1]?.k !== 'num')) round += t.some((x) => isW(x, 'turn', 'across')) ? 1 : 2;
+      if (t.some((x, k) => isW(x, 'around') && !isW(t[k + 1], 'next', 'the', 'post', 'st', 'all', 'each', 'both', 'same') && t[k + 1]?.k !== 'stitch' && t[k + 1]?.k !== 'num')) round += edge || t.some((x) => isW(x, 'turn', 'across')) ? 1 : 2;
       if (t.some((x) => isW(x, 'turn'))) row += 1.5;
       if (t.some((x) => isW(x, 'across'))) row += 1;
       if (t.some((x, k) => isW(x, 'top') && isW(t[k - 1], 'the') && isW(t[k - 2], 'along', 'across'))) row += 3;
@@ -730,6 +733,8 @@ class Reader {
     const unworked = res.diagnostics.some((d) => d.code === 'W_UNWORKED' && d.line >= line && !(gaps && /: 1 stitch /.test(d.message)));
     const doubts = res.diagnostics.filter((d) => d.severity === 'warning' && d.line >= line && !['W_UNWORKED', 'W_PIECE_UNJOINED'].includes(d.code)).length;
     const m = madeIn(g, r);
+    // stitches with nothing to go into: an edging for a piece that is not in the text
+    if (m.stitches === 0 && has(w.items, (x) => x.i === 'st' && x.st !== 'slst' && x.where?.p !== 'hook')) return { why: 'the piece it is worked on is not in this text' };
     st.graph = g;
     st.sig = signature(g);
     st.evidence += out.doubt + (unworked ? 6 : 0) + doubts;
@@ -915,7 +920,7 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
   put('notation: 2');
 
   // a line that holds several rounds shows the worst of them
-  const worse: Record<string, number> = { read: 0, note: 1, 'left out': 1, waiting: 2, 'not understood': 3 };
+  const worse: Record<string, number> = { note: 0, 'left out': 0, read: 1, waiting: 2, 'not understood': 3 };
   const status = new (class extends Map<number, { status: LineReport['status']; why?: string }> {
     override set(k: number, v: { status: LineReport['status']; why?: string }): this { const o = this.get(k); return o && worse[o.status] >= worse[v.status] ? this : super.set(k, v); }
   })();

@@ -3,9 +3,11 @@
 import { Suspense, lazy, useMemo, useState } from 'react';
 import type { Pattern } from '@/core/graph';
 import { paramsFor, simConfig } from '@/core/params';
+import { analyzeFlatness } from '@/core/flatness';
 import { buildNetwork, closedParts } from '@/core/sim';
 import { SegmentedControl } from '@/ui';
 import { ChartView, chartCannotDraw, useChartLayout, MAX_CHART_NODES } from '@/features/chart/ChartView';
+import { flatIntended } from '@/features/sim/explain';
 import { STUFF0 } from '@/features/sim/stuffed';
 
 const SimView = lazy(() => import('@/features/sim/SimView').then((m) => ({ default: m.SimView })));
@@ -18,6 +20,11 @@ export function Preview({ pattern, title, partial, parts }: { pattern: Pattern; 
     if (!small || partial) return false;
     try { return closedParts(buildNetwork(pattern.graph, paramsFor(pattern), simConfig)).ok; } catch { return false; }
   }, [pattern, small, partial]);
+  // a piece meant to lie flat is shown pinned out, as the 3D page does
+  const flat = useMemo(() => {
+    if (closes) return false;
+    try { const p = paramsFor(pattern); return flatIntended(pattern.graph, analyzeFlatness(pattern.graph, p, { rule: 'v0.4.4' }), p.id); } catch { return false; }
+  }, [pattern, closes]);
   const [leftOut, setLeftOut] = useState<string[]>([]);
   const look = picked ?? (closes ? '3d' : 'chart');
   return (
@@ -28,9 +35,9 @@ export function Preview({ pattern, title, partial, parts }: { pattern: Pattern; 
       </div>
       <div className="pa-chart">
         {look === 'chart' ? <Chart pattern={pattern} title={title} small={small} />
-          : <Suspense fallback={<p className="muted small pa-chart__none">Loading the 3D view…</p>}><SimView pattern={pattern} params={paramsFor(pattern)} onStatus={(s) => setLeftOut((v) => (v.join() === (s.stuffed?.leftOut ?? []).join() ? v : s.stuffed?.leftOut ?? []))} {...(closes ? { stuff: STUFF0 } : {})} /></Suspense>}
+          : <Suspense fallback={<p className="muted small pa-chart__none">Loading the 3D view…</p>}><SimView pattern={pattern} params={paramsFor(pattern)} onStatus={(s) => setLeftOut((v) => (v.join() === (s.stuffed?.leftOut ?? []).join() ? v : s.stuffed?.leftOut ?? []))} {...(closes ? { stuff: STUFF0 } : { blocked: flat, showPins: false })} /></Suspense>}
       </div>
-      <p className="muted small pa-look__say">{partial ? 'Only what was read so far.' : look === '3d' ? (closes ? `Stuffed, as the stitch counts shape it: an estimate.${leftOut.length ? ` Not shown: ${leftOut.map((n) => n.toLowerCase()).join(', ')}.` : ''}` : 'Lying as the stitch counts shape it: an estimate.') : ''}</p>
+      <p className="muted small pa-look__say">{partial ? 'Only what was read so far.' : look === '3d' ? (closes ? `Stuffed, as the stitch counts shape it: an estimate.${leftOut.length ? ` Not shown: ${leftOut.map((n) => n.toLowerCase()).join(', ')}.` : ''}` : flat ? 'Pinned out flat: an estimate.' : 'As the stitch counts shape it: an estimate.') : ''}</p>
     </>
   );
 }

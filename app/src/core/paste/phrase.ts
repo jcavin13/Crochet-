@@ -114,7 +114,9 @@ export class Phrases {
     if (from > 0 && this.t[from - 1].k !== 'p' && !ownLine && last && ['st', 'tog', 'inc', 'special', 'group', 'rep', 'ch', 'skip'].includes(last.i) && !starts && !isW(words[0], 'evenly', 'loosely', 'total', 'made')) { out.push({ i: 'unknown', text, at: this.span(from) }); return; }
     const prev = out[out.length - 1];
     if (prev && prev.i === 'note' && this.t[from - 1]?.v !== '.' && noStitch) { prev.text += `, ${text}`; return; }
-    const note = noStitch || (starts && !words.some((w) => w.k === 'tog' || w.k === 'inc' || w.k === 'special') && !words.some((w, k) => w.k === 'stitch' && (words[k - 1]?.k === 'num' || words[k + 1]?.k === 'num' || isW(words[k + 1], 'in'))));
+    // "continue in pattern", "keep increasing as established": work to do that is not written out
+    const goOn = isW(words[0], 'continue', 'keep', 'carry', 'continuing') && words.some((x) => /^(?:pattern|established|increas\w*|decreas\w*|inc|dec|way|manner|same|before)$/.test(x.v));
+    const note = !goOn && (noStitch || (starts && !words.some((w) => w.k === 'tog' || w.k === 'inc' || w.k === 'special') && !words.some((w, k) => w.k === 'stitch' && (words[k - 1]?.k === 'num' || words[k + 1]?.k === 'num' || isW(words[k + 1], 'in')))));
     // words nobody expects in the middle of a round: kept, and said
     const odd = note && !starts && from > 0 && whole === from && !(this.t[from - 1].k === 'p' && ['.', '!', '?', '('].includes(this.t[from - 1].v)) && !isW(words[0], 'evenly', 'loosely', 'total', 'made', 'in', 'on', 'with', 'from', 'of', 'by');
     out.push(note ? { i: 'note', text, ...(odd ? { odd: true as const } : {}), at: this.span(from) } : { i: 'unknown', text, at: this.span(from) });
@@ -854,6 +856,8 @@ export class Phrases {
     }
     // where
     let where: Where | undefined;
+    // "6 sc mr"
+    if (isW(this.c, 'mr') && (!this.peek() || this.peek()!.k === 'p')) { this.i++; return [this.make(c, n, { p: 'ring', make: true }, loop, this.span(from))]; }
     if (looped && !isW(this.c, 'in', 'on', 'around') && isW(this.c, 'next', 'each', 'same', 'st', 'all', 'last')) where = this.whereAfter();
     else where = this.where();
     if (!where) {
@@ -972,6 +976,8 @@ export class Phrases {
       const save = this.i;
       if (!this.eat('and')) break;
       this.eat('then'); this.eat('also');
+      // "sc in 2nd ch from hook and across"
+      if (first.p === 'hook' && isW(this.c, 'across', 'to', 'around')) { const ext = this.extent(); if (ext) { out.push({ p: 'each', unit: { u: 'any' }, ext }); continue; } }
       const prep = isW(this.c, 'in', 'on');
       if (!prep && !isW(this.c, 'each', 'next', 'last') && !(isW(this.c, 'the') && isW(this.peek(), 'next', 'last', 'same'))) { this.i = save; break; }
       const w = prep ? this.where() : this.whereAfter();

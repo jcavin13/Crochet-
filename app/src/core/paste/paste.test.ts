@@ -138,6 +138,16 @@ describe('one wording at a time', () => {
     expect(rounds(t).slice(1)).toEqual(['Rnd 1: ch 5 (loop), sc in ring, *ch 5, sc in ring* x5, join. (6)', 'Rnd 2: sl st in next ch-5 sp, ch 1, 5 sc in same sp, 5 sc in each of next 5 ch-5 sps, join. (30)']);
     expect(readPattern(t).remarks.filter((m) => m.kind === 'count')).toHaveLength(0);
   });
+  it('a round with three rules: stitches, spaces and corners', () => {
+    const t = 'Rnd 1: MR, ch 3, 2 dc, ch 2, *3 dc, ch 2; rep from * 2 more times, join. (12 dc)\nRnd 2: Sl st across to corner sp, ch 3, (2 dc, ch 2, 3 dc) in same sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1; rep from * 2 more times, join. (24 dc)\nRnd 3: Ch 1, sc in each dc and in each ch-1 sp, 3 sc in each corner, join.';
+    expect(rounds(t)[1]).toMatch(/^Rnd 2: sl st in next 2 sts, sl st in next ch-2 sp, /);
+    expect(rounds(t)[2]).toMatch(/join\. \(40\)$/);
+    expect(readPattern(t).remarks.filter((m) => m.kind === 'count')).toHaveLength(0);
+  });
+  it('"sc in each dc and dc in each sc" is two rules, not one; "and across" is the rest of the chain', () => {
+    const r = rounds('Row 1: Ch 21, sc in 2nd ch from hook and across. (20)\nRow 2: Ch 1, turn, *sc in next st, dc in next st* across. (20)\nRow 3: Ch 1, turn, sc in each dc and dc in each sc across. (20)');
+    expect(r).toEqual(['Row 1: ch 21, sc in 2nd ch from hook, sc in each ch across. (20)', 'Rows 2-3: ch 1, *sc in next st, dc in next st* x10. (20)']);
+  });
   it('what ends a run of equal rounds is done once', () => {
     expect(rounds('Rnd 1: 6 sc in MR\nRnd 2: inc around\nRnds 3-6: sc in each st around\nSl st in next st and fasten off.').slice(2)).toEqual(['Rnds 3-5: sc in each st around. (12)', 'Rnd 6: sc in each st around, join. (12) Fasten off.']);
   });

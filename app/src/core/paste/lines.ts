@@ -305,8 +305,11 @@ export function sortLines(lines: CleanLine[]): Sorted {
       lastNote.block.text += ` ${only}`; lastNote.block.more = [...(lastNote.block.more ?? []), l.line]; lastNote.line = l.line; why.set(l.line, 'kept as a note'); return;
     }
 
+    const edging = /^([^:]{3,30}):\s*\S/.exec(text);
+    const border = !!edging && hasWork(part) && ONWARD.test(edging[1]) && st > 0 && !(open && openStar(open.toks));
+
     // a round that is not finished: a broken line
-    if (open && hasWork(part) && section !== 'finishing' && section !== 'junk') {
+    if (open && !border && hasWork(part) && section !== 'finishing' && section !== 'junk') {
       const unfinished = openStar(open.toks);
       const lastTok = open.toks[open.toks.length - 1];
       const tailText = open.toks.slice(-12).map((x) => x.raw).join(' ');

@@ -58,7 +58,7 @@ interface Base { at: Span }
 export type Item = Base & (
   | { i: 'ch'; n: number; counts?: Counts; open?: boolean }
   /** `skipped`: what the pattern says about the chains skipped before it */
-  | { i: 'st'; st: string; n?: number; where?: Where; loop?: Loop; post?: 'fp' | 'bp'; evenly?: boolean; skipped?: Counts; /** "sl st across to the corner space": over every stitch on the way */ far?: true }
+  | { i: 'st'; st: string; n?: number; where?: Where; loop?: Loop; post?: 'fp' | 'bp'; evenly?: boolean; skipped?: Counts; /** "sl st across to the corner space": over every stitch on the way */ far?: true; /** "*2 sc, sc*": beside a single one of the same kind, so perhaps both in one stitch */ pair?: true }
   /** sc2tog and friends; `n` times */
   | { i: 'tog'; st: string; legs: number; n?: number; where?: Where; loop?: Loop }
   | { i: 'inc'; dir: 'inc' | 'dec'; base?: string; n?: number; where?: Where; loop?: Loop; evenly?: boolean }

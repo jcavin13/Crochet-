@@ -404,7 +404,8 @@ export class Writer {
       const each = (x: Item | undefined): x is Item & { where: Extract<Where, { p: 'each' }> } => !!x && 'where' in x && x.where?.p === 'each' && !x.where.ext.last && !x.where.ext.upto;
       if (each(it)) {
         const q = p && p.i === 'rep' && (p as { map?: boolean }).map ? p : undefined;
-        const kind = (u: Unit) => (u.u === 'sp' ? `sp${u.len ?? ''}` : u.u === 'any' ? 'st' : u.u);
+        // ("sc in each dc and dc in each sc": two rules as well)
+        const kind = (u: Unit) => (u.u === 'sp' ? `sp${u.len ?? ''}` : u.u === 'any' ? 'st' : u.u === 'st' && u.name && this.list.some((x) => x.k === 'st' && x.type === usType(u.name!, this.c.terms)) ? `st ${u.name}` : u.u);
         if (q) { q.items.push(it); continue; }
         if (each(p) && kind(p.where.unit) !== kind(it.where.unit)) {
           out[out.length - 1] = { i: 'rep', items: [p, it], times: {}, at: p.at, map: true } as Item;
@@ -933,6 +934,10 @@ export class Writer {
     const loop = lp ? `in ${lp} of` : 'in';
     if (next === undefined) throw new Out('there is no corner left in the round below');
     const e = this.list[next];
+    if (e.k === 'sp' && this.far) {
+      const on = this.list.slice(this.s.at, next).filter((x) => x.k === 'st').length;
+      if (on > 0) { for (let i = 0; i < on; i++) this.take('st'); this.take('sp', undefined, e.len); made(per); return [`${name} in next ${on === 1 ? 'st' : `${on} sts`}`, `${name} ${loop} next ch-${e.len} sp`]; }
+    }
     if (e.k === 'sp') { this.take('sp', undefined, e.len); made(per); return [`${per > 1 ? `${per} ` : ''}${name} ${loop} next ch-${e.len} sp`]; }
     const over = this.list.slice(this.s.at, next).filter((x) => x.k === 'st').length;
     const out: string[] = [];
@@ -1125,6 +1130,13 @@ export class Writer {
       this.s.loops = undefined;
       const got = this.place(name, it.n, it.where, undefined, rest, top);
       return got.map((g) => (g.startsWith('sk ') || g.startsWith('miss ') ? g : g.replace(/ in (?=next|same|each)/, ' around ')));
+    }
+    if (it.pair) {
+      const p = this.c.pick({
+        key: `each:${it.at.line}:${it.at.start}`, like: 'pair', kind: 'each', at: it.at, sure: false, prefer: 0, why: `“2 ${it.st}” beside a single ${it.st} mostly means two in one stitch`,
+        ask: `“2 ${it.st}”: both into one stitch, or into the next two?`, options: [{ id: 'one', label: 'Both into one stitch (an increase)' }, { id: 'two', label: 'One into each of the next two' }],
+      });
+      if (p === 'one') return this.place(name, it.n, { p: 'next', n: 1, unit: { u: 'st' } }, it.loop, rest, top);
     }
     if (it.evenly && it.n && !it.where) {
       const have = this.left('st');
@@ -1424,6 +1436,9 @@ export class Writer {
 
   private repeat(it: ItemOf<'rep'>, rest: Item[], top: boolean, first: boolean): string[] {
     void top; void first;
+    // nobody writes "*2 sc, sc*" for three plain stitches: the 2 are most likely an increase
+    const bare = (x: Item, k: number) => x.i === 'st' && x.st !== 'slst' && !x.where && !x.loop && (x.n ?? 1) === k;
+    if (it.items.length === 2 && ((bare(it.items[0], 2) && bare(it.items[1], 1)) || (bare(it.items[0], 1) && bare(it.items[1], 2))) && (it.items[0] as ItemOf<'st'>).st === (it.items[1] as ItemOf<'st'>).st) it = { ...it, items: it.items.map((x) => (bare(x, 2) ? ({ ...x, pair: true } as Item) : x)) };
     this.here = it.at;
     const t = it.times;
     const body = it.items;
@@ -1612,6 +1627,8 @@ export class Writer {
 
   /** "2 sc in each ch-2 sp and sc in each st": one instruction for each kind of place, all the way round. */
   private both(items: Item[], rest: Item[]): string[] {
+    // "sc in each st and ch-1 sp" beside "3 sc in each corner": three rules
+    items = items.flatMap((x) => { const w = (x as { where: Extract<Where, { p: 'each' }> }).where; const u = w.unit; return u.u === 'both' ? [{ ...x, where: { ...w, unit: { u: 'st' } } } as Item, { ...x, where: { ...w, unit: { u: 'sp', ...(u.len ? { len: u.len } : {}) } } } as Item] : [x]; });
     return this.walk(items.map((x) => { const w = (x as { where: Extract<Where, { p: 'each' }> }).where; const { where: _w, ...r } = x as Item & { where: Where }; void _w; return { unit: w.unit, items: [r as Item] }; }), undefined, rest);
   }
 
