@@ -12,13 +12,14 @@ import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { Lbfgs, type LbfgsStatus, now as clock, springEnergy2, type SpringSet } from './lbfgs';
 import { COURSE, FAN_ON_LOOP, WALE, countsAsStitch, type Network } from './network';
 import { onArm } from './spine';
+import { vectors, type Vectors } from './fastpass';
 import { c2cUnlaid } from './c2c';
 import { analyzeFlatness, midRingCovers } from '../flatness';
 import { blockingConfig, pinRound, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
 
 /** setupFlatBlock's error when the reference embedding leaves the piece undrawn or unpinned. */
-/** (7.9) the sizes a shawl is tried at, as shares of its drawing; how closely it is solved, and in how many steps its size is found */
-export const SHAWL_S_MIN = 0.9, SHAWL_S_MAX = 1.2, SHAWL_GTOL = 3e-4, SHAWL_STEPS = 4;
+/** (7.9) the sizes a shawl is tried at, as shares of its drawing; how closely it is solved, in how many steps its size is found, and how many past steps the solver looks back on */
+export const SHAWL_S_MIN = 0.9, SHAWL_S_MAX = 1.2, SHAWL_GTOL = 3e-4, SHAWL_STEPS = 4, SHAWL_PAIRS = 8;
 export const NO_LAYOUT = 'blocking from the reference: the chart layout does not draw this piece (no verdict)';
 
 /**
@@ -1046,6 +1047,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // reference size, then s_max from it again), and gets the same solve
   const made = new Map<string, FlatSolveRaw>();
 
+  let fast: Vectors | null = null;
   /** Set up the optimiser for size s from `start` (null: the reference embedding) at size sStart. */
   const makeOpt = (s: number, start: Float64Array | null, sStart: number): Lbfgs => {
     sNow = s;
@@ -1061,7 +1063,9 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     Y2.set(base);
     const x0 = new Float64Array(2 * free.length);
     free.forEach((p, q) => { x0[2 * q] = base[2 * p]; x0[2 * q + 1] = base[2 * p + 1]; });
-    return new Lbfgs(fg, x0, { gtol: gtol, maxIter: 40000, strict: true, maxLs: LINE_SEARCH_MAX });
+    // (7.9) (a shawl is large enough for the solver's inner loop to be worth doing in WebAssembly; the numbers are the same, bit for bit)
+    if (pins.shawl) { fast?.free(); fast = vectors(x0.length, 2 * SHAWL_PAIRS + 3); }
+    return new Lbfgs(fg, x0, { gtol, maxIter: 40000, strict: true, maxLs: LINE_SEARCH_MAX, ...(pins.shawl ? { vectors: fast, m: SHAWL_PAIRS } : {}) });
   };
   const keyOf = (s: number, start: SolveRec | null, sStart: number) => solveKey(s, start ? start.key : 'ref', sStart);
   const request = (s: number, start: SolveRec | null, sStart: number): FlatSolveRequest => ({ key: keyOf(s, start, sStart), s, start: start ? start.Y : null, sStart });
@@ -1097,6 +1101,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const Y = Float64Array.from(base);
     free.forEach((p, q) => { Y[2 * p] = opt.x[2 * q]; Y[2 * p + 1] = opt.x[2 * q + 1]; });
     stand(Y);
+    fast?.free(); fast = null;
     const pull = pins.shawl ? shawlTension(Y) : pinArm > 0 ? dEds / pinArm : 0;
     return { Y, iters: opt.iter, gnorm: opt.gnorm, status: opt.status, pull, ms: clock() - t };
   };

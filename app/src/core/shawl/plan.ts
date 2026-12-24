@@ -54,21 +54,25 @@ export function planShawl(d: ShawlDesign): ShawlPlan {
   if (!(want >= LEAST_CM && want <= MOST_CM)) throw new ShawlError(`A shawl is ${LEAST_CM} to ${MOST_CM} cm wide.`);
   // about as many rows as the shape needs at this yarn's height; then twice nearer
   const h = paramsOf(d).stitches.dc.height / 10, per = d.shape === 'triangle' ? 2.95 * h : d.shape === 'half circle' ? 2.5 * h : 3.9 * h;
-  let count = Math.max(8, Math.round(want / per) - 3), best: { m: Measures; f: Draft } | null = null;
-  const tried = new Set<number>();
-  for (let k = 0; k < 4 && !tried.has(count); k++) {
-    tried.add(count);
-    const f = draftShawl(d, count), m = measure(d, interleave(f.layout), 2, f.net.nNodes, f.layout.ends[f.rows.length - 1], f.layout.ends[0]);
-    if (!best || Math.abs(m.span - want) < Math.abs(best.m.span - want) - 1e-9) best = { m, f };
+  let count = Math.max(8, Math.round(want / per) - 3), best: { m: Measures; f: Draft; count: number } | null = null;
+  const tried = new Set<number>(), off = (m: Measures) => Math.abs(m.span - want) / want;
+  const look = (n: number) => {
+    if (n < 8 || tried.has(n)) return;
+    tried.add(n);
+    const f = draftShawl(d, n), last = f.rows.length - 1, m = measure(d, interleave(f.layout), 2, f.net.nNodes, f.layout.ends[last], f.layout.ends[0]);
+    if (!best || off(m) < off(best.m) - 1e-9) best = { m, f, count: n };
     count = Math.max(8, Math.round(f.rows.length - f.borderRows + ((want - m.span) / m.span) * f.rows.length));
-  }
+  };
+  for (let k = 0; k < 3; k++) look(count);
+  // a border that fits only some numbers of spaces moves the end by a few rows: one more look on either side
+  for (const n of [-1, 1, -2, 2]) if (off(best!.m) > 0.04) look(best!.count + n);
   return finish(d, best!.f, best!.m);
 }
 const interleave = (s: Shawl) => { const X = new Float64Array(2 * s.qx.length); for (let i = 0; i < s.qx.length; i++) { X[2 * i] = s.qx[i]; X[2 * i + 1] = s.qy[i]; } return X; };
 
 function finish(d: ShawlDesign, f: Draft, size: Measures, verdict?: ShawlPlan['verdict']): ShawlPlan {
   const yarn = estimateYarn(f.pattern, paramsOf(d)), loose = scale(size, 0.94 - 0.2 * openness(f.net)), five = (x: number, to: number) => Math.ceil(x / to) * to;
-  const text = shawlText({ design: d, rows: f.rows, borderRows: f.borderRows, counts: f.pattern.graph.rounds.map((r) => r.stitchCount), size, loose, metres: five(yarn.total.meters, 10), grams: five(yarn.total.grams, 5), points: f.pins.points, pointed: f.pins.pointed });
+  const text = shawlText({ design: d, rows: f.rows, borderRows: f.borderRows, counts: f.pattern.graph.rounds.map((r) => r.stitchCount), size, loose, metres: five(yarn.total.meters, 10), grams: five(yarn.total.grams ?? 0, 5), points: f.pins.points, pointed: f.pins.pointed });
   const c = compilePattern(text), bad = c.diagnostics.find((x) => x.severity !== 'info');
   if (!c.pattern || bad) throw new ShawlError(`The written pattern does not work out: ${bad?.message ?? 'no pattern'}`);
   // told in repeats it has to come to the very stitches the rows were planned with

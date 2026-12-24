@@ -14,7 +14,7 @@ const START: Readonly<Record<ShawlDesign['shape'], string>> = {
   crescent: 'Begin in the middle of the top edge, at the neck. Rows run from wing to wing; turn after every row.',
 };
 const GROW: Readonly<Record<ShawlDesign['shape'], string>> = {
-  triangle: 'Every row has four groups or loops more than the last but one: one at each end and one on either side of the spine. The tr at both ends keep the long edge as long as the rows need it: do not work them tightly.',
+  triangle: 'Every row has two groups or loops more than the last one, one in each wing; there are always as many before the spine as after it. The tr at both ends keep the long edge as long as the rows need it: do not work them tightly.',
   'half circle': 'Rows with two groups in some spaces are the increase rows. The rows between them have the same number of groups, or half a group at either end instead of a whole one.',
   crescent: 'Two groups in the first space of a row draw the wings out; two groups in some of the other spaces make the lower edge longer than the upper one. The dtr at both ends keep the top edge loose.',
 };

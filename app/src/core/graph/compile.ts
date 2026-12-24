@@ -414,7 +414,7 @@ function likeRound(rs: RoundAst[], i: number, n: number): RoundAst {
   if (r.broken || !src) return { ...r, like: undefined, items: [], broken: true };
   const at = src.like ? likeRound(rs, rs.indexOf(src), from) : src;
   const label = { ...r.label };
-  const color = (n === r.label.from && r.label.color) || at.label.color;
+  const color = r.label.color ?? at.label.color;
   if (color) label.color = color; else delete label.color;
   if (at.label.over) label.over = at.label.over;
   const out: RoundAst = { label, items: at.items, span: at.span };

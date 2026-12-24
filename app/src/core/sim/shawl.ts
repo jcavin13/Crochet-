@@ -52,7 +52,7 @@ const body = (n: number) => n - Math.min(4, n >> 2);
 export const CHAIN_ROOM = [1, 0.95, 0.95, 0.85, 0.75] as const;
 const room = (m: number) => CHAIN_ROOM[Math.min(m, CHAIN_ROOM.length - 1)];
 /** How strongly a stitch is drawn to stand straight over its foot, against keeping its distance from its neighbours (a pull over one row height against one over one stitch); the points of a border stand over their own middles. */
-const LEAN = 0.2, LEAN_EDGE = 2;
+const LEAN = 0.2, LEAN_EDGE = 0.6;
 /** A loop that the next row pulls open hangs down by this share of its chains: a short one is nearly straight. */
 const drop = (m: number) => (m < 3 ? 0 : m < 6 ? 0.2 : 0.33);
 
@@ -141,7 +141,6 @@ export function findShawl(inp: ShawlInput): { kind: ShawlKind; A: number; R0: nu
   if (!(sumH > 0)) return null;
   const A = sumA / sumH, R0 = wider > 1 ? (to - wider * from) / (wider - 1) : Infinity, last = rows.W[body(rows.n) - 1];
   const E = wings / sumH;
-  if ((globalThis as any).DBG) console.log('fit A', A, 'R0', R0, 'E', E, 'D', D, 'W', last, 'rows', rows.n);
   if (A > 0.5) return A < 2.2 ? { kind: 'triangle', A: Math.abs(A - 1) < 0.3 ? 1 : A, R0: 0, rows } : null;
   if (A < -0.5) return null;
   // ends that go straight out from the start: half a turn about it; ends that reach out sideways: wings
@@ -173,7 +172,9 @@ export function shawlLayout(inp: ShawlInput): Shawl | null {
     // the ends of the rows lie on a smooth line: half their lengths as a parabola of how far down they are, which the rows' own heights decide, carried on into the border
     draw((r, d) => (0.5 * rows.W[Math.min(r, body(rows.n) - 1)]) / (R0 + d));
     const n0 = body(rows.n), half = parabola(out.d.slice(0, n0), rows.W.slice(0, n0).map((x) => 0.5 * x));
-    draw((_, d) => Math.max(0, half(d)) / (R0 + d));
+    // … but the first row's ends are both in the ring, so it reaches out no further than they are long; the rows after it catch up
+    const first = Math.max(h[out.ends[0][0]], h[out.ends[0][1]]), d0 = out.d[0], quick = (1.6 * (half(0.5 * out.d[n0 - 1]) - half(d0))) / (0.5 * out.d[n0 - 1] - d0);
+    draw((_, d) => Math.max(0.5 * first, Math.min(half(d), first + quick * (d - d0))) / (R0 + d));
   } else draw(() => 0.5 * Math.PI);
   return out;
 
@@ -344,7 +345,9 @@ export function shawlPins(s: Shawl, { g, w, h, counting }: Pick<ShawlInput, 'g' 
   let spine = -1;
   if (s.kind === 'triangle') {
     for (const i of ids) if (spine < 0 || Math.abs(s.v[i] - 0.5) < Math.abs(s.v[spine] - 0.5) - 1e-9) spine = i;
-    const mid = points.filter((i) => Math.abs(s.v[i] - 0.5) * length < 0.6 * (pointed ? each : spacing));
+    // (of an odd number of points the middle one; its neighbours keep their own pins, however close the first drawing puts them)
+    const sorted = [...points].sort((p, q) => s.v[p] - s.v[q]), odd = sorted.length % 2 === 1;
+    const mid = pointed ? (odd ? [sorted[sorted.length >> 1]] : []) : points.filter((i) => Math.abs(s.v[i] - 0.5) * length < 0.6 * spacing);
     if (mid.length === 1) spine = mid[0];
     points = [...points.filter((i) => !mid.includes(i)), spine];
   }
@@ -368,7 +371,14 @@ export function shawlPins(s: Shawl, { g, w, h, counting }: Pick<ShawlInput, 'g' 
   const side = usual.length >> 1, both = (k: number) => 0.5 * (over(usual[k]) + 1 - over(usual[usual.length - 1 - k])), count = spine < 0 ? usual.length : side;
   let sk = 0, sv = 0, skk = 0, skv = 0;
   for (let k = 0; k < count; k++) { const y = both(k); sk += k; sv += y; skk += k * k; skv += k * y; }
-  const step = count > 1 ? (count * skv - sk * sv) / (count * skk - sk * sk) : 0, x0 = (sv - step * sk) / Math.max(1, count);
+  let step = count > 1 ? (count * skv - sk * sv) / (count * skk - sk * sk) : 0, x0 = (sv - step * sk) / Math.max(1, count);
+  // (the spine is one of the points, or stands half way between two, and the distances run on to it: only the step is left to choose)
+  if (spine >= 0 && side) {
+    const odd = tips.includes(spine) ? 0 : 0.5, from = side - odd;
+    let a = 0, b = 0;
+    for (let k = 0; k < side; k++) { a += (from - k) * (0.5 - both(k)); b += (from - k) * (from - k); }
+    step = Math.min(a / b, 0.5 / (from + 0.25)); x0 = 0.5 - from * step;
+  }
   nodes.forEach((i, k) => {
     const u = k - 1, w = spine < 0 || u < side ? x0 + u * step : 1 - x0 - (m - 3 - u) * step;
     // (an edge without points: its place and its mirror image's, their mean)

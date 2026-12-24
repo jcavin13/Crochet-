@@ -51,7 +51,7 @@ const TURN = 2.5;
  */
 function spread(more: number, room: number, from = 0, exact = room <= 24): number[] {
   if (more <= 0) return [];
-  for (const m of exact ? [more] : [more, more + 1, more - 1]) {
+  for (const m of exact ? [more] : room > 48 ? [more, more + 1, more - 1, more + 2, more - 2] : [more, more + 1, more - 1]) {
     const step = Math.floor(room / m), left = room - 1 - step * (m - 1);
     if (m > 1 && left % 2 === 0 && left / 2 <= step) return Array.from({ length: m }, (_, k) => from + left / 2 + k * step);
   }

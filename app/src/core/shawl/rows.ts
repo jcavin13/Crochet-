@@ -40,27 +40,38 @@ export function carried(steps: readonly string[], period: number, end: string): 
   return [...(lead ? [runs(steps.slice(0, lead), true)] : []), `*${runs(steps.slice(lead, lead + q))}* ${end}`].join(', ');
 }
 
-/** The lines of the pattern: rows that say what an earlier block of rows says become `Rows 9-24: repeat Rows 5-8 four times`. */
-export function foldRows(rows: readonly RowText[], most = 12): string[] {
-  const out: string[] = [], same = (a: number, b: number) => rows[a].text === rows[b].text && rows[a].color === rows[b].color && !rows[a].note;
+/**
+ * The lines of the pattern: rows that say what an earlier block of rows says become `Rows 9-24: repeat Rows 5-8 4 times`. A row or
+ * a stretch of like rows in another colour than the row it repeats says so: `Rows 5-6 (B): repeat Row 3`.
+ */
+export function foldRows(rows: readonly RowText[], most = 14): string[] {
+  const out: string[] = [], n = rows.length, plain = (k: number) => !rows[k].note;
   const label = (from: number, to: number, c?: string) => `${to > from ? `Rows ${from + 1}-${to + 1}` : `Row ${from + 1}`}${c ? ` (${c})` : ''}`;
-  for (let i = 0; i < rows.length;) {
-    let per = 0, n = 0;
+  for (let i = 0; i < n;) {
+    // the same rows in the same colours, over again
+    let per = 0, times = 0;
     for (let q = 1; q <= Math.min(most, i); q++) {
       let t = 0;
-      while (i + (t + 1) * q <= rows.length && Array.from({ length: q }, (_, k) => same(i + t * q + k, i - q + k)).every(Boolean)) t++;
-      if (t * q > n * per) { per = q; n = t; }
+      while (i + (t + 1) * q <= n && Array.from({ length: q }, (_, k) => i + t * q + k).every((k) => rows[k].text === rows[k - (t + 1) * q].text && rows[k].color === rows[k - (t + 1) * q].color && plain(k))) t++;
+      if (t * q > times * per) { per = q; times = t; }
     }
-    // a single row told a second time by its number is shorter; two or more always
-    if (per && (n * per > 1 || rows[i].text.length > 60)) {
-      const first = i - per, last = i - 1, all = n * per;
-      out.push(`${label(i, i + all - 1)}: repeat ${per > 1 ? `Rows ${first + 1}-${last + 1}` : `Row ${first + 1}`}${n > 1 && per > 1 ? ` ${n} times` : ''}.`);
-      i += all;
-      continue;
+    // one row told before, in this colour or another
+    let from = -1, run = 0;
+    if (plain(i) && rows[i].text.length > 60) for (let k = i - 1; k >= 0 && from < 0; k--) if (rows[k].text === rows[i].text) from = k;
+    if (from >= 0) while (i + run < n && rows[i + run].text === rows[i].text && rows[i + run].color === rows[i].color && plain(i + run)) run++;
+    if (per * times > 1 && per * times >= run) {
+      out.push(`${label(i, i + per * times - 1)}: repeat ${per > 1 ? `Rows ${i - per + 1}-${i}` : `Row ${i}`}${times > 1 && per > 1 ? ` ${times} times` : ''}.`);
+      i += per * times;
+    } else if (run) {
+      // (the first row that said it, so that nobody has to look up a row that sends them on)
+      const first = rows.findIndex((r) => r.text === rows[i].text);
+      out.push(`${label(i, i + run - 1, rows[i].color !== rows[first].color || rows[i].color !== rows[i - 1].color ? rows[i].color : undefined)}: repeat Row ${first + 1}.`);
+      i += run;
+    } else {
+      if (rows[i].note) out.push(`# ${rows[i].note}`);
+      out.push(`${label(i, i, rows[i].color)}: ${rows[i].text}.`);
+      i++;
     }
-    if (rows[i].note) out.push(`# ${rows[i].note}`);
-    out.push(`${label(i, i, rows[i].color)}: ${rows[i].text}.`);
-    i++;
   }
   return out;
 }
