@@ -111,6 +111,25 @@ export function madeIn(g: Graph, r: number): Made {
   return m;
 }
 
+/**
+ * "ch 3, 5 dc in next sp, *6 dc in next sp* x3" makes four parts of 6 when the chain counts, and three of 6 and one of 5
+ * when it does not. The parts of a round are mostly alike: is there one that is longer or shorter than the others?
+ */
+export function uneven(g: Graph, r: number, turns: number): boolean {
+  const R = g.rounds[r];
+  if (!R || R.first < 0) return false;
+  const T: string[] = [];
+  for (let i = R.first; i <= R.last; i++) { const n = g.nodes[i]; if (n.type === 'slst') continue; if (n.type === 'ch') { if (n.countsAs && nodeCounts(n)) T.push(n.countsAs); else if (n.role !== 'tch') T.push('ch'); } else T.push(n.type); }
+  const N = T.length;
+  if (N > 800) return false;
+  for (let p = Math.floor(N / turns); p > 0; p--) for (let a = 0; a + turns * p <= N; a++) {
+    let i = a; const end = a + (turns - 1) * p;
+    while (i < end && T[i] === T[i + p]) i++;
+    if (i === end) return N % p !== 0;
+  }
+  return false;
+}
+
 /** Do the stitches made agree with what is written? `loose`: only when its chains or spaces are counted along. */
 export function agrees(c: Count, m: Made, terms: Terms): 'yes' | 'loose' | 'no' | 'open' {
   let open = false, loose = false;

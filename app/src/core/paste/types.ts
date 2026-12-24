@@ -80,6 +80,16 @@ export interface Remark {
   text: string;
 }
 
+/** A round of the new text: how many stitches it makes, and whether the pattern itself says so. */
+export interface RowCount {
+  /** its line in `text` */
+  line: number;
+  /** "24", "12 dc, 12 ch-1 sps" */
+  count: string;
+  /** yes: the pattern gives the same number; no: another one; open: it gives none, so only the reading says so */
+  check: 'yes' | 'no' | 'open';
+}
+
 export interface PasteResult {
   /** The pattern in the app's notation, with the words that were not read as `#` comments. */
   text: string;
@@ -94,6 +104,10 @@ export interface PasteResult {
   /** rounds and rows, counting each line of instructions once */
   read: number;
   total: number;
+  /** the rounds of `text` with their numbers, and whether the pattern gives the same one */
+  counts: RowCount[];
+  /** the instructions that were read: how many have a number of the pattern to check against */
+  checks: { yes: number; no: number; open: number };
   /** names of the parts, when there is more than one */
   parts: string[];
 }

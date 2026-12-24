@@ -53,6 +53,13 @@ export interface Pick {
   sure: boolean;
   /** why the usual one is usual */
   why: string;
+  /**
+   * Whether the usual reading is plainly the usual one here (it comes out even, it goes on as the rounds
+   * before did). false: only a count of the pattern itself can settle it; anything else is asked.
+   */
+  clear?: boolean;
+  /** what made it plain, for the list of what was settled */
+  because?: string;
 }
 
 export interface SpecialDef { name: string; items: Item[]; /** a one-stitch thing: cluster, popcorn, puff */ single: boolean; ch?: number }
@@ -70,6 +77,10 @@ export interface WriteContext {
   main?: string;
   /** the count written behind the round: stitches in all, or chain spaces when only those are counted */
   want?: { stitches?: number; spaces?: number };
+  /** the round has a number of its own and nothing says that stitches are left */
+  once?: boolean;
+  /** stitches the last round that grew or shrank had more (or fewer) than the one before it */
+  delta?: number;
   /** what the pattern says once about a chain of `n` at the start of a round */
   stated?(n: number, word: string | undefined): (Counts & { said?: boolean }) | undefined;
   pick(p: Pick): string;
@@ -93,6 +104,8 @@ export interface Written {
   problems: string[];
   /** small doubts about this reading */
   doubt: number;
+  /** how often the only repeat of the round turns, when it is three times or more */
+  turns?: number;
   /** the same words give another text in the next row */
   counted: boolean;
 }
@@ -174,6 +187,8 @@ export class Writer {
   readonly passed: string[] = [];
   private doubt = 0;
   private counted = false;
+  /** how often the repeat of the round turns, and how many such repeats there are */
+  private turns?: { k: number; n: number };
   private merge = false;
   private fasten = false;
   private colour?: string;
@@ -243,18 +258,20 @@ export class Writer {
 
   write(told: Item[]): Written {
     const input = this.trailingLoop(told);
-    const items = this.c.below.border ? this.border(input) : this.closing(input);
+    const items = this.unsaid(this.c.below.border ? this.border(input) : this.closing(input));
     this.all = items;
     let text = '';
     try {
       text = this.seq(items, true).join(', ');
+      // a loop left over at the end of a round that works into the loops
+      if (!this.c.row && this.s.spaces > 0 && this.list.slice(this.s.at).some((x) => x.k === 'sp') && this.list.slice(this.s.at).filter((x) => x.k !== 'sp').length <= 1) this.doubt += 1.5;
     } catch (e) {
       if (!(e instanceof Out)) throw e;
       this.problems.push(e.message);
     }
     return {
       text, ...(this.colour ? { colour: this.colour } : {}), merge: this.merge, fasten: this.fasten, lost: this.lost, notes: this.notes,
-      remarks: [...new Set(this.remarks)], passed: [...new Set(this.passed)], problems: this.problems, doubt: this.doubt, counted: this.counted,
+      remarks: [...new Set(this.remarks)], passed: [...new Set(this.passed)], problems: this.problems, doubt: this.doubt, counted: this.counted, ...(this.turns && this.turns.n === 1 ? { turns: this.turns.k } : {}),
     };
   }
 
@@ -580,6 +597,9 @@ export class Writer {
       return no();
     }
     if (extra) return counts(ord !== undefined && ord !== t ? this.wordOfHeight(ord) ?? word! : word!, extra);
+    // "ch 3, dc2tog in same sp, *dc3tog in next sp": the chain is the first leg
+    const t0 = rest.find((x) => x.i !== 'note');
+    if (t0?.i === 'tog' && t0.st === word && n >= t) { let more = false; walkItems(rest, (x) => { if (x !== t0 && x.i === 'tog' && x.st === t0.st && x.legs === t0.legs + 1) more = true; }); if (more) { this.s.made++; return `ch ${n} (counts as leg)`; } }
     // a chain as high as another stitch of the round stands for that one: "ch 3, (tr, picot, tr, dc) in same st"
     if (n < t) { let w: string | undefined; walkItems(rest, (x) => { if (!w && x.i === 'st' && x.st !== 'slst') { const u = usType(x.st, terms); if (u && tchHeight(u) === n) w = x.st; } }); if (w) stands = w; }
     const high = stands === word ? n >= t : true;
@@ -592,7 +612,7 @@ export class Writer {
     });
     // one round may do it the other way: only its own count can tell
     let r = p;
-    if (this.c.want?.stitches !== undefined) {
+    if (this.c.want?.stitches !== undefined || (!this.c.row && rest.some((x) => x.i === 'rep' && (x.times.n === undefined || x.times.n + (x.times.more ? 1 : 0) >= 3)))) {
       const here = this.c.pick({
         key: `here:${it.at.line}:${it.at.start}`, kind: 'chain', at: it.at, sure: true, prefer: 0, why: 'as in the other rounds',
         ask: `Does the chain of ${n} mean the same here as in the other rounds?`, options: [{ id: 'same', label: 'Yes' }, { id: 'other', label: p === 'counts' ? 'No, here it does not count as a stitch' : 'No, here it counts as a stitch' }],
@@ -1444,8 +1464,93 @@ export class Writer {
     return k > 0 ? body.slice(0, k) : [];
   }
 
+  /** Work items for a look only: what they leave over, and by how much they widen the round. */
+  private look(items: Item[], rest: Item[]): { left: number; delta: number; used: number; even: boolean } | undefined {
+    const from = this.snap(), list = this.list, quiet = this.mute(), pick = this.c.pick, fh = this.fromHook, began = this.began, counted = this.counted;
+    this.c.pick = (p) => p.options[p.prefer].id;
+    try {
+      const made = this.s.made, had = this.left('st');
+      this.seq(items);
+      const left = this.over() - this.need(rest, 'st'), delta = this.s.made - made - (had - this.left('st')), used = had - this.left('st');
+      // even: whole repeats, not one cut short by the join
+      let even = left === 0;
+      const one = items.length === 1 && items[0].i === 'rep' ? items[0] : undefined;
+      if (even && one) { this.s = { ...from }; this.list = list; const per = this.look(one.items, [])?.used ?? 0; even = !per || used % per === 0; }
+      return { left, delta, used, even };
+    } catch (e) { if (!(e instanceof Out)) throw e; return undefined; } finally { this.c.pick = pick; this.s = from; this.list = list; this.fromHook = fh; quiet.back(); this.began = began; this.counted = counted; }
+  }
+
+  /** "R4: sc 2, inc (24)": a plain list that covers only a little of the round below, and nothing about how often. */
+  private unsaid(items: Item[]): Item[] {
+    if (!this.c.once || this.c.below.ring || this.c.below.border || this.list.some((x) => x.k !== 'st') || this.list.length < 4) return items;
+    // "[sc 2, inc]": brackets, and nothing behind them
+    const g = items.findIndex((x) => x.i === 'group');
+    if (g >= 0) { const x = items[g] as ItemOf<'group'>; if (!x.where && !items.some((y, k) => k !== g && ['st', 'inc', 'tog', 'special', 'rep', 'group'].includes(y.i) && !(y.i === 'st' && y.st === 'slst'))) items = [...items.slice(0, g), ...x.items, ...items.slice(g + 1)]; }
+    const plain = (x: Item) => (x.i === 'st' && x.st !== 'slst') || x.i === 'tog' || x.i === 'inc' || x.i === 'skip' || (x.i === 'ch' && items.indexOf(x) > 0);
+    const a = items.findIndex((x) => plain(x) && x.i !== 'ch');
+    if (a < 0) return items;
+    let b = a; while (b < items.length && (plain(items[b]) || items[b].i === 'note')) b++;
+    while (b > a && items[b - 1].i === 'note') b--;
+    const list = items.slice(a, b);
+    if (items.slice(0, a).some((x) => !['note', 'ch', 'turn', 'color', 'loops', 'stay'].includes(x.i)) || items.slice(b).some((x) => !['note', 'join', 'fo', 'turn', 'color', 'stay'].includes(x.i))) return items;
+    if (list.some((x) => 'where' in x && x.where && !(x.where.p === 'next' && !x.where.ref && x.where.unit.u !== 'sp'))) return items;
+    if (this.c.below.joined && items.slice(0, a).some((x) => x.i === 'ch' && x.n >= 2)) return items; // the chain may be the first stitch: told by the other rules
+    const once = this.look(list, []);
+    // worked once it leaves at least as much again
+    if (!once || once.left * 2 < this.list.length) return items;
+    const whole: Item = { i: 'rep', items: list, times: { ext: {} }, whole: true, at: { ...list[0].at, ...(list[list.length - 1].at.line === list[0].at.line ? { end: list[list.length - 1].at.end } : {}) } };
+    const all = this.look([whole], []);
+    if (!all?.even) return items;
+    return [...items.slice(0, a), { ...whole, alt: list, unsaid: true } as Item, ...items.slice(b)];
+  }
+
+  /** "sc 2, inc around": is the whole list repeated, or only its last stitch? */
+  private listOrLast(it: ItemOf<'rep'>, rest: Item[], top: boolean, first: boolean): string[] {
+    const { alt, unsaid, ...whole } = it;
+    const all = this.look([whole as Item], rest), one = this.look(alt!, rest);
+    if (!all && !one) return this.repeat(whole as ItemOf<'rep'>, rest, top, first);
+    const items = it.items.filter((x) => x.i !== 'note'), z = items[items.length - 1];
+    // the list fits just once: both readings are the same
+    const per = this.look(it.items, []);
+    if (all && one && per && all.used === per.used && one.used === per.used && all.delta === one.delta) return this.seq(it.items);
+
+    const rounds = this.c.row ? 'rows' : 'rounds';
+    const before = this.c.delta;
+    const like = (x: typeof all) => !!x && before !== undefined && Math.abs(x.delta) === Math.abs(before);
+    const grows = (v: number) => (v === 0 ? 'changes nothing' : v > 0 ? `adds ${v}` : `takes away ${-v}`);
+    const even = !!all?.even;
+    const more = (x: Item) => x.i === 'inc' || x.i === 'tog' || (x.i === 'st' && (x.n ?? 1) > 1 && x.where?.p === 'next' && x.where.n === 1);
+    const shapes = items.some(more), anchored = items.some((x) => 'where' in x && x.where?.p === 'first');
+    // the list ends in its increase, "sc 2, inc around": said of the list. In a plain stitch, "dec, sc across": of the last one, above all in rows
+    const plain = shapes && !more(z) && z.i === 'st' && (z.n ?? 1) === 1;
+    const goesOn = even && like(all);
+    let prefer = 0, clear = false, why = '';
+    if (!all) { prefer = 1; why = 'the whole list does not fit into the round below'; } else if (plain && !goesOn) {
+      prefer = one ? 1 : 0;
+      clear = !!one && (!even || like(one));
+      why = !even ? `the whole list does not come out even on the ${rounds.slice(0, -1)} below` : 'mostly it is the last stitch that goes on to the end';
+    } else if (shapes) {
+      prefer = even || !one ? 0 : 1;
+      clear = even && !anchored && !unsaid && (goesOn || (more(z) && (before === undefined || all.delta === 0)));
+      why = !even ? `the whole list does not come out even on the ${rounds.slice(0, -1)} below` : unsaid ? 'worked once it would leave most of the round below'
+        : before !== undefined && !goesOn ? `it comes out even, but the whole list ${grows(all.delta)} and the ${rounds} before ${before > 0 ? 'added' : 'took away'} ${Math.abs(before)}` : 'it comes out even, and a list is mostly repeated as a whole';
+    } else why = even ? 'it comes out even, but both are written like this' : 'a list of different stitches is mostly repeated as a whole';
+
+    const say = (x: Item): string => (x.i === 'st' ? `${(x.n ?? 1) > 1 ? `${x.n} ` : x.where?.p === 'next' && x.where.n > 1 ? `${x.where.n} ` : ''}${x.post ?? ''}${stitchWord(x.st, this.c.terms)}${more(x) ? ' in one st' : ''}` : x.i === 'inc' ? x.dir : x.i === 'tog' ? `${stitchWord(x.st, this.c.terms)}${x.legs}tog` : x.i === 'ch' ? `ch ${x.n}` : x.i === 'skip' ? `skip ${x.n}` : x.i === 'group' ? `(${x.items.map(say).join(', ')})` : x.i === 'special' ? x.name : '…');
+    const list = items.map(say).join(', ');
+    const how = it.times.n !== undefined ? `${it.times.n} times` : this.c.row ? 'to the end' : 'all the way round';
+    const p = this.c.pick({
+      key: `list:${it.at.line}:${it.at.start}`, ...(unsaid ? { like: 'list once' } : {}), kind: 'repeat', at: it.at, sure: false, prefer, clear, why,
+      ask: unsaid ? 'Is this worked once, or over and over?' : 'What is repeated here?',
+      because: prefer === 1 ? (even ? `That ${grows(one!.delta)}, like the ${rounds} before.` : 'The whole list does not come out even.') : `It comes out even${all && all.delta !== 0 ? ` and ${grows(all.delta)}${goesOn ? `, like the ${rounds} before` : ''}` : ''}.`,
+      options: [{ id: 'all', label: `(${list}), ${how}` }, { id: 'last', label: unsaid ? `${list}, once` : `${items.slice(0, -1).map(say).join(', ')} once, then ${say(z)} ${how}` }],
+    });
+    return p === 'all' ? this.repeat(whole as ItemOf<'rep'>, rest, top, first) : this.seq(alt!);
+  }
+
   private repeat(it: ItemOf<'rep'>, rest: Item[], top: boolean, first: boolean): string[] {
     void top; void first;
+    if (it.alt) return this.listOrLast(it, rest, top, first);
     // nobody writes "*2 sc, sc*" for three plain stitches: the 2 are most likely an increase
     const bare = (x: Item, k: number) => x.i === 'st' && x.st !== 'slst' && !x.where && !x.loop && (x.n ?? 1) === k;
     if (it.items.length === 2 && ((bare(it.items[0], 2) && bare(it.items[1], 1)) || (bare(it.items[0], 1) && bare(it.items[1], 2))) && (it.items[0] as ItemOf<'st'>).st === (it.items[1] as ItemOf<'st'>).st) it = { ...it, items: it.items.map((x) => (bare(x, 2) ? ({ ...x, pair: true } as Item) : x)) };
@@ -1491,6 +1596,7 @@ export class Writer {
             break;
           }
           texts.push(this.body(body));
+          if (k === 1 && n >= 3 && this.depth === 1) this.turns = { k: n, n: (this.turns?.n ?? 0) + 1 };
         }
       } finally { this.depth--; }
       if (it.ending?.length) texts.push(...this.seq(it.ending));
@@ -1538,11 +1644,18 @@ export class Writer {
     if (!best) best = { k: tries.length - 1, left: 99, ending: [] };
     // what is left over is a part of one more repeat, cut short by the join
     const T = tries[best.k];
+    if (this.depth === 0 && best.k >= 3) this.turns = { k: best.k, n: (this.turns?.n ?? 0) + 1 };
     this.s = { ...T.state }; this.list = T.list;
     const out = this.depthDo(() => this.squeeze(T.texts));
     if (best.left > 0 && !it.ending?.length && want === undefined && this.isTail(rest)) {
       const cut = this.cutShort(body);
-      if (cut) { out.push(...cut); this.remarks.push('The last repeat ends at the join: its last stitch would be the first one of the round.'); }
+      if (cut) {
+        out.push(...cut);
+        // a repeat with an increase in it that does not come out even: something is wrong, here or in the round below
+        const odd = body.some((x) => x.i === 'inc' || x.i === 'tog' || (x.i === 'st' && (x.n ?? 1) > 1 && x.where?.p === 'next' && x.where.n === 1));
+        if (odd) this.passed.push(`The repeat does not come out even on the ${this.c.row ? 'row' : 'round'} below: the last one is cut short.`);
+        else this.remarks.push(this.c.row ? 'The row ends in the middle of the last repeat.' : 'The last repeat ends at the join: its last stitch would be the first one of the round.');
+      }
     }
     // petals that sit where the hook stands and hop on: the last hop goes back to where the round began
     const worked = body.filter((x) => x.i !== 'note' && x.i !== 'ch'), hop = worked[worked.length - 1];
@@ -1587,9 +1700,9 @@ export class Writer {
 
   /** Remember the side notes so that a repeat that did not fit leaves none behind. */
   private mute(): { back(): void; keep(): void } {
-    const s = this.snap(), l = this.list, pa = this.passed.length, n = this.notes.length, x = this.lost.length, r = this.remarks.length, d = this.doubt, sl = this.startLoop;
+    const s = this.snap(), l = this.list, pa = this.passed.length, n = this.notes.length, x = this.lost.length, r = this.remarks.length, d = this.doubt, sl = this.startLoop, turns = this.turns;
     return {
-      back: () => { this.s = s; this.list = l; this.notes.length = n; this.lost.length = x; this.remarks.length = r; this.passed.length = pa; this.doubt = d; this.startLoop = sl; },
+      back: () => { this.s = s; this.list = l; this.notes.length = n; this.lost.length = x; this.remarks.length = r; this.passed.length = pa; this.doubt = d; this.startLoop = sl; this.turns = turns; },
       keep: () => { /* the notes of a repeat are said once */ if (n > 0 || x > 0) { this.dedupe(); } },
     };
   }

@@ -19,6 +19,9 @@ export interface PhraseContext {
   main?: string;
 }
 
+/** makes or uses stitches */
+const works = (x: Item): boolean => ['st', 'tog', 'inc', 'special', 'group'].includes(x.i) && !(x.i === 'st' && x.st === 'slst' && x.where?.p !== 'next');
+
 export class Phrases {
   private i = 0;
   /** `loop` said for all that follows ("Working in back loops only:") */
@@ -64,11 +67,33 @@ export class Phrases {
   private run(end: number): Item[] {
     const out: Item[] = [];
     let guard = 0;
+    /** where the sentence being read begins in `out` */
+    let cut = 0;
     while (this.i < end && guard++ < 5000) {
       const c = this.c!;
+      if (c.k === 'p' && (c.v === '.' || c.v === ';')) cut = out.length;
       if (c.k === 'p' && [',', ';', '.', ':', '-', '–', '=', '/', '"', '|', ')', ']', '$', '%', '^', '@', '!', '?'].includes(c.v)) { this.i++; continue; }
       const from = this.i;
+      const lone = this.loneTail(end, out, cut);
+      if (lone) { out.splice(lone.start, out.length, lone.item); continue; }
+      this.tail = undefined;
       const got = this.item(end, out);
+      const tail = this.tail as { bare: Item; times: Times } | undefined;
+      this.tail = undefined;
+      if (got && tail && got.length === 1) {
+        // "sc 2, inc around", "sc 2, dec x6": the list over and over, or only its last stitch? The round below tells
+        let start = this.listStart(out, cut);
+        // "sc in first st, dc across": the first one is worked once
+        const b = tail.bare, more = b.i === 'inc' || b.i === 'tog' || (b.i === 'st' && (b.n ?? 1) > 1 && !!b.where);
+        if (!more) for (let k = out.length - 1; k >= start; k--) { const x = out[k]; if ('where' in x && x.where?.p === 'first') { start = k + 1; break; } }
+        const list = out.slice(start);
+        if (list.some(works) && this.i > from) {
+          const r: Item = { i: 'rep', items: [...list, tail.bare], times: tail.times, whole: true, alt: [...list, got[0]], at: { ...list[0].at, end: got[0].at.line === list[0].at.line ? got[0].at.end : list[0].at.end } };
+          const e = this.ending(end); if (e) r.ending = e;
+          out.splice(start, out.length, r);
+          continue;
+        }
+      }
       if (got) {
         if (this.i <= from) this.i = from + 1;
         // "3 dc in each space between groups around": one after the other
@@ -82,6 +107,37 @@ export class Phrases {
       this.lost(end, out);
     }
     return out;
+  }
+
+  /** the repeat words that hung on the last stitch read, without a star or brackets round it */
+  private tail: { bare: Item; times: Times } | undefined;
+
+  /** The plain list at the end of what has been read: "ch 1, sc in same st, | sc 2, inc". */
+  private listStart(out: Item[], cut: number): number {
+    let a = Math.min(cut, out.length);
+    const closes = (x: Item): boolean => ['rep', 'join', 'turn', 'mr', 'close', 'fo', 'like', 'otherside', 'from', 'lastin', 'cut'].includes(x.i)
+      || ('where' in x && !!x.where && (x.where.p === 'each' || x.where.p === 'same' || x.where.p === 'hook' || x.where.p === 'ring' || x.where.p === 'last' || x.where.p === 'tch'));
+    for (let k = out.length - 1; k >= a; k--) if (closes(out[k])) { a = k + 1; break; }
+    while (a < out.length && !works(out[a]) && out[a].i !== 'skip') a++;
+    // the chain that starts the round is not part of the list; one behind a stitch is
+    return a;
+  }
+
+  /** "…, 2 sc in next st, around", "…, sk 1 st to end", "…, inc, 6 times": repeat words that stand alone. */
+  private loneTail(end: number, out: Item[], cut: number): { start: number; item: Item } | undefined {
+    const from = this.i;
+    const c = this.c;
+    if (!c || c.k === 'p' || !out.length) return undefined;
+    const start = this.listStart(out, cut);
+    if (!out.slice(start).some(works)) return undefined;
+    let times: Times | undefined;
+    if (isW(c, 'around', 'across', 'to', 'until', 'till', 'til', 'all') && this.isExtent()) times = { ext: this.extent()! };
+    else if ((c.k === 'num' && isW(this.peek(), 'times', 'x') && !(this.peek(2)?.k === 'stitch')) || (isW(c, 'x') && this.peek()?.k === 'num') || isW(c, 'twice')) times = this.times(false);
+    if (!times || (this.i < end && this.c && !(this.c.k === 'p' && !['(', '[', '*', '-', '–'].includes(this.c.v)) && !isW(this.c, 'and', 'then', 'join', 'turn', 'ending', 'end'))) { this.i = from; return undefined; }
+    const items = out.slice(start);
+    const item: Item = { i: 'rep', items, times, whole: true, at: { ...items[0].at, end: this.t[this.i - 1].line === items[0].at.line ? this.t[this.i - 1].end : items[0].at.end } };
+    const e = this.ending(end); if (e) item.ending = e;
+    return { start, item };
   }
 
   /** Words that are no instruction: up to the next separator. */
@@ -438,6 +494,9 @@ export class Phrases {
       this.i = from + 1;
       const items = this.seq(end);
       if (!items.length) return [];
+      // "*dc in next st, 2 dc in next st around": the words at the end close it, and the star says that it is the list
+      const r = items[0];
+      if (r.i === 'rep' && r.whole) { const { alt: _a, ...rep } = r; void _a; return [rep as Item, ...items.slice(1)]; }
       return [{ i: 'unknown', text: this.text(from, end), at: this.span(from) }];
     }
     this.i = from + 1;
@@ -810,6 +869,9 @@ export class Phrases {
     if (last && last.i === 'rep' && last.times.open && last.times.n === undefined) { last.times = t; const e = this.ending(end); if (e) last.ending = e; return []; }
     let a = 0;
     while (a < before.length && ['ch', 'mr', 'close', 'color', 'turn', 'loops', 'note'].includes(before[a].i)) a++;
+    // "ch 3, dc in same st, dc in next, 2 dc in next, repeat around": the start of the round is not repeated
+    const b = this.listStart(before, 0);
+    if (b > a && before.slice(b).some(works)) a = b;
     if (a >= before.length) { this.i = from; return undefined; }
     const items = before.splice(a);
     const r: Item = { i: 'rep', items, times: t, whole: true, at: items[0].at };
@@ -850,7 +912,7 @@ export class Phrases {
     if (c.k !== 'stitch' && c.k !== 'tog' && c.k !== 'inc' && c.k !== 'special') return undefined;
     this.i++;
     // "work 6 sc": the count after the name: "sc 6"
-    if (n === undefined && this.c?.k === 'num' && !isW(this.peek(), 'times', 'x', 'more')) { n = this.c.n!; this.i++; }
+    if (n === undefined && this.c?.k === 'num' && (!isW(this.peek(), 'times', 'x', 'more') || (isW(this.peek(), 'x') && this.peek(2)?.k === 'num'))) { n = this.c.n!; this.i++; }
     if (isW(this.c, 'st') && (c.k === 'stitch' || c.k === 'inc')) this.i++; // "12 single crochet stitches"
     this.eat('loosely');
     // "(3 loops)" and other small print is read as a note by the caller
@@ -880,7 +942,7 @@ export class Phrases {
     else where = this.where();
     if (!where) {
       const ext = this.extent();
-      if (ext) where = { p: 'each', unit: { u: 'any' }, ext };
+      if (ext) { where = { p: 'each', unit: { u: 'any' }, ext }; if (!evenly) this.tail = { bare: this.make(c, n, undefined, loop, this.span(from)), times: { ext } }; }
       else if (isW(this.c, 'each') || (isW(this.c, 'next') && c.k !== 'inc') || (isW(this.c, 'over') && isW(this.peek(), 'next', 'the'))) { if (this.eat('over')) this.eatThe(); where = this.whereAfter(); }
     }
     if (evenly && where?.p === 'each' && n !== undefined) { /* "inc 6 sts evenly around" */ }
@@ -893,6 +955,7 @@ export class Phrases {
     const times = this.times(false);
     if (times) {
       const one = out.length === 1 ? out[0] : undefined;
+      if (one && !ev) this.tail = { bare: { ...one }, times };
       if (one && times.n !== undefined && !times.more && !('where' in one && one.where) && (one.i === 'tog' || one.i === 'inc' || one.i === 'st' || one.i === 'special') && one.n === undefined) { one.n = times.n; return out; }
       return [{ i: 'rep', items: out, times, at: this.span(from) }];
     }
@@ -1018,8 +1081,8 @@ export class Phrases {
     // "into the 7 chain": the loop they make
     if (this.i > save && c.k === 'num' && isW(this.peek(), 'ch') && isW(this.t[save], 'the') && !isW(this.t[save - 1], 'of', 'over')) { this.i += 2; this.eat('st'); this.eat('sp', 'lp'); const w: Where = { p: 'next', n: 1, unit: { u: 'sp', len: c.n! } }; this.eatOf(); return w; }
     const done = (w: Where): Where => { const ref = this.eatOf(); if (ref !== undefined && (w.p === 'next' || w.p === 'each')) w.ref = ref; return w; };
-    // "sc in 10"
-    if (c.k === 'num' && c.n! > 1 && (!this.peek() || (this.peek()!.k === 'p' && [',', '.', ';', ')', ']', '*'].includes(this.peek()!.v)))) { this.i++; return { p: 'next', n: c.n!, unit: { u: 'any' } }; }
+    // "sc in 10", "inc in 1 around"
+    if (c.k === 'num' && c.n! >= 1 && (!this.peek() || (this.peek()!.k === 'p' && [',', '.', ';', ')', ']', '*'].includes(this.peek()!.v)) || isW(this.peek(), 'around', 'across', 'rep', 'until', 'to', 'x', 'all', 'and', 'then') || (this.peek()?.k === 'num' && isW(this.peek(2), 'times')))) { this.i++; return { p: 'next', n: c.n!, unit: { u: 'any' } }; }
     // "sc in 7 sts": the next seven
     if (c.k === 'num' && c.n! > 1 && isW(this.peek(), 'st') && !isW(this.peek(2), 'below', 'tog')) { const n = c.n!; this.i += 2; return { p: 'next', n, unit: { u: 'st' } }; }
     // "into 1 loop", "into one stitch": the next one; "into successive loops": one after the other
@@ -1133,7 +1196,7 @@ export class Phrases {
     if (isW(c, 'all')) { this.i++; const n = this.c?.k === 'num' ? this.t[this.i++].n : undefined; void n; const u = this.unit(); if (!u) return fail(); return { p: 'each', unit: u, ext: this.extent() ?? {} }; }
     if (isW(c, 'next')) {
       this.i++;
-      const n = this.c?.k === 'num' ? this.t[this.i++].n! : undefined;
+      const n = this.c?.k === 'num' && !isW(this.peek(), 'times') ? this.t[this.i++].n! : undefined;
       // "next ch-2 sp" / "next 2 ch-2 sps" / "next 3 ch"
       const u = this.unit(n);
       if (u && 'tookNumber' in u) { const { tookNumber: _t, ...rest } = u as Unit & { tookNumber: true }; void _t; return done({ p: 'next', n: 1, unit: rest as Unit }); }

@@ -64,7 +64,13 @@ export type Item = Base & (
   | { i: 'inc'; dir: 'inc' | 'dec'; base?: string; n?: number; where?: Where; loop?: Loop; evenly?: boolean }
   | { i: 'special'; name: string; legs?: number; base?: string; n?: number; where?: Where; loop?: Loop }
   | { i: 'group'; items: Item[]; where?: Where; loop?: Loop; skipped?: Counts }
-  | { i: 'rep'; items: Item[]; times: Times; ending?: Item[]; whole?: boolean }
+  | {
+    i: 'rep'; items: Item[]; times: Times; ending?: Item[]; whole?: boolean;
+    /** "sc 2, inc around": repeated is the list, or only its last stitch? What it is then */
+    alt?: Item[];
+    /** "sc 2, inc" and nothing about how often */
+    unsaid?: true;
+  }
   | { i: 'skip'; n: number; unit: Unit; first?: boolean }
   /** `sure`: said to be the join of the round ("sl st to join", "join"); else a slip stitch that may be */
   | { i: 'join'; where?: Where; sure: boolean }
