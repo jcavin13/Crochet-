@@ -35,6 +35,11 @@ const widthOf = (p: Pattern, r: number) => {
   return nodes(g, r).reduce((n, x) => n + (stitchCounting(x) ? stitchParam(set, x.countsAs ?? x.type).width : loose.has(x.id) ? stitchParam(set, 'ch').width : 0), 0);
 };
 
+it('the designer settles a ball with the fast loop and the view without it: the same size and the same stretch, to the last digit', () => {
+  const p = styled('mistletoe'), set = p.params, job = setupBall(buildNetwork(compiled(p).graph, set, simConfig), simConfig, { thread: diameterFor(categoryKey(set.yarn_weight)) }); job.run(); const r = job.report()!;
+  expect([p.finishedCm, p.balloon!.fromCm, p.balloon!.toCm, p.balloon!.worst]).toEqual([r.diameter / 10, r.from / 10, r.to! / 10, r.pull.worst.stretch]); expect(p.balloon!.stretch).toEqual(r.pull.rounds.slice(0, p.rounds.length).map((x) => x.stretch));
+});
+
 describe('every design', () => {
   it('there are at least eight, no two alike, in all three constructions', () => {
     expect(BALL_STYLES.length).toBeGreaterThanOrEqual(8);

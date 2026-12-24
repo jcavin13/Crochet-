@@ -3,7 +3,7 @@
  * the app; it is not frozen yet, so the next version may draw another. A draft with a fault is thrown away and drawn again.
  */
 import { prng } from '../generate/random';
-import { planBall, sketchBall } from './plan';
+import { findBall, sketchBall } from './plan';
 import { leastOf, mostOf } from './reach';
 import { LOOPS_IN_TURN, RIBBON_TURNS } from './spiral';
 import { BallError, FORMS, PICOTS, TWO_COLOURS, WAYS, type BallColor, type BallDesign, type BallPlan, type Construction, type Idea } from './types';
@@ -110,17 +110,17 @@ export const randomBall = (seed: number, keep: BallKeep = {}): BallDesign => ran
 /** The same, worked out and tried on its balloon already (`planBall` of the design gives the same again). */
 export function randomPlan(seed: number, keep: BallKeep = {}): BallPlan {
   const r = randomOf(seed);
-  let least: { plan: BallPlan; faults: number } | undefined;
+  let least: { whole: () => BallPlan; faults: number } | undefined;
   for (let tries = 0; tries < 18; tries++) {
     const design = drawBall(r, seed, keep);
     try {
       // with the pencil first; then on the balloon
       if (ballFaults(sketchBall(design)).some((x) => x !== 'size') && tries < 15) continue;
-      const plan = planBall(design), faults = ballFaults(plan).length;
-      if (!faults) return plan;
-      if (!least || faults < least.faults) least = { plan, faults };
+      const { plan, whole } = findBall(design), faults = ballFaults(plan).length;
+      if (!faults) return whole();
+      if (!least || faults < least.faults) least = { whole, faults };
     } catch (e) { if (!(e instanceof BallError)) throw e; }
   }
   if (!least) throw new BallError('No ball could be made with these choices. Try another size, thread or construction.');
-  return least.plan;
+  return least.whole();
 }

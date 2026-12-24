@@ -1,10 +1,11 @@
 /** The ball for a design: the quick sketch at once, the ball tried on its balloon after it, the last one standing meanwhile. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CONSTRUCTIONS, dressText, formsOf, ideasOf, liesWell, ordersOf, WAYS, withChoice, type BallDesign, type BallKeep, type BallPlan } from '@/core/ball';
+import { ahead, sparing, type Ahead, type Next } from './ahead';
 import { frozenTextOf } from './frozen';
 import { keyOf } from './key';
 import { THREADS } from './threads';
-import { room, type Answer, type Room } from './work';
+import { room, type Room } from './work';
 
 /** The same stitches under this name and in these colours. */
 export const dressed = (p: BallPlan, d: BallDesign): BallPlan => ({ ...p, design: d, text: dressText(p.text, d) });
@@ -67,34 +68,23 @@ export function useBall(design: BallDesign): Shown & { near: Near | undefined } 
   return { plan, stage: now?.plan ? now.stage! : 'last', busy: !now || (now.stage === 'sketch' && !now.error), ...(now?.error ? { error: now.error } : {}), near: wants && near?.key === key ? near.found : undefined };
 }
 
-/* ------------------------------------------------------------------ surprises, worked out ahead */
+/* ------------------------------------------------------------------ the next surprise, worked out ahead */
 
-const AHEAD = 2;
 export { keyOf };
 export const newSeed = () => Math.floor(Math.random() * 1_000_000);
-/**
- * "Surprise me" works ahead: while one ball is looked at, the next are made, so that pressing again shows one at once. What is
- * settled is part of it: another choice settled, and the ones ahead are made anew.
- */
-export function useSurprises(keep: BallKeep, idle: boolean): { next: () => Promise<{ seed: number; plan: BallPlan } | null>; ready: number } {
-  const work = useRef<Room | null>(null), kept = JSON.stringify(keep), ahead = useRef<{ kept: string; list: { seed: number; answer: Promise<Answer>; done?: Answer }[] }>({ kept: '', list: [] }), [ready, setReady] = useState(0);
-  useEffect(() => () => { work.current?.close(); work.current = null; }, []);
-  const fill = useCallback((n: number) => {
-    const w = (work.current ??= room()), a = ahead.current;
-    if (a.kept !== kept) { w.drop(); ahead.current = { kept, list: [] }; setReady(0); }
-    const list = ahead.current.list;
-    while (list.length < n) { const seed = newSeed(), one: (typeof list)[number] = { seed, answer: w.ask({ kind: 'surprise', seed, keep: JSON.parse(kept) as BallKeep }) }; list.push(one); void one.answer.then((x) => { one.done = x; setReady(ahead.current.list.filter((q) => q.done).length); }); }
-  }, [kept]);
-  // (not while the ball on the page is still being made: that one comes first)
-  useEffect(() => { if (idle) fill(AHEAD); }, [idle, fill]);
-  const next = useCallback(async () => {
-    fill(1);
-    const one = ahead.current.list.shift()!; setReady(ahead.current.list.filter((q) => q.done).length);
-    const a = await one.answer; fill(AHEAD);
-    if (!a.ok || !a.plan) return null;
-    remember(a.plan); return { seed: one.seed, plan: a.plan };
-  }, [fill]);
-  return { next, ready };
+
+/** The next surprise, worked out while this one is looked at (ahead.ts). `keep`: what is settled; `idle`: the ball on the page is done. */
+export function useSurprises(keep: BallKeep, idle: boolean): { next: () => Promise<Next>; stop: () => void; tried: number; calm: boolean } {
+  const kept = JSON.stringify(keep), it = useRef<Ahead | null>(null), [, tell] = useState(0);
+  const get = useCallback(() => (it.current ??= ahead({ room, seed: newSeed, sparing, hidden: () => document.visibilityState === 'hidden', changed: () => tell((n) => n + 1) })), []);
+  useEffect(() => () => { it.current?.close(); it.current = null; }, []);
+  useEffect(() => {
+    const look = () => get().settle(kept, idle);
+    look(); document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, [kept, idle, get]);
+  const next = useCallback(async () => { const got = await get().next(); if (typeof got !== 'string') remember(got.plan); return got; }, [get]), stop = useCallback(() => it.current?.stop(), []);
+  return { next, stop, tried: it.current?.tried() ?? 0, calm: it.current?.calm() ?? false };
 }
 
 /* ------------------------------------------------------------------ what can be made */
