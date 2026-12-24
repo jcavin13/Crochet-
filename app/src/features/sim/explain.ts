@@ -109,6 +109,12 @@ export const STANDING_NOTE = "Free shape, set on a table. The app doesn't know y
 const STANDING_TEXT = 'On a table: a hollow piece, drawn in the shape it has in Free and set down on the table — solved empty and with no weight on it.';
 
 /** The mode's sentence, in the piece's own words (rows or rounds; the lace note only for lace). `hollow`: "On a table" shows it standing. */
+/**
+ * Whether the finished picture is turned in its plane so that the rows run across: flat work in rows. Not a piece that is filled out:
+ * it stands on its own axis, and a hat with two long earflaps has more rows than rounds.
+ */
+export const turnedByRows = (k: PieceKind, filled: boolean) => k.rows && !filled;
+
 export function modeText(mode: SimMode, k: PieceKind, hollow = false): string {
   if (mode === 'blocked') {
     return k.closed

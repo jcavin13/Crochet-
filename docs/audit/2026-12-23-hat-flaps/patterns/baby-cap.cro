@@ -1,0 +1,64 @@
+title: Little acorn cap
+terms: US
+notation: 2
+yarn: light-3
+hook: 4.0mm
+params: dk-3_4.0mm
+colors: A Acorn #b98a5e; B Milk #f5eee0
+source: generated (hat designer)
+license: CC0-1.0
+notes: For a 41 cm head. The band is 39 cm around before it stretches, 5 % smaller than the head. Crown to edge 13.3 cm along the fabric. Two earflaps, 7 cm wide and 7.2 cm deep. Gauge 20 sts x 15.4 rounds = 10 cm in hdc (estimated, make a swatch). Joined rounds, right side facing you; the chain at the start of a round is not a stitch.
+
+piece Hat:
+shape: circle
+# Crown: a flat circle, worked from the middle out.
+Rnd 1 (A): mr, ch 2, 8 hdc in ring, join. (8)
+Rnd 2: ch 2, 2 hdc in same st, hdc inc x7, join. (16)
+Rnd 3: ch 2, hdc in same st, hdc inc, *hdc, hdc inc* x7, join. (24)
+Rnd 4: ch 2, 2 hdc in same st, 2 hdc, *hdc inc, 2 hdc* x7, join. (32)
+Rnd 5: ch 2, hdc in same st, 2 hdc, hdc inc, *3 hdc, hdc inc* x7, join. (40)
+Rnd 6: ch 2, hdc in same st, hdc inc, *4 hdc, hdc inc* x7, 3 hdc, join. (48)
+Rnd 7: ch 2, hdc in same st, 4 hdc, hdc inc, *5 hdc, hdc inc* x7, join. (56)
+# The crown begins to turn down here.
+Rnd 8: ch 2, hdc in same st, hdc in each st around, join. (56)
+Rnd 9: ch 2, hdc in same st, hdc, hdc inc, *6 hdc, hdc inc* x7, 4 hdc, join. (64)
+Rnd 10: ch 2, hdc in same st, hdc in each st around, join. (64)
+Rnd 11: ch 2, hdc in same st, 6 hdc, hdc inc, *7 hdc, hdc inc* x7, join. (72)
+Rnd 12: ch 2, hdc in same st, hdc in each st around, join. (72)
+Rnd 13: ch 2, hdc in same st, 5 hdc, hdc inc, *11 hdc, hdc inc* x5, 5 hdc, join. (78)
+# Crown done: 78 stitches. Now work the sides, without increases.
+Rnds 14-19: ch 2, hdc in same st, hdc in each st around, join. (78)
+# Edge.
+Rnd 20 (B): ch 1, sc in same st, sc in each st around, join. (78)
+Rnd 21: ch 1, sc in same st, sc in each st around, join, fasten off. (78)
+# To change colour, draw the new yarn through in the slip stitch that joins the round before.
+
+piece Right flap:
+# Earflaps, worked in rows from the edge down. The join of Rnd 21 is at the centre back. Hold the hat with the right side facing you and the edge up.
+# Right flap, as worn: from the centre back leave 9 sts free in the direction you worked, and join new yarn in the next one. (If you crochet left-handed this is the left flap. Both are alike.)
+Row 1 (B): sk next 9 sts of Rnd 21 of Hat, hdc in next 14 sts of Rnd 21 of Hat, turn. (14)
+Rows 2-6: ch 2, hdc in each st across, turn. (14)
+# Shape the end: one stitch fewer at both ends of a row.
+Row 7: ch 2, hdc2tog, hdc in next 10 sts, hdc2tog, turn. (12)
+Row 8: ch 2, hdc2tog, hdc in next 8 sts, hdc2tog, turn. (10)
+Row 9: ch 2, hdc2tog, hdc in next 6 sts, hdc2tog, turn. (8)
+Row 10: ch 2, hdc2tog, hdc in next 4 sts, hdc2tog, turn. (6)
+Row 11: ch 2, hdc2tog, hdc in next 2 sts, hdc2tog, fasten off. (4)
+
+piece Left flap:
+# Left flap, the same as the right one. Count again from the centre back: 55 sts on, join new yarn in the next one. 32 sts stay free at the front and 9 sts after this flap.
+Row 1 (B): sk next 55 sts of Rnd 21 of Hat, hdc in next 14 sts of Rnd 21 of Hat, turn. (14)
+Rows 2-6: ch 2, hdc in each st across, turn. (14)
+# Shape the end: one stitch fewer at both ends of a row.
+Row 7: ch 2, hdc2tog, hdc in next 10 sts, hdc2tog, turn. (12)
+Row 8: ch 2, hdc2tog, hdc in next 8 sts, hdc2tog, turn. (10)
+Row 9: ch 2, hdc2tog, hdc in next 6 sts, hdc2tog, turn. (8)
+Row 10: ch 2, hdc2tog, hdc in next 4 sts, hdc2tog, turn. (6)
+Row 11: ch 2, hdc2tog, hdc in next 2 sts, hdc2tog, fasten off. (4)
+
+# Finish: weave in the ends, and close the hole in the middle with the starting end.
+# For a baby: no ties, cords, buttons or pompoms that can come off, and take the hat off for sleep.
+
+make Hat: Hat.
+make Right flap: Right flap.
+make Left flap: Left flap.

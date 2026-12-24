@@ -1,0 +1,8 @@
+Hats page, seconds from the tap on 3D to the finished picture; before: the same hats without their flaps, which were left out (software graphics)
+adult-beanie             before   4.9  with flaps   3.5
+adult-beanie-with-ties   before   4.8  with flaps   3.2
+baby-cap                 before   4.2  with flaps   2.8
+child-textured-rib       before   3.9  with flaps   3.0
+slouchy-in-dc-rib        before  11.7  with flaps  10.7
+spiral-in-sc             before   5.5  with flaps   5.0
+preemie-in-dc            before   1.9  with flaps   1.8
