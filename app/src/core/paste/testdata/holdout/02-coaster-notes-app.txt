@@ -1,0 +1,15 @@
+kind: coaster
+---- pasted
+hexagon coaster
+4mm hook, dk cotton
+
+1) MR, ch3, dc, ch2, [2dc, ch2] x5, sl st to top of ch3 - 12 dc
+2) sl st in next dc and in the ch2 sp, ch3, (dc, ch2, 2dc) in same sp, dc in next 2, *(2dc, ch2, 2dc) in next ch2 sp, dc in next 2* x5, sl st to top of ch3 - 36 dc
+3) ch1, sc in same st, sc in each st around w/ 3 sc in every ch2 corner, sl st to 1st sc - 54 sc
+fo
+---- means
+title: hexagon coaster
+notation: 2
+Rnd 1: mr, ch 3 (counts as dc), dc in ring, ch 2, *2 dc in ring, ch 2* x5, join. (12 dc)
+Rnd 2: sl st in next st, sl st in next ch-2 sp, ch 3 (counts as dc), (dc, ch 2, 2 dc) in same sp, dc in next 2 sts, *(2 dc, ch 2, 2 dc) in next ch-2 sp, dc in next 2 sts* x4, (2 dc, ch 2, 2 dc) in next ch-2 sp, dc in first st of Rnd 1, dc in same st as first sl st, join. (36 dc)
+Rnd 3: ch 1, sc in same st, sc in next st, 3 sc in next ch-2 sp, *sc in next 6 sts, 3 sc in next ch-2 sp* x5, sc in next 4 sts, join. Fasten off. (54 sc)

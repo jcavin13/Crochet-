@@ -1,5 +1,5 @@
 /** The lace ball designer (#/balls): an ornament ball in fine cotton, drawn at once, tried on its balloon, and written out. */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { LabelWithNew } from '@/app/NewBadge';
 import { BALLS_IS_NEW } from '@/app/newFeatures';
 import { BALL_GENERATOR_VERSION, inTerms, type BallDesign, type BallPlan, type BallStyle } from '@/core/ball';
@@ -8,12 +8,13 @@ import { useSaveOpen } from '@/features/designer/DoilyDesigner';
 import { DesignerHeader } from '@/features/designer/Header';
 import { historyOf, record, redo, undo, type History } from '@/features/designer/history';
 import { RedoIcon, UndoIcon } from '@/features/designer/icons';
+import { ShapeBar } from '@/features/ornaments/ShapeBar';
 import { Button, Page, toast } from '@/ui';
 import { BallPicture } from './BallPicture';
 import { Controls } from './Controls';
 import { Results, type ResultTab } from './Results';
 import { Facts, laidOf, Notes, Stage } from './Stage';
-import { Cards, SurpriseBar, SurpriseButtons, type Lucky } from './Start';
+import { Cards, SurpriseAgain, SurpriseBar, useInSight, type Lucky } from './Start';
 import { change, cleanTitle, designOf, keepOf, surprised, withStyle, type BallsState } from './state';
 import { useBall, useBarred, useSurprises, type Near, type Shown } from './useBall';
 import { oneUnit } from './words';
@@ -60,7 +61,7 @@ export function BallDesigner({ state, setState, before }: { state: BallsState; s
   }, [next, commit]);
   const onBack = trail.length ? () => { const p = trail[trail.length - 1]; setTrail(trail.slice(0, -1)); commit(p); } : undefined;
 
-  return <BallPage state={state} commit={commit} ball={ball} barred={barred} idle={settled && calm} lucky={{ onNext: () => void onNext(), onBack, busy: drawing, tried, onStop: stop }}
+  return <BallPage top={<ShapeBar now="ball" />} state={state} commit={commit} ball={ball} barred={barred} idle={settled && calm} lucky={{ onNext: () => void onNext(), onBack, busy: drawing, tried, onStop: stop }}
     undo={hist.past.length ? back : undefined} redo={hist.future.length ? again : undefined} />;
 }
 
@@ -68,29 +69,30 @@ export function BallDesigner({ state, setState, before }: { state: BallsState; s
 export const whatChanges = (a: BallDesign, b: BallDesign): Partial<BallDesign> => ({ ...(a.diameterCm === b.diameterCm ? {} : { diameterCm: b.diameterCm }), ...(a.order === b.order ? {} : { order: b.order }), ...((a.form ?? 0) === (b.form ?? 0) ? {} : { form: b.form ?? 0 }) });
 
 export interface BallPageProps {
-  state: BallsState; commit: (s: BallsState, key?: string) => void; ball: Shown & { near: Near | undefined }; barred: (d: BallDesign) => boolean; idle: boolean; lucky: Lucky; undo?: () => void; redo?: () => void;
+  state: BallsState; commit: (s: BallsState, key?: string) => void; ball: Shown & { near: Near | undefined }; barred: (d: BallDesign) => boolean; idle: boolean; lucky: Lucky; undo?: () => void; redo?: () => void; /** the choice of shape: balls are one of them */ top?: ReactNode;
 }
 /** The page for what is known so far. Without work of its own, so that it can be looked at in any state (page.test.tsx). */
-export function BallPage({ state, commit, ball, barred, idle, lucky, undo: onUndo, redo: onRedo }: BallPageProps) {
+export function BallPage({ state, commit, ball, barred, idle, lucky, top, undo: onUndo, redo: onRedo }: BallPageProps) {
   const [tab, setTab] = useState<ResultTab>('pattern'), design = useMemo(() => designOf(state), [state]), plan = ball.plan, final = ball.stage === 'tried' && !ball.busy;
   // the last ball that has been on its balloon: its picture stays until the next is ready
   const kept = useRef<BallPlan | null>(null); if (final && plan) kept.current = plan;
   const tried = final ? plan : kept.current, laid = useMemo(() => (tried ? laidOf(tried) : null), [tried?.rounds, tried?.finishedCm]); // eslint-disable-line react-hooks/exhaustive-deps
   const text = useMemo(() => (plan ? inTerms(plan.text, state.terms) : ''), [plan, state.terms]);
   const call = useMemo(() => callOf(state), [state]), { actions, open } = useSaveOpen(text, { call });
-  const results = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null);
+  const [bar, seen] = useInSight(), results = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null);
   const show = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   const pick = (s: BallStyle) => commit(withStyle(state, s));
   return (
     <Page wide className="dz-page ht-page lb-page">
-      <DesignerHeader title={<LabelWithNew label="Lace balls" isNew={BALLS_IS_NEW} />} kind={null}
+      <DesignerHeader title={<LabelWithNew label="Lace ornaments" isNew={BALLS_IS_NEW} />} kind={null}
         actions={<fieldset className="lb-actions" disabled={!final} aria-label="Save and open">{actions}</fieldset>}
         how={<>
           <p>A lace ball is an ornament in fine cotton. The lace is crocheted, wetted with starch or fabric stiffener and dried on a balloon. Then the balloon is let down and taken out.</p>
           <p>Every round is made as wide as the ball is there. Each ball is tried on its balloon before the pattern is ready: that gives the size to blow the balloon up to, and shows which rounds would lie too tight or too full.</p>
           <p>Surprise me keeps what you have chosen yourself and draws the rest. Sizes come from usual stitch sizes, so they are estimates.</p>
         </>} />
-      <SurpriseBar state={state} lucky={lucky} onState={commit}>
+      {top}
+      <SurpriseBar bar={bar} state={state} lucky={lucky} onState={commit}>
         <div className="dz-undo" role="group" aria-label="Undo and redo">
           <button type="button" className="dz-iconbtn" aria-label="Undo" title="Undo" disabled={!onUndo} onClick={onUndo}><UndoIcon /></button>
           <button type="button" className="dz-iconbtn" aria-label="Redo" title="Redo" disabled={!onRedo} onClick={onRedo}><RedoIcon /></button>
@@ -102,7 +104,7 @@ export function BallPage({ state, commit, ball, barred, idle, lucky, undo: onUnd
           <Stage shown={ball} tried={tried} design={design} balloon={state.balloon} units={state.units} />
           <div className="ui-card lb-about">
             <p className="ht-hat__name">{design.title}</p>
-            <Facts shown={ball} units={state.units}><SurpriseButtons lucky={lucky} /></Facts>
+            <Facts shown={ball} units={state.units}><SurpriseAgain lucky={lucky} seen={seen} /></Facts>
             <Notes shown={ball} near={ball.near} design={design} units={state.units} onTake={(d) => commit(change(state, whatChanges(state.design, d)))} />
             {ball.error && onUndo && <Button size="sm" onClick={onUndo}>Undo the last change</Button>}
           </div>

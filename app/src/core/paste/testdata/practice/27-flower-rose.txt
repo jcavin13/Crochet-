@@ -1,0 +1,11 @@
+kind: flower
+---- pasted
+Tiny flower (makes 1)
+
+Rnd 1: Magic ring, ch 1, 5 sc, sl st in first sc. (5 sc)
+Rnd 2: (Ch 2, 2 dc in the same st, ch 2, sl st in the same st, sl st in the next st) x5. Do not make the last sl st in the last repeat. 5 petals
+Fasten off
+---- means
+notation: 2
+Rnd 1: mr, ch 1, 5 sc in ring, join. (5)
+Rnd 2: *ch 2 (loop), 2 dc in same st, ch 2, sl st in same st, sl st in next st* x4, ch 2, 2 dc in same st, ch 2, sl st in same st. Fasten off.

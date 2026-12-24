@@ -955,6 +955,84 @@ spoilt on purpose are named.
 **Limits.** The shape shown is on the balloon. Whether the ball keeps it once the balloon is gone depends on the stiffener, which is not in this, nor is the
 rubber giving way. How a thread stretches is not measured (swatch task 16). The height of the poles, where many threads lie over one another, is not modelled.
 
+### 7.7 Pieces sewn together (viewer only, TypeScript only)
+
+The Stuffed view of a pattern with sewing lines (`toy.ts`; spec/project.md 3.y). Everything is read from `graph.sewing`; `simulate()`, the free, blocked, table and
+ball states and the verdicts never use it, and a pattern without such lines is shown as before.
+
+**Each piece by itself.** A stuffed piece is filled as in §7.5, its open end closed by a flat lid, always evenly (µ = 0): the packed filling holds a piece to its own
+form, and the form of counts that go up by six, then none, then six is much too squat (a head with a neck came out a fifth too low). A piece sewn on `flat` is not solved. It is a sheet
+folded at both sides: every stitch lies as far from the first ring as it was worked, each round an arc round the ring, half in front and half
+behind, 0.3 stitch widths either side of the middle. A piece `laid flat` keeps its rounds as circles. Pieces of one definition are shaped once.
+
+**Start.** A part is begun from its outline (`puff.ts`): every round a circle, with the same springs and the same filling, solved in a few milliseconds. From there the solve above takes a fifth of the time or less and
+ends in the same shape (under 0.1 mm for heads and bodies; a long thin tube may lie bent by a few millimetres after the one and straight after the other). Other stuffed pieces start as before.
+
+**Placing**, the piece it is sewn to first. The surface normal at the seam is the mean over the triangles within about the part's own radius.
+* *Open edge.* The part's axis lies along the normal. Each stitch of its last round moves along the normal until it lies 0.3 stitch widths off the surface; the mean of these moves
+  shifts the whole part, the rest fades out over 2 radii.
+* *Pointing.* The middle line leaves the surface along the normal and turns smoothly to the direction asked for within 2.4·θ·ρ (θ the angle, ρ the radius at the seam, so that the inner side of the bend is not
+  squeezed); a part more than five radii long turns over 0.7 of its length. If a stitch away from the seam came nearer to the piece it is sewn to than half a
+  stitch, the part turns only as far as it can: it rests there (`resting`).
+* *Shut edge.* Near the seam the tube's section goes over into a flat edge half its stitches wide, and it folds over there within 0.6 of a round, like a hinge. When it hangs, its inner side goes nearly straight down from the seam.
+* *Flat.* The sheet stands on the line between its two ends and turns only round that line. Pointing down it goes on step by step, half a stitch clear of the surface: it hangs over what
+  is below. If something is in its way it turns back, straight out at the most: a wide ear whose lower corners touch the head beside its own seam stays upright. Cupped, it is bent round its middle
+  line until its ends lie where the pattern says.
+* *Edge to edge.* Along the axis of the other piece; the two last rounds are brought to the same ring, fading over five rounds.
+* *Laid flat.* Every stitch as far along the surface from the middle as it is from the first ring.
+
+The object then stands on its lowest stitch and opens from the front.
+
+**Checks** (`toy.test.ts`): every edge lies on its surface, neither floating nor buried; left and right mirror each other to within a stitch (a spiral climbs half a round from one side to
+the other); parts of one definition have the same shape; `buried` lists any stitch of one piece inside another, away from its seam (none in the sixteen animals); lengths in a bent part change
+by less than a tenth on average.
+
+**Assumed, not calculated**: the bend at the seam and its length, that a part keeps its shape while it is sewn on, the thickness of a pressed part, the hinge of a shut edge. No weight: an
+arm rests on the body only because it is told to point down. The seam does not pull the two surfaces in, and parts do not push each other aside. The gaps between
+the stitches are drawn in the yarn's colour, not as stuffing: such pieces are worked tighter than the stitch sizes of the yarn sets say.
+
+### 7.8 On a form (viewer only, TypeScript only)
+
+Stiffened lace on the cone, bell, egg or jar it is dried on (`onForm.ts`; the shapes: `core/form/shape.ts`; the header `form:`, notation.md 1). What 7.6 does
+for a ball, for any round body. Not used by `simulate()`, the other states or any verdict; no spring constant changes; `onBall.ts` is not touched, and balls
+come out as they were, bit for bit (24 designs, positions and texts hashed before and after).
+
+**Which patterns.** Those that say so. What kind of form lace fits cannot be read from its stitches: the first half of a ball, a wide bell and a flat doily
+with a rim differ by what the maker had in mind. Every piece needs a form of its own (`flat` for one that lies on the table), is worked in rounds, and begins on a
+magic ring, or, for a jar, on a ring of more than 24 chains. Anything else gets a reason.
+
+**The surface** is a curve turned round an axis: distance from the axis r(s) and height z(s) at a distance s along it from where the lace begins, in a table with a
+step of half a millimetre, corners rounded over 1.25 mm either way, all entries rounded to 2^-20; between two entries a cubic. The unknowns are planar, y_i: |y_i| is the distance
+along the form, its direction the angle round it, x_i = k (r cos, r sin, z) at |y_i|/k. Only sums, products and roots go into the solver, so a form comes out the same
+in every browser, as a ball does.
+
+**Which size.** All of the form scaled by k; the rest as in 7.6: suggested where the mean pull is 2 %, a range from a quarter of that to where a round is stretched 10 %, the same
+limits for a round too narrow (6 %) or too full (-2 %). A round is named 0.4 of a per cent beyond a limit, not 0.15: rounds of tall posts between close ones (Basket egg) come
+to rest up to 0.6 of a per cent apart when the size asked for differs by a hair. The designer keeps 0.3 away from the limits where it can. The pull here is measured on the links on the form alone. The stitches of the round that ends at the foot
+are held there, as by pins; on a jar nothing is held, and the lace is shown standing at its foot.
+
+**Past the foot** the surface goes on at an angle from upright found from the counts: as wide as the last but one of the edge's rounds is, laid straight, against the round
+at the foot; 50 degrees at most. An edge of loops alone goes on as the form does, one that does not grow hangs straight down, a narrower one is drawn in. An edge cannot lie turned up
+over the form: there a narrow one would be just as much at ease, and a person would turn it down. **Flounces**, rounds worked into an earlier round, get a surface each that leaves the form where that round
+has come to lie, 65 degrees at most; the step of the thread from the round before to a flounce begun elsewhere is not a link here.
+
+**For the designer** a draft is settled with the faster loop of 7.6 (`fastpass.ts`): the same numbers to the last bit (all designs come to the same texts), in about half the time. It gives a draft up after 12 million
+steps times stitches, where a good one comes to rest within 1 to 7 million. The picture on the designer's page needs only the size that fits, not the range of sizes (`quick`). The yarn drawing puts the ring of the first round round the tip of a cone
+(`placeFrames`, `onTip`): drawn as wide as elsewhere it floated over the point as a small plate.
+
+**The ring of a sleeve** is chained loosely, as the pattern says: its chains count as long as the stitches worked into them are wide.
+
+**Pieces beside each other.** The two ends of an egg are put together where they are widest. Pieces called flat beside a doll are an angel's: a wing on either side of the neck, by their
+names, and a halo over the head. They are laid there, not sewn: the joins of `spec/project.md` do not know wings yet.
+
+**Checks** (`onForm.test.ts`, `form.test.ts`): every stitch as far from the axis as the form is there; the slope against finite differences; a sleeve of close sc fits a jar as wide as
+its stitches side by side and 2 % more; rounds spoilt on purpose are named, and no others; an edge that grows more stands out further; a flounce does not pull the lace out of place;
+stopped and started again it comes to the same end; all 21 designs fit the form their header names within 1 %.
+
+**Limits.** As in 7.6: neither stiffener nor the lace after it is taken off is part of this. An edge is not held up by anything and does not wave. Flounces count
+for the pull through their first round only a little (up to 3 % of the size in a test with a heavy one); the designer looks for the size without them. A jar with a neck or a taper
+is not among the forms.
+
 ### 7.9 Shawls in turned rows (both sims)
 
 A triangle, half circle or crescent worked to and fro from the middle of its long edge is no circle and no strip. §7.1 had no drawing for it: up to

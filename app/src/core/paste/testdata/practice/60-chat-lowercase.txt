@@ -1,0 +1,11 @@
+kind: badly formatted
+---- pasted
+ok so for the earrings: ch 4 and sl st into the first ch to make a ring
+r1 ch 3 then 11 dc in the ring, sl st to the top of the ch 3 (12)
+r2 ch 1, *sc in next st, ch 3, sl st in 3rd ch from hook, sc in next st* 6 times, sl st to first sc
+cut yarn and hide the tails, thats it :)
+---- means
+notation: 2
+Foundation: ch 4, join to form ring.
+Rnd 1: ch 3 (counts as dc), 11 dc in ring, join. (12)
+Rnd 2: ch 1, *sc in next st, picot, sc in next st* x6, join. Fasten off.

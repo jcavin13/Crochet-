@@ -1,0 +1,26 @@
+kind: hat
+---- pasted
+Tiny Yarn Basket
+--------------------------------
+bulky yarn, 8 mm hook
+
+BASE
+Rnd 1: Ch 2, 6 sc in 2nd ch from hook. Join with sl st in first sc. --- 6 sc
+Rnd 2: Ch 1, 2 sc in each sc around. Join. --- 12 sc
+Rnd 3: Ch 1, *1 sc in next sc, 2 sc in next sc. Rep from * around. Join. --- 18 sc
+Rnd 4: Ch 1, *1 sc in each of next 2 sc, 2 sc in next sc. Rep from * around. Join. --- 24 sc
+
+SIDES
+Rnd 5: Ch 1, working in back loops only, 1 sc in each sc around. Join. --- 24 sc
+Rnd 6: Ch 1, 1 sc in each sc around. Join. --- 24 sc
+Rnds 7 - 9: Rep Rnd 6.
+Rnd 10: Sl st in each sc around. Fasten off.
+---- means
+notation: 2
+Rnd 1: ch 2, 6 sc in 2nd ch from hook, join. (6)
+Rnd 2: ch 1, 2 sc in each st around, join. (12)
+Rnd 3: ch 1, *sc in next st, 2 sc in next st* x6, join. (18)
+Rnd 4: ch 1, *sc in next 2 sts, 2 sc in next st* x6, join. (24)
+Rnd 5: ch 1, sc in blo of each st around, join. (24)
+Rnds 6-9: ch 1, sc in each st around, join. (24)
+Rnd 10: sl st in each st around. Fasten off.

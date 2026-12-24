@@ -1,0 +1,46 @@
+kind: amigurumi
+---- pasted
+Whale plushie (free pattern!)
+You'll need: 1 ball of blue velvet yarn, 5mm hook, 12 mm safety eyes, fiberfill
+
+BODY
+Rnd 1: Mr, 6 sc [6]
+Rnd 2: Inc in every st [12]
+Rnd 3: (1 sc, inc)*6 [18]
+Rnd 4: (2 sc, inc)*6 [24]
+Rnd 5: (3 sc, inc)*6 [30]
+Rnd 6-10: Sc in every st [30]
+Insert the eyes between rnd 8 and 9 with 10 sts in between.
+Rnd 11: (3 sc, dec)*6 [24]
+Rnd 12: (2 sc, dec)*6 [18]
+Fill with fiberfill.
+Rnd 13: (1 sc, dec)*6 [12]
+Rnd 14: Dec*6 [6]
+Close the hole, weave in the end.
+
+FLIPPERS (2x)
+Rnd 1: Mr, 4 sc [4]
+Rnd 2: (1 sc, inc)*2 [6]
+Rnd 3: Sc in every st [6]
+Press flat and sc the opening closed. Leave a tail to sew.
+---- means
+notation: 2
+piece Body:
+Rnd 1: mr, 6 sc in ring.
+Rnd 2: inc x6.
+Rnd 3: *sc, inc* x6.
+Rnd 4: *2 sc, inc* x6.
+Rnd 5: *3 sc, inc* x6.
+Rnds 6-10: sc in each st around.
+Rnd 11: *3 sc, dec* x6.
+Rnd 12: *2 sc, dec* x6.
+Rnd 13: *sc, dec* x6.
+Rnd 14: dec x6.
+
+piece Flippers:
+Rnd 1: mr, 4 sc in ring.
+Rnd 2: *sc, inc* x2.
+Rnd 3: sc in each st around.
+
+make Body: Body.
+make 2 Flippers: Flippers.

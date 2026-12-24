@@ -2,16 +2,20 @@
  * "Surprise me" works ahead: while one ball is looked at, the next one is made with what is settled, so that a press shows it at once. One,
  * never more. When something else is settled it is thrown away, and so is one that somebody is waiting for: it would undo what was just chosen.
  * (One worker: a second one looking at the next draws meanwhile would save a tenth of a second on average, as four first draws in five are good.)
+ * The other shapes (features/ornaments) are drawn ahead in the same way: `P` is what is worked out, `K` what is kept.
  */
 import type { BallKeep, BallPlan } from '@/core/ball';
-import type { Answer, Room } from './work';
 
-export type Next = { seed: number; plan: BallPlan } | 'none' | 'stopped';
-export interface Ahead {
+export type NextOf<P> = { seed: number; plan: P } | 'none' | 'stopped';
+export type Next = NextOf<BallPlan>;
+type Drawn<P> = { ok: true; plan: P | null } | { ok: false; message: string };
+/** The worker, as far as it is needed here. */
+export interface Drawer<P, K> { ask(a: { kind: 'surprise'; seed: number; keep: K }): Promise<Drawn<P>>; drop(): void; close(): void; tried?: () => void }
+export interface AheadOf<P> {
   /** What is settled (as text), and whether the page has nothing else to do. */
   settle(kept: string, idle: boolean): void;
   /** The next ball: at once when it is ready. 'none': there is none with these choices. */
-  next(): Promise<Next>;
+  next(): Promise<NextOf<P>>;
   /** Gives up the one that is being waited for. */
   stop(): void;
   close(): void;
@@ -20,8 +24,9 @@ export interface Ahead {
   /** Nothing is being worked out ahead: the next one is ready, or the device is spared. */
   calm(): boolean;
 }
-export interface Means {
-  room: () => Room;
+export type Ahead = AheadOf<BallPlan>;
+export interface MeansOf<P, K> {
+  room: () => Drawer<P, K>;
   seed: () => number;
   /** Whether the device is to be spared work nobody has asked for. */
   sparing: () => Promise<boolean>;
@@ -30,13 +35,15 @@ export interface Means {
   changed: () => void;
 }
 
-export function ahead(m: Means): Ahead {
-  type One = { kept: string; seed: number; /** null: given up */ answer: Promise<Answer | null>; giveUp: () => void; done: boolean; count: number };
-  let now: One | null = null, awaited: One | null = null, work: Room | null = null, kept = '{}', idle = false, spared = false;
+export type Means = MeansOf<BallPlan, BallKeep>;
+
+export function ahead<P, K>(m: MeansOf<P, K>): AheadOf<P> {
+  type One = { kept: string; seed: number; /** null: given up */ answer: Promise<Drawn<P> | null>; giveUp: () => void; done: boolean; count: number };
+  let now: One | null = null, awaited: One | null = null, work: Drawer<P, K> | null = null, kept = '{}', idle = false, spared = false;
   const begin = (): One => {
     const w = (work ??= m.room()), seed = m.seed(); let giveUp!: () => void;
     const given = new Promise<null>((r) => { giveUp = () => { if (!one.done) w.drop(); r(null); }; });
-    const one: One = { kept, seed, answer: Promise.race([w.ask({ kind: 'surprise', seed, keep: JSON.parse(kept) as BallKeep }), given]), giveUp, done: false, count: 0 };
+    const one: One = { kept, seed, answer: Promise.race([w.ask({ kind: 'surprise', seed, keep: JSON.parse(kept) as K }), given]), giveUp, done: false, count: 0 };
     w.tried = () => { one.count++; if (awaited === one) m.changed(); };
     now = one; spared = false;
     void one.answer.then(() => { one.done = true; m.changed(); });

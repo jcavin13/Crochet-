@@ -1,0 +1,18 @@
+kind: amigurumi
+---- pasted
+| Rnd | Instructions | Sts |
+| --- | --- | --- |
+| 1 | 6 sc in magic ring | 6 |
+| 2 | inc x 6 | 12 |
+| 3 | (1 sc, inc) x 6 | 18 |
+| 4-6 | sc around | 18 |
+| 7 | (1 sc, dec) x 6 | 12 |
+| 8 | dec x 6 | 6 |
+---- means
+notation: 2
+Rnd 1: mr, 6 sc in ring.
+Rnd 2: inc x6.
+Rnd 3: *sc, inc* x6.
+Rnds 4-6: sc in each st around.
+Rnd 7: *sc, dec* x6.
+Rnd 8: dec x6.

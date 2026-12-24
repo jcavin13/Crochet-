@@ -43,8 +43,8 @@ function line(lo: number, hi: number, dir: 1 | -1, band: Band, q: number): Cell[
 }
 /** A row is a little longer than its place: lace that has to stretch along its rows pulls the start together. */
 const EASE = 1.08;
-/** How far a crescent's last row goes round, in radians: a little over two fifths of a whole turn. */
-const TURN = 2.5;
+/** How far a crescent's last row goes round, in radians, when nothing else is said: a little over two fifths of a whole turn. */
+export const TURN = 2.5;
 /**
  * `more` places among `room`, evenly and the same from either end. Where there is a choice they are the same number apart, so that the
  * row can be told in a few words; in a long row one more or fewer will do for that.
@@ -60,19 +60,36 @@ function spread(more: number, room: number, from = 0, exact = room <= 24): numbe
 }
 
 /**
+ * The same for a crescent, whose wings grow by themselves: `more` places that divide the row into like parts, so that it is told in one
+ * repeat, "*so many, two in the next* so many times, and on to the end". What is left over at the end is less than two groups or half a part;
+ * where no number near `more` comes out so, as above. `exact`: `more` of them and no other number.
+ */
+function parted(more: number, room: number, from: number, exact = false): number[] {
+  if (more <= 0) return [];
+  let best: { m: number; step: number; over: number } | null = null;
+  for (const m of exact || more < 3 ? [more] : more < 6 ? [more, more + 1, more - 1] : [more, more + 1, more - 1, more + 2, more - 2]) {
+    const step = Math.floor((room + 1) / (m + 1)), over = room - m * step - (step - 1);
+    if (step > 1 && over <= Math.max(1, step / 2) && (!best || over < best.over)) best = { m, step, over };
+  }
+  return best ? Array.from({ length: best.m }, (_, k) => from + (k + 1) * best!.step - 1) : spread(more, room, from, exact || undefined);
+}
+
+/**
  * The rows: `bands` in turn, over and over, until there are `count` of them. `last(n)`: does the border fit n spaces? The rows
  * end where it does (a few later, if need be); a figure is always finished.
  */
-export function workFront(shape: 'half circle' | 'crescent', bands: readonly Band[], count: number, edge: EdgeStitch, last: (spaces: number) => boolean): Front {
+export function workFront(shape: 'half circle' | 'crescent', bands: readonly Band[], count: number, edge: EdgeStitch, last: (spaces: number) => boolean, turn = TURN): Front {
   const rows: RowText[] = [], from: Front['from'] = [], round = shape === 'half circle';
   let below: Even | null = null, lo = 0, hi = 0;
   // how far down the work is, and what the last row was like; the units the middle of a crescent has gained and not yet been given
   let d = 0, cloth = 1, wide = 3.7, owed = 0;
-  // a crescent bends about a point above the neck, so far above it that its last row goes through TURN: its wings gain 1.67 units in
+  // whether the last row has taken the increases of the figures that come now
+  let fed = false;
+  // a crescent bends about a point above the neck, so far above it that its last row goes through `turn`: its wings gain 1.67 units in
   // every row, and a row that is W long at distance d from the start needs W / (R0 + d) more for the next step down
   // (rounded: exp() may differ in its last digit from one browser to the next)
   const whole = bands.flatMap((x) => Array.from({ length: x.rows }, (_, q) => { const c = clothOf(x, q); return [rise(c, !!x.net) + sag(c, 4), unitWidth(c, !!x.net)]; })), mean = (k: number) => whole.reduce((t, x) => t + x[k], 0) / whole.length;
-  const deep = count * mean(0), R0 = Math.round((deep * 1024) / (Math.exp((TURN * mean(0)) / (1.67 * mean(1))) - 1)) / 1024;
+  const deep = count * mean(0), R0 = Math.round((deep * 1024) / (Math.exp((turn * mean(0)) / (1.67 * mean(1))) - 1)) / 1024;
   /** A row of `n` units (half ones at the ends counted) has been made. */
   const made = (n: number, c: number, netted: boolean) => {
     const H = rise(c, netted) + (rows.length > 1 ? sag(cloth, wide) : 0);
@@ -86,11 +103,11 @@ export function workFront(shape: 'half circle' | 'crescent', bands: readonly Ban
     if (below && rows.length >= count) {
       const S = round && below.half ? below.spaces - 2 : below.spaces, color = rows[rows.length - 1].color;
       const free = !round || !below.half ? [0, 1, 2, 3, 4, 5, 6, 7].find((m) => m <= S && last(S + m + 1)) ?? 0 : Math.max(0, Math.round((EASE * Math.PI * (d + HIGH)) / unitWidth(0, false)) - S - 1);
-      const twice = spread(Math.min(S, free), S, 0, true), cells = Array<Cell>(S + twice.length).fill('post'), x: { text: string; next: Below | Even } = round ? evenRow(below, cells, 'post', 1, twice) : frontRow(below, cells, edge, 1, twice);
+      const twice = round ? spread(Math.min(S, free), S, 0, true) : parted(Math.min(S - 1, free), S - 1, 1, true), cells = Array<Cell>(S + twice.length).fill('post'), x: { text: string; next: Below | Even } = round ? evenRow(below, cells, 'post', 1, twice) : frontRow(below, cells, edge, 1, twice);
       rows.push({ text: x.text, ...(color ? { color } : {}) }); below = { half: true, ...x.next }; made(below.half ? below.spaces - 1 : below.spaces, 0, false);
       continue;
     }
-    const band = bands[b % bands.length], first = rows.length, before = bands[(b + bands.length - 1) % bands.length], fed = b > 0 && !before.pineapples && (before.period ?? 1) === 1;
+    const band = bands[b % bands.length], first = rows.length;
     if (band.pineapples) {
       // one or two open rows before them bring the spaces to 6 n + 1, as near to what the shape has there as can be
       const color = band.color ? { color: band.color } : {};
@@ -123,15 +140,19 @@ export function workFront(shape: 'half circle' | 'crescent', bands: readonly Ban
       if (!round && r % 6 < 4) twice.push(0);
       // where a band begins, in every fourth row of one without a figure, and in every row near the start: as many more as the
       // shape has gained since
-      // … but not in a row of figures, which would then not repeat: the row before them takes theirs
-      const period = Math.max(1, band.period ?? 1), then = bands[(b + 1) % bands.length], ahead = period === 1 && q + 4 >= band.rows && (then.period ?? 1) > 1 ? then.rows : 0;
-      if (r < 6 || (period === 1 && q % 4 === 0) || (q === 0 && !fed)) {
+      // … but not in a row of figures, which would then not repeat: the row before them takes theirs too (once the piece is so deep that
+      // this is no more than two fifths of what it has)
+      const period = Math.max(1, band.period ?? 1), then = bands[(b + 1) % bands.length], ahead = period === 1 && q + 4 >= band.rows && (then.period ?? 1) > 1 && then.rows * HIGH < 0.4 * d ? then.rows : 0, feeds = r >= 6 && period === 1 && q % 4 === 0;
+      if (r < 6 || feeds || (q === 0 && !fed)) {
         // (as many as the middle of the stretch until the next such row needs: too few and the rows draw the start together)
         const on = r < 6 ? 1 : 0.5 * (period === 1 ? Math.min(4, band.rows - q) + ahead : band.rows), c = clothOf(band, q), H = rise(c, !!band.net) + sag(c, 4);
         const lack = round ? Math.round((EASE * Math.PI * (d + on * H)) / unitWidth(c, !!band.net) - (below.half ? S + 1 : S)) : Math.round(owed + ((S + 1) * on * H) / (R0 + d)), room = S - twice.length;
-        twice.push(...spread(Math.max(0, Math.min(lack, room)), room, twice.length));
-        if (!round) owed -= Math.max(0, Math.min(lack, room));
+        // (in a crescent the first unit of a row is told by itself, doubled or not; the count begins after it)
+        const places = round ? spread(Math.max(0, Math.min(lack, room)), room) : parted(Math.max(0, Math.min(lack, room - 1)), room - 1 + twice.length, 1);
+        twice.push(...places);
+        if (!round) owed -= places.length;
       }
+      if (feeds || period > 1) fed = feeds && ahead > 0;
       const n = S + twice.length, side = r % 2 ? -1 : 1;
       if (q === 0 || twice.some((s) => s || round)) { lo = -(n - 1); hi = n - 1; } else { lo -= grow; hi += grow; if (twice.length) { if (side > 0) lo -= 2; else hi += 2; } }
       if (band.net) { const x: { text: string; next: Below | Even } = round ? evenNet(below, twice) : frontNet(below, edge, twice); say(x.text); below = { half: true, ...x.next }; made(below.half ? below.spaces - 1 : below.spaces, 0, true); continue; }

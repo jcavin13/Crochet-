@@ -302,7 +302,9 @@
      "stiffness": 0.5
     }
    }
-  },
+  }
+ ],
+ "open_sets": [
   {
    "id": "fingering-1_4.0mm",
    "label": "Fingering (CYC 1), 4.0 mm hook, open",

@@ -1,0 +1,11 @@
+kind: flowers
+---- pasted
+Frosty star
+Rnd 1: Ch 5 (counts as first dc + 2 ch), [dc, ch 2] 5 times into magic ring; sl st into 3rd ch of beginning ch-5. = 6 ch-2 sps
+Rnd 2: Sl st into ch-2 sp, ch 3, (dc, ch 3, 2 dc) into same sp, [(2 dc, ch 3, 2 dc) into next ch-2 sp] 5 times; sl st into top of beginning ch-3.
+Rnd 3: Sl st into next dc and into ch-3 sp, ch 1, (sc, hdc, dc, ch 3, dc, hdc, sc) into same sp, [ch 1, (sc, hdc, dc, ch 3, dc, hdc, sc) into next ch-3 sp] 5 times, ch 1; sl st into first sc.
+---- means
+notation: 2
+Rnd 1: mr, ch 5 (counts as dc, ch 2), *dc in ring, ch 2* x5, join. (6 dc, 6 ch-2 sps)
+Rnd 2: sl st in next ch-2 sp, ch 3 (counts as dc), (dc, ch 3, 2 dc) in same sp, *(2 dc, ch 3, 2 dc) in next ch-2 sp* x5, join.
+Rnd 3: sl st in next st, sl st in next ch-3 sp, ch 1, (sc, hdc, dc, ch 3, dc, hdc, sc) in same sp, *ch 1, (sc, hdc, dc, ch 3, dc, hdc, sc) in next ch-3 sp* x5, ch 1, join.

@@ -1,0 +1,46 @@
+npx tsx … messer.mts 6 2000 -v   (six texts for each of the app's own patterns, first seed 2000), after the last change to the rules
+
+false alarms (a correct reading with a warning): 0
+1694 texts read; right 1631 (1567 without a question), asked 25, said so 35, WRONG WITHOUT ASKING 3; rounds read 13360/13621
+
+The three that came back different without a word:
+wrong data/presets/ball/one-thread.cro seed 25069990 (3029 ms)
+wrong data/presets/ball/winding-ribbon.cro seed 29065530 (2522 ms)
+wrong spec/fixtures/extra/flatness/motif_wheel_square.cro seed 198412323 (60 ms)
+
+Those that were read in part, or with a warning:
+said data/presets/ball/winding-ribbon.cro seed 28727586 (272 ms)
+said data/presets/doily/after-vintage-beeton-doyley-mesh-wheel-8.cro seed 34511438 (39 ms)
+said data/presets/doily/after-vintage-beeton-doyley-petal-rosette-6.cro seed 35430242 (34 ms)
+said data/presets/doily/after-vintage-beeton-doyley-petal-rosette-6.cro seed 35880834 (164 ms)
+said data/presets/doily/after-vintage-beeton-doyley-rosette-6.cro seed 38572112 (24 ms)
+said data/presets/doily/after-vintage-clark-popcorn-belt.cro seed 45693684 (68 ms)
+said data/presets/doily/after-vintage-kirchmaier-filet-insertion.cro seed 54305219 (29 ms)
+said data/presets/doily/shell-fan.cro seed 85393894 (38 ms)
+said data/presets/doily/spiderweb.cro seed 87504312 (50 ms)
+said data/presets/doily/star-in-mesh.cro seed 87794742 (317 ms)
+said data/presets/doily/star-in-mesh.cro seed 88020038 (342 ms)
+said data/presets/doily/star-in-mesh.cro seed 88132686 (269 ms)
+said data/presets/doily/wedge-star.cro seed 89994051 (135 ms)
+said data/presets/motif/bobble-flower-octagon.cro seed 117110943 (58 ms)
+said data/presets/motif/popcorn-flower-square.cro seed 130636822 (23 ms)
+said data/presets/motif/spoke-hexagon.cro seed 136726942 (27 ms)
+said data/presets/snowflake/tiny.cro seed 143293193 (18 ms)
+said data/corpus/vintage-beeton-doyley-trefoil-3.cro seed 161120880 (27 ms)
+said data/corpus/vintage-priscilla-1914-fan-medallion-16.cro seed 171376403 (71 ms)
+said data/corpus/vintage-rundall-fan-medallion-4.cro seed 175968641 (43 ms)
+said spec/fixtures/extra/blanket2/crab_edged_square.cro seed 178586866 (20 ms)
+said spec/fixtures/extra/blanket2/crab_edged_square.cro seed 178924810 (34 ms)
+said spec/fixtures/extra/blanket_border.cro seed 179553184 (45 ms)
+said spec/fixtures/extra/blocking/oval_mat.cro seed 186585865 (118 ms)
+said spec/fixtures/extra/blocking/vintage_petal_rosette_6.cro seed 188326663 (17 ms)
+said spec/fixtures/extra/earlier/tall_star.cro seed 192096907 (25 ms)
+said spec/fixtures/extra/earlier/tall_star.cro seed 192209555 (21 ms)
+said spec/fixtures/extra/earlier/tall_star.cro seed 192322203 (23 ms)
+said spec/fixtures/extra/earlier/tall_star.cro seed 192434851 (23 ms)
+said spec/fixtures/extra/earlier/tall_star.cro seed 192547499 (24 ms)
+said spec/fixtures/extra/earlier/tall_star.cro seed 192660147 (26 ms)
+said spec/fixtures/extra/earlier/unturned_rows.cro seed 193466303 (33 ms)
+said spec/fixtures/extra/flatness/motif_spoke_hexagon.cro seed 197671301 (34 ms)
+said spec/fixtures/extra/flatness/motif_wheel_square.cro seed 198524971 (36 ms)
+said spec/fixtures/extra/waves/tidy_square.cro seed 206863696 (155 ms)

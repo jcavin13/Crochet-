@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { drawShawl, FORMS, planShawl, randomOf, randomShawl, randomTried, SHAWL_GENERATOR_VERSION, shawlFaults, widthOf, type ShawlKeep } from './index';
+import { drawShawl, FORMS, planShawl, randomOf, randomShawl, randomTried, SHAWL_COLORS, SHAWL_GENERATOR_VERSION, STYLES, shawlFaults, widthOf, type ShawlKeep } from './index';
 
 /** FNV-1a (32 bit), as in the other generators' tests. */
 function fnv1a(s: string): string {
@@ -20,16 +21,16 @@ describe('a shawl from a seed', () => {
     expect(SHAWL_GENERATOR_VERSION).toBe(1);
     expect(seeds.map((s) => `${s} ${fnv1a(plans.get(s)!.text)}`)).toMatchInlineSnapshot(`
       [
-        "1 3ac397e8",
-        "2 7fc7e42f",
-        "3 b12e4f5e",
-        "4 c332f42e",
-        "5 befc1760",
+        "1 e12bb19e",
+        "2 51a20048",
+        "3 0fb0d282",
+        "4 21ce27b9",
+        "5 19e8a10e",
         "6 cd0e5ac3",
-        "7 3b579e0c",
-        "8 b8aaac47",
-        "9 f637e8b0",
-        "10 48b1cadc",
+        "7 476ce53d",
+        "8 0f7420ca",
+        "9 f7777a57",
+        "10 71716e2c",
       ]
     `);
   });
@@ -44,6 +45,16 @@ describe('a shawl from a seed', () => {
   });
   it('two colours that are settled are seen: only ideas with stripes', () => {
     for (let s = 1; s < 30; s++) expect(['clusters', 'bands']).toContain(drawShawl(randomOf(s), s, { colors: [{ name: 'A', hex: '#111111' }, { name: 'B', hex: '#eeeeee' }] }).idea);
+  });
+  it('no yarn vanishes on the page, light or dark', () => {
+    // relative luminance and contrast as WCAG has them; the lightest and the darkest place behind the 3D view in the two themes (ui/theme.css)
+    const light = (hex: string) => { const [r, g, b] = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const contrast = (a: string, b: string) => { const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+    const css = readFileSync(new URL('../../ui/theme.css', import.meta.url), 'utf8'), surface = [...css.matchAll(/--surface: (#[0-9a-f]{6})/g)].map((m) => m[1]);
+    expect(new Set(surface).size).toBe(2);
+    for (const c of SHAWL_COLORS) for (const bg of surface) expect(contrast(c.hex, bg), `${c.name} ${c.hex} on ${bg}`).toBeGreaterThan(1.6);
+    // a premade design in one colour as well; of two or three at least the first
+    for (const d of STYLES) if (d.colors.length === 1) expect(contrast(d.colors[0].hex, surface[0]), d.title).toBeGreaterThan(1.8);
   });
   it('tried on the board until one lies flat', () => {
     const p = randomTried(2, { size: 'small', yarn: 'worsted', cm: 80 });

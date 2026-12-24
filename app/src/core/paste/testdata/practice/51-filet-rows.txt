@@ -1,0 +1,14 @@
+kind: scarf in rows
+---- pasted
+Filet bookmark
+
+Chain 21.
+Row 1: Dc in 4th ch from hook, dc in next 2 ch, (ch 2, skip 2 ch, dc in next ch) 4 times, dc in last 3 ch, turn. (4 open meshes)
+Row 2: Ch 3 (counts as dc), dc in next 3 dc, (ch 2, skip ch-2 sp, dc in next dc) 4 times, dc in next 2 dc, dc in top of ch-3, turn.
+Rows 3-12: Repeat Row 2.
+Fasten off.
+---- means
+notation: 2
+Row 1: ch 21, dc in 4th ch from hook (skipped ch count as dc), dc in next 2 ch, *ch 2, sk next 2 ch, dc in next ch* x4, dc in next 3 ch.
+Rows 2-12: ch 3 (counts as dc), dc in next 3 sts, *ch 2, sk next ch-2 sp, dc in next st* x4, dc in next 3 sts.
+Fasten off.

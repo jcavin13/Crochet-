@@ -1,0 +1,12 @@
+kind: granny square
+---- pasted
+Solid granny
+
+Rnd 1: Ch 4, sl st to form ring. Ch 3 (counts as dc throughout), 2 dc in ring, ch 2, (3 dc in ring, ch 2) 3 times, join. (12 dc)
+Rnd 2: Sl st in next dc, ch 3, dc in next dc, (2 dc, ch 2, 2 dc) in corner sp, *dc in next 3 dc, (2 dc, ch 2, 2 dc) in corner sp; rep from * 2 more times, dc in next dc, join. (28 dc)
+Rnd 3: Ch 1, sc in each dc around, working 3 sc in each corner sp, join. (40 sc)
+---- means
+notation: 2
+Rnd 1: ch 4, join to form ring, ch 3 (counts as dc), 2 dc in ring, ch 2, *3 dc in ring, ch 2* x3, join. (12 dc)
+Rnd 2: sl st in next st, ch 3 (counts as dc), dc in next st, (2 dc, ch 2, 2 dc) in next ch-2 sp, *dc in next 3 sts, (2 dc, ch 2, 2 dc) in next ch-2 sp* x3, dc in next st, join. (28 dc)
+Rnd 3: ch 1, sc in next 3 sts, 3 sc in next ch-2 sp, *sc in next 7 sts, 3 sc in next ch-2 sp* x3, sc in next 4 sts, join. (40 sc)

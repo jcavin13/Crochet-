@@ -80,7 +80,9 @@ function joinWords(graph: Graph, id: number): string {
     return j ? `${METHOD_WORD[j.method] ?? j.method}: side ${j.side} of ${ps[j.piece].name} to side ${j.toSide} of ${ps[j.to].name}` : '';
   }
   const js = P.joins ?? [];
-  if (!js.length) return '';
+  const sewn = graph.sewing?.parts.find((s) => s.piece === id);
+  if (sewn) return `sewn to ${ps[sewn.to].name}`;
+  if (!js.length) return graph.sewing?.parts.some((s) => s.to === id) ? 'the other parts are sewn to it' : '';
   const pts = js.filter((j) => j.point !== undefined);
   if (pts.length) return `joined at point${pts.length > 1 ? 's' : ''} ${pts.map((j) => j.point).join(', ')} (to ${pts.map((j) => ps[j.to].name).join(', ')})`;
   const sides = js.map((j) => j.side);

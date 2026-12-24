@@ -1,0 +1,14 @@
+kind: doily
+---- pasted
+Mini Mandala
+color 1: gold, color 2: plum, color 3: cream
+
+Rnd 1 - with color 1 - Magic ring, ch 4 (counts as dc, ch 1), [dc, ch 1] 11 times in ring, sl st in 3rd ch of ch-4. Break off. 12 dc, 12 ch-1 sps
+Rnd 2 - with color 2 - Join in any ch-1 sp, ch 3 (counts as dc), dc in same sp, ch 1, [2 dc in next ch-1 sp, ch 1] around, sl st in top of ch-3. Break off. 24 dc
+Rnd 3 - with color 3 - Join in any ch-1 sp, ch 1, sc in same sp, [5 dc in next ch-1 sp, sc in next ch-1 sp] 5 times, 5 dc in last ch-1 sp, sl st in first sc. Break off. 6 shells
+---- means
+colors: A gold; B plum; C cream
+notation: 2
+Rnd 1 (A): mr, ch 4 (counts as dc, ch 1), *dc in ring, ch 1* x11, join. (12 dc, 12 ch-1 sps)
+Rnd 2 (B): sl st in next ch-1 sp, ch 3 (counts as dc), dc in same sp, ch 1, *2 dc in next ch-1 sp, ch 1* x11, join. (24 dc)
+Rnd 3 (C): sl st in next ch-1 sp, ch 1, sc in same sp, *5 dc in next ch-1 sp, sc in next ch-1 sp* x5, 5 dc in next ch-1 sp, join. Fasten off.

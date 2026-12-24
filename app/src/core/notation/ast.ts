@@ -4,7 +4,7 @@
  * Stitch names are already translated to US terms in the AST (UK is a parse/print dialect), so the
  * compiler and the printer never look at dialect-specific spellings.
  */
-import type { JoinMethod, Terms } from '../graph/types';
+import type { Facing, JoinMethod, Terms, Way } from '../graph/types';
 
 export interface Span {
   line: number;
@@ -575,7 +575,48 @@ export interface BorderAst {
   span: Span;
 }
 
-export type ProjectSection = PieceDefAst | MakeAst | SeamAst | AssemblyAst | BorderAst;
+/** A place: `st 12 of Rnd 7`, `between sts 12 and 13 of Rnd 7` (st 12.5); `wrap`: between the last stitch and st 1. */
+export interface SpotAst { round: number; st: number; wrap?: true; span: Span }
+export interface PieceNameAst { name: string; span: Span }
+export interface TurnAst { spot: SpotAst; side: Facing }
+
+/** `sew Left ear to Head: flat, from st 9 of Rnd 4 to st 15 of Rnd 9, cupped, pointing up.` */
+export interface SewAst {
+  kind: 'sew';
+  piece: PieceNameAst;
+  to: PieceNameAst;
+  how: 'open' | 'flat' | 'shut' | 'round' | 'laid';
+  /** `over Rnds 14-17` / `all round Rnd 24`; absent with `edge to edge` */
+  over?: [number, number];
+  overSpan?: Span;
+  at?: SpotAst;
+  from?: SpotAst;
+  until?: SpotAst;
+  cupped?: true;
+  ways?: Way[];
+  turn?: TurnAst;
+  span: Span;
+}
+
+/** `hold Body: Rnd 1 at the bottom, st 18 of Rnd 14 at the front.` */
+export interface HoldAst { kind: 'hold'; piece: PieceNameAst; first: Facing; turn?: TurnAst; span: Span }
+
+/** `eyes on Head: …`, `nose on Muzzle: …` */
+export interface DetailAst {
+  kind: 'detail';
+  what: string;
+  piece: PieceNameAst;
+  look: 'eye' | 'line' | 'filled';
+  mm?: number;
+  stitched?: true;
+  color?: { key: string; span: Span };
+  lines: (SpotAst | 'ring')[][];
+  /** eyes: written `between Rnds 12 and 13, either side of sts 19-24` */
+  between?: true;
+  span: Span;
+}
+
+export type ProjectSection = PieceDefAst | MakeAst | SeamAst | AssemblyAst | BorderAst | SewAst | HoldAst | DetailAst;
 
 export interface ProjectAst {
   /** every project line in file order */

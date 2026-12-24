@@ -1,0 +1,43 @@
+kind: amigurumi
+---- pasted
+Mini Pumpkin 🎃
+
+I used Paintbox DK in Orange + scraps of green. 3mm hook.
+This is worked in a continuous spiral. Use a stitch marker to keep track!
+
+PUMPKIN
+R1. 6sc in MR [6]
+R2. 2sc in each st [12]
+R3. (1sc, 2sc in next) x6 [18]
+R4. (2sc, 2sc in next) x6 [24]
+R5-R9. 1sc in each st [24]
+R10. (2sc, sc2tog) x6 [18]
+R11. (1sc, sc2tog) x6 [12]
+Stuff, but not too much!
+R12. sc2tog x6 [6]
+FO, leaving a loooong tail (about 1 metre).
+Thread tail through the middle, wrap around to make the ridges. Pull tight.
+
+STALK
+R1. 5sc in MR [5]
+R2-R4. 1sc in each st [5]
+FO and sew on top.
+---- means
+notation: 2
+piece Pumpkin:
+Rnd 1: mr, 6 sc in ring.
+Rnd 2: inc x6.
+Rnd 3: *sc, inc* x6.
+Rnd 4: *2 sc, inc* x6.
+Rnds 5-9: sc in each st around.
+Rnd 10: *2 sc, dec* x6.
+Rnd 11: *sc, dec* x6.
+Rnd 12: dec x6. Fasten off.
+
+piece Stalk:
+Rnd 1: mr, 5 sc in ring.
+Rnds 2-4: sc in each st around.
+Fasten off.
+
+make Pumpkin: Pumpkin.
+make Stalk: Stalk.

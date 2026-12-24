@@ -22,6 +22,7 @@ import type { PinMode } from '@/core/sim';
 import { pieceColor, roundColor, toCss, type Palette } from './topology';
 import { LOOK_OPTIONS, useLook, type Look } from './look';
 import { BallCard } from './onBall';
+import { FormCard } from './onForm';
 import { STUFF0, StuffedCard, type StuffChoice } from './stuffed';
 import './sim.css';
 
@@ -86,7 +87,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const intended = useMemo(() => flatIntended(pattern.graph, flat, params.id), [pattern.graph, flat, params.id]);
   // (A4, A6) rows or rounds, a 3D form or lace: the view's wording follows the piece
   const kind = useMemo(() => pieceKind(pattern.graph, flat, params.id), [pattern.graph, flat, params.id]);
-  const [mode, setMode] = useState<SimMode>(intended ? 'blocked' : 'free');
+  const [mode, setMode] = useState<SimMode>(intended ? 'blocked' : pattern.graph.sewing ? 'stuffed' : 'free');
   const blocked = mode === 'blocked';
   const table = mode === 'table';
   const [stuff, setStuff] = useState<StuffChoice>(STUFF0);
@@ -94,8 +95,8 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const [resetKey, setResetKey] = useState(0);
   const [status, setStatus] = useState<SimStatus | null>(null);
   // ball lace opens on a ball, unless the person has chosen another view
-  const chosen = useRef(false), [balloon, setBalloon] = useState(true);
-  useEffect(() => { if (status?.isBall && !chosen.current) setMode('ball'); }, [status?.isBall]);
+  const chosen = useRef(false), [balloon, setBalloon] = useState(true), [form, setForm] = useState(true);
+  useEffect(() => { if (chosen.current) return; if (status?.hasForm) setMode('form'); else if (status?.isBall) setMode('ball'); }, [status?.isBall, status?.hasForm]);
   const onStatus = useCallback((s: SimStatus) => setStatus(s), []);
 
   const analyticRound = flat.rounds[round];
@@ -148,13 +149,13 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
           <div className="sim-toolbar">
             <SegmentedControl<SimMode> label="Show" value={mode}
               onChange={(v) => { setPlaying(false); chosen.current = true; setMode(v); }}
-              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, status?.hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: 'Stuffed', title: modeText('stuffed', kind) }]), ...(status?.isBall ? [{ value: 'ball' as const, label: 'On a ball', title: modeText('ball', kind) }] : [])]} />
+              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, status?.hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: 'Stuffed', title: modeText('stuffed', kind) }]), ...(status?.hasForm ? [{ value: 'form' as const, label: 'On a form', title: modeText('form', kind) }] : []), ...(status?.isBall ? [{ value: 'ball' as const, label: 'On a ball', title: modeText('ball', kind) }] : [])]} />
             {status?.renderer !== 'svg' && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
             <span className="spacer" />
             <IconButton icon="cube" label="Reset view" onClick={() => setResetKey((k) => k + 1)} />
           </div>
           <SimView pattern={pattern} params={params} uptoRound={round} blocked={blocked} colorBy={prefs.colorBy === 'piece' && !isProject ? 'round' : prefs.colorBy}
-            onStatus={onStatus} resetViewKey={resetKey} table={table} stuff={mode === 'stuffed' ? stuff : undefined} onStuff={setStuff} ball={mode === 'ball'} balloon={balloon ? undefined : false} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />
+            onStatus={onStatus} resetViewKey={resetKey} table={table} stuff={mode === 'stuffed' ? stuff : undefined} onStuff={setStuff} ball={mode === 'ball'} balloon={balloon ? undefined : false} form={mode === 'form'} formColor={form ? undefined : false} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />
           <p className="sim-mode-note small muted" data-testid="sim-mode-note">{modeText(mode, kind, status?.hollow)}</p>
           <div className="sim-roundbar">
             <Button className="sim-play" variant={playing ? 'default' : 'primary'} onClick={play} aria-pressed={playing}
@@ -237,7 +238,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             <label className="sim-check small"><input type="checkbox" checked={prefs.showPins} onChange={(e) => setPrefs({ ...prefs, showPins: e.target.checked })} /> Show the pins</label>
           </Card>
 
-          {mode === 'stuffed' ? <StuffedCard choice={stuff} onChange={setStuff} report={status?.stuffed} /> : mode === 'ball' ? <BallCard report={status?.ball} graph={pattern.graph} shown={balloon} onShown={setBalloon} /> : <Card>
+          {mode === 'stuffed' ? <StuffedCard choice={stuff} onChange={setStuff} report={status?.stuffed} /> : mode === 'ball' ? <BallCard report={status?.ball} graph={pattern.graph} shown={balloon} onShown={setBalloon} /> : mode === 'form' ? <FormCard report={status?.form} graph={pattern.graph} shown={form} onShown={setForm} /> : <Card>
             <h2 className="ui-card__title">Shape</h2>
             <dl className="sim-shape">
               <dt>{shapeRowLabel(mode, status?.hollow)}</dt>
@@ -316,17 +317,19 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               <li>Typical stitch sizes for the chosen yarn and hook (estimated, not measured); your tension will differ.</li>
               <li>{mode === 'ball'
                 ? 'No gravity and no self-collision. The balloon only holds the stitches out: they slide over it freely, and neither starch nor the rubber giving way is part of it.'
+                : mode === 'form'
+                ? 'No gravity and no self-collision. The lace slides over its form freely; only its last round there is held, at the foot, and on a jar not even that. Starch is not part of it. The edge past the foot is not held up by anything.'
                 : mode === 'stuffed'
                 ? 'No gravity and no self-collision. The filling pushes evenly, like air: it does not clump, and it cannot be packed tighter in one place.'
                 : 'No gravity, no stuffing, and no self-collision: strong ruffles may pass through themselves, and closed shapes relax like an empty bag.'}</li>
               {intended && <li>There is no Stuffed view: this piece is meant to lie flat, so it has no inside to stuff.</li>}
-              {mode !== 'stuffed' && mode !== 'ball' && <><li>It reacts to mismatches of a few percent; the stitch-count check allows ±{Math.round(simConfig.flatness.tol * 100)} %. When they differ, neither is the final word: the 3D shape is a tendency, not a verdict.</li>
+              {mode !== 'stuffed' && mode !== 'ball' && mode !== 'form' && <><li>It reacts to mismatches of a few percent; the stitch-count check allows ±{Math.round(simConfig.flatness.tol * 100)} %. When they differ, neither is the final word: the 3D shape is a tendency, not a verdict.</li>
               <li>Ruffled and closed shapes have several stable forms; the one shown is one of them.</li></>}
             </ul>
             {status && (
               <p className="small muted">
                 {status.nNodes} stitches · {status.renderer === 'webgl' ? '3D' : 'flat projection'}
-                {status.accuracy === 'fast' && mode !== 'stuffed' && mode !== 'ball' && ' · large piece: solved to a looser tolerance, so the shape measures are approximate'}
+                {status.accuracy === 'fast' && mode !== 'stuffed' && mode !== 'ball' && mode !== 'form' && ' · large piece: solved to a looser tolerance, so the shape measures are approximate'}
                 {status.converged === false && ' · did not fully settle'}
               </p>
             )}

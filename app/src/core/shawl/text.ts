@@ -4,7 +4,9 @@ import { paramSetById, type ParamSet } from '../params';
 import { foldRows, type RowText } from './rows';
 import { YARNS, type Measures, type ShawlDesign } from './types';
 
-const cm = (x: number) => String(Math.round(x));
+/** Lengths as they are said, in the pattern and in the blocking plan alike: whole centimetres; from pin to pin, half ones. */
+export const cm = (x: number) => String(Math.round(x));
+export const halfCm = (x: number) => String(Math.round(2 * x) / 2);
 export const paramsOf = (d: Pick<ShawlDesign, 'yarn'>): ParamSet => { const s = paramSetById(YARNS.find((y) => y.id === d.yarn)!.params); if (!s) throw new Error(`no stitch sizes for ${d.yarn}`); return s; };
 
 /** How the three shapes begin, grow and are kept straight, in the words a pattern needs. */
@@ -30,17 +32,17 @@ export function rowLines(rows: readonly RowText[], counts: readonly number[]): s
   });
 }
 
-export interface Made { design: ShawlDesign; rows: readonly RowText[]; /** the border's rows among them */ borderRows: number; counts: readonly number[]; size: Measures; loose: Measures; /** metres and grams to buy */ metres: number; grams: number; points: number; pointed: boolean }
+export interface Made { design: ShawlDesign; rows: readonly RowText[]; /** the border's rows among them */ borderRows: number; counts: readonly number[]; size: Measures; loose: Measures; /** metres and grams to buy */ metres: number; grams: number; points: number; pointed: boolean; /** cm from pin to pin along the lower edge */ apart: number }
 
 /** Blocking, step by step. */
-export function blockingSteps(p: Pick<Made, 'design' | 'size' | 'loose' | 'points' | 'pointed'>): string[] {
-  const { shape } = p.design, { span, depth, rise } = p.size, n = p.points - 2 - (shape === 'triangle' ? 1 : 0), edge = shape === 'triangle' ? 2 * Math.sqrt((span * span) / 4 + depth * depth) : shape === 'half circle' ? (Math.PI * span) / 2 : 1.12 * span, apart = edge / (n + 2);
+export function blockingSteps(p: Pick<Made, 'design' | 'size' | 'points' | 'pointed' | 'apart'>): string[] {
+  const { shape } = p.design, { span, depth, rise, neck } = p.size, n = p.points - 2 - (shape === 'triangle' ? 1 : 0), apart = halfCm(p.apart);
   return [
     'Weave the ends in, but do not cut them yet. Soak the shawl in cool water for a quarter of an hour, press the water out in a towel; do not wring it.',
-    shape === 'crescent' ? `Thread a flexible blocking wire through the end stitch of every row along the top edge, or pin every other one. Lay the edge in an even curve, the tips ${cm(span)} cm apart and ${cm(rise)} cm higher than the middle of the neck.`
+    shape === 'crescent' ? `Thread a flexible blocking wire through the end stitch of every row along the top edge, or pin every other one. Lay it in an even curve from either tip to the neck, the tips ${cm(span)} cm apart${rise >= 0.5 ? ` and ${cm(rise)} cm higher than the middle of the neck` : ''}.${neck >= 0.5 ? ` There, where you began, the edge rises a little: the middle stands ${cm(neck)} cm above the lowest places on either side of it.` : ''}`
       : `Thread a blocking wire through the end stitch of every row along the long edge, or pin every other one. Lay it straight, ${cm(span)} cm from tip to tip, its row ends evenly spread, and pin its ends.`,
     shape === 'triangle' ? `Pin the end of the spine ${cm(depth)} cm straight down from the middle of the long edge; the spine lies straight.` : `Pin the middle of the lower edge ${cm(depth)} cm straight down from the middle of the ${shape === 'crescent' ? 'neck' : 'straight edge'}.`,
-    p.pointed ? `Put a pin in each of the ${n} points of the lower edge, about ${cm(apart)} cm apart, one on the left and its twin on the right in turn, all pulled out to the same line.` : `Pin the lower edge every ${cm(Math.max(2, apart))} cm, one pin on the left and its twin on the right in turn, all on the same line.`,
+    p.pointed ? `Put a pin in each of the ${n} points of the lower edge, about ${apart} cm apart, one on the left and its twin on the right in turn, all pulled out to the same line.` : `Pin the lower edge every ${apart} cm, one pin on the left and its twin on the right in turn, all on the same line.`,
     'Let it dry completely before you take the pins out. Then cut the ends.',
   ];
 }

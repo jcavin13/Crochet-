@@ -10,6 +10,17 @@ export const HATS_IS_NEW = true;
 /** The lace ball designer is new: a "New" badge wherever it is listed and on the page itself. */
 export const BALLS_IS_NEW = true;
 
+/** The other lace ornaments (trees, bells, eggs, icicles, angels, lantern covers) are new: a "New" badge on the menu entry they share with the lace balls, and on their page. */
+export const ORNAMENTS_ARE_NEW = true;
+
+/** Crochet along is new: a "New" badge on the counter's first page and on the picture beside the counter. */
+export const ALONG_IS_NEW = true;
+
+/** Pasting in patterns as people write them is new: a "New" badge wherever it is listed and on the page itself. */
+export const PASTE_IS_NEW = true;
+/** The stuffed animals page is new: a "New" badge wherever it is listed and on the page itself. */
+export const ANIMALS_IS_NEW = true;
+
 /** Shown in the pixel designer for round pieces while `PIXEL_IS_NEW` is on. */
 export const ROUND_PIXEL_UNTRIED_NOTE =
   "New: round pixel pieces haven't been tried in yarn yet, so how flat they lie is a prediction.";

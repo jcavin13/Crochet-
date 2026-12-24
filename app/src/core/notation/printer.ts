@@ -9,6 +9,7 @@
  */
 import type { Terms } from '../graph/types';
 import type {
+  DetailAst, HoldAst, SewAst, SpotAst, TurnAst,
   CountAnn, CountPart, Extent, Item, PatternAst, Place, RoundAst, RoundRef, StitchSpec, Stop, Target, Times, Unit,
 } from './ast';
 import { nameOf, skipWord } from './vocab';
@@ -98,6 +99,12 @@ export function partsOf(ast: PatternAst, terms: Terms): { heads: Part[]; body: P
         case 'assembly':
           line(`assembly: ${same ? sec.text : assemblyText(sec, terms)}.`);
           break;
+        case 'sew': case 'hold': case 'detail': {
+          // sewing up stands together, without a line between
+          const k = ast.project.sections.indexOf(sec), before = ast.project.sections[k - 1]?.kind;
+          body.push({ text: sewingText(sec), gap: !(before === 'sew' || before === 'hold' || before === 'detail'), ...at(sec.span) });
+          break;
+        }
       }
     }
   }
@@ -108,6 +115,29 @@ export function partsOf(ast: PatternAst, terms: Terms): { heads: Part[]; body: P
 export function roundPieces(r: RoundAst, terms: Terms): { label: string; steps: string[]; count?: string } {
   const P = new Printer(terms);
   return { label: `${P.label(r)}:`, steps: r.items.map((i) => P.item(i)), ...(r.count ? { count: P.count(r.count) } : {}) };
+}
+
+const spotText = (s: SpotAst) => {
+  const a = Math.floor(s.st);
+  return s.st === a ? `st ${a} of Rnd ${s.round}` : `between sts ${a} and ${s.wrap ? 1 : a + 1} of Rnd ${s.round}`;
+};
+const turnText = (t: TurnAst) => `${spotText(t.spot)} at the ${t.side}`;
+/** `sew …`, `hold …`, `eyes on …` (spec/project.md 3): the same in US and UK terms, since they name no stitch. */
+export function sewingText(s: SewAst | HoldAst | DetailAst): string {
+  if (s.kind === 'hold') return `hold ${s.piece.name}: Rnd 1 at the ${s.first}${s.turn ? `, ${turnText(s.turn)}` : ''}.`;
+  if (s.kind === 'sew') {
+    const centred = () => { const t = spotText(s.at!); return t.startsWith('between') ? `centred ${t}` : `centred on ${t}`; };
+    const [a, b] = s.over ?? [0, 0];
+    const where = s.how === 'flat' || s.how === 'shut' ? `${s.how === 'flat' ? 'flat' : 'edge shut'}, from ${spotText(s.from!)} to ${spotText(s.until!)}` : s.how === 'laid' ? `laid flat, ${centred()}`
+      : s.how === 'round' ? (s.over ? `all round Rnd ${a}` : 'edge to edge') : `over ${a === b ? `Rnd ${a}` : `Rnds ${a}-${b}`}, ${centred()}`;
+    return `sew ${s.piece.name} to ${s.to.name}: ${[where, ...(s.cupped ? ['cupped'] : []), ...(s.ways ? [`pointing ${s.ways.join(' and ')}`] : []), ...(s.turn ? [turnText(s.turn)] : [])].join(', ')}.`;
+  }
+  const line = (l: DetailAst['lines'][number]) => l.map((x) => (x === 'ring' ? 'the ring' : spotText(x))).join(' to ');
+  const head = `${s.what} on ${s.piece.name}: `;
+  if (s.look !== 'eye') return `${head}${[`in ${s.color?.key}`, ...(s.look === 'filled' ? ['filled'] : []), s.lines.map((l) => `from ${line(l)}`).join(' and ')].join(', ')}.`;
+  const [p, q] = s.lines.map((l) => l[0]);
+  const where = p === 'ring' ? 'in the ring' : s.between && q && q !== 'ring' ? `between Rnds ${p.round} and ${p.round + 1}, either side of sts ${p.st + 0.5}${q.st - 0.5 > p.st + 0.5 ? `-${q.st - 0.5}` : ''}` : `at ${s.lines.map(line).join(' and ')}`;
+  return `${head}${[`${s.mm} mm`, ...(s.stitched ? [`stitched in ${s.color?.key}`] : []), where].join(', ')}.`;
 }
 
 /** Canonical text of an assembly line (after "assembly: "). */

@@ -32,14 +32,20 @@ const NAMES: Readonly<Record<Idea, readonly string[]>> = {
   star: ['First snow', 'Hoar frost', 'Winter evening', 'Clear night'], pineapples: ['Hothouse', 'Sugar loaf', 'Summer kitchen', 'Orangery'],
 };
 const C = (name: string, hex: string): ShawlColor => ({ name, hex });
-const SINGLE: readonly ShawlColor[] = [C('Heather', '#9a7fa3'), C('Moss', '#7f8f5a'), C('Rust', '#b5603c'), C('Slate blue', '#5f7d99'), C('Raspberry', '#a8485f'), C('Oat', '#d8c6a2'), C('Pine', '#40695a'), C('Honey', '#d2a24c'), C('Pearl grey', '#b9bcc2'), C('Aubergine', '#5e3f5b')];
+/**
+ * Every colour stands out from the page, light or dark (a contrast of 1.6 at least against the stage of the 3D view in either theme): no white, no black.
+ */
+const SINGLE: readonly ShawlColor[] = [C('Heather', '#9a7fa3'), C('Moss', '#7f8f5a'), C('Rust', '#b5603c'), C('Slate blue', '#5f7d99'), C('Raspberry', '#a8485f'), C('Oat', '#d1bd93'), C('Pine', '#40695a'), C('Honey', '#d2a24c'), C('Pearl grey', '#b9bcc2'), C('Aubergine', '#6d4a6a')];
 const PAIRS: readonly (readonly ShawlColor[])[] = [
-  [C('Oat', '#dccbaa'), C('Pine', '#40695a')], [C('Midnight', '#33405e'), C('Honey', '#dcae5c')], [C('Pearl grey', '#c5c8cd'), C('Raspberry', '#a8485f')], [C('Cream', '#efe6d2'), C('Slate blue', '#5f7d99')],
-  [C('Aubergine', '#5e3f5b'), C('Blush', '#dcb0a4')], [C('Moss', '#7f8f5a'), C('Cream', '#efe6d2')], [C('Rust', '#b5603c'), C('Oat', '#dccbaa')],
+  [C('Oat', '#d1bd93'), C('Pine', '#40695a')], [C('Midnight', '#3f4f78'), C('Honey', '#dcae5c')], [C('Pearl grey', '#b5b9c1'), C('Raspberry', '#a8485f')], [C('Wheat', '#d6c08c'), C('Slate blue', '#5f7d99')],
+  [C('Aubergine', '#6d4a6a'), C('Blush', '#dcb0a4')], [C('Moss', '#7f8f5a'), C('Wheat', '#d6c08c')], [C('Rust', '#b5603c'), C('Oat', '#d1bd93')],
 ];
 const THREES: readonly (readonly ShawlColor[])[] = [
-  [C('Pine', '#40695a'), C('Honey', '#dcae5c'), C('Cream', '#efe6d2')], [C('Midnight', '#33405e'), C('Raspberry', '#a8485f'), C('Pearl grey', '#c5c8cd')], [C('Aubergine', '#5e3f5b'), C('Rust', '#c0704a'), C('Blush', '#e6c4b5')],
+  [C('Pine', '#40695a'), C('Honey', '#dcae5c'), C('Wheat', '#d6c08c')], [C('Midnight', '#3f4f78'), C('Raspberry', '#a8485f'), C('Pearl grey', '#b5b9c1')], [C('Aubergine', '#6d4a6a'), C('Rust', '#c0704a'), C('Blush', '#dcb0a4')],
 ];
+
+/** All the colours it draws from. */
+export const SHAWL_COLORS: readonly ShawlColor[] = [...SINGLE, ...PAIRS.flat(), ...THREES.flat()];
 
 /** The seed's own row of random numbers. */
 export const randomOf = (seed: number): Rand => prng((Math.imul(seed >>> 0, 0x9e3779b1) ^ 0x5a31) >>> 0);
@@ -59,12 +65,14 @@ export function drawShawl(r: Rand, seed: number, keep: ShawlKeep = {}): ShawlDes
   return { title: NAMES[idea][Math.floor(u[7] * 1000) % NAMES[idea].length], shape, idea, form, border, yarn, size, ...(keep.cm ? { cm: keep.cm } : {}), colors: colors.map((c) => ({ ...c })), seed };
 }
 
-/** What is wrong with a draft, before it is pinned out: rows that would have to stretch a lot or would not fit in, or a size far from what was asked for. */
+/** What is wrong with a draft, before it is pinned out: rows that would have to stretch a lot or would not fit in, a size far from what was asked for, or a crescent that is none. */
 export function shawlFaults(p: ShawlPlan, want: number): string[] {
   const out: string[] = [], pull = rowFit(p.layout);
-  if (pull.some((x) => x > 1.16)) out.push('tight');
+  if (pull.some((x) => x > 1.18)) out.push('tight');
   if (pull.some((x) => x < 0.82)) out.push('full');
   if (Math.abs(p.size.span - want) > 0.09 * want) out.push('size');
+  // a crescent that is hardly bent, or nearly a ring
+  if (p.design.shape === 'crescent' && Math.abs(p.size.rise / p.size.span - 0.15) > 0.07) out.push('bend');
   return out;
 }
 
