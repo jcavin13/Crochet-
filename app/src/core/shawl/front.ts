@@ -90,7 +90,7 @@ export function workFront(shape: 'half circle' | 'crescent', bands: readonly Ban
       rows.push({ text: x.text, ...(color ? { color } : {}) }); below = { half: true, ...x.next }; made(below.half ? below.spaces - 1 : below.spaces, 0, false);
       continue;
     }
-    const band = bands[b % bands.length], first = rows.length;
+    const band = bands[b % bands.length], first = rows.length, before = bands[(b + bands.length - 1) % bands.length], fed = b > 0 && !before.pineapples && (before.period ?? 1) === 1;
     if (band.pineapples) {
       // one or two open rows before them bring the spaces to 6 n + 1, as near to what the shape has there as can be
       const color = band.color ? { color: band.color } : {};
@@ -123,10 +123,11 @@ export function workFront(shape: 'half circle' | 'crescent', bands: readonly Ban
       if (!round && r % 6 < 4) twice.push(0);
       // where a band begins, in every fourth row of one without a figure, and in every row near the start: as many more as the
       // shape has gained since
-      const period = Math.max(1, band.period ?? 1);
-      if (q === 0 || r < 6 || (period === 1 && q % 4 === 0)) {
+      // … but not in a row of figures, which would then not repeat: the row before them takes theirs
+      const period = Math.max(1, band.period ?? 1), then = bands[(b + 1) % bands.length], ahead = period === 1 && q + 4 >= band.rows && (then.period ?? 1) > 1 ? then.rows : 0;
+      if (r < 6 || (period === 1 && q % 4 === 0) || (q === 0 && !fed)) {
         // (as many as the middle of the stretch until the next such row needs: too few and the rows draw the start together)
-        const on = r < 6 ? 1 : 0.5 * (period === 1 ? Math.min(4, band.rows - q) : band.rows), c = clothOf(band, q), H = rise(c, !!band.net) + sag(c, 4);
+        const on = r < 6 ? 1 : 0.5 * (period === 1 ? Math.min(4, band.rows - q) + ahead : band.rows), c = clothOf(band, q), H = rise(c, !!band.net) + sag(c, 4);
         const lack = round ? Math.round((EASE * Math.PI * (d + on * H)) / unitWidth(c, !!band.net) - (below.half ? S + 1 : S)) : Math.round(owed + ((S + 1) * on * H) / (R0 + d)), room = S - twice.length;
         twice.push(...spread(Math.max(0, Math.min(lack, room)), room, twice.length));
         if (!round) owed -= Math.max(0, Math.min(lack, room));

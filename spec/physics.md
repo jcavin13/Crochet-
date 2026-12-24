@@ -997,7 +997,7 @@ a finer solve only takes longer. Verdict and thresholds are those of §7.3.
 plane, a cluster shawl twice as full as its shape has room for passed as flat. So a shawl's rows are also judged by their length: how long a row's line is in
 the drawing over what its stitches take up side by side (`pull`), the mean over four rows on end, from the fifth row of the body on (the rows of a half circle are a little full and a little
 short in turn). Below 1 − `t2` (0.8) those rows ruffle, whatever the plane makes of them: "Row 5 to Row 8 have 50 % more stitches than room". With at least one such group of rows to judge
-by, a shawl is never "not judged". Tried on granny triangles: 3 and 4 trebles to a group fit (0.98, 0.81), 5 and 7 do not (0.65, 0.52).
+by, a shawl is never "not judged", and the view does not say that it cannot judge the piece (`byLength`). Tried on granny triangles: 3 and 4 trebles to a group fit (0.98, 0.81), 5 and 7 do not (0.65, 0.52).
 
 **What to make of it.** Assumed: the room a loop's chains take, the pull towards the feet, the limits by which shapes are told apart; they are set by looking at drawings and strains, not at blocked
 shawls. Wingspan and depth follow from the nominal stitch sizes (§2) and are no better than those. Not seen: a shawl pinned so far that its start is pushed up over the long

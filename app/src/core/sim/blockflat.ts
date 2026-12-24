@@ -132,6 +132,8 @@ export interface FlatBlockResult {
   convergence: FlatConvergence;
   /** (audit 2026-12-08) rounds not judged, and why; the message names them */
   notJudged: NotJudged[];
+  /** (7.9) a shawl: its rows are judged by how long they are for their place, those in `notJudged` too */
+  byLength?: true;
   /**
    * (2026-12-09) where the blocked verdict and the analytic stitch-count rule (flatness v0.4.4)
    * disagree — the sim says the piece blocks (flat or with firm pinning) and the count rule classes a
@@ -1428,7 +1430,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       convergence: {
         converged: shown.converged, gradRel: fTaut > 0 ? shown.gnorm / fTaut : NaN, iters: shown.iters, status: shown.status,
         solves: solves.length, solvesConverged: solves.filter((r) => r.converged).length,
-      }, notJudged, disagrees, ms: clock() - t0, crossings: cross, embedding: emb,
+      }, notJudged, ...(fit.length ? { byLength: true as const } : {}), disagrees, ms: clock() - t0, crossings: cross, embedding: emb,
     };
   }
 

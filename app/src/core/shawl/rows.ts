@@ -3,18 +3,21 @@
 /** One row: what it says after its label, and the colour it is worked in. */
 export interface RowText { text: string; color?: string; /** what it is for, as a note above it */ note?: string }
 
-/** Like steps one after another, as `(…) x3`, or as they are. A step that already is a bracket or repeat is left alone. */
+/**
+ * Like steps one after another, as `(…) x3`, or as they are. `star`: as `*…* x3`, and then a repeat may have such brackets inside it, so that
+ * long rows with an increase now and then stay short.
+ */
 export function runs(steps: readonly string[], star = false): string {
   const out: string[] = [];
   for (let i = 0; i < steps.length;) {
     // the shortest group of steps that comes again at once
     let best = 1, times = 1;
-    for (let q = 1; q <= 4 && i + 2 * q <= steps.length; q++) {
+    for (let q = 1; q <= (star ? 40 : 4) && i + 2 * q <= steps.length; q++) {
       let t = 1;
       while (i + (t + 1) * q <= steps.length && steps.slice(i + t * q, i + (t + 1) * q).every((s, k) => s === steps[i + k])) t++;
       if (t > 1 && t * q > times * best) { best = q; times = t; }
     }
-    const one = steps.slice(i, i + best).join(', ');
+    const group = steps.slice(i, i + best), one = star && best > 1 ? runs(group) : group.join(', ');
     // one plain step a second time is as short written out
     out.push(times === 1 ? one : star ? `*${one}* x${times}` : `(${one}) x${times}`);
     i += best * times;

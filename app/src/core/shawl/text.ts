@@ -54,7 +54,7 @@ export function shawlText(p: Made): string {
     `# Yarn: about ${p.metres} m of ${yarn.name.toLowerCase()} weight, ${p.grams} g, with a tenth to spare. An estimate, 20 % more or less.`,
     `# ${START[d.shape]} Row 1 is the right side.`,
     `# ${GROW[d.shape]}`,
-    '# The number at the end of a row is its stitches, the turning chain as one, chains not counted; after a row that repeats others it is the last row\'s. "sp" is any chain space, long or short. cl: 3 dc in the same place, drawn together.',
+    `# The number at the end of a row is its stitches, the turning chain as one, chains not counted; after a row that repeats others it is the last row's. "sp" is any chain space, long or short.${p.rows.some((r) => /\bcl\b/.test(r.text)) ? ' cl: 3 dc in the same place, drawn together.' : ''}`,
     ...(d.colors.length > 1 ? ['# The letter after the number of a row is its colour. Draw the last loop of the row before through with the new yarn, and carry the other one up the edge when it is wanted again within a few rows.'] : []), '',
   ];
   lines.push(...rowLines(p.rows, p.counts));

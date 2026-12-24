@@ -179,7 +179,7 @@ export type Unreliable = 'floor' | 'ceiling' | 'unjudged';
 /** The words shown in place of the verdict when it cannot be relied on. */
 export const CANT_JUDGE = 'can’t judge this piece';
 
-type ReliabilityInput = Pick<FlatBlockSummary, 'verdict' | 's' | 'shownS' | 'natural' | 'naturalBound' | 'notJudged' | 'rounds'>;
+type ReliabilityInput = Pick<FlatBlockSummary, 'verdict' | 's' | 'shownS' | 'natural' | 'naturalBound' | 'notJudged' | 'rounds'> & { byLength?: true };
 
 /**
  * (A2, 2026-12-10) Can the blocked verdict be relied on? Display only: the solver's verdict, its
@@ -198,7 +198,7 @@ type ReliabilityInput = Pick<FlatBlockSummary, 'verdict' | 's' | 'shownS' | 'nat
  * - **unjudged**: the verdict says the piece blocks and no round is fully judged: every round with
  *   stitches is not judged or only partly judged (`notJudged`: worked into a ring, loop length, taut
  *   chains, …). The verdict would rest on partial readings only. (The solver's own "not judged" is
- *   the limit case: no round judged at all.)
+ *   the limit case: no round judged at all.) Not for a shawl (`byLength`).
  */
 export function verdictReliability(f: ReliabilityInput, t2 = blockingConfig(simConfig).t2): { why: Unreliable; note: string } | null {
   const positive = f.verdict === 'blocks flat' || f.verdict === 'firm pinning';
@@ -209,7 +209,8 @@ export function verdictReliability(f: ReliabilityInput, t2 = blockingConfig(simC
   if (f.verdict === 'will not block flat' && f.s === null && f.shownS / f.natural - 1 <= t2 + 1e-12) {
     return { why: 'ceiling', note: `A round is still too full at the largest size the solver tries (${p(f.shownS)} of the chart size, ${p(f.shownS / f.natural - 1)} beyond its natural size), so it cannot tell whether firm pinning would take the fullness out.` };
   }
-  if (positive) {
+  // (a shawl's rows are judged by their length too, physics.md 7.9)
+  if (positive && !f.byLength) {
     const partly = new Set((f.notJudged ?? []).map((x) => x.round));
     if (!f.rounds.some((r) => r.judged && !partly.has(r.round))) {
       return { why: 'unjudged', note: 'No round of this piece can be fully judged blocked (see “Not judged” below), so the verdict would rest on partial readings only.' };

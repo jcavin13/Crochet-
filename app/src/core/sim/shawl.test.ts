@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramsFor } from '../params';
+import { verdictReliability } from '../../features/sim/explain';
 import { blockFlat } from './blockflat';
 import { embeddingIssues, referenceEmbedding, selectPins } from './embedding';
 import { buildNetwork, countsAsStitch, type Network } from './network';
@@ -19,6 +20,12 @@ describe('which pieces are shawls', () => {
     expect(['shawl_triangle', 'shawl_triangle_net', 'shawl_half_circle', 'shawl_crescent'].map((f) => file(f).shawl?.kind)).toEqual(['triangle', 'triangle', 'half circle', 'crescent']);
     expect(net(granny(12)).shawl).toMatchObject({ kind: 'triangle', A: 1 });
     expect(net(solid(10)).shawl?.kind).toBe('triangle');
+  });
+  it('not rows that stop short of the ends of the row below, though they widen like a half circle', () => {
+    // a half circle of 12, 18, 24 … trebles; and one whose rows each leave the last two stitches unworked and make up for it
+    const half = (miss: number) => { let n = 12, t = `${H}Row 1: mr, ch 3 (counts as dc), 11 dc in ring.\n`; for (let k = 2; k <= 11; k++) { const work = n - 1 - miss, inc = 6 + miss, every = Math.floor(work / inc), rest = work % inc; t += `Row ${k}: ch 3 (counts as dc), *${every > 1 ? `dc in next ${every > 2 ? `${every - 1} sts` : 'st'}, ` : ''}2 dc in next st* x${inc}${rest ? `, dc in next ${rest > 1 ? `${rest} sts` : 'st'}` : ''}.\n`; n = 1 + work + inc; } return t; };
+    expect(net(half(0)).shawl?.kind).toBe('half circle');
+    expect(net(half(2)).shawl).toBeUndefined();
   });
   it('not a swatch of fewer than seven rows', () => {
     expect(net(granny(6)).shawl).toBeUndefined();
@@ -115,5 +122,10 @@ describe('pinned out', () => {
     expect(b.verdict).toBe('blocks flat');
     expect(b.message.length).toBeLessThan(200);
     expect(b.notJudged.length).toBeGreaterThan(5);
+    // … and the view says it, too, not "can't judge this piece"
+    expect(b.byLength).toBe(true);
+    const none = { ...b, rounds: b.rounds.map((r) => ({ ...r, judged: false })) };
+    expect(verdictReliability(none)).toBeNull();
+    expect(verdictReliability({ ...none, byLength: undefined })?.why).toBe('unjudged');
   }, 60_000);
 });

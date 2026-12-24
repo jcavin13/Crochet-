@@ -30,6 +30,11 @@ describe('the premade designs', () => {
     expect(p.layout.kind).toBe(d.shape);
     expect(Math.abs(p.size.span / widthOf(d) - 1)).toBeLessThan(0.1);
     expect(p.pins.pointed).toBe(true);
+    // … the two beside a spine too: as many pins as picots, or fans, and the tips (and the spine's end, where no point stands)
+    const g = p.pattern.graph, last = g.rounds[g.rounds.length - 1], in5 = new Map<number, number>();
+    for (let i = last.first; i <= last.last; i++) for (const a of g.nodes[i].into) if ('space' in a) in5.set(a.space, (in5.get(a.space) ?? 0) + 1);
+    const points = d.border === 'open fans' ? [...in5.values()].filter((n) => n >= 5).length : g.nodes.filter((n) => n.type === 'picot').length;
+    expect(p.pins.points - 2).toBe(points + (d.shape === 'triangle' && points % 2 === 0 ? 1 : 0));
     // the rows fit their places in the shape
     expect(Math.min(...rowFit(p.layout))).toBeGreaterThan(0.84);
     expect(Math.max(...rowFit(p.layout))).toBeLessThan(1.16);
