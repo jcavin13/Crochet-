@@ -1,0 +1,17 @@
+kind: hat
+---- pasted
+Chunky ear warmer
+
+Using a 9mm hook ch 9
+
+Row 1: sc in the second chain from hook and each chain across, ch 1, turn (8)
+Rows 2-48: sc in BLO of each stitch across, ch 1, turn (8)
+Row 49: sc in BLO of each stitch across (8)
+
+Do not cut the yarn. Fold in half and slip stitch the two short ends together. Weave in ends.
+---- means
+title: Chunky ear warmer
+notation: 2
+Foundation: ch 9.
+Row 1: sc in 2nd ch from hook, sc in each ch across. (8)
+Rows 2-49: ch 1, sc in blo of each st across. (8)

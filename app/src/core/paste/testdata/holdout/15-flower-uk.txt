@@ -1,0 +1,17 @@
+kind: flower
+---- pasted
+Daisy Motif
+
+Yarn A - yellow
+Yarn B - white
+
+With yarn A make 4ch, ss in first ch to form ring.
+Rnd 1: 1ch, 8dc in ring, ss in first dc. Fasten off A. 8 sts
+Rnd 2: Join B with a ss in any dc, *4ch, 1dtr in same st, 4ch, ss in same st, ss in next st, rep from * 7 more times. Fasten off.
+---- means
+title: Daisy Motif
+terms: UK
+colors: A yellow; B white
+notation: 2
+Rnd 1 (A): ch 4, join to form ring, ch 1, 8 dc in ring, join. (8)
+Rnd 2 (B): ss in same st, *ch 4, dtr in same st, ch 4, ss in same st, ss in next st* x7, ch 4, dtr in same st, ch 4, ss in same st, join. Fasten off.

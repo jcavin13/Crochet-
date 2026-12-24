@@ -292,3 +292,10 @@
 }
 .ed-details--open { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-2); padding: 0 var(--s-3); }
 .ed-details--open .ed-details__edit { margin: 0; }
+
+/* pasting in: the way in from "New pattern", and the offer when loose words are pasted into the editor */
+.tpl--paste { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.tpl__icon { width: 56px; height: 56px; border-radius: var(--radius); background: var(--accent-soft); }
+.tpl-or { margin: var(--s-2) 0 0; }
+.ed-paste { margin: var(--s-3); flex-wrap: wrap; align-items: center; }
+.ed-paste > span:nth-child(2) { flex: 1 1 260px; }

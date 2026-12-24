@@ -3,7 +3,7 @@
 import { matchRoutes } from 'react-router-dom';
 
 export type PageKey =
-  | 'home' | 'library' | 'vintage' | 'techniques' | 'help'
+  | 'home' | 'library' | 'paste' | 'vintage' | 'techniques' | 'help'
   | 'design' | 'lace' | 'motifs' | 'blanket' | 'edging' | 'amigurumi' | 'hats' | 'balls' | 'pixel'
   | 'editor' | 'chart' | 'sim' | 'counter' | 'settings' | 'shared' | 'notfound';
 
@@ -15,6 +15,7 @@ export type RouteDef =
 export const ROUTE_TABLE: RouteDef[] = [
   { path: '/', page: 'home' },
   { path: '/library', page: 'library' },
+  { path: '/paste', page: 'paste' },
   { path: '/vintage/:slug?', page: 'vintage' },
   { path: '/techniques', page: 'techniques' },
   { path: '/help/notation', page: 'help' },

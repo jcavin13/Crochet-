@@ -1,0 +1,19 @@
+kind: coaster
+---- pasted
+~ Mug rug ~
+Hook: I/9 - 5.5 mm. Yarn: 100% cotton, two strands held together.
+This one is worked in a spiral, so don't join, just keep going round & round.
+
+Rnd 1 - in a magic circle work 8 hdc. (8)
+Rnd 2 - 2 hdc in every st. (16)
+Rnd 3 - 1 hdc in next st, 2 hdc in the following st; repeat around. (24)
+Rnd 4 - 1 hdc in next 2 sts, 2 hdc in the following st; repeat around. (32)
+Rnd 5 - 1 hdc in next 3 sts, 2 hdc in the following st; repeat around. (40)
+To finish: sl st in the next 2 sts. Cut yarn & hide the ends.
+---- means
+notation: 2
+Rnd 1: mr, 8 hdc in ring. (8)
+Rnd 2: 2 hdc in each st around. (16)
+Rnd 3: *hdc in next st, 2 hdc in next st* around. (24)
+Rnd 4: *hdc in next 2 sts, 2 hdc in next st* around. (32)
+Rnd 5: *hdc in next 3 sts, 2 hdc in next st* around, join. Fasten off. (40)

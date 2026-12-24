@@ -11,6 +11,7 @@ const OLD_ROUTES: Row[] = [
   ['/', 'home', '/', 'home'],
   ['/library', 'library', '/library', 'home'],
   ['/library?only=vintage', 'library', '/library?only=vintage', 'home'],
+  ['/paste', 'paste', '/paste', 'home'],
   ['/vintage', 'vintage', '/vintage', 'home'],
   ['/vintage/vintage-beeton-doyley-gap-wheel-28', 'vintage', '/vintage/vintage-beeton-doyley-gap-wheel-28', 'home'],
   ['/techniques', 'techniques', '/techniques', 'home'],

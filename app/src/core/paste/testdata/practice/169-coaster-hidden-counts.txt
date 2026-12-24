@@ -1,0 +1,19 @@
+kind: coasters
+---- pasted
+stash buster mug mat
+
+1. 8 sc in magic loop, ss to first sc
+2. ch 1, 2 sc in each, ss to first sc (16)
+3. ch 1, (sc, 2 sc in next) x 8, ss to first sc (24)
+4. ch 1, (sc 2, 2 sc in next) x 8, ss to first sc (32)
+5. ch 1, (sc 3, 2 sc in next) x 8, ss to first sc (40)
+6. surface: *skip 1, 3 dc in next, skip 1, ss in next* x 10
+fasten off, block if curly
+---- means
+notation: 2
+Rnd 1: mr, 8 sc in ring, join. (8)
+Rnd 2: ch 1, 2 sc in each st around, join. (16)
+Rnd 3: ch 1, *sc, 2 sc in next st* x8, join. (24)
+Rnd 4: ch 1, *2 sc, 2 sc in next st* x8, join. (32)
+Rnd 5: ch 1, *3 sc, 2 sc in next st* x8, join. (40)
+Rnd 6: *sk next st, 3 dc in next st, sk next st, sl st in next st* x10. Fasten off.

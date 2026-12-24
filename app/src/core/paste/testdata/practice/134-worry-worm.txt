@@ -1,0 +1,11 @@
+kind: amigurumi
+---- pasted
+Worry worm pattern
+
+Chain 30 (loosely).
+Beginning in the 3rd chain from the hook, work 3 hdc in each of the first 20 chains.
+Sl st in each remaining chain.
+Fasten off. Sew on a button nose, give it to a friend.
+---- means
+notation: 2
+Row 1: ch 30, 3 hdc in 3rd ch from hook, 3 hdc in each of next 19 ch, sl st in next 8 ch. Fasten off.

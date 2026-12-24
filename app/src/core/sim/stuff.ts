@@ -373,16 +373,20 @@ function startOf(net: Network, cfg: SimConfig, parts: { surface: ClosedSurface; 
       X[q] = sg * Z[q] + dx; X[q + 1] = Z[q + 1]; X[q + 2] = Z[q + 2];
     }
   }
+  // an open piece that is sewn to nothing here (the wings that lie beside a bird) is not shown: it only needs some place
+  const beside = new Uint8Array(net.nParticles);
+  for (const P of net.graph.pieces ?? []) if (!parts.some((s) => s.piece === P.id)) for (const p of net.project?.nets[P.id]?.toGlobal ?? []) beside[p] = 1;
+  const aside = (p: number) => { X[3 * p] = right; X[3 * p + 1] = X[3 * p + 2] = 0; };
   for (let i = 0; i < net.nNodes; i++) {
     if (!Number.isNaN(X[3 * i])) continue;
     const at = net.anchors[i].filter((a) => !Number.isNaN(X[3 * a]));
     const b = at.length ? at : i > 0 && !Number.isNaN(X[3 * i - 3]) ? [i - 1] : [];
-    if (!b.length) return null;
+    if (!b.length) { if (!beside[i]) return null; aside(i); continue; }
     const c = [0, 1, 2].map((d) => npMean(b.map((a) => X[3 * a + d])));
     const l = Math.sqrt(c[0] * c[0] + c[1] * c[1]) || 1, h = Math.max(net.height[i], 0.1);
     X[3 * i] = c[0] * (1 + h / l); X[3 * i + 1] = c[1] * (1 + h / l); X[3 * i + 2] = c[2];
   }
-  for (let p = 0; p < net.nParticles; p++) if (Number.isNaN(X[3 * p])) return null;
+  for (let p = 0; p < net.nParticles; p++) if (Number.isNaN(X[3 * p])) { if (!beside[p]) return null; aside(p); }
   return { X, shift };
 }
 
