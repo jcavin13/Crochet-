@@ -78,6 +78,18 @@ function topCurve(R: number, flat: boolean, rise: number) {
   return along(pts);
 }
 
+/**
+ * A brim that stands out: one even slope from the band to the edge, as long as its rounds are high together and as wide at
+ * the edge as its last round's stitches make it. Read round by round the counts are a staircase (six more, six more, none),
+ * and drawn that way a brim comes out too flat; the 3D view (core/sim/brim.ts) lays it within 1 cm of this slope.
+ */
+export function brimSlope(rounds: Pick<HatRound, 'count' | 'height'>[], from: { r: number; z: number }, stitchWidth: number): { r: number; z: number }[] {
+  const long = rounds.reduce((t, r) => t + r.height, 0), out = (rounds[rounds.length - 1].count * stitchWidth) / (2 * Math.PI) - from.r;
+  const wide = Math.min(out, long * 0.985), drop = Math.sqrt(long * long - wide * wide);
+  let s = 0;
+  return rounds.map((r) => { s += r.height / long; return { r: from.r + s * wide, z: from.z - s * drop }; });
+}
+
 /** From where the hat is seen, as worn. Without one: turned a little, so that stripes, texture and one flap show. */
 export type HatView = 'front' | 'side' | 'back';
 /** The part of the hat that faces the eye, in turns from the centre back (the round goes on from there to the right side of the head). */
@@ -165,7 +177,7 @@ export function drawHat(p: HatPlan, view?: HatView): HatDrawing {
 
   if (d.brim === 'bucket' || d.brim === 'sun') {
     // each round as wide as its stitches make it, the rest of its height downwards
-    for (const r of brim) { const g = out[out.length - 1], wide = Math.min((r.count * wideOf) / TAU, g.r + r.height * 0.985); out.push({ r: wide, z: g.z - Math.sqrt(Math.max(0, r.height ** 2 - (wide - g.r) ** 2)), x: 0 }); }
+    for (const g of brimSlope(brim, brimFrom, wideOf)) out.push({ ...g, x: 0 });
     layers.push(layer(brim, out, true, tall), layer(body, rings, true, tall));
   } else if (d.brim === 'rolled') {
     // a roll as thick as it is deep, standing on the edge

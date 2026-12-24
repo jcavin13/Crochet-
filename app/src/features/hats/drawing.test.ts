@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HAT_STYLES, hatStyle, planHat } from '@/core/hat';
-import { drawHat, stitchesOf, TIE_DRAWN } from './drawing';
+import { stitchParam } from '@/core/params';
+import { brimSlope, drawHat, stitchesOf, TIE_DRAWN } from './drawing';
 
 const ys = (d: string) => [...d.matchAll(/-?[\d.]+ (-?[\d.]+)/g)].map((m) => +m[1]);
 
@@ -39,6 +40,25 @@ describe('the side drawing', () => {
     expect(Math.abs(Math.max(...ys(body.part)) - Math.max(...ys(cuff.part)))).toBeLessThan(2);
     const slouchy = planHat(hatStyle('slouchy').design);
     expect(drawHat(slouchy).box[2]).toBeGreaterThan((slouchy.finished.sidesCm * 10) / Math.PI);
+  });
+  it('a brim that stands out is one even slope, as wide at the edge as its stitches and as long as its rounds', () => {
+    // mm the edge lies below the band in the 3D view (docs/audit/2026-12-23-hat-brims/widths.txt)
+    const seen3d = { 'bucket sc': 42.7, 'bucket hdc': 43.4, 'bucket dc': 50.1, 'sun sc': 26.0, 'sun hdc': 37.5, 'sun dc': 45.6 } as Record<string, number>;
+    for (const style of ['bucket', 'sun'] as const) for (const stitch of ['sc', 'hdc', 'dc'] as const) {
+      const p = planHat({ ...hatStyle(style).design, stitch }), brim = p.rounds.filter((r) => r.part === 'brim'), w = stitchParam(p.params, stitch).width;
+      const from = { r: (p.stitches * w) / (2 * Math.PI), z: -170 }, slope = brimSlope(brim, from, w), edge = slope[slope.length - 1];
+      expect(edge.r * 2 * Math.PI).toBeCloseTo(brim[brim.length - 1].count * w, 6);
+      const pts = [from, ...slope], steps = slope.map((q, k) => Math.hypot(q.r - pts[k].r, q.z - pts[k].z));
+      steps.forEach((l, k) => expect(l, `${style} ${stitch} round ${k + 1}`).toBeCloseTo(brim[k].height, 6));
+      const turn = slope.map((q, k) => (q.r - pts[k].r) / steps[k]);
+      expect(Math.max(...turn) - Math.min(...turn)).toBeLessThan(1e-9);
+      expect(Math.abs(from.z - edge.z - seen3d[`${style} ${stitch}`]), `${style} ${stitch}`).toBeLessThan(8);
+      // and that is what is drawn: the brim's layer is as wide as its edge
+      const x = [...drawHat(p).layers[0].part.matchAll(/(-?[\d.]+) -?[\d.]+/g)].map((m) => +m[1]);
+      expect(Math.max(...x), `${style} ${stitch}`).toBeCloseTo(edge.r, 0);
+    }
+    // more stitches than the brim is deep: nearly flat, never upwards
+    expect(brimSlope([{ count: 400, height: 5 }], { r: 80, z: 0 }, 6)[0].z).toBeLessThan(0);
   });
   it('flaps hang at the stitches where they are worked, from every side', () => {
     const p = planHat({ ...hatStyle('beanie').design, flaps: {} }), F = p.flaps!, R = (p.finished.circumferenceCm * 10) / 2 / Math.PI, COS = Math.cos(0.27);
