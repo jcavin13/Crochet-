@@ -21,6 +21,13 @@ describe('the paste page: words and rows', () => {
       for (const x of rows) expect(x.status === 'read' ? x.to.length > 0 || x.why : x.why, `${e.id}: ${x.lines[0].text}`).toBeTruthy();
     }
   });
+  it('a round that runs on in the next line is shown once', () => {
+    const r = readPattern('No. 2.--Make a chain of 7 stitches, and unite it. Round 1: *, 7 chain, 1\ndouble crochet into the circle, repeat from * twice more.\n\nRound 2: 12 long into the 7 chain, repeat.');
+    expect(r.read).toBe(2);
+    const rows = ledger(r);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].lines).toHaveLength(2);
+  });
   it('says how much was read', () => {
     const r = readPattern('Rnd 1: 6 sc in magic ring (6)\nRnd 2: inc around (12)\nRnd 3: do the wibble in every st\n');
     expect(summary(r).read).toBe('2 of 3 rounds read');

@@ -65,10 +65,11 @@ export function ledger(r: PasteResult): Row[] {
   for (const l of r.lines) {
     if (l.status === 'blank') { gap = true; continue; }
     const p = out[out.length - 1];
-    const same = p && p.status === l.status && p.to.length > 0 && p.to.join() === l.to.join() && !gap;
+    // (a round that runs on in the next line, whatever else stands in the first)
+    const same = p && p.status === l.status && l.to.some((t) => p.to.includes(t)) && !gap;
     // what was left out, line after line for the same reason, is one row
     const quiet = p && p.status === 'left out' && l.status === 'left out' && !gap && (p.why === l.why || !p.why);
-    if (same || quiet) { p.lines.push(l); p.questions.push(...l.questions); if (l.why && !p.why) p.why = l.why; } else out.push({ lines: [l], to: l.to, status: l.status, ...(l.why ? { why: l.why } : {}), questions: [...l.questions] });
+    if (same || quiet) { p.lines.push(l); p.to = [...new Set([...p.to, ...l.to])].sort((a, b) => a - b); p.questions.push(...l.questions); if (l.why && !p.why) p.why = l.why; } else out.push({ lines: [l], to: l.to, status: l.status, ...(l.why ? { why: l.why } : {}), questions: [...l.questions] });
     gap = false;
   }
   return out;

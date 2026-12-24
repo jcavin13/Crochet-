@@ -56,7 +56,7 @@ shows that nothing the app can say is misread often, not how well strangers' tex
 are very large lace balls without a word on which loop is which, and one pattern uses the same
 starting chain in two meanings without saying so.
 
-## 4. Real texts, as printed between 1846 and 1984
+## 4. Real texts, as printed between 1846 and 1920
 
 `vintage.mts` reads the words as they stand and compares each round with the careful transcription.
 
