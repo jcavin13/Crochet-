@@ -289,6 +289,17 @@ export function sortLines(lines: CleanLine[]): Sorted {
     // "Make a slip knot. Chain 16.", "Start with a slip knot and ch 4"
     const knot = /^\W*(?:(?:make|start with|begin with|tie)\s+)?(?:a\s+)?slip\s?knot(?:\s+(?:on|onto)\s+(?:your|the)\s+hook)?\s*(?:[.,;:]|\band\b)?\s*(?:then\s+)?(?=\S)/i.exec(l.text);
     if (knot && instructs(join(tokenize(l, knot[0].length)))) { l = { ...l, text: l.text.slice(knot[0].length), map: l.map.slice(knot[0].length) }; bare = l.text; }
+    // "Using a 2.5 mm hook make 8ch, …", "With 3.5 mm hook and cream yarn, make 6 ch …": the hook goes, the colour stays
+    const tool = /^\W*(using|with|on)\s+((?:an?\s+|your\s+|the\s+)?[^.,:;()*]{0,28}?\bhook\b\s*(?:and\b|,)?\s*)(?=\S)/i.exec(l.text.replace(/(\d)\.(\d)/g, '$1_$2'));
+    if (tool) {
+      const at = tool.index + tool[0].length, rest = l.text.slice(at);
+      const yarn = /^((?:an?\s+|your\s+|the\s+)?(?:[a-z-]+\s+){0,3}(?:yarn|cotton|wool|thread|colou?r(?:\s+[a-z])?))\s*,?\s*(?=\S)/i.exec(rest);
+      const start = at + (yarn ? yarn[0].length : 0);
+      if (instructs(join(tokenize(l, start)))) {
+        const hue = !!yarn && /[a-z]{3,}/i.test(yarn[1].replace(/\b(?:an?|your|the|yarn|cotton|wool|thread|main|colou?r)\b/gi, ''));
+        l = { ...l, text: hue ? `${tool[1]} `.padEnd(at) + l.text.slice(at) : ' '.repeat(start) + l.text.slice(start) }; bare = l.text.trim();
+      }
+    }
     // "No. 10.–Make a chain of 8 stitches, and unite it.": the name of the pattern and its beginning in one line
     const run = /^\W*(?:(?:pattern\s+)?no\.?\s*\d+\w?|fig(?:ure)?s?\.?\s*\d+)[^–\d]{0,40}?\s*–\s*(?=\S)/i.exec(l.text);
     if (run && instructs(join(tokenize(l, run[0].length)))) {
@@ -338,7 +349,9 @@ export function sortLines(lines: CleanLine[]): Sorted {
 
     // "Edging: Ch 1, sc evenly around, …"
     const onto = /^([^:]{3,30}):\s*\S/.exec(text);
-    if (onto && hasWork(part) && ONWARD.test(onto[1]) && st > 0) {
+    // "Leaves: join green to any stitch, …": it goes on where the piece ended
+    const joins = !!onto && /^\W*(?:(?:with|using)\b[^.,;]{2,25}?,?\s*)?(?:re)?(?:join|attach)\b/i.test(text.slice(onto[1].length + 1).replace(/^[\s:]+/, ''));
+    if (onto && hasWork(part) && (ONWARD.test(onto[1]) || joins) && st > 0) {
       part = newPart(onto[1].trim(), 1, [], l.line); part.onward = true; section = undefined;
       const b: Block & { t: 'free' } = { t: 'free', toks: tokenize(l, onto[1].length + 1), lines: [l.line] };
       part.blocks.push(b); open = b; return;
@@ -482,6 +495,8 @@ function headingOf(l: CleanLine, only: string, toks: Tok[]): { name: string; mak
 /** A first line that is work, not a title: "Ch 4, …", "6 sc in MR", "Make a magic ring", "With color A, ch 5". */
 function instructs(j: Tok[]): boolean {
   let i = 0;
+  // "With cream yarn, make 6 ch …"
+  if (isW(j[0], 'with', 'using')) { const k = j.findIndex((x) => isP(x, ',')); if (k > 1 && k < 6 && !j.slice(0, k).some((x) => stitchy(x) || isW(x, 'hook'))) i = k + 1; }
   while (i < j.length && (isW(j[i], 'make', 'a', 'the', 'with', 'using', 'beg', 'to', 'in', 'work', 'foundation', 'color', 'then', 'form', 'create') || isP(j[i], '*') || isP(j[i], '(') || isP(j[i], ':') || isP(j[i], ',') || /^[A-Z]$/.test(j[i].raw))) i++;
   const a = j[i];
   const skip = isW(a, 'ch') && isW(j[i + 1], 'of') ? 1 : 0; // "a chain of 8 stitches"

@@ -510,7 +510,9 @@ class Reader {
 
   /** A border worked on the part before it. */
   goOn(prev: PartRead, p: Part): void {
-    const { works, tail, kind } = this.works(p, prev.works);
+    const got = this.works(p, prev.works), { works, tail } = got;
+    // petals round a piece in rounds are a round, though nobody says the word
+    const kind = got.kind === 'Row' && prev.kind === 'Rnd' && !p.blocks.some((b) => b.t === 'round' && b.label.kind === 'row') ? 'Rnd' : got.kind;
     const base = prev.rows.length;
     const label = kind === prev.kind;
     const last = prev.rows.filter((r) => r.kind !== 'Foundation').length ? Math.max(...prev.rows.map((r) => (r.kind === 'Foundation' ? 0 : r.no))) : 0;
@@ -633,7 +635,7 @@ class Reader {
         if (r !== undefined || !('where' in x) || (x.i === 'st' && x.st === 'slst') || x.i === 'join') return;
         const w = x.where;
         if (!w) return;
-        if (w.p === 'ring') r = false;
+        if (w.p === 'ring' || (w.p === 'next' && w.unit.u === 'sp' && w.unit.loop && w.unit.len === undefined)) r = false; // "14 dc in loop"
         else if ((w.p === 'each' || w.p === 'next' || w.p === 'first') && (w.unit.u === 'ch' || w.unit.u === 'st' || w.unit.u === 'any')) r = true;
       });
       return r;

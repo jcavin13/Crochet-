@@ -736,7 +736,9 @@ export class Phrases {
     this.i += col.len;
     this.eat('yarn', 'thread', 'cotton', 'wool');
     const out: Item[] = [{ i: 'color', key: col.key, at: this.span(from) }];
-    if (joining) out.push(...this.joinPlace(end));
+    // "with pink join in any st"
+    const then = !joining && isW(this.c, 'join', 'attach') && isW(this.peek(), 'in', 'to', 'with', 'into') ? this.i++ : undefined;
+    if (joining || then !== undefined) { const at = this.joinPlace(end); if (!at.length && then !== undefined) this.i = then; out.push(...at); }
     return out;
   }
 

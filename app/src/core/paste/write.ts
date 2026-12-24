@@ -176,6 +176,16 @@ interface State {
 const plural = (n: number, w: string) => (n === 1 ? w : w === 'ch' ? 'ch' : `${w}s`);
 const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th'}`;
 
+/** "magic loop, 10 dc in loop": the loop is the ring */
+function intoRing(items: Item[]): Item[] {
+  return items.map((x) => {
+    let y = x;
+    if ('where' in y && y.where?.p === 'next' && y.where.n === 1 && y.where.unit.u === 'sp' && y.where.unit.loop && y.where.unit.len === undefined && y.where.ref === undefined) y = { ...y, where: { p: 'ring' } } as Item;
+    if ('items' in y && y.items) y = { ...y, items: intoRing(y.items) } as Item;
+    return y;
+  });
+}
+
 export class Writer {
   private s: State;
   private list: Target[];
@@ -257,6 +267,7 @@ export class Writer {
   }
 
   write(told: Item[]): Written {
+    if (!this.c.below.list.length && (this.c.below.ring || has(told, (x) => x.i === 'mr' || x.i === 'close'))) told = intoRing(told);
     const input = this.trailingLoop(told);
     const items = this.unsaid(this.c.below.border ? this.border(input) : this.closing(input));
     this.all = items;
@@ -933,6 +944,11 @@ export class Writer {
     const have = this.left(k);
     if (have < count) {
       const w2 = this.wrapAround(name, per, count - have, lp, made, []);
+      // "…, sl st in next 2 sts" at the end of a round of petals: the last one is the stitch the round began in
+      if (!w2 && slip && k === 'st' && per === 1 && count - have === 1 && this.c.below.joined && !s.hookLeft && !s.slid && s.made > 0 && !s.wrapped) {
+        s.wrapped = true;
+        return have > 0 ? [...this.nextN(name, per, have, unit, lp, slip), this.homeAgain()] : [this.homeAgain()];
+      }
       if (!w2) throw new Out(k === 'ch' ? 'the chain is too short' : 'the round below has no stitches left');
       return have > 0 ? [...this.nextN(name, per, have, unit, lp, slip), ...w2] : w2;
     }
