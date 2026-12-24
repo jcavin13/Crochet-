@@ -612,7 +612,7 @@ export class Writer {
     });
     // one round may do it the other way: only its own count can tell
     let r = p;
-    if (this.c.want?.stitches !== undefined || (!this.c.row && rest.some((x) => x.i === 'rep' && (x.times.n === undefined || x.times.n + (x.times.more ? 1 : 0) >= 3)))) {
+    if (this.c.want?.stitches !== undefined || (!this.c.row && rest.some((x) => x.i === 'rep' && (x.times.n === undefined || x.times.n + (x.times.more || x.times.open ? 1 : 0) >= 3)))) {
       const here = this.c.pick({
         key: `here:${it.at.line}:${it.at.start}`, kind: 'chain', at: it.at, sure: true, prefer: 0, why: 'as in the other rounds',
         ask: `Does the chain of ${n} mean the same here as in the other rounds?`, options: [{ id: 'same', label: 'Yes' }, { id: 'other', label: p === 'counts' ? 'No, here it does not count as a stitch' : 'No, here it counts as a stitch' }],
@@ -649,6 +649,8 @@ export class Writer {
   private base(): void {
     if (this.s.used) { if (this.s.same === 'st') this.s.travelled = false; return; }
     if (this.c.below.joined) { this.onHook(); return; }
+    // (the first place is a space: the chain leaves it to the stitches that go into it)
+    if (this.list[0]?.k === 'sp') { this.s.used = true; return; }
     if (this.list.length) { this.s.at++; this.s.used = true; this.s.same = this.list[0].k === 'ch' ? 'ch' : 'st'; }
   }
 

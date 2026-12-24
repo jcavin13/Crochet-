@@ -983,7 +983,7 @@ class Reader {
     if (v.pick.sure && usual) return;
     this.told.add(key);
     const o = v.pick.options.find((x) => x.id === v.option)!;
-    s.remarks.push({ line: v.pick.at.line, kind: 'settled', text: `${v.pick.ask} ${o.label}. ${this.byCount.has(key) ? 'The numbers in the pattern fit only this way.' : usual && v.pick.because ? v.pick.because : 'Only this way does it come out even on the round below.'}` });
+    s.remarks.push({ line: v.pick.at.line, kind: 'settled', text: `${v.pick.ask} ${o.label}. ${this.byCount.has(key) ? 'The numbers in the pattern fit only this way.' : usual && v.pick.because ? v.pick.because : 'The other way does not fit the rounds around it.'}` });
   }
   private told = new Set<string>();
 }

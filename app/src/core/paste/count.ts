@@ -119,15 +119,30 @@ export function uneven(g: Graph, r: number, turns: number): boolean {
   const R = g.rounds[r];
   if (!R || R.first < 0) return false;
   const T: string[] = [];
-  for (let i = R.first; i <= R.last; i++) { const n = g.nodes[i]; if (n.type === 'slst') continue; if (n.type === 'ch') { if (n.countsAs && nodeCounts(n)) T.push(n.countsAs); else if (n.role !== 'tch') T.push('ch'); } else T.push(n.type); }
+  // the ring the first round is worked into is no part of it
+  let from = R.first;
+  while (from <= R.last && g.nodes[from].type === 'ch') from++;
+  if (from === R.first || g.nodes[from]?.type !== 'slst') from = R.first;
+  // (a run of chains is one thing with its length; slip stitches are ways, not work)
+  let run = 0;
+  for (let i = from; i <= R.last; i++) {
+    const n = g.nodes[i];
+    const chain = n.type === 'ch' && !(n.countsAs && nodeCounts(n));
+    if (chain && n.role !== 'tch') { run++; if (run > 1) T.pop(); T.push(`ch${run}`); continue; }
+    if (!chain && n.type !== 'slst') T.push(n.countsAs ?? n.type);
+    run = 0;
+  }
   const N = T.length;
   if (N > 800) return false;
-  for (let p = Math.floor(N / turns); p > 0; p--) for (let a = 0; a + turns * p <= N; a++) {
+  let found = false;
+  for (let p = Math.floor(N / turns); p >= N / (turns + 2) && p > 1; p--) for (let a = 0; a + turns * p <= N; a++) {
     let i = a; const end = a + (turns - 1) * p;
     while (i < end && T[i] === T[i + p]) i++;
-    if (i === end) return N % p !== 0;
+    if (i < end) continue;
+    if (N % p === 0) return false;
+    found = true; break;
   }
-  return false;
+  return found;
 }
 
 /** Do the stitches made agree with what is written? `loose`: only when its chains or spaces are counted along. */

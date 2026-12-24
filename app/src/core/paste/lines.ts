@@ -328,7 +328,9 @@ export function sortLines(lines: CleanLine[]): Sorted {
       const chatty = !unfinished && st === 0 && /\b(?:i|i'm|i've|i'll|we|we're|we'll|you|you'll|you're|my|mine)\b/i.test(only) && !/\d|\beach\b|\baround\b|\bring\b|\btimes\b/i.test(only);
       // "Sc around for 12 more rounds." is an instruction of its own
       const more = !unfinished && /^\W*[A-Z]/.test(text) && /\bfor\s+(?:the\s+)?(?:next\s+)?\w+\s+(?:more\s+)?(?:rounds?|rnds?|rows?)\b/i.test(only);
-      if (!heading && !once && !more && !chatty && !NOTEY.test(only) && ((unfinished && (st > 0 || /[*)\]]/.test(text) || lower)) || goes || (!blankSince && isCount && !counted) || (!blankSince && !ended && (lower || st > 0)) || (!blankSince && ended && lower && st > 0 && open.t === 'round' && !/[)\]]/.test(lastTok!.v)))) {
+      // "… SL / ST to join": broken in the middle of a name
+      const cut = lastTok?.line === l.line - 1 && /^(?:sl|slip|double|half|treble|single)$/i.test(lastTok.raw) && /^\W*(?:st|stitch|crochet|double|treble)\b/i.test(text);
+      if (cut || !heading && !once && !more && !chatty && !NOTEY.test(only) && ((unfinished && (st > 0 || /[*)\]]/.test(text) || lower)) || goes || (!blankSince && isCount && !counted) || (!blankSince && !ended && (lower || st > 0)) || (!blankSince && ended && lower && st > 0 && open.t === 'round' && !/[)\]]/.test(lastTok!.v)))) {
         open.toks.push(...toks); if (!open.lines.includes(l.line)) open.lines.push(l.line);
         return;
       }
