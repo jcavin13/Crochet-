@@ -11,7 +11,7 @@ import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { Badge, Button, SegmentedControl, Tabs } from '@/ui';
 import { BallPicture } from './BallPicture';
 import type { Laid } from './OnBall';
-import { Warning } from './Stage';
+import { thread, Warning } from './Stage';
 import type { Units } from './state';
 import { inksOf } from './threads';
 import { across, oneUnit } from './words';
@@ -38,6 +38,7 @@ export function Results({ plan, text, final, laid, title, onTitle, terms, onTerm
         {!final && <p className="ht-note">This is a first draft: the stitches may still change until the ball has been tried on.</p>}
         <TermsNote text={text} />
         <Warning />
+        <Before text={text} />
         <WrittenText className="dz-code ht-code" ariaLabel="The written pattern" text={text} />
         <Making plan={plan} terms={terms} />
         <div className="ht-btns">
@@ -55,6 +56,12 @@ export function Results({ plan, text, final, laid, title, onTitle, terms, onTerm
       {paper && <Paper onDone={() => setPaper(false)}><PrintSheet plan={plan} text={text} units={units} balloon={balloon} terms={terms} /></Paper>}
     </section>
   );
+}
+
+/** What the pattern says before its first round: which side faces you, how two threads are carried, that a spiral is not joined. (The written text folds it away with the header.) */
+export function Before({ text }: { text: string }) {
+  const lines = text.split('\n'), notes = lines.slice(0, lines.findIndex((l) => /^(Rnd |piece )/.test(l))).filter((l) => l.startsWith('# '));
+  return notes.length ? <section className="lb-making"><h3 className="ht-h2">Before you start</h3>{notes.map((n) => <p key={n}>{n.slice(2)}</p>)}</section> : null;
 }
 
 /** Closing, hanging and starching, as steps; the same words stand at the end of the written pattern. */
@@ -84,7 +91,8 @@ function Paper({ children, onDone }: { children: ReactNode; onDone: () => void }
 
 /** The pattern as a leaflet: the picture and the size, the balloon warning, the rounds, and what comes after them. */
 export function PrintSheet({ plan, text, units, balloon, terms }: { plan: BallPlan; text: string; units: Units; balloon: string; terms: 'US' | 'UK' }) {
-  const b = plan.balloon, all = text.split('\n'), body = all.slice(all.findIndex((x) => x.trim() === '') + 1);
+  // (which thread a round is worked with matters only where there are two)
+  const inks = inksOf(plan.design), b = plan.balloon, all = text.split('\n'), body = all.slice(all.findIndex((x) => x.trim() === '') + 1);
   // the notes after the last round are the steps that follow as a list
   let end = body.length; while (end && !/^Rnd /.test(body[end - 1])) end--;
   return (
@@ -92,13 +100,13 @@ export function PrintSheet({ plan, text, units, balloon, terms }: { plan: BallPl
       <div className="lb-sheet__top"><BallPicture plan={plan} balloon={balloon} className="lb-sheet__pic" />
         <div><h1>{plan.design.title}</h1>
           <p><strong>{across(plan.finishedCm, units)} across.</strong> Blow the balloon up to that size.{b ? ` The lace is taut from ${oneUnit(b.fromCm, units)}${b.toCm ? `; do not go beyond ${oneUnit(b.toCm, units)}` : ''}.` : ''}</p>
-          <p>{plan.params.label}. {inksOf(plan.design).map((i) => i.color.name).join(' and ')}. About {Math.ceil(plan.threadM)} m ({Math.ceil(plan.threadM * 1.0936)} yd) of thread, some to spare.</p>
+          <p>{plan.params.label}. {inks.map((i) => (inks.length > 1 ? `(${i.mark}) ${i.color.name}` : i.color.name)).join(' and ')}. {thread(plan)}, some to spare.</p>
           <p><strong>Estimated.</strong> Size and thread are worked out from usual stitch sizes. How far your thread stretches is not measured.</p>
           <p>Written in {terms} terms.</p></div></div>
       <Warning />
       {body.slice(0, end).filter((l) => l.trim() && !l.startsWith('make ')).map((l, k) => {
-        const piece = /^piece (.+):$/.exec(l), rnd = /^(Rnd \d+)(?: \(A\))?: (.*)$/.exec(l);
-        return piece ? <h2 key={k}>{piece[1]}</h2> : rnd ? <p key={k} className="lb-sheet__rnd"><strong>{rnd[1]}:</strong> {rnd[2]}</p> : <p key={k} className="lb-sheet__note">{l.replace(/^# /, '')}</p>;
+        const piece = /^piece (.+):$/.exec(l), rnd = /^(Rnd \d+)( \([A-Z]\))?: (.*)$/.exec(l);
+        return piece ? <h2 key={k}>{piece[1]}</h2> : rnd ? <p key={k} className="lb-sheet__rnd"><strong>{rnd[1]}{inks.length > 1 ? rnd[2] : ''}:</strong> {rnd[3]}</p> : <p key={k} className="lb-sheet__note">{l.replace(/^# /, '')}</p>;
       })}
       <Making plan={plan} terms={terms} />
     </div>

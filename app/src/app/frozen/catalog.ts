@@ -36,7 +36,7 @@ export const DESIGNERS: Designer[] = ['doily', 'mandala', 'snowflake', 'edging',
  * name (`npm run presets:freeze -- --only ball`). As soon as one of a designer's presets is frozen this no longer matters, and every
  * check applies to it as to the others.
  */
-export const AWAITING: readonly Designer[] = ['ball'];
+export const AWAITING: readonly Designer[] = [];
 /** Nothing of this designer is frozen yet, on purpose. */
 export const waiting = (d: Designer, frozen: readonly { designer: string }[]): boolean => AWAITING.includes(d) && !frozen.some((p) => p.designer === d);
 

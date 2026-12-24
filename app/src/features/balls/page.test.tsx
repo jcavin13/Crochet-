@@ -30,6 +30,12 @@ describe('the lace ball page', () => {
       expect(t, s.id).toContain(BALLOON_WARNING); expect(t, s.id).not.toMatch(/undefined|NaN|\bnull\b/);
     }
   });
+  it('what has to be known before the first round is in sight, not folded away with the header', () => {
+    const open = (id: string, terms: 'US' | 'UK' = 'US') => { const html = page({ ...withStyle(S0, ballStyle(id)!), terms }, { plan: plan(id) }); return text(html.replace(/<details[\s\S]*?<\/details>/g, '')); };
+    for (const [id, words] of [['candy-cane', 'Two colours in every round: both threads are in work all the time'], ['red-roofs', 'Two colours: (A) or (B) after the number of a round is the thread it is worked with'], ['winding-ribbon', 'Work round and round without joining'], ['mistletoe', 'Right side facing you all the time; do not turn.']] as const) for (const terms of ['US', 'UK'] as const) {
+      const t = open(id, terms); expect(t, id).toContain(`Before you start`); expect(t.indexOf(words), id).toBeGreaterThan(t.indexOf('Before you start')); expect(t.indexOf(words), id).toBeLessThan(t.indexOf('Rnd 1 (A)'));
+    }
+  });
   it('the balloon warning stands in a box of its own above the pattern, whatever the ball, its state and the terms', () => {
     const box = (html: string) => { const at = html.indexOf('class="lb-warning"'), end = html.indexOf('</p>', at); return { at, words: at < 0 ? '' : text(html.slice(at, end)) }; };
     for (const html of [page(S0, { plan: plan(first) }), page({ ...S0, terms: 'UK' }, { plan: plan(first) }), page(S0, { plan: sketchBall(S0.design), stage: 'sketch', busy: true }), page(S0, { plan: plan(first), stage: 'last', error: 'No.' })]) {
@@ -49,7 +55,7 @@ describe('the lace ball page', () => {
   it('the cards are read from the designs: one for each, with a filter; the one shown is marked', () => {
     const html = page(S0, { plan: plan(first) }); expect([...html.matchAll(/data-id="([^"]+)"/g)].map((m) => m[1])).toEqual(BALL_STYLES.map((s) => s.id));
     expect(html).toMatch(new RegExp(`data-id="${first}" aria-pressed="true"`)); expect((html.match(/data-id="[^"]+" aria-pressed="true"/g) ?? []).length).toBe(1);
-    expect(text(html)).toContain(`All ${BALL_STYLES.length}`); expect(text(html)).toMatch(/One spiral \d+/);
+    expect(text(html)).toContain(`All ${BALL_STYLES.length}`); expect(text(html)).toMatch(/One spiral \d+ Two colours 5/);
     expect((page(surprised(S0, 5, S0.design), { plan: plan(first) }).match(/data-id="[^"]+" aria-pressed="true"/g) ?? []).length).toBe(0);
   });
   it('while a ball is being worked out: the sketch with its size as a guess, and nothing to save or print yet', () => {
@@ -91,11 +97,15 @@ describe('the lace ball page', () => {
     expect(text(page({ ...S0, terms: 'UK' }, { plan: plan(first) }))).toMatch(/11 tr in ring/);
   });
   it('on paper: the warning first, every round, the steps as a list, the estimate; no signs of the notation', () => {
-    for (const [id, terms] of [[first, 'US'], ['winding-ribbon', 'UK'], ['open-fans', 'US']] as const) {
+    for (const [id, terms] of [[first, 'US'], ['winding-ribbon', 'UK'], ['open-fans', 'US'], ['candy-cane', 'US'], ['red-roofs', 'UK']] as const) {
       const p = plan(id), html = renderToStaticMarkup(<PrintSheet plan={p} text={inTerms(p.text, terms)} units="cm" balloon="#a32626" terms={terms} />), t = text(html);
-      expect(t.indexOf(BALLOON_WARNING), id).toBeGreaterThan(0); expect(t.indexOf(BALLOON_WARNING), id).toBeLessThan(t.indexOf('Rnd 1:')); expect(t, id).toContain('Estimated.'); expect(t, id).toContain(`Written in ${terms} terms`);
-      expect((html.match(/<strong>Rnd \d+:<\/strong>/g) ?? []).length, id).toBe(p.rounds.length * (p.design.construction === 'halves' ? 2 : 1)); expect(t, id).toContain('Stiffening it on the balloon'); expect(t, id).not.toMatch(/#|params:|make First|piece (First|Second)/);
+      expect(t.indexOf(BALLOON_WARNING), id).toBeGreaterThan(0); expect(t.indexOf(BALLOON_WARNING), id).toBeLessThan(t.search(/Rnd 1( \(A\))?:/)); expect(t, id).toContain('Estimated.'); expect(t, id).toContain(`Written in ${terms} terms`);
+      expect((html.match(/<strong>Rnd \d+( \([AB]\))?:<\/strong>/g) ?? []).length, id).toBe(p.rounds.length * (p.design.construction === 'halves' ? 2 : 1)); expect(t, id).toContain('Stiffening it on the balloon'); expect(t, id).not.toMatch(/#|params:|make First|piece (First|Second)/);
     }
+    // two threads: which is which, how much of the second, and the letter wherever the pattern has one; with one thread there is nothing to tell apart
+    const p = plan('red-roofs'), two = text(renderToStaticMarkup(<PrintSheet plan={p} text={p.text} units="cm" balloon="#1c3557" terms="US" />)); expect(two).toContain('(A) White and (B) Holly red.'); expect(two).toMatch(/of thread, \d+ m \(\d+ yd\) of it Holly red, some to spare/); expect(two).toContain('Two colours: (A) or (B)');
+    expect((two.match(/Rnd \d+ \([AB]\):/g) ?? []).length).toBe((p.text.match(/^Rnd \d+ \([AB]\):/gm) ?? []).length); expect((two.match(/Rnd \d+ \([AB]\):/g) ?? []).length).toBeGreaterThan(5);
+    expect(text(renderToStaticMarkup(<PrintSheet plan={plan(first)} text={plan(first).text} units="cm" balloon="#a32626" terms="US" />))).not.toMatch(/\(A\)|\(B\)/);
     const src = readFileSync(fileURLToPath(new URL('Results.tsx', import.meta.url)), 'utf8'); expect(src).toContain('createPortal(children, document.body)');
   });
   it('a saved ball keeps its design, its number and the version of the designer', () => {
@@ -122,7 +132,7 @@ describe('the lace ball page', () => {
     expect(src).not.toMatch(/guarantee|perfect|\u2014/i); expect(seen).not.toMatch(/latitude|equator|graph|network|solver|\bpoles?\b/i);
   });
   it('how one ball differs from another, for the button', () => {
-    const d = S0.design; expect(difference(d, { ...d, diameterCm: 8.5 }, 'cm').replace('\u00a0', ' ')).toBe('8.5 cm'); expect(difference(d, { ...d, order: 7, diameterCm: 8 }, 'cm').replace('\u00a0', ' ')).toBe('8 cm, 7 repeats'); expect(difference(d, { ...d, form: 1 }, 'in')).toBe('the other variant');
+    const d = S0.design; expect(difference(d, { ...d, diameterCm: 8.5 }, 'cm').replace('\u00a0', ' ')).toBe('8.5 cm'); expect(difference(d, { ...d, order: 7, diameterCm: 8 }, 'cm').replace('\u00a0', ' ')).toBe('8 cm, 7 repeats'); expect(difference(d, { ...d, form: 1 }, 'in')).toBe('the other variant'); expect(difference(ballStyle('sampler')!.design, { ...ballStyle('sampler')!.design, form: 1 }, 'in')).toBe('another variant');
     // a quarter of a centimetre is no difference in inches with one decimal: then centimetres
     expect(difference({ ...d, diameterCm: 9 }, { ...d, diameterCm: 9.01 }, 'in')).toBe('9.01 cm');
   });

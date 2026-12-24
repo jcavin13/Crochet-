@@ -2,7 +2,7 @@
  * The quick drawing of a ball: every stitch as a line from its foot to its top, every chain loop as a hanging line, laid on the ball
  * where the pencil puts them (core/ball/model.ts) and seen from the side. No springs, so it is there at once. Pure.
  */
-import { tautOver, type BallPlan } from '@/core/ball';
+import { inksAt, tautOver, type BallPlan } from '@/core/ball';
 
 export interface Lines {
   /** Lines nearer the middle of the picture, and those near the edge, which are drawn fainter. */
@@ -32,10 +32,10 @@ export function drawBall(p: BallPlan): Drawing {
   };
   const f = (v: number) => (Math.round(v * 10) / 10).toString();
   for (const low of halves ? [false, true] : [false]) p.rounds.forEach((r) => {
-    // (a round says which thread it is worked with, in a ball that has two)
-    const n = r.tier.spots.length, out = all[(r as { ink?: 'A' | 'B' }).ink ?? 'A'];
+    // (in a ball of two colours a round has one of them, or both by turns)
+    const n = r.tier.spots.length, ink = inksAt(r);
     for (let rep = 0; rep < order; rep++) r.tier.spots.forEach((q, i) => {
-      const at = (x: number) => (rep + x) / order;
+      const at = (x: number) => (rep + x) / order, out = all[ink[i]];
       if (q.e.kind === 'st') {
         const foot = q.foot ?? { x: q.x, s: Math.max(0, q.s - 2) }, dx = foot.x - q.x, a = see(foot.s, at(q.x + dx - Math.round(dx)), low), b = see(q.s, at(q.x), low), z = (a.z + b.z) / 2;
         if (z < 0.02) return;

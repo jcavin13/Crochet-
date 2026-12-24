@@ -7,16 +7,16 @@ import { BallPicture } from './BallPicture';
 import { pictureOf } from './pictures';
 import { SETTLED, settle, styleShown, type BallsState, type Settled } from './state';
 import { useSketches } from './useBall';
-import { balloonOf, filters, ideaWord, oneUnit, WAY_WORDS, type Filter } from './words';
+import { balloonOf, filters, ideaWord, oneUnit, passes, WAY_WORDS, type Filter } from './words';
 
 const NO_PICTURE = BALL_STYLES.filter((s) => !pictureOf(s.id));
 
 export function Cards({ state, onPick, idle }: { state: BallsState; onPick: (s: BallStyle) => void; idle: boolean }) {
-  const [filter, setFilter] = useState<Filter>('all'), [all, setAll] = useState(false), drawn = useSketches(NO_PICTURE, idle), of = filters(BALL_STYLES), shown = BALL_STYLES.filter((s) => filter === 'all' || s.design.construction === filter), now = state.seed === undefined ? styleShown(state.design) : undefined;
+  const [filter, setFilter] = useState<Filter>('all'), [all, setAll] = useState(false), drawn = useSketches(NO_PICTURE, idle), of = filters(BALL_STYLES), shown = BALL_STYLES.filter((s) => passes(filter, s)), now = state.seed === undefined ? styleShown(state.design) : undefined;
   return (
     <section className="lb-start" aria-labelledby="lb-start">
       <div className="lb-start__head"><h2 id="lb-start" className="ht-h2">Start from a design</h2>
-        <div className="lb-filter" role="group" aria-label="Show designs made as">
+        <div className="lb-filter" role="group" aria-label="Which designs">
           {of.map((f) => <button key={f.value} type="button" className="lb-chip" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>{f.label} <span className="lb-chip__n">{f.n}</span></button>)}
         </div></div>
       <ul className="lb-cards" data-all={all || undefined}>

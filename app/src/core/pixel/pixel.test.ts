@@ -995,6 +995,17 @@ describe('round-3 fix 4: short written lines, consecutive identical instructions
     }
   }, 120_000);
 
+  it('in UK terms a pattern keeps the notes between its rows, at the same rows, with UK stitch names', () => {
+    const at = (t: string) => t.split('\n').flatMap((l, k, all) => (l.startsWith('#') ? [`${all.slice(k).find((x) => x && !x.startsWith('#'))?.split(':')[0] ?? 'end'} ${l.replace(/\b(sc|dc|tr)\b/g, 'STITCH')}`] : []));
+    let notes = 0;
+    for (const e of PIXEL_EXAMPLES) {
+      const [us, uk] = (['US', 'UK'] as const).map((terms) => writePixelPattern(e.build(), { params: paramSetById(e.paramsId)!, terms }).text);
+      expect(at(uk), e.id).toEqual(at(us)); notes += at(us).length;
+      if (us.includes("# Row 1's ch 3")) { expect(us, e.id).toContain('counts as the first dc,'); expect(uk, e.id).toContain('counts as the first tr,'); }
+    }
+    expect(notes).toBeGreaterThan(80); // 86 when written
+  });
+
   it('never leaves two consecutive identical instructions unmerged, on any example or generated design', () => {
     const texts = PIXEL_EXAMPLES.map((e) => writePixelPattern(e.build(), { params: paramSetById(e.paramsId)! }).text);
     for (const tech of PIXEL_TECHNIQUES) {

@@ -3,14 +3,14 @@ import type { Item, Op, Stitch } from '../generate/types';
 import { lay, misfit, type Stage, type Tier } from './model';
 
 type Tall = 'hdc' | 'dc' | 'tr' | 'dtr' | 'trtr';
-export const st = (t: 'sc' | Tall, n = 1): Item => ({ k: 'st', s: { t }, n });
+export const st = (t: 'sc' | Tall | 'puff', n = 1): Item => ({ k: 'st', s: { t }, n });
 export const of = (s: Stitch, n = 1): Item => ({ k: 'st', s, n });
 export const chs = (n: number): Item => ({ k: 'ch', n });
 export const ch = (n: number): Op => ({ k: 'ch', n });
 export const inSt = (...items: Item[]): Op => ({ k: 'into', place: { to: 'st' }, items });
 export const inSp = (len: number, ...items: Item[]): Op => ({ k: 'into', place: { to: 'sp', len }, items });
 export const inRing = (...items: Item[]): Op => ({ k: 'into', place: { to: 'ring' }, items });
-export const each = (t: 'sc' | 'hdc' | 'dc' | 'tr', count: number): Op => ({ k: 'each', s: { t }, count });
+export const each = (t: 'sc' | 'hdc' | 'dc' | 'tr' | 'puff', count: number): Op => ({ k: 'each', s: { t }, count });
 /** `dc2tog`: so many stitches of the round below taken together. (The doily designer's ops name dc and tr only; the writer takes any.) */
 export const tog = (s: 'sc' | 'hdc' | 'dc' | 'tr', legs: number): Op => ({ k: 'tog', s: s as 'dc', legs });
 /** An sc of the net, with a picot on it or without. */
@@ -40,7 +40,7 @@ export interface Weave {
   seed?: { at: number; n: number };
   /** Chains of a loop, and of a loop beside a block. */
   loop: number; side: number;
-  tall?: 'dc' | 'tr';
+  tall?: 'dc' | 'tr' | 'puff';
   /** A little picot on every sc of the net. */
   picot?: boolean;
 }

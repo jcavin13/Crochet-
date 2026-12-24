@@ -3,9 +3,10 @@ import { countAnnotation, sectorEntries, stitchName } from '../generate/emit';
 import type { Entry, Item, Op, Stitch } from '../generate/types';
 import { copyIn, parse, print } from '../notation';
 import { paramSetById } from '../params';
+import { inkOf } from './ink';
 import { apart, mirrorOf } from './model';
 import { bandEvery, short } from './spiral';
-import type { BallColor, BallDesign, BallPlan, BallRound } from './types';
+import type { BallColor, BallDesign, BallPlan, BallRound, Ink } from './types';
 
 const nth = (n: number) => ['', '', '2nd ', '3rd '][n] ?? `${n}th `;
 const r1 = (x: number) => String(Math.round(x * 10) / 10);
@@ -31,12 +32,13 @@ function opText(o: Op): string {
   }
 }
 
-/** Ops one after another; a stitch pair in each of several stitches side by side is written once. */
-function opsText(ops: readonly Op[]): string[] {
-  const out: string[] = [];
+/** Ops one after another; a stitch pair in each of several stitches side by side is written once. `from`: the colour in hand, where a round has two. */
+function opsText(ops: readonly Op[], from?: Ink): string[] {
+  const out: string[] = []; let ink = from;
   for (let k = 0; k < ops.length; k++) {
     const o = ops[k], t = opText(o); let n = 1;
-    while (o.k === 'into' && o.place.to === 'st' && o.items.length === 1 && ops[k + n] && opText(ops[k + n]) === t) n++;
+    if (inkOf(o) && inkOf(o) !== ink) { ink = inkOf(o); out.push(`change to ${ink}`); }
+    while (o.k === 'into' && o.place.to === 'st' && o.items.length === 1 && ops[k + n] && opText(ops[k + n]) === t && inkOf(ops[k + n]) === inkOf(o)) n++;
     out.push(n > 1 ? `${itemText((o as { items: Item[] }).items[0])} in each of ${sts(n)}` : t);
     k += n - 1;
   }
@@ -44,8 +46,8 @@ function opsText(ops: readonly Op[]): string[] {
 }
 
 /** The same step three times or more, one after another, in brackets: `[sc in next ch-5 sp, ch 5] x3`. */
-function stepsText(ops: readonly Op[]): string[] {
-  const steps = opsText(ops).reduce<string[]>((out, t) => { if (/^ch \d+$/.test(t) && out.length && !/, ch \d+$/.test(out[out.length - 1])) out[out.length - 1] += `, ${t}`; else out.push(t); return out; }, []), out: string[] = [];
+function stepsText(ops: readonly Op[], from?: Ink): string[] {
+  const steps = opsText(ops, from).reduce<string[]>((out, t) => { if (/^ch \d+$/.test(t) && out.length && !/, ch \d+$|^change/.test(out[out.length - 1])) out[out.length - 1] += `, ${t}`; else out.push(t); return out; }, []), out: string[] = [];
   for (let k = 0; k < steps.length;) { let n = 1; while (steps[k + n] === steps[k]) n++; if (n > 2) out.push(`[${steps[k]}] x${n}`); else for (let q = 0; q < n; q++) out.push(steps[k]); k += n; }
   return out;
 }
@@ -83,7 +85,7 @@ export function roundText(ops: Op[], order: number, below: Op[] | null): { text:
     const it = (o as Extract<Op, { k: 'into' }>).items;
     // the ring takes all its stitches in one go
     if (ops.length === 1 && it.length === 1 && it[0].k === 'st') parts.push('mr', ...opening([{ ...it[0], n: it[0].n * order }], 'ring'));
-    else parts.push('mr', ...opening(it, 'ring'), ...opsText(rest), `${rest.length ? `*${[opText(o), ...opsText(rest)].join(', ')}*` : group(it, 'ring')} x${order - 1}`);
+    else parts.push('mr', ...opening(it, 'ring'), ...opsText(rest, inkOf(o)), `${rest.length ? `*${opsText([o, ...rest], inkOf(rest[rest.length - 1])).join(', ')}*` : group(it, 'ring')} x${order - 1}`);
   } else {
     // travel: slip stitches over what is left before the first place (the hook is on the first stitch), and into it when it is a space
     let k = 0, passed = 0;
@@ -102,10 +104,11 @@ export function roundText(ops: Op[], order: number, below: Op[] | null): { text:
       else if (o.k === 'each') { parts.push(...opening([{ k: 'st', s: o.s, n: 1 }], 'same st')); if (o.count > 1) rest.unshift({ ...o, count: o.count - 1 }); }
       else parts.push(...opening((o as Extract<Op, { k: 'into' }>).items, 'same st'));
     }
-    parts.push(...stepsText(plain(rest)), `*${stepsText(plain(ops)).join(', ')}* x${order - 1}`);
+    parts.push(...stepsText(plain(rest), inkOf(o)), `*${stepsText(plain(ops), inkOf(ops[ops.length - 1])).join(', ')}* x${order - 1}`);
     // the stitches travelled over at the start: only the one of the join is still there, and a loop goes over it
     const worked = [...ops].reverse().find((x) => x.k === 'into' || x.k === 'each' || x.k === 'tog');
-    if (passed && !(worked?.k === 'into' && worked.place.to === 'sp')) parts.push('sk next st');
+    // (stitches named one by one after the last loop: that one has to be named too)
+    if (passed && (!(worked?.k === 'into' && worked.place.to === 'sp') || ops[ops.length - 1].k === 'skipSt')) parts.push('sk next st');
   }
   return { text: [...parts, 'join'].join(', '), counted: countAnnotation(e, whole, 'US', picots(ops) * (order / whole)), count: e.filter((x) => x.kind === 'st').length * whole };
 }
@@ -143,33 +146,44 @@ export const joinLength = (last: BallRound): number => Math.max(...last.tier.spo
 
 /** The same pattern under the design's name and in its colours: only the header lines that name them are touched, letter by letter. */
 export function dressText(text: string, d: BallDesign): string {
-  const inks: Readonly<Record<string, BallColor | undefined>> = { A: d.color, B: (d as { second?: BallColor }).second };
+  const inks: Readonly<Record<string, BallColor | undefined>> = { A: d.color, B: d.second };
   return text.replace(/^title: .*$/m, () => `title: ${d.title}`)
     .replace(/^colors: (.*)$/m, (_, line: string) => `colors: ${line.split('; ').map((x) => { const c = inks[x[0]]; return c ? `${x[0]} ${c.name} ${c.hex}` : x; }).join('; ')}`);
 }
 
+/** The colour a round is begun in, and the one it ends in. */
+const begun = (r: BallRound): Ink => r.ink ?? r.ops.map(inkOf).find((x) => x) ?? 'A', ended = (r: BallRound): Ink => inkOf(r.ops[r.ops.length - 1]) ?? begun(r);
+/** Whether a ball is worked in two colours, and whether both are in one round. */
+const colours = (p: BallPlan): 0 | 1 | 2 => (p.rounds.some((r) => begun(r) !== ended(r)) ? 2 : p.rounds.some((r) => begun(r) === 'B') ? 1 : 0);
+const COLOURS: Readonly<Record<1 | 2, string>> = {
+  1: 'Two colours: (A) or (B) after the number of a round is the thread it is worked with, and so are the rounds after it up to the next letter. Close the join with the new thread; where the round begins with slip stitches you can join it where they end instead. Let the other one wait inside and take it up again when its turn comes, or cut it where it would run past more than three rounds.',
+  2: 'Two colours in every round: both threads are in work all the time, and a letter after the number is the one the round begins with, where another was in hand. Draw the last loop before a change through with the new thread. Lay the thread that rests along the tops of the stitches below and work over it; behind the chains between two stripes it runs loose.',
+};
+
 export function ballText(p: BallPlan): string {
-  const d = p.design, whole = d.construction !== 'halves', spiral = d.construction === 'spiral', lines: string[] = [], size = r1(p.finishedCm);
+  const d = p.design, whole = d.construction !== 'halves', spiral = d.construction === 'spiral', lines: string[] = [], size = r1(p.finishedCm), two = colours(p);
   const head: [string, string][] = [
     ['title', d.title], ['terms', 'US'], ['notation', '2'], ['yarn', p.params.yarn_weight], ['hook', `${d.hookMm ?? p.params.hook_mm}mm`],
     ...(paramSetById(p.params.id) ? [['params', p.params.id] as [string, string]] : []),
-    ['colors', `A ${d.color.name} ${d.color.hex}`], ['source', 'generated (lace ball designer)'], ['license', 'CC0-1.0'],
-    ['notes', `A stiffened lace ball, about ${size} cm across, for hanging up. ${spiral ? `Worked in one unbroken spiral from one end of the ball to the other, ${d.order} loops to a turn.` : `${d.order} repeats round. ${whole ? 'Worked in one piece from one end of the ball to the other.' : 'Two halves; the second is joined to the first in its last round.'}`} About ${Math.ceil(p.threadM)} m of thread (an estimate). Stitch sizes are estimates too: what counts is that the balloon is blown up until the lace is taut. Not a toy.`],
+    ['colors', `A ${d.color.name} ${d.color.hex}${two && d.second ? `; B ${d.second.name} ${d.second.hex}` : ''}`], ['source', 'generated (lace ball designer)'], ['license', 'CC0-1.0'],
+    ['notes', `A stiffened lace ball, about ${size} cm across, for hanging up. ${spiral ? `Worked in one unbroken spiral from one end of the ball to the other, ${d.order} loops to a turn.` : `${d.order} repeats round. ${whole ? 'Worked in one piece from one end of the ball to the other.' : 'Two halves; the second is joined to the first in its last round.'}`} About ${Math.ceil(p.threadM)} m of thread (an estimate)${two && d.second && p.secondM ? `, ${Math.ceil(p.secondM)} m of it in colour B` : ''}. Stitch sizes are estimates too: what counts is that the balloon is blown up until the lace is taut. Not a toy.`],
   ];
   for (const [k, v] of head) lines.push(`${k}: ${v}`);
-  const pass = whole ? 0 : loopsToPass(p);
+  const pass = whole ? 0 : loopsToPass(p), hint = two ? [`# ${COLOURS[two]}`] : [];
+  /** The letter after the number: in the first round, and where the colour in hand is another. */
+  const letter = (r: BallRound, k: number) => (!k || begun(r) !== ended(p.rounds[k - 1]) ? ` (${begun(r)})` : '');
   const rounds = (join: boolean) => p.rounds.map((r, k) => {
     const last = k === p.rounds.length - 1, t = join && last ? joining(r.text, joinLength(r), r.n, pass) : r.text;
     // a joined loop is two loops: the stitches are counted, the loops no longer
     const counted = join && last ? `(${r.count} ${r.counted.match(/^\(\d+ ([a-z]+)/)?.[1] ?? 'sts'})` : r.counted;
-    return `Rnd ${r.n}${k ? "" : " (A)"}: ${t}${last ? ', fasten off' : ''}. ${counted}`;
+    return `Rnd ${r.n}${letter(r, k)}: ${t}${last ? ', fasten off' : ''}. ${counted}`;
   });
   if (spiral) {
     lines.push('', '# Work round and round without joining. The numbers only count the turns; keep a marker in the first stitch.',
       ...(d.idea === 'ribbon' ? [`# Groups of dc begin in Rnd ${firstGroup(p)}: 2 dc at first, later ${d.form === 1 ? 5 : 3}, and fewer again towards the end. They come again after every ${bandEvery(d.order)} loops. That does not fit into a turn of ${d.order}, so each turn they come one loop earlier, right beside the group below, and the band winds round the ball.`] : ['# The loops grow a little at a time, and never all at the marker: that is why no turn shows.']), ...rounds(false));
-  } else if (whole) lines.push('', '# Right side facing you all the time; do not turn.', ...rounds(false));
+  } else if (whole) lines.push('', '# Right side facing you all the time; do not turn.', ...hint, ...rounds(false));
   else {
-    lines.push('', '# Right side facing you all the time; do not turn.', 'piece First half:', ...rounds(false), '',
+    lines.push('', '# Right side facing you all the time; do not turn.', ...hint, 'piece First half:', ...rounds(false), '',
       `# The second half is the same but for its last round, which joins it on. Hold the two halves with their wrong sides together, so that both right sides are outside. The first half is then met backwards: the first join goes into ${pass ? `the ${nth(pass)}last loop` : 'the first loop'} of its last round, the next one into the loop before that, and so on back round.${pass ? ' That way the two patterns meet.' : ''}`,
       'piece Second half:', ...rounds(true), '', 'make First half: First half.', 'make Second half: Second half.');
   }
@@ -212,7 +226,8 @@ export const BALLOON_WARNING = 'Balloons are dangerous for small children: a bal
 
 /**
  * The written pattern in UK terms. The printer leaves notes (`#`) out, and here they carry the starching steps and the balloon
- * warning: they stay where they are, their stitch names changed too.
+ * warning: they stay where they are, their stitch names changed too. (`rewrite` in core/notation does this for any text, but puts
+ * an empty line between the two `make` lines; this keeps the lines of the pattern exactly as `planBall` wrote them.)
  */
 export function inTerms(text: string, terms: 'US' | 'UK'): string {
   if (terms === 'US') return text;
