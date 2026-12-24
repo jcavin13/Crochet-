@@ -383,6 +383,12 @@ def _draw(out: Shawl, g, w, h, counting, anchors, rows: Rows, turn) -> None:
         D = d
 
 
+def row_fit(s: Shawl) -> list[float]:
+    """The mean of `pull` over every four rows of the body that follow each other, from the fifth row on."""
+    n = _body(len(s.d))
+    return [float(np.mean(s.pull[r:r + 4])) for r in range(4, n - 3)]
+
+
 def shawl_pins(s: Shawl, g, w, h, counting, last: int, spacing: float) -> ShawlPins:
     """A pin in each wing tip, one in every point of the lower edge and one at the end of the spine; the row ends on a wire."""
     R, (a, b) = g.rounds[last], s.ends[last]

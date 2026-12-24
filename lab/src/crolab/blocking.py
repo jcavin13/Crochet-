@@ -18,7 +18,7 @@ from scipy.optimize import minimize
 
 from .metrics import classify_result
 from .params import load_sim_config
-from .shawl import SHAWL_GTOL, SHAWL_S_MAX, SHAWL_S_MIN, SHAWL_STEPS, shawl_tension
+from .shawl import SHAWL_GTOL, SHAWL_S_MAX, SHAWL_S_MIN, SHAWL_STEPS, row_fit, shawl_tension
 from .sim import SimResult, energy_and_grad, simulate
 
 #: block_flat's error when the reference embedding leaves the piece undrawn or unpinned
@@ -1333,6 +1333,7 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
             message = "Blocks flat."
     # (audit 2026-12-08) the rounds the verdict could not judge, named in the message; none judged: no verdict
     not_judged, any_judged = [], False
+    fit = row_fit(net.shawl) if shawl and upto_round is None else []
     for r, R in enumerate(g.rounds):
         if R["first"] < 0 or (upto_round is not None and r > upto_round):
             continue
@@ -1365,7 +1366,9 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         for r, w in not_judged:
             groups.setdefault(w, []).append(r)
         lst = "Not judged: " + "; ".join(f"{', '.join(lab(r) for r in rs)} ({why[w]})" for w, rs in groups.items()) + "."
-        if not any_judged:
+        if fit:   # (7.9) a shawl's rows are judged by their length, below
+            message += " Rows of groups worked into chain spaces and rows of chain loops are judged only by how long they are for their place."
+        elif not any_judged:
             verdict, reason, needed, need_round = "not judged", "", 0.0, -1
             message = f"{lst} No round of this piece can be judged blocked."
         else:
@@ -1373,6 +1376,11 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     elif not any_judged:
         verdict, reason, needed, need_round = "not judged", "", 0.0, -1
         message = "Not judged: no round of this piece can be judged blocked."
+    # (7.9) a shawl's rows against their places in the drawing: four rows on end with more stitches than room, by more than t2, ruffle
+    if fit and min(fit) < 1 - bc["t2"]:
+        k = fit.index(min(fit))
+        verdict, reason, needed, need_round = "will not block flat", "ruffle", 1 / fit[k] - 1, k + 4
+        message = f"{lab(k + 4)} to {lab(k + 7)} have {round(needed * 100)} % more stitches than room: they would ruffle."
     # (2026-12-09; blockflat.ts) the sim and the stitch-count rule disagree: flagged, no verdict changed
     # (the lab's count rule reads circles only, issues F2: rows and polygons give no reading here)
     disagrees = []

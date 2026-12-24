@@ -4,6 +4,7 @@
  * each one out and goes on until one lies flat.
  */
 import { prng } from '../generate/random';
+import { rowFit } from '../sim/shawl';
 import { BORDERS, type Border } from './border';
 import { planShawl, tryOut, widthOf } from './plan';
 import { FORMS, IDEAS, SHAPES, ShawlError, type Idea, type Shape, type ShawlColor, type ShawlDesign, type ShawlPlan } from './types';
@@ -58,13 +59,11 @@ export function drawShawl(r: Rand, seed: number, keep: ShawlKeep = {}): ShawlDes
   return { title: NAMES[idea][Math.floor(u[7] * 1000) % NAMES[idea].length], shape, idea, form, border, yarn, size, ...(keep.cm ? { cm: keep.cm } : {}), colors: colors.map((c) => ({ ...c })), seed };
 }
 
-/** The rows' own fit in the shape: the mean of `pull` over every four rows that follow each other, without the start and the border. */
-export const fit = (p: ShawlPlan): number[] => { const x = p.layout.pull.subarray(6, p.rows - p.borderRows); return Array.from({ length: Math.max(0, x.length - 3) }, (_, k) => (x[k] + x[k + 1] + x[k + 2] + x[k + 3]) / 4); };
 /** What is wrong with a draft, before it is pinned out: rows that would have to stretch a lot or would not fit in, or a size far from what was asked for. */
 export function shawlFaults(p: ShawlPlan, want: number): string[] {
-  const out: string[] = [], pull = fit(p);
+  const out: string[] = [], pull = rowFit(p.layout);
   if (pull.some((x) => x > 1.16)) out.push('tight');
-  if (pull.some((x) => x < 0.8)) out.push('full');
+  if (pull.some((x) => x < 0.82)) out.push('full');
   if (Math.abs(p.size.span - want) > 0.09 * want) out.push('size');
   return out;
 }

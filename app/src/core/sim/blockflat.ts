@@ -13,6 +13,7 @@ import { Lbfgs, type LbfgsStatus, now as clock, springEnergy2, type SpringSet } 
 import { COURSE, FAN_ON_LOOP, WALE, countsAsStitch, type Network } from './network';
 import { onArm } from './spine';
 import { vectors, type Vectors } from './fastpass';
+import { rowFit } from './shawl';
 import { c2cUnlaid } from './c2c';
 import { analyzeFlatness, midRingCovers } from '../flatness';
 import { blockingConfig, pinRound, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
@@ -1329,7 +1330,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       } else { verdict = 'blocks flat'; reason = ''; message = 'Blocks flat.'; }
     }
     // (audit 2026-12-08) the rounds the verdict could not judge, named in the message; none judged at all: no verdict
-    const notJudged: NotJudged[] = [];
+    const notJudged: NotJudged[] = [], fit = net.shawl && opts.uptoRound === undefined ? rowFit(net.shawl) : [];
     let anyJudged = false;
     g.rounds.forEach((R, r) => {
       if (R.first < 0 || (opts.uptoRound !== undefined && r > opts.uptoRound)) return;
@@ -1357,9 +1358,18 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       const groups = new Map<NotJudged['why'], number[]>();
       for (const x of notJudged) { if (!groups.has(x.why)) groups.set(x.why, []); groups.get(x.why)!.push(x.round); }
       const list = `Not judged: ${[...groups].map(([w, rs]) => `${rs.map(lab).join(', ')} (${why[w]})`).join('; ')}.`;
-      if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = `${list} No round of this piece can be judged blocked.`; }
+      // (7.9) a shawl's rows are judged by their length, below
+      if (fit.length) message += ' Rows of groups worked into chain spaces and rows of chain loops are judged only by how long they are for their place.';
+      else if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = `${list} No round of this piece can be judged blocked.`; }
       else message += ` ${list}`;
     } else if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = 'Not judged: no round of this piece can be judged blocked.'; }
+    // (7.9) a shawl's rows against their places in the drawing: four rows on end with more stitches than room, by more than t2, ruffle,
+    // whatever the plane makes of them (a fan slides on its loop, so its row is not judged by its springs, N20)
+    const least = fit.indexOf(Math.min(...fit));
+    if (least >= 0 && fit[least] < 1 - bc.t2) {
+      verdict = 'will not block flat'; reason = 'ruffle'; needed = 1 / fit[least] - 1; needRound = least + 4;
+      message = `${lab(least + 4)} to ${lab(least + 7)} have ${pct(needed)} % more stitches than room: they would ruffle.`;
+    }
     // N23: a border round corner-to-corner tiles whose corners were not found starts from no layout of its
     // own: what it does then says nothing about the piece
     const unlaid = c2cUnlaid(g, net.c2c, net.outline?.roundKind);

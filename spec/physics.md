@@ -991,7 +991,13 @@ points, or stands half way between two.
 **Solve and verdict.** §7.3, with three differences. *Taut* is read from the yarn: the mean stretch of all courses and wales, slack loops too, as the
 force of a chain stretched so. (The mean pull on a pin says little: a shell pulled out by one pin pulls hard on that pin while the shawl is slack.) The sizes tried are 0.9 to 1.2 of the drawing, which is made from the stitches'
 own lengths. The solver stops at a residual of 3·10⁻⁴ instead of 10⁻⁵, looks back 8 steps, and the size is found in 4 steps: thousands of loops hang free, and
-the finer solve took ten times as long for places that differ by less than 0.2 mm. Verdict and thresholds are those of §7.3.
+a finer solve only takes longer. Verdict and thresholds are those of §7.3.
+
+**Rows that are too full.** §7.3 does not judge a row of fans on chain loops by its springs (N20), and nearly every row of a lace shawl is one; pinned in the
+plane, a cluster shawl twice as full as its shape has room for passed as flat. So a shawl's rows are also judged by their length: how long a row's line is in
+the drawing over what its stitches take up side by side (`pull`), the mean over four rows on end, from the fifth row of the body on (the rows of a half circle are a little full and a little
+short in turn). Below 1 − `t2` (0.8) those rows ruffle, whatever the plane makes of them: "Row 5 to Row 8 have 50 % more stitches than room". With at least one such group of rows to judge
+by, a shawl is never "not judged". Tried on granny triangles: 3 and 4 trebles to a group fit (0.98, 0.81), 5 and 7 do not (0.65, 0.52).
 
 **What to make of it.** Assumed: the room a loop's chains take, the pull towards the feet, the limits by which shapes are told apart; they are set by looking at drawings and strains, not at blocked
 shawls. Wingspan and depth follow from the nominal stitch sizes (§2) and are no better than those. Not seen: a shawl pinned so far that its start is pushed up over the long
