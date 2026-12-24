@@ -7,7 +7,7 @@
  * round leaves the form at the angle its stitch counts ask for: a flared edge, or a flounce worked into an earlier round.
  */
 import type { SimConfig } from '../params';
-import { outline, Profile, same, scaled, slope, type FormSpec } from '../form/shape';
+import { neckDrop, outline, Profile, same, scaled, slope, type FormSpec } from '../form/shape';
 import { dcos, dsin, npMean } from './detmath';
 import { referenceEmbedding } from './embedding';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
@@ -165,7 +165,8 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
       const r = Math.max(net.particleRound[net.I[q]], net.particleRound[net.J[q]]), t = sum[r];
       t[0] += e; t[1] += L[q];
       if (net.kind[q] === COURSE && !net.slack[q]) { t[2] += e; t[3] += L[q]; }
-      if (e / L[q] > worst.stretch) { worst.stretch = e / L[q]; worst.node = Math.max(net.I[q] < net.nNodes ? net.I[q] : -1, net.J[q] < net.nNodes ? net.J[q] : -1); }
+      // (the first round lies round the hole at the tip, or is the ring of a sleeve: a chain that counts as a stitch is thinner than one there)
+      if (r > 0 && e / L[q] > worst.stretch) { worst.stretch = e / L[q]; worst.node = Math.max(net.I[q] < net.nNodes ? net.I[q] : -1, net.J[q] < net.nNodes ? net.J[q] : -1); }
     }
     const all = sum.reduce((t, r) => t + r[1], 0);
     const rounds: FormRound[] = sum.map(([e, l, ea, la], round) => ({ round, at: npMean(roundNodeIds(g, round).map((i) => Math.sqrt(y[2 * i] ** 2 + y[2 * i + 1] ** 2))) - from * now!.k, stretch: l ? e / l : 0, share: l / all, ...(la > SIDE * l ? { along: ea / la } : {}) }));
@@ -241,7 +242,13 @@ function setupPart(net: Network, cfg: SimConfig, spec: FormSpec, half: number, q
       }
       return 'done';
     },
-    positions(): Float64Array { return shown ?? new Float64Array(3 * N); },
+    positions(): Float64Array {
+      if (!shown || spec.kind !== 'jar') return shown ?? new Float64Array(3 * N);
+      // a sleeve can lie anywhere along its jar: it is shown standing at the foot of it
+      const X = Float64Array.from(shown), low = npMean(stitches(lie.foot).map((i) => X[3 * i + 2])), by = -(foot - from) * (last?.k ?? k) - low;
+      for (let i = 0; i < N; i++) X[3 * i + 2] += by;
+      return X;
+    },
     converged: () => converged, report: () => result, solves: () => solves, iterations: () => iterations,
   };
 }
@@ -287,10 +294,21 @@ export function setupForm(whole: Network, cfg: SimConfig, o: FormOptions) {
 export type FormJob = ReturnType<typeof setupForm>;
 
 type Put = (x: number, y: number, z: number) => [number, number, number];
-/** How a piece goes from its own frame (its beginning at the origin, the form below it) to its place among the others. */
-export function placing(all: { spec: FormSpec; name: string }[], k: number, _x?: ArrayLike<number>): Put {
-  const { spec } = all[k], high = spec.high ?? spec.wide ?? 0;
+/**
+ * How a piece goes from its own frame (its beginning at the origin, the form below it) to its place among the others, z up, the front towards -y.
+ * Flat pieces beside a doll are an angel's: a wing on either side of its neck, by the names of the pieces, and a halo over its head. `x`: the piece's own places.
+ */
+export function placing(all: { spec: FormSpec; name: string }[], k: number, x?: ArrayLike<number>): Put {
+  const { spec, name } = all[k], doll = all.find((q) => q.spec.kind === 'doll')?.spec;
   if (spec.kind === 'egg') { const h = -outline(spec, 1)[1][1]; return spec.end === 'pointed' ? (x, y, z) => [x, y, z + h] : (x, y, z) => [x, -y, -z - h]; }
+  if (spec.kind === 'flat') {
+    if (!doll) return (a, b, c) => [a, b, c];
+    if (/halo/i.test(name)) return (a, b, c) => [a, 0.97 * b, doll.high! + 0.1 * doll.ball! + 0.24 * b + c];
+    // a wing points away from the ring it was begun on
+    let u = 0, v = 0; for (let i = 0; i + 2 < (x?.length ?? 0); i += 3) if (Number.isFinite(x![i])) { u += x![i]; v += x![i + 1]; }
+    const l = Math.sqrt(u * u + v * v) || 1, c = u / l, d = v / l, side = /left/i.test(name) ? -1 : 1, up = 0.42, z0 = doll.high! - neckDrop(doll) - 2, y0 = 0.29 * doll.ball!;
+    return (a, b) => { const along = a * c + b * d, across = b * c - a * d, out = along * dcos(up) - across * dsin(up); return [side * (1 + out), y0 + 0.28 * Math.max(0, out), z0 + along * dsin(up) + across * dcos(up)]; };
+  }
   if (spec.down) return (x, y, z) => [x, -y, -z];
-  return (x, y, z) => [x, y, z + high];
+  return (x, y, z) => [x, y, z + spec.high!];
 }

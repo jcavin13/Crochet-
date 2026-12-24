@@ -11,7 +11,7 @@ import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, type R
 import type { Graph, Pattern } from '@/core/graph';
 import { analyzeFlatness, type RoundClass } from '@/core/flatness';
 import { paramsFor, simConfig, type ParamSet } from '@/core/params';
-import { ballOf, closedParts, outlinePins, projectPins, type BallReport, type BlockPin, type BlockSummary, type Network, type PinMode, type ProjectReport, type RegionReport, type SimPhase, type StuffReport } from '@/core/sim';
+import { ballOf, closedParts, outlinePins, projectPins, formParts, type BallReport, type BlockPin, type BlockSummary, type FormReport, type Network, type PinMode, type ProjectReport, type RegionReport, type SimPhase, type StuffReport } from '@/core/sim';
 import { useSettings } from '@/store';
 import { SegmentedControl, ShapeBadge, Slider, buttonClass } from '@/ui';
 import type { MetricSummary } from './protocol';
@@ -22,6 +22,7 @@ import {
 import { chartStepLabel } from '@/features/chart/stepLabel';
 import { reliabilityOf, SEWN_NOTE } from './BlockVerdict';
 import type { Inside } from './Filling';
+import { FORM_LABEL, formColor, formNotes, formOptions, formSize, FormToggle, NotOnAForm } from './onForm';
 import { BALL_LABEL, BALLOON, ballNotes, ballOptions, BalloonToggle, balloonSize, NotABall } from './onBall';
 import { SvgView } from './SvgView';
 import { buildTopology, coveredRounds, tierOffset, hexRgb, readPalette, rotationToY, strainScale, uprightRows, type ColorBy, type ColorInputs, type Palette } from './topology';
@@ -66,6 +67,10 @@ export interface SimStatus {
   ball?: BallReport;
   /** the piece can be shown on a ball (core/sim ballOf) */
   isBall?: boolean;
+  /** On a form: the forms that fit and the pull on the lace. */
+  form?: FormReport;
+  /** the pattern names the form it is stiffened on (header `form:`), and its stitches go on it */
+  hasForm?: boolean;
   /** "On a table" shows this piece standing, in its free shape (useSimulation) */
   hollow?: boolean;
 }
@@ -126,6 +131,10 @@ export interface SimViewProps {
   ball?: boolean;
   /** With `ball`: the balloon's colour, or false for the lace alone. Default a quiet dusty rose. */
   balloon?: string | false;
+  /** On a form (a viewer option, core/sim/onForm.ts): stiffened lace on the forms its pattern names. */
+  form?: boolean;
+  /** With `form`: the form's colour, or false for the lace alone. */
+  formColor?: string | false;
   /** The person asks for an open piece to be shown sewn onto something flat (needed with `stuff`). */
   onStuff?: (c: StuffChoice) => void;
   /** Explicit pins `{node, x, y}` (mm, any rigid frame) for the blocked state. Default: physics.md §6. */
@@ -235,7 +244,7 @@ export function SimView(props: SimViewProps) {
   const table = controls ? ownMode === 'table' : !!props.table;
   const [ownStuff, setOwnStuff] = useState<StuffChoice>(STUFF0);
   const onBall = controls ? ownMode === 'ball' : !!props.ball;
-  const [ownBalloon, setOwnBalloon] = useState(true);
+  const [ownBalloon, setOwnBalloon] = useState(true), onForm = controls ? ownMode === 'form' : !!props.form, forms = useMemo(() => formOptions(pattern, params), [pattern, params]), [ownForm, setOwnForm] = useState(true);
   const stuff = controls ? (ownMode === 'stuffed' ? ownStuff : undefined) : props.stuff;
 
   // (A1, 2026-12-10) a piece too big to simulate in reasonable time on a phone is not started until
@@ -244,13 +253,14 @@ export function SimView(props: SimViewProps) {
   const [runAnyway, setRunAnyway] = useState(() => allowedLarge.has(pattern.graph));
   const held = nStitches > SIM_AUTO_MAX_NODES && !runAnyway && !allowedLarge.has(pattern.graph);
   const allowLarge = () => { allowedLarge.add(pattern.graph); setRunAnyway(true); };
-  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, stuff: stuff && { ...stuffOptions(stuff), ...(props.brim ? { brim: props.brim } : {}) }, ball: onBall ? ballOptions(params) : undefined, enabled: !held });
+  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, stuff: stuff && { ...stuffOptions(stuff), ...(props.brim ? { brim: props.brim } : {}) }, ball: onBall ? ballOptions(params) : undefined, form: onForm ? forms ?? { forms: [] } : undefined, enabled: !held });
   const closed = useMemo(() => (stuff && network ? closedParts(network, stuff.sewn, simConfig, props.brim) : null), [!!stuff, stuff?.sewn, network, props.brim]); // eslint-disable-line react-hooks/exhaustive-deps
   const filling = useMemo(() => (closed?.ok ? closed.surfaces.map((c) => c.surface) : null), [closed]);
   const round = useMemo(() => (network ? ballOf(network) : null), [network]);
+  const fits = useMemo(() => (network && (forms || onForm) ? formParts(network, forms?.forms) : null), [network, forms, onForm]);
   // built-in controls: ball lace opens on a ball, unless the props or the person say otherwise
   const chosen = useRef(false);
-  useEffect(() => { if (controls && round?.ok && propMode === undefined && !chosen.current) setOwnMode('ball'); }, [controls, round, propMode]);
+  useEffect(() => { if (controls && propMode === undefined && !chosen.current) { if (fits?.ok) setOwnMode('form'); else if (round?.ok) setOwnMode('ball'); } }, [controls, round, fits, propMode]);
   const topology = useMemo(() => (network ? buildTopology(network) : null), [network]);
   const palette = usePalette();
   const [glFailed, setGlFailed] = useState(false);
@@ -295,7 +305,7 @@ export function SimView(props: SimViewProps) {
   useEffect(() => {
     if (fm && frame && frame.step.shownRound === nRounds - 1) setElevation(fm.class === 'flat' ? (outlined ? (regionsFlat ? 88 : 38) : 58) : 28);
   }, [fm, frame, nRounds, outlined, regionsFlat]);
-  const elev = blocked ? 86 : stuff ? 18 : onBall ? 24 : standing === true ? 28 : table && !standing ? 80 : elevation;
+  const elev = blocked ? 86 : stuff ? 18 : onBall ? 24 : onForm ? 14 : standing === true ? 28 : table && !standing ? 80 : elevation;
 
   const [strain, setStrain] = useState<Float32Array | undefined>(undefined);
   useEffect(() => { if (frame?.strain) setStrain(frame.strain); }, [frame]);
@@ -328,11 +338,11 @@ export function SimView(props: SimViewProps) {
       phase, nRounds, roundsGrown: frame?.step.roundsGrown ?? 0, shownRound: frame?.step.shownRound ?? upto,
       metric: frame?.metric, block: frame?.block, error: error ?? undefined, mode, renderer: useGl ? 'webgl' : 'svg',
       nNodes: network?.nNodes ?? nStitches, accuracy: frame?.accuracy, converged: frame?.converged, strainScale: sScale, regions: frame?.regions,
-      project: frame?.project, hollow, stuffed: frame?.stuffed, ball: frame?.ball, isBall: !!round?.ok,
+      project: frame?.project, hollow, stuffed: frame?.stuffed, ball: frame?.ball, isBall: !!round?.ok, form: frame?.form, hasForm: !!fits?.ok,
     });
-  }, [hollow, phase, frame?.step.roundsGrown, frame?.step.shownRound, frame?.metric, frame?.block, frame?.converged, frame?.regions, frame?.project, frame?.stuffed, frame?.ball, round, error, mode, useGl, nRounds, upto, network, onStatus, sScale]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hollow, phase, frame?.step.roundsGrown, frame?.step.shownRound, frame?.metric, frame?.block, frame?.converged, frame?.regions, frame?.project, frame?.stuffed, frame?.ball, frame?.form, fits, round, error, mode, useGl, nRounds, upto, network, onStatus, sScale]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fitKey = `${network ? network.nNodes : 0}|${resetViewKey ?? ''}|${blocked}|${stuff ? `${stuff.firm} ${stuff.sewn}` : onBall ? 'ball' : ''}|${done ? 'done' : 'live'}|${standing === true ? 'stands' : axis.join(',')}|${elev}|${upright ? 'upright' : ''}`;
+  const fitKey = `${network ? network.nNodes : 0}|${resetViewKey ?? ''}|${blocked}|${stuff ? `${stuff.firm} ${stuff.sewn}` : onBall ? 'ball' : onForm ? 'form' : ''}|${done ? 'done' : 'live'}|${standing === true ? 'stands' : axis.join(',')}|${elev}|${upright ? 'upright' : ''}`;
   // a piece with an outline blocks to its reference outline (core/sim createSim); draw that outline
   // legacy blocking of outline pieces and projects (when not blocked from the reference): their reference outline
   const autoPins = useMemo(() => (network && !props.pins?.length && !frame?.block?.flat ? (network.project ? projectPins(network) : outlinePins(network)) : null), [network, props.pins, frame?.block?.flat]);
@@ -347,9 +357,11 @@ export function SimView(props: SimViewProps) {
   const notClosed = closed && !closed.ok ? closed : null;
   const notRound = onBall && round && !round.ok ? round : null;
   const balloon = onBall && done && frame?.ball && (controls ? ownBalloon : props.balloon !== false) ? { radius: frame.ball.diameter / 2, color: props.balloon || BALLOON } : null;
-  const solving = !held && !error && !done && !notClosed && !notRound;
+  const noForm = onForm && fits && !fits.ok ? fits : null;
+  const shapes = onForm && done && frame?.form && (controls ? ownForm : props.formColor !== false) ? { report: frame.form, names: (pattern.graph.pieces ?? []).map((q) => q.name), color: props.formColor || formColor(pattern) } : null;
+  const solving = !held && !error && !done && !notClosed && !notRound && !noForm;
   const prog = frame?.step.progress;
-  const label = phase === 'blocking' ? `Pinning out…${prog !== undefined ? ` ${Math.round(prog * 100)} %` : ''}` : stuff ? 'Filling…' : onBall ? 'Finding the balloon that fits…' : phase === 'relaxing' ? 'Relaxing…' : 'Solving…';
+  const label = phase === 'blocking' ? `Pinning out…${prog !== undefined ? ` ${Math.round(prog * 100)} %` : ''}` : stuff ? 'Filling…' : onBall ? 'Finding the balloon that fits…' : onForm ? 'Drawing it over the form…' : phase === 'relaxing' ? 'Relaxing…' : 'Solving…';
 
   return (
     <div className={['sim-view', controls && 'sim-view--controls', className].filter(Boolean).join(' ')} style={style}>
@@ -362,21 +374,24 @@ export function SimView(props: SimViewProps) {
           <NotStuffable reason={notClosed.reason} stitches={notClosed.stitches} onSewn={() => (controls ? setOwnStuff : props.onStuff)?.({ ...stuff!, sewn: true })} />
         ) : notRound ? (
           <NotABall reason={notRound.reason} open={notRound.open} />
+        ) : noForm ? (
+          <NotOnAForm reason={noForm.reason} />
         ) : topology ? (
           useGl ? (
             <GlBoundary fallback={svg} onError={() => setGlFailed(true)}>
               <Suspense fallback={svg}>
                 <Scene3D topology={topology} look={look} network={network ?? undefined} settled={done} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode}
-                  fitKey={fitKey} autoFit elevation={elev} turn={props.turn} distance={standing === true ? 1.2 : stuff || onBall ? 1.12 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} inside={props.inside} balloon={balloon} />
+                  fitKey={fitKey} autoFit elevation={elev} turn={props.turn} distance={standing === true ? 1.2 : stuff || onBall ? 1.12 : onForm ? 1.08 : 1} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} filling={filling} inside={props.inside} balloon={balloon} forms={shapes} />
               </Suspense>
             </GlBoundary>
           ) : svg
         ) : null}
-        {(!useGl || stuff || onBall) && !notClosed && !notRound && !error && !held && (
+        {(!useGl || stuff || onBall || onForm) && !notClosed && !notRound && !noForm && !error && !held && (
           <p className="sim-note small">
             {!useGl && '3D needs WebGL, which this browser does not offer — showing a flat projection. '}
             {stuff && <span data-testid="sim-stuffed-label">{STUFFED_LABEL}</span>}
             {onBall && <span data-testid="sim-ball-label">{BALL_LABEL}</span>}
+            {onForm && <span data-testid="sim-form-label">{FORM_LABEL}</span>}
           </p>
         )}
         {solving && (
@@ -395,7 +410,8 @@ export function SimView(props: SimViewProps) {
           )}
           <div className="sim-controls__row">
             <SegmentedControl<ViewMode> label="Show" value={ownMode} onChange={(m) => { chosen.current = true; setOwnMode(m); }}
-              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: 'Stuffed', title: modeText('stuffed', kind) }]), ...(round?.ok ? [{ value: 'ball' as const, label: 'On a ball', title: modeText('ball', kind) }] : [])]} />
+              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: 'Stuffed', title: modeText('stuffed', kind) }]), ...(fits?.ok ? [{ value: 'form' as const, label: 'On a form', title: modeText('form', kind) }] : []), ...(round?.ok ? [{ value: 'ball' as const, label: 'On a ball', title: modeText('ball', kind) }] : [])]} />
+            {ownMode === 'form' && <FormToggle shown={ownForm} onChange={setOwnForm} />}
             {ownMode === 'ball' && <BalloonToggle shown={ownBalloon} onChange={setOwnBalloon} />}
             {ownMode === 'stuffed' && <FirmnessControl choice={ownStuff} onChange={setOwnStuff} />}
             {useGl && !props.look && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
@@ -421,6 +437,7 @@ export function SimView(props: SimViewProps) {
             )}
             {ownMode === 'stuffed' && frame?.stuffed && <span className="sim-readout small">{[stuffedSize(frame.stuffed), ...stuffedNotes(frame.stuffed)].join(' · ')}</span>}
             {ownMode === 'ball' && frame?.ball && <span className="sim-readout small">{[balloonSize(frame.ball), ...ballNotes(frame.ball, pattern.graph)].join(' ')}</span>}
+            {ownMode === 'form' && frame?.form && <span className="sim-readout small">{[formSize(frame.form), ...formNotes(frame.form, pattern.graph)].join(' ')}</span>}
             {ownMode === 'blocked' && frame?.block && !frame.block.flat && <span className="sim-readout small">{frame.block.message}</span>}
           </div>
           <p className="sim-mode-note small muted">{modeText(ownMode, kind, hollow)}</p>

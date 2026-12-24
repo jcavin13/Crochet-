@@ -11,7 +11,7 @@ import { setupForm } from '../sim/onForm';
 import { categoryKey, diameterFor, estimateYarn } from '../yarn';
 import { FormBuild, profileOf } from './build';
 import { finish, SHELLS, VEES, WIDER } from './edges';
-import { draftsOn } from './ideas';
+import { draftsOn, fromBalls } from './ideas';
 import { formText, neckOf, type FormSpec } from './shape';
 import { formPatternText, headOf, lettered } from './text';
 import { FormError, type FormDesign, type FormPiece, type FormPlan, type FormRound } from './types';
@@ -26,11 +26,14 @@ function candidates(d: FormDesign, spec: FormSpec, params: ParamSet, over: numbe
   const first = new FormBuild(on, d.order, params, over);
   for (const draft of draftsOn(idea, { sleeve: over_, design: idea }, first.end)) {
     const b = new FormBuild(on, d.order, params, over, memory); let own = 0, foot = 0;
+    if (spec.kind === 'egg' && !fromBalls(d.idea)) b.spare = params.stitches.sc.height;
     try {
-      // a sleeve begins with a close round of sc in a ring of chains
-      if (sleeve) b.put([inRing(st('sc', Math.max(4, Math.round((b.arc(3) * 1.012) / params.stitches.sc.width))))]);
+      // a sleeve begins with a close round of sc in a ring of chains, just as long as the jar is round
+      if (sleeve) b.put([inRing(st('sc', Math.max(4, Math.round((b.arc(3) * over) / params.stitches.sc.width))))]);
       if (spec.kind === 'doll') { head(b, neckOf(spec) / over); b.top = b.s; }
       own = draft.make(b) || 0; foot = b.rounds.length; finish(b, d.edge, d.flare ?? 0);
+      // (the loops of an egg's half reach to the line where the other half begins, not over it)
+      if (spec.kind === 'egg') foot = b.rounds.length;
     } catch (e) { if (!(e instanceof BallError) && !/no such place|cannot start/.test(String(e))) throw e; why = e instanceof Error ? e.message : String(e); continue; }
     if (seen.has(b.id)) continue;
     seen.add(b.id);
@@ -137,8 +140,8 @@ export function formsOf(d: FormDesign): FormSpec[] {
 
 /** Wings in rows from a ring, like half a fan; and a ring for a halo. */
 const WINGS: readonly string[][] = [
-  ['Row 1: mr, ch 3 (counts as dc), 6 dc in ring, turn. (7)', 'Row 2: ch 4 (counts as dc, ch 1), dc in next st, *ch 1, dc in next st* x5, turn. (7 dc, 6 ch-1 sps)', 'Row 3: ch 5 (counts as dc, ch 2), dc in next st, *ch 2, dc in next st* x5, turn. (7 dc, 6 ch-2 sps)', 'Row 4: ch 6 (counts as dc, ch 3), dc in next st, *ch 3, dc in next st* x5, turn. (7 dc, 6 ch-3 sps)', 'Row 5: ch 1, *(sc, hdc, dc, tr, picot, tr, dc, hdc, sc) in next ch-3 sp* x6, sl st in last st, fasten off. (48 sts, 6 picot)'],
-  ['Row 1: mr, ch 3 (counts as dc), 6 dc in ring, turn. (7)', 'Row 2: ch 3 (counts as dc), dc in same st, 2 dc in each of next 6 sts, turn. (14)', 'Row 3: ch 4 (counts as dc, ch 1), sk next st, dc in next st, *ch 1, dc in next st* x11, ch 1, dc in last st, turn. (14 dc, 13 ch-1 sps)', 'Row 4: ch 1, sc in same st, *ch 5, sk next ch-1 sp, sc in next ch-1 sp* x6, ch 5, sc in last st, turn. (8 sc, 7 ch-5 sps)', 'Row 5: ch 1, *(sc, hdc, 2 dc, picot, 2 dc, hdc, sc) in next ch-5 sp* x7, sl st in last st, fasten off. (56 sts, 7 picot)'],
+  ['Row 1 (A): mr, ch 3 (counts as dc), 4 dc in ring, turn. (5)', ...[1, 2, 3, 4, 5].map((c) => `Row ${c + 1}: ch ${c + 3} (counts as dc, ch ${c}), dc in next st, *ch ${c}, dc in next st* x3, turn. (5 dc, 4 ch-${c} sps)`), 'Row 7: ch 1, *(sc, hdc, 2 dc, picot, 2 dc, hdc, sc) in next ch-5 sp* x4, sl st in next st, fasten off. (32 sts, 4 picot)'],
+  ['Row 1 (A): mr, ch 3 (counts as dc), 4 dc in ring, turn. (5)', 'Row 2: ch 4 (counts as dc, ch 1), dc in next st, *ch 1, dc in next st* x3, turn. (5 dc, 4 ch-1 sps)', 'Row 3: ch 3 (counts as dc), *dc in next ch-1 sp, dc in next st* x4, turn. (9)', 'Row 4: ch 4 (counts as dc, ch 1), dc in next st, *ch 1, dc in next st* x7, turn. (9 dc, 8 ch-1 sps)', 'Row 5: ch 5 (counts as dc, ch 2), dc in next st, *ch 2, dc in next st* x7, turn. (9 dc, 8 ch-2 sps)', 'Row 6: ch 6 (counts as dc, ch 3), dc in next st, *ch 3, dc in next st* x7, turn. (9 dc, 8 ch-3 sps)', 'Row 7: ch 1, *(sc, hdc, dc, picot, dc, hdc, sc) in next ch-3 sp* x8, sl st in next st, fasten off. (48 sts, 8 picot)'],
 ];
 
 /** The design worked out and written down. */

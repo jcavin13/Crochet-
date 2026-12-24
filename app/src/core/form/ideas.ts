@@ -20,6 +20,8 @@ export interface Where { sleeve: boolean; /** what is on the design's mind besid
 
 const OVER: readonly FormIdea[] = ['star', 'leaves', 'fans', 'scales', 'puffs', 'wheel', 'pineapple', 'swirl', 'berries'];
 
+export const fromBalls = (idea: FormIdea): boolean => OVER.includes(idea);
+
 /** Uprights stand at least so many stitches apart where a new one comes in between. */
 const ALONE = 3.2;
 const spoke: Line = { x: 0, at: () => [0] };
@@ -143,7 +145,7 @@ const chequers = (_d: FormDesign, w: Where): Draft[] => range(3, 12).flatMap((ro
 
 type Rows = readonly string[];
 /** Pictures: one place is a stitch wide and a round high, so about half as wide as high; the top row is worked first. */
-const HOUSE: Rows = ['        xx     ', '       xxx     ', '      xxxxx    ', '    xxxxxxxxx  ', '  xxxxxxxxxxxxx', '  xxx xxx xxxxx', '  xxx xxx xxxxx', '  xxxxxxx xxx x', '  xxxxxxx xxxxx'].map((r) => r.slice(2));
+const HOUSE: Rows = ['      x      ', '    xxxxx    ', '  xxxxxxxxx  ', 'xxxxxxxxxxxxx', 'xxxxxxxxxxxxx', 'xx   xxx   xx', 'xx   xxx   xx', 'xxxxxxxxxxxxx', 'xxxxx   xxxxx', 'xxxxx   xxxxx'];
 const FIR: Rows = ['    x    ', '   xxx   ', '  xxxxx  ', '   xxx   ', '  xxxxx  ', ' xxxxxxx ', '  xxxxx  ', ' xxxxxxx ', 'xxxxxxxxx', '    x    '];
 const STAR: Rows = ['      x      ', '     xxx     ', '     xxx     ', 'xxxxxxxxxxxxx', '  xxxxxxxxx  ', '   xxxxxxx   ', '  xxxxxxxxx  ', '  xxx   xxx  ', ' xx       xx '];
 const TULIP: Rows = [' x   x   x ', 'xxx xxx xxx', 'xxxxxxxxxxx', ' xxxxxxxxx ', '   xxxxx   ', '     x     ', 'xx   x   xx', ' xxx x xxx ', '   xxxxx   ', '     x     '];
@@ -152,7 +154,7 @@ const columns = (row: string): number[] => { const h = (row.length - 1) / 2; ret
 
 /** Pictures in a belt between two close rounds, nets above and below. `form` 0: a house and a fir by turns; 1: stars; 2: tulips. */
 const belt = (d: FormDesign, w: Where): Draft[] => {
-  const set: { p: Rows; x: number }[] = d.form === 1 ? [{ p: STAR, x: 0.5 }] : d.form === 2 ? [{ p: TULIP, x: 0.5 }] : [{ p: HOUSE, x: 0.345 }, { p: FIR, x: 0.82 }], high = Math.max(...set.map((s) => s.p.length));
+  const set: { p: Rows; x: number }[] = d.form === 1 ? [{ p: STAR, x: 0.5 }] : d.form === 2 ? [{ p: TULIP, x: 0.5 }] : [{ p: HOUSE, x: 0.33 }, { p: FIR, x: 0.8 }], high = Math.max(...set.map((s) => s.p.length));
   return range(1, 12).flatMap((before) => [0, 1].flatMap((air) => eases.flatMap((ease) => (['dc', 'hdc', 'sc'] as const).map((hem): Draft => ({ make: (b) => {
     const h = b.g.params.stitches.dc, rows = Math.round(b.left / h.height), after = rows - before - high - 2 * air - 2;
     if (after < 1 || Math.abs(after - before) > 2) throw new BallError('No belt fits here.');
@@ -216,7 +218,7 @@ const tiers = (_d: FormDesign, w: Where): Draft[] => [2.6, 3].flatMap((gap) => [
   const c = new Chart(b, net(gap), ease, 0), h = b.g.params.stitches, hem = h[t.hem].height, on = b as FormBuild; let tall = t.talls;
   if (w.sleeve) c.over(); else c.start(ringOf(b));
   for (let k = 0; k < 60 && b.left - hem > 0.6 * h.dc.height; k++) {
-    if (k >= first + 1 && (k - first) % (every + 1) === 0 && b.left - hem > (every - 1) * h.dc.height) { hoopOf(b, 3); c.over(); on.tiers.push(b.rounds.length); continue; }
+    if (k >= first + 2 && (k - first - 2) % (every + 1) === 0 && b.left - hem > (every - 1) * h.dc.height) { hoopOf(b, 3); c.over(); on.tiers.push(b.rounds.length); continue; }
     c.next(tall > 0 && down({ lat: b.lat() } as RowAt) > 0.3 ? (tall--, 'tr') : 'dc');
   }
   hoopOf(b, 3, t.hem);

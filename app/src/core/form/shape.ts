@@ -159,5 +159,7 @@ export function cardOf(f: FormSpec, spare = 0): CardCut | null {
   return { inner: top / Math.sin(a), outer: f.wide! / 2 / Math.sin(a) + spare, angle: 360 * Math.sin(a), overlap: 10 };
 }
 
+/** How far below the top of its head a doll's neck is. */
+export const neckDrop = neckAt;
 /** Where the head of a doll ends, along the form (mm): there the ball goes in. */
 export const neckOf = (f: FormSpec): number => (f.ball! / 2) * (Math.PI - Math.asin(NECK));

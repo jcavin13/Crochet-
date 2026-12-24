@@ -14,6 +14,9 @@ export class FormBuild extends Build {
   top = 0;
   /** Rounds (from 1) whose front loops stay free, for a flounce each. */
   tiers: number[] = [];
+  /** Kept free above the foot, for a last round of loops. */
+  spare = 0;
+  override get left() { return this.end - this.s - this.spare; }
   override get end() { return this.foot; }
   /** 0 where the idea begins, 0.5 at the foot of the form: as on the half of a ball. */
   override lat(s = this.s) { return (0.5 * (s - this.top)) / (this.end - this.top); }
