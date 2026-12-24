@@ -83,7 +83,7 @@ const MORE: Record<Species, ColourSet[]> = {
   ],
   whale: [
     { id: 'grey', label: 'Grey', colours: { main: c('Whale grey', '#8e9aa4'), light: WHITE, accent: c('Pale aqua', '#c4e4e8') } },
-    { id: 'black', label: 'Black and white', colours: { main: c('Soft black', '#50545c'), light: WHITE, accent: c('Pale aqua', '#c4e4e8') } },
+    { id: 'dark', label: 'Dark grey', colours: { main: c('Charcoal', '#70757e'), light: WHITE, accent: c('Pale aqua', '#c4e4e8') } },
     { id: 'mint', label: 'Mint', colours: { main: c('Mint', '#8fc6b6'), light: c('Cream', '#fbf0da'), accent: c('Pale blue', '#c9e0ee') } },
   ],
 };
