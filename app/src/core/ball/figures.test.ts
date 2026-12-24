@@ -206,6 +206,8 @@ describe('stripes in two colours', () => {
       const g = graphOf(ball('stripes', { form, order, diameterCm, second: RED })); let over = 0;
       for (let r = 1; r < g.rounds.length - 1; r++) for (const n of inRound(g, r)) for (const a of n.into) if ('node' in a) { over++; expect(colorOf(g, n.id), `form ${form}, ${order} repeats, round ${r + 1}`).toBe(colorOf(g, a.node)); }
       expect(over).toBeGreaterThan(500);
+      // where a stripe is one stitch wide it goes on in the loop beside it, the same way for all: nowhere two stitches of a colour in loops side by side
+      for (let r = 1; r < 4; r++) { const own = inRound(g, r); own.forEach((n, k) => { const a = n.into[0], q = own[(k + 1) % own.length].into[0]; if ('space' in a && 'space' in q && a.space !== q.space) expect(colorOf(g, n.id), `form ${form} round ${r + 1}`).not.toBe(colorOf(g, own[(k + 1) % own.length].id)); }); }
     }
   });
   it('they wind one way, go straight, or go to and fro', () => {

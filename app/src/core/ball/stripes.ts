@@ -15,11 +15,14 @@ function inks(ops: readonly Op[], from: Ink = 'A'): Op[] {
   const apart = ops.flatMap((o): Op[] => { if (o.k !== 'into' || o.items.length < 3) return [o]; const [a, c, z] = o.items; return [{ ...o, items: [a] }, ch((c as { n: number }).n), { k: 'into', place: { to: 'same' }, items: [z] }]; });
   return apart.map((o) => { const p = dyed(o, ink); if (o.k === 'ch') ink = other(ink); return p; });
 }
-/** The colour the next round begins with, when this one began with `ink`: that of the stripe its first stitch belongs to. (A stripe that leans over the start of the repeat hands it on to the next one.) */
-function begins(t: Tier, ops: readonly Op[], ink: Ink): Ink {
-  const skipped = ops.slice(0, ops.findIndex((o) => o.k !== 'skipSt' && o.k !== 'skipSp')).reduce((n, o) => n + (o.k === 'skipSt' ? o.n : 0), 0), first = ops.find((o) => o.k !== 'skipSt' && o.k !== 'skipSp')!, loop = first.k === 'into' && first.place.to === 'sp';
-  let n = 0;
-  for (const x of t.spots) { if (x.e.kind === 'sp') { ink = other(ink); if (loop && n >= skipped) return ink; } else if (n++ === skipped && !loop) return ink; }
+/**
+ * The colour the next round begins with, when this one began with `ink`: that of the stripe its first stitch belongs to (a stripe that leans over the
+ * start of the repeat hands it on to the next one). In a loop that is the stripe before it if that one goes on to its end (`on`), else the one after it.
+ */
+function begins(t: Tier, ops: readonly Op[], ink: Ink, on: boolean): Ink {
+  const at = ops.findIndex((o) => o.k !== 'skipSt' && o.k !== 'skipSp'), first = ops[at], loop = first.k === 'into' && first.place.to === 'sp';
+  let left = ops.slice(0, at).reduce((n, o) => n + (o.k === 'skipSt' ? o.n : 0), 0);
+  for (const x of t.spots) { if (x.e.kind === 'st') { if (!left && !loop) return ink; left--; } else { if (loop && left <= 0) return on ? ink : other(ink); ink = other(ink); } }
   return ink;
 }
 
@@ -42,7 +45,7 @@ export function stripes(d: BallDesign): Draft[] {
         let ops: Op[]; try { ops = weave(b.tier, { blocks: [m.sides, m.sides], net: 'hold', loop: c, side: c }); } catch { continue; }
         if (ops.every((o) => o.k === 'skipSt' || o.k === 'skipSp')) continue; // nothing is left of the stripes
         // (the first and last rounds are too narrow for anything but what fits)
-        from.push(begins(b.tier, ops, ink)); tried.push(d.second ? inks(ops, from[from.length - 1]) : ops); extra.push((n > 2 ? 0.14 : 0.02) * Math.abs(m.by - lean * way) + 0.03 * Math.abs(c - hole));
+        from.push(begins(b.tier, ops, ink, sizeOf(m.sides.end) > 0)); tried.push(d.second ? inks(ops, from[from.length - 1]) : ops); extra.push((n > 2 ? 0.14 : 0.02) * Math.abs(m.by - lean * way) + 0.03 * Math.abs(c - hole));
       }
       ink = from[b.least(tried, (t) => 4 * misfit(t, ease) + t.crowd, (q) => extra[q])];
     }
