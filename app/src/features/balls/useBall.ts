@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CONSTRUCTIONS, dressText, formsOf, ideasOf, liesWell, ordersOf, WAYS, withChoice, type BallDesign, type BallKeep, type BallPlan } from '@/core/ball';
 import { frozenTextOf } from './frozen';
 import { keyOf } from './key';
+import { THREADS } from './threads';
 import { room, type Answer, type Room } from './work';
 
 /** The same stitches under this name and in these colours. */
@@ -62,7 +63,7 @@ export function useBall(design: BallDesign): Shown & { near: Near | undefined } 
     return () => { on = false; work.drop(); };
   }, [key, wants]);
 
-  const raw = now?.plan ?? last, plan = useMemo(() => (raw ? dressed(raw, now?.plan ? design : { ...raw.design, title: design.title, color: design.color }) : null), [raw, now?.plan, design]);
+  const raw = now?.plan ?? last, plan = useMemo(() => (raw ? dressed(raw, now?.plan ? design : { ...raw.design, title: design.title, ...Object.fromEntries(THREADS.flatMap((t) => (raw.design[t.key] && design[t.key] ? [[t.key, design[t.key]]] : []))) }) : null), [raw, now?.plan, design]);
   return { plan, stage: now?.plan ? now.stage! : 'last', busy: !now || (now.stage === 'sketch' && !now.error), ...(now?.error ? { error: now.error } : {}), near: wants && near?.key === key ? near.found : undefined };
 }
 

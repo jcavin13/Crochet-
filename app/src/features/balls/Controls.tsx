@@ -2,9 +2,10 @@
 import type { ReactNode } from 'react';
 import { ballThreads, CONSTRUCTIONS, formsOf, ideasOf, leastOf, mostOf, ordersOf, PICOTS, SIZES, SIZE_STEP, withChoice, type BallDesign, type Construction, type Idea } from '@/core/ball';
 import { Picks } from '@/features/hats/parts';
-import { SegmentedControl, Select, Slider, Toggle } from '@/ui';
+import { Button, SegmentedControl, Select, Slider, Toggle } from '@/ui';
 import { change, cleanName, type BallsState } from './state';
-import { across, BALLOONS, contrast, ideaWord, THREAD_COLORS, THREADS, WAY_WORDS } from './words';
+import { THREADS, type ThreadChoice } from './threads';
+import { across, BALLOONS, contrast, ideaWord, THREAD_COLORS, WAY_WORDS } from './words';
 
 export interface ControlsProps {
   state: BallsState;
@@ -60,15 +61,27 @@ function Thread({ state, commit }: ControlsProps) {
   return (
     <Section id="thread" title="Thread">
       {threads.length > 1 && <Select label="Thread and hook" value={d.threadId} onChange={(e) => commit(change(state, { threadId: e.target.value }))}>{threads.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</Select>}
-      {THREADS.map(({ key, label }) => { const c = d[key]; const own = !THREAD_COLORS.some((x) => x.hex === c.hex); return (
-        <div key={key} className="ui-field"><span className="ui-field__label"><span>{label}</span><span className="ht-colname">{c.name}</span></span>
-          <Picks<string> label={label} className="ht-swatches" value={own ? 'own' : c.hex} onChange={(hex) => { const x = THREAD_COLORS.find((q) => q.hex === hex); if (x) commit(change(state, { [key]: x })); }}
-            options={[...THREAD_COLORS.map((x) => ({ value: x.hex, label: <span aria-hidden="true">{x.hex === c.hex ? '✓' : ''}</span>, name: x.name, className: 'ht-swatch', style: { background: x.hex, color: contrast(x.hex, '#ffffff') > 3 ? '#ffffff' : '#1a1410' } })), ...(own ? [{ value: 'own', label: <span aria-hidden="true">✓</span>, name: `${c.name}, your own`, className: 'ht-swatch', style: { background: c.hex, color: contrast(c.hex, '#ffffff') > 3 ? '#ffffff' : '#1a1410' } }] : [])]} />
-          <div className="lb-own">
-            <input type="color" aria-label={`${label}: another`} value={c.hex} onChange={(e) => commit(change(state, { [key]: { name: own ? c.name : 'My colour', hex: e.target.value } }), `c-${key}`)} />
-            <input className="ui-input" aria-label={`Name of the ${label.toLowerCase()}`} value={c.name} onChange={(e) => commit(change(state, { [key]: { ...c, name: cleanName(e.target.value) } }), `n-${key}`)} />
-          </div></div>); })}
+      {THREADS.filter((t) => !t.ideas || t.ideas.includes(d.idea)).map((t) => <ThreadColor key={t.key} state={state} commit={commit} thread={t} />)}
     </Section>
+  );
+}
+
+/** The colour of one thread; a second one can be added and taken away. */
+function ThreadColor({ state, commit, thread: { key, label, ideas } }: Pick<ControlsProps, 'state' | 'commit'> & { thread: ThreadChoice }) {
+  const d = state.design, c = d[key], set = (x: BallDesign['color'] | undefined, k?: string) => commit(change(state, { [key]: x }), k);
+  // (the one that stands out most from the colours there are)
+  if (!c) return <Button size="sm" icon="plus" className="ht-left" onClick={() => set(THREAD_COLORS.reduce((a, b) => (contrast(b.hex, d.color.hex) > contrast(a.hex, d.color.hex) ? b : a)))}>Add: {label.toLowerCase()}</Button>;
+  const own = !THREAD_COLORS.some((x) => x.hex === c.hex), ink = (hex: string) => (contrast(hex, '#ffffff') > 3 ? '#ffffff' : '#1a1410');
+  return (
+    <div className="ui-field"><span className="ui-field__label"><span>{label}</span><span className="ht-colname">{c.name}</span></span>
+      <Picks<string> label={label} className="ht-swatches" value={own ? 'own' : c.hex} onChange={(hex) => { const x = THREAD_COLORS.find((q) => q.hex === hex); if (x) set(x); }}
+        options={[...THREAD_COLORS.map((x) => ({ value: x.hex, label: <span aria-hidden="true">{x.hex === c.hex ? '✓' : ''}</span>, name: x.name, className: 'ht-swatch', style: { background: x.hex, color: ink(x.hex) } })), ...(own ? [{ value: 'own', label: <span aria-hidden="true">✓</span>, name: `${c.name}, your own`, className: 'ht-swatch', style: { background: c.hex, color: ink(c.hex) } }] : [])]} />
+      <div className="lb-own">
+        <input type="color" aria-label={`${label}: another`} value={c.hex} onChange={(e) => set({ name: own ? c.name : 'My colour', hex: e.target.value }, `c-${key}`)} />
+        <input className="ui-input" aria-label={`Name of the ${label.toLowerCase()}`} value={c.name} onChange={(e) => set({ ...c, name: cleanName(e.target.value) }, `n-${key}`)} />
+      </div>
+      {ideas && <Button size="sm" variant="ghost" className="ht-left" onClick={() => set(undefined)}>Without it</Button>}
+    </div>
   );
 }
 

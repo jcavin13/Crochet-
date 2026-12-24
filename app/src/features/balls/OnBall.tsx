@@ -10,7 +10,9 @@ import { Icon } from '@/ui';
 
 export interface Laid { /** the same key: the same stitches, whatever their colour */ key: string; pattern: Pattern; params: ParamSet }
 
-export default function OnBall({ laid, balloon, color, onSettled }: { laid: Laid; balloon: string; /** the thread */ color: { name: string; hex: string }; /** the ball with this key is drawn */ onSettled?: (key: string) => void }) {
+type Inks = { mark: string; color: { name: string; hex: string } }[];
+
+export default function OnBall({ laid, balloon, inks, onSettled }: { laid: Laid; balloon: string; /** the threads, by their letters in the pattern */ inks: Inks; /** the ball with this key is drawn */ onSettled?: (key: string) => void }) {
   const [shown, setShown] = useState<Laid | null>(null), [reset, setReset] = useState(0), [failed, setFailed] = useState<string | null>(null);
   const layers = shown && shown.key !== laid.key ? [shown, laid] : [laid];
   // (the yarn of a settled ball is drawn a moment after the solver has finished)
@@ -19,16 +21,16 @@ export default function OnBall({ laid, balloon, color, onSettled }: { laid: Laid
   const status = (key: string) => (s: SimStatus) => { if (s.ball) setReady(key); if (s.phase === 'error') setFailed(key); };
   return (
     <div className="lb-3d" data-shown={shown?.key === laid.key ? 'this' : shown ? 'last' : 'none'}>
-      {layers.map((l) => <Layer key={l.key} laid={l} balloon={balloon} color={color} hidden={l.key !== (shown?.key ?? laid.key)} reset={reset} onStatus={status(l.key)} />)}
+      {layers.map((l) => <Layer key={l.key} laid={l} balloon={balloon} inks={inks} hidden={l.key !== (shown?.key ?? laid.key)} reset={reset} onStatus={status(l.key)} />)}
       <button type="button" className="lb-reset" aria-label="Reset the view" title="Reset the view" onClick={() => setReset((n) => n + 1)}><Icon name="cube" size={18} /></button>
       {failed === laid.key && <p className="lb-3d__msg" role="status">The picture could not be drawn. The pattern and the sizes are not touched by this.</p>}
     </div>
   );
 }
 
-function Layer({ laid, balloon, color, hidden, reset, onStatus }: { laid: Laid; balloon: string; color: { name: string; hex: string }; hidden: boolean; reset: number; onStatus: (s: SimStatus) => void }) {
-  // the thread's colour is taken from the page, so that another colour does not mean working the ball out again
-  const pattern = useMemo<Pattern>(() => ({ ...laid.pattern, meta: { ...laid.pattern.meta, palette: (laid.pattern.meta.palette ?? []).map((p) => (p.key === 'A' ? { ...p, ...color } : p)) } }), [laid.pattern, color.name, color.hex]); // eslint-disable-line react-hooks/exhaustive-deps
+function Layer({ laid, balloon, inks, hidden, reset, onStatus }: { laid: Laid; balloon: string; inks: Inks; hidden: boolean; reset: number; onStatus: (s: SimStatus) => void }) {
+  // the threads' colours are taken from the page, so that another colour does not mean working the ball out again
+  const pattern = useMemo<Pattern>(() => ({ ...laid.pattern, meta: { ...laid.pattern.meta, palette: (laid.pattern.meta.palette ?? []).map((p) => ({ ...p, ...inks.find((i) => i.mark === p.key)?.color })) } }), [laid.pattern, JSON.stringify(inks)]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="lb-3d__layer" data-hidden={hidden || undefined} aria-hidden={hidden || undefined} inert={hidden}>
       <SimView pattern={pattern} params={laid.params} ball balloon={balloon} resetViewKey={reset} onStatus={onStatus} />

@@ -8,13 +8,14 @@ import { BallPicture } from './BallPicture';
 import { BALL_LABEL } from '@/features/sim/onBall';
 import type { Laid } from './OnBall';
 import type { Units } from './state';
+import { eachColor, inksOf } from './threads';
 import { dressed, keyOf, type Shown } from './useBall';
 import { across, oneUnit, WAY_WORDS } from './words';
 
 const OnBall = lazy(() => import('./OnBall'));
 
 /** Compiled once for a ball, whatever its name and colours. */
-export const laidOf = (p: BallPlan): Laid | null => { const c = compilePattern(dressed(p, { ...p.design, title: 'Lace ball', color: { name: 'White', hex: '#ffffff' } }).text); return c.pattern ? { key: keyOf(p.design), pattern: c.pattern, params: p.params } : null; };
+export const laidOf = (p: BallPlan): Laid | null => { const c = compilePattern(dressed(p, { ...eachColor(p.design, () => ({ name: 'White', hex: '#ffffff' })), title: 'Lace ball' }).text); return c.pattern ? { key: keyOf(p.design), pattern: c.pattern, params: p.params } : null; };
 
 /** Tells one ball from another by its rounds, for the pictures of the designs (scripts/ball-cards.mjs). */
 export const markOf = (p: BallPlan): string => hash64(p.text.split('\n').filter((l) => l.startsWith('Rnd ')).join('\n'));
@@ -26,7 +27,7 @@ export function Stage({ shown, tried, design, balloon, units }: { shown: Shown; 
   const behind = !laid || drawn !== keyOf(design), first = drawn === null, words = plan ? `${design.title}: ${oneUnit(plan.finishedCm, units)} across, drawn quickly` : undefined;
   return (<figure className="lb-figure">
     <div className="lb-stage" data-ball={tried ? markOf(tried) : undefined} data-state={shown.error ? 'error' : behind ? 'busy' : 'ready'} role="group" aria-label="The ball">
-      {laid && <Suspense fallback={null}><OnBall laid={laid} balloon={balloon} color={design.color} onSettled={setDrawn} /></Suspense>}
+      {laid && <Suspense fallback={null}><OnBall laid={laid} balloon={balloon} inks={inksOf(design)} onSettled={setDrawn} /></Suspense>}
       {first && <div className="lb-stage__sketch">{plan && <BallPicture plan={plan} balloon={balloon} label={words} />}</div>}
       {!first && behind && plan && shown.stage !== 'last' && <div className="lb-stage__next"><BallPicture plan={plan} balloon={balloon} label={words} /></div>}
       {behind && !shown.error && <p className="lb-stage__busy" role="status"><span className="sim-busy__spin" aria-hidden="true" /> {!plan || shown.stage === 'last' ? 'Working it out…' : shown.busy ? 'Trying it on its balloon…' : 'Drawing the ball…'}</p>}

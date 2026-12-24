@@ -6,13 +6,14 @@ import {
   BALL_STYLES, ballThreads, CONSTRUCTIONS, IDEAS, leastOf, mostOf, SIZES, withChoice,
   type BallColor, type BallDesign, type BallKeep, type BallStyle, type Construction, type Idea,
 } from '@/core/ball';
+import { eachColor, THREADS, type ColorKey } from './threads';
 import { balloonFor, balloonOf, contrast } from './words';
 
 export const STATE_KEY = 'balls:state';
 export type Units = 'cm' | 'in';
 /** What can be settled: "Surprise me" leaves it as it is. */
-export const SETTLED = ['diameterCm', 'construction', 'idea', 'order', 'threadId', 'color'] as const;
-export type Settled = (typeof SETTLED)[number];
+export type Settled = 'diameterCm' | 'construction' | 'idea' | 'order' | 'threadId' | ColorKey;
+export const SETTLED: readonly Settled[] = ['diameterCm', 'construction', 'idea', 'order', 'threadId', ...THREADS.map((t) => t.key)];
 
 export interface BallsState {
   v: 1;
@@ -66,7 +67,7 @@ export function keepOf(s: BallsState): BallKeep {
   return {
     ...(m.diameterCm ? { diameterCm: d.diameterCm } : {}), ...(m.construction ? { construction: d.construction } : {}), ...(m.idea ? { idea: d.idea } : {}),
     // (repeats count something else in a spiral, so they are kept only together with the way it is made)
-    ...(m.order && (m.construction || m.idea) ? { order: d.order } : {}), ...(m.threadId ? { threadId: d.threadId } : {}), ...(m.color ? { color: d.color } : {}),
+    ...(m.order && (m.construction || m.idea) ? { order: d.order } : {}), ...(m.threadId ? { threadId: d.threadId } : {}), ...Object.fromEntries(THREADS.flatMap((t) => (m[t.key] && d[t.key] ? [[t.key, d[t.key]]] : []))),
   };
 }
 /** The variation with this number, drawn already. */
@@ -76,7 +77,7 @@ export const surprised = (s: BallsState, seed: number, design: BallDesign): Ball
 export const cleanName = (name: string) => name.replace(/[^\p{L}\p{N} '’-]/gu, '').replace(/\s+/g, ' ').slice(0, 24);
 export const cleanTitle = (t: string) => t.replace(/[\r\n#]+/g, ' ').slice(0, 60);
 /** The design to work out: names that are left empty get a plain one. */
-export const designOf = (s: BallsState): BallDesign => ({ ...s.design, title: s.design.title.trim() || 'Lace ball', color: { ...s.design.color, name: s.design.color.name.trim() || 'Colour A' }, ...(s.seed === undefined ? {} : { seed: s.seed }) });
+export const designOf = (s: BallsState): BallDesign => ({ ...eachColor(s.design, (c, t) => ({ ...c, name: c.name.trim() || `Colour ${t.mark}` })), title: s.design.title.trim() || 'Lace ball', ...(s.seed === undefined ? {} : { seed: s.seed }) });
 
 /* reading what was stored */
 type Obj = Record<string, unknown>;
@@ -94,6 +95,7 @@ export function cleanDesign(r: unknown): BallDesign | null {
     diameterCm: size, order: Math.round(num(r.order, 1, 40) ?? 8), construction: r.construction as Construction, idea: r.idea as Idea,
     ...(typeof r.form === 'number' && Number.isInteger(r.form) && r.form > 0 ? { form: r.form } : {}), ...(r.picots === true ? { picots: true } : {}), color: c,
   };
+  for (const t of THREADS) if (t.ideas?.includes(base.idea)) { const x = color(r[t.key]); if (x) base[t.key] = x; }
   // (a design's own size need not be a quarter of a centimetre)
   const d = withChoice(base, {});
   return { ...d, diameterCm: Math.min(mostOf(d.idea, d.threadId), Math.max(leastOf(d.idea, d.threadId), size)) };

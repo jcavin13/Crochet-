@@ -13,6 +13,7 @@ import { BallPicture } from './BallPicture';
 import type { Laid } from './OnBall';
 import { Warning } from './Stage';
 import type { Units } from './state';
+import { inksOf } from './threads';
 import { across, oneUnit } from './words';
 
 export type ResultTab = 'pattern' | 'chart' | 'thread';
@@ -50,7 +51,7 @@ export function Results({ plan, text, final, laid, title, onTitle, terms, onTerm
         <div className="ht-chart"><ChartView pattern={drawn} params={plan.params} /></div>
         <p className="ht-note">{plan.design.construction === 'halves' ? 'One half, seen from its middle and laid flat. The other is the same, but its last round is joined to this one loop by loop. On the ball the rounds near the join are narrower than drawn.' : 'Seen from the first end, laid flat. On the ball the outer rounds get narrower again and close at the other end.'}</p>
       </> : wait))}
-      {panel('thread', tab === 'thread' && (laid ? <YarnPanel pattern={laid.pattern} params={laid.params} defaultOpen title={null} colorLabels={{ A: { label: plan.design.color.name, css: plan.design.color.hex } }} /> : wait))}
+      {panel('thread', tab === 'thread' && (laid ? <YarnPanel pattern={laid.pattern} params={laid.params} defaultOpen title={null} colorLabels={Object.fromEntries(inksOf(plan.design).map((i) => [i.mark, { label: i.color.name, css: i.color.hex }]))} /> : wait))}
       {paper && <Paper onDone={() => setPaper(false)}><PrintSheet plan={plan} text={text} units={units} balloon={balloon} terms={terms} /></Paper>}
     </section>
   );
@@ -91,7 +92,7 @@ export function PrintSheet({ plan, text, units, balloon, terms }: { plan: BallPl
       <div className="lb-sheet__top"><BallPicture plan={plan} balloon={balloon} className="lb-sheet__pic" />
         <div><h1>{plan.design.title}</h1>
           <p><strong>{across(plan.finishedCm, units)} across.</strong> Blow the balloon up to that size.{b ? ` The lace is taut from ${oneUnit(b.fromCm, units)}${b.toCm ? `; do not go beyond ${oneUnit(b.toCm, units)}` : ''}.` : ''}</p>
-          <p>{plan.params.label}. {plan.design.color.name}. About {Math.ceil(plan.threadM)} m ({Math.ceil(plan.threadM * 1.0936)} yd) of thread, some to spare.</p>
+          <p>{plan.params.label}. {inksOf(plan.design).map((i) => i.color.name).join(' and ')}. About {Math.ceil(plan.threadM)} m ({Math.ceil(plan.threadM * 1.0936)} yd) of thread, some to spare.</p>
           <p><strong>Estimated.</strong> Size and thread are worked out from usual stitch sizes. How far your thread stretches is not measured.</p>
           <p>Written in {terms} terms.</p></div></div>
       <Warning />

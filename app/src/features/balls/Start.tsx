@@ -39,7 +39,7 @@ const keptWord = (s: BallsState, k: Settled): string => {
     case 'idea': return ideaWord(d.idea);
     case 'order': return `${d.order} ${d.construction === 'spiral' ? 'loops' : 'repeats'}`;
     case 'threadId': return 'the thread';
-    case 'color': return d.color.name;
+    default: return d[k]?.name ?? '';
   }
 };
 export interface Lucky { onNext: () => void; onBack?: () => void; busy: boolean }

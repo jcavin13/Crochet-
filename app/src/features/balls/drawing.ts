@@ -4,15 +4,19 @@
  */
 import { tautOver, type BallPlan } from '@/core/ball';
 
-export interface Drawing {
-  /** The balloon's radius in the picture's units; its middle is at 0, 0. */
-  r: number;
+export interface Lines {
   /** Lines nearer the middle of the picture, and those near the edge, which are drawn fainter. */
   near: string; rim: string;
   /** Close stitches, puffs and clusters: the same two, drawn a little thicker. */
   thick: string; thickRim: string;
+}
+export interface Drawing {
+  /** The balloon's radius in the picture's units; its middle is at 0, 0. */
+  r: number;
   /** Width of the thread. */
   w: number;
+  /** The lines of each thread, by its letter in the pattern. */
+  threads: { mark: 'A' | 'B'; lines: Lines }[];
 }
 const TILT = (20 * Math.PI) / 180, BULKY = new Set(['puff', 'popcorn', 'cl', 'cluster']);
 
@@ -20,7 +24,7 @@ const TILT = (20 * Math.PI) / 180, BULKY = new Set(['puff', 'popcorn', 'cl', 'cl
 export function drawBall(p: BallPlan): Drawing {
   const R = (5 * p.finishedCm) / tautOver(p.design.idea), k0 = 50, order = p.design.construction === 'spiral' ? 1 : p.design.order, halves = p.design.construction === 'halves';
   const end = p.rounds[p.rounds.length - 1].tier.s, whole = halves ? Math.max(end, 0.5 * Math.PI * R * 0.98) : Math.PI * R, ct = Math.cos(TILT), stl = Math.sin(TILT);
-  const out = { near: [] as string[], rim: [] as string[], thick: [] as string[], thickRim: [] as string[] };
+  const empty = () => ({ near: [] as string[], rim: [] as string[], thick: [] as string[], thickRim: [] as string[] }), all = { A: empty(), B: empty() };
   // colatitude and azimuth to the picture; z towards the eye
   const see = (s: number, x: number, low: boolean) => {
     const a = ((halves ? (0.5 * Math.PI * s) / whole : (Math.PI * s) / whole)), t = low ? Math.PI - a : a, u = 2 * Math.PI * x, X = Math.sin(t) * Math.sin(u), Y = Math.cos(t), Z = Math.sin(t) * Math.cos(u);
@@ -28,7 +32,8 @@ export function drawBall(p: BallPlan): Drawing {
   };
   const f = (v: number) => (Math.round(v * 10) / 10).toString();
   for (const low of halves ? [false, true] : [false]) p.rounds.forEach((r) => {
-    const n = r.tier.spots.length;
+    // (a round says which thread it is worked with, in a ball that has two)
+    const n = r.tier.spots.length, out = all[(r as { ink?: 'A' | 'B' }).ink ?? 'A'];
     for (let rep = 0; rep < order; rep++) r.tier.spots.forEach((q, i) => {
       const at = (x: number) => (rep + x) / order;
       if (q.e.kind === 'st') {
@@ -43,5 +48,6 @@ export function drawBall(p: BallPlan): Drawing {
       }
     });
   });
-  return { r: k0, near: out.near.join(''), rim: out.rim.join(''), thick: out.thick.join(''), thickRim: out.thickRim.join(''), w: (0.55 * k0) / R };
+  const lines = (o: ReturnType<typeof empty>): Lines => ({ near: o.near.join(''), rim: o.rim.join(''), thick: o.thick.join(''), thickRim: o.thickRim.join('') });
+  return { r: k0, w: (0.55 * k0) / R, threads: (['A', 'B'] as const).filter((m) => m === 'A' || Object.values(all[m]).some((x) => x.length)).map((mark) => ({ mark, lines: lines(all[mark]) })) };
 }

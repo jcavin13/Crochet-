@@ -5,7 +5,7 @@ import { copyIn, parse, print } from '../notation';
 import { paramSetById } from '../params';
 import { apart, mirrorOf } from './model';
 import { bandEvery, short } from './spiral';
-import type { BallDesign, BallPlan, BallRound } from './types';
+import type { BallColor, BallDesign, BallPlan, BallRound } from './types';
 
 const nth = (n: number) => ['', '', '2nd ', '3rd '][n] ?? `${n}th `;
 const r1 = (x: number) => String(Math.round(x * 10) / 10);
@@ -141,16 +141,19 @@ export function loopsToPass(p: Pick<BallPlan, 'rounds'>): number {
 /** Chains of the loops the halves are joined in: those of the last round. */
 export const joinLength = (last: BallRound): number => Math.max(...last.tier.spots.map((x) => (x.e.kind === 'sp' ? x.e.len : 0)));
 
-const colorsOf = (d: BallDesign): string => `A ${d.color.name} ${d.color.hex}`;
-/** The same pattern under the design's name and in its colours: nothing but the two header lines is touched. */
-export const dressText = (text: string, d: BallDesign): string => text.replace(/^title: .*$/m, () => `title: ${d.title}`).replace(/^colors: .*$/m, () => `colors: ${colorsOf(d)}`);
+/** The same pattern under the design's name and in its colours: only the header lines that name them are touched, letter by letter. */
+export function dressText(text: string, d: BallDesign): string {
+  const inks: Readonly<Record<string, BallColor | undefined>> = { A: d.color, B: (d as { second?: BallColor }).second };
+  return text.replace(/^title: .*$/m, () => `title: ${d.title}`)
+    .replace(/^colors: (.*)$/m, (_, line: string) => `colors: ${line.split('; ').map((x) => { const c = inks[x[0]]; return c ? `${x[0]} ${c.name} ${c.hex}` : x; }).join('; ')}`);
+}
 
 export function ballText(p: BallPlan): string {
   const d = p.design, whole = d.construction !== 'halves', spiral = d.construction === 'spiral', lines: string[] = [], size = r1(p.finishedCm);
   const head: [string, string][] = [
     ['title', d.title], ['terms', 'US'], ['notation', '2'], ['yarn', p.params.yarn_weight], ['hook', `${d.hookMm ?? p.params.hook_mm}mm`],
     ...(paramSetById(p.params.id) ? [['params', p.params.id] as [string, string]] : []),
-    ['colors', colorsOf(d)], ['source', 'generated (lace ball designer)'], ['license', 'CC0-1.0'],
+    ['colors', `A ${d.color.name} ${d.color.hex}`], ['source', 'generated (lace ball designer)'], ['license', 'CC0-1.0'],
     ['notes', `A stiffened lace ball, about ${size} cm across, for hanging up. ${spiral ? `Worked in one unbroken spiral from one end of the ball to the other, ${d.order} loops to a turn.` : `${d.order} repeats round. ${whole ? 'Worked in one piece from one end of the ball to the other.' : 'Two halves; the second is joined to the first in its last round.'}`} About ${Math.ceil(p.threadM)} m of thread (an estimate). Stitch sizes are estimates too: what counts is that the balloon is blown up until the lace is taut. Not a toy.`],
   ];
   for (const [k, v] of head) lines.push(`${k}: ${v}`);

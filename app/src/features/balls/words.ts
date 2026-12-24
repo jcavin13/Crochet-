@@ -45,12 +45,6 @@ export const balloonOf = (s: BallStyle): string => CHOSEN[s.id] ?? balloonFor(s.
 export const THREAD_COLORS: readonly BallDesign['color'][] = [
   { name: 'White', hex: '#f6f3ec' }, { name: 'Ecru', hex: '#eadfc6' }, { name: 'Ice blue', hex: '#a9c3d6' }, { name: 'Silver grey', hex: '#c3c5c8' }, { name: 'Old gold', hex: '#cfa445' }, { name: 'Holly red', hex: '#a83232' }, { name: 'Pine', hex: '#3f6a55' }, { name: 'Plum', hex: '#7b4a68' },
 ];
-/**
- * The threads of a design, for the page's colour choices: one entry for each colour a design carries. A design with a second colour
- * needs one line more here.
- */
-export const THREADS: readonly { key: 'color'; label: string }[] = [{ key: 'color', label: 'Thread colour' }];
-
 const r1 = (v: number) => (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '');
 /** "8 cm (3.1 in)": both units, the person's own first. */
 export const across = (cm: number, units: 'cm' | 'in'): string => (units === 'cm' ? `${r1(cm)}\u00a0cm (${r1(cm / 2.54)}\u00a0in)` : `${r1(cm / 2.54)}\u00a0in (${r1(cm)}\u00a0cm)`);
