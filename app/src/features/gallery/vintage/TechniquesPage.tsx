@@ -3,7 +3,7 @@
 // it — and "add this as a round" / "start a design with it" for those it does.
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Badge, Card, Icon, Page, PageHeader, buttonClass } from '@/ui';
+import { Badge, Button, Card, Icon, Page, PageHeader, buttonClass } from '@/ui';
 import { vintageSpan } from '@/app/builtins';
 import { MOTIFS } from '@/core/generate/motifs';
 import { FAMILY_WORDS, type Family } from '@/core/mine/names';
@@ -11,6 +11,9 @@ import type { CatTechnique } from '@/core/mine/catalogue';
 import { STATUS_WORDS, TechniqueGlyph, shortBook, useCatalogue } from './shared';
 import { useCopy } from '@/store/settings';
 import './vintage.css';
+
+/** How many cards at first, and with every press of the button. */
+const FEW = 12;
 
 const fmt = (r?: { lo: number; hi: number }) => (!r ? '' : r.lo === r.hi ? `${r.lo}` : `${r.lo}–${r.hi}`);
 const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(Math.round(x * 100))} %`;
@@ -37,12 +40,15 @@ export default function TechniquesPage() {
     if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('vin-tech--hit'); }
   }, [cat, hash]);
   const C = cat?.counts;
+  // a few at a time: all of them at once made a page of seventy screens on a phone. A link to one of them (#id) shows them all
+  const [most, setMost] = useState(FEW), asked = hash.length > 1, shown = asked ? list : list.slice(0, most);
+  useEffect(() => setMost(FEW), [scope, fam]);
   return (
     <Page wide className="vin-page">
       <PageHeader
         kicker="Found in the vintage patterns"
         title="Techniques"
-        description={C ? `${C.vintageRounds} rounds of ${C.vintagePatterns} vintage patterns (${vintageSpan}) reduced to their repeats and grouped by how they are made: ${C.vintageTechniques} techniques. ${C.vintageCoverage.yes} the designer already made, ${C.vintageCoverage.partly} only with other numbers, ${C.vintageCoverage.layer} are new vintage layers, ${C.vintageCoverage.no} are not in the designer yet.` : 'Loading the catalogue…'}
+        description={C ? `How the rounds of the ${C.vintagePatterns} vintage patterns (${vintageSpan}) are made: ${C.vintageTechniques} techniques, each with a drawing, an example and the books it comes from. Most can be added to a doily of your own.` : 'Loading the techniques…'}
         actions={<Link className={buttonClass()} to="/vintage"><Icon name="vintage" size={18} />Vintage patterns</Link>}
       />
       <div className="vin-filter" role="group" aria-label="Which techniques">
@@ -57,8 +63,9 @@ export default function TechniquesPage() {
         </label>
       </div>
       <ul className="vin-techs">
-        {list.map((t) => <TechniqueCard key={t.id} t={t} />)}
+        {shown.map((t) => <TechniqueCard key={t.id} t={t} />)}
       </ul>
+      {shown.length < list.length && <p className="vin-more"><Button onClick={() => setMost((n) => n + 2 * FEW)}>Show more</Button> <span className="small muted">{shown.length} of {list.length}</span></p>}
       {cat && <p className="small muted">Counts are over these patterns only: a technique seen once is a single example, not a rule.</p>}
     </Page>
   );
@@ -90,6 +97,8 @@ function TechniqueCard({ t }: { t: CatTechnique }) {
         </div>
         <p className="vin-tech__desc">{copy(t.description[0].toUpperCase() + t.description.slice(1))}</p>
         <p className="vin-tech__ex"><code>{copy(t.example.words)}</code></p>
+        <details className="vin-tech__more small">
+          <summary>Where it comes from, and its numbers</summary>
         {vin.length > 0 && (
           <p className="small vin-tech__from">
             From {[...books].map(([b, e]) => `${b} ${[...e.years].sort().join(', ')}${e.n > 1 ? ` (×${e.n})` : ''}`).join('; ')}:{' '}
@@ -102,6 +111,7 @@ function TechniqueCard({ t }: { t: CatTechnique }) {
           {t.vintageCount > 0 && <> · stitch-count check: {off ? <strong>{off} of {t.vintageCount} judged {t.flat.ruffle >= t.flat.cup ? 'ruffle' : 'cup'}</strong> : t.flat.loose ? `flat with loose loops (${t.flat.loose})` : 'flat'} ({pct(t.flat.eLo)} … {pct(t.flat.eHi)}){off ? ', yet these pieces lie flat when blocked' : ''}</>}
         </p>
         {cov.status === 'partly' && cov.gap && <p className="small muted">Designer: {by.join(', ')} — but {copy(cov.gap)}.</p>}
+        </details>
         {(add || start) && (
           <div className="row vin-tech__actions">
             {by.length > 0 && <span className="small muted">as {by[0]}</span>}
