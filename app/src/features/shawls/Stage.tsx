@@ -1,7 +1,7 @@
 /** The shawl itself: the picture, its measures, and whether it lies flat. */
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useId, useState, type ReactNode } from 'react';
 import { hash64 } from '@/app/frozen/key';
-import { blockingPlan, type ShawlDesign, type ShawlSheet } from '@/core/shawl';
+import { blockingPlan, planWords, type ShawlDesign, type ShawlSheet } from '@/core/shawl';
 import { Button, Icon, Toggle } from '@/ui';
 import { ShawlPicture } from './ShawlPicture';
 import type { Units } from './state';
@@ -80,4 +80,19 @@ export function difference(a: ShawlDesign, near: Pick<ShawlSheet, 'design' | 'si
 }
 
 /** The blocking plan as a drawing: core/shawl drawing.ts writes it, there is nothing of the person's in it but the title, which it escapes. */
-export function Plan({ sheet, className }: { sheet: ShawlSheet; className?: string }) { return <div className={className} dangerouslySetInnerHTML={{ __html: blockingPlan(sheet) }} />; }
+export function Plan({ sheet, className, narrow }: { sheet: ShawlSheet; className?: string; /** with large lettering, for a phone */ narrow?: boolean }) {
+  // (an arrowhead of its own: where another plan on the page is hidden, its arrowheads cannot be borrowed)
+  const mark = `sp${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  return <div className={className} dangerouslySetInnerHTML={{ __html: blockingPlan(sheet, { narrow, mark }) }} />;
+}
+/** The plan on the page: on a wide screen as it is printed, on a phone the whole shawl with large numbers and the words below it (shawls.css shows one of the two). */
+export function PlanOnPage({ sheet }: { sheet: ShawlSheet }) {
+  const say = planWords(sheet);
+  return (<>
+    <Plan sheet={sheet} className="sh-plan sh-plan--wide" />
+    <div className="sh-plan--narrow">
+      <Plan sheet={sheet} narrow className="sh-plan" />
+      <ul className="sh-plan__key"><li data-key="wire">{say.wire}.</li><li data-key="pins">{say.pins}.</li><li data-key="rows">{say.lines}. {say.square}.</li></ul>
+    </div>
+  </>);
+}

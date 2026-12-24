@@ -12,7 +12,7 @@ import { copyText } from '@/features/designer/DoilyDesigner';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { Badge, Button, SegmentedControl, Tabs } from '@/ui';
 import { ShawlPicture } from './ShawlPicture';
-import { Plan, rowWords, yarnWords } from './Stage';
+import { Plan, PlanOnPage, rowWords, yarnWords } from './Stage';
 import type { Terms, Units } from './state';
 import type { Known } from './useShawl';
 import { across, colorRoles, SHAPE_WORDS, yarnLine } from './words';
@@ -53,7 +53,7 @@ export function Results({ one, text, now, title, onTitle, terms, onTerms, units,
         <p className="ht-note">Begin in the middle at the top. Rows run to and fro below one another: rows with an odd number are the right side.</p>
       </>)}
       {panel('plan', tab === 'plan' && <>
-        <Plan sheet={s} className="sh-plan" />
+        <PlanOnPage sheet={s} />
         <div className="ht-btns"><Button variant="primary" icon="pattern" disabled={!now} onClick={() => setPaper('plan')}>Print the pinning plan</Button></div>
         <Steps sheet={s} />
       </>)}
