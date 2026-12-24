@@ -54,7 +54,7 @@
 .sh-rows:focus-visible { outline: none; box-shadow: var(--focus); }
 
 /* the pinning plan */
-.sh-plan { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: #fffdf8; }
+.sh-plan { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: #fffdf8; }
 .sh-plan svg { display: block; width: 100%; height: auto; }
 
 @media (min-width: 1000px) {
@@ -64,8 +64,14 @@
   .sh-page .lb-cards > li { flex-basis: 172px; }
 }
 @media (max-width: 420px) { .sh-shape > span { display: none; } }
-/* (on a phone the plan is larger than its box and moves inside it, so that its numbers can be read) */
-@media (max-width: 600px) { .sh-plan svg { width: 560px; } }
+/* (on a phone the whole shawl with large numbers, and what is said in the wide drawing below it as text) */
+.sh-plan--narrow { display: none; }
+.sh-plan__key { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: 4px; font-size: var(--text-sm); line-height: 1.45; }
+.sh-plan__key li { display: grid; grid-template-columns: 22px 1fr; gap: var(--s-2); }
+.sh-plan__key li::before { content: ''; align-self: start; justify-self: center; margin-top: 0.62em; width: 22px; height: 3px; border-radius: 2px; background: #3f6f8f; }
+.sh-plan__key li[data-key="pins"]::before { width: 8px; height: 8px; margin-top: 0.45em; border-radius: 50%; background: #b4532a; }
+.sh-plan__key li[data-key="rows"]::before { height: 1px; margin-top: 0.7em; background: var(--ink-3, #8d877b); }
+@media screen and (max-width: 600px) { .sh-plan--wide { display: none; } .sh-plan--narrow { display: block; } }
 
 /* on paper */
 @media print {

@@ -8,7 +8,7 @@ import { activePage, DESIGN_GROUPS, NAV } from '@/app/nav';
 import { resolveRoute } from '@/app/routes';
 import { runGenerator } from '@/app/frozen/generators';
 import { compilePattern } from '@/core/notation';
-import { inTerms, planShawl, settled, STYLES, type ShawlDesign } from '@/core/shawl';
+import { blockingPlan, inTerms, planShawl, planWords, settled, STYLES, type ShawlDesign } from '@/core/shawl';
 import { pictured } from './pictures';
 import { chartFits, PrintSheet, rowOf } from './Results';
 import { callOf, ShawlPage, takeNear, type ShawlPageProps } from './ShawlDesigner';
@@ -58,6 +58,19 @@ describe('the page', () => {
     const taken = takeNear(s, near.sheet.design); expect(keyOf(taken.design)).toBe(keyOf(near.sheet.design)); expect(taken.mine).toEqual(s.mine); expect(difference(s.design, { design: { ...s.design, form: 1 }, size: near.sheet.size }, 'cm')).toBe('the other variant');
   });
   it('the pinning plan: the drawing with its measures and the steps; a name cannot break out of it', () => { const s = change(S('bramble'), { title: 'A "b" <i>' }), k = one(designOf(s)), html = page(s, { one: { ...k, sheet: { ...k.sheet, design: designOf(s) } } }, { tab: 'plan' }), t = text(html); expect(t).toMatch(/\d+ cm from tip to tip/); expect(t).toContain('Pin the end of the spine'); expect(html).toContain('aria-label="Blocking plan for A &quot;b&quot; &lt;i>"'); });
+  it('the pinning plan on a phone: the whole shawl with large numbers, the words below it as text; on a wide screen and on paper as it was', () => {
+    for (const id of ['bramble', 'pineapple-moon', 'dune-grass']) {
+      const s = one(designOf(S(id))).sheet, wide = blockingPlan(s), narrow = blockingPlan(s, { narrow: true }), box = (x: string) => /viewBox="([-\d. ]+)"/.exec(x)![1].split(' ').map(Number), say = planWords(s), html = page(S(id), {}, { tab: 'plan' });
+      // at 290 px the smallest number is at least 11 px high, and nothing reaches out of the drawing
+      const [x0, y0, w, h] = box(narrow), px = 290 / w; let texts = 0;
+      for (const m of narrow.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)" font-size="([\d.]+)" text-anchor="(\w+)"[^>]*>([^<]*)</g)) { const [x, y, fs] = [m[1], m[2], m[3]].map(Number), len = 0.56 * fs * m[5].length, from = m[4] === 'start' ? x : m[4] === 'end' ? x - len : x - len / 2; texts++; expect(fs * px, `${id} ${m[5]}`).toBeGreaterThan(11); expect(from, `${id} ${m[5]}`).toBeGreaterThan(x0); expect(from + len, `${id} ${m[5]}`).toBeLessThan(x0 + w); expect(y - fs).toBeGreaterThan(y0 - 0.5); expect(y).toBeLessThan(y0 + h); }
+      expect(texts).toBe(id === 'dune-grass' ? 4 : 3); expect((narrow.match(/<circle/g) ?? []).length).toBe(s.points); expect(narrow).toContain(`${Math.round(s.size.span)} cm from tip to tip`);
+      for (const t of Object.values(say)) { expect(wide).toContain(t); expect(narrow).not.toContain(t); }
+      const list = text(html.slice(html.indexOf('class="sh-plan__key"'), html.indexOf('</ul>', html.indexOf('class="sh-plan__key"')))); for (const t of Object.values(say)) expect(list).toContain(t);
+      // two drawings, each with arrowheads of its own
+      const marks = [...html.matchAll(/<marker id="([^"]+)"/g)].map((m) => m[1]); expect(marks).toHaveLength(2); expect(new Set(marks).size).toBe(2); for (const k of marks) expect(html).toContain(`url(#${k})`);
+    }
+  });
   it('UK terms: the same stitches under their other names, the steps of blocking as they were', () => {
     for (const id of ['bramble', 'night-train']) { const k = one(designOf(S(id))), uk = inTerms(k.sheet.text, 'UK'), bare = (x: string) => compilePattern(x).pattern!.graph.nodes.map(({ src: _, ...n }) => n); expect(bare(uk)).toEqual(bare(k.sheet.text)); const t = text(page({ ...S(id), terms: 'UK' })); expect(t).toContain('Row 1'); expect(t.slice(t.indexOf('Before you begin'))).not.toMatch(/\bsc\b|\bdc3tog\b/); expect(t).toContain(id === 'bramble' ? 'dtr in top of tch' : 'trtr in top of tch'); }
   });
