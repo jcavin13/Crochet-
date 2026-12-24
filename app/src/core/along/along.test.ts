@@ -217,6 +217,12 @@ describe('words', () => {
     expect(positionAt(g, L, { first: 64, last: 64 }).text).toBe('Stitch 2 of 30');
     expect(positionAt(g, L, { first: 61, last: 61 }).text).toBe('Before stitch 1 of 30');
   });
+  it('crab stitch says which way, for either hand', () => {
+    const p = read('data/presets/motif/crab-square.cro'), g = p.graph, L = L1(p);
+    const at = placeAt(L, g, g.nodes.find((n) => n.type === 'rsc')!.id);
+    expect(sayPlace(g, L, at, 'US')!.now.words).toMatch(/working backwards, left to right$/);
+    expect(sayPlace(g, L, at, 'US', 'left')!.now.words).toMatch(/working backwards, right to left$/);
+  });
   it('seams say which edges go together', () => {
     const p = read('data/corpus/projects/solid-squares-whipstitched.cro'), g = p.graph, L = L1(p);
     const seam = g.pieces!.find((q) => q.role === 'seam')!;

@@ -184,7 +184,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const pos = positionOf(list, graph, nodeIndex);
   const finished = pos.finished;
   const place = useMemo(() => placeAt(list, graph, nodeIndex), [list, graph, nodeIndex]);
-  const text = useMemo(() => sayPlace(graph, list, place, terms), [graph, list, place, terms]);
+  const text = useMemo(() => sayPlace(graph, list, place, terms, hand), [graph, list, place, terms, hand]);
   // the end-of-round prompt, stored so a reload at a checkpoint still asks to count (I4); it only
   // applies while the pointer is still where that round's last tap left it
   const [savedCp, setSavedCp] = usePersistentState<SavedCheckpoint | null>(checkpointKey(id), null);
@@ -249,7 +249,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
     }
     const c = colorStepAt(at, list);
     if (c) return `Change to ${c.name}.`;
-    const pl = placeAt(list, graph, at.nodeIndex), t = sayPlace(graph, list, pl, terms);
+    const pl = placeAt(list, graph, at.nodeIndex), t = sayPlace(graph, list, pl, terms, hand);
     if (!t) return 'Finished. Fasten off and weave in the ends.';
     // in a run only the number: the sentence was said when it began
     return pl.run && pl.run.done > 0 ? `${t.left} to go` : t.now.words;

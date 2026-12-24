@@ -129,10 +129,13 @@ export interface AlongText {
   join?: string[];
 }
 
-export function sayPlace(graph: Graph, list: StepList, at: Place, terms: Terms): AlongText | undefined {
+/** Crab stitch runs from left to right; in the left hand from right to left. */
+const forHand = (s: Said, hand: 'right' | 'left'): Said => (hand === 'right' ? s : { words: s.words.replace('left to right', 'right to left'), short: s.short.replace('left to right', 'right to left') });
+
+export function sayPlace(graph: Graph, list: StepList, at: Place, terms: Terms, hand: 'right' | 'left' = 'right'): AlongText | undefined {
   const { step, whole, now } = at;
   if (!step || !whole || !now) return undefined;
-  const out: AlongText = { now: stepSaid(graph, list, step, terms, at.run), position: positionAt(graph, list, now) };
+  const out: AlongText = { now: forHand(stepSaid(graph, list, step, terms, at.run), hand), position: positionAt(graph, list, now) };
   if (at.run) {
     out.left = at.run.count - at.run.done;
     const into = (at.done - at.run.first) % at.run.unit;
@@ -142,7 +145,7 @@ export function sayPlace(graph: Graph, list: StepList, at: Place, terms: Terms):
   if (step.join) out.join = step.join;
   const n = at.nextStep;
   if (n) {
-    out.next = { ...stepSaid(graph, list, n, terms, runAt(list, graph, n.first)), ...(n.round !== step.round ? { round: roundName(graph, n.round) } : {}), ...(n.colorChange && n.colorChange.at === n.first ? { color: n.colorChange.text } : {}) };
+    out.next = { ...forHand(stepSaid(graph, list, n, terms, runAt(list, graph, n.first)), hand), ...(n.round !== step.round ? { round: roundName(graph, n.round) } : {}), ...(n.colorChange && n.colorChange.at === n.first ? { color: n.colorChange.text } : {}) };
   }
   return out;
 }
