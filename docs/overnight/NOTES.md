@@ -91,7 +91,7 @@ The page (Design, Lace ornaments):
 - **Icicles stay the colour of ice**, white and ice blue, also when they are drawn. Other choice: any two colours; a red one came up and looked like a sweet.
 - **"Surprise me" beside the picture** is there only when the bar at the top has been scrolled away. Both at once were one too many. Other choice: only the bar, and scroll up for every press.
 - **Drawn ones are named after their look**, "Harbour petal bell". Other choice: names with more poetry, which come up twice in a row.
-- **The two halves of an egg meet in a band of open loops**, point to point, 5 to 8 mm wide. Other choice: a close edge on both, which looks calmer but leaves no holes for the ribbon.
+- **The two halves of an egg meet in a band of open loops**, point to point, 4 to 9 mm wide. Other choice: a close edge on both, which looks calmer but leaves no holes for the ribbon.
 - **A hat opens in 3D filled out**, wherever its pattern is opened, and the view is called "Filled out" there, not "Stuffed". Free, On a table and Blocked are one tap away. Other choice: the same name for all pieces.
 - **The number of a surprise is not yet a promise** (version 0). It becomes one at the release, when the designs are frozen too.
 

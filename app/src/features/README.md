@@ -23,7 +23,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 | Design | `#/hats` | `hats/` | Hats from the crown down (`core/hat`); its own side drawing (`drawing.ts`) shows folded ribs, rolled edges, stripes and textures |
 | Pattern | `#/editor/:id?` (`#/pattern/:id?` redirects) | `editor/` | Workspace view "Editor" |
 | Pattern | `#/chart/:id?` | `chart/` | Workspace view "Chart" |
-| Pattern | `#/sim/:id?` | `sim/` | Workspace view "3D"; draws as yarn (`yarnFrames` → `yarnPaths` → `yarnScene`) or as a stitch map (`look.ts`) |
+| Pattern | `#/sim/:id?` | `sim/` | Workspace view "3D"; draws as yarn (`yarnFrames` → `yarnPaths` → `yarnScene`) or as a stitch map (`look.ts`). A hat of the designer is known by its `source:` line and its stitches (`hat.tsx`) and opens filled out, here and beside the counter |
 | Counter | `#/counter/:id?` | `counter/` | Counter and crochet along: the words, and beside them the chart or the piece in 3D as far as it is made (`counter/along/`, `core/along`, docs/crochet_along.md) |
 | Settings | `#/settings` (`#/about` redirects) | `about/` | Settings, My yarns, privacy, about |
 
