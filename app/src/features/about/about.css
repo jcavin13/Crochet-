@@ -36,6 +36,13 @@
 .guide-toc { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0 0 var(--s-4); padding: 0; list-style: none; }
 .guide-toc a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-3); border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: var(--text-sm); text-decoration: none; }
 
+.guide h2, .guide-words > div { scroll-margin-top: calc(var(--topbar-h) + var(--safe-top) + var(--s-3)); }
+.guide-words { margin: 0 0 var(--s-5); }
+.guide-words > div { padding: var(--s-3) var(--s-3); border-bottom: 1px solid var(--border); }
+.guide-words > div[data-asked] { border-radius: var(--radius); background: var(--accent-soft); }
+.guide-words dt { font-weight: 700; }
+.guide-words dd { margin: 2px 0 0; color: var(--ink-2); }
+
 /* ---- back up and restore ---- */
 .about-backup { margin: var(--s-4) 0; }
 .about-backup__row { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-2); }
