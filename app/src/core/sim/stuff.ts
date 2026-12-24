@@ -249,6 +249,11 @@ export interface StuffOptions {
    * and the brim hangs on it. Only the maker of the design knows it: a brim is worked straight on from the band.
    */
   brim?: number;
+  /**
+   * The outline this one piece is known to come to, near enough (puff.ts): the filling begins there and at the stretch asked for, not
+   * from the piece laid out by its counts. The end is the same, to a fraction of the solver's tolerance, in a third of the time or less.
+   */
+  from?: { rounds: { r: number; z: number }[]; over: number };
   /** the filling's shear stiffness over its pressure in every piece, for the audit; the app takes `packedStiffness` */
   mu?: number;
 }
@@ -410,13 +415,23 @@ function onlyThe(out: Uint8Array, s: SpringSet, parts: FillPart[], X: Float64Arr
   };
 }
 
+/** Every round of a piece laid out round the z axis brought to its place in an outline; its stitches keep their angles, and a zigzag its depth. */
+function blownUp(X: Float64Array, s: ClosedSurface, to: { r: number; z: number }[]) {
+  const mid = s.rounds.map((ids) => npMean(ids.map((i) => X[3 * i + 2]))), up = mid[mid.length - 1] >= mid[0] ? 1 : -1;
+  s.rounds.forEach((ids, k) => {
+    const r = npMean(ids.map((i) => Math.sqrt(X[3 * i] * X[3 * i] + X[3 * i + 1] * X[3 * i + 1]))), f = to[k].r / Math.max(r, 1e-6);
+    for (const i of ids) { X[3 * i] *= f; X[3 * i + 1] *= f; X[3 * i + 2] += up * to[k].z - mid[k]; }
+  });
+}
+
 /** The stuffed state of the finished piece as a resumable job. Throws when nothing in it closes (ask `closedParts` first). */
 export function setupStuffing(net: Network, cfg: SimConfig, o: StuffOptions): StuffJob {
   const c = closedParts(net, o.sewn, cfg, o.brim);
   if (!c.ok) throw new Error('This piece does not close, so it cannot be stuffed.');
   const start = startOf(net, cfg, c.surfaces);
   if (!start) throw new Error('The stuffed shape has no start for this piece.');
-  const { X, shift } = start;
+  const { X, shift } = start, known = o.from && c.surfaces.length === 1 && c.surfaces[0].piece < 0 && c.surfaces[0].surface.rounds.length === o.from.rounds.length ? o.from : null;
+  if (known) blownUp(X, c.surfaces[0].surface, known.rounds);
   const { springs } = subProblem(net, new Uint8Array(net.nParticles).fill(1));
   // a skirt or brim worked all round a closed body is hung on it once it is filled (skirt.ts); any other piece
   // that does not close is left out. Meanwhile their springs pull on nothing.
@@ -495,7 +510,8 @@ export function setupStuffing(net: Network, cfg: SimConfig, o: StuffOptions): St
   });
   // (a brim's or a flap's stitches take no part in the filling: leaving them out of that solve saves up to half its time)
   const body = brim || flaps.length ? onlyThe(out, all, parts, X) : { springs: all, parts, x: X, idx: null };
-  const filling = new Filling(body.springs, body.parts, body.x, o.stretch);
+  const filling = known ? new Filling(body.springs, body.parts, body.x, o.stretch, FILL_STIFFNESS, o.stretch) : new Filling(body.springs, body.parts, body.x, o.stretch);
+  if (known) body.parts[0].V0 *= known.over;
   // the filled bodies, and from then on the parts hung on them
   let shown: Float64Array | null = null, hangs: (Hanging | Brim | Flap)[] = [], at = 0;
   const bodies = () => {

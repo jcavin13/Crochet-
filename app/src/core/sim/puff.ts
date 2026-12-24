@@ -1,20 +1,24 @@
 /**
  * How a part comes out when it is stuffed, quickly: its outline alone, every round a circle. The same springs as the Stuffed
  * view (course and wale) and the same filling, blown up until the stitches are stretched by the same amount (core/sim/stuff.ts),
- * but no stitch by stitch solve: a few milliseconds instead of seconds. The planner sizes an animal and places its parts with it.
+ * but no stitch by stitch solve: a few milliseconds instead of seconds. The planner sizes an animal and places its parts with it,
+ * and the Stuffed view of an animal begins there (toy.ts).
  */
 import { simConfig } from '../params';
 import type { RoundRing } from '../project/sewing';
-import { same } from '../sim/detmath';
-import { Lbfgs } from '../sim/lbfgs';
-import { STUFFED_STRETCH } from '../sim/stuff';
+import { same } from './detmath';
+import { Lbfgs } from './lbfgs';
+import { STUFFED_STRETCH } from './stuff';
 
 const TAU = 2 * Math.PI, dist = (a: number, b: number) => Math.sqrt(a * a + b * b);
 /** Stiffness of the filling, and of the bend from one round to the next, against the springs: how it is solved, not where it ends. */
 const FILL = 0.02, BEND = 0.12;
 
+/** `over`: how much more filling there is than room, which gives the pressure. */
+export interface Puffed { rounds: { r: number; z: number }[]; over: number }
 /** Radius and height of every round, stuffed (mm); height 0 is the first ring's middle. */
-export function puffed(rings: readonly RoundRing[]): { r: number; z: number }[] {
+export const puffed = (rings: readonly RoundRing[]): Puffed['rounds'] => puff(rings).rounds;
+export function puff(rings: readonly RoundRing[], stretched: number = STUFFED_STRETCH.firm): Puffed {
   const K = rings.length, kc = simConfig.k_course, kw = simConfig.k_wale, x0 = new Float64Array(2 * K + 1);
   // unknowns: radius and height of every round, then the height of the first ring's middle
   let z = 0;
@@ -58,7 +62,7 @@ export function puffed(rings: readonly RoundRing[]): { r: number; z: number }[] 
     o.run(Infinity);
     x = o.x;
   };
-  for (let k = 0; k < 9; k++) { solve(); const s = stretch(x); if (Math.abs(s - STUFFED_STRETCH.firm) < 2e-3) break; V0 *= same(Math.exp(Math.max(-0.5, Math.min(0.5, 3 * (STUFFED_STRETCH.firm - s))))); }
+  for (let k = 0; k < 9; k++) { solve(); const s = stretch(x); if (Math.abs(s - stretched) < 2e-3) break; V0 *= same(Math.exp(Math.max(-0.5, Math.min(0.5, 3 * (stretched - s))))); }
   const base = x[2 * K];
-  return rings.map((_, k) => ({ r: Math.max(0, x[k]), z: x[K + k] - base }));
+  return { rounds: rings.map((_, k) => ({ r: Math.max(0, x[k]), z: x[K + k] - base })), over: V0 / Math.max(1, volume(x)) };
 }

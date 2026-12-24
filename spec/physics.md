@@ -965,6 +965,9 @@ form, and the form of counts that go up by six, then none, then six is much too 
 folded at both sides: every stitch lies as far from the first ring as it was worked, each round an arc round the ring, half in front and half
 behind, 0.3 stitch widths either side of the middle. A piece `laid flat` keeps its rounds as circles. Pieces of one definition are shaped once.
 
+**Start.** A part is begun from its outline (`puff.ts`): every round a circle, with the same springs and the same filling, solved in a few milliseconds. From there the solve above takes a fifth of the time or less and
+ends in the same shape (under 0.1 mm for heads and bodies; a long thin tube may lie bent by a few millimetres after the one and straight after the other). Other stuffed pieces start as before.
+
 **Placing**, the piece it is sewn to first. The surface normal at the seam is the mean over the triangles within about the part's own radius.
 * *Open edge.* The part's axis lies along the normal. Each stitch of its last round moves along the normal until it lies 0.3 stitch widths off the surface; the mean of these moves
   shifts the whole part, the rest fades out over 2 radii.

@@ -8,7 +8,7 @@ import { buildNetwork } from '../sim/network';
 import { setupStuffing } from '../sim/stuff';
 import { setupToy } from '../sim/toy';
 import { ARMS, EARS, EXTRAS, LEGS, MUZZLES, SPECIES, TAILS, AnimalError, animal, planAnimal, type AnimalDesign, type Species } from '.';
-import { puffed } from './puff';
+import { puffed } from '../sim/puff';
 import { discCounts, flatCounts, pointCounts, solidCounts, eggDown } from './shape';
 import { ringsOf } from '../project/sewing';
 

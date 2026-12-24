@@ -11,7 +11,7 @@ import { stitchParam } from '../params';
 import { same } from '../sim/detmath';
 import { ringsOf, spotAngle, spotPoint, type RoundRing } from '../project/sewing';
 import type { Facing, Way } from '../graph/types';
-import { puffed } from './puff';
+import { puffed } from '../sim/puff';
 import { GROWS, roundsOf } from './shape';
 import type { PieceDef, PieceRound, Role, SewLine } from './types';
 

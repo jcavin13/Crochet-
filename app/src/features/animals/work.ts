@@ -26,8 +26,8 @@ export interface Made {
   /** milliseconds it took so far, and how many parts were shaped anew */
   ms: number; shaped: number;
 }
-/** Beyond this many stitches there is a pattern, but no picture: it would take minutes to work out, and much memory to draw. */
-export const TOO_MANY = 12000;
+/** Beyond this many stitches there is a pattern, but no picture: it would take much memory to draw. */
+export const TOO_MANY = 24000;
 export type Answer = { ok: true; made: Made } | { ok: false; message: string };
 
 /** What decides an animal's stitches: not its name, nor its colours. */

@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
-import { roundStitches } from '../project/sewing';
+import { ringsOf, roundStitches } from '../project/sewing';
 import { buildNetwork } from './network';
+import { puff } from './puff';
 import { createSim } from './sim';
 import { closedParts, setupStuffing } from './stuff';
 import { isToy, setupToy } from './toy';
@@ -243,3 +244,21 @@ describe('the rest of the view', () => {
     expect(isToy(buildNetwork(compilePattern(HEAD + BODY.replace('piece Body:\n', '')).pattern!.graph, paramsFor(undefined), simConfig))).toBe(false);
   });
 });
+
+describe('a part that is begun from its outline', () => {
+  it('comes to the shape it comes to from its counts, with a fraction of the work', () => {
+    // a head with a neck, and a flat round body like the whale's: the slowest kinds
+    const HEAD = [6, 12, 18, 24, 30, 36, 36, 42, 48, 48, 54, 54, 54, 48, 48, 42, 36, 30, 24, 24], WIDE = [6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 66, 66, 60, 54, 48, 42, 36, 30, 24, 18, 12, 6];
+    const words = (c: number[]) => `notation: 2\nparams: dk-3_4.0mm\n${c.map((n, k) => { const p = c[k - 1], d = n - (p ?? 0); return `Rnd ${k + 1}: ${!k ? 'mr, 6 sc in ring' : !d ? 'sc in each st around' : d > 0 ? (p === 6 ? 'inc x6' : `*${p / 6 - 1} sc, inc* x6`) : p === 12 ? 'dec x6' : `*${p / 6 - 2} sc, dec* x6`}. (${n})`; }).join('\n')}\n`;
+    for (const counts of [HEAD, WIDE]) {
+      const c = compilePattern(words(counts)); expect(c.diagnostics).toEqual([]);
+      const g = c.pattern!.graph, net = buildNetwork(g, paramsFor(c.pattern!), simConfig), from = puff(ringsOf(g, { firstRound: 0, lastRound: g.rounds.length - 1 }, net.params), 0.08), o = { stretch: 0.08, sewn: true, mu: 0 };
+      const a = setupStuffing(net, simConfig, o), b = setupStuffing(net, simConfig, { ...o, from }); a.run(Infinity); b.run(Infinity);
+      const X = a.positions(), Y = b.positions(), far = (P: Float64Array, i: number, j: number) => Math.hypot(P[3 * i] - P[3 * j], P[3 * i + 1] - P[3 * j + 1], P[3 * i + 2] - P[3 * j + 2]), n = net.nNodes;
+      for (let i = 0; i < n; i++) for (const j of [0, n >> 1, n - 1]) expect(Math.abs(far(X, i, j) - far(Y, i, j))).toBeLessThan(0.1);
+      expect(b.converged()).toBe(true); expect((b.filling as { iterations: number }).iterations).toBeLessThan(0.35 * (a.filling as { iterations: number }).iterations);
+      expect(b.report().stretch).toBeCloseTo(0.08, 3);
+    }
+  }, 30000);
+});
+

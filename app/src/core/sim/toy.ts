@@ -20,6 +20,7 @@ import { ringsOf, roundStitches } from '../project/sewing';
 import { axisOf, closedSurface, volume, type ClosedSurface } from './closedSurface';
 import { npMean } from './detmath';
 import type { Network } from './network';
+import { puff } from './puff';
 import { outlineDistance, type Outline } from './skirt';
 import type { StuffJob, StuffOptions, StuffReport } from './stuff';
 
@@ -445,7 +446,8 @@ export function setupToy(net: Network, cfg: SimConfig, o: StuffOptions, stuff: (
     else if (kind === 'flat') shapes.set(key, pressed(N, params, (r as { surface: ClosedSurface }).surface));
     // evenly filled, like air (mu 0). Packed fibre would hold each part to its own form, and the form of counts that go up by six,
     // then none, then six is much too squat: a head with a neck came out a fifth lower than its rounds are long
-    else { const job = stuff(N, cfg, { stretch: o.stretch, sewn: true, mu: o.mu ?? 0 }); jobs.set(key, { job, surface: job.surfaces[0], net: N }); }
+    // It is begun from its outline, worked out in a few milliseconds.
+    else { const from = o.mu ? undefined : puff(ringsOf(N.graph, { firstRound: 0, lastRound: N.graph.rounds.length - 1 }, params), o.stretch), job = stuff(N, cfg, { stretch: o.stretch, sewn: true, mu: o.mu ?? 0, ...(from ? { from } : {}) }); jobs.set(key, { job, surface: job.surfaces[0], net: N }); }
   }
   const list = [...jobs.values()], gathered = new Set<number>();
   let whole: { X: Float64Array; report: ToyReport } | null = null, done = 0;
