@@ -35,7 +35,7 @@ export function HatCard({ plan, units, onShow, onNotes }: { plan: HatPlan; units
       <div className="ht-hat__text">
         <p className="ht-hat__name">{plan.design.title}</p>
         <p className="ht-hat__size" aria-live="polite"><strong><span>{length(f.circumferenceCm, units)} around,</span> <span>{length(f.lengthCm, units)} long</span></strong></p>
-        <p className="ht-hat__for">For a {length(plan.headCm, units)} head. {plan.stitches} stitches.{plan.flaps && ` Flaps ${length(plan.flaps.widthCm, units)} wide, ${length(plan.flaps.depthCm, units)} deep.`}</p>
+        <p className="ht-hat__for">For a {length(plan.headCm, units)} head. {plan.stitches} stitches.{plan.flaps && ` Flaps ${length(plan.flaps.widthCm, units)} by ${length(plan.flaps.depthCm, units)}.`}</p>
         <div className="ht-btns">
           <Button size="sm" onClick={() => onShow('pattern')}>Pattern</Button>
           <Button size="sm" icon="cube" aria-label="Show in 3D" onClick={() => onShow('3d')}>3D</Button>
@@ -92,7 +92,7 @@ export function Results({ plan, units, tab, onTab, compiled, title, onTitle, ope
       </>)}
       {panel('chart', tab === 'chart' && (pattern ? <>
         <div className="ht-chart"><ChartView pattern={pattern} params={plan.params} /></div>
-        <p className="ht-note">Seen from the top, laid flat: the sides stand up in the real hat, so their rounds are drawn too wide.</p>
+        <p className="ht-note">Seen from the top, laid flat: the sides stand up in the real hat, so their rounds are drawn too wide.{plan.flaps && ' The flaps are pieces of their own, beside it: choose one to see its stitches.'}</p>
       </> : wait))}
       {panel('3d', show3d && (pattern
         ? <Suspense fallback={<p className="ht-wait small muted" role="status">Loading the 3D view…</p>}>

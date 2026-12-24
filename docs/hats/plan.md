@@ -13,7 +13,8 @@ has now; sections 2 and 3 are wishes, none of them needed for version 1.
 4. **What the stitches do to the size:** planned and real, in words; in yellow above 4 %.
 5. **Who is it for?** Size or own measurement (cm or inches), fit, ease in % and cm, length.
 6. **Yarn and stitch.** Yarn and hook, stitch, "Your gauge". While it is empty: "Estimated. Make a swatch."
-7. **Shape.** Crown, brim (six pictures), rib, depth of the brim. What does not fit is greyed out, with the reason.
+7. **Shape.** Crown, brim (six pictures), rib, depth of the brim. **Earflaps:** a switch, the hat from the front, the side
+   and the back, width, depth, colour; ties for grown heads only. What does not fit is greyed out, with the reason.
 8. **Colours, texture.** Up to five colours, stripes one by one or all over, up to two bands of texture.
 9. **Results** in tabs: Pattern, Chart, 3D, Yarn (per colour), Heads (the ten sizes, too tight to too loose).
 
@@ -21,7 +22,7 @@ On a wide screen 5 to 8 are the left column; 3, 4 and 9 the right one. The page 
 stored designs with care, and remembers a gauge for each yarn and stitch.
 
 Not in version 1: opening a saved hat again in the designer (it is saved as a pattern; the store knows only the
-round-lace and pixel designers), earflaps, a pompom, a link that carries a design.
+round-lace and pixel designers), a pompom, a link that carries a design.
 
 ## 2. 3D
 
@@ -62,9 +63,11 @@ None of these is needed for version 1. In the order they would help:
 2. **`gauge:` header.** A pattern made to someone's own gauge has no yarn of the app behind it. Editor, 3D and yarn
    estimate fall back to the usual sizes.
 3. **Crown up in "On a table"**, and a hat's brim as its foot.
-4. **Earflaps.** One flap worked on part of the last round compiles. Two do not: the second needs "skip n stitches of
-   the last round of the hat" from another piece, which is a syntax error. Flaps also lose the hollow and filled-out
-   views, because rows and rounds are mixed. Left out of version 1.
+4. **An edging round a hat with flaps.** Earflaps are built (principles.md, section 6), but one round of sc along the
+   hat's edge, down a flap, round its tip and up again cannot be written so that a person can read it. A flap has no
+   foundation row, so both its slopes are one side (side 2) and cannot be named one by one; and `next row end` after
+   `12th row end` starts again at the beginning. It takes a name for each slope ("the row ends of Right flap, from Row 1
+   up") and a cursor that goes on from an ordinal.
 5. **Fold and roll.** The 3D view shows a folded rib and a rolled edge at full depth, not turned up.
 6. **Bulky (5) and super bulky (6) yarns** in the stitch sizes. The page has both, scaled from worsted; a pattern in
    them opens in the editor and 3D view with the usual worsted sizes.

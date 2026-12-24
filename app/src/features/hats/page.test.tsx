@@ -82,7 +82,7 @@ describe('the hat page', () => {
     expect(text(off)).toContain('Add earflaps'); expect(text(off)).not.toContain('Width of a flap');
     const html = on({}), t = text(html);
     for (const v of ['front', 'side', 'back']) expect(html).toContain(`The hat with its flaps, ${v}`);
-    expect(t).toMatch(/Width of a flap 9\.1 cm/); expect(t).toMatch(/Depth of a flap 9\.3 cm/); expect(t).toMatch(/13 cm apart at the back and 20\.8 cm at the front/); expect(t).toContain('Flaps 9.1 cm wide, 9.3 cm deep.');
+    expect(t).toMatch(/Width of a flap 9\.1 cm/); expect(t).toMatch(/Depth of a flap 9\.3 cm/); expect(t).toMatch(/13 cm apart at the back and 20\.8 cm at the front/); expect(t).toContain('Flaps 9.1 cm by 9.3 cm.');
     expect(t).toMatch(/piece Left flap/);
     const ties = (h: string) => /role="switch"[^>]*\/><span[^>]*><\/span><span>Ties<\/span>/.test(h);
     for (const z of HEAD_SIZES) {
