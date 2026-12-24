@@ -9,7 +9,7 @@ const RED: BallColor = { name: 'Holly red', hex: '#a83232' }, GOLD: BallColor = 
 const PINE: BallColor = { name: 'Pine', hex: '#3f6a55' }, SILVER: BallColor = { name: 'Silver grey', hex: '#c3c5c8' };
 
 const style = (id: string, label: string, blurb: string, idea: Idea, construction: Construction, order: number, diameterCm: number, color: BallColor, form?: number, second?: BallColor): BallStyle =>
-  ({ id, label, blurb, design: { title: label, threadId: THREAD, diameterCm, order, construction, idea, ...(form === undefined ? {} : { form }), color, ...(second ? { second } : {}) } });
+  ({ id, label, blurb, design: { title: label, threadId: THREAD, diameterCm, order, construction, idea, ...(form ? { form } : {}), color, ...(second ? { second } : {}) } });
 
 export const BALL_STYLES: readonly BallStyle[] = [
   style('first-frost', 'First frost', 'A solid star at each end, diamonds between its points, and an open net where the halves meet.', 'star', 'halves', 6, 9, WHITE),
@@ -42,7 +42,7 @@ export const BALL_STYLES: readonly BallStyle[] = [
 export const ballStyle = (id: string): BallStyle | undefined => BALL_STYLES.find((s) => s.id === id);
 
 /** The designs shown first where there is room for a few only: unlike one another, and in every construction. */
-const FIRST: readonly string[] = ['first-frost', 'winding-ribbon', 'mistletoe', 'paper-lantern', 'fir-cone', 'slow-eddy'];
+const FIRST: readonly string[] = ['first-frost', 'candy-cane', 'winter-wood', 'winding-ribbon', 'holly-berries', 'feather-crown'];
 /** So many designs that look different from one another: those above, and in place of one that is gone, others with an idea not shown yet. */
 export function showcase(n: number, of: readonly BallStyle[] = BALL_STYLES): BallStyle[] {
   const out = FIRST.flatMap((id) => of.filter((s) => s.id === id)).slice(0, n);

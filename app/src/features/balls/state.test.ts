@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BALL_STYLES, ballStyle } from '@/core/ball';
+import { BALL_STYLES, ballStyle, IDEAS } from '@/core/ball';
 import { STATE_KEY, change, cleanBallsState, cleanDesign, designOf, initialBallsState, keepOf, openDesign, savedBall, seen, settle, styleShown, surprised, withStyle } from './state';
-import { across, BALLOONS, balloonFor, balloonOf, contrast, filters, ideaWord, oneUnit, THREAD_COLORS } from './words';
+import { across, BALLOONS, balloonFor, balloonOf, contrast, filters, ideaWord, oneUnit, passes, THREAD_COLORS } from './words';
 
 const S0 = initialBallsState();
 describe('the state of the lace ball page', () => {
@@ -69,7 +69,10 @@ describe('words', () => {
     expect(across(9.14, 'cm')).toBe('9.1\u00a0cm (3.6\u00a0in)'); expect(across(9.14, 'in')).toBe('3.6\u00a0in (9.1\u00a0cm)'); expect(oneUnit(8, 'cm')).toBe('8\u00a0cm');
   });
   it('filters count the designs; an idea without a name of its own goes by its word', () => {
-    const f = filters(BALL_STYLES); expect(f[0]).toMatchObject({ value: 'all', n: BALL_STYLES.length }); expect(f.slice(1).reduce((n, x) => n + x.n, 0)).toBe(BALL_STYLES.length);
+    const f = filters(BALL_STYLES), way = f.filter((x) => x.value !== 'all' && x.value !== 'two'); expect(f[0]).toMatchObject({ value: 'all', n: BALL_STYLES.length }); expect(way).toHaveLength(3); expect(way.reduce((n, x) => n + x.n, 0)).toBe(BALL_STYLES.length);
+    expect(f[f.length - 1]).toEqual({ value: 'two', label: 'Two colours', n: 5 }); for (const x of f) expect(BALL_STYLES.filter((s) => passes(x.value, s))).toHaveLength(x.n);
+    // every idea and every variant has a name of its own
+    expect(new Set(IDEAS.map(ideaWord)).size).toBe(IDEAS.length); expect(IDEAS.filter((i) => ideaWord(i).toLowerCase() === i)).toEqual(['star', 'scales', 'chequers', 'stripes']); // (the others go by more than their own word)
     expect(filters(BALL_STYLES.filter((s) => s.design.construction === 'spiral')).map((x) => x.value)).toEqual(['all', 'spiral']);
     expect(ideaWord('star')).toBe('Star'); expect(ideaWord('snow-drift' as never)).toBe('Snow drift');
   });

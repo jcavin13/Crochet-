@@ -86,13 +86,15 @@ export const randomOf = (seed: number): Rand => prng((Math.imul(seed >>> 0, 0x9e
 /** One draw, not looked at yet. */
 export function drawBall(r: Rand, seed: number, keep: BallKeep = {}): BallDesign {
   const cm = keep.diameterCm ?? 6 + 0.5 * Math.floor(9 * r());
-  const way: Construction = keep.construction ?? (keep.idea ? pick(r, WAYS[keep.idea]) : weighted(r, [['halves', 3.4], ['one-piece', 4.8], ['spiral', 1.4]] as const));
-  const ideas = (Object.keys(WAYS) as Idea[]).filter((i) => WAYS[i].includes(way) && (i !== 'pineapple' || cm >= 9)).map((i) => [i, LIKED[i]] as const);
+  const way: Construction = keep.construction ?? (keep.idea ? pick(r, WAYS[keep.idea]) : weighted(r, ([['halves', 3.4], ['one-piece', 4.8], ['spiral', 1.4]] as const).filter(([w]) => !keep.second || TWO_COLOURS.some((i) => WAYS[i].includes(w)))));
+  const all = (Object.keys(WAYS) as Idea[]).filter((i) => WAYS[i].includes(way) && (i !== 'pineapple' || cm >= 9)), both = keep.second ? all.filter((i) => TWO_COLOURS.includes(i)) : [];
+  // (a second colour that is settled is to be seen; a spiral has no use for it)
+  const ideas = (both.length ? both : all).map((i) => [i, LIKED[i]] as const);
   const idea = keep.idea ?? weighted(r, ideas), spiral = way === 'spiral';
   const kept = keep.order !== undefined && (spiral ? keep.order >= LOOPS_IN_TURN.least : keep.order <= 12) && (idea !== 'ribbon' || RIBBON_TURNS.includes(keep.order));
   const order = kept ? keep.order! : weighted(r, suited(idea, cm)), forms = FORMS[idea]?.length ?? 1, form = Math.floor(r() * forms), picots = PICOTS.includes(idea) && r() < 0.35;
   // stripes need both colours; the others may have them
-  const two = !!keep.second || idea === 'stripes' || (TWO_COLOURS.includes(idea) && r() < 0.4), color = keep.color ?? pick(r, COLORS);
+  const two = idea === 'stripes' || (TWO_COLOURS.includes(idea) && (!!keep.second || r() < 0.4)), color = keep.color ?? pick(r, COLORS);
   return {
     title: pick(r, NAMES[idea]), threadId: keep.threadId ?? 'thread-10_1.5mm', ...(keep.hookMm ? { hookMm: keep.hookMm } : {}), diameterCm: cm, order, construction: way, idea,
     ...(form ? { form } : {}), ...(picots ? { picots } : {}), color, ...(two ? { second: keep.second ?? second(r, color) } : {}), seed,

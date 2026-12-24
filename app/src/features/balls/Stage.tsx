@@ -1,6 +1,6 @@
 /** The ball itself: the picture, how large a balloon it takes, what to know about it, and "Surprise me" beside it. */
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
-import { BALLOON_WARNING, type BallDesign, type BallPlan } from '@/core/ball';
+import { BALLOON_WARNING, formsOf, type BallDesign, type BallPlan } from '@/core/ball';
 import { hash64 } from '@/app/frozen/key';
 import { compilePattern } from '@/core/notation';
 import { Button, Icon } from '@/ui';
@@ -36,6 +36,9 @@ export function Stage({ shown, tried, design, balloon, units }: { shown: Shown; 
   </figure>);
 }
 
+/** "About 53 m (58 yd) of thread, 25 m (28 yd) of it Holly red": the same on the page and on paper. */
+export const thread = (p: BallPlan): string => { const len = (m: number) => `${Math.ceil(m)}\u00a0m (${Math.ceil(m * 1.0936)}\u00a0yd)`; return `About ${len(p.threadM)} of thread${p.secondM && p.design.second ? `, ${len(p.secondM)} of it ${p.design.second.name}` : ''}`; };
+
 /** "Blow the balloon up to 8 cm (3.1 in)", and what it may be. */
 export function Facts({ shown, units, children }: { shown: Shown; units: Units; children?: ReactNode }) {
   const p = shown.plan, on = shown.stage === 'tried', b = p?.balloon;
@@ -45,7 +48,7 @@ export function Facts({ shown, units, children }: { shown: Shown; units: Units; 
       <p className="lb-facts__line" aria-live="polite">{p && b && on
         ? <>Blow the balloon up to that size.{b.toCm ? <> The lace is taut from {oneUnit(b.fromCm, units)}; do not go beyond {oneUnit(b.toCm, units)}.</> : <> The lace is taut from {oneUnit(b.fromCm, units)}.</>}</>
         : p ? 'Being tried on its balloon. The size may still change a little.' : ' '}</p>
-      <p className="lb-facts__line">{p ? <>{WAY_WORDS[p.design.construction].label}. {p.stitches} stitches. About {Math.ceil(p.threadM)} m ({Math.ceil(p.threadM * 1.0936)} yd) of thread, some to spare.</> : ' '}</p>
+      <p className="lb-facts__line">{p ? <>{WAY_WORDS[p.design.construction].label}. {p.stitches} stitches. {thread(p)}, some to spare.</> : ' '}</p>
       <p className="lb-facts__est"><strong>Estimated.</strong> The stitch sizes are usual ones, and how far your thread stretches is not measured. Go by the lace: it should be taut all round.</p>
       {children}
     </div>
@@ -68,7 +71,7 @@ export function Notes({ shown, near, design, units, onTake }: { shown: Shown; ne
 
 /** What is different, for a button: "8.5 cm", "7 repeats". */
 export function difference(a: BallDesign, b: BallDesign, units: Units): string {
-  const out = [...(a.diameterCm === b.diameterCm ? [] : [oneUnit(b.diameterCm, units) === oneUnit(a.diameterCm, units) ? `${b.diameterCm} cm` : oneUnit(b.diameterCm, units)]), ...(a.order === b.order ? [] : [`${b.order} ${b.construction === 'spiral' ? 'loops a turn' : 'repeats'}`]), ...((a.form ?? 0) === (b.form ?? 0) ? [] : ['the other variant'])];
+  const out = [...(a.diameterCm === b.diameterCm ? [] : [oneUnit(b.diameterCm, units) === oneUnit(a.diameterCm, units) ? `${b.diameterCm} cm` : oneUnit(b.diameterCm, units)]), ...(a.order === b.order ? [] : [`${b.order} ${b.construction === 'spiral' ? 'loops a turn' : 'repeats'}`]), ...((a.form ?? 0) === (b.form ?? 0) ? [] : [formsOf(b.idea).length > 2 ? 'another variant' : 'the other variant'])];
   return out.join(', ') || 'that ball';
 }
 

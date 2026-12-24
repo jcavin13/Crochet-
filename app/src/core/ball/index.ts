@@ -14,4 +14,5 @@ export { ballThreads, formsOf, ideasOf, leastOf, liesWell, mostOf, nearBy, neare
 export { BALL_GENERATOR_VERSION, ballFaults, randomBall, randomPlan, solidity, type BallKeep } from './generate';
 export { LOOPS_IN_TURN, RIBBON_TURNS } from './spiral';
 export { ballText, BALLOON_WARNING, dressText, chartText, finishing, inTerms, makingUp } from './text';
+export { inksAt } from './ink';
 export { around } from './model';

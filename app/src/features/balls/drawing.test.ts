@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BALL_STYLES, sketchBall } from '@/core/ball';
+import { BALL_STYLES, inksAt, sketchBall } from '@/core/ball';
 import { drawBall } from './drawing';
 
 const numbers = (d: string) => (d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
@@ -17,6 +17,19 @@ describe('the quick drawing', () => {
   it('puffs are drawn thick, and other designs have none', () => {
     const of = (id: string) => drawBall(sketchBall(BALL_STYLES.find((s) => s.id === id)!.design));
     expect(of('mistletoe').threads[0].lines.thick.length).toBeGreaterThan(200); expect(of('one-thread').threads[0].lines.thick).toBe('');
+  });
+  it('stripes within a round: both colours, side by side in every round, as many lines as in one', () => {
+    for (const id of ['candy-cane', 'ric-rac']) {
+      const p = sketchBall(BALL_STYLES.find((s) => s.id === id)!.design), D = drawBall(p), [a, b] = D.threads.map((t) => Object.values(t.lines).join('').split('M').length - 1);
+      expect(D.threads.map((t) => t.mark), id).toEqual(['A', 'B']); expect(Math.min(a, b) / Math.max(a, b), id).toBeGreaterThan(0.7);
+      // each stitch is drawn in the colour the written round works it in
+      for (const r of p.rounds.slice(0, -1)) {
+        const ink = inksAt(r), sts = r.tier.spots.map((x, k) => (x.e.kind === 'st' ? ink[k] : '')).join(''); expect(sts, `${id} ${r.n}`).toMatch(/^(A+B+A*|B+A+B*)$/);
+        expect(r.text.includes('change to B') && r.text.includes('change to A'), `${id} ${r.n}`).toBe(true);
+      }
+    }
+    // whole rounds by turns
+    const p = sketchBall(BALL_STYLES.find((s) => s.id === 'red-roofs')!.design); expect(new Set(p.rounds.map((r) => new Set(inksAt(r)).size))).toEqual(new Set([1])); expect(drawBall(p).threads).toHaveLength(2);
   });
   it('a round worked with a second thread is drawn with it; a ball of one colour has one', () => {
     const p = sketchBall(BALL_STYLES[0].design), one = drawBall(p), two = drawBall({ ...p, rounds: p.rounds.map((r, k) => (k % 2 ? Object.assign({}, r, { ink: 'B' as const }) : r)) }), size = (d: typeof one) => d.threads.reduce((n, t) => n + Object.values(t.lines).join('').length, 0);
