@@ -39,7 +39,8 @@ describe('the card of a cone', () => {
       // the bars stand clear of it
       for (let u = 0; u <= BARS.wide; u += 2) for (let v = 0; v <= BARS.high; v += 2) expect(inside(e, { x: x.bars.x + u, y: x.bars.y + v })).toBe(false);
       expect(x.bars.x).toBeGreaterThanOrEqual(0); expect(x.bars.x + BARS.wide).toBeLessThanOrEqual(SHEET.wide); expect(x.bars.y + BARS.high).toBeLessThanOrEqual(SHEET.high);
-      // the words lie on it, the glue's on its flap
+      // the words lie on it, the glue's on its flap; those along the line are clear of it (they are some 36 mm long and 2.6 mm high)
+      { const t = (x.ends.turn * Math.PI) / 180, foot = x.outer - 10; for (const u of [-18, 0, 18]) for (const v of [0, 2.6]) { const r = Math.hypot(x.ends.x + u * Math.cos(t) + v * Math.sin(t) - x.apex.x, x.ends.y + u * Math.sin(t) - v * Math.cos(t) - x.apex.y); expect(r).toBeLessThan(foot - 0.8); expect(r).toBeGreaterThan(foot - 9); } }
       expect(inside(e, x.title)).toBe(true); expect(inside(e, x.glue)).toBe(true); expect(inside(e, x.ends)).toBe(true); for (const k of [-16, 16]) { const t = (x.title.turn * Math.PI) / 180; expect(inside(e, { x: x.title.x + k * Math.cos(t), y: x.title.y + k * Math.sin(t) }), 'its name').toBe(true); } for (const w of [x.title, x.glue, x.ends]) expect(Math.abs(w.turn)).toBeLessThanOrEqual(90);
     }
   });

@@ -90,11 +90,13 @@ function piece(s: Parameters<typeof on>[1], bars: Point, n: number, of: number, 
   const mid = (inner + foot) / 2, right = (x: number) => { let t = -x * R2D; while (t > 90) t -= 180; while (t <= -90) t += 180; return t; };
   // (words go across the piece, down the length of a slim one)
   const glue = at(o, mid, b), across = 2 * half * mid > 48, away = { x: Math.cos(b), y: -Math.sin(b) };
+  // along the line where the lace ends, clear of it: the line bends away from the ends of the words, and their tops may be on its side
+  const turn = right(way), t = turn / R2D, tops = Math.sin(t) * Math.sin(way) - Math.cos(t) * Math.cos(way) > 0, clearOf = foot - (18 * 18) / (2 * foot) - (tops ? 4 : 1.6);
   return {
     kind: 'card', n, of, apex: o, way, inner, outer, angle,
     cut: `M${p(at(o, inner, a))}L${p(at(o, outer, a))}${arc(outer, b, 0)}L${p(flap[2])}L${p(flap[1])}L${p(flap[0])}${arc(inner, a, 1)}Z`,
     fold: `M${p(at(o, inner, b))}L${p(at(o, outer, b))}`, foot: `M${p(at(o, foot, a))}${arc(foot, b, 0)}`, ticks,
-    title: { ...at(o, mid, way), turn: right(across ? way : way - Math.PI / 2) }, glue: { x: glue.x + 5.6 * away.x, y: glue.y + 5.6 * away.y, turn: right(b - Math.PI / 2) }, ends: { ...at(o, foot - 3, way), turn: right(way) }, bars,
+    title: { ...at(o, mid, way), turn: right(across ? way : way - Math.PI / 2) }, glue: { x: glue.x + 5.6 * away.x, y: glue.y + 5.6 * away.y, turn: right(b - Math.PI / 2) }, ends: { ...at(o, clearOf, way), turn }, bars,
   };
 }
 
