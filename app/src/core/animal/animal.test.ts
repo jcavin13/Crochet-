@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
+import { chartFaults, layoutChart } from '../chart';
+import { analyzeSymmetry } from '../symmetry';
 import { buildNetwork } from '../sim/network';
 import { setupStuffing } from '../sim/stuff';
 import { setupToy } from '../sim/toy';
@@ -202,6 +204,18 @@ describe('shapes', () => {
       expect(Math.abs(Math.max(...z) - Math.min(0, ...z) - r.height), `${s} ${name} height`).toBeLessThan(5);
       expect(Math.abs(2 * Math.max(...q.map((v) => v.r)) - r.width), `${s} ${name} width`).toBeLessThan(3);
     }
+  });
+});
+
+describe('in the chart', () => {
+  for (const s of ['bear', 'sheep', 'penguin', 'dragon', 'octopus'] as const) it(`${s}: every part drawn true, side by side, its closing half next to it`, () => {
+    const g = compiled(PLANS.get(s)!.text).graph, L = layoutChart(g, PLANS.get(s)!.params);
+    expect(chartFaults(L, g)).toEqual([]);
+    expect(L.project!.problems).toEqual([]);
+    const box = L.project!.pieces.map((P) => { const n = L.nodes.slice(P.firstNode, P.lastNode + 1), x = n.map((q) => q.x), y = n.map((q) => q.y); return { name: P.name, x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; });
+    box.forEach((a, i) => box.slice(i + 1).forEach((b) => expect(a.x1 + 1 < b.x0 || b.x1 + 1 < a.x0 || a.y1 + 1 < b.y0 || b.y1 + 1 < a.y0, `${a.name} and ${b.name}`).toBe(true)));
+    // an ear worked in two halves is not "almost 3-fold"
+    expect(analyzeSymmetry(g).defects).toEqual([]);
   });
 });
 

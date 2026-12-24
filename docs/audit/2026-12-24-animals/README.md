@@ -26,6 +26,8 @@ Scripts run from `app/` with `APP=$PWD npx tsx --tsconfig tsconfig.json ../docs/
   from 0.75 to 1.35: one, a back wing over a thick tail, and the pattern says so.
 * **Size.** The head's top is within 4 % of the height asked in all 34 cases solved. No stitch of one piece lies inside another.
 * **Broken on purpose.** All 22 faults put into the code were noticed. Three were missed at first and got tests of their own (an edge that does not lie on its surface, a part that does not rest, a patch that sinks in).
+* **The other tabs.** The chart of a whole animal was refused at first (parts on top of each other, narrowing rounds taken for faults); it is now a sheet with every part beside the next. The counter goes through the parts
+  and ends with the list of sewing lines. US and UK texts carry the same sewing.
 * **Read as a crocheter** (bear, sheep, penguin): two faults no check had seen. The penguin's safety eyes go through the patches and the body, and the body was closed before the pattern came to them; the pattern now
   stops for them while the head is open, and a test looks for that in every animal. "11 stitches lie between the arms" counted one too many.
 

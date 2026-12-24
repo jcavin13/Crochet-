@@ -215,8 +215,8 @@ function nearestVertex(V: Pt[], p: Pt, skip?: number): number {
   return bj;
 }
 
-function circlePath(r: number): string {
-  return `M${r3(-r)} 0a${r3(r)} ${r3(r)} 0 1 0 ${r3(2 * r)} 0a${r3(r)} ${r3(r)} 0 1 0 ${r3(-2 * r)} 0Z`;
+function circlePath(r: number, c: Pt = { x: 0, y: 0 }): string {
+  return `M${r3(c.x - r)} ${r3(c.y)}a${r3(r)} ${r3(r)} 0 1 0 ${r3(2 * r)} 0a${r3(r)} ${r3(r)} 0 1 0 ${r3(-2 * r)} 0Z`;
 }
 
 /** Lay out one piece in its own frame, with its outline and sides (local coordinates). */
@@ -263,7 +263,9 @@ function localPiece(g: Graph, P: Piece, view: PieceView, S: PieceSides, L0: Char
     vertexOfCorner = cornerPos.map((p) => (p ? nearestVertex(outline, p) : -1));
   } else if (S.shape === 'circle' || (L.mode === 'radial' && S.shape !== 'rows')) {
     shape = 'circle';
-    const R = (last ? Math.max(last.r, 0.3) : 1) + EDGE_PAD;
+    // (a stuffed part that closes: its outline is that of the opening half, the closing one is drawn beside it)
+    const widest = g.sewing && L.closed ? Math.max(...L.rounds.filter((r) => r.first >= 0 && !r.center).map((r) => r.r)) : last?.r;
+    const R = (widest !== undefined ? Math.max(widest, 0.3) : 1) + EDGE_PAD;
     for (let k = 0; k < 36; k++) { const a = (TAU * k) / 36; outline.push({ x: R * Math.cos(a), y: -R * Math.sin(a) }); }
     if (S.shape === 'circle' && S.points) {
       points = S.points.map((ix) => {
@@ -301,7 +303,7 @@ function localPiece(g: Graph, P: Piece, view: PieceView, S: PieceSides, L0: Char
       return `M${pts.map((p) => `${r3(p.x)} ${r3(p.y)}`).join('L')}`;
     }
     if (R.frame) return framePath(R.frame, R.r);
-    if (L.mode === 'radial') return circlePath(Math.max(0.15, R.r));
+    if (L.mode === 'radial') return circlePath(Math.max(0.15, R.r), g.sewing ? R.center : undefined);
     let lo = Infinity, hi = -Infinity, y = 0, c = 0;
     for (let id = R.first; id <= R.last; id++) { const nd = L.nodes[id]; lo = Math.min(lo, nd.x); hi = Math.max(hi, nd.x); y += nd.y; c++; }
     void k;
@@ -311,6 +313,29 @@ function localPiece(g: Graph, P: Piece, view: PieceView, S: PieceSides, L0: Char
 }
 
 /* ------------------------------------------------------------------ placement */
+
+/**
+ * Parts that are sewn on in space have no flat place: they are set out like letters on a page, in rows,
+ * each as wide as its whole chart (a closed part's second disc included).
+ */
+function setOut(order: readonly number[], locals: ReadonlyMap<number, LocalPiece>, place: Map<number, PiecePlacement>) {
+  const GAP = 2, box = order.map((id) => {
+    const lp = locals.get(id)!, b = emptyB();
+    for (const nd of lp.layout.nodes) grow(b, nd, 0.8);
+    for (const p of lp.outline) grow(b, p);
+    return { id, b, w: b.maxX - b.minX, h: b.maxY - b.minY };
+  });
+  const wide = Math.max(...box.map((x) => x.w), 1.25 * Math.sqrt(box.reduce((s, x) => s + (x.w + GAP) * (x.h + GAP), 0)));
+  let y = 0;
+  for (let i = 0; i < box.length;) {
+    let j = i, w = 0;
+    while (j < box.length && (j === i || w + box[j].w <= wide)) w += box[j++].w + GAP;
+    const h = Math.max(...box.slice(i, j).map((x) => x.h));
+    let x = 0;
+    for (const p of box.slice(i, j)) { place.set(p.id, { x: x - p.b.minX, y: y + h / 2 - (p.b.minY + p.b.maxY) / 2, rot: 0 }); x += p.w + GAP; }
+    y += h + GAP; i = j;
+  }
+}
 
 interface Edge extends PlaceEdge {
   method: string;
@@ -487,6 +512,7 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
   const sol = solvePlacements({ order, faces, edges, place: placeFor, unitsPerMm: 1 / mmPerUnit });
   for (const [id, k] of sol.face) { const vs = variants.get(id); if (vs) locals.set(id, vs[k]); }
   const place = sol.place;
+  if (graph.sewing) setOut(order, locals, place);
   const placedBy = sol.placedBy as Map<number, ChartPiece['placedBy']>;
   const placeScale = sol.placeScale;
   const centreOf = (id: number) => { const lp = locals.get(id)!; return placePt(place.get(id)!, centroid(lp.outline)); };

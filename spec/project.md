@@ -327,6 +327,8 @@ mouth on Muzzle: in K, from st 1 of Rnd 1 to st 1 of Rnd 3 and from st 5 of Rnd 
   23 080 texts with such a line put into them were all errors for the compiler before, and the compiled form of 1345 built-in texts is unchanged
   (`docs/audit/2026-12-24-animals/`).
 * **US and UK terms**: the lines name no stitch, so they read the same in both.
+* **Chart**: the pieces are set out in rows, each as wide as its whole drawing; the closing half of a part that gets narrower is drawn next to it. They have no place on the page, so there
+  is no arrangement to judge, and near-repeats in a part (an ear is worked in two halves) are not reported.
 * **Yarn**: whip stitch, 3 × the length of every edge that is sewn (`estimateYarn` → `seams`). **Counter**: a piece says what it is sewn to, and
   after the last stitch the sewing lines are listed.
 * **Diagnostics.** `E_SEW_PLACE`: a round or stitch the piece does not have, the middle outside the rounds named, a piece sewn twice, to itself or

@@ -461,7 +461,8 @@ function analyzeProject(graph: Graph, opts: SymmetryOptions): SymmetryReport {
   const singles = new Map<Graph, SymmetryReport>();
   const one = (g: Graph) => { let r = singles.get(g); if (!r) { r = analyzeSingle(g, opts); singles.set(g, r); } return r; };
   const pieces = pieceSymmetries(graph, one);
-  const assembly = analyzeArrangement(graph, opts.poses);
+  // (parts sewn together in space have no arrangement on the page)
+  const assembly = graph.sewing ? undefined : analyzeArrangement(graph, opts.poses);
   const all = piecesOf(graph);
   // the pieces' own defects, once per definition, on its first copy (global ids)
   const defects: SymmetryDefect[] = [];
@@ -476,7 +477,8 @@ function analyzeProject(graph: Graph, opts: SymmetryOptions): SymmetryReport {
       defects: x.defects.map((d) => ({ ...d, round: v.rounds[d.round] ?? d.round, nodes: d.nodes.map((n) => v.nodes[n]), message: `${e.def}, ${d.message}` })),
     }));
     if (!rounds.length) rounds = mapped;
-    for (const x of mapped) defects.push(...x.defects);
+    // (and an ear or an arm is worked in halves: "almost 3-fold" is no fault in it)
+    if (!graph.sewing) for (const x of mapped) defects.push(...x.defects);
   }
   for (const d of assembly?.defects ?? []) {
     const P = all[d.piece];
