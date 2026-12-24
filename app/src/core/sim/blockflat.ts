@@ -18,9 +18,9 @@ import { analyzeFlatness, midRingCovers } from '../flatness';
 import { blockingConfig, pinRound, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
 
 /** setupFlatBlock's error when the reference embedding leaves the piece undrawn or unpinned. */
+export const NO_LAYOUT = 'blocking from the reference: the chart layout does not draw this piece (no verdict)';
 /** (7.9) the sizes a shawl is tried at, as shares of its drawing; how closely it is solved, in how many steps its size is found, and how many past steps the solver looks back on */
 export const SHAWL_S_MIN = 0.9, SHAWL_S_MAX = 1.2, SHAWL_GTOL = 3e-4, SHAWL_STEPS = 4, SHAWL_PAIRS = 8;
-export const NO_LAYOUT = 'blocking from the reference: the chart layout does not draw this piece (no verdict)';
 
 /**
  * 'not judged' (audit 2026-12-08): no round of the piece could be judged — every round with stitches

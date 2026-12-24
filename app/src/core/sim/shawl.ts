@@ -258,7 +258,9 @@ export function shawlLayout(inp: ShawlInput): Shawl | null {
         while (at[lo] < at[k] - reach) { s -= w[left[lo]] * rho[lo]; W -= w[left[lo]]; lo++; }
         level[k] = s / W;
       }
-      left.forEach((i, k) => { out.rho[i] = k === 0 || k === left.length - 1 ? d : Math.max(D + 0.2 * (d - D), d + rho[k] - level[k]); const [x, y] = place(r, out.v[i], out.rho[i], d); put(i, x, y); });
+      // (in the first row all feet are in one place: its stitches stay below the turning chain, which lies along the edge)
+      const least = D + (r ? 0.2 : 0.8) * (d - D);
+      left.forEach((i, k) => { out.rho[i] = k === 0 || k === left.length - 1 ? d : Math.max(least, d + rho[k] - level[k]); const [x, y] = place(r, out.v[i], out.rho[i], d); put(i, x, y); });
       out.d[r] = d;
       // the chains between two stitches hang in a bow as long as they are; a picot stands out from its stitch
       let p = -1;

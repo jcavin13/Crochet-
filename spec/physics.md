@@ -954,3 +954,46 @@ spoilt on purpose are named.
 
 **Limits.** The shape shown is on the balloon. Whether the ball keeps it once the balloon is gone depends on the stiffener, which is not in this, nor is the
 rubber giving way. How a thread stretches is not measured (swatch task 16). The height of the poles, where many threads lie over one another, is not modelled.
+
+### 7.9 Shawls in turned rows (both sims)
+
+A triangle, half circle or crescent worked to and fro from the middle of its long edge is no circle and no strip. §7.1 had no drawing for it: up to
+1500 stitches its flat place came from the springs' own distances (E5), above that there was none; what it got was 6 to 14 pins at its corners, and a triangle of clusters "folds
+over itself". Such a piece now has its own flat drawing, its own pins and its own measure of when it is taut. **All of this happens only where the
+rules below recognise one**; every other piece keeps its springs, its drawing, its pins and its numbers bit for bit. Implemented in `app/src/core/sim/shawl.ts` and
+`crolab/shawl.py`; the chart is drawn from the same places (`core/chart/shawl.ts`, app only).
+
+**Which pieces** (`findShawl`). One piece of at least 7 rows, each turned, none short; the first row all worked into one place (a ring, a loop, a
+stitch); in nine rows of ten the first and the last stitch stand on the ends of the row below, on opposite sides. Then the shape is read from how the columns of stitches move
+outwards. Lay every row out by its own widths with its middle at 0 (a chain of a loop takes 1, 0.95, 0.95, 0.85 or 0.75 of its width in a loop
+of 1, 2, 3, 4, 5 or more). A stitch at y whose foot is at y₀ has moved by δ = sgn(y₀)(y − y₀)/H, H the height the row adds; over the rows of the body (all but the last four, or a quarter
+if that is less: a border has points of its own) fit δ = A + |y₀|/R.
+
+* A > 0.5 (and < 2.2): **triangle** with a spine; A is the tangent of the angle between the spine and the way the rows are laid on. Within 0.3 of 1 it is 1, a right angle at the
+  point.
+* A < −0.5: nothing. Else the ends decide, E = how far the row ends move out per height of row beyond what the columns do. E < 0.6: **half circle**, if the rows
+  widen as about one point near the start (R0 < 0.35 of the depth) and the last body row is as long as half a turn, within a half either way.
+* Otherwise **crescent**, if its last row is over 1.6 times as long as the piece is deep and goes round by less than 1.9 half turns.
+  R0, how far above the neck its rows' centre lies, comes from how much wider the same columns are from row to row, all rows multiplied; at least 0.3 of the depth.
+
+**Drawing** (`shawlLayout`). The start at the origin, the long edge along the top. Row by row, the stitches stand along the row's line (a triangle's two straight
+halves; arcs about R0 above the neck) by their own widths, drawn towards the places over their feet: one spring between neighbours, one to the foot, 0.2 as strong (0.6 in the border), solved
+exactly as three terms a line. Each stands out from its foot as far as its height reaches when it leans there; the row's distance d is their mean. A crescent's half rows are as long as a parabola in d fitted to the rows'
+own lengths, so its top edge is a smooth line. Chains hang in a bow as long as they are; a picot stands out from its stitch. Only sums, products, roots and `dsin` / `dcos`
+go into it. The network's wales take the stitches' own heights (not the slant that rows laid side by side as rectangles would have, N8).
+
+**Pins** (`shawlPins`). As a blocker pins: *a wire* through the row ends along the long edge, each held at its place in the drawing (left free
+to slide they bunch at the neck); *a pin in each wing tip, in every point of the border and at the end of the spine*. The points are the last row's picots, else the middles of
+its fans (five stitches or more in one place), else the runs that stand in the upper half of the edge's relief, if there are at least four, at even distances, and at least 0.6 of
+`pin_spacing` apart. An edge without points has a pin about every `pin_spacing`. Points stand at even distances, equally far out, the wings as each other's mirror image; the spine is one of the
+points, or stands half way between two.
+
+**Solve and verdict.** §7.3, with three differences. *Taut* is read from the yarn: the mean stretch of all courses and wales, slack loops too, as the
+force of a chain stretched so. (The mean pull on a pin says little: a shell pulled out by one pin pulls hard on that pin while the shawl is slack.) The sizes tried are 0.9 to 1.2 of the drawing, which is made from the stitches'
+own lengths. The solver stops at a residual of 3·10⁻⁴ instead of 10⁻⁵, looks back 8 steps, and the size is found in 4 steps: thousands of loops hang free, and
+the finer solve took ten times as long for places that differ by less than 0.2 mm. Verdict and thresholds are those of §7.3.
+
+**What to make of it.** Assumed: the room a loop's chains take, the pull towards the feet, the limits by which shapes are told apart; they are set by looking at drawings and strains, not at blocked
+shawls. Wingspan and depth follow from the nominal stitch sizes (§2) and are no better than those. Not seen: a shawl pinned so far that its start is pushed up over the long
+edge; the weight of the wet cloth; how much the yarn gives. **Checks:** `shawl.test.ts` (shapes, mirrored wings, straight edge, one pin in a point, what is
+*not* a shawl), `spec/fixtures/extra/blocking/shawl_*.blocking.json` against the lab.

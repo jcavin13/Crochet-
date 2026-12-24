@@ -3304,6 +3304,13 @@ class Compiler {
         c.suppress = true;
         return;
       }
+      // (3.18) a repeat that ends at a stop never works into it
+      if (stop && c.cursor > limit!) {
+        const left = this.remaining({ kind: 'st' }, limit, before.cursor);
+        this.err('E_REPEAT_UNEVEN', `${label} does not fit evenly: after ${reps} full repeat${reps === 1 ? '' : 's'} ${left} stitch${left === 1 ? ' is' : 'es are'} left before ${stop.kind === 'last' ? `the last ${stop.n === 1 ? 'st' : `${stop.n} sts`}` : `the next ${this.noun(stop.unit)}`}, not enough for another repeat.`, span);
+        c.suppress = true;
+        return;
+      }
       reps++;
       if (c.cursor === before.cursor && c.chainCursor?.pos === before.chain && c.chainCursor?.chains === before.chains && this.earlierProgress() === before.earlier) {
         this.err('E_REPEAT_UNEVEN', `${label} is worked "around" but one repeat uses up no stitches, so it would never end.`, span);

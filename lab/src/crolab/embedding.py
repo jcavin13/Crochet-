@@ -285,6 +285,14 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
                 P[i] = (x, y)
                 placed[i] = True
         c2c_positions(net.graph, net.c2c, put)
+    elif getattr(net, "shawl", None) is not None:
+        # §7.9: a shawl in turned rows, drawn as it is pinned out
+        kind = "outline"
+        sh = net.shawl
+        for i in range(n):
+            if inc[i] and sh.has[i]:
+                P[i] = (sh.qx[i], sh.qy[i])
+                placed[i] = True
     elif not any(rd["kind"] == "round" for rd in net.graph.rounds) or (net.graph.rounds and net.graph.rounds[0]["kind"] == "row"):
         # E5: rows with no outline (no foundation line: corner-to-corner, a row piece begun on its
         # own chains) -- not a circle: drawn by their own rest lengths
@@ -1258,6 +1266,8 @@ class Pins:
     #: how targets are made from positions: (node list, sgn) groups made exactly symmetric
     #: (sgn = +1 / -1: the direction the repeats run), or (node list, 0) at their own positions
     groups: list = field(default_factory=list)
+    #: (7.9) a shawl (crolab.shawl.ShawlPins): the pins stand at `targets` as they are
+    shawl: object = None
 
 
 def pin_targets(pins: Pins, Q: np.ndarray, centre: tuple) -> np.ndarray:
@@ -1640,6 +1650,15 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
     from .params import load_sim_config
     cfg = (config or load_sim_config()).get("blocking", {})
     spacing = float(cfg.get("pin_spacing", 25.0))
+    if getattr(net, "shawl", None) is not None:
+        from .shawl import shawl_pins
+        g, last = net.graph, len(net.graph.rounds) - 1
+        while last > 0 and np.isnan(emb.P[g.rounds[last]["last"], 0]):
+            last -= 1
+        if last > 0:
+            sp = shawl_pins(net.shawl, g, net.width, net.height, [g.counts_as_stitch(i) for i in range(net.n_nodes)], last, spacing)
+            return Pins(nodes=sp.nodes, targets=sp.targets, centre=emb.centre, repeats=0, symmetric=True, valleys=False, boundary=sp.nodes,
+                        groups=[(sp.nodes, 0)], shawl=sp)
     band = float(cfg.get("pin_point_band", 0.35))
     smooth = float(cfg.get("smooth_relief", 0.04))
     deep = float(cfg.get("deep_relief", 0.35))
