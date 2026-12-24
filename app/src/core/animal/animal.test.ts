@@ -73,9 +73,41 @@ describe('every animal as it comes', () => {
       expect(p.text).not.toContain('—');
     }
     const soft = planAnimal(animal('bear', { eyes: 'stitched' })).text;
-    expect(soft).toContain('# Embroidered eyes: right for a child under 3.');
+    expect(soft).toContain('# Embroidered eyes: the choice for children under 3');
     expect(soft).toMatch(/eyes on Head: \d+ mm, stitched in K, between Rnds/);
     expect(soft).not.toContain('Safety eyes');
+    expect(PLANS.get('sheep')!.text).toContain('# A bobble is 5 dc closed together in one stitch (UK: 5 tr).');
+    expect(PLANS.get('bear')!.text).not.toContain('bobble');
+  });
+
+  it('puts safety eyes in while the piece they go through is still open', () => {
+    for (const s of SPECIES) for (const over of [{}, { extras: ['eyepatches'] }, { onePiece: true }] as Partial<AnimalDesign>[]) {
+      const p = planAnimal(animal(s, over));
+      for (const l of p.sewing) {
+        const eye = l.text.match(/^eyes? on ([^:]+): \d+ mm, (?:between Rnds (\d+) and|in the ring|at st)/);
+        if (!eye) continue;
+        // (patches: the piece below them)
+        const patch = eye[1].includes('eye patch') ? p.sewing.find((x) => x.text.startsWith(`sew ${eye[1]} to `))!.text.match(/ to (\w+): laid flat, centred (?:on|between) sts? \d+(?: and \d+)? of Rnd (\d+)/)! : null;
+        const name = patch?.[1] ?? eye[1], def = p.defs.find((d) => d.name === p.makes.find((m) => m.name === name)!.def)!, round = Number(patch?.[2] ?? eye[2] ?? 1);
+        if (/bump/.test(name)) { expect(def.rounds.at(-1)!.count).toBeGreaterThan(9); continue; }
+        const stop = Object.entries(def.notes ?? {}).find(([, t]) => t.some((x) => /eyes go in now/.test(x)));
+        expect(stop, `${s} ${JSON.stringify(over)} ${name}`).toBeDefined();
+        expect(+stop![0]).toBeGreaterThan(round);
+        expect(def.rounds[+stop![0] - 2].count, `${s}: opening at Rnd ${stop![0]}`).toBeGreaterThanOrEqual(18);
+      }
+    }
+  });
+  it('counts the stitches between two parts as a person would: those left free', () => {
+    let seen = 0;
+    for (const [s, p] of PLANS) for (let k = 0; k < p.sewing.length; k++) {
+      const said = p.sewing[k].say?.join(' ').match(/(\d+) stitches lie between/), a = p.sewing[k].text.match(/from st (\d+) of Rnd (\d+)/), b = p.sewing[k + 1]?.text.match(/from st (\d+) of Rnd (\d+)/);
+      if (!said || !a || !b) continue;
+      expect(b[2]).toBe(a[2]);
+      const on = p.sewing[k].text.match(/ to (\w+):/)![1], n = p.defs.find((d) => d.name === on)!.rounds[+a[2] - 1].count, d = Math.abs(+a[1] - +b[1]);
+      expect(+said[1], `${s}: ${p.sewing[k].text}`).toBe(Math.min(d, n - d) - 1);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(8);
   });
 
   it('is the same every time', () => { for (const s of SPECIES) expect(planAnimal(animal(s)).text).toBe(PLANS.get(s)!.text); });

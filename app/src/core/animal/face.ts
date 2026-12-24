@@ -47,7 +47,8 @@ function patches(g: Stage, mm: number) {
   const names = both(m, 'eye patch', def), round = m.slope(head, L.eyeUp), [l, q] = m.pair(head, round, L.eyeOut * RAD);
   m.say(`sew ${names[0]} to ${head.name}: laid flat, ${m.centred(head, round, l)}.`, `Eye patches: lay them on the front, their middles at Rnd ${round}, and sew round their edges.`);
   m.say(`sew ${names[1]} to ${head.name}: laid flat, ${m.centred(head, round, q)}.`);
-  names.forEach((n, k) => m.say(`eye on ${n}: ${howEyes(g, mm)}in the ring.`, ...(k ? [] : [g.d.eyes === 'stitched' ? `Eyes: embroider a dot of about ${mm} mm in the middle of each patch.` : `Eyes: one ${mm} mm safety eye through the middle ring of each patch and through the fabric below it.`])));
+  names.forEach((n, k) => m.say(`eye on ${n}: ${howEyes(g, mm)}in the ring.`, ...(k ? [] : [g.d.eyes === 'stitched' ? `Eyes: embroider a dot of about ${mm} mm in the middle of each patch.` : `Eyes: one ${mm} mm safety eye through the middle ring of each patch and through the fabric below it. Put them in, with the patches, before you stuff the ${head.name.toLowerCase()}.`])));
+  if (d.eyes !== 'stitched') early(head.def, round + 3, `The eyes go in now, before any stuffing. Work the two eye patches first. Lay them on opposite the start of the rounds, their middles at Rnd ${round} and ${m.apart(head, round, L.eyeOut * RAD, 0) + 1} stitches from each other, push a ${mm} mm safety eye through the middle of each and through the fabric, and close it on the inside.`);
 }
 
 /** … with even rounds added at its open end */

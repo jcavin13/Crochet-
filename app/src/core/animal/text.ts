@@ -36,6 +36,7 @@ export function animalText(p: AnimalPlan): string {
   lines.push('',
     '# Work tightly: the stuffing must not show between the stitches. If it does, take a smaller hook. The animal then comes out a little smaller, all its parts alike.',
     '# Leave a long end at every open edge and sew with it. Pin every part in place and look from the front before you sew.');
+  if (p.defs.some((x) => x.rounds.some((r) => r.text.includes('bobble')))) lines.push('# A bobble is 5 dc closed together in one stitch (UK: 5 tr). Push each one out to the right side, and work the stitch after it tightly.');
   for (const x of p.defs) {
     lines.push('', `piece ${x.name}:`, ...x.before.map((b) => `# ${b}`), ...roundLines(x.rounds, x.notes), ...(x.after ?? []).map((b) => `# ${b}`));
   }
@@ -44,7 +45,7 @@ export function animalText(p: AnimalPlan): string {
   lines.push('', `# Sewing up. The start of the rounds lies ${d.posture === 'fours' ? 'at the back of the head and underneath the body' : 'at the back'}, where the small step of the spiral does not show; the ${d.posture === 'fours' ? 'front of the head and the middle of the back lie' : 'front lies'} opposite.`,
     '# In a spiral the start wanders to one side as you go up, by how much depends on your hand. So lay a thread up that middle line first, and set the parts from it by the rounds and the distances given here. The stitch numbers are for a spiral that wanders very little.');
   if (p.sewing.some((s) => s.text.startsWith('eye'))) lines.push(d.eyes === 'stitched'
-    ? '# Embroidered eyes: right for a child under 3.'
+    ? '# Embroidered eyes: the choice for children under 3, who could swallow safety eyes. Sew every other part on firmly, too.'
     : '# Safety eyes are not for children under 3: they can come off and be swallowed. Embroider the eyes for them.');
   for (const s of p.sewing) { for (const b of s.say ?? []) lines.push(`# ${b}`); lines.push(s.text); }
   return `${lines.join('\n')}\n`;

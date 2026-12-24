@@ -176,8 +176,8 @@ export class Maker {
     }
     return { low, high };
   }
-  /** Stitches between the edges of two parts as wide as `def`, sewn either side of the front of a round. */
-  apart(s: Site, round: number, angle: number, r: number): number { const n = s.def.rings[round - 1].count, [a, b] = this.pair(s, round, angle), d = Math.min(Math.abs(a - b), n - Math.abs(a - b)); return Math.max(0, Math.round(d - (2 * r) / (this.w * s.k))); }
+  /** Stitches left free between two parts of radius r sewn either side of the front of a round; r 0: between two edges that end in a stitch each. */
+  apart(s: Site, round: number, angle: number, r: number): number { const n = s.def.rings[round - 1].count, [a, b] = this.pair(s, round, angle), d = Math.min(Math.abs(a - b), n - Math.abs(a - b)); return Math.max(0, Math.round(d - (r ? (2 * r) / (this.w * s.k) : 1))); }
 }
 /** A stitch number from 1 to n; the gap before the first stitch is the one after the last (n + 0.5). */
 const norm = (st: number, n: number) => { const v = (((st - 0.5) % n) + n) % n; return v < 1e-9 || v > n - 1e-9 ? n + 0.5 : v + 0.5; };
