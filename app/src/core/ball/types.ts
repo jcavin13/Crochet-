@@ -18,6 +18,8 @@ export const WAYS: Readonly<Record<Idea, readonly Construction[]>> = {
 };
 /** Ideas that need a ball of some size to have room; the others can be made from the smallest on. */
 export const LEAST_CM: Readonly<Partial<Record<Idea, number>>> = { pineapple: 8 };
+/** Ideas that do not come out in the very largest balls with every number of repeats. */
+export const MOST_CM: Readonly<Partial<Record<Idea, number>>> = { star: 11.5, puffs: 11 };
 /** The part of a ball a round belongs to, from the pole out. */
 export type Zone = 'pole' | 'middle' | 'equator' | 'lower middle' | 'lower pole';
 

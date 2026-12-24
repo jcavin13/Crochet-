@@ -10,7 +10,7 @@
 export * from './types';
 export { planBall, sketchBall, SIZES, tautOver } from './plan';
 export { BALL_STYLES, ballStyle, type BallStyle } from './styles';
-export { ballThreads, CONSTRUCTIONS, formsOf, ideasOf, leastOf, liesWell, nearBy, nearestGood, ordersOf, SIZE_STEP, withChoice } from './choices';
+export { ballThreads, CONSTRUCTIONS, formsOf, ideasOf, leastOf, liesWell, mostOf, nearBy, nearestGood, ordersOf, SIZE_STEP, withChoice } from './choices';
 export { BALL_GENERATOR_VERSION, ballFaults, randomBall, randomPlan, solidity, type BallKeep } from './generate';
 export { LOOPS_IN_TURN, RIBBON_TURNS } from './spiral';
 export { ballText, BALLOON_WARNING, chartText, finishing, inTerms, makingUp } from './text';

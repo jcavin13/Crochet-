@@ -3,7 +3,7 @@
  * What is stored is read through `cleanBallsState`, so a file from another version, or a broken one, still opens.
  */
 import {
-  BALL_STYLES, ballThreads, CONSTRUCTIONS, IDEAS, SIZES, withChoice,
+  BALL_STYLES, ballThreads, CONSTRUCTIONS, IDEAS, leastOf, mostOf, SIZES, withChoice,
   type BallColor, type BallDesign, type BallKeep, type BallStyle, type Construction, type Idea,
 } from '@/core/ball';
 import { balloonFor, balloonOf, contrast } from './words';
@@ -89,7 +89,9 @@ export function cleanDesign(r: unknown): BallDesign | null {
     diameterCm: size, order: Math.round(num(r.order, 1, 40) ?? 8), construction: r.construction as Construction, idea: r.idea as Idea,
     ...(typeof r.form === 'number' && Number.isInteger(r.form) && r.form > 0 ? { form: r.form } : {}), ...(r.picots === true ? { picots: true } : {}), color: c,
   };
-  return { ...withChoice(base, {}), diameterCm: size };
+  // (a design's own size need not be a quarter of a centimetre)
+  const d = withChoice(base, {});
+  return { ...d, diameterCm: Math.min(mostOf(d.idea), Math.max(leastOf(d.idea), size)) };
 }
 export function cleanBallsState(raw: unknown): BallsState {
   const base = initialBallsState();

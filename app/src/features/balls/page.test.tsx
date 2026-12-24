@@ -81,9 +81,9 @@ describe('the lace ball page', () => {
   });
   it('on paper: the warning first, every round, the steps as a list, the estimate; no signs of the notation', () => {
     for (const [id, terms] of [[first, 'US'], ['winding-ribbon', 'UK'], ['open-fans', 'US']] as const) {
-      const p = plan(id), t = text(renderToStaticMarkup(<PrintSheet plan={p} text={inTerms(p.text, terms)} units="cm" balloon="#a32626" terms={terms} />));
+      const p = plan(id), html = renderToStaticMarkup(<PrintSheet plan={p} text={inTerms(p.text, terms)} units="cm" balloon="#a32626" terms={terms} />), t = text(html);
       expect(t.indexOf(BALLOON_WARNING), id).toBeGreaterThan(0); expect(t.indexOf(BALLOON_WARNING), id).toBeLessThan(t.indexOf('Rnd 1:')); expect(t, id).toContain('Estimated.'); expect(t, id).toContain(`Written in ${terms} terms`);
-      expect((t.match(/Rnd \d+:/g) ?? []).length, id).toBe(p.rounds.length * (p.design.construction === 'halves' ? 2 : 1)); expect(t, id).toContain('Stiffening it on the balloon'); expect(t, id).not.toMatch(/#|params:|make First|piece (First|Second)/);
+      expect((html.match(/<strong>Rnd \d+:<\/strong>/g) ?? []).length, id).toBe(p.rounds.length * (p.design.construction === 'halves' ? 2 : 1)); expect(t, id).toContain('Stiffening it on the balloon'); expect(t, id).not.toMatch(/#|params:|make First|piece (First|Second)/);
     }
     const src = readFileSync(fileURLToPath(new URL('Results.tsx', import.meta.url)), 'utf8'); expect(src).toContain('createPortal(children, document.body)');
   });

@@ -1,6 +1,6 @@
 /** The choices of the lace ball page: how it is made, the idea, size, thread and balloon. Everything offered is read from the ideas' data. */
 import type { ReactNode } from 'react';
-import { ballThreads, CONSTRUCTIONS, formsOf, ideasOf, leastOf, ordersOf, PICOTS, SIZES, SIZE_STEP, withChoice, type BallDesign, type Construction, type Idea } from '@/core/ball';
+import { ballThreads, CONSTRUCTIONS, formsOf, ideasOf, leastOf, mostOf, ordersOf, PICOTS, SIZES, SIZE_STEP, withChoice, type BallDesign, type Construction, type Idea } from '@/core/ball';
 import { Picks } from '@/features/hats/parts';
 import { SegmentedControl, Select, Slider, Toggle } from '@/ui';
 import { change, cleanName, type BallsState } from './state';
@@ -44,10 +44,10 @@ function Look({ state, commit, barred }: ControlsProps) {
 }
 
 function Size({ state, commit }: ControlsProps) {
-  const d = state.design, least = leastOf(d.idea);
+  const d = state.design, least = leastOf(d.idea), most = mostOf(d.idea);
   return (
     <Section id="size" title="Size">
-      <Slider label="Across" min={least} max={SIZES.most} step={SIZE_STEP} value={d.diameterCm} aria-valuetext={across(d.diameterCm, state.units)} onChange={(diameterCm) => commit(change(state, { diameterCm }), 'size')} format={(v) => across(v, state.units)}
+      <Slider label="Across" min={least} max={most} step={SIZE_STEP} value={d.diameterCm} aria-valuetext={across(d.diameterCm, state.units)} onChange={(diameterCm) => commit(change(state, { diameterCm }), 'size')} format={(v) => across(v, state.units)}
         hint={least > SIZES.least ? `${ideaWord(d.idea)} need a ball of at least ${across(least, state.units)}.` : 'A Christmas tree ball is usually 6 to 10 cm (2.4 to 4 in).'} />
       <div className="ui-field"><span className="ui-field__label">Units</span>
         <SegmentedControl className="ht-left" label="Units" value={state.units} onChange={(units) => commit({ ...state, units })} options={[{ value: 'cm', label: 'cm' }, { value: 'in', label: 'inches' }]} /></div>

@@ -49,7 +49,7 @@ describe('what was stored', () => {
   });
   it('numbers out of range and things that do not go together are brought in', () => {
     const s = cleanBallsState({ v: 1, design: { ...S0.design, diameterCm: 900, order: 77, form: 9, threadId: 'rope', title: 'a\n# b' }, balloon: 'nice', mine: { idea: true, nonsense: true }, seed: -5 });
-    expect(s.design).toMatchObject({ diameterCm: 12, order: 12, threadId: 'thread-10_1.5mm' }); expect(s.design.form).toBeUndefined(); expect(s.design.title).not.toMatch(/[\n#]/); expect(s.mine).toEqual({ idea: true }); expect(s.balloon).toMatch(/^#/); expect(s.seed).toBe(0);
+    expect(s.design).toMatchObject({ diameterCm: 11.5, order: 12, threadId: 'thread-10_1.5mm' }); expect(s.design.form).toBeUndefined(); expect(s.design.title).not.toMatch(/[\n#]/); expect(s.mine).toEqual({ idea: true }); expect(s.balloon).toMatch(/^#/); expect(s.seed).toBe(0);
     expect(cleanDesign({ ...S0.design, idea: 'net', construction: 'halves' })).toMatchObject({ idea: 'net', construction: 'spiral' });
   });
   it('a ball saved from this page opens again; any other pattern does not', () => {
