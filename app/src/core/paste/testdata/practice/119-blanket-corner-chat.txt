@@ -1,0 +1,13 @@
+kind: blankets
+---- pasted
+Hi all!! Since so many of you asked, here's my never-ending granny blanket :-)
+
+Set up: chain 4, join
+rd 1: (ch 3, 2 dc, ch 2, *3 dc, ch 2* x 3) all in the ring, slip stitch to the ch 3 to close
+rd 2: slip stitch over to the corner space. ch 3, 2 dc, ch 2, 3 dc all in that corner, ch 1. then in every corner 3 dc, ch 2, 3 dc with a ch 1 in between. slip stitch to the ch 3
+keep going until you run out of yarn lol
+---- means
+notation: 2
+Foundation: ch 4, join to form ring.
+Rnd 1: ch 3 (counts as dc), 2 dc in ring, ch 2, *3 dc in ring, ch 2* x3, join.
+Rnd 2: sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1* x3, join.

@@ -80,7 +80,7 @@ export function takeCount(t: Tok[]): { toks: Tok[]; count?: Count; /** a sentenc
     if (x.k !== 'p') continue;
     if (!['-', '–', '=', ':', '.', ';', ',', '|'].includes(x.v)) { if (x.v === '*' || x.v === ')' || x.v === ']') break; continue; }
     // up to the next full stop or the end
-    let b = a + 1; while (b < t.length && !isP(t[b], '.')) b++;
+    let b = a + 1; while (b < t.length && !isP(t[b], '.') && !(b > a + 1 && t[b].line !== t[a + 1].line)) b++;
     const words = t.slice(a + 1, b);
     if (!words.length) continue;
     const c = parseCount(words);

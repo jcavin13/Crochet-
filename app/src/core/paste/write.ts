@@ -41,6 +41,8 @@ export interface Below {
 export interface PickOption { id: string; label: string; detail?: string }
 export interface Pick {
   key: string;
+  /** questions of the same kind in other places: one answer is taken for all of them */
+  like?: string;
   kind: QuestionKind;
   at: Span;
   ask: string;
@@ -452,7 +454,7 @@ export class Writer {
       case 'ch': return this.chain(it, rest, top, first);
       case 'skip': return this.skip(it);
       case 'join': return this.join(it, rest, top);
-      case 'st': return this.stitch(it, rest, top);
+      case 'st': this.far = !!it.far; try { return this.stitch(it, rest, top); } finally { this.far = false; }
       case 'inc': return this.inc(it, rest, top);
       case 'tog': return this.tog(it, rest);
       case 'special': return this.special(it, rest, top);
@@ -867,6 +869,12 @@ export class Writer {
         if (!other || this.settled) throw new Out(`there is no ch-${len} space left in the round below`);
         this.doubt += 3; this.remarks.push(`The pattern says ch-${len} space here; the round below has ch-${other.len} spaces.`); len = undefined;
       }
+      if (this.far && slip && count === 1) {
+        // over every stitch on the way to it
+        const to = this.list.findIndex((x, i) => i >= s.at && x.k === 'sp' && (len === undefined || x.len === len));
+        const over = this.list.slice(s.at, to).filter((x) => x.k === 'st').length;
+        if (over > 0) { for (let i = 0; i < over; i++) this.take('st'); out.push(`${name} in next ${over === 1 ? 'st' : `${over} sts`}`); }
+      }
       const lens: number[] = [];
       for (let i = 0; i < count; i++) lens.push((this.take('sp', undefined, len) as { len: number }).len);
       for (let i = 0; i < lens.length;) { let j = i; while (j + 1 < lens.length && lens[j + 1] === lens[i]) j++; const m = j - i + 1; out.push(`${c}${name} ${loop} ${per > 1 && m > 1 ? 'each of ' : ''}next ${m > 1 ? `${m} ` : ''}ch-${lens[i]} ${plural(m, 'sp')}`); i = j + 1; }
@@ -897,6 +905,8 @@ export class Writer {
     return [`${c}${name} ${loop} ${per > 1 && count > 1 ? 'each of ' : ''}next ${count === 1 ? (k === 'ch' ? 'ch' : 'st') : `${count} ${k === 'ch' ? 'ch' : 'sts'}`}`];
   }
 
+  /** "slip stitch across to …" */
+  private far = false;
   private here: Span = { line: 1, start: 0, end: 0 };
   private hereKey(): string { return `${this.here.line}:${this.here.start}`; }
 
@@ -964,6 +974,8 @@ export class Writer {
     let k: 'st' | 'sp' | 'ch' = unit.u === 'sp' ? 'sp' : unit.u === 'corner' ? 'sp' : this.list[s.at]?.k === 'ch' ? 'ch' : unit.u === 'ch' && !this.list.some((x) => x.k === 'st' ) ? 'sp' : unit.u === 'any' ? this.implied() : 'st';
     if (unit.u === 'ch' && this.list[s.at]?.k !== 'ch') return this.walk([{ unit: { u: 'st' }, items: [{ i: 'st', st: this.word(name), ...(n ? { n } : {}), at: this.here }] }, { unit: { u: 'sp' }, items: [{ i: 'st', st: this.word(name), ...(n ? { n } : {}), at: this.here }], perCh: true }], lp, rest);
     if (unit.u === 'corner' && !this.list.some((x) => x.k === 'sp')) { const out: string[] = []; for (const _ of this.corners()) out.push(...this.corner(name, per, lp, made)); return this.squeeze(out); }
+    // "sl st into next loop, ch 1, 5 sc in each loop around": the loop the hook is in comes first
+    if (k === 'sp' && unit.u === 'sp' && !slip && s.at0sp && s.same === 'sp' && s.made === 0 && s.used) { s.at0sp = false; made(per); return [`${c}${name} ${loop} same sp`, ...this.each(name, n, unit, ext, lp, slip, rest, top, made)]; }
     // how many of them are left for this instruction?
     let have = this.left(k);
     if (!this.list.length) throw new Out('there is nothing yet to work into');
@@ -1086,6 +1098,8 @@ export class Writer {
     if (p !== 'counts') return '';
     this.merge = true;
     this.s.made++;
+    // "dc in 8th ch from hook (counts as dc, ch 2 …)"
+    if (told?.ch && told.ch < ord - 1) return ` (skipped ch count as ${word}, ch ${told.ch})`;
     return ` (skipped ch count as ${word})`;
   }
 
@@ -1308,6 +1322,8 @@ export class Writer {
       const n = this.countEach(where, rest);
       const one: Item = { ...it, items, where: { p: 'next', n: 1, unit: where.unit } };
       const texts: string[] = [];
+      // "sl st into 1st loop, ch 1, (…) into each loop": the loop the hook is in comes first
+      if (where.unit.u === 'sp' && s.at0sp && s.same === 'sp' && s.made === 0 && where.ext.last === undefined) texts.push(this.group({ ...it, items, where: { p: 'same' } } as ItemOf<'group'>, rest, false).join(', '));
       for (let k = 0; k < n; k++) texts.push(this.group(one as ItemOf<'group'>, rest, false).join(', '));
       if (where.ext.last) this.counted = true;
       return [...out, ...this.squeeze(texts)];
@@ -1400,8 +1416,14 @@ export class Writer {
     if (n !== undefined) {
       if (t.more) n += 1;
       else if (t.open) {
+        // which of the two makes a round of 4, 6 or 8 parts, the one written out before it counted along?
+        const start = this.s.made > 0 ? 1 : 0;
+        const round = (m: number) => (m % 4 === 0 ? 3 : m % 6 === 0 ? 2 : m % 2 === 0 ? 1 : 0);
+        const a = round(n + start), b = round(n + 1 + start);
+        const lean = t.from && !this.c.row && a !== b ? (b > a ? 1 : 0) : t.from && n <= 2 ? 1 : 0;
         const p = this.c.pick({
-          key: `repeat:${it.at.line}:${it.at.start}`, kind: 'repeat', at: it.at, sure: false, prefer: 0, why: 'most patterns mean the number in all',
+          key: `repeat:${it.at.line}:${it.at.start}`, like: t.from ? 'repeat from' : 'repeat', kind: 'repeat', at: it.at, sure: false, prefer: lean,
+          why: t.from && !this.c.row && a !== b ? `that makes ${(lean ? n + 1 : n) + start} of them round the piece` : lean ? 'the part has been worked once when the pattern says to repeat it' : 'most patterns mean the number in all',
           ask: `How often is this part worked?`,
           options: [{ id: 'all', label: `${n} times in all` }, { id: 'more', label: `Once, and then ${n} times more: ${n + 1} in all` }],
         });

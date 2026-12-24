@@ -258,7 +258,9 @@ export function join(toks: Tok[]): Tok[] {
   // the dot of an abbreviation, a hyphen inside a word
   for (let i = 0; i < toks.length; i++) {
     const a = toks[i], p = t[t.length - 1], b = toks[i + 1];
-if (a.k === 'p' && a.v === '.' && a.tight && p && b && dotted(p) && (b.k === 'num' || /^[a-z]/.test(b.raw))) continue;
+    // … but "with a sl st. 28 hdc." says how many there are: a sentence of its own
+    const tally = b?.k === 'num' && (() => { let k = i + 2; while (k < i + 5 && toks[k] && toks[k].k !== 'p') k++; return !toks[k] || (toks[k].k === 'p' && toks[k].v === '.') || toks[k].line !== b.line; })();
+    if (a.k === 'p' && a.v === '.' && a.tight && p && b && !tally && dotted(p) && (b.k === 'num' || /^[a-z]/.test(b.raw))) continue;
     if (a.k === 'p' && a.v === '-' && a.tight && b?.tight && p && !(p.k === 'num' && b.k === 'num')) continue;
     // "thirty-two"
     if (a.k === 'num' && p?.k === 'num' && /^[a-z]+$/i.test(a.raw) && /ty$/i.test(p.raw) && p.n! % 10 === 0 && a.n! < 10) { t[t.length - 1] = { ...p, n: p.n! + a.n!, raw: `${p.raw}-${a.raw}`, end: a.line === p.line ? a.end : p.end }; continue; }

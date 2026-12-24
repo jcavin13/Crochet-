@@ -47,7 +47,7 @@ export function unusedNumbers(t: Tok[], items: Item[]): number[] {
       if (k > 0) { have.set(n, k - 1); continue; }
       const p = t[i - 1], q = t[i + 1];
       // the 3 of "top of ch 3", of "3rd ch of 3ch", of "(ch 3 counts as dc)"
-      if (chainPlace && (isW(p, 'ch', 'tch', 'begch') || isW(q, 'ch') || (isW(p, 'sk', 'skipped') && isW(q, 'ch')))) continue;
+      if (chainPlace && (isW(p, 'ch', 'tch', 'begch') || isW(q, 'ch') || (isW(p, 'sk', 'skipped') && isW(q, 'ch')) || (isW(q, 'sk', 'skipped') && isW(t[i + 2], 'ch')))) continue;
       if (total) continue;
       out.push(n);
     }

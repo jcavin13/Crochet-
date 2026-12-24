@@ -33,9 +33,9 @@ describe('the paste page: words and rows', () => {
     expect(l.get(7)).toMatchObject({ kind: 'note', text: 'sew' });
     expect(l.get(8)).toMatchObject({ kind: 'make', text: 'make 2' });
     expect([countWords('1'), countWords('12'), countWords('6 sc, 2 ch-1 sps')]).toEqual(['1 stitch', '12 stitches', '6 sc, 2 ch-1 spaces']);
-    const r = readPattern('Rnd 1: 6 sc in magic ring\nRnd 2: inc around\nhello there\nRnd 3: sc around');
-    expect(placeWords(r, [4, 1, 1])).toBe('Rnd 1 and Rnd 3');
-    expect(placeWords(r, [3])).toBe('line 3');
+    const r = readPattern('Rnd 1: 6 sc in magic ring\nRnd 2: inc around\n\nHello there.\n\nRnd 3: sc around');
+    expect(placeWords(r, [6, 1, 1])).toBe('Rnd 1 and Rnd 3');
+    expect(placeWords(r, [4])).toBe('line 4');
   });
   it('whatever was stored, the page opens; answers about places go when the words change', () => {
     for (const x of [null, 3, 'a', {}, { text: 5, answers: [1] }, { answers: { a: 1 } }]) expect(cleanState(x)).toMatchObject(EMPTY);

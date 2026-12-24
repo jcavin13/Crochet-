@@ -48,6 +48,8 @@ export interface Times {
   more?: boolean;
   /** "repeat from * 5 times": 5 in all, or 5 more? */
   open?: boolean;
+  /** said as "repeat from *": the part has been worked once by then */
+  from?: boolean;
   /** around / across / to end, perhaps "to last 3 sts" */
   ext?: Extent;
 }
@@ -56,7 +58,7 @@ interface Base { at: Span }
 export type Item = Base & (
   | { i: 'ch'; n: number; counts?: Counts; open?: boolean }
   /** `skipped`: what the pattern says about the chains skipped before it */
-  | { i: 'st'; st: string; n?: number; where?: Where; loop?: Loop; post?: 'fp' | 'bp'; evenly?: boolean; skipped?: Counts }
+  | { i: 'st'; st: string; n?: number; where?: Where; loop?: Loop; post?: 'fp' | 'bp'; evenly?: boolean; skipped?: Counts; /** "sl st across to the corner space": over every stitch on the way */ far?: true }
   /** sc2tog and friends; `n` times */
   | { i: 'tog'; st: string; legs: number; n?: number; where?: Where; loop?: Loop }
   | { i: 'inc'; dir: 'inc' | 'dec'; base?: string; n?: number; where?: Where; loop?: Loop; evenly?: boolean }

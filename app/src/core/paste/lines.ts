@@ -61,7 +61,7 @@ const LABEL_B = new RegExp(String.raw`^\W{0,3}(?:the\s+)?((?:\d+(?:st|nd|rd|th|d
 const LABEL_C = /^\W{0,2}(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?\s*(?:[.):|]|\s[-–]\s)(?!\d)\s*(?=\S)/;
 const EVERY = /^\W{0,3}(?:(?:rows?|rnds?|rounds?)\s*(\d+)\s*\(?\s*(?:and|&|,)\s*)?(?:all|every)\s+(?:other\s+)?(even|odd|ws|wrong side|rs|right side)(?:[- ]numbered)?\s*(?:rows?|rnds?|rounds?)\b(?:\s*(?:to|through|until|up to)\s*(?:rows?|rnds?|rounds?)?\s*(\d+))?\s*\)?/i;
 /** "Next round:", "Next 3 rounds:", "Last row:" */
-const LABEL_N = new RegExp(String.raw`^\W{0,3}(?:the\s+)?(?:next|following|last|final)\s+(?:(${NUM})\s+)?(rnds?|rounds?|rows?)\s*(?=[:(–-])`, 'i');
+const LABEL_N = new RegExp(String.raw`^\W{0,3}(?:the\s+)?(?:next|following|last|final|pattern|main|second|third)\s+(?:(${NUM})\s+)?(rnds?|rounds?|rows?)\s*(?=[:(–-])`, 'i');
 const LABEL_S = /^\W{0,3}step\s*(\d{1,2})\s*(?=[.:)–-])/i;
 
 const JUNK = /^(?:rnd|round|row)s?\s*[|,]?\s*(?:instructions?|directions?|pattern|stitches|what to do)\b|^(?:page\s*\d+(?:\s*(?:of|\/)\s*\d+)?|\d+\s*\/\s*\d+|\d{1,3})$|https?:\/\/|www\.|©|\bcopyright\b|all rights reserved|\bposted (?:on|by|in)\b|\bcomments?\b.*\||share this|you (?:may|might) also like|advertisement|\bpin (?:it|this)\b|subscribe|newsletter|\bclick\b|\bprint this\b|table of contents|\bpage \d+ of \d+\b/i;
@@ -101,10 +101,12 @@ function spanOf(first: string, tail: string): { from: number; to: number; list?:
 interface Found { label: Label; end: number }
 
 const wordAt = (s: string, i: number) => /^\s*([a-z']+)/i.exec(s.slice(i))?.[1].toLowerCase() ?? '';
+/** "R5 as R3", "Row 7 same as Row 3" */
+const AS_ROW = /^\s*(?:is\s+|the\s+)?(?:same\s+)?as\s+(?:for\s+)?(?:r|rnds?|rounds?|rows?)\.?\s*\d/i;
 const PROSE = new Set(['is', 'are', 'form', 'forms', 'should', 'will', 'has', 'have', 'sets', 'set', 'establish', 'establishes', 'was', 'to', 'of', 'again', 'until', 'for', 'once', 'as', 'on', 'only', 'at', 'then', 'before', 'after', 'times', 'more', 'needs']);
 
 /** A round label at the start of `l.text.slice(from)`. `mid`: in the middle of a line, where a colon or a dash has to follow. */
-export function labelAt(l: CleanLine, from: number, numbered: number | undefined, mid = false): Found | undefined {
+export function labelAt(l: CleanLine, from: number, numbered: number | undefined, mid = false, /** a heading stands before it: a list may begin again */ fresh = false): Found | undefined {
   const s = l.text.slice(from);
   let m: RegExpExecArray | null;
   let label: Label | undefined;
@@ -130,7 +132,7 @@ export function labelAt(l: CleanLine, from: number, numbered: number | undefined
   } else if (!mid && (m = LABEL_S.exec(s)) && join(tokenize(l, from + m[0].length)).some(stitchy)) {
     label = { kind: undefined, from: parseInt(m[1], 10), to: parseInt(m[1], 10), paren: [], at: at(m[0].length) };
     end = m[0].length;
-  } else if (!mid && numbered !== undefined && (m = LABEL_C.exec(s)) && parseInt(m[1], 10) === numbered) {
+  } else if (!mid && numbered !== undefined && (m = LABEL_C.exec(s)) && (parseInt(m[1], 10) === numbered || (parseInt(m[1], 10) === 1 && fresh))) {
     const a = parseInt(m[1], 10), b = m[2] ? parseInt(m[2], 10) : a;
     const rest = tokenize(l, from + m[0].length);
     if (b >= a && join(rest).some(stitchy)) return { label: { kind: undefined, from: a, to: b, paren: [], at: at(m[0].length) }, end: from + m[0].length };
@@ -148,7 +150,7 @@ export function labelAt(l: CleanLine, from: number, numbered: number | undefined
     label.paren.push(...inner);
     end += p[0].length;
   }
-  const colour = /^\s*(?:,|in|with|-|–)?\s*([a-z][a-z ]{0,22}?)\s*:/i.exec(s.slice(end));
+  const colour = /^\s*(?:,|in|with|-|–)?\s*([a-z][a-z ]{0,22}?)\s*:/i.exec(s.slice(end)) ?? /^\s*[-–]\s*([a-z][a-z ]{0,22}?)\s*[-–](?=\s)/i.exec(s.slice(end));
   if (colour) {
     const a = from + end + colour[0].indexOf(colour[1]);
     const t = tokenize(l, a, a + colour[1].length);
@@ -161,7 +163,7 @@ export function labelAt(l: CleanLine, from: number, numbered: number | undefined
   if (!hard) {
     // no colon: something that can start an instruction has to follow, not a sentence about the row
     const w = wordAt(s, end);
-    if (PROSE.has(w)) return undefined;
+    if (PROSE.has(w) && !AS_ROW.test(s.slice(end))) return undefined;
     const rest = tokenize(l, from + end);
     if (rest.length && !rest.slice(0, 6).some((x) => stitchy(x) || x.k === 'num' || isP(x, '*') || isP(x, '(') || isP(x, '[')) && !/^(?:repeat|rep|join|work|as|same|turn|with|using|in)$/.test(w)) return undefined;
   }
@@ -169,9 +171,9 @@ export function labelAt(l: CleanLine, from: number, numbered: number | undefined
 }
 
 /** Labels inside a line ("… (6). R2: inc x6"). */
-function splitLine(l: CleanLine, numbered: number | undefined): { from: number; found?: Found }[] {
+function splitLine(l: CleanLine, numbered: number | undefined, fresh = false): { from: number; found?: Found }[] {
   const out: { from: number; found?: Found }[] = [];
-  const first = labelAt(l, 0, numbered);
+  const first = labelAt(l, 0, numbered, false, fresh);
   out.push({ from: 0, ...(first ? { found: first } : {}) });
   const re = new RegExp(String.raw`(?:^|[.;,)\]!*]|\s[-–]|\s)\s*(?=(?:${KIND})\.?\s*\d+(?:\s*(?:-|–|to|&|and|\+)\s*(?:${KIND})?\s*\d+)*\s*(?:\([^)]*\)\s*)?(?::|\s[-–]\s|[)=.]))`, 'gi');
   re.lastIndex = first ? first.end : 0;
@@ -189,7 +191,9 @@ function splitLine(l: CleanLine, numbered: number | undefined): { from: number; 
   return out;
 }
 
-const balance = (t: Tok[]) => { let d = 0, stars = 0; for (const x of t) if (x.k === 'p') { if (x.v === '(' || x.v === '[') d++; else if (x.v === ')' || x.v === ']') d--; else if (x.v === '*') stars++; } return { d, stars }; };
+/** "(sc, inc)*6 (18)", "inc *6": the star is a times sign */
+const timesStar = (t: Tok[], k: number) => t[k + 1]?.k === 'num' && t[k + 1].tight && k > 0 && (t[k - 1].k !== 'p' || t[k - 1].v === ')' || t[k - 1].v === ']') && (!t[k + 2] || t[k + 2].k === 'p' || t[k + 2].line !== t[k + 1].line);
+const balance = (t: Tok[]) => { let d = 0, stars = 0; for (const [k, x] of t.entries()) if (x.k === 'p' && !(x.v === '*' && timesStar(t, k))) { if (x.v === '(' || x.v === '[') d++; else if (x.v === ')' || x.v === ']') d--; else if (x.v === '*') stars++; } return { d, stars }; };
 /** a repeat whose end is still to come: "*…" without "* " or "repeat from *" behind it */
 const openStar = (t: Tok[]) => { const { d, stars } = balance(t); if (d > 0) return true; if (stars === 0) return false; const rep = t.some((x, i) => isW(x, 'rep') && t.slice(i).some((y) => isP(y, '*'))); return rep ? stars === 1 : stars % 2 === 1; };
 
@@ -255,7 +259,7 @@ export function sortLines(lines: CleanLine[]): Sorted {
     if (title && titles.has(bare.toLowerCase()) && l.line !== titleLine) { why.set(l.line, 'the title again'); continue; }
 
     const inside = open && balance(open.toks).d > 0;
-    const cuts = splitLine(l, inside ? undefined : next);
+    const cuts = splitLine(l, inside ? undefined : next, !!pending);
     // --- what stands before the first label of the line ---
     if (!cuts[0].found) {
       const end = cuts[1]?.from ?? text.length;
@@ -299,8 +303,12 @@ export function sortLines(lines: CleanLine[]): Sorted {
       const heading = !unfinished && /^[^a-z]*[A-Z]/.test(text) && headingOf(l, only, toks) !== undefined && st === 0;
       const counted = /\(\s*\d+[^()]*\)\W*$|[–=-]\s*\d+(?:\s*\w+)?\W*$/.test(open.toks.slice(-9).map((x) => x.raw).join(' '));
       const goes = (isW(toks[0], 'rep') && toks.some((x) => isP(x, '*'))) || (!blankSince && /^(?:in|into|around|all in|x\s*\d+|\d+\s*(?:more\s+)?(?:times|x)|times|of|from)\b/.test(text));
+      // "R5-7 sc 24 / sl st, cut yarn": done once, when the last of them is worked
+      const once = !unfinished && open.t === 'round' && open.label.to > open.label.from && /^\W*(?:sl\.?\s?st|slip\s?st|join|fo\b|fasten|cut|finish|bind|break)/i.test(text) && !words.some((x) => x.k === 'stitch' && x.v !== 'slst' || x.k === 'inc' || x.k === 'tog' || x.k === 'special');
       const isCount = /^[\s([=–-]*\d+[\s)\]]*(?:sts?|stitches|sc|dc|hdc|tr|htr)?[\s).\]]*$/i.test(text);
-      if (!heading && !NOTEY.test(only) && ((unfinished && (st > 0 || /[*)\]]/.test(text) || lower)) || goes || (!blankSince && isCount && !counted) || (!blankSince && !ended && (lower || st > 0)) || (!blankSince && ended && lower && st > 0 && open.t === 'round' && !/[)\]]/.test(lastTok!.v)))) {
+      // "in the next round we grow": said to the reader
+      const chatty = !unfinished && st === 0 && /\b(?:i|i'm|i've|i'll|we|we're|we'll|you|you'll|you're|my|mine)\b/i.test(only) && !/\d|\beach\b|\baround\b|\bring\b|\btimes\b/i.test(only);
+      if (!heading && !once && !chatty && !NOTEY.test(only) && ((unfinished && (st > 0 || /[*)\]]/.test(text) || lower)) || goes || (!blankSince && isCount && !counted) || (!blankSince && !ended && (lower || st > 0)) || (!blankSince && ended && lower && st > 0 && open.t === 'round' && !/[)\]]/.test(lastTok!.v)))) {
         open.toks.push(...toks); if (!open.lines.includes(l.line)) open.lines.push(l.line);
         return;
       }
@@ -437,7 +445,7 @@ function headingOf(l: CleanLine, only: string, toks: Tok[]): { name: string; mak
   const mk = said ? [] : /\(?\s*(?:x|×)\s*(\d+)\b|\b(\d+)\s*(?:x|×)(?![a-z0-9])|\((\d+)\)/i.exec(only);
   if (said) make = said; else if (mk) make = val(mk[1] ?? mk[2] ?? mk[3]) || 1;
   const cut = only.search(/\s*(?:\(|\[|\s[–-]\s|:|,|\bmake\s+(?:\d|two|three|four)|\bin\s+[a-z]+$)/i);
-  let name = (cut > 0 ? only.slice(0, cut) : only).replace(/^\d+\s*(?:x|×)\s*/i, '').replace(/[^\p{L}\p{N}' &-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  let name = (cut > 0 ? only.slice(0, cut) : only).replace(/^\d+\s*(?:x|×)\s*/i, '').replace(/\s+(?:x|×)\s*\d+\s*$/i, '').replace(/[^\p{L}\p{N}' &-]/gu, ' ').replace(/\s+/g, ' ').trim();
   if (!name) return undefined;
   if (/[:=]/.test(only) && !/[:]\s*$/.test(only) && !mk && !/^[^:]*:\s*(?:\(|make)/i.test(only)) return undefined;
   name = name.replace(/&/g, 'and');

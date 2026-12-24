@@ -120,7 +120,7 @@ class Reader {
 
   private items(t: Tok[]): Item[] {
     const f = this.f;
-    return Phrases.read(named(join(unalias(t, f)), f), { colour: (w, i) => colourAt(f.palette, w, i) });
+    return Phrases.read(named(join(unalias(t, f)), f), { colour: (w, i) => colourAt(f.palette, w, i), main: this.main ?? (f.terms.terms === 'UK' ? 'dc' : 'sc') });
   }
 
   private said(t: Tok[]): string { return t.map((x, i) => (i && !(x.tight && t[i - 1].line === x.line) ? ' ' : '') + x.raw).join(''); }
@@ -146,6 +146,10 @@ class Reader {
     if (label?.paren.length && !fromLabel) {
       for (let i = 0; i < label.paren.length; i++) { const c = colourAt(this.f.palette, label.paren, i); if (c) { items = [{ i: 'color', key: c.key, at: label.at }, ...items]; break; } }
     }
+    // "Ch 3, 11 dc into a magic ring": the ring comes first
+    const makes = (x: Item): boolean => ('where' in x && x.where?.p === 'ring' && !!x.where.make) || (x.i === 'rep' && x.items.some(makes));
+    const k0 = items.findIndex((x) => x.i !== 'ch' && x.i !== 'color' && x.i !== 'note' && x.i !== 'loops');
+    if (k0 > 0 && makes(items[k0]) && items.slice(0, k0).some((x) => x.i === 'ch')) { const c0 = items.findIndex((x) => x.i === 'ch'); items = [...items.slice(0, c0), { i: 'mr', at: items[k0].at }, ...items.slice(c0)]; }
     let other: Work['other'];
     if (got.weak) { const more = this.items(join(plainToks)).filter((x) => x.i !== 'told'); if (more.length > items.length) other = { items: [...coloured, ...more], ...(fromLabel ? { count: fromLabel } : {}) }; }
     const first = toks[0];
@@ -198,7 +202,7 @@ class Reader {
     const t = join(b.toks);
     const numbered = sofar.filter((w) => w.kind !== 'start');
     // "Repeat Rows 2 and 3 until …", "Rep Row 2 48 more times", "Repeat rows 3-4 six more times. (16 rows)"
-    const like = this.repeatOf(t);
+    const like = this.repeatOf(t, numbered.reduce((m, w) => Math.max(m, w.to), 0));
     if (like && numbered.length) {
       const block = this.pick(numbered, like.from, like.to);
       if (block.length) {
@@ -239,6 +243,8 @@ class Reader {
       return;
     }
     const w = this.work(b.toks, undefined, b.lines);
+    const many = numbered.length ? undefined : this.multiple(b);
+    if (many) { w.items = [{ i: 'ch', n: many, at: w.items[0]?.at ?? { line: b.lines[0], start: 0, end: 0 } }]; delete w.unused; delete w.count; delete w.other; }
     const real = w.items.filter((x) => x.i !== 'note');
     const prev = works[works.length - 1] ?? undefined;
     if (!real.length) { notes.push({ text: w.said, line: b.lines[0] }); this.lineWhy.set(b.lines[0], { status: 'note', why: 'kept as a note' }); return; }
@@ -250,6 +256,11 @@ class Reader {
         if (real.some((x) => x.i === 'unknown')) { notes.push({ text: w.said, line: b.lines[0] }); this.lineWhy.set(b.lines[0], { status: 'not understood', why: 'not understood; kept as a comment' }); return; }
         const c = real.find((x) => x.i === 'color');
         if (c && real.length === 1) { this.pendingColour = { key: (c as Extract<Item, { i: 'color' }>).key, line: b.lines[0] }; prev.lines.push(...b.lines); return; }
+        // "Rnds 2-10: … / Sl st in next st and fasten off.": that is done once, at the end of the last one
+        if (prev.to > prev.from && real.some((x) => x.i !== 'fo' && x.i !== 'color')) {
+          const last: Work = { ...prev, id: this.ids++, from: prev.to, items: [...prev.items, ...w.items], lines: [...b.lines], before: [] };
+          prev.to--; delete prev.other; works.push(last); return;
+        }
         prev.items = [...prev.items, ...w.items]; prev.lines.push(...b.lines); return;
       }
       // a round without a number after the numbered ones
@@ -257,6 +268,30 @@ class Reader {
       return;
     }
     add(w);
+  }
+
+  /** "Ch a multiple of 6 + 1": how many is for the person to say; a sample given in the text is taken. */
+  private multiple(b: Extract<Block, { t: 'free' }>): number | undefined {
+    const text = this.said(b.toks);
+    const m = /\bmultiples?\s+of\s+(\d+)(?:\s*(?:sts?|stitches|chs?|chains?)\b)?((?:[\s,(]*(?:\+|plus|and|add)\s*\d+)*)/i.exec(text);
+    if (!m || !/\bch(?:s|ains?)?\b/i.test(text)) return undefined;
+    const by = parseInt(m[1], 10), rest = [...m[2].matchAll(/\d+/g)].reduce((a, x) => a + parseInt(x[0], 10), 0);
+    if (by < 2 || by > 200) return undefined;
+    const fits = (n: number) => n > rest && (n - rest) % by === 0;
+    const line = b.lines[0], id = `chains:${line}`;
+    const s = /(?:sample|example|swatch|shown|e\.g\.?|for instance|such as)[^.;]*?\b(?:ch(?:ain)?s?\s*(\d+)|(\d+)(?:\s*ch(?:ain)?s?)?)/i.exec(text.slice(m.index + m[0].length));
+    const given = this.answers[id] !== undefined && /^\d+$/.test(this.answers[id]) ? parseInt(this.answers[id], 10) : undefined;
+    const said = s ? parseInt(s[1] ?? s[2], 10) : undefined;
+    const usual = said ?? by * Math.max(4, Math.ceil(24 / by)) + rest;
+    const n = given ?? usual;
+    const at: Place = { line, start: b.toks[0].start, end: b.toks.filter((x) => x.line === line).at(-1)!.end };
+    this.questions.set(id, {
+      id, kind: 'start', at, quote: text, ask: `How many chains to begin with? A multiple of ${by}${rest ? ` + ${rest}` : ''}.`,
+      options: [{ id: String(usual), label: `${usual} chains` }], taken: String(n), number: { min: by + rest, max: 1000, unit: 'chains' }, answered: given !== undefined,
+      why: said !== undefined ? 'that is the sample in the pattern' : `that makes ${(usual - rest) / by} repeats, enough to see how it looks`,
+    });
+    if (!fits(n)) this.remarks.push({ line, kind: 'count', text: `${n} chains are not a multiple of ${by}${rest ? ` + ${rest}` : ''}.` });
+    return n;
   }
 
   private mainOf(items: Item[]): string {
@@ -272,14 +307,18 @@ class Reader {
   }
 
   /** "repeat rnds 2-3 five more times | until … | to end" */
-  private repeatOf(t: Tok[]): { from: number; to: number; times?: number; upto?: number; note?: string; say?: Tok[] } | undefined {
+  private repeatOf(t: Tok[], done = 0): { from: number; to: number; times?: number; upto?: number; note?: string; say?: Tok[] } | undefined {
     let i = 0;
     while (i < t.length && (t[i].k === 'p' || isW(t[i], 'then', 'now', 'continue', 'to', 'for', 'work', 'keep', 'pattern', 'in', 'this', 'way', 'going', 'on', 'like', 'as', 'established', 'manner', 'working', 'by', 'and', 'just'))) i++;
     if (!isW(t[i], 'rep')) return undefined;
     i++;
-    while (isW(t[i], 'the', 'last', 'these', 'pattern', 'of', 'for')) i++;
+    const lead = i;
+    while (isW(t[i], 'the', 'last', 'these', 'this', 'that', 'previous', 'pattern', 'of', 'for')) i++;
     let from: number | undefined, to: number | undefined;
-    if (isW(t[i], 'rnd', 'row', 'r')) {
+    const back = t.slice(lead, i).some((x) => isW(x, 'last', 'these', 'this', 'that', 'previous', 'pattern'));
+    if (back && done > 0 && isW(t[i], 'rnd', 'row') && (t[i + 1]?.k !== 'num' || isW(t[i + 2], 'times', 'more', 'x'))) { from = to = done; i++; } // "the last row", "the pattern row"
+    else if (back && done > 0 && t[i]?.k === 'num' && isW(t[i + 1], 'rnd', 'row') && t[i].n! <= done && t[i].n! >= 1) { from = done - t[i].n! + 1; to = done; i += 2; } // "the last 2 rows"
+    else if (isW(t[i], 'rnd', 'row', 'r')) {
       i++;
       if (t[i]?.k !== 'num') return undefined;
       from = t[i].n!; to = from; i++;
@@ -577,6 +616,8 @@ class Reader {
           const answer = this.answers[p.key];
           const given = answer !== undefined && p.options.some((o) => o.id === answer) ? answer : undefined;
           const before = forced.get(p.key);
+          // how the same words were read in the rounds before, or what was answered there
+          if (p.like) { this.likes.set(p.key, p.like); const h = this.habit(s, p.like); const k = h ? p.options.findIndex((x) => x.id === h.option) : -1; if (k >= 0 && k !== p.prefer) p = { ...p, prefer: k, why: h!.answered ? 'as you said for the same words before' : 'the same words were read this way before' }; }
           const o = given ?? before ?? asg.get(p.key) ?? p.options[p.prefer].id;
           used.push({ pick: p, option: o, fresh: given === undefined && before === undefined });
           return o;
@@ -689,6 +730,9 @@ class Reader {
     }
     if (agree === 'loose') st.evidence += 1.5;
     ro.count = writeCount(agree === 'yes' && !list ? w.count : undefined, m, terms);
+    // the space slipped into at the start, and left empty while all the others are worked
+    const idle = slippedOnly(g, r);
+    if (idle) { st.evidence += 4; const t = 'The space slipped into at the start gets no stitches of its own; every other one does.'; st.remarks.push({ line: w.at.line, kind: 'count', text: t }); ro.notes.push(t); }
     if (lost.length) {
       if (agree !== 'yes') return { why: `“${lost[0].text}” was not understood` };
       for (const l of lost) { st.remarks.push({ line: l.at.line, kind: 'filled in', text: `“${l.text}” was not understood and is left out. The count agrees without it.` }); st.lostNotes.set(l.at.line, l.text); ro.notes.push(`Not understood: “${l.text}”`); }
@@ -780,8 +824,17 @@ class Reader {
     return best;
   }
 
+  private likes = new Map<string, string>();
+  private habit(s: State, like: string): { option: string; answered: boolean } | undefined {
+    for (const [k, v] of Object.entries(this.answers)) if (this.likes.get(k) === like) return { option: v, answered: true };
+    for (const [, v] of s.picks) if (v.pick.like === like) return { option: v.option, answered: false };
+    return undefined;
+  }
+
   private ask(p: Pick, taken: string, answered: boolean): void {
     if (this.questions.has(p.key) && !answered) return;
+    // the same words were asked about, or answered, in another place
+    if (p.like && !answered && (Object.keys(this.answers).some((k) => this.likes.get(k) === p.like) || [...this.questions.values()].some((q) => q.id !== p.key && this.likes.get(q.id) === p.like && q.taken === taken))) return;
     const usual = p.options[p.prefer].id === taken;
     this.questions.set(p.key, {
       id: p.key, kind: p.kind, at: p.at, quote: '', ask: p.ask, options: p.options, taken,
@@ -807,6 +860,19 @@ function rowHeight(st: string, f: Facts): number {
   const k = f.params?.startsWith('thread') ? 2.28 / 6.175 : f.params?.startsWith('finger') ? 3.42 / 6.175 : f.params?.startsWith('dk') ? 4.75 / 6.175 : 1;
   const us = f.terms.terms === 'UK' ? ({ dc: 'sc', htr: 'hdc', tr: 'dc', dtr: 'tr' } as Record<string, string>)[st] ?? 'sc' : st;
   return ({ sc: 6.175, hdc: 8.45, dc: 12.35, tr: 18.2 } as Record<string, number>)[us]! * k || 6.175;
+}
+
+/** Does the round slip into a space of the round below and then work into every other one but that? */
+function slippedOnly(g: Graph, r: number): boolean {
+  const R = g.rounds[r];
+  if (!R || R.first < 0) return false;
+  const worked = new Set<number>(); const slipped = new Set<number>();
+  for (let i = R.first; i <= R.last; i++) for (const a of g.nodes[i].into) if ('space' in a) (g.nodes[i].type === 'slst' ? slipped : worked).add(a.space);
+  const only = [...slipped].filter((s) => !worked.has(s));
+  if (only.length !== 1 || worked.size < 2) return false;
+  const of = g.spaces[only[0]];
+  const like = g.spaces.map((s, i) => ({ s, i })).filter(({ s, i }) => s.round === of.round && s.kind === of.kind && s.chains.length === of.chains.length && i !== only[0]);
+  return like.length >= 2 && like.every(({ i }) => worked.has(i));
 }
 
 const sayMade = (m: ReturnType<typeof madeIn>): string => (m.stitches ? `${m.stitches} stitch${m.stitches === 1 ? '' : 'es'}` : `${m.allSpaces} chain space${m.allSpaces === 1 ? '' : 's'}`);
@@ -835,6 +901,8 @@ function assemble(raw: string, lines: ReturnType<typeof cleanText>, sorted: Retu
   const readWorks = new Set<Work>();
   // "Fasten off" between two rounds of a piece is a change of yarn: only the last round ends it
   for (const p of parts) p.rows.forEach((r, i) => { if (r.fasten && i < p.rows.length - 1) { r.fasten = false; const nx = p.rows[i + 1]; if (nx.row.work !== r.row.work) nx.notes = ['Fasten off the yarn before this round.', ...nx.notes]; } });
+  // a colour is said where it changes, not again in every round
+  for (const p of parts) { let now: string | undefined; const [f, g] = p.rows; if (f?.kind === 'Foundation' && f.colour === undefined && g?.colour !== undefined) f.colour = g.colour; for (const r of p.rows) { if (r.colour !== undefined && r.colour === now) delete r.colour; else if (r.colour !== undefined) now = r.colour; for (const m of r.text.matchAll(/\bchange to ([A-Z][A-Z0-9]*)/g)) now = m[1]; } }
   parts.forEach((p, k) => {
     put('');
     const good = p.rows.some((r) => r.kind !== 'Foundation') || (p.rows.length > 0 && p.rows.every((r) => r.text !== 'mr'));
@@ -936,7 +1004,7 @@ function firstStitchLine(parts: PartRead[]): number | undefined { for (const p o
 function uniqueNames(parts: PartRead[], title: string): string[] {
   const used = new Set<string>();
   return parts.map((p, k) => {
-    let n = (p.part.name || (k === 0 ? 'Main part' : `Part ${k + 1}`)).toLowerCase().replace(/[^\p{L}\p{N} '-]/gu, ' ').replace(/\s+/g, ' ').trim();
+    let n = (p.part.name || (k === 0 ? 'Main part' : `Part ${k + 1}`)).toLowerCase().replace(/[^\p{L}\p{N} '-]/gu, ' ').replace(/(\p{L})(\p{N})/gu, '$1 $2').replace(/(\p{N})(\p{L})/gu, '$1 $2').replace(/\s+/g, ' ').trim();
     n = n.charAt(0).toUpperCase() + n.slice(1);
     if (!n || !/^\p{L}/u.test(n)) n = `Part ${k + 1}`;
     if (/^(?:border|seam|assembly|make|piece)\b/i.test(n)) n = `The ${n.toLowerCase()}`;
