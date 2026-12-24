@@ -3,7 +3,7 @@
  * the app; it is not frozen yet, so the next version may draw another. A draft with a fault is thrown away and drawn again.
  */
 import { prng } from '../generate/random';
-import { planBall, sketchBall } from './plan';
+import { findBall, sketchBall } from './plan';
 import { leastOf, mostOf } from './reach';
 import { LOOPS_IN_TURN, RIBBON_TURNS } from './spiral';
 import { BallError, FORMS, PICOTS, TWO_COLOURS, WAYS, type BallColor, type BallDesign, type BallPlan, type Construction, type Idea } from './types';
@@ -105,22 +105,33 @@ export function drawBall(r: Rand, seed: number, keep: BallKeep = {}): BallDesign
   };
 }
 
+/** So many draws are made for one ball; from the last few on, one that the pencil finds fault with is put on its balloon all the same. */
+export const DRAWS = 18;
+const ANYHOW = 15;
+/** One draw looked at: the ball, if there is one, and how many faults it has. The size range of its balloon is worked out by `whole` only. */
+export interface Tried { faults: number; whole(): BallPlan }
+export function tryDraw(design: BallDesign, draw: number): Tried | null {
+  try {
+    // with the pencil first; then on the balloon
+    if (draw < ANYHOW && ballFaults(sketchBall(design)).some((x) => x !== 'size')) return null;
+    const f = findBall(design);
+    return { faults: ballFaults(f.plan).length, whole: f.whole };
+  } catch (e) { if (!(e instanceof BallError)) throw e; return null; }
+}
+/** The balls a seed draws, one after the other: which they are does not depend on how the ones before turned out, so they can be looked at side by side. */
+export function drawsOf(seed: number, keep: BallKeep = {}): BallDesign[] { const r = randomOf(seed); return Array.from({ length: DRAWS }, () => drawBall(r, seed, keep)); }
+
 /** A design from a seed. `keep`: what the person has settled. */
 export const randomBall = (seed: number, keep: BallKeep = {}): BallDesign => randomPlan(seed, keep).design;
-/** The same, worked out and tried on its balloon already (`planBall` of the design gives the same again). */
+/** The same, worked out and tried on its balloon already (`planBall` of the design gives the same again): the first draw without a fault, else the first of those with the fewest. */
 export function randomPlan(seed: number, keep: BallKeep = {}): BallPlan {
-  const r = randomOf(seed);
-  let least: { plan: BallPlan; faults: number } | undefined;
-  for (let tries = 0; tries < 18; tries++) {
-    const design = drawBall(r, seed, keep);
-    try {
-      // with the pencil first; then on the balloon
-      if (ballFaults(sketchBall(design)).some((x) => x !== 'size') && tries < 15) continue;
-      const plan = planBall(design), faults = ballFaults(plan).length;
-      if (!faults) return plan;
-      if (!least || faults < least.faults) least = { plan, faults };
-    } catch (e) { if (!(e instanceof BallError)) throw e; }
+  let least: Tried | undefined;
+  for (const [k, design] of drawsOf(seed, keep).entries()) {
+    const t = tryDraw(design, k);
+    if (t && !t.faults) return t.whole();
+    if (t && (!least || t.faults < least.faults)) least = t;
   }
-  if (!least) throw new BallError('No ball could be made with these choices. Try another size, thread or construction.');
-  return least.plan;
+  if (!least) throw new BallError(NOTHING);
+  return least.whole();
 }
+export const NOTHING = 'No ball could be made with these choices. Try another size, thread or construction.';
