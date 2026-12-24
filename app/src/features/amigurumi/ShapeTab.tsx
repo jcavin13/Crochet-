@@ -1,10 +1,14 @@
 // Shape tab: profile → round-by-round amigurumi pattern.
-import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Badge, Button, Card, SegmentedControl, Select, Slider, SplitPane, Toggle, toast } from '@/ui';
+import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Badge, Button, Card, Dialog, SegmentedControl, Select, Slider, SplitPane, Toggle, toast } from '@/ui';
 import { useCompiled, useStitchParams } from '@/app';
+import { START_WORDS } from '@/app/DesignerHeader';
+import { useUndo } from '@/app/useUndo';
+import { useSaveOpen } from '@/features/designer/DoilyDesigner';
+import type { AmiHeadButtons } from '.';
 import { usePersistentState, useCopy } from '@/store';
 import {
-  AXIS_MM, PRESETS, amigurumiGauge, classifyRounds, endStyles, presetById, realiseAt, revolve, scaleProfile, profileBounds, startCountFor,
+  AXIS_MM, PRESETS, amigurumiGauge, classifyRounds, endStyles, presetById, realiseAt, revolve, sampleProfile, scaleProfile, profileBounds, startCountFor,
   type EndStyle, type Profile, type ProfilePoint, type RevolveResult,
 } from '@/core/amigurumi';
 import { paramSetById, paramsFile } from '@/core/params';
@@ -26,13 +30,15 @@ const SimView = lazy(() => import('@/features/sim/SimView')) as React.LazyExotic
 
 const cm = (mm: number, d = 1) => `${(mm / 10).toFixed(d)} cm`;
 
-export function ShapeTab() {
+export function ShapeTab({ head }: { /** the page's header, with this tab's buttons on it */ head: (b: AmiHeadButtons) => ReactNode }) {
   const copy = useCopy();
   const [stored, setStored, hydrated] = usePersistentState<ShapeState>('amigurumi:shape', INITIAL);
   // a saved state is checked before use: a damaged one falls back to defaults, with a notice (A6)
   const checked = useMemo(() => sanitizeShapeState(stored), [stored]);
   const st = checked.state;
-  const setSt = useCallback((fn: (s: ShapeState) => ShapeState) => setStored((s) => fn(sanitizeShapeState(s).state)), [setStored]);
+  const { set: put, undo, redo } = useUndo(st, setStored), latest = useRef(st); latest.current = st;
+  const setSt = useCallback((fn: (s: ShapeState) => ShapeState) => { latest.current = fn(latest.current); put(latest.current); }, [put]);
+  const [starts, setStarts] = useState(false);
   useEffect(() => {
     if (!hydrated || !checked.repaired) return;
     setStored(checked.state);
@@ -105,14 +111,18 @@ export function ShapeTab() {
     setSel(i + 1);
   };
 
+  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry });
+  const startFrom = (id: string) => { set({ ...fromPreset(id), loops: undefined }); setSel(null); setStarts(false); };
+
   const shapePane = (
     <div className="stack">
       <Card className="ami-controls">
         <div className="ami-controls__grid">
-          <Select label="Preset" hint={preset && !st.custom ? copy(preset.description) : 'Edited by hand — pick a preset to start over.'} value={st.custom ? '' : st.preset} onChange={(e) => { if (e.target.value) { set({ ...fromPreset(e.target.value), loops: undefined }); setSel(null); } }}>
-            {st.custom && <option value="">Custom (edited)</option>}
-            {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-          </Select>
+          <div className="ui-field">
+            <span className="ui-field__label"><span>Shape</span></span>
+            <span className="ami-shapename">{st.custom ? 'Your own' : preset?.label}</span>
+            <span className="ui-field__hint">{preset && !st.custom ? copy(preset.description) : `Drawn by hand. “${START_WORDS}” has the ready ones.`}</span>
+          </div>
           <Slider label="Height" value={Math.round(heightMm)} min={15} max={300} step={1} onChange={setHeight} format={(v) => cm(v)} />
           <div className="ui-field">
             <span className="ui-field__label">Stitch</span>
@@ -274,9 +284,34 @@ export function ShapeTab() {
   ) : <Card><p>This profile cannot be turned into rounds. Try moving the points.</p></Card>;
 
   return (
-    <SplitPane label="Shape view" columns="minmax(0, 1.05fr) minmax(0, 1fr)"
-      panes={[{ id: 'shape', label: 'Profile', content: shapePane }, { id: 'pattern', label: `Pattern${result ? ` (${result.rounds.length} rnds)` : ''}`, content: patternPane }]} />
+    <>
+      {head({ start: { onClick: () => setStarts(true) }, history: { undo, redo }, actions })}
+      <div className="ami-body" role="tabpanel">
+        <SplitPane label="Shape view" columns="minmax(0, 1.05fr) minmax(0, 1fr)"
+          panes={[{ id: 'shape', label: 'Profile', content: shapePane }, { id: 'pattern', label: `Pattern${result ? ` (${result.rounds.length} rnds)` : ''}`, content: patternPane }]} />
+      </div>
+      <Dialog open={starts} onClose={() => setStarts(false)} title={START_WORDS} sheet>
+        <ul className="ami-starts">
+          {PRESETS.map((p) => (
+            <li key={p.id}><button type="button" className="ami-start" aria-pressed={!st.custom && st.preset === p.id} onClick={() => startFrom(p.id)}>
+              <Outline profile={p.profile} />
+              <span><b>{p.label}</b><span className="small muted">{copy(p.description)}</span></span>
+            </button></li>
+          ))}
+        </ul>
+      </Dialog>
+    </>
   );
+}
+
+/** The outline of a shape, both halves, as it stands. */
+function Outline({ profile }: { profile: Profile }) {
+  const { d, box } = useMemo(() => {
+    const pts = sampleProfile(profile, 12).pts, all = [...pts.map((p) => [p.r, -p.z]), ...[...pts].reverse().map((p) => [-p.r, -p.z])];
+    const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), side = Math.max(w, h) * 1.12;
+    return { d: `M${all.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}Z`, box: `${-side / 2} ${Math.min(...ys) - (side - h) / 2} ${side} ${side}` };
+  }, [profile]);
+  return <svg className="ami-start__pic" viewBox={box} aria-hidden="true"><path d={d} fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
 }
 
 function CountStrip({ result, onHover }: { result: RevolveResult; onHover: (n: number | null) => void }) {

@@ -1,11 +1,13 @@
 // Pixel grid pattern editor (#/pixel): tapestry, C2C, filet, and relief on rect & round grids.
-// Supports #/pixel?saved=<id> to reopen a saved pixel grid from My patterns (E5).
+// Supports #/pixel?saved=<id> to reopen a saved pixel grid from My patterns (E5), and #/pixel?shape=round (or flat) to open
+// the page on that shape, as the Flat / Round switch does: both pictures are kept.
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useLibrary, usePersistentState } from '@/store';
 import { toast } from '@/ui';
 import { PixelEditor } from './PixelEditor';
-import { initialPixelState, migratePixelState, restoreSavedPixelState, type PixelEditorState } from './state';
+import { switchShape } from './shapeSwitch';
+import { initialPixelState, migratePixelState, resolveParams, restoreSavedPixelState, type PixelEditorState } from './state';
 import './pixel.css';
 
 const INITIAL_STATE = initialPixelState();
@@ -32,7 +34,20 @@ export default function PixelPage() {
     setParams(next, { replace: true });
   }, [hydrated, libHydrated, savedId, records, setRaw, params, setParams]);
 
-  if (!hydrated || (savedId && !libHydrated)) {
+  const wanted = params.get('shape');
+  useEffect(() => {
+    if (!hydrated || !wanted) return;
+    const state = migratePixelState(raw), shape = wanted === 'round' ? 'round' as const : 'rect' as const;
+    if (state.grid.shape !== shape) {
+      const { grid, shapePair, earlierPictures } = switchShape(state, shape, resolveParams(state.paramsId));
+      setRaw({ ...state, grid, shapePair, earlierPictures });
+    }
+    const next = new URLSearchParams(params);
+    next.delete('shape');
+    setParams(next, { replace: true });
+  }, [hydrated, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!hydrated || wanted || (savedId && !libHydrated)) {
     return (
       <div className="shell-loading" role="progressbar" aria-label="Loading">
         <span />

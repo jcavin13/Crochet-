@@ -49,17 +49,24 @@ function Collection() {
       <PageHeader
         kicker={`Out of copyright · ${vintageSpan}`}
         title="Vintage patterns"
-        description={`${items.length} doilies, rosettes and stars from Victorian and Edwardian books, each one checked, charted and ready to work. Their techniques taught the doily designer new rounds.`}
+        description={`${items.length} doilies, rosettes and stars from Victorian and Edwardian books, each one checked, charted and ready to work.`}
         actions={<>
           <Link className={buttonClass()} to="/techniques"><Icon name="hook" size={18} />Techniques</Link>
           <Link className={buttonClass('primary')} to="/designer?kind=doily&vintage=1"><Icon name="sparkle" size={18} />Vintage surprise</Link>
         </>}
       />
-      <Card className="vin-prov">
-        <Icon name="info" size={18} />
+      <details className="vin-prov">
+        <summary><Icon name="info" size={18} /> Where they come from</summary>
         <p>{PROVENANCE}</p>
-      </Card>
-      <div className="vin-filter" role="group" aria-label="Book">
+      </details>
+      {/* (seventeen books: chips on a wide screen, one list on a phone, where the chips filled the first screen) */}
+      <label className="vin-books">
+        <span>Book</span>
+        <select className="ui-select" value={book} onChange={(e) => setBook(e.target.value)}>
+          {['All', ...books].map((b) => <option key={b} value={b}>{b === 'All' ? `All books (${items.length})` : `${b} (${items.filter((i) => shortBook(i.book) === b).length})`}</option>)}
+        </select>
+      </label>
+      <div className="vin-filter vin-filter--books" role="group" aria-label="Book">
         {['All', ...books].map((b) => (
           <button key={b} type="button" className="vin-chip" aria-pressed={book === b} onClick={() => setBook(b)}>
             {b}{b !== 'All' && <span className="vin-chip__n">{items.filter((i) => shortBook(i.book) === b).length}</span>}

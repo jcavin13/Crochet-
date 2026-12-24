@@ -1,14 +1,11 @@
 /** The designer of lace shawls (#/shawls): a shape, a filling, a border and a yarn, drawn at once, pinned out in 3D, and written out. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DesignerHeader } from '@/app/DesignerHeader';
 import type { GeneratorCall } from '@/app/frozen/key';
-import { LabelWithNew } from '@/app/NewBadge';
-import { SHAWLS_ARE_NEW } from '@/app/newFeatures';
 import { inTerms, SHAWL_GENERATOR_VERSION, type ShawlDesign } from '@/core/shawl';
 import { SurpriseAgain, SurpriseStrip, useInSight, type Lucky, type LuckyWords } from '@/features/balls/Start';
 import { useSaveOpen } from '@/features/designer/DoilyDesigner';
-import { DesignerHeader } from '@/features/designer/Header';
 import { historyOf, record, redo, undo, type History } from '@/features/designer/history';
-import { RedoIcon, UndoIcon } from '@/features/designer/icons';
 import { Button, Page, toast } from '@/ui';
 import { Controls } from './Controls';
 import { Results, type ResultTab } from './Results';
@@ -91,20 +88,16 @@ export function ShawlPage({ state, commit, tell, it, idle, lucky, undo: onUndo, 
   const v = sheet?.verdict?.verdict;
   return (
     <Page wide className="dz-page ht-page lb-page sh-page">
-      <DesignerHeader title={<LabelWithNew label="Lace shawls" isNew={SHAWLS_ARE_NEW} />} kind={null}
+      <DesignerHeader page="shawls" kind={SHAPE_WORDS[design.shape].label.toLowerCase()} picker={<ShapeBar state={state} commit={commit} />} toolsRef={bar}
+        surprise={{ onClick: lucky.onNext, busy: lucky.busy }} history={{ undo: onUndo, redo: onRedo }}
         actions={<fieldset className="lb-actions" disabled={!it.now} aria-label="Save and open">{actions}</fieldset>}
         how={<>
           <p>Every shawl begins with a few stitches at the neck, in the middle of the long edge, and grows downwards in rows. Each row is a little longer than the last, so you can stop when the yarn runs out: work the border then.</p>
           <p>A lace shawl comes off the hook small and crumpled. It is washed, drawn out on a mat and pinned while it dries. The picture shows it like that, held by a wire along the top edge and a pin in every point, and tells whether it lies flat.</p>
           <p>Surprise me keeps what you have chosen yourself and draws the rest. Sizes and yarn come from usual stitch sizes, so they are estimates: make a swatch and pin it out.</p>
-        </>} />
-      <ShapeBar state={state} commit={commit} />
-      <SurpriseStrip bar={bar} lucky={lucky} seed={state.seed} words={LUCK} kept={SETTLED.filter((k) => state.mine[k]).map((k) => ({ key: k, word: keptWord(state, k), let: () => commit(settle(state, k, false)) }))}>
-        <div className="dz-undo" role="group" aria-label="Undo and redo">
-          <button type="button" className="dz-iconbtn" aria-label="Undo" title="Undo" disabled={!onUndo} onClick={onUndo}><UndoIcon /></button>
-          <button type="button" className="dz-iconbtn" aria-label="Redo" title="Redo" disabled={!onRedo} onClick={onRedo}><RedoIcon /></button>
-        </div>
-      </SurpriseStrip>
+        </>}>
+        <SurpriseStrip lucky={lucky} seed={state.seed} words={LUCK} kept={SETTLED.filter((k) => state.mine[k]).map((k) => ({ key: k, word: keptWord(state, k), let: () => commit(settle(state, k, false)) }))} />
+      </DesignerHeader>
       <Cards state={state} onPick={(s) => commit(withStyle(state, s))} idle={idle} />
       <div className="lb-main">
         <div className="lb-show" ref={stage}>

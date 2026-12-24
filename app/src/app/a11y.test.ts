@@ -39,8 +39,10 @@ describe('text contrast (WCAG AA, 4.5:1)', () => {
     const sys = Object.fromEntries([...theme.slice(i, theme.indexOf('}', theme.indexOf('{', theme.indexOf('{', i) + 1))).matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6})\b/gi)].map((m) => [m[1], m[2]]));
     for (const k of ['--ink-3', '--shape-flat-text', '--shape-ruffle-text', '--accent-ink']) expect(sys[k], k).toBe(DARK[k]);
   });
-  it('the Motifs "Surprise me" button uses the accent ink, not white', () => {
-    expect(src('features/motif/design/motif.css')).toMatch(/\.mo-head__btn--accent \{[^}]*color: var\(--accent-ink\)/);
+  it('"Surprise me", the same button on every designer: full ink on the soft accent, not white on it', () => {
+    const css = src('app/designerHeader.css');
+    expect(css).toMatch(/\.dh-tool \{[^}]*color: var\(--ink\)/); expect(css).toMatch(/\.dh-tool--lucky \{ background: var\(--accent-soft\)/); expect(css).not.toMatch(/\.dh-tool--lucky[^{]*\{[^}]*[^-]color:/);
+    for (const t of [LIGHT, DARK]) expect(contrast(t['--ink'], t['--accent-soft'])).toBeGreaterThanOrEqual(4.5);
   });
   it('the count on a vintage filter chip has the full ink of the chip, pressed or not', () => {
     // 75 % of it was 3.5:1 on the accent

@@ -1,0 +1,14 @@
+kind: UK terms
+---- pasted
+Quick cowl (UK terms)
+Make 60 ch, ss to first ch to join, being careful not to twist.
+Round 1: 2ch, 1htr in each ch, ss to top of 2ch.
+Round 2: 2ch, *1htr in back loop, 1htr in front loop, repeat from * to end, ss.
+Rounds 3-8: as Round 2.
+Darn in the ends.
+---- means
+notation: 2
+terms: UK
+Foundation: ch 60, ss in first ch.
+Rnd 1: ch 2 (does not count as st), htr in each ch around, join. (60)
+Rnds 2-8: ch 2 (does not count as st), *htr in BLO of next st, htr in FLO of next st* x30, join. (60)

@@ -1,0 +1,13 @@
+kind: project with parts
+---- pasted
+Phone sock
+Ch 13
+R1: inc in 2nd ch from hook, sc in next 10 ch, 4 sc in last ch. On other side of chain: sc in next 10 ch, inc in last.
+R2-R22: sc in each st around
+R23: sl st in each st around, fasten off
+---- means
+notation: 2
+Rnd 1: ch 13, 2 sc in 2nd ch from hook, sc in next 10 ch, 4 sc in next ch, working along the other side of the chain, sc in next 10 ch, 2 sc in next ch. (28)
+Rnds 2-22: sc in each st around. (28)
+Rnd 23: sl st in each st around.
+Fasten off.

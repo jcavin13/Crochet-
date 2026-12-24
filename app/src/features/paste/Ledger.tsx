@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Icon, type IconName } from '@/ui';
-import type { LineStatus, PasteResult } from '@/core/paste';
+import type { LineStatus, PasteResult, RowCount } from '@/core/paste';
 import { countWords, ledger, readLines, type ReadLine, type Row } from './state';
 
 const MARK: Record<LineStatus, { icon: IconName; word: string }> = {
@@ -18,19 +18,20 @@ export function Ledger({ result, active, onQuestion, onRewrite }: {
 }) {
   const rows = ledger(result);
   const out = readLines(result.text);
+  const check = new Map(result.counts.map((c) => [c.line, c.check]));
   const nth = new Map(result.questions.map((q, i) => [q.id, i + 1]));
   return (
     <div className="pa-ledger" role="table" aria-label="The pasted text and the reading">
       <div className="pa-row pa-row--head" role="row">
         <span role="columnheader">As it was written</span><span role="columnheader">As the app reads it</span>
       </div>
-      {rows.map((r) => <LedgerRow key={r.lines[0].line} r={r} out={out} result={result} nth={nth} on={r.lines.some((l) => active.includes(l.line))} onQuestion={onQuestion} onRewrite={onRewrite} />)}
+      {rows.map((r) => <LedgerRow key={r.lines[0].line} r={r} out={out} check={check} result={result} nth={nth} on={r.lines.some((l) => active.includes(l.line))} onQuestion={onQuestion} onRewrite={onRewrite} />)}
     </div>
   );
 }
 
-function LedgerRow({ r, out, result, nth, on, onQuestion, onRewrite }: {
-  r: Row; out: Map<number, ReadLine>; result: PasteResult; nth: Map<string, number>; on: boolean; onQuestion: (id: string) => void; onRewrite: (from: number, to: number, text: string) => void;
+function LedgerRow({ r, out, check, result, nth, on, onQuestion, onRewrite }: {
+  r: Row; out: Map<number, ReadLine>; check: Map<number, RowCount['check']>; result: PasteResult; nth: Map<string, number>; on: boolean; onQuestion: (id: string) => void; onRewrite: (from: number, to: number, text: string) => void;
 }) {
   const [edit, setEdit] = useState<string | null>(null);
   const open = r.questions.map((id) => result.questions.find((q) => q.id === id)!).filter((q) => q && !q.answered);
@@ -63,7 +64,7 @@ function LedgerRow({ r, out, result, nth, on, onQuestion, onRewrite }: {
           </>
         ) : shown.length === 0 ? (
           <p className="pa-is__none">{r.status === 'left out' ? `Left out: ${r.why ?? 'nothing to work in it'}` : r.why ? r.why.charAt(0).toUpperCase() + r.why.slice(1) : 'Read together with the lines around it'}</p>
-        ) : r.status === 'note' && shown.length === 1 && same(shown[0].text, words) ? <p className="pa-is__none">Kept as a note</p> : shown.map((x) => <ReadBit key={x.n} x={x} />)}
+        ) : r.status === 'note' && shown.length === 1 && same(shown[0].text, words) ? <p className="pa-is__none">Kept as a note</p> : shown.map((x) => <ReadBit key={x.n} x={x} check={check.get(x.n)} />)}
         {warn.map((m, i) => <p key={`w${i}`} className="pa-warn"><Icon name="alert" size={14} /><span>{m.text}</span></p>)}
         {more.map((m, i) => <p key={`m${i}`} className="pa-more">{m.text}</p>)}
         {open.map((q) => <button key={q.id} type="button" className="pa-ask tap-text" onClick={() => onQuestion(q.id)}><Icon name="help" size={14} />Question {nth.get(q.id)}: {q.ask}</button>)}
@@ -75,14 +76,20 @@ function LedgerRow({ r, out, result, nth, on, onQuestion, onRewrite }: {
 /** the same words, but for signs and spaces */
 const same = (a: string, b: string) => a.replace(/[^\p{L}\p{N}]+/gu, '') === b.replace(/[^\p{L}\p{N}]+/gu, '');
 
-function ReadBit({ x }: { x: ReadLine }) {
+/** The number of a round: with a tick when the pattern itself gives the same one. */
+function Count({ words, check }: { words: string; check: RowCount['check'] | undefined }) {
+  if (check === 'yes') return <span className="pa-count is-same" title="The pattern gives the same number"><Icon name="check" size={11} />{words}<span className="visually-hidden">, the same as in the pattern</span></span>;
+  return <span className="pa-count" title={check === 'no' ? 'The pattern gives another number' : 'The pattern gives no number here; this is what the reading makes'}>{words}</span>;
+}
+
+function ReadBit({ x, check }: { x: ReadLine; check: RowCount['check'] | undefined }) {
   if (x.kind === 'head') return <p className="pa-is__title">{x.text}</p>;
   if (x.kind === 'part') return <p className="pa-is__part">{x.text}</p>;
   if (x.kind === 'make') return <p className="pa-is__make">{x.text}</p>;
   if (x.kind === 'note' || x.kind === 'end') return <p className="pa-is__note">{x.text}</p>;
   return (
     <p className="pa-is__round">
-      <strong>{x.label}</strong> <span>{x.text}</span>{x.count && <span className="pa-count">{countWords(x.count)}</span>}
+      <strong>{x.label}</strong> <span>{x.text}</span>{x.count && <Count words={countWords(x.count)} check={check} />}
     </p>
   );
 }

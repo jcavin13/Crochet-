@@ -7,8 +7,8 @@ right  06-ami-mouse-parts             11/11 rounds, 0 questions
 right  07-ami-pdf-junk                10/10 rounds, 0 questions
 wrong  08-scarf-moss                  3/3 rounds, 0 questions
 right  09-dishcloth-dc-rows           4/4 rounds, 0 questions
-said   10-hat-beanie                  0/8 rounds, 0 questions (nothing compiles)
-said   11-hat-ribbed-band             0/3 rounds, 0 questions (nothing compiles)
+right  10-hat-beanie                  8/8 rounds, 0 questions
+right  11-hat-ribbed-band             3/4 rounds, 0 questions
 right  12-doily-small                 6/6 rounds, 0 questions
 right  13-doily-pineapple-start       4/4 rounds, 0 questions
 right  14-flower-five-petal           2/2 rounds, 0 questions
@@ -16,6 +16,7 @@ wrong  15-flower-uk                   2/2 rounds, 0 questions
 right  16-uk-square-hidden            2/2 rounds, 1 question
 right  17-uk-bunting                  5/5 rounds, 1 question
 said   18-edging-shell                2/2 rounds, 1 question
-right  19-ami-star-mixed              11/11 rounds, 0 questions
-said   20-c2c-ripple-forum            3/3 rounds, 0 questions
-{"right":13,"said":5,"wrong":2} rounds read 87/99
+right  19-ami-star-mixed              12/12 rounds, 0 questions
+said   20-c2c-ripple-forum            2/3 rounds, 5 questions
+those without a number to check against: {"right":3,"said":1}
+{"right":15,"said":3,"wrong":2} rounds read 98/101

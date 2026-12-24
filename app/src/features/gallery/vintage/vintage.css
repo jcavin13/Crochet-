@@ -1,8 +1,17 @@
 /* Vintage collection, pattern page and Techniques view */
 .vin-page { --vin-paper: var(--surface-2); }
-.vin-prov { display: flex; gap: var(--s-3); align-items: flex-start; background: var(--surface-2); box-shadow: none; margin-bottom: var(--s-4); }
-.vin-prov p { margin: 0; font-size: var(--text-sm); color: var(--ink-2); max-width: 90ch; }
-.vin-prov svg { flex: none; color: var(--accent); margin-top: 2px; }
+.vin-prov { margin: 0 0 var(--s-3); font-size: var(--text-sm); color: var(--ink-2); }
+.vin-prov > summary { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); cursor: pointer; font-weight: 600; }
+.vin-prov > summary svg { color: var(--accent); }
+.vin-prov p { margin: 0; max-width: 90ch; }
+.vin-books { display: none; }
+@media (max-width: 759px) {
+  .vin-filter.vin-filter--books { display: none; }
+  .vin-books { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-4); font-size: var(--text-sm); font-weight: 600; }
+  .vin-books .ui-select { flex: 1; min-width: 0; min-height: var(--tap); }
+}
+.vin-more { display: flex; align-items: center; gap: var(--s-3); margin: var(--s-4) 0; }
+.vin-tech__more > summary { display: inline-flex; align-items: center; min-height: var(--tap); cursor: pointer; font-weight: 600; color: var(--ink-2); }
 
 .vin-filter { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-4); align-items: center; }
 .vin-filter__sep { width: 1px; height: 24px; background: var(--border); margin: 0 var(--s-1); }

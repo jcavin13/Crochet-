@@ -31,7 +31,7 @@ describe('"New" labels for the pixel grid designer', () => {
     expect(navByKey.animals.isNew).toBe(ANIMALS_IS_NEW);
     expect(SHAWLS_ARE_NEW).toBe(true);
     expect(navByKey.shawls.isNew).toBe(SHAWLS_ARE_NEW);
-    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['paste', 'balls', 'shawls', 'animals', 'hats', 'pixel']);
+    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['paste', 'balls', 'hats', 'shawls', 'animals', 'pixel']);
   });
 
   it('puts the badge after a label only when asked', () => {
@@ -41,7 +41,9 @@ describe('"New" labels for the pixel grid designer', () => {
 
   it('shows the badge on the Design page card and the home page designer list', async () => {
     const { default: DesignHub } = await import('@/features/gallery/DesignHub');
-    const hub = visible(renderToStaticMarkup(<MemoryRouter><DesignHub /></MemoryRouter>));
+    // (the line at the foot of the page that says what the mark means is not a mark)
+    const html = renderToStaticMarkup(<MemoryRouter><DesignHub /></MemoryRouter>), foot = html.indexOf('class="hub-new"'), hub = visible(html.slice(0, foot));
+    expect(visible(html.slice(foot - 3))).toContain('New: checked by the app, not yet tried in yarn');
     expect(hub).toContain('Pixel grid New');
     expect(hub).toContain('Hats New');
     expect(hub).toContain('Lace ornaments New');

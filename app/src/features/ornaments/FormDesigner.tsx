@@ -1,15 +1,12 @@
 /** The designer of the lace shapes (#/ornaments/…): lace in fine cotton for a cone, a bell, an egg or a jar, drawn at once, tried on its form, and written out. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GeneratorCall } from '@/app/frozen/key';
-import { LabelWithNew } from '@/app/NewBadge';
-import { ORNAMENTS_ARE_NEW } from '@/app/newFeatures';
+import { DesignerHeader } from '@/app/DesignerHeader';
 import { inTerms } from '@/core/ball/text';
 import { fitted, FORM_GENERATOR_VERSION, type FormDesign, type FormPlan, type FormStyle, type Shape } from '@/core/form';
 import { SurpriseAgain, SurpriseStrip, useInSight, type Lucky, type LuckyWords } from '@/features/balls/Start';
 import { useSaveOpen } from '@/features/designer/DoilyDesigner';
-import { DesignerHeader } from '@/features/designer/Header';
 import { historyOf, record, redo, undo, type History } from '@/features/designer/history';
-import { RedoIcon, UndoIcon } from '@/features/designer/icons';
 import { Button, Page, toast } from '@/ui';
 import { Controls } from './Controls';
 import { FormPicture } from './FormPicture';
@@ -117,20 +114,16 @@ export function FormPage({ state, commit, it, barred, idle, lucky, units, onUnit
   const f = plan && fitted(plan.pieces[0]);
   return (
     <Page wide className="dz-page ht-page lb-page or-page">
-      <DesignerHeader title={<LabelWithNew label="Lace ornaments" isNew={ORNAMENTS_ARE_NEW} />} kind={null}
+      <DesignerHeader page="balls" kind={thing} picker={top} toolsRef={bar}
+        surprise={{ onClick: lucky.onNext, busy: lucky.busy }} history={{ undo: onUndo, redo: onRedo }}
         actions={<fieldset className="lb-actions" disabled={!final} aria-label="Save and open">{actions}</fieldset>}
         how={<>
           <p>{HOW[shape]}</p>
           <p>Every round is made as wide as the {shape === 'lantern' ? 'jar' : 'form'} is there. Each design is tried on its {ITS_FORM[shape]} before the pattern is ready: that shows whether it fits, and which rounds would lie too tight or too full.</p>
           <p>Surprise me keeps what you have chosen yourself and draws the rest. Sizes come from usual stitch sizes, so they are estimates.</p>
-        </>} />
-      {top}
-      <SurpriseStrip bar={bar} lucky={lucky} seed={state.seed} words={words} kept={SETTLED.filter((k) => state.mine[k] && (k !== 'second' || design.second)).map((k) => ({ key: k, word: keptWord(state.design, k, units), let: () => commit(settle(state, k, false)) }))}>
-        <div className="dz-undo" role="group" aria-label="Undo and redo">
-          <button type="button" className="dz-iconbtn" aria-label="Undo" title="Undo" disabled={!onUndo} onClick={onUndo}><UndoIcon /></button>
-          <button type="button" className="dz-iconbtn" aria-label="Redo" title="Redo" disabled={!onRedo} onClick={onRedo}><RedoIcon /></button>
-        </div>
-      </SurpriseStrip>
+        </>}>
+        <SurpriseStrip lucky={lucky} seed={state.seed} words={words} kept={SETTLED.filter((k) => state.mine[k] && (k !== 'second' || design.second)).map((k) => ({ key: k, word: keptWord(state.design, k, units), let: () => commit(settle(state, k, false)) }))} />
+      </DesignerHeader>
       <Cards state={state} onPick={(s: FormStyle) => commit(withStyle(state, s))} idle={idle} />
       <div className="lb-main">
         <div className="lb-show" ref={stage}>

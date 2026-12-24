@@ -1,15 +1,12 @@
 /** The hat designer (#/hats): a hat worked from the crown down, drawn at once and written out round by round. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCompiled } from '@/app';
-import { LabelWithNew } from '@/app/NewBadge';
-import { HATS_IS_NEW } from '@/app/newFeatures';
+import { DesignerHeader, START_WORDS } from '@/app/DesignerHeader';
 import { HAT_STYLES, planHat, type HatPlan, type StyleId } from '@/core/hat';
 import { SeedNote } from '@/features/designer/contract';
 import { useSaveOpen } from '@/features/designer/DoilyDesigner';
 import { DesignError, guarded } from '@/features/designer/guard';
-import { DesignerHeader, QuickButton } from '@/features/designer/Header';
 import { historyOf, record, redo, undo, type History } from '@/features/designer/history';
-import { RedoIcon, UndoIcon } from '@/features/designer/icons';
 import { Page } from '@/ui';
 import { Controls } from './Controls';
 import { HatPicture } from './HatPicture';
@@ -35,7 +32,7 @@ function useWide(): boolean {
 let styles: { id: StyleId; label: string; blurb: string; plan: HatPlan }[] | undefined;
 const stylePlans = () => (styles ??= HAT_STYLES.map((s) => ({ id: s.id, label: s.label, blurb: s.blurb, plan: planHat(s.design) })));
 
-export function HatDesigner({ state, setState }: { state: HatsState; setState: (s: HatsState) => void }) {
+export function HatDesigner({ state, setState, start, onStarted }: { state: HatsState; setState: (s: HatsState) => void; /** a design to start from, asked for by a link */ start?: StyleId; onStarted?: () => void }) {
   const wide = useWide(), [tab, setTab] = useState<ResultTab>('pattern');
   const [hist, setHist] = useState<History<HatsState>>(() => historyOf(state)), histRef = useRef(hist);
   histRef.current = hist;
@@ -61,6 +58,13 @@ export function HatDesigner({ state, setState }: { state: HatsState; setState: (
     return () => window.removeEventListener('keydown', onKey);
   }, [back, again]);
 
+  const asked = useRef<StyleId | undefined>(undefined);
+  useEffect(() => {
+    if (!start) { asked.current = undefined; return; }
+    if (asked.current === start) return;
+    asked.current = start; commit(withStyle(state, start)); onStarted?.();
+  }, [start]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const good = useRef<HatPlan | null>(null);
   const made = useMemo(() => guarded(() => planHat(designOf(state)), () => good.current ?? planHat(designOf(initialHatsState()))), [state]);
   useEffect(() => { if (!made.error) good.current = made.value; }, [made]);
@@ -82,21 +86,18 @@ export function HatDesigner({ state, setState }: { state: HatsState; setState: (
   );
   return (
     <Page wide className="dz-page ht-page">
-      <DesignerHeader title={<LabelWithNew label="Hats" isNew={HATS_IS_NEW} />} actions={actions} kind={null}
-        tools={<>
-          <QuickButton icon="sparkle" onClick={() => commit(surprise(state, Math.floor(Math.random() * 1_000_000)))}>Surprise me</QuickButton>
-          <div className="dz-undo" role="group" aria-label="Undo and redo">
-            <button type="button" className="dz-iconbtn" aria-label="Undo" title="Undo" disabled={!hist.past.length} onClick={back}><UndoIcon /></button>
-            <button type="button" className="dz-iconbtn" aria-label="Redo" title="Redo" disabled={!hist.future.length} onClick={again}><RedoIcon /></button>
-          </div>
-        </>}
+      <DesignerHeader page="hats" actions={actions}
+        surprise={{ onClick: () => commit(surprise(state, Math.floor(Math.random() * 1_000_000))) }}
+        history={{ undo: hist.past.length ? back : undefined, redo: hist.future.length ? again : undefined }}
         how={<>
-          <p>Choose who the hat is for, or start from a style. The hat is worked from the crown down: a flat circle, then sides without increases, then the brim. The number of stitches comes from the head, the fit and the gauge.</p>
+          <p>Choose who the hat is for, or start from a design. The hat is worked from the crown down: a flat circle, then sides without increases, then the brim. The number of stitches comes from the head, the fit and the gauge.</p>
           <p>Every pattern is checked round by round. Surprise me keeps the size, yarn and gauge that you have chosen yourself and draws the rest.</p>
           <p>Sizes come from a usual gauge until you enter your own, so make a swatch first.</p>
-        </>} />
-      {state.seed !== undefined && <SeedNote seed={state.seed} className="ht-seed" />}
-      <div className="ht-styles" role="group" aria-label="Start from a style">
+        </>}>
+        {state.seed !== undefined && <SeedNote seed={state.seed} className="ht-seed" />}
+      </DesignerHeader>
+      <h2 id="ht-start" className="ht-h2 ht-start">{START_WORDS}</h2>
+      <div className="ht-styles" role="group" aria-labelledby="ht-start">
         {stylePlans().map((s) => (
           <button key={s.id} type="button" className="ht-style" title={s.blurb} onClick={() => commit(withStyle(state, s.id))}>
             <HatPicture plan={s.plan} className="ht-style__pic" /><span>{s.label}</span>

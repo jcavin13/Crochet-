@@ -68,17 +68,23 @@ export const NAV: NavItem[] = [
   { key: 'shared', tab: 'home', path: '/shared', label: 'Shared pattern', short: 'Shared', icon: 'download', blurb: 'A pattern someone shared as a link', match: is('shared') },
   // Design
   { key: 'design', tab: 'design', path: '/design', label: 'Design', icon: 'sparkle', blurb: 'Make a new pattern from a few choices', match: is('design') },
-  { key: 'lace', tab: 'design', path: '/designer', label: 'Round lace', icon: 'doily', sub: true, blurb: 'Doilies, snowflakes and mandalas, worked in the round from the centre', match: is('designer') },
+  // (the order here is the order of the menu, of Home and of the Design page: by what people make, see DESIGN_GROUPS)
+  // Lace for the home
+  { key: 'lace', tab: 'design', path: '/designer', label: 'Round lace', icon: 'doily', sub: true, blurb: 'Doilies, snowflakes and mandalas, worked from the centre out.', match: is('designer') },
   // (the lace balls and the other shapes are one page with a choice of shape; the balls keep the address they had)
-  { key: 'balls', tab: 'design', path: '/ornaments', label: 'Lace ornaments', icon: 'ball', sub: true, isNew: BALLS_IS_NEW || ORNAMENTS_ARE_NEW, blurb: 'Balls, trees, bells, eggs, icicles, angels and lantern covers in fine cotton, stiffened on a form of the size you have', match: is('balls', 'ornaments') },
-  { key: 'shawls', tab: 'design', path: '/shawls', label: 'Lace shawls', icon: 'shawl', sub: true, isNew: SHAWLS_ARE_NEW, blurb: 'Triangles, half circles and crescents to wrap in: lace worked down from the neck, shown pinned out, with a pinning plan', match: is('shawls') },
-  { key: 'motifs', tab: 'design', path: '/motifs', label: 'Motifs', icon: 'grid', sub: true, blurb: 'Granny squares, hexagons and other motifs, then laid out into a blanket, scarf or bunting', match: is('motifs') },
-  { key: 'blanket', tab: 'design', path: '/blanket', label: 'Blankets', icon: 'blanket', sub: true, blurb: 'Blankets sized from your gauge: in rows with a border, in the round, or from motifs', match: is('blanket') },
-  { key: 'edging', tab: 'design', path: '/edging', label: 'Edgings', icon: 'edging', sub: true, blurb: 'Lace edgings and insertions worked lengthwise, with repeats that fit your length', match: is('edging') },
-  { key: 'amigurumi', tab: 'design', path: '/amigurumi', label: 'Amigurumi', icon: 'ami', sub: true, blurb: 'Draw a rounded shape — ball, egg, cone, body — and get its counts round by round', match: is('amigurumi') },
-  { key: 'animals', tab: 'design', path: '/animals', label: 'Stuffed animals', short: 'Animals', icon: 'paw', sub: true, isNew: ANIMALS_IS_NEW, blurb: 'Pick an animal, change its ears, tail, size and colours, and get a pattern for every part and where to sew it on', match: is('animals') },
-  { key: 'hats', tab: 'design', path: '/hats', label: 'Hats', icon: 'hat', sub: true, isNew: HATS_IS_NEW, blurb: 'Hats worked from the crown down for any head: beanies, caps with a rib, bucket and sun hats', match: is('hats') },
-  { key: 'pixel', tab: 'design', path: '/pixel', label: 'Pixel grid', icon: 'pixel', sub: true, isNew: PIXEL_IS_NEW, blurb: 'Tapestry, corner-to-corner, filet lace and relief stitch pictures on rectangular or round grids', match: is('pixel') },
+  { key: 'balls', tab: 'design', path: '/ornaments', label: 'Lace ornaments', icon: 'ball', sub: true, isNew: BALLS_IS_NEW || ORNAMENTS_ARE_NEW, blurb: 'Balls, trees, bells, eggs, icicles, angels and lantern covers in stiffened lace.', match: is('balls', 'ornaments') },
+  { key: 'edging', tab: 'design', path: '/edging', label: 'Edgings', icon: 'edging', sub: true, blurb: 'Lace edgings and insertions to sew on, in the length you need.', match: is('edging') },
+  // Blankets and squares
+  { key: 'motifs', tab: 'design', path: '/motifs', label: 'Motifs', icon: 'grid', sub: true, blurb: 'Granny squares, hexagons and other shapes, to join into a blanket, scarf or bunting.', match: is('motifs') },
+  { key: 'blanket', tab: 'design', path: '/blanket', label: 'Blankets', icon: 'blanket', sub: true, blurb: 'In rows with a border, in the round, or from granny squares, in the size you need.', match: is('blanket') },
+  // To wear
+  { key: 'hats', tab: 'design', path: '/hats', label: 'Hats', icon: 'hat', sub: true, isNew: HATS_IS_NEW, blurb: 'Beanies, caps, bucket and sun hats for any head, from the crown down.', match: is('hats') },
+  { key: 'shawls', tab: 'design', path: '/shawls', label: 'Lace shawls', icon: 'shawl', sub: true, isNew: SHAWLS_ARE_NEW, blurb: 'Triangles, half circles and crescents to wrap in, with a plan for pinning them out.', match: is('shawls') },
+  // Toys
+  { key: 'animals', tab: 'design', path: '/animals', label: 'Stuffed animals', short: 'Animals', icon: 'paw', sub: true, isNew: ANIMALS_IS_NEW, blurb: 'Bear, bunny, cat and thirteen more. Change ears, tail, size and colours.', match: is('animals') },
+  { key: 'amigurumi', tab: 'design', path: '/amigurumi', label: 'Amigurumi', icon: 'ami', sub: true, blurb: 'Balls, eggs, cones and bodies: draw the outline, get the count of every round.', match: is('amigurumi') },
+  // Pictures
+  { key: 'pixel', tab: 'design', path: '/pixel', label: 'Pixel grid', icon: 'pixel', sub: true, isNew: PIXEL_IS_NEW, blurb: 'Pictures square by square, flat or round: tapestry, corner-to-corner, mosaic, filet.', match: is('pixel') },
   // Pattern workspace: one place, three views of the current pattern
   { key: 'editor', tab: 'pattern', path: '/editor', label: 'Editor', icon: 'edit', takesPattern: true, sub: true, blurb: 'The written pattern, checked round by round as you type', match: is('editor', 'pattern') },
   { key: 'chart', tab: 'pattern', path: '/chart', label: 'Chart', icon: 'chart', takesPattern: true, sub: true, blurb: 'The pattern drawn as a round symbol chart', match: is('chart') },
@@ -88,6 +94,21 @@ export const NAV: NavItem[] = [
   // Settings
   { key: 'settings', tab: 'settings', path: '/settings', label: 'Settings', icon: 'gear', blurb: 'Appearance, stitch terms, your yarns and gauge, and about this app', match: is('settings', 'about') },
 ];
+
+/**
+ * The designers by what people make. The menu, Home and the Design page all read this list, so a new designer is one line in NAV
+ * and one key here ("Lace shawls": 'shawls' goes into "To wear", after 'hats').
+ */
+export const DESIGN_GROUPS: readonly { title: string; keys: readonly string[] }[] = [
+  { title: 'Lace', keys: ['lace', 'balls', 'edging'] },
+  { title: 'Blankets and squares', keys: ['motifs', 'blanket'] },
+  { title: 'To wear', keys: ['hats', 'shawls'] },
+  { title: 'Toys', keys: ['animals', 'amigurumi'] },
+  { title: 'Pictures', keys: ['pixel'] },
+];
+
+/** Every designer, in the order of the menu. */
+export const DESIGNERS: readonly NavItem[] = NAV.filter((n) => n.tab === 'design' && n.sub);
 
 export const navByKey = Object.fromEntries(NAV.map((n) => [n.key, n])) as Record<string, NavItem>;
 
@@ -118,7 +139,7 @@ export function pageTitle(pathname: string, search: string | URLSearchParams = '
   if (!page) return '';
   if (page.key === 'lace') {
     const k = laceKind(search);
-    return k ? `${LACE_KINDS.find((x) => x.kind === k)!.label} designer` : 'Round lace';
+    return k ? `${page.label}: ${k}` : page.label;
   }
   if (page.key === 'home') return '';
   return page.short ?? page.label;
