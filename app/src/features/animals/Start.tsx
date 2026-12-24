@@ -30,7 +30,7 @@ export interface Lucky { onNext: () => void; onBack?: () => void }
 /** The button, the way back, and what it leaves alone. */
 export function SurpriseBar({ state, lucky, onState }: { state: AnimalsState; lucky: Lucky; onState: (s: AnimalsState) => void }) {
   return (
-    <div className="an-lucky" role="group" aria-label="Surprise me">
+    <div className="an-lucky" data-fresh={(state.seed === undefined && !lucky.onBack && !KEEPS.some((k) => state.keep[k])) || undefined} role="group" aria-label="Surprise me">
       <Button variant="primary" icon="sparkle" onClick={lucky.onNext}>Surprise me</Button>
       <Button disabled={!lucky.onBack} onClick={lucky.onBack} aria-label="Back to the animal before"><Icon name="chevron-left" size={16} /> The one before</Button>
       <span className="an-lucky__keep" role="group" aria-label="What Surprise me keeps"><span>Keeps:</span>

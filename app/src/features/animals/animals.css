@@ -30,18 +30,18 @@
 .an-chip:disabled { opacity: 0.55; cursor: not-allowed; border-style: dashed; }
 
 /* choices and picture side by side; on a phone the picture stays on top while the choices scroll by */
-.an-main { display: flex; flex-direction: column; gap: var(--s-3); }
+.an-main { --an-stage-h: clamp(230px, 38vh, 340px); --an-under: calc(var(--topbar-h) + var(--safe-top, 0px) + var(--an-stage-h) + var(--s-1) + var(--s-2)); display: flex; flex-direction: column; gap: var(--s-3); }
 .an-show { position: sticky; top: calc(var(--topbar-h) + var(--safe-top, 0px)); z-index: 5; min-width: 0; margin-inline: calc(-1 * var(--s-2)); padding: var(--s-1) var(--s-2) var(--s-2); background: var(--bg); }
 .an-figure { margin: 0; }
-.an-stage { position: relative; height: clamp(230px, 38vh, 360px); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-2); }
+.an-stage { position: relative; height: var(--an-stage-h); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-2); }
 .an-stage canvas { display: block; }
 .an-stage > div, .an-stage > svg { position: absolute !important; inset: 0; }
 .an-stage__first { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0.55; filter: saturate(0.8); }
 .an-stage__busy { position: absolute; z-index: 4; left: 50%; bottom: var(--s-3); transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--s-2); margin: 0; padding: 6px var(--s-3); border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: var(--text-sm); white-space: nowrap; box-shadow: var(--shadow-1); }
 .an-reset { position: absolute; z-index: 3; top: var(--s-2); right: var(--s-2); width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); cursor: pointer; }
 
-.an-controls { padding: var(--s-2) var(--s-3) var(--s-4); min-width: 0; }
-.an-tabs { gap: 0; }
+.an-controls { padding: 0 var(--s-3) var(--s-4); min-width: 0; scroll-margin-top: var(--an-under); }
+.an-tabs { position: sticky; top: var(--an-under); z-index: 4; gap: 0; margin-inline: calc(-1 * var(--s-3)); padding: var(--s-2) var(--s-3) 0; background: var(--surface); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 .an-tabs .ui-tabs__tab { flex: 1 1 auto; padding-inline: var(--s-2); white-space: nowrap; }
 .an-panel { display: flex; flex-direction: column; gap: var(--s-4); padding-top: var(--s-4); min-width: 0; }
 .an-panel .ui-field { gap: var(--s-2); }
@@ -107,13 +107,16 @@
   .an-controls { grid-area: controls; min-height: 560px; }
   .an-show { grid-area: show; top: var(--s-3); margin: 0; padding: 0; background: none; }
   .an-about-place { grid-area: about; }
-  .an-stage { height: clamp(420px, calc(100vh - 380px), 620px); }
+  .an-main { --an-stage-h: clamp(420px, calc(100vh - 380px), 620px); --an-under: 0px; }
+  .an-tabs { position: static; }
   .an-outcome { scroll-margin-top: var(--s-4); }
 }
 @media (max-width: 599px) {
   .an-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
   .an-card__name { font-size: var(--text-md); }
   .an-lucky__keep { flex-basis: 100%; }
+  .an-lucky[data-fresh] .an-lucky__keep { display: none; }
+  .an-tabs .ui-tabs__tab { padding-inline: 6px; font-size: var(--text-sm); }
 }
 @media (pointer: coarse) {
   .an-chip, .an-gauge > summary, .an-page .ui-btn, .an-page .ui-seg__opt { min-height: var(--tap); }

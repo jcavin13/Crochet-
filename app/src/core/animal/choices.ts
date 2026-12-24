@@ -26,9 +26,9 @@ export function settled(d: AnimalDesign): { design: AnimalDesign; left: LeftOut[
   }
   // (a lying body and the bodies close to the ground are pieces of their own anyhow)
   if (out.onePiece && !upright(d.posture)) out.onePiece = false;
-  if (d.muzzle !== 'trunk') drop('tusks', 'muzzle', 'Tusks go beside a trunk, so they are left out.');
+  if (d.muzzle !== 'trunk') drop('tusks', 'muzzle', 'Tusks go beside a trunk, and this face has none.');
   if (d.ears === 'none') drop('innerears', 'ears', 'There are no ears to line.');
-  if (d.ears === 'floppy') drop('innerears', 'ears', 'The inside of ears that hang down does not show, so it is left out.');
+  if (d.ears === 'floppy') drop('innerears', 'ears', 'The inside of ears that hang down does not show.');
   if (has('eyebumps')) {
     drop('horns', 'extras', 'The bumps with the eyes sit where horns would go, so there are no horns.');
     drop('eyepatches', 'extras', 'The eyes sit on bumps, so there are no patches round them.');

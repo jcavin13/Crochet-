@@ -1,5 +1,5 @@
 /** The animal page (#/animals): pick an animal, change it, see it stuffed in 3D beside the choices, and leave with the pattern. */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { GeneratorCall } from '@/app/frozen/key';
 import { navByKey } from '@/app/nav';
 import { LabelWithNew } from '@/app/NewBadge';
@@ -68,7 +68,10 @@ export function AnimalDesigner({ state, setState }: { state: AnimalsState; setSt
 /** The page for what is known so far, without work of its own, so that it can be looked at in any state (page.test.tsx). */
 export function AnimalPage({ state, commit, look, shown, lucky, undo: onUndo, redo: onRedo }: { state: AnimalsState; commit: (s: AnimalsState, key?: string) => void; look: (view: AnimalsState['view']) => void; shown: Shown; lucky: Lucky; undo?: () => void; redo?: () => void }) {
   const [tab, setTab] = useState<ResultTab>('pattern'), { made } = shown, top = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), results = useRef<HTMLDivElement>(null), view = useRef(state.view);
-  const text = useMemo(() => (made ? animalInTerms(made.plan.text, state.terms) : ''), [made, state.terms]), call = useMemo(() => callOf(state), [state]), { actions, open } = useSaveOpen(text, { call }), ready = shown.current && !!made;
+  const text = useMemo(() => (made ? animalInTerms(made.plan.text, state.terms) : ''), [made, state.terms]), paper = useDeferredValue(useMemo(() => (made ? { made, text } : null), [made, text])), call = useMemo(() => callOf(state), [state]), { actions, open } = useSaveOpen(text, { call }), ready = shown.current && !!made;
+  // (the same functions from one drawing of the page to the next, so that the pattern below is left alone)
+  const now = useRef({ state, open, commit }); now.current = { state, open, commit };
+  const onTitle = useCallback((t: string) => now.current.commit(change(now.current.state, { title: cleanTitle(t) }), 'title'), []), onTerms = useCallback((terms: 'US' | 'UK') => now.current.commit({ ...now.current.state, terms }), []), onOpen = useCallback((f: string) => now.current.open(f), []);
   const show = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   const { label, isNew } = navByKey.animals, title = <LabelWithNew label={label} isNew={isNew} />;
   const how = <>
@@ -93,11 +96,11 @@ export function AnimalPage({ state, commit, look, shown, lucky, undo: onUndo, re
       <DesignerHeader title={title} kind={null} actions={<fieldset className="an-actions" disabled={!ready} aria-label="Save and open">{actions}</fieldset>} how={how}
         tools={<>
           <QuickButton icon="grid" onClick={() => look('start')}>Another animal</QuickButton>
-          <SurpriseBar state={state} lucky={lucky} onState={commit} />
           <div className="dz-undo" role="group" aria-label="Undo and redo">
             <button type="button" className="dz-iconbtn" aria-label="Undo" title="Undo" disabled={!onUndo} onClick={onUndo}><UndoIcon /></button>
             <button type="button" className="dz-iconbtn" aria-label="Redo" title="Redo" disabled={!onRedo} onClick={onRedo}><RedoIcon /></button>
           </div>
+          <SurpriseBar state={state} lucky={lucky} onState={commit} />
         </>} />
       <div className="an-main">
         <div className="an-show" ref={stage}><Stage state={state} shown={shown} /></div>
@@ -105,7 +108,7 @@ export function AnimalPage({ state, commit, look, shown, lucky, undo: onUndo, re
         <div className="an-about-place"><About state={state} shown={shown} ready={ready} onUndo={onUndo} onPattern={(t) => { setTab(t); show(results.current); }} /></div>
       </div>
       <div ref={results} className="an-outcome">
-        {made && <Results made={made} text={text} ready={ready} title={state.design.title} onTitle={(t) => commit(change(state, { title: cleanTitle(t) }), 'title')} terms={state.terms} onTerms={(terms) => commit({ ...state, terms })} units={state.units} tab={tab} onTab={setTab} open={open} picture={shown.drawing ? null : stage} />}
+        {paper && <Results made={paper.made} text={paper.text} ready={ready && paper.made === made} title={state.design.title} onTitle={onTitle} terms={state.terms} onTerms={onTerms} units={state.units} tab={tab} onTab={setTab} open={onOpen} picture={shown.drawing ? null : stage} />}
       </div>
     </Page>
   );

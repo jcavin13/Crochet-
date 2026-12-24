@@ -1,5 +1,5 @@
 /** The choices of the animal page, a few at a time. Only what this animal can have is offered; what a choice leaves out is said beside it. */
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState } from 'react';
 import { gaugeFromParams } from '@/core/amigurumi';
 import { offersOf, refusal, ROLE_KEY, setsOf, settled, type AnimalDesign, type AnimalPlan, type Choice, type Extra, type Proportions, type Role } from '@/core/animal';
 import { hatYarns } from '@/core/hat';
@@ -19,14 +19,16 @@ export interface ControlsProps {
 }
 export const TABS = ['body', 'face', 'limbs', 'extras', 'colours', 'size'] as const;
 export type Tab = (typeof TABS)[number];
-const TAB_WORDS: Readonly<Record<Tab, string>> = { body: 'Body', face: 'Face', limbs: 'Limbs', extras: 'Extras', colours: 'Colours', size: 'Size, yarn' };
+const TAB_WORDS: Readonly<Record<Tab, string>> = { body: 'Body', face: 'Face', limbs: 'Limbs', extras: 'Extras', colours: 'Colours', size: 'Size' };
 
 export function Controls(p: ControlsProps) {
-  const [tab, setTab] = useState<Tab>('body'), id = useId();
+  const [tab, setTab] = useState<Tab>('body'), id = useId(), card = useRef<HTMLElement>(null);
+  // on a phone the choices scroll under the picture: another tab begins at its top
+  const turn = (t: Tab) => { setTab(t); const el = card.current; if (el && el.getBoundingClientRect().top < parseFloat(getComputedStyle(el).scrollMarginTop) - 1) el.scrollIntoView({ block: 'start' }); };
   const Panel = { body: BodyTab, face: Face, limbs: Limbs, extras: Extras, colours: Colours, size: Size }[tab];
   return (
-    <section className="ui-card an-controls" aria-label="Change the animal">
-      <Tabs<Tab> label="What to change" className="an-tabs" value={tab} onChange={setTab} tabs={TABS.map((x) => ({ id: x, label: TAB_WORDS[x] }))} />
+    <section ref={card} className="ui-card an-controls" aria-label="Change the animal">
+      <Tabs<Tab> label="What to change" className="an-tabs" value={tab} onChange={turn} tabs={TABS.map((x) => ({ id: x, label: TAB_WORDS[x] }))} />
       <div role="tabpanel" aria-label={TAB_WORDS[tab]} id={`${id}-${tab}`} className="an-panel" data-tab={tab}><Panel {...p} /></div>
     </section>
   );

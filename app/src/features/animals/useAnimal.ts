@@ -50,7 +50,7 @@ export function dressed(m: Made, d: AnimalDesign): Made {
 }
 
 /** Tells one animal from another by its rounds and its sewing, for the pictures to start from (scripts/animal-cards.mjs). */
-export const markOf = (m: { plan: Pick<Made['plan'], 'text'> }): string => hash64(m.plan.text.split('\n').filter((l) => /^(Rnds? |sew |eyes? |nose |mouth )/.test(l)).join('\n'));
+export const markOf = (m: { plan: Pick<Made['plan'], 'text'> }): string => hash64(m.plan.text.split('\n').filter((l) => /^(Rnds? |sew |hold |[a-z]+ on )/.test(l)).join('\n'));
 
 export interface Shown {
   /** The animal on the page, with its pattern; while another is worked out, the last one that came out. */
@@ -81,8 +81,8 @@ export function useAnimal(design: AnimalDesign): Shown & { shop: () => Workshop 
     return () => { on = false; clearTimeout(t); };
   }, [key, get]);
   const now = at?.key === key ? at : null, raw = now?.made ?? last;
-  // the animal before keeps its own design, in the colours chosen now
-  const made = useMemo(() => (raw ? dressed(raw, design) : null), [raw, design.title, design.colours]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the animal before keeps its own design, in the colours chosen now (told by what they are: the same ones are not painted again)
+  const inks = JSON.stringify(design.colours), made = useMemo(() => (raw ? dressed(raw, design) : null), [raw, design.title, inks]); // eslint-disable-line react-hooks/exhaustive-deps
   const done = !!now?.made && (!!now.made.shape || now.made.plan.stitches > TOO_MANY);
   return { made, drawn: seen, current: !!now?.made, drawing: !now?.error && !done, ...(now?.error ? { error: now.error } : {}), shop: get };
 }

@@ -1,5 +1,5 @@
 /** What the animal comes to: the written pattern, the list of what is needed, its chart, and the page to print. */
-import { useMemo, useState, type ReactNode, type RefObject } from 'react';
+import { memo, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { TermsNote } from '@/app/TermsNote';
 import { needsOf, ROLE_KEY, ROLES, type Needs } from '@/core/animal';
 import { paramSetById } from '@/core/params';
@@ -18,7 +18,8 @@ export type ResultTab = 'pattern' | 'needs' | 'chart';
 const TAB_WORDS: Readonly<Record<ResultTab, string>> = { pattern: 'Pattern', needs: 'What you need', chart: 'Chart' };
 export const inksOf = (made: Made) => new Map(ROLES.map((r) => [ROLE_KEY[r], made.plan.design.colours[r]]));
 
-export function Results({ made, text, ready, title, onTitle, terms, onTerms, units, tab, onTab, open, picture }: {
+/** (Not drawn anew while only the choices above it change.) */
+export const Results = memo(function Results({ made, text, ready, title, onTitle, terms, onTerms, units, tab, onTab, open, picture }: {
   made: Made; /** in the terms chosen */ text: string; /** this is the animal chosen, checked */ ready: boolean; title: string; onTitle: (t: string) => void; terms: 'US' | 'UK'; onTerms: (t: 'US' | 'UK') => void;
   units: Units; tab: ResultTab; onTab: (t: ResultTab) => void; open: (feature: string) => void; /** the 3D view, for the picture on paper; null while it shows the animal before */ picture: RefObject<HTMLElement | null> | null;
 }) {
@@ -40,7 +41,7 @@ export function Results({ made, text, ready, title, onTitle, terms, onTerms, uni
           <Button icon="edit" disabled={!ready} onClick={() => open('editor')}>Open in the editor</Button>
           <Button icon="cube" disabled={!ready} onClick={() => open('sim')}>Open in 3D</Button>
         </div>
-        <p className="ht-btns">{!ready ? <Badge tone="outline">Working it out…</Badge> : made.problems.length ? <Badge tone="error" dot>{made.problems[0]}</Badge> : <Badge tone="ok" dot>Checked: every round counts out, every part fits its place</Badge>}</p>
+        <p className="ht-btns">{!ready ? <Badge tone="outline">Working it out…</Badge> : made.problems.length ? <Badge tone="error" dot>{made.problems[0]}</Badge> : <Badge tone="ok" dot>Checked: rounds count out, parts fit</Badge>}</p>
         <TermsNote text={text} />
         <EyesWarning needs={needs} />
         <ReadPattern text={text} inks={inks} />
@@ -59,7 +60,7 @@ export function Results({ made, text, ready, title, onTitle, terms, onTerms, uni
       {paper !== null && <Paper mark="an-printing" onDone={() => setPaper(null)}><PrintSheet made={made} text={text} needs={needs} units={units} terms={terms} picture={paper} /></Paper>}
     </section>
   );
-}
+});
 
 export function EyesWarning({ needs }: { needs: Needs }) {
   if (!needs.eyes) return null;

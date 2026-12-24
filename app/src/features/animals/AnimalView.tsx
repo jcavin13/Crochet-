@@ -2,7 +2,7 @@
  * The animal in 3D, from what the worker has worked out (work.ts). One picture for as long as the page is open: another animal takes the
  * place of the one before in it, seen from the same side, so the view never jumps while someone is turning it.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { ROLE_KEY, ROLES, type AnimalDesign } from '@/core/animal';
 import { colorOf } from '@/core/graph';
 import Scene3D from '@/features/sim/Scene3D';
@@ -17,10 +17,10 @@ const UPRIGHT = rotationToY([0, 0, 1]);
 export const FIRST_LOOK = { turn: 24, elevation: 13 } as const;
 
 /** `made`: one that has been put together (its `shape` is there). */
-export default function AnimalView({ made, colours, reset, onDrawn }: { made: Made; colours: AnimalDesign['colours']; /** change it to look from the front again */ reset: number; /** this animal is in the picture now */ onDrawn?: (key: string) => void }) {
+export default memo(function AnimalView({ made, colours, reset, onDrawn }: { made: Made; colours: AnimalDesign['colours']; /** change it to look from the front again */ reset: number; /** this animal is in the picture now */ onDrawn?: (key: string) => void }) {
   const { pattern } = made, shape: Shape = made.shape!, palette = usePalette(), [failed, setFailed] = useState(false), graph = pattern.graph;
   const topology = useMemo(() => buildTopology(shape.network), [shape.network]);
-  const hexes = useMemo(() => new Map(ROLES.map((r) => [ROLE_KEY[r], colours[r].hex])), [colours]);
+  const inks = ROLES.map((r) => colours[r].hex).join(' '), hexes = useMemo(() => new Map(ROLES.map((r, k) => [ROLE_KEY[r], inks.split(' ')[k]])), [inks]);
   const colors = useMemo<ColorInputs>(() => {
     const rgb = new Map([...hexes].map(([k, h]) => [k, hexRgb(h)] as const));
     return { by: 'yarn', palette, slack: shape.network.slack, roundClass: [], strainScale: 1, border: topology.border, piece: topology.piece, yarn: graph.nodes.map((n) => { const k = colorOf(graph, n.id); return k ? rgb.get(k) ?? null : null; }) };
@@ -32,4 +32,4 @@ export default function AnimalView({ made, colours, reset, onDrawn }: { made: Ma
     <Scene3D topology={topology} look="yarn" network={shape.network} settled positions={shape.positions} rotation={UPRIGHT} colors={colors} fitKey={`animal ${reset}`} autoFit={false} keepView
       elevation={FIRST_LOOK.elevation} turn={FIRST_LOOK.turn} distance={1.05} filling={shape.surfaces} tight details={details} onContextLost={() => setFailed(true)} />
   );
-}
+});
