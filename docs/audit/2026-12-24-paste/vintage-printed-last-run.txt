@@ -2,7 +2,7 @@ not read                   vintage-beeton-antimacassar-circle-8           0/8 ro
 not read                   vintage-beeton-clover-border                   0/7 rounds read, 0 of 0 with the stitches of the transcription (7), 0 questions
 read in part               vintage-beeton-doyley-cone-star-7              2/4 rounds read, 2 of 2 with the stitches of the transcription (4), 0 questions
 read in part               vintage-beeton-doyley-fan-rosette-6            2/4 rounds read, 2 of 2 with the stitches of the transcription (4), 0 questions
-not read                   vintage-beeton-doyley-flower-4                 0/1 rounds read, 0 of 0 with the stitches of the transcription (2), 1 questions
+not read                   vintage-beeton-doyley-flower-4                 0/0 rounds read, 0 of 0 with the stitches of the transcription (2), 1 questions
 all read, same stitches    vintage-beeton-doyley-gap-wheel-28             5/5 rounds read, 5 of 5 with the stitches of the transcription (5), 0 questions
 read in part               vintage-beeton-doyley-layered-rose-6           2/13 rounds read, 1 of 2 with the stitches of the transcription (13), 0 questions
 read in part               vintage-beeton-doyley-loop-rose-5              1/9 rounds read, 0 of 1 with the stitches of the transcription (10), 1 questions
@@ -36,7 +36,7 @@ not read                   vintage-dillmont-hexagon-6                     0/1 ro
 not read                   vintage-hnm-1915-pinwheel-centrepiece-8        0/11 rounds read, 0 of 0 with the stitches of the transcription (43), 0 questions
 not read                   vintage-hnm-1916-rose-medallion-8              0/5 rounds read, 0 of 0 with the stitches of the transcription (3), 1 questions
 not read                   vintage-irish-rosette-6                        0/2 rounds read, 0 of 0 with the stitches of the transcription (4), 0 questions
-not read                   vintage-kerzman-leaf-rosette-8                 0/10 rounds read, 0 of 0 with the stitches of the transcription (11), 1 questions
+not read                   vintage-kerzman-leaf-rosette-8                 0/11 rounds read, 0 of 0 with the stitches of the transcription (11), 1 questions
 not read                   vintage-kerzman-ridged-square-4                0/8 rounds read, 0 of 0 with the stitches of the transcription (12), 0 questions
 not read                   vintage-kerzman-rosette-8                      0/4 rounds read, 0 of 0 with the stitches of the transcription (4), 0 questions
 not read                   vintage-kerzman-scallop-edging                 0/3 rounds read, 0 of 0 with the stitches of the transcription (10), 0 questions
@@ -54,7 +54,7 @@ not read                   vintage-orr-1915-star-doily-10                 0/25 r
 not read                   vintage-priscilla-1912-layered-rose-6          0/13 rounds read, 0 of 0 with the stitches of the transcription (13), 0 questions
 not read                   vintage-priscilla-1914-fan-medallion-16        0/4 rounds read, 0 of 0 with the stitches of the transcription (4), 0 questions
 not read                   vintage-priscilla-gap-shell-rosette-6          0/7 rounds read, 0 of 0 with the stitches of the transcription (4), 0 questions
-read in part               vintage-priscilla-irish-doily-16               1/13 rounds read, 0 of 1 with the stitches of the transcription (13), 0 questions
+not read                   vintage-priscilla-irish-doily-16               0/13 rounds read, 0 of 0 with the stitches of the transcription (13), 0 questions
 read in part               vintage-priscilla-pair-wheel-6                 1/9 rounds read, 0 of 1 with the stitches of the transcription (5), 0 questions
 not read                   vintage-priscilla-plate-doily-15               0/16 rounds read, 0 of 0 with the stitches of the transcription (20), 0 questions
 read in part               vintage-priscilla-square-medallion-strip       1/7 rounds read, 0 of 1 with the stitches of the transcription (0), 0 questions
@@ -65,11 +65,11 @@ not read                   vintage-priscilla-tatting-butterfly-body       0/3 ro
 not read                   vintage-priscilla-tatting-ornament             0/0 rounds read, 0 of 0 with the stitches of the transcription (9), 0 questions
 not read                   vintage-riego-medieval-rose-6                  0/10 rounds read, 0 of 0 with the stitches of the transcription (8), 0 questions
 not read                   vintage-riego-vine-leaf-3                      0/5 rounds read, 0 of 0 with the stitches of the transcription (3), 0 questions
-read in part               vintage-rundall-fan-medallion-4                3/5 rounds read, 1 of 3 with the stitches of the transcription (5), 0 questions
+read in part               vintage-rundall-fan-medallion-4                3/5 rounds read, 1 of 3 with the stitches of the transcription (5), 1 questions
 not read                   vintage-rundall-point-medallion-8              0/6 rounds read, 0 of 0 with the stitches of the transcription (6), 0 questions
 not read                   vintage-white-cosy-rosette-8                   0/4 rounds read, 0 of 0 with the stitches of the transcription (4), 0 questions
 not read                   vintage-white-fringe-wheel-20                  0/7 rounds read, 0 of 0 with the stitches of the transcription (7), 0 questions
 not read                   vintage-white-mat-leaves-8                     0/17 rounds read, 0 of 0 with the stitches of the transcription (10), 0 questions
 not read                   vintage-white-tidy-four-squares                0/8 rounds read, 0 of 0 with the stitches of the transcription (0), 0 questions
 not read                   vintage-white-wheel-12                         0/7 rounds read, 0 of 0 with the stitches of the transcription (7), 0 questions
-{"not read":50,"read in part":21,"all read, same stitches":3} rounds read 56/560; of the 57 rounds made, 28 have the stitches of the transcription
+{"not read":51,"read in part":20,"all read, same stitches":3} rounds read 55/560; of the 56 rounds made, 28 have the stitches of the transcription

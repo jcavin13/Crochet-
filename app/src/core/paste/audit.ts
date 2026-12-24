@@ -35,7 +35,7 @@ export function unusedNumbers(t: Tok[], items: Item[]): number[] {
     if (x.i === 'join') chainPlace = true;
     if (x.i === 'told') { chainPlace = true; put(x.counts.ch); }
     if ((x.i === 'st' || x.i === 'group') && x.skipped) chainPlace = true;
-    if (x.i === 'rep') { put(x.times.n); if (x.times.ext?.last) { put(x.times.ext.last.n); unit(x.times.ext.last.unit); } }
+    if (x.i === 'rep') { put(x.times.n); x.nth?.forEach(put); if (x.times.ext?.last) { put(x.times.ext.last.n); unit(x.times.ext.last.unit); } }
   });
   const out: number[] = [];
   const total = t.some((x) => isW(x, 'total'));

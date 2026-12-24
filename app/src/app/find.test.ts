@@ -18,6 +18,7 @@ describe('the search for things to make', () => {
     ['snowflake', '/designer?kind=snowflake'], ['snowflakes', '/designer?kind=snowflake'], ['doilies', '/designer?kind=doily'], ['Mandala', '/designer?kind=mandala'],
     ['teddy', '/animals?animal=bear'], ['a stuffed bear', '/animals?animal=bear'], ['rabbit', '/animals?animal=bunny'], ['bauble', '/balls'], ['lace ball', '/balls'], ['easter egg', '/ornaments/egg'],
     ['pdf', '/paste'], ['what does blocked mean', '/help/notation?at=blocked'], ['UK terms', '/help/notation?at=terms'], ['print', '/help/notation?at=print'], ['3D', '/help/notation?at=3d'],
+    ['shawl', '/shawls'], ['shawls', '/shawls'], ['a wrap for a wedding', '/shawls'], ['prayer shawl', '/shawls'], ['stole', '/shawls'], ['crescent shawl', '/shawls?design=dune-grass'], ['triangle shawl', '/shawls?design=bramble'], ['half circle shawl', '/shawls?design=tree-rings'],
     ['gauge', '/amigurumi?tab=gauge'], ['edging', '/edging'], ['afghan', '/blanket?made=motif'],
   ])('“%s” → %s', (q, to) => expect(first(q)).toBe(to));
   it('several things by one name: all of them', () => {
@@ -40,6 +41,7 @@ describe('the search for things to make', () => {
     const all = MAKES.flatMap((g) => g.items); expect([...new Set(all.map((m) => m.designer))].filter((k) => k)).toEqual(DESIGNERS.map((d) => d.key));
     for (const g of MAKES) expect(g.items.length, g.title).toBeGreaterThan(1);
     for (const m of all) { expect(pictureFor(m.pic), m.label).toBeDefined(); expect(navByKey[m.designer].match(resolveRoute(m.to).url.split('?')[0], new URLSearchParams()), m.label).toBe(true); }
+    expect(all.map((m) => m.label)).toContain(navByKey.amigurumi.label);
     expect(new Set(all.map((m) => m.to)).size).toBe(all.length); expect(FIRST_MAKES).toHaveLength(8); expect(FIRST_MAKES.every(Boolean)).toBe(true);
   });
 });

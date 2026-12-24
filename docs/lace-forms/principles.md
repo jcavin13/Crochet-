@@ -60,6 +60,8 @@ texts and "Surprise me" version 1; every other shape has an address (`#/ornament
   offers one with the same idea that is known to lie well (`knownToLie`, `certainForm`: repeats, edge and size of every one of the 63 pairs of shape and idea, worked out once and checked with `FORMS=all`).
   Before, such a choice could take more than a minute and a half and end with nothing.
 - **Names of drawn ones** say what they look like, after a word that comes from the number ("Harbour petal bell"); the page hands out numbers whose words differ, so no two in a row are called the same.
+- **The halves of an egg meet with their loops.** Each half ends in loops that reach to the line round the middle, and the lace they hang on stops as much earlier as they are high (`archOf` in `edges.ts`); the pointed half
+  gets as many loops as the blunt one wherever the idea allows it, so that the ribbon goes through both in turn. At first the last stitches lay on the line and the loops of both halves across each other.
 - **The quick drawing** (`drawing.ts`) is there after one or two seconds; the pattern is ready when the design has been tried on its form, with a count and a Stop. From a click to the settled
   picture it took 5 to 21 seconds for the designs and surprises of all shapes (once 37, the feather angel), on a computer with four processors that had other work to do.
 - **The card at true size** (`sheets.ts`): laid out within 186 by 254 mm, which both A4 and Letter have inside margins of 12 mm, so nobody has to say which paper is in the printer. A larger card is

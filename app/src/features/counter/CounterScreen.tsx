@@ -28,17 +28,12 @@ import { EndWords, NowWords } from './along/Words';
 import { ALONG_IS_NEW } from '@/app/newFeatures';
 import { NewBadge } from '@/app/NewBadge';
 import './along/along.css';
+import { countBy, isRow, jumpTo } from './by';
 import { CtrIcon } from './icons';
 import type { ParamSet } from '@/core/params';
 import { formatLength, formatMass, formatRange, nodeLengths, remainingFromLengths, resolveYarn } from '@/core/yarn';
 import { useYarnFor } from '@/features/yarn/useYarn';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
-
-const GRAN_OPTIONS: { value: Granularity; label: string; title: string }[] = [
-  { value: 'stitch', label: 'Stitch', title: 'One tap per stitch' },
-  { value: 'group', label: 'Group', title: 'One tap per step of the pattern (ch 3, 3 dc in next sp, a shell…); long runs count down' },
-  { value: 'round', label: 'Round', title: 'One tap per round' },
-];
 
 const VIEW_OPTIONS: { value: AlongView; label: string; title: string }[] = [
   { value: 'chart', label: 'Chart', title: 'The chart, turned so that your work is always in the same spot' },
@@ -400,7 +395,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const speaks = speechSupported();
 
   const menuItems = [
-    { label: pieces ? 'Jump to piece or round…' : 'Jump to round…', icon: 'grid' as const, onSelect: () => setRoundsOpen(true) },
+    { label: pieces ? 'Jump to piece or round…' : `${jumpTo(graph)}…`, icon: 'grid' as const, onSelect: () => setRoundsOpen(true) },
     { label: 'Undo the last change', icon: 'undo' as const, disabled: !p?.history.length, onSelect: doUndo },
     { label: note ? `Edit note for ${graph.rounds[curRound]?.label}` : `Add a note to ${graph.rounds[curRound]?.label}`, icon: 'edit' as const, onSelect: () => setNoteOpen(true) },
     'separator' as const,
@@ -546,7 +541,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
         </div>
 
         <footer className="al-foot">
-          <SegmentedControl label="Count by" options={GRAN_OPTIONS} value={granularity} onChange={setGran} className="ctr-gran" />
+          <SegmentedControl label="Count by" options={countBy(isRow(graph, shownRound))} value={granularity} onChange={setGran} className="ctr-gran" />
           <button type="button" className="al-lostbtn" onClick={() => setLostOpen(true)}><Icon name="help" size={18} /><span>Lost?</span></button>
         </footer>
       </div>
@@ -579,7 +574,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
         </aside>
       )}
 
-      <Dialog open={roundsOpen} onClose={() => setRoundsOpen(false)} title="Jump to round" sheet>
+      <Dialog open={roundsOpen} onClose={() => setRoundsOpen(false)} title={jumpTo(graph)} sheet>
         <ul className="ctr-rounds">
           {graph.rounds.map((Rr, r) => {
             const done = Rr.last >= 0 && nodeIndex > Rr.last;

@@ -132,3 +132,42 @@ right  171-snowflake-tiny             3/3 rounds, 1 question
 right  174-pot-scrubber-dense         6/6 rounds, 0 questions
 said   175-lego-brick-words           0/2 rounds, 0 questions (nothing compiles)
 {"right":6,"said":2} rounds read 40/42
+
+## batch 8 (20 patterns, 14 of them without any counts; two meanings corrected before this run: "make 2" and the colour of a part had been forgotten in them)
+right  176-penguin-body               11/11 rounds, 0 questions
+wrong  177-quick-cowl-uk              3/3 rounds, 0 questions
+said   178-scrubby-notes              0/1 rounds, 1 question (nothing compiles)
+right  179-wrist-warmers              3/3 rounds, 0 questions
+wrong  180-granny-in-prose            3/3 rounds, 3 questions
+right  181-newborn-hat-dc             6/6 rounds, 0 questions
+right  182-star-coaster-points        3/3 rounds, 0 questions
+right  183-phone-sock                 3/3 rounds, 0 questions
+right  184-neck-scarf-uk              3/3 rounds, 0 questions
+right  185-mushroom                   11/11 rounds, 1 question
+asked  186-ripple-no-counts           3/3 rounds, 1 question
+right  187-donut                      8/8 rounds, 0 questions
+said   188-openwork-runner            0/3 rounds, 0 questions
+right  189-egg-cosy-uk                7/7 rounds, 0 questions
+right  190-picot-strip                2/2 rounds, 0 questions
+right  191-square-base-hdc            3/3 rounds, 0 questions
+said   192-forget-me-not              1/2 rounds, 1 question
+right  193-table-of-rounds            8/8 rounds, 0 questions
+wrong  194-net-panel                  3/3 rounds, 0 questions
+said   195-acorn-prose                0/2 rounds, 0 questions (nothing compiles)
+{"right":12,"wrong":3,"said":4,"asked":1} rounds read 81/88
+
+## batch 9 (12 patterns, none with a number; 202 is right: the meaning written for it began its last round one stitch too early)
+said   196-bunny-tail                 1/4 rounds, 0 questions
+right  197-dish-mat-alternate         5/5 rounds, 0 questions
+said   198-headband-moss-uk           3/3 rounds, 0 questions
+right  199-cactus                     11/11 rounds, 0 questions
+right  200-tiny-heart-star            2/2 rounds, 0 questions
+right  201-kids-mitten                6/6 rounds, 0 questions
+wrong  202-corner-square-dc           4/4 rounds, 0 questions
+said   203-bookworm                   0/1 rounds, 0 questions (nothing compiles)
+right  204-pin-cushion-blo            8/8 rounds, 0 questions
+wrong  205-lace-edging-rows           4/4 rounds, 1 question
+wrong  206-cone-hat-elf               8/8 rounds, 0 questions
+right  207-triangle-increase-one-side 5/5 rounds, 2 questions
+those without a number to check against: {"said":3,"right":6,"wrong":3}
+{"said":3,"right":6,"wrong":3} rounds read 57/61

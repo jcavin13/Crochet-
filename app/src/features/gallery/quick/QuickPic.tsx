@@ -1,18 +1,34 @@
-/** The quick drawing of a pattern on a card (shape.ts), or its small symbol chart where that shows more. Worked out when the card is in sight and the page is idle, once. */
+/** The quick drawing of a pattern on a card (shape.ts; a shawl as its designer draws it), or its small symbol chart where that shows more. Worked out when the card is in sight and the page is idle, once. */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { compilePattern } from '@/app/coreApi';
+import { planShawlChart } from '@/core/chart/shawl';
+import type { Pattern } from '@/core/graph';
+import { paramsFor, stitchParam } from '@/core/params';
+import { sketchOf, sketchSvg } from '@/core/shawl/sketch';
 import type { PatternRecord } from '@/store/types';
 import { chartImage } from '../vintage/shared';
 import { quickShape, type Quick } from './shape';
 
 /** Over about this many stitches a small chart is a grey disc, and takes a while to draw. */
 const CHARTED = 1600;
-type Got = { chart: string } | { quick: Quick; colors: Map<string, string> } | null;
+type Got = { chart: string } | { shawl: string } | { quick: Quick; colors: Map<string, string> } | null;
 const kept = new Map<string, Got>();
+
+/** A shawl on a card is so small that its yarn at its true width is thinner than a dot of the screen, and its colours turn grey. */
+const THICK = 1.9;
+/** A shawl, saved from its designer, pasted or typed: every stitch in its yarn, where it lies pinned out. */
+export function shawlImage(p: Pattern): string | undefined {
+  const params = paramsFor(p), layout = planShawlChart(p.graph, params);
+  if (!layout) return undefined;
+  const s = sketchOf({ pattern: p, layout }, THICK * stitchParam(params, 'sc').width), hex = new Map((p.meta.palette ?? []).map((c) => [c.key, c.hex])), first = [...hex.values()].find(Boolean) ?? PLAIN;
+  return `data:image/svg+xml,${encodeURIComponent(sketchSvg(s, Object.fromEntries(s.inks.map((q) => [q.mark, hex.get(q.mark) ?? first]))))}`;
+}
 
 function work(r: PatternRecord): Got {
   const p = r.graph ?? compilePattern(r.text).pattern;
   if (!p) return null;
+  const shawl = shawlImage(p);
+  if (shawl) return { shawl };
   const q = quickShape(p), colors = new Map((p.meta.palette ?? []).flatMap((c) => (c.hex ? [[c.key, c.hex] as const] : [])));
   // a mandala is its colours: rings of yarn say more than a chart in black
   if (q?.kind === 'side' || (q && (p.graph.nodes.length > CHARTED || (r.design?.generator === 'mandala' && colors.size > 1)))) return { quick: q, colors };
@@ -32,8 +48,8 @@ export function QuickPic({ r, fallback }: { r: PatternRecord; fallback: ReactNod
     return () => { on = false; seen?.disconnect(); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <span ref={at} className="pic-quick" data-kind={got ? ('chart' in got ? 'chart' : got.quick.kind) : got === null ? 'none' : 'wait'}>
-      {got === null ? fallback : got && ('chart' in got ? <img src={got.chart} alt="" /> : <QuickDrawing q={got.quick} colors={got.colors} />)}
+    <span ref={at} className="pic-quick" data-kind={got ? ('chart' in got ? 'chart' : 'shawl' in got ? 'shawl' : got.quick.kind) : got === null ? 'none' : 'wait'}>
+      {got === null ? fallback : got && ('chart' in got || 'shawl' in got ? <img src={'chart' in got ? got.chart : got.shawl} alt="" /> : <QuickDrawing q={got.quick} colors={got.colors} />)}
     </span>
   );
 }

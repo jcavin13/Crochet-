@@ -14,7 +14,7 @@ import { readPattern, type PasteResult, type Remark } from '@/core/paste';
 import { PASTE_EXAMPLES } from './examples';
 import { Ledger } from './Ledger';
 import { QuestionCard } from './QuestionCard';
-import { cleanState, EMPTY, keepAnswers, MAX_CHARS, placeWords, plural, STATE_KEY, summary, type PasteState } from './state';
+import { checked, cleanState, EMPTY, keepAnswers, MAX_CHARS, placeWords, plural, settled, STATE_KEY, summary, type PasteState } from './state';
 import './paste.css';
 
 const Preview = lazy(() => import('./Preview').then((m) => ({ default: m.Preview })));
@@ -142,12 +142,16 @@ function Reading({ state, setState, onEdit }: { state: PasteState; setState: (s:
     navigate(patternHref('editor', rec.id));
   };
   const all = result.read === result.total;
+  const sure = checked(result);
+  const how = sure && <p className={`pa-check is-${sure.kind}`}><Icon name={sure.kind === 'all' ? 'check' : 'info'} size={17} /><span>{sure.lead && <strong>{sure.lead}</strong>} {sure.text}</span></p>;
   return (
     <div className="pa-work">
-      <div className={`pa-bar${good && all && open === 0 ? ' is-done' : ''}`} role="status" aria-live="polite">
+      {/* nothing confirms the reading: that comes before how much was read */}
+      {sure?.kind === 'none' && how}
+      <div className={`pa-bar${good && all && open === 0 && sure?.kind !== 'none' ? ' is-done' : ''}`} role="status" aria-live="polite">
         <span className="pa-bar__what">
           <strong>{read}</strong>
-          {open > 0 ? <Badge tone="warning">{plural(open, 'question')}</Badge> : result.total > 0 && all ? <Badge tone="ok"><Icon name="check" size={12} />nothing left to ask</Badge> : null}
+          {open > 0 ? <Badge tone="warning">{plural(open, 'question')}</Badge> : result.total > 0 && all ? <Badge tone={sure?.kind === 'none' ? 'neutral' : 'ok'}>{sure?.kind !== 'none' && <Icon name="check" size={12} />}nothing left to ask</Badge> : null}
           {result.total - result.read > 0 && <Badge tone="error">{result.total - result.read === 1 ? '1 not read' : `${result.total - result.read} not read`}</Badge>}
         </span>
         <span className="pa-bar__do">
@@ -155,6 +159,8 @@ function Reading({ state, setState, onEdit }: { state: PasteState; setState: (s:
           <Button variant="primary" disabled={!good} onClick={openPattern}>{all ? 'Open the pattern' : 'Open what was read'}</Button>
         </span>
       </div>
+
+      {sure?.kind !== 'none' && how}
 
       <div className="pa-cols">
         <div className="pa-main">
@@ -196,18 +202,19 @@ function termsWhy(remarks: Remark[], terms: string, chosen: boolean): string {
   return why.charAt(0).toUpperCase() + why.slice(1);
 }
 
-/** What had two readings and was settled by the pattern's own counts. */
+/** What had two readings and was not asked: by which number, or for which reason. */
 function Settled({ result }: { result: PasteResult }) {
-  const by = new Map<string, number[]>();
-  for (const r of result.remarks) if (r.kind === 'settled' && !/^Read as (?:US|UK)/.test(r.text)) { const t = r.text.replace(/ The counts and the rounds around it fit only this way\.$/, ''); by.set(t, [...(by.get(t) ?? []), r.line]); }
-  if (!by.size) return null;
+  const all = settled(result), number = all.filter((x) => x.by === 'number'), reason = all.filter((x) => x.by === 'reason');
+  if (!all.length) return null;
+  const list = (v: typeof all) => (
+    <ul className="pa-settled small">
+      {v.map((x) => <li key={x.ask + x.taken + (x.why ?? '')}><span className="muted">{x.ask}</span> <strong>{x.taken}</strong>{x.why && <> {x.why}</>} <span className="muted">({placeWords(result, x.lines)})</span></li>)}
+    </ul>
+  );
   return (
     <Card>
-      <h2 className="pa-side__title">Settled by the counts</h2>
-      <p className="muted small" style={{ marginTop: 0 }}>These could be read in two ways. Only one of them fits the numbers in the pattern.</p>
-      <ul className="pa-settled small">
-        {[...by].map(([t, ls]) => { const i = t.indexOf('?'); return <li key={t}><span className="muted">{t.slice(0, i + 1)}</span> <strong>{t.slice(i + 2)}</strong> <span className="muted">({placeWords(result, ls)})</span></li>; })}
-      </ul>
+      {number.length > 0 && <><h2 className="pa-side__title">Settled by the numbers</h2><p className="muted small" style={{ marginTop: 0 }}>These could be read in two ways. Only one of them fits the numbers in the pattern.</p>{list(number)}</>}
+      {reason.length > 0 && <><h2 className={`pa-side__title${number.length ? ' pa-side__title--next' : ''}`}>Taken without asking</h2><p className="muted small" style={{ marginTop: 0 }}>These could be read in two ways as well. No number decides, but one is plainly the usual one here.</p>{list(reason)}</>}
     </Card>
   );
 }

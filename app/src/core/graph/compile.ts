@@ -27,7 +27,7 @@
  */
 import type {
   AlongItem, BaseType, ChainItem, CountAnn, Extent, GroupItem, Item, JoinItem, LeaveItem, PatternAst, Place, RepeatItem,
-  CordItem, RoundAst, RoundRef, SkipItem, SkippedNote, Span, StitchItem, StitchSpec, Target, Unit,
+  CordItem, RoundAst, RoundRef, SkipItem, SkippedNote, Span, StitchItem, StitchSpec, Stop, Target, Unit,
 } from '../notation/ast';
 import { compileProject } from '../project/compile';
 import { KNOWN_HEADERS } from '../notation/parser';
@@ -400,6 +400,30 @@ function lastOfLabel(L: RoundAst['label']): number {
   return L.parity ? to - ((to - L.from) % 2) : to;
 }
 
+/** The round of `rs` before the i-th that gives row `n` its instructions (notation.md 3.18), looked for backwards: numbers may restart. */
+function sourceOf(rs: RoundAst[], i: number, n: number): RoundAst | undefined {
+  for (let k = i - 1; k >= 0; k--) {
+    const L = rs[k].label;
+    if (L.kind === rs[i].label.kind && n >= L.from && n <= lastOfLabel(L) && (!L.parity || (n - L.from) % 2 === 0)) return rs[k];
+  }
+  return undefined;
+}
+/** Row `n` of a label that repeats earlier rows: the earlier row's instructions under this label. Its count belongs to the row it was written for. */
+function likeRound(rs: RoundAst[], i: number, n: number): RoundAst {
+  const r = rs[i], l = r.like!, from = l.from + ((n - r.label.from) % Math.max(1, l.to - l.from + 1)), src = sourceOf(rs, i, from);
+  if (r.broken || !src) return { ...r, like: undefined, items: [], broken: true };
+  const at = src.like ? likeRound(rs, rs.indexOf(src), from) : src;
+  const label = { ...r.label };
+  const color = r.label.color ?? at.label.color;
+  if (color) label.color = color; else delete label.color;
+  if (at.label.over) label.over = at.label.over;
+  const out: RoundAst = { label, items: at.items, span: at.span };
+  if (at.broken) out.broken = true;
+  if (r.count && n === lastOfLabel(r.label)) out.count = r.count;
+  if (r.fastenAfter) out.fastenAfter = r.fastenAfter;
+  return out;
+}
+
 const canonLabel = (kind: RoundKind, n: number) => (kind === 'foundation' ? 'Foundation' : `${kind === 'row' ? 'Row' : 'Rnd'} ${n}`);
 
 class Compiler {
@@ -635,7 +659,7 @@ class Compiler {
       const L = rs[i].label;
       if (!L.parity) {
         const b: { r: RoundAst; n: number }[] = [];
-        for (let n = L.from; n <= Math.max(L.from, L.to); n++) b.push({ r: rs[i], n });
+        for (let n = L.from; n <= Math.max(L.from, L.to); n++) b.push({ r: rs[i].like ? likeRound(rs, i, n) : rs[i], n });
         out.push(b);
         continue;
       }
@@ -655,6 +679,17 @@ class Compiler {
   checkNumbering(rs: RoundAst[] = this.ast.rounds): void {
     let prev: { kind: RoundKind; to: number } | undefined;
     const P = this.ctx?.prefix ?? '';
+    rs.forEach((r, i) => {
+      const l = r.like;
+      if (!l) return;
+      const L = r.label, n = L.to - L.from + 1, per = l.to - l.from + 1, total = l.times ? l.times.n * per : n;
+      const what = `${P}"${L.word} ${L.from}${L.range ? `-${L.to}` : ''}: repeat ${l.word} ${l.from}${l.to > l.from ? `-${l.to}` : ''}"`;
+      const msg = l.to < l.from ? 'the rows to repeat run backwards.'
+        : l.to >= L.from ? `only ${L.kind === 'row' ? 'rows' : 'rounds'} worked before can be repeated.`
+          : !sourceOf(rs, i, l.from) || !sourceOf(rs, i, l.to) ? `there is no ${canonLabel(L.kind, sourceOf(rs, i, l.from) ? l.to : l.from)} before it.`
+            : total !== n ? `${l.times!.n} times ${per} ${per === 1 ? (L.kind === 'row' ? 'row' : 'round') : L.kind === 'row' ? 'rows' : 'rounds'} makes ${total}, but the label covers ${n}.` : undefined;
+      if (msg) { this.diags.push({ severity: 'error', code: 'E_ROUND_NUMBER', message: `${what}: ${msg}`, ...l.span }); r.broken = true; }
+    });
     for (let i = 0; i < rs.length; i++) {
       const L0 = rs[i].label;
       if (!L0.parity) continue;
@@ -1849,6 +1884,21 @@ class Compiler {
     return c.targets.length;
   }
 
+  /**
+   * Where `to next ch-2 sp` / `to last 2 sts` ends (notation.md 3.18): the index of that place in the target list, from the
+   * cursor on. A repeat or `each` with this limit works nothing at or after it (and nothing at all when it is next).
+   */
+  stopLimit(s: Stop, span: Span): number {
+    const c = this.cur, sts = s.kind === 'last';
+    if (sts) {
+      let left = s.n;
+      for (let k = c.targets.length - 1; k >= c.cursor; k--) if (c.targets[k].kind === 'stitch' && --left === 0) return k;
+      throw new TargetError('E_NO_TARGET', `"to last ${s.n === 1 ? 'st' : `${s.n} sts`}" but ${c.prevLabel ?? 'the previous round'} has only ${s.n - left} left.`, span);
+    }
+    for (let k = c.cursor; k < c.targets.length; k++) if (entryMatches(c.targets[k], s.unit, this.nodes, this.spaces)) return k;
+    throw new TargetError(s.unit.kind === 'space' ? 'E_NO_SPACE' : 'E_NO_TARGET', `"to next ${this.noun(s.unit)}" but ${c.prevLabel ?? 'the previous round'} has none left.`, span);
+  }
+
   /** A plain chain run of the previous round nobody has addressed yet (a foundation chain). */
   foundationRun(): ChainRun | undefined {
     const r = this.lastChainRun;
@@ -2008,6 +2058,9 @@ class Compiler {
         const sided = p.extent === 'corner' || (p.extent === 'across' && c.hasCorners);
         if (p.n !== undefined) {
           for (let k = 0; k < p.n; k++) slots.push(this.take(p.unit, t.span));
+        } else if (p.extent === 'stop') {
+          const limit = this.stopLimit(p.stop!, t.span);
+          while (this.hasRemaining(p.unit, limit)) slots.push(this.take(p.unit, t.span));
         } else if (sided) {
           // "across" / "across to corner" in a border round: to the end of this side (may be none);
           // before a decrease over an inner corner, the last target of the side is left for it
@@ -3201,7 +3254,7 @@ class Compiler {
       return;
     }
     const reqs = it.target ? this.targetRequests(it.target) : this.requests(it.items, !!slot);
-    this.repeatUntilExhausted(once, reqs, it.span, 'group', it.times.kind);
+    this.repeatUntilExhausted(once, reqs, it.span, 'group', it.times.kind, it.times.stop);
   }
 
   compileRepeat(it: RepeatItem, slot: Slot | undefined): void {
@@ -3215,7 +3268,7 @@ class Compiler {
         return;
       }
       const reqs = this.requests(it.items, !!slot);
-      this.repeatUntilExhausted(() => { this.outerNext = it.items[0]; this.compileItems(it.items, slot); }, reqs, it.span, 'repeat', it.times.kind);
+      this.repeatUntilExhausted(() => { this.outerNext = it.items[0]; this.compileItems(it.items, slot); }, reqs, it.span, 'repeat', it.times.kind, it.times.stop);
     } finally {
       this.outerNext = after;
     }
@@ -3225,7 +3278,7 @@ class Compiler {
    * `*…* around` (3.3): repeat while any target kind the body uses remains. A repetition that runs
    * out of targets part-way is E_REPEAT_UNEVEN.
    */
-  repeatUntilExhausted(body: () => void, reqs: Req[], span: Span, what: 'repeat' | 'group', extent: Extent = 'around'): void {
+  repeatUntilExhausted(body: () => void, reqs: Req[], span: Span, what: 'repeat' | 'group', extent: Extent = 'around', stop?: Stop): void {
     const c = this.cur;
     const label = what === 'repeat' ? 'the repeat "* … *"' : 'the group';
     if (reqs.length === 0) {
@@ -3233,7 +3286,7 @@ class Compiler {
       return;
     }
     // in a border round, "across" / "to corner" ends at the next corner (3.9)
-    const limit = extent === 'corner' || (extent === 'across' && c.hasCorners) ? this.sideLimit(span, 'to corner') : undefined;
+    const limit = extent === 'corner' || (extent === 'across' && c.hasCorners) ? this.sideLimit(span, 'to corner') : stop ? this.stopLimit(stop, span) : undefined;
     let reps = 0;
     for (let guard = 0; guard < 100000; guard++) {
       if (reqs.every((r) => !this.reqRemaining(r, limit))) break;
@@ -3248,6 +3301,13 @@ class Compiler {
           `${label} does not fit evenly: after ${reps} full repeat${reps === 1 ? '' : 's'} ${left} stitch${left === 1 ? ' is' : 'es are'} left in ${c.prevLabel ?? 'the previous round'}, not enough for another repeat.`,
           span);
         // the cursor is exhausted: later target errors in this round would be cascades
+        c.suppress = true;
+        return;
+      }
+      // (3.18) a repeat that ends at a stop never works into it
+      if (stop && c.cursor > limit!) {
+        const left = this.remaining({ kind: 'st' }, limit, before.cursor);
+        this.err('E_REPEAT_UNEVEN', `${label} does not fit evenly: after ${reps} full repeat${reps === 1 ? '' : 's'} ${left} stitch${left === 1 ? ' is' : 'es are'} left before ${stop.kind === 'last' ? `the last ${stop.n === 1 ? 'st' : `${stop.n} sts`}` : `the next ${this.noun(stop.unit)}`}, not enough for another repeat.`, span);
         c.suppress = true;
         return;
       }

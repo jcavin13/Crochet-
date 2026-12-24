@@ -91,7 +91,38 @@ The page (Design, Lace ornaments):
 - **Icicles stay the colour of ice**, white and ice blue, also when they are drawn. Other choice: any two colours; a red one came up and looked like a sweet.
 - **"Surprise me" beside the picture** is there only when the bar at the top has been scrolled away. Both at once were one too many. Other choice: only the bar, and scroll up for every press.
 - **Drawn ones are named after their look**, "Harbour petal bell". Other choice: names with more poetry, which come up twice in a row.
+- **The two halves of an egg meet in a band of open loops**, point to point, 4 to 9 mm wide. Other choice: a close edge on both, which looks calmer but leaves no holes for the ribbon.
+- **A hat opens in 3D filled out**, wherever its pattern is opened, and the view is called "Filled out" there, not "Stuffed". Free, On a table and Blocked are one tap away. Other choice: the same name for all pieces.
 - **The number of a surprise is not yet a promise** (version 0). It becomes one at the release, when the designs are frozen too.
+
+## Lace shawls
+- **Three shapes, all from the middle of the long edge:** triangle, half circle, crescent. All begin with a handful of stitches at the neck and grow until the yarn or the patience ends, so nobody has to count a long foundation chain. Other choice: a sideways triangle, made from one tip until the yarn runs out. Left out for now: its increases sit on one edge only, so neither the figures nor the borders could be shared.
+- **Triangles are a right angle at the point, half as deep as wide.** The classic shape, and it folds into a double triangle. Other choice: a flatter, wider point (more increases at the edges); it wears well, but the rows are no longer the same for every figure.
+- **Everything sits on one lattice:** each row works one group, post or loop into each space of the row below. So all ideas can go in all shapes, the borders always fit, and one rule tells how new groups start (one at each end, one on either side of the spine). The price: no sloping fans, no spider webs, no true shells over several rows. Other choice: fewer shapes, each with its own lace.
+- **Figures only as strong shapes.** A leaf and a star in thin lines were lost in the mesh; they are now drawn as full shapes (a star with eight arms; slim leaves that meet at their tips in a trellis).
+- **Pineapples of clusters**, not of sc and ch-3 loops as in old patterns. Those are half as high as the shells beside them, so the pineapple hung on long threads. Other choice: the old way, with a longer fan.
+- **Pineapples only in half circles.** In a crescent the rows grow too little for them. Other choice: small ones in a crescent.
+- **Stripes only for clusters and bands**; figures have one colour. Changing colour within a row is not lace work. The border may have the second colour.
+- **Long edge of tr in a triangle, dtr in a crescent, dc in a half circle:** as long as the edge needs to be for every row (a triangle's rows meet it at a slant, a crescent's reach out), so it does not pull in. Other choice: dc everywhere, as many patterns have it, and hope for the blocking.
+- **Four borders:** shells with a picot, open fans, leaf points, picot loops. The leaf points are the showiest and pull the hardest (firm pinning, 10 to 17 %, with ten of the 23 fillings); picot loops need about a hundred pins, or a wire.
+- **Large hooks:** lace 3.5 mm, fingering 4 mm. The stitch sizes for these two are an estimate; they are kept apart from the app's list of yarns, so that no other page offers them. Other choice: the usual smaller hooks; then the lace is closed.
+- **Sizes:** small, medium, large are 115, 150, 180 cm from tip to tip (half circles 100, 130, 155; crescents 120, 155, 185).
+- **Names** are weather, places and small everyday things: Bramble, Twigs, Low tide, Market day, Rosettes, Pineapple moon, Tree rings, Lantern row, Fishing boats, Dune grass, Thin moon, Night train.
+- **Every crescent bends alike:** the tips about 15 % of the width higher than the neck (small ones with figures 7 to 19 %), and a neck that stands 2 to 4 cm above the edge on either side of it (the first rows; blocking takes it out only in part). Other choice: a flatter one, more like a scarf, or a deeper one that closes round the shoulders.
+- **A crescent's increases stand the same number of groups apart in a row**, so that each row has one repeat to remember. They sit a little nearer the middle than if they were spread evenly. Its wings are drawn out by two groups in the first space of four rows in six; that is even enough to look right, though every row would be simpler.
+- **On the page the shape comes first**, as three outlines, before "Surprise me". Other choice: one row of designs with the shape as a filter.
+- **The quick drawing is the first thing seen**, not the shawl before with a spinner: it is the right shape at once, only not pinned out yet. The lace ornaments keep the last 3D picture instead.
+- **The pattern can be saved, printed and crocheted before the 3D picture is there.** Its rows do not change any more, only its measures by a few per cent. Other choice: wait, as the ornaments page does, where the stitches themselves may still change.
+- **Sizes by what they are for:** "Small, for the shoulders", "Medium", "Large, to wrap in", each with its width. The slider goes in the widths a design can really be made in, where border and figures come out whole; a crescent goes by fives.
+- **The width asked for is the width pinned out.** Lace gives when it is pinned; how much was read off 104 trials, so the number at once and the number after the trial differ by 1 % on average, 4 % at most (the very largest in lace weight: 5 %).
+- **Fillings a shape does not have are shown crossed out with the reason.** Other choice: leave them out; then nobody learns that pineapples need a half circle.
+- **A second colour is offered for every filling**: stripes for groups and bands, the border alone for figures.
+- **Names of surprises:** a word from the number, then the look ("Harbour diamond crescent"), as for the ornaments. The poetic names ("Hoar frost") are gone.
+- **Wire and pins are shown in the 3D picture** and can be switched off. The wire is a thin line, not a pin at every row end.
+- **The rows on the page are set like a leaflet**, one paragraph for each, the row number in bold, notes first. The other designers show the plain text in a box. Other choice: the same box here.
+- **On paper the chart only comes where a row is at least 2.6 mm high** on a sheet laid sideways; larger shawls say that it is in the app.
+- **Yarn colours for surprises** stand out from the page in light and dark mode: no white, no cream, no black. Other choice: allow them and darken the page behind.
+
 
 ## For the design audit
 - 2026-12-24: the owner asked what "Two halves" and "End to end" mean on the lace ball page. The words alone do not say it: explain the ways of making a ball where they are chosen (a small drawing of each, or a line that is always in view).
@@ -114,7 +145,12 @@ The page (Design, Lace ornaments):
 
 ## Paste in a pattern
 - **What is open is read in the usual way and asked, not left blank.** One sees the piece at once and corrects it. Other choice: nothing is shown until every question is answered.
-- **What the pattern's own counts settle is not asked,** only listed ("Settled by the counts"). Asking everything would be twenty questions for a granny square. Other choice: ask those too.
+- **What the pattern's own counts settle is not asked,** only listed ("Settled by the numbers"; what was taken because it is plainly usual stands under "Taken without asking", with the reason). Asking everything would be twenty questions for a granny square. Other choice: ask those too.
+- **"sc 2, inc around" is the whole list, over and over, only where that is plain:** it comes out even and grows by as much as the round before. Otherwise it is asked. Other choice: always ask, which would be a question in every second round of a ball without numbers; or always the list, which is wrong now and then without a word.
+- **Lines without round numbers are rounds if each uses up exactly the round before.** "MR 6 sc" and "6 sc" below it could also be twelve stitches in the ring; that is asked. Other choice: refuse a list without numbers.
+- **Which numbers are confirmed is shown quietly:** a tick where the pattern gives the same number, a dashed edge where only the app says so, one line at the top. Only a pattern without a single number gets a coloured notice. Other choice: mark the unconfirmed ones in colour; then half the page would look like a mistake.
+- **"Close." at the end of a ball is closing the hole, not a slip stitch,** if the rounds were never joined. It stays as a note.
+- **"Slip stitch over to the corner space" is one slip stitch into the space.** One could also slip over the stitches on the way; the pattern does not say how many.
 - **"Repeat from * twice" means twice more where that closes a round of four or six,** else the number in all; asked once for the whole pattern. Writers use both. Other choice: always the number in all.
 - **Chain 3 before double crochets counts as a stitch, chain 2 before half doubles does not** (asked when nothing settles it).
 - **A "shell" the pattern never explains is five double crochets,** asked. Other choice: refuse the round.

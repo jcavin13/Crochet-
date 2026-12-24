@@ -1,6 +1,6 @@
 /**
  * A picture for a pattern on a card, the best there is without a 3D solve: the picture of the design it was saved from, that design's quick
- * drawing in its own colours, a sketch from the stitch counts (a hat from the side, a blanket as its stripes), or its small chart. The rosette
+ * drawing in its own colours, a sketch from the stitches (a hat from the side, a blanket as its stripes, a shawl pinned out), or its small chart. The rosette
  * of dots stands there only until one of these is ready, and for what has none.
  */
 import { lazy, Suspense } from 'react';

@@ -18,6 +18,7 @@ from scipy.optimize import minimize
 
 from .metrics import classify_result
 from .params import load_sim_config
+from .shawl import SHAWL_GTOL, SHAWL_S_MAX, SHAWL_S_MIN, SHAWL_STEPS, row_fit, shawl_tension
 from .sim import SimResult, energy_and_grad, simulate
 
 #: block_flat's error when the reference embedding leaves the piece undrawn or unpinned
@@ -1076,7 +1077,10 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         from .embedding import pin_targets
         pins = select_pins(net, emb, mode, config)
         nodes = pins.nodes
-        T = pin_targets(pins, Z, (float(c[0]), float(c[1])))
+        T = pins.targets if pins.shawl is not None else pin_targets(pins, Z, (float(c[0]), float(c[1])))
+    # (7.9) a shawl has thousands of loops that hang free: solved to a tenth of a millimetre, in fewer steps; taut is read from its yarn
+    shawl = pins is not None and pins.shawl is not None
+    gtol, steps = (SHAWL_GTOL, SHAWL_STEPS) if shawl else (bc["gtol"], bc["search_steps"])
     # N54: the two ends of a strip that closes into a frame are drawn sewn together (the whole piece only): each two
     # stitches that meet are held as far apart as they are when the ends touch; two pins on such a pair stand at the seam likewise
     sewn = list(net.outline.sewn) if net.outline is not None else []
@@ -1144,13 +1148,14 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         # solve_pinned) gives none
         rep: dict = {}
         kw = {"report": rep} if solve_pinned is _SOLVE_PINNED else {}
-        Y, E, ok, it = solve_pinned(net, X0, inc, pinned, bc["gtol"], order=order, s=s, rings=rings, contact=contact, **kw,
+        Y, E, ok, it = solve_pinned(net, X0, inc, pinned, gtol, order=order, s=s, rings=rings, contact=contact, **kw,
                                     **({"stands": stands} if len(stands) else {}), **({"sewn": sewn} if sewn else {}))
         rs = round_strains(net, Y, inc, bars, stands)
         judged = {r: v for r, v in rs.items() if r not in skip}
         rec = {"s": s, "Y": Y, "E": E, "converged": ok, "iters": it, "rounds": rs, "report": rep,
                "compression": _compression(judged, loops_r), "stretch": _stretch(judged),
-               "pull": pin_pull(net, Y, inc, nodes, T, c, order, s, rings, contact, stands, sewn), "wave": wave_of(Y, rs)}
+               "pull": shawl_tension(net, Y, _plane_springs(net, inc, stands), k_course) if shawl
+               else pin_pull(net, Y, inc, nodes, T, c, order, s, rings, contact, stands, sewn), "wave": wave_of(Y, rs)}
         solves.append(rec)
         return rec
 
@@ -1164,6 +1169,8 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     # N25: a pin on a stitch worked into the tip of an arm is never drawn inside that tip's reach
     arm_floor = arm_reach_floor(net, Z, c, nodes, T)
     lo_s, hi_s = max(bc["s_min"] * floor, arm_floor), bc["s_max"]
+    if shawl:   # (7.9) drawn at the lengths of its own stitches: never taut much inside that
+        lo_s, hi_s = max(lo_s, SHAWL_S_MIN), SHAWL_S_MAX
 
     def absorbs(r) -> bool:
         # fullness inside an edge the count rule calls flat is pressed out at the natural size, not
@@ -1179,7 +1186,7 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     def bisect(lo: float, hi: dict, ok) -> dict:
         """The smallest tested s in (lo, hi.s] for which ok holds (search_steps halvings, each
         warm-started from the nearest s where it holds)."""
-        for _ in range(bc["search_steps"]):
+        for _ in range(steps):
             mid = 0.5 * (lo + hi["s"])
             rm = solve(mid, hi["Y"], hi["s"])
             if ok(rm):
@@ -1326,6 +1333,7 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
             message = "Blocks flat."
     # (audit 2026-12-08) the rounds the verdict could not judge, named in the message; none judged: no verdict
     not_judged, any_judged = [], False
+    fit = row_fit(net.shawl, upto_round) if shawl else []
     for r, R in enumerate(g.rounds):
         if R["first"] < 0 or (upto_round is not None and r > upto_round):
             continue
@@ -1358,7 +1366,9 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         for r, w in not_judged:
             groups.setdefault(w, []).append(r)
         lst = "Not judged: " + "; ".join(f"{', '.join(lab(r) for r in rs)} ({why[w]})" for w, rs in groups.items()) + "."
-        if not any_judged:
+        if fit:   # (7.9) a shawl's rows are judged by their length, below
+            message += " Rows of groups worked into chain spaces and rows of chain loops are judged only by how long they are for their place."
+        elif not any_judged:
             verdict, reason, needed, need_round = "not judged", "", 0.0, -1
             message = f"{lst} No round of this piece can be judged blocked."
         else:
@@ -1366,6 +1376,11 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     elif not any_judged:
         verdict, reason, needed, need_round = "not judged", "", 0.0, -1
         message = "Not judged: no round of this piece can be judged blocked."
+    # (7.9) a shawl's rows against their places in the drawing: four rows on end with more stitches than room, by more than t2, ruffle
+    if fit and min(fit) < 1 - bc["t2"]:
+        k = fit.index(min(fit))
+        verdict, reason, needed, need_round = "will not block flat", "ruffle", 1 / fit[k] - 1, k + 4
+        message = f"{lab(k + 4)} to {lab(k + 7)} have {round(needed * 100)} % more stitches than room: they would ruffle."
     # (2026-12-09; blockflat.ts) the sim and the stitch-count rule disagree: flagged, no verdict changed
     # (the lab's count rule reads circles only, issues F2: rows and polygons give no reading here)
     disagrees = []

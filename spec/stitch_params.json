@@ -303,5 +303,157 @@
     }
    }
   }
+ ],
+ "open_sets": [
+  {
+   "id": "fingering-1_4.0mm",
+   "label": "Fingering (CYC 1), 4.0 mm hook, open",
+   "yarn_weight": "superfine-1",
+   "hook_mm": 4.0,
+   "status": "nominal",
+   "provenance": "Unfitted nominal values for open lace: sc width a guess for this yarn on a hook larger than its label asks for, pinned out; other stitches from the relative table in spec/stitches.json, as in the other sets. Replace via lab/ fitting.",
+   "stitches": {
+    "ch": {
+     "width": 3.36,
+     "height": 1.68,
+     "stiffness": 0.35
+    },
+    "slst": {
+     "width": 2.4,
+     "height": 0.96,
+     "stiffness": 1.0
+    },
+    "sc": {
+     "width": 4.8,
+     "height": 4.56,
+     "stiffness": 1.0
+    },
+    "hdc": {
+     "width": 4.8,
+     "height": 6.24,
+     "stiffness": 0.9
+    },
+    "dc": {
+     "width": 4.8,
+     "height": 9.12,
+     "stiffness": 0.8
+    },
+    "tr": {
+     "width": 4.8,
+     "height": 13.44,
+     "stiffness": 0.7
+    },
+    "dtr": {
+     "width": 4.8,
+     "height": 17.76,
+     "stiffness": 0.6
+    },
+    "trtr": {
+     "width": 4.8,
+     "height": 22.08,
+     "stiffness": 0.5
+    },
+    "qtr": {
+     "width": 4.8,
+     "height": 26.4,
+     "stiffness": 0.4
+    },
+    "rsc": {
+     "width": 4.8,
+     "height": 4.56,
+     "stiffness": 1.0
+    },
+    "puff": {
+     "width": 5.76,
+     "height": 6.72,
+     "stiffness": 0.9
+    },
+    "popcorn": {
+     "width": 6.72,
+     "height": 9.12,
+     "stiffness": 0.9
+    },
+    "picot": {
+     "width": 1.44,
+     "height": 4.32,
+     "stiffness": 0.5
+    }
+   }
+  },
+  {
+   "id": "lace-0_3.5mm",
+   "label": "Lace (CYC 0), 3.5 mm hook, open",
+   "yarn_weight": "lace-0",
+   "hook_mm": 3.5,
+   "status": "nominal",
+   "provenance": "Unfitted nominal values for open lace: sc width a guess for this yarn on a hook larger than its label asks for, pinned out; other stitches from the relative table in spec/stitches.json, as in the other sets. Replace via lab/ fitting.",
+   "stitches": {
+    "ch": {
+     "width": 2.94,
+     "height": 1.47,
+     "stiffness": 0.35
+    },
+    "slst": {
+     "width": 2.1,
+     "height": 0.84,
+     "stiffness": 1.0
+    },
+    "sc": {
+     "width": 4.2,
+     "height": 3.99,
+     "stiffness": 1.0
+    },
+    "hdc": {
+     "width": 4.2,
+     "height": 5.46,
+     "stiffness": 0.9
+    },
+    "dc": {
+     "width": 4.2,
+     "height": 7.98,
+     "stiffness": 0.8
+    },
+    "tr": {
+     "width": 4.2,
+     "height": 11.76,
+     "stiffness": 0.7
+    },
+    "dtr": {
+     "width": 4.2,
+     "height": 15.54,
+     "stiffness": 0.6
+    },
+    "trtr": {
+     "width": 4.2,
+     "height": 19.32,
+     "stiffness": 0.5
+    },
+    "qtr": {
+     "width": 4.2,
+     "height": 23.1,
+     "stiffness": 0.4
+    },
+    "rsc": {
+     "width": 4.2,
+     "height": 3.99,
+     "stiffness": 1.0
+    },
+    "puff": {
+     "width": 5.04,
+     "height": 5.88,
+     "stiffness": 0.9
+    },
+    "popcorn": {
+     "width": 5.88,
+     "height": 7.98,
+     "stiffness": 0.9
+    },
+    "picot": {
+     "width": 1.26,
+     "height": 3.78,
+     "stiffness": 0.5
+    }
+   }
+  }
  ]
 }

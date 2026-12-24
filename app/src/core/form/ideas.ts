@@ -37,7 +37,7 @@ function close(b: Build, t: Low = 'dc') {
   const s = b.tier.spots, w = b.g.params.stitches[t].width, arc = b.arc(b.s + b.g.params.stitches[t].height), sp = s.flatMap((x, i) => (x.e.kind === 'sp' ? [i] : [])), own = s.length - sp.length, all = sp.reduce((n, i) => n + s[i].w, 0);
   if (!sp.length) { b.put([each(t, own)]); return; }
   // the same in every loop where that comes near enough; else shared out evenly round the repeat, by how long the loops are
-  const need = (1.03 * arc) / w - own, just = sp.map((i) => (need * s[i].w) / all), alike = just.map((n) => Math.max(1, Math.round(n)));
+  const need = (((b as FormBuild).hem ?? 1.03) * arc) / w - own, just = sp.map((i) => (need * s[i].w) / all), alike = just.map((n) => Math.max(1, Math.round(n)));
   let best = alike;
   if (Math.abs(alike.reduce((n, x) => n + x, 0) - need) > 0.02 * (need + own)) { let at = 0, done = 0; best = just.map((n) => { at += n; const m = Math.max(1, Math.round(at - 1e-9) - done); done += m; return m; }); }
   b.put(tidy(s.map((x, i): Op => (x.e.kind === 'sp' ? inSp(x.e.len, st(t, best[sp.indexOf(i)])) : each(t, 1)))));

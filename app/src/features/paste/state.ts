@@ -29,6 +29,44 @@ export function summary(r: PasteResult): { read: string; open: number } {
   return { read: r.total === 0 ? 'No rounds found yet' : r.read === r.total ? (r.total === 1 ? `The one ${what[0]} is read` : r.total === 2 ? `Both ${what[1]} read` : `All ${r.total} ${what[1]} read`) : `${r.read} of ${r.total} ${what[1]} read`, open: r.questions.filter((q) => !q.answered).length };
 }
 
+/**
+ * How far the pattern itself confirms the reading. `none`: it gives no number at all, so nothing does; `some`: a few
+ * rounds rest on the reading alone; `all`: every round has its number.
+ */
+export function checked(r: PasteResult): { kind: 'none' | 'some' | 'all'; lead: string; text: string } | undefined {
+  const { yes, no, open } = r.checks, n = yes + no + open;
+  if (!n) return undefined;
+  const rows = /^Rows? /m.test(r.text), rounds = /^Rnds? /m.test(r.text);
+  const [one, many] = rows && !rounds ? ['row', 'rows'] : rows ? ['line', 'lines'] : ['round', 'rounds'];
+  const other = no ? ` In ${plural(no, one, many)} it gives another number; that is marked below.` : '';
+  if (yes + no === 0) return { kind: 'none', lead: 'This pattern gives no stitch counts.', text: `So nothing confirms the reading: the numbers below are what the app makes of the words. Compare ${n === 1 ? `the ${one}` : `each ${one}`} with the paper before you start.` };
+  if (open > 0) return { kind: 'some', lead: `${open === 1 ? `1 ${one} has` : `${open} ${many} have`} no number to check against.`, text: `Compare ${open === 1 ? 'it' : 'those'} with the paper. The ones with a tick have the same number in the pattern.${other}` };
+  return { kind: 'all', lead: no ? '' : n === 1 ? `The pattern gives the same number.` : `The pattern gives the same number for ${n === 2 ? 'both' : `all ${n}`} ${many}.`, text: other.trim() };
+}
+
+/** Two readings, one taken without a question: `sure` by a number of the pattern, or for the reason given. */
+export function settled(r: PasteResult): { by: 'number' | 'reason'; ask: string; taken: string; why?: string; lines: number[] }[] {
+  const out = new Map<string, { by: 'number' | 'reason'; ask: string; taken: string; why?: string; lines: number[] }>();
+  for (const m of r.remarks) {
+    const x = m.kind === 'settled' && !/^Read as (?:US|UK)/.test(m.text) ? /^(.*?\?) (.*)$/.exec(m.text) : null;
+    if (!x) continue;
+    const number = / The numbers in the pattern fit only this way\.$/;
+    const by = number.test(x[2]) ? 'number' : 'reason';
+    let taken = x[2].replace(number, ''), why: string | undefined;
+    if (by === 'reason') { const y = /^(.*?\.) ([A-Z].*)$/.exec(taken); if (y) { taken = y[1]; why = y[2]; } }
+    // the same thing in many rounds is said once
+    if (/^What is repeated here/.test(x[1])) {
+      const whole = /^\(.*\), /.test(taken);
+      taken = whole ? 'The whole list, not only its last stitch.' : 'Only the last stitch; what stands before it is worked once.';
+      if (why) why = whole ? (/ like the /.test(why) ? 'It comes out even and goes on as the rounds before did.' : 'It comes out even.') : 'The whole list would not come out even, or not go on as the rows before did.';
+    }
+    const key = `${by}|${x[1]}|${taken}|${why ?? ''}`;
+    const e = out.get(key);
+    if (e) e.lines.push(m.line); else out.set(key, { by, ask: x[1], taken, ...(why ? { why } : {}), lines: [m.line] });
+  }
+  return [...out.values()];
+}
+
 /** One line of the new text, taken apart for showing. */
 export interface ReadLine { n: number; kind: 'round' | 'part' | 'make' | 'note' | 'head' | 'end'; label: string; text: string; count: string }
 

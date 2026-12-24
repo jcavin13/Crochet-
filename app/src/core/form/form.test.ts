@@ -13,7 +13,8 @@ describe('the planner', () => {
   it('other sizes come out as asked, or say that they do not', () => {
     const at = (id: string, size: FormStyle['design']['size'], tries?: number) => planForm({ ...styleOf(id).design, size }, tries);
     for (const [id, size] of [['garland-tree', { wide: 60, high: 90 }], ['petal-egg', { wide: 45, high: 60 }]] as const) { const p = at(id, size); expect(p.warnings, id).toEqual([]); for (const x of p.pieces) expect(Math.abs(x.size - 1), id).toBeLessThan(0.03); }
-    const odd = at('shell-egg', { wide: 45, high: 60 }, 2); expect(odd.pieces.some((x) => Math.abs(x.size - 1) > 0.03)).toBe(true); expect(odd.warnings.join(' ')).toMatch(/(Blunt|Pointed) half: it fits a form \d+\.\d % larger than asked for; the rounds do not divide any closer\./);
+    // (after a single draft)
+    const odd = at('shell-egg', { wide: 45, high: 60 }, 1); expect(odd.pieces.some((x) => Math.abs(x.size - 1) > 0.03)).toBe(true); expect(odd.warnings.join(' ')).toMatch(/(Blunt|Pointed) half: it fits a form \d+\.\d % larger than asked for; the rounds do not divide any closer\./);
     expect(() => at('star-bell', { ball: 60, wide: 98, high: 95 })).toThrow('This cannot be worked out in this size.');
   });
   it('every design has a form for each of its pieces, as large as asked', () => { for (const s of FORM_STYLES) for (const f of formsOf(s.design)) { const z = s.design.size; expect([f.wide ?? f.around, f.high]).toEqual([z.wide ?? z.around, z.high]); } });

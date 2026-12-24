@@ -22,6 +22,8 @@ export class FormBuild extends Build {
   avoid: ReadonlySet<string> = new Set();
   /** Kept free above the foot, for a last round of loops. */
   spare = 0;
+  /** How much wider than the pencil's a close round is made. */
+  hem = 1.03;
   override get left() { return this.end - this.s - this.spare; }
   /** On a jar, whose sides go on: worked so much longer than the pencil says is wanted. */
   past = 0;

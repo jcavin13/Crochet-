@@ -1,0 +1,15 @@
+kind: coasters
+---- pasted
+scrubby (my own notes)
+mr, 8 dc, join
+ch 2, 2 dc in ea st, join
+ch 2, *dc, 2 dc in next*, join
+ch 2, *dc in 2, 2 dc in next*, join
+fo
+---- means
+notation: 2
+Rnd 1: mr, 8 dc in ring, join. (8)
+Rnd 2: ch 2 (does not count as st), 2 dc in each st around, join. (16)
+Rnd 3: ch 2 (does not count as st), *dc in next st, 2 dc in next st* x8, join. (24)
+Rnd 4: ch 2 (does not count as st), *dc in next 2 sts, 2 dc in next st* x8, join. (32)
+Fasten off.
