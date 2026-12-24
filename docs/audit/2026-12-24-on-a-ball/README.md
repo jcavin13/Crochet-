@@ -7,6 +7,7 @@ The view is `app/src/core/sim/onBall.ts`; what it assumes is in `spec/physics.md
 |---|---|
 | `balls.ts` | test balls written for this audit: a mesh ball from pole to pole, two halves in solid dc, and each of them spoilt on purpose |
 | `sizes.ts` → `sizes.txt` | the balloon, its range, the pull round by round, faults named, right side, crossing links, time |
+| `pull.ts` → `pull.txt` | how the pull grows with the balloon round the suggested size |
 | `starts.ts` → `starts.txt` | the same ball from up to seven starts, every stitch compared |
 | `spirals.ts` → `spirals.txt` | patterns whose turns run on without a join, and how long the network makes that link; nothing is switched on for them |
 | `library.ts` → `library.txt` | which patterns of the library would be taken (none), and how near the others come |

@@ -931,9 +931,10 @@ results stay as they are until swatches are made. The drawing needed nothing: it
 
 **Which balloon.** The push of the balloon is dE/d ln R = Σ k_q e_q d_q / L_q over all springs (d the length now, e = d − L, 0 for a loose chain).
 The *pull* on the lace is that over Σ k_q d_q of its yarn links (course, wale): the even stretch that would push as hard. Squeezed links
-count against it. On a small balloon the lace carries nothing; from some size on the pull grows by about 0.6 for every unit of ln R.
+count against it. On a small balloon the lace carries nothing (0.0 % at 5 % below the suggested
+size); from there on the pull grows fast and evenly, by 0.7 to 0.9 of a balloon's own growth (`pull.txt`), so the size is well defined.
 Suggested: the size at which it is 2 % (`blocking.taut_strain`, what makes a pin taut in §7.3). The range begins where it is a quarter of that,
-and ends where a round's mean stretch reaches 10 % (`blocking.t1`, the limit of easy blocking). Found by bracketing, 6 to 20 solves.
+and ends where a round's mean stretch reaches 10 % (`blocking.t1`, the limit of easy blocking). Found by bracketing, 7 to 24 solves.
 
 **Rounds that do not fit.** At the suggested size a round stretched more than 6 %, on average or along itself, is *too narrow* for its place; one
 squeezed along itself by more than 2 % is *too full* (its stitches side by side; loose chains say nothing). Rounds with less than 2 % of the yarn, and a round drawn shut and the
