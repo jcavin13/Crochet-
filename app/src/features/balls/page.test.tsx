@@ -30,6 +30,12 @@ describe('the lace ball page', () => {
       expect(t, s.id).toContain(BALLOON_WARNING); expect(t, s.id).not.toMatch(/undefined|NaN|\bnull\b/);
     }
   });
+  it('what has to be known before the first round is in sight, not folded away with the header', () => {
+    const open = (id: string, terms: 'US' | 'UK' = 'US') => { const html = page({ ...withStyle(S0, ballStyle(id)!), terms }, { plan: plan(id) }); return text(html.replace(/<details[\s\S]*?<\/details>/g, '')); };
+    for (const [id, words] of [['candy-cane', 'Two colours in every round: both threads are in work all the time'], ['red-roofs', 'Two colours: (A) or (B) after the number of a round is the thread it is worked with'], ['winding-ribbon', 'Work round and round without joining'], ['mistletoe', 'Right side facing you all the time; do not turn.']] as const) for (const terms of ['US', 'UK'] as const) {
+      const t = open(id, terms); expect(t, id).toContain(`Before you start`); expect(t.indexOf(words), id).toBeGreaterThan(t.indexOf('Before you start')); expect(t.indexOf(words), id).toBeLessThan(t.indexOf('Rnd 1 (A)'));
+    }
+  });
   it('the balloon warning stands in a box of its own above the pattern, whatever the ball, its state and the terms', () => {
     const box = (html: string) => { const at = html.indexOf('class="lb-warning"'), end = html.indexOf('</p>', at); return { at, words: at < 0 ? '' : text(html.slice(at, end)) }; };
     for (const html of [page(S0, { plan: plan(first) }), page({ ...S0, terms: 'UK' }, { plan: plan(first) }), page(S0, { plan: sketchBall(S0.design), stage: 'sketch', busy: true }), page(S0, { plan: plan(first), stage: 'last', error: 'No.' })]) {

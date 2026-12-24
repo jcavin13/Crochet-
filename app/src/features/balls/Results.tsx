@@ -38,6 +38,7 @@ export function Results({ plan, text, final, laid, title, onTitle, terms, onTerm
         {!final && <p className="ht-note">This is a first draft: the stitches may still change until the ball has been tried on.</p>}
         <TermsNote text={text} />
         <Warning />
+        <Before text={text} />
         <WrittenText className="dz-code ht-code" ariaLabel="The written pattern" text={text} />
         <Making plan={plan} terms={terms} />
         <div className="ht-btns">
@@ -55,6 +56,12 @@ export function Results({ plan, text, final, laid, title, onTitle, terms, onTerm
       {paper && <Paper onDone={() => setPaper(false)}><PrintSheet plan={plan} text={text} units={units} balloon={balloon} terms={terms} /></Paper>}
     </section>
   );
+}
+
+/** What the pattern says before its first round: which side faces you, how two threads are carried, that a spiral is not joined. (The written text folds it away with the header.) */
+export function Before({ text }: { text: string }) {
+  const lines = text.split('\n'), notes = lines.slice(0, lines.findIndex((l) => /^(Rnd |piece )/.test(l))).filter((l) => l.startsWith('# '));
+  return notes.length ? <section className="lb-making"><h3 className="ht-h2">Before you start</h3>{notes.map((n) => <p key={n}>{n.slice(2)}</p>)}</section> : null;
 }
 
 /** Closing, hanging and starching, as steps; the same words stand at the end of the written pattern. */
