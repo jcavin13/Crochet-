@@ -72,7 +72,7 @@ export function useInSight(): [Ref<HTMLElement>, boolean] {
   const [el, setEl] = useState<HTMLElement | null>(null), [seen, setSeen] = useState(false);
   useEffect(() => {
     if (!el || typeof IntersectionObserver === 'undefined') return;
-    const o = new IntersectionObserver((es) => setSeen(es[es.length - 1].isIntersecting), { threshold: 0.8 }); o.observe(el); return () => o.disconnect();
+    const o = new IntersectionObserver((es) => setSeen(es[es.length - 1].isIntersecting), { threshold: 0.3 }); o.observe(el); return () => o.disconnect();
   }, [el]);
   return [setEl, seen];
 }

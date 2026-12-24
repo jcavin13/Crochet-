@@ -86,10 +86,13 @@ The page (Design, Lace ornaments):
 - **Sizes start from what is there**: the ball for a bell, the length of the egg, the measure round the jar. The rest follows and is said. Other choice: every measure free, and most combinations impossible.
 - **"Surprise me" stays on the shape that is open.** Other choice: any shape; one asks for a bell and gets an egg.
 - **Icicles stay the colour of ice**, white and ice blue, also when they are drawn. Other choice: any two colours; a red one came up and looked like a sweet.
+- **"Surprise me" beside the picture** is there only when the bar at the top has been scrolled away. Both at once were one too many. Other choice: only the bar, and scroll up for every press.
+- **Drawn ones are named after their look**, "Harbour petal bell". Other choice: names with more poetry, which come up twice in a row.
 - **The number of a surprise is not yet a promise** (version 0). It becomes one at the release, when the designs are frozen too.
 
 ## For the design audit
 - 2026-12-24: the owner asked what "Two halves" and "End to end" mean on the lace ball page. The words alone do not say it: explain the ways of making a ball where they are chosen (a small drawing of each, or a line that is always in view).
+
 ## Crochet along
 - **The picture stands above the words from the start.** The counter opens with the chart; 3D and words only are one tap away and the choice is kept. Other choice: open as before, words only.
 - **The work is at the top of the picture, what is made on the right** (left for left-handed people), as in the hand. After a turn the picture shows the back. Other choice: the chart as it is printed, with only a mark moving.
@@ -105,6 +108,7 @@ The page (Design, Lace ornaments):
 - **The ring with the count and the "yarn left" line are gone from the picture views** to make room; the yarn line is in "Words", and at the end of a round when a ball runs low.
 - **"Undo" moved into the menu**, "Back" now undoes the last tap. Other choice: keep both buttons.
 - **The hints of "my count is different" are likely places, not findings.** At most four, the likeliest first.
+
 ## Paste in a pattern
 - **What is open is read in the usual way and asked, not left blank.** One sees the piece at once and corrects it. Other choice: nothing is shown until every question is answered.
 - **What the pattern's own counts settle is not asked,** only listed ("Settled by the counts"). Asking everything would be twenty questions for a granny square. Other choice: ask those too.
