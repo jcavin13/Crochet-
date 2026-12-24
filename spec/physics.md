@@ -907,6 +907,7 @@ Ball lace (an ornament) shown on the balloon it is stiffened on (`onBall.ts`). N
 stuffed states, or any verdict. No spring constant changes.
 
 **Which pieces** (`ballOf`), from the graph alone. In rounds from a ring, with chain loops, and either
+The limit of 4000 stitches for a project that is assembled does not hold here: nothing is grown on a balloon, and 4114 stitches settle in about 2 s.
 
 * two pieces, the second worked into the first one's last round in its own last round, and nowhere else, all the way round (no stretch
   of that edge longer than a third without a join); or

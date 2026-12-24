@@ -2,12 +2,13 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { planBall } from '../ball';
 import type { Graph } from '../graph';
 import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
 import { ballOf, ballStart, BallSettle, pullOf, setupBall, spiralSteps } from './onBall';
 import { buildNetwork, type Network } from './network';
-import { createSim } from './sim';
+import { createSim, PROJECT_MAX_NODES } from './sim';
 
 const HEAD = 'yarn: thread-10\nhook: 1.5mm\nparams: thread-10_1.5mm\nnotation: 2\n\n';
 /** a mesh of loops from pole to pole: 12 dc in a ring, loops of so many chains, 12 dc in the last loops, 6 stitches drawn shut */
@@ -157,5 +158,13 @@ describe('lace on a balloon', () => {
     expect(sim.metric()).toBeUndefined(); expect(sim.stuffed()).toBeUndefined(); expect(sim.block()).toBeUndefined();
     sim.setUptoRound(3); expect(sim.step(1000).done).toBe(true);
     graph.nodes.forEach((v, i) => expect(Number.isFinite(sim.positions[3 * i])).toBe(v.round <= 3));
+  });
+  it('takes two halves with more stitches than a project may have to be assembled: nothing is grown on a balloon', () => {
+    const { graph, params } = graphOf(planBall({ title: 'Big', threadId: 'thread-10_1.5mm', diameterCm: 10, order: 7, construction: 'halves', idea: 'puffs', color: { name: 'White', hex: '#f6f3ec' } }).text);
+    expect(graph.nodes.length).toBeGreaterThan(PROJECT_MAX_NODES);
+    expect(() => createSim(graph, params, {})).toThrow(/assembles up to/);
+    const sim = createSim(graph, params, { ball: { thread: 0.8 } });
+    while (!sim.step(1000).done);
+    expect(sim.ball()!.diameter / 100).toBeGreaterThan(0.95); expect(sim.ball()!.diameter / 100).toBeLessThan(1.05);
   });
 });
