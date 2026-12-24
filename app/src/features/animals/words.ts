@@ -23,7 +23,7 @@ export const partWord = (d: AnimalDesign, k: keyof Proportions): string => {
   if (k === 'muzzle') return ({ beak: 'Beak', bill: 'Bill', trunk: 'Trunk', snout: 'Snout' } as Partial<Record<MuzzleKind, string>>)[d.muzzle] ?? 'Muzzle';
   return PART_WORDS[k];
 };
-export const share = (v: number) => (v === 1 ? 'as usual' : v < 1 ? `${Math.round(100 * (1 - v))} % smaller` : `${Math.round(100 * (v - 1))} % larger`);
+export const share = (v: number, long = false) => (v === 1 ? 'as usual' : v < 1 ? `${Math.round(100 * (1 - v))} % ${long ? 'shorter' : 'smaller'}` : `${Math.round(100 * (v - 1))} % ${long ? 'longer' : 'larger'}`);
 
 /** What each colour is used for in this animal: the pieces, by name, that are worked in it. */
 export function usesOf(p: AnimalPlan): { role: Role; what: string }[] {

@@ -31,6 +31,8 @@ export interface Scene3DProps {
   autoFit: boolean;
   /** When the piece changes under the same `fitKey`: it is seen from where it was, as large and as far round as the viewer has turned it. */
   keepView?: boolean;
+  /** Degrees the piece has been turned by buttons, to its right: a change turns it by the difference, from wherever it is seen. */
+  spin?: number;
   /** Camera elevation above the piece's plane, degrees. */
   elevation?: number;
   /** Degrees round the piece from which it is first seen; default 0. */
@@ -285,11 +287,20 @@ export function follow(camera: THREE.PerspectiveCamera, controls: Pick<OrbitCont
   return true;
 }
 
-function CameraRig({ topology, positions, rotation, fitKey, autoFit, keepView, elevation = 35, turn = 0, distance = 1 }: Pick<Scene3DProps, 'topology' | 'positions' | 'rotation' | 'fitKey' | 'autoFit' | 'keepView' | 'elevation' | 'turn' | 'distance'>) {
+function CameraRig({ topology, positions, rotation, fitKey, autoFit, keepView, spin = 0, elevation = 35, turn = 0, distance = 1 }: Pick<Scene3DProps, 'topology' | 'positions' | 'rotation' | 'fitKey' | 'autoFit' | 'keepView' | 'spin' | 'elevation' | 'turn' | 'distance'>) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null;
   const invalidate = useThree((s) => s.invalidate);
   const touched = useRef(false);
+  const spun = useRef(spin);
+  useEffect(() => {
+    const by = spin - spun.current; spun.current = spin;
+    if (!by || !controls) return;
+    touched.current = true;
+    // (the piece turns to its right when the camera goes round it to the left)
+    camera.position.sub(controls.target).applyAxisAngle(UP, (-by * Math.PI) / 180).add(controls.target);
+    controls.update(); invalidate();
+  }, [spin, camera, controls, invalidate]);
   const lastFit = useRef<{ key: string; r: number; controls: boolean } | null>(null), seen = useRef<{ c: [number, number, number]; r: number } | null>(null);
 
   useEffect(() => {
@@ -378,7 +389,7 @@ export default function Scene3D(props: Scene3DProps) {
       {props.balloon && <Balloon radius={props.balloon.radius} color={props.balloon.color} />}
       {props.overlay && <Overlay segs={props.overlay} rotation={props.rotation} color={props.colors.palette.flat} />}
       {props.marks && <Overlay segs={props.marks} rotation={props.rotation} color={props.colors.palette.highlight} opacity={1} lift={0.3} order={2} />}
-      <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} keepView={props.keepView} elevation={props.elevation} turn={props.turn} distance={props.distance} />
+      <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} keepView={props.keepView} spin={props.spin} elevation={props.elevation} turn={props.turn} distance={props.distance} />
       <Controls damping={!reduced} />
     </Canvas>
   );

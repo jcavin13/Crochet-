@@ -17,7 +17,7 @@ const UPRIGHT = rotationToY([0, 0, 1]);
 export const FIRST_LOOK = { turn: 24, elevation: 13 } as const;
 
 /** `made`: one that has been put together (its `shape` is there). */
-export default memo(function AnimalView({ made, colours, reset, onDrawn }: { made: Made; colours: AnimalDesign['colours']; /** change it to look from the front again */ reset: number; /** this animal is in the picture now */ onDrawn?: (key: string) => void }) {
+export default memo(function AnimalView({ made, colours, reset, spin, onDrawn }: { made: Made; colours: AnimalDesign['colours']; /** change it to look from the front again */ reset: number; /** degrees it has been turned by the buttons */ spin: number; /** this animal is in the picture now */ onDrawn?: (key: string) => void }) {
   const { pattern } = made, shape: Shape = made.shape!, palette = usePalette(), [failed, setFailed] = useState(false), graph = pattern.graph;
   const topology = useMemo(() => buildTopology(shape.network), [shape.network]);
   const inks = ROLES.map((r) => colours[r].hex).join(' '), hexes = useMemo(() => new Map(ROLES.map((r, k) => [ROLE_KEY[r], inks.split(' ')[k]])), [inks]);
@@ -29,7 +29,7 @@ export default memo(function AnimalView({ made, colours, reset, onDrawn }: { mad
   useEffect(() => { const t = requestAnimationFrame(() => onDrawn?.(made.key)); return () => cancelAnimationFrame(t); }, [made.key, shape, onDrawn]);
   if (failed || !webglAvailable()) return <SvgView topology={topology} positions={shape.positions} rotation={UPRIGHT} colors={colors} elevation={FIRST_LOOK.elevation} />;
   return (
-    <Scene3D topology={topology} look="yarn" network={shape.network} settled positions={shape.positions} rotation={UPRIGHT} colors={colors} fitKey={`animal ${reset}`} autoFit={false} keepView
+    <Scene3D topology={topology} look="yarn" network={shape.network} settled positions={shape.positions} rotation={UPRIGHT} colors={colors} fitKey={`animal ${reset}`} autoFit={false} keepView spin={spin}
       elevation={FIRST_LOOK.elevation} turn={FIRST_LOOK.turn} distance={1.05} filling={shape.surfaces} tight details={details} onContextLost={() => setFailed(true)} />
   );
 });

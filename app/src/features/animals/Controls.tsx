@@ -38,7 +38,7 @@ export function Controls(p: ControlsProps) {
 function Said({ plan, by, design }: { plan: AnimalPlan | null; by: Choice; design: AnimalDesign }) {
   // (too few stitches is known only once the animal has been worked out)
   const list = by === 'size' ? (plan && plan.design.sizeCm === design.sizeCm && plan.design.yarnId === design.yarnId ? plan.notes.filter((n) => n.by === 'size') : []) : settled(design).left.filter((n) => n.by === by);
-  return <ul className="an-said" role="status">{list.map((n) => <li key={n.why}><Icon name="info" size={16} /> <span>{n.why}</span></li>)}</ul>;
+  return <div className="an-said" role="status">{list.length > 0 && <><Icon name="info" size={16} /><ul>{list.map((n) => <li key={n.why}>{n.why}</li>)}</ul></>}</div>;
 }
 
 /** One kind out of several, as chips; the ones that cannot be had now with the reason under them. */
@@ -52,8 +52,8 @@ function Kinds<T extends string>({ label, by, words, values, d, onChange }: { la
 function PartSize({ part, state, commit }: { part: keyof Proportions } & Pick<ControlsProps, 'state' | 'commit'>) {
   const d = state.design;
   if (!offersOf(d).sizes.includes(part)) return null;
-  const word = partWord(d, part), plural = /s$/.test(word) || part === 'eyes';
-  return <Slider label={`${word}: how ${part === 'arms' || (part === 'legs' && d.legs !== 'feet') || part === 'tail' ? 'long' : 'large'}`} min={PART.min} max={PART.max} step={PART.step} value={d.proportions[part]} aria-valuetext={share(d.proportions[part])} onChange={(v) => commit(resize(state, part, v), `p-${part}`)} format={share} data-plural={plural || undefined} />;
+  const long = part === 'arms' || part === 'tail' || (part === 'legs' && (d.legs !== 'feet' || d.posture === 'fours')), say = (v: number) => share(v, long);
+  return <Slider label={`${partWord(d, part)}: how ${long ? 'long' : 'large'}`} min={PART.min} max={PART.max} step={PART.step} value={d.proportions[part]} aria-valuetext={say(d.proportions[part])} onChange={(v) => commit(resize(state, part, v), `p-${part}`)} format={say} />;
 }
 const set = (p: Pick<ControlsProps, 'state' | 'commit'>, patch: Partial<AnimalDesign>, key?: string) => p.commit(change(p.state, patch), key);
 

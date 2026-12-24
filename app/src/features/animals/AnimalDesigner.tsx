@@ -25,6 +25,8 @@ const AnimalView = lazy(() => import('./AnimalView'));
 const TOGETHER_MS = 900;
 /** The sign that something is being worked out comes only when it takes longer than this. */
 const QUIET_MS = 250, LONG_MS = 5000;
+/** One press of a turning button (degrees). */
+const TURN = 45;
 
 /** What a saved animal keeps beside its text. (No version of the designer yet: that begins with the release, core/animal/random.ts.) */
 export const callOf = (s: AnimalsState): GeneratorCall => ({ generator: 'animal', input: { design: designOf(s), terms: s.terms } });
@@ -116,7 +118,7 @@ export function AnimalPage({ state, commit, look, shown, lucky, undo: onUndo, re
 
 /** The animal in 3D. The last one stays until the next is there. */
 function Stage({ state, shown }: { state: AnimalsState; shown: Shown }) {
-  const { made, drawn, drawing, error } = shown, [seen, setSeen] = useState<string | null>(null), [reset, setReset] = useState(0), [wait, setWait] = useState<'no' | 'short' | 'long'>('no');
+  const { made, drawn, drawing, error } = shown, [seen, setSeen] = useState<string | null>(null), [reset, setReset] = useState(0), [spin, setSpin] = useState(0), [wait, setWait] = useState<'no' | 'short' | 'long'>('no');
   const large = shown.current && !!made && made.plan.stitches > TOO_MANY, behind = !error && !large && (drawing || (!!drawn && seen !== drawn.key));
   useEffect(() => { if (!behind) { setWait('no'); return; } const a = setTimeout(() => setWait('short'), QUIET_MS), b = setTimeout(() => setWait('long'), LONG_MS); return () => { clearTimeout(a); clearTimeout(b); }; }, [behind]);
   const d = state.design, pic = pictureOf(d.species);
@@ -125,10 +127,14 @@ function Stage({ state, shown }: { state: AnimalsState; shown: Shown }) {
       <div className="an-stage" data-state={error ? 'error' : large ? 'large' : behind ? 'busy' : 'ready'} data-mark={drawn && seen === drawn.key ? markOf(drawn) : undefined} role="group" aria-label={`Your ${d.title.trim().toLowerCase() || 'animal'} in 3D. Drag to turn it.`}>
         {/* until the first one is there: the animal as it comes */}
         {!seen && pic && <img src={pic} alt="" className="an-stage__first" />}
-        {drawn && <Suspense fallback={null}><AnimalView made={drawn} colours={d.colours} reset={reset} onDrawn={setSeen} /></Suspense>}
+        {drawn && <Suspense fallback={null}><AnimalView made={drawn} colours={d.colours} reset={reset} spin={spin} onDrawn={setSeen} /></Suspense>}
         {wait !== 'no' && <p className="an-stage__busy" role="status"><span className="sim-busy__spin" aria-hidden="true" /> {wait === 'long' ? 'A large animal takes a little longer…' : 'Working it out…'}</p>}
         {large && <p className="an-stage__busy">Too many stitches to draw here. The pattern below is complete.</p>}
-        {seen && <button type="button" className="an-reset" aria-label="Look from the front again" title="Look from the front again" onClick={() => setReset((n) => n + 1)}><Icon name="cube" size={18} /></button>}
+        {seen && <>
+          <button type="button" className="an-round an-reset" aria-label="Look from the front again" title="Look from the front again" onClick={() => setReset((n) => n + 1)}><Icon name="cube" size={18} /></button>
+          <button type="button" className="an-round an-turn an-turn--left" aria-label="Turn it to the left" title="Turn it to the left" onClick={() => setSpin((n) => n - TURN)}><Icon name="undo" size={18} /></button>
+          <button type="button" className="an-round an-turn an-turn--right" aria-label="Turn it to the right" title="Turn it to the right" onClick={() => setSpin((n) => n + TURN)}><Icon name="redo" size={18} /></button>
+        </>}
       </div>
     </figure>
   );

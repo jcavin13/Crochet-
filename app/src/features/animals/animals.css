@@ -29,6 +29,11 @@
 .an-chip[aria-checked="true"], .an-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 650; }
 .an-chip:disabled { opacity: 0.55; cursor: not-allowed; border-style: dashed; }
 
+.an-reset { top: var(--s-2); right: var(--s-2); }
+.an-turn { bottom: var(--s-2); }
+.an-turn--left { left: var(--s-2); }
+.an-turn--right { right: var(--s-2); }
+
 /* choices and picture side by side; on a phone the picture stays on top while the choices scroll by */
 .an-main { --an-stage-h: clamp(230px, 38vh, 340px); --an-under: calc(var(--topbar-h) + var(--safe-top, 0px) + var(--an-stage-h) + var(--s-1) + var(--s-2)); display: flex; flex-direction: column; gap: var(--s-3); }
 .an-show { position: sticky; top: calc(var(--topbar-h) + var(--safe-top, 0px)); z-index: 5; min-width: 0; margin-inline: calc(-1 * var(--s-2)); padding: var(--s-1) var(--s-2) var(--s-2); background: var(--bg); }
@@ -38,16 +43,17 @@
 .an-stage > div, .an-stage > svg { position: absolute !important; inset: 0; }
 .an-stage__first { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0.55; filter: saturate(0.8); }
 .an-stage__busy { position: absolute; z-index: 4; left: 50%; bottom: var(--s-3); transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--s-2); margin: 0; padding: 6px var(--s-3); border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: var(--text-sm); white-space: nowrap; box-shadow: var(--shadow-1); }
-.an-reset { position: absolute; z-index: 3; top: var(--s-2); right: var(--s-2); width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); cursor: pointer; }
+.an-round { position: absolute; z-index: 3; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); cursor: pointer; }
 
 .an-controls { padding: 0 var(--s-3) var(--s-4); min-width: 0; scroll-margin-top: var(--an-under); }
 .an-tabs { position: sticky; top: var(--an-under); z-index: 4; gap: 0; margin-inline: calc(-1 * var(--s-3)); padding: var(--s-2) var(--s-3) 0; background: var(--surface); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 .an-tabs .ui-tabs__tab { flex: 1 1 auto; padding-inline: var(--s-2); white-space: nowrap; }
 .an-panel { display: flex; flex-direction: column; gap: var(--s-4); padding-top: var(--s-4); min-width: 0; }
 .an-panel .ui-field { gap: var(--s-2); }
-.an-said, .an-why { list-style: none; margin: calc(-1 * var(--s-2)) 0 0; padding: 0; display: grid; gap: var(--s-1); font-size: var(--text-sm); line-height: 1.45; color: var(--ink-2); }
+.an-why, .an-said ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); font-size: var(--text-sm); line-height: 1.45; }
+.an-why { margin-top: calc(-1 * var(--s-2)); color: var(--ink-2); }
+.an-said { display: flex; gap: var(--s-2); margin-top: calc(-1 * var(--s-2)); padding: var(--s-2) var(--s-3); border-radius: var(--radius); background: var(--info-soft); color: var(--ink); }
 .an-said:empty { display: none; }
-.an-said li { display: flex; gap: var(--s-2); padding: var(--s-2) var(--s-3); border-radius: var(--radius); background: var(--info-soft); color: var(--ink); }
 .an-said svg { flex: none; margin-top: 2px; color: var(--info); }
 .an-warn { display: flex; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-3); border: 1px solid var(--warning); border-radius: var(--radius); background: var(--warning-soft); color: var(--ink); font-size: var(--text-sm); line-height: 1.45; }
 .an-warn svg { flex: none; margin-top: 1px; color: var(--warning); }
@@ -105,7 +111,7 @@
 .an-needs svg { margin-top: 2px; color: var(--ink-2); }
 .an-needs .an-ink { justify-content: center; margin-top: 4px; }
 
-.an-card:focus-visible, .an-chip:focus-visible, .an-set:focus-visible, .an-reset:focus-visible { outline: none; box-shadow: var(--focus); }
+.an-card:focus-visible, .an-chip:focus-visible, .an-set:focus-visible, .an-round:focus-visible { outline: none; box-shadow: var(--focus); }
 
 @media (min-width: 1000px) {
   .an-cards { grid-template-columns: repeat(8, minmax(0, 1fr)); }
@@ -126,7 +132,7 @@
 }
 @media (pointer: coarse) {
   .an-chip, .an-gauge > summary, .an-page .ui-btn, .an-page .ui-seg__opt { min-height: var(--tap); }
-  .an-reset { width: var(--tap); height: var(--tap); }
+  .an-round { width: var(--tap); height: var(--tap); }
 }
 
 /* on paper: the sheet alone, set as a leaflet */
