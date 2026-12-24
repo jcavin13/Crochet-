@@ -62,6 +62,10 @@ export function cleanLine(raw: string, line: number): CleanLine {
     }
     if (ch === '>') { put(']', i); i += len; continue; }
     if (DROP.test(ch) && !SPACE.test(ch)) { i += len; continue; }
+    // the long dash of a typewriter
+    if (ch === '-' && raw[i + 1] === '-') { let n = 2; while (raw[i + n] === '-') n++; put('–', i); i += n; continue; }
+    // _italic_ in plain text
+    if (ch === '_' && raw[i + 1] !== '_' && raw[i - 1] !== '_' && (/^[\s.,;:)]?$/.test(raw[i + 1] ?? '') || /^[\s(]?$/.test(raw[i - 1] ?? '')) && !/^\s*_(?:rnds?|rounds?|rows?|r)\b/i.test(raw)) { i += len; continue; }
     if (ch === '\t') { put(' | ', i); i += len; continue; }
     if (SPACE.test(ch)) { put(' ', i); i += len; continue; }
     if (ch in ONE) { put(ONE[ch], i); i += len; continue; }

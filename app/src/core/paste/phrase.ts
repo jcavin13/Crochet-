@@ -949,7 +949,7 @@ export class Phrases {
     const c = this.c;
     if (!c || c.k === 'p') return fail();
     // "into the 7 chain": the loop they make
-    if (this.i > save && c.k === 'num' && (c.n! > 1 || isW(this.peek(2), 'in', 'of', 'below')) && isW(this.peek(), 'ch') && isW(this.t[save], 'the') && !isW(this.t[save - 1], 'of', 'over')) { this.i += 2; this.eat('st'); this.eat('sp', 'lp'); const w: Where = { p: 'next', n: 1, unit: { u: 'sp', len: c.n! } }; this.eatOf(); return w; }
+    if (this.i > save && c.k === 'num' && isW(this.peek(), 'ch') && isW(this.t[save], 'the') && !isW(this.t[save - 1], 'of', 'over')) { this.i += 2; this.eat('st'); this.eat('sp', 'lp'); const w: Where = { p: 'next', n: 1, unit: { u: 'sp', len: c.n! } }; this.eatOf(); return w; }
     const done = (w: Where): Where => { const ref = this.eatOf(); if (ref !== undefined && (w.p === 'next' || w.p === 'each')) w.ref = ref; return w; };
     // "into 1 loop", "into one stitch": the next one; "into successive loops": one after the other
     if (c.k === 'num' && c.n === 1 && isW(this.peek(), 'lp', 'st') && !this.isExtentAt(2)) { this.i += 2; return { p: 'next', n: 1, unit: this.t[this.i - 1].v === 'lp' ? { u: 'sp', loop: true } : { u: 'st' } }; }
@@ -1128,6 +1128,8 @@ export class Phrases {
   /** "of previous round", "of ring", "from previous row", "of Rnd 2", "below" → the round named, if any. */
   private eatOf(): number | undefined {
     const save = this.i;
+    // "in last round", "in the previous row"
+    if (isW(this.c, 'in')) { const k = isW(this.peek(), 'the') ? 2 : 1; if (isW(this.peek(k), 'last', 'prev', 'preceding', 'previous') && isW(this.peek(k + 1), 'rnd', 'row')) { this.i += k + 2; return undefined; } }
     if (this.eat('of', 'from', 'on')) {
       this.eatThe();
       const prev = this.eat('prev', 'last');

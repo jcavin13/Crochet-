@@ -120,7 +120,10 @@ class Reader {
 
   private items(t: Tok[]): Item[] {
     const f = this.f;
-    return Phrases.read(named(join(unalias(t, f)), f), { colour: (w, i) => colourAt(f.palette, w, i), main: this.main ?? (f.terms.terms === 'UK' ? 'dc' : 'sc') });
+    let words = named(join(unalias(t, f)), f);
+    // "1 single crochet into the 1st chain" beside long stitches: the old British name of the slip stitch
+    if (f.terms.terms === 'UK') words = words.map((x) => { if (x.k !== 'stitch' || x.v !== 'sc') return x; if (!this.remarks.some((r) => /old British/.test(r.text))) this.remarks.push({ line: x.line, kind: 'reworded', text: `“${x.raw}” is read as a slip stitch, its name in old British patterns.` }); return { ...x, v: 'slst' }; });
+    return Phrases.read(words, { colour: (w, i) => colourAt(f.palette, w, i), main: this.main ?? (f.terms.terms === 'UK' ? 'dc' : 'sc') });
   }
 
   private said(t: Tok[]): string { return t.map((x, i) => (i && !(x.tight && t[i - 1].line === x.line) ? ' ' : '') + x.raw).join(''); }

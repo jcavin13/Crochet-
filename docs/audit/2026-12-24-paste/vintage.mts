@@ -28,7 +28,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith('.txt') && x.includes(
   let k = 0; while (k < a.length && k < b.length && a[k] === b[k]) k++;
   const exact = !!got && !!want && signature(got.graph) === signature(want.graph);
   const says = r.questions.length + r.remarks.filter((m: any) => m.kind === 'count').length + (full ? 0 : 1);
-  const kind = exact ? 'same graph' : full ? (says ? 'all read, asks or doubts' : 'all read, differs') : r.read > 0 ? 'read in part' : 'not read';
+  const kind = exact ? 'same graph' : full && k === a.length && k === b.length ? 'all read, same stitches' : full ? (says ? 'all read, asks or doubts' : 'all read, differs') : r.read > 0 ? 'read in part' : 'not read';
   tally[kind] = (tally[kind] ?? 0) + 1;
   if (r.read > 0) { same += k; rows += a.length; if (k < a.length && !says) silent++; }
   console.log(`${kind.padEnd(26)} ${f.replace('.txt', '').padEnd(46)} ${r.read}/${r.total} rounds read, ${k} of ${a.length} with the stitches of the transcription (${b.length}), ${r.questions.length} questions`);

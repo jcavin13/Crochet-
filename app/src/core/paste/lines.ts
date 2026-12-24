@@ -283,8 +283,9 @@ export function sortLines(lines: CleanLine[]): Sorted {
   function loose(l: CleanLine, bare: string, i: number, before: boolean): void {
     // "No. 10.–Make a chain of 8 stitches, and unite it.": the name of the pattern and its beginning in one line
     const run = /^\W*(?:(?:pattern\s+)?no\.?\s*\d+\w?|fig(?:ure)?s?\.?\s*\d+)[^–\d]{0,40}?\s*–\s*(?=\S)/i.exec(l.text);
-    if (run && !hasWork(part) && instructs(join(tokenize(l, run[0].length)))) {
-      if (!title) { title = run[0].replace(/[\s.–]+$/, '').trim(); titleLine = l.line; titles.add(title.toLowerCase()); }
+    if (run && instructs(join(tokenize(l, run[0].length)))) {
+      if (hasWork(part)) { pending = { text: run[0].replace(/[\s.–]+$/, '').replace(/\./g, '').trim(), line: l.line, make: 1, head: [] }; open = undefined; }
+      else if (!title) { title = run[0].replace(/[\s.–]+$/, '').trim(); titleLine = l.line; titles.add(title.toLowerCase()); }
       l = { ...l, text: l.text.slice(run[0].length), map: l.map.slice(run[0].length) }; bare = l.text;
     }
     const toks = tokenize(l);
