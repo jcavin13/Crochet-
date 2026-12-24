@@ -86,6 +86,13 @@ describe('corresponding … of Rnd N of a piece', () => {
     expect(errors(rows).join('\n')).toMatch(/^E_SYNTAX .*only a round goes all the way round/);
   });
 
+  it('a mistake in the first piece is reported once, and the second piece does not stop the compiler', () => {
+    for (const word of ['corresponding', 'next']) {
+      const t = joined(`sl st in ${word} ch-7 sp ${OF}`).replace('ch 7, *sc in next ch-3 sp', 'ch 7, *sc in next ch-4 sp');
+      expect(errors(t), word).toEqual([expect.stringMatching(/^E_SPACE_LENGTH First half, Rnd 3/)]);
+    }
+  });
+
   it('prints back as written, in both sets of terms', () => {
     const us = joined(`sl st in corresponding ch-7 sp ${OF}`), out = print(parse(us).ast);
     expect(out).toContain('sl st in corresponding ch-7 sp of Rnd 3 of First half');

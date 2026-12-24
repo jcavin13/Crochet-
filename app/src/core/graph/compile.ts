@@ -106,6 +106,12 @@ export class TargetError extends Error {
   }
 }
 
+/**
+ * A piece named in a place or a join does not compile, which has been reported already: nothing more to say. The round
+ * compiler takes it as any place that is not there, and keeps quiet about an error without words.
+ */
+export class Silent extends TargetError { constructor() { super('E_UNKNOWN_PIECE', '', { line: 0, col: 0, endLine: 0, endCol: 0 }); } }
+
 interface ChainRun {
   nodes: number[];
   round: number;
@@ -838,7 +844,7 @@ class Compiler {
         this.compileItems(ast.items, undefined, true);
       } catch (e) {
         if (!(e instanceof TargetError)) throw e;
-        this.err(e.code, e.msg, e.span);
+        if (e.msg) this.err(e.code, e.msg, e.span); // (no words: a piece whose own error is reported, spec/project.md 3)
         this.cur.suppress = true; // the count / unworked checks of this round would be cascades
       }
     }
