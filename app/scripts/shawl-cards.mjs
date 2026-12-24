@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..'), OUT = `${APP}/src/features/shawls/pictures`, port = Number(process.env.PORT ?? 4541), url = `http://127.0.0.1:${port}/`;
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright');
 const only = process.argv.slice(2), srv = spawn(process.execPath, [`${APP}/node_modules/vite/bin/vite.js`, 'preview', '--port', String(port), '--strictPort', '--host', '127.0.0.1', ...(process.env.DIST ? ['--outDir', process.env.DIST] : [])], { cwd: APP, stdio: 'ignore' });
-const W = 400, H = 225, seen = existsSync(`${OUT}/shown.json`) ? JSON.parse(readFileSync(`${OUT}/shown.json`, 'utf8')) : {};
+const W = 320, H = 180, seen = existsSync(`${OUT}/shown.json`) ? JSON.parse(readFileSync(`${OUT}/shown.json`, 'utf8')) : {};
 let br;
 try {
   for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 200)); }
@@ -42,7 +42,7 @@ try {
       const c = document.createElement('canvas'); c.width = A.width; c.height = A.height; c.getContext('2d').putImageData(A, 0, 0);
       const k = Math.min((0.96 * w) / (x1 - x0), (0.96 * h) / (y1 - y0)), out = document.createElement('canvas'); out.width = w; out.height = h;
       const g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, x0, y0, x1 - x0, y1 - y0, (w - k * (x1 - x0)) / 2, (h - k * (y1 - y0)) / 2, k * (x1 - x0), k * (y1 - y0));
-      return out.toDataURL('image/webp', 0.82).split(',')[1];
+      return out.toDataURL('image/webp', 0.78).split(',')[1];
     }, [await on('#fff'), await on('#000'), W, H]);
     await page.evaluate(() => document.querySelector('.sh-stage').style.removeProperty('--behind'));
     writeFileSync(`${OUT}/${id}.webp`, Buffer.from(webp, 'base64'));
