@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { animal, choose, planAnimal, SPECIES, type AnimalDesign } from '@/core/animal';
+import { animal, choose, offersOf, planAnimal, SPECIES, type AnimalDesign } from '@/core/animal';
 import { compilePattern } from '@/core/notation';
 import { paramsFor, simConfig } from '@/core/params';
 import { buildNetwork, setupStuffing, setupToy } from '@/core/sim';
@@ -65,5 +65,20 @@ describe('the pictures to start from', () => {
     const shown = JSON.parse(readFileSync(resolve(dir, 'shown.json'), 'utf8')) as Record<string, string>; let bytes = 0;
     for (const s of SPECIES) { const f = resolve(dir, `${s}.webp`); expect(existsSync(f), s).toBe(true); bytes += statSync(f).size; expect(shown[s], `${s} has changed since its picture was taken: npm run build && node scripts/animal-cards.mjs ${s}`).toBe(markOf({ plan: planAnimal(animal(s)) })); }
     expect(bytes).toBeLessThan(400_000);
+  });
+});
+
+describe('what a shape is remembered by', () => {
+  it('every choice has a key of its own, or it would show the shape of the one before; a name or a colour has not', () => {
+    let changed = 0;
+    for (const s of SPECIES) {
+      const d = animal(s), o = offersOf(d), own = keyOf(d), tries: Partial<AnimalDesign>[] = [
+        ...o.postures.map((posture) => ({ posture })), ...o.ears.map((ears) => ({ ears })), ...o.muzzles.map((muzzle) => ({ muzzle })), ...o.arms.map((arms) => ({ arms })), ...o.legs.map((legs) => ({ legs })), ...o.tails.map((tail) => ({ tail })),
+        ...o.extras.map((x) => ({ extras: d.extras.includes(x) ? d.extras.filter((y) => y !== x) : [...d.extras, x] })), ...o.sizes.map((k) => ({ proportions: { ...d.proportions, [k]: 1.35 } })),
+        { feet: 'round' }, { wingSize: 'small' }, { onePiece: !d.onePiece }, { eyes: 'stitched' }, { sizeCm: d.sizeCm + 4 }, { yarnId: 'worsted-4_5.0mm' }, { gauge: { stitches: 20, rows: 22, over: 100 } as never }];
+      for (const t of tries) if (Object.entries(t).some(([k, v]) => JSON.stringify(v) !== JSON.stringify(d[k as keyof AnimalDesign]))) { changed++; expect(keyOf({ ...d, ...t }), `${s} ${JSON.stringify(t)}`).not.toBe(own); }
+      expect(keyOf({ ...d, title: 'Another name', colours: { ...d.colours, main: { name: 'Red', hex: '#c0392b' } } })).toBe(own);
+    }
+    expect(changed).toBeGreaterThan(300);
   });
 });

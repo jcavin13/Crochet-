@@ -6,7 +6,7 @@ The lace ball page and the new ball designs come first (approved: merge when gre
 
 | # | What | Something to show | State |
 |---|---|---|---|
-| 1 | **Animal builder**: parts, proportions, where to sew each part, the whole stuffed animal in 3D | pictures of several animals, two full patterns, a working page | sixteen animals, sewing lines and the 3D view done and shown (branch `animals`); the page is being built |
+| 1 | **Animal builder**: parts, proportions, where to sew each part, the whole stuffed animal in 3D | pictures of several animals, two full patterns, a working page | sixteen animals, sewing lines, the 3D view and the page (`#/animals`) done on branch `animals`; to be seen by the owner before anything goes live. At release: number and golden hashes for "Surprise me" |
 | 2 | **Stiffened lace in other shapes**: bells, eggs, icicles, trees, angels, lantern covers, fitted over a form whose size is worked out | pictures of each shape, two full patterns, a working page | started (branch `lace-forms`) |
 | 3 | **Paste in almost any pattern**: read patterns as people write them, ask about what is unclear, then count, chart, 3D | before and after on a set of loosely written patterns, the page | |
 | 4 | **Crochet along**: the counter shows the stitch being worked, in the chart and in 3D, and what comes next | pictures or a short recording, the page | |

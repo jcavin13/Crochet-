@@ -607,4 +607,7 @@ The realised drawing changed for every design (the fit), but no count or text de
 - **What can be chosen** (`choices.ts`). `offersOf` lists what an animal can have as it stands now, `refusal` says why one of these cannot be had together with the rest, `settled` leaves out
   what gives way and names the choice that caused it, `choose` changes one thing and what must follow. The page has no rules of its own. A test makes every choice offered and checks that the pattern changes.
 - **The same in every browser.** Sines, powers and logarithms may differ in their last digit; what is decided by them, or goes into the solver of `puff.ts`, is rounded first (`same`, `sim/detmath.ts`).
+- **Eyes make room.** Eyes and muzzle are chosen by themselves, so a large one of either can reach the other. `besideMuzzle` (`face.ts`) moves the eyes up or out by the smallest step that clears the
+  seam, and leaves them where they belong when there is room, as on every animal as it comes. On the solved animal the two are then at most about 1 mm into each other, which felt and yarn give.
+- **The front of a pressed ear** is counted from the start of its widest round (`layer` in `maker.ts`), the same as in the Stuffed view. Counted from another round it is up to one stitch off, and the disc inside the ear sits askew.
 

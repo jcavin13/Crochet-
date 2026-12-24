@@ -31,6 +31,43 @@ Scripts run from `app/` with `APP=$PWD npx tsx --tsconfig tsconfig.json ../docs/
 * **Read as a crocheter** (bear, sheep, penguin): two faults no check had seen. The penguin's safety eyes go through the patches and the body, and the body was closed before the pattern came to them; the pattern now
   stops for them while the head is open, and a test looks for that in every animal. "11 stitches lie between the arms" counted one too many.
 
+## The page (`#/animals`)
+
+`compare.jpg`: feet, wings, spout and the sheep's faces, both ways. `surprises.jpg`: twelve draws in a row as they came. (`animals.jpg` and `choices.jpg` are from before the page: round feet, small wings, no spout.)
+
+Scripts in `page/`, run from `app/` with `APP=$PWD DIST=<a build>`; the browser scripts start their own preview and take a `PORT`.
+
+| file | what it is |
+|---|---|
+| `every.cjs` | every choice of every animal clicked once: errors, sideways scrolling, bad patterns, time to the new picture (`FAST=1`: without waiting for each picture) |
+| `keys.cjs`, `focus.cjs` | the page with the keyboard alone; is what has the focus ever covered on a phone; turning it while the next one arrives |
+| `flow.cjs` | save, open in the 3D tab, counter and editor, come back, open again from My patterns |
+| `switch.cjs`, `differ.py` | each animal opened by itself and reached from another in the same picture: the same pixels? |
+| `twins.mts` | does each left part stand like its right twin, over many draws and all kinds of ears |
+| `gap.mts` | free space between the eyes and the muzzle on the solved animal |
+| `mutate.py` | the code broken in one place at a time, on a copy: do the tests notice? |
+| `warm.mts`, `big.mts`, `hash.mts` | begun from its outline against begun from its counts; the largest sizes; every single choice before and after a change of the view |
+| `pics.cjs`, `sheets.py`, `look.cjs`, `print.cjs`, `sharp.cjs`, `ulp.mts`, `time.cjs` | pictures, paper, sharpness after turning, last digits of sines, times |
+
+What was found by using it, and is mended:
+
+* **Marks hung in the air.** When one animal takes the place of another in the same picture, an object that had been an eye was used again for the mouth and kept the eye's place: the whale's mouth hung above it.
+  No check saw it, for each animal by itself was right; twelve surprises side by side showed it. Now each mark says its own place, and `toy.test.tsx` changes from one animal to the next.
+* **An ear lay down while its twin stood.** A wide upright ear touches the head beside its seam. The view turned it back to get clear, without an end. 24 pairs of 899 did not match before, 6 after (the whale's jets, two bunnies' inner ears).
+* **Eyes under the muzzle** when either was made large (up to 4 mm deep), and in many surprises.
+* **The disc inside an ear** was wider than a pointed ear, and sat one stitch beside the middle.
+* **On a phone 48 of 70 stops of the Tab key lay behind the picture or the bottom bar;** now none.
+* **A whale of 23 cm took 37 s,** now 3 s: each part is begun from its outline.
+* The arrows that turn the animal looked like undo; hanging ears were a dog's brown on every animal; a slider that changes no stitch now says so.
+
+In numbers, on the final build (headless browser drawing without a graphics card, four cores shared with other work, so slower than a real computer):
+
+* Every choice of every animal clicked once: 864 on a computer (1440 × 900) and 864 on a phone (390 × 844). No error, nothing to scroll sideways. These two runs did not wait for each picture; the run that did
+  (bear, dragon, whale: 152 changes) had the new picture 1.1 s after the click in the middle, 2.9 s in the slowest tenth, 7.3 s at most (the first dragon). The pattern is there after about 0.3 s.
+* All sixteen animals reached from another one in the same picture: at most 9 pixels differ from the same animal opened by itself.
+* `mutate.py`: 13 faults put into the page and the core, 12 noticed. The one that is not changes the time a shape takes, not the shape. One more was missed at first and got a test (two designs that differ in their feet sharing one remembered shape).
+* Existing patterns against `engine-merge` (`same.mts`): graph, chart, yarn, counter and solved positions of 146 patterns are the same to the last bit. 267 presets match; 1345 texts keep graph and messages.
+
 ## Not checked
 
 No animal has been crocheted. The sizes come from the estimated stitch sizes of the yarn sets, which are for ordinary fabric; a toy is worked tighter and comes out smaller. How far the start of a spiral wanders depends on

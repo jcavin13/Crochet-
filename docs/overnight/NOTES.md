@@ -46,6 +46,10 @@ Pictures: `docs/audit/2026-12-24-animals/animals.jpg` (all sixteen) and `choices
 | The view never jumps: another animal stands in the place of the last one, seen from the same side. It starts a little from the side, not straight from the front | Ears, tail and belly show at once | Straight from the front |
 | The pattern on the page is set out for reading (parts side by side, colours by name, short words explained). The exact sewing lines stand small under the sentence that says the same | The sentence is for people, the line is what the 3D view reads | Show the text as it is saved |
 | Yarn from fingering to super bulky; thread is not offered | Plush-like thick yarn is popular for toys. In thread the counts run into the ten thousands | More |
+| Ears that hang down are in the animal's own colour; only a dog's own and a sheep's are in the darker one | A lavender bunny with a dog's brown ears looked like a mistake | Brown for everyone; every yarn can be changed by hand |
+| Horns on a sheep are in the colour of its face, and "Surprise me" never gives it any | Cream horns on cream wool looked like stubs | Curled horns: a part that is not there yet |
+| With a large muzzle or large eyes, the eyes move up or out by a few stitches | A safety eye cannot sit under the edge of the muzzle | Refuse the size |
+| A choice too small to change a stitch is said to be one | A turtle's tail has three rounds; a slider that does nothing looks broken | Fewer steps on the slider |
 | Stuffing in grams assumes 0.04 g in a cubic centimetre, firmly filled | A plain guess for polyester fibre, said to be an estimate | Leave it out until one has been weighed |
 
 **Worth your eye:** the names of the choices ("Hanging" for a dog's ears, "Very big" for an elephant's, "Only feet"); whether the animals should also be shown
