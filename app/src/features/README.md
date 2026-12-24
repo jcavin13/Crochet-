@@ -16,6 +16,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 | Design | `#/design` | `gallery/DesignHub.tsx` | Design hub: one card per designer |
 | Design | `#/designer?kind=doily\|snowflake\|mandala` | `designer/` | Round lace designers (one route, told apart by `kind`) |
 | Design | `#/motifs`, `#/blanket`, `#/edging`, `#/amigurumi` | `motif/`, `blanket/`, `edging/`, `amigurumi/` | Other designers |
+| Design | `#/balls` | `balls/` | Lace balls (`core/ball`): works in Web Workers (`work.ts`, `useBall.ts`), shows the quick drawing (`drawing.ts`) at once and then the "On a ball" view; `?design=<id>` opens a design, `?saved=<id>` a saved ball |
 | Design | `#/hats` | `hats/` | Hats from the crown down (`core/hat`); its own side drawing (`drawing.ts`) shows folded ribs, rolled edges, stripes and textures |
 | Pattern | `#/editor/:id?` (`#/pattern/:id?` redirects) | `editor/` | Workspace view "Editor" |
 | Pattern | `#/chart/:id?` | `chart/` | Workspace view "Chart" |

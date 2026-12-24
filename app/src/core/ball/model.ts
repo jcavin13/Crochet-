@@ -10,7 +10,7 @@ import { entryOf } from '../generate/emit';
 import type { Entry, Item, Op, Stitch } from '../generate/types';
 import type { ParamSet } from '../params';
 
-export interface Spot { e: Entry; /** mm from the pole along the ball: a stitch's top, a chain's ends */ s: number; /** own width, a chain laid straight */ w: number; /** where it lies along the repeat, 0 to 1 */ x: number }
+export interface Spot { e: Entry; /** mm from the pole along the ball: a stitch's top, a chain's ends */ s: number; /** own width, a chain laid straight */ w: number; /** where it lies along the repeat, 0 to 1 */ x: number; /** a stitch: where it is worked, for the drawing */ foot?: { x: number; s: number } }
 export interface Tier {
   /** one repeat, in working order */
   spots: Spot[];
@@ -90,7 +90,7 @@ export function lay(g: Stage, below: Tier | null, ops: Op[]): Tier {
     for (let k = at; k < below.spots.length; k++) if (ok(below.spots[k].e)) { at = k + 1; return k; }
     throw new Error('the round below has no such place left');
   };
-  const st = (s: Stitch, base: number) => { spots.push({ e: entryOf(s), s: base + heightOf(g, s), w: widthOf(g, s), x: fx }); };
+  const st = (s: Stitch, base: number) => { spots.push({ e: entryOf(s), s: base + heightOf(g, s), w: widthOf(g, s), x: fx, foot: { x: fx, s: base } }); };
   const ch = (n: number) => { const p = spots[spots.length - 1]; if (p?.e.kind === 'sp') { p.e = { kind: 'sp', len: p.e.len + n }; p.w += n * chain(g); } else spots.push({ e: { kind: 'sp', len: n }, s: NaN, w: n * chain(g), x: NaN }); };
   const items = (xs: Item[], base: number) => { for (const x of xs) { if (x.k === 'st') for (let k = 0; k < x.n; k++) st(x.s, base); else if (x.k === 'ch') ch(x.n); } };
   const count = (xs: Item[]) => Math.max(1, xs.reduce((n, x) => n + (x.k === 'st' ? x.n : 0), 0));
@@ -122,7 +122,7 @@ export function lay(g: Stage, below: Tier | null, ops: Op[]): Tier {
   // a chain hangs from the stitches on either side of it, across the start of the repeat too
   const n = spots.length;
   spots.forEach((p, i) => { if (p.e.kind === 'sp' && Number.isNaN(p.s)) { let a = i, b = i; do a = (a + n - 1) % n; while (spots[a].e.kind === 'sp' && a !== i); do b = (b + 1) % n; while (spots[b].e.kind === 'sp' && b !== i); p.s = (spots[a].s + spots[b].s) / 2; const A = spots[a].x - (a > i ? 1 : 0), B = spots[b].x + (b < i ? 1 : 0); p.x = (A + B) / 2; } });
-  if (!below) spots.forEach((p, i) => { p.x = (i + 0.5) / n; });
+  if (!below) spots.forEach((p, i) => { p.x = (i + 0.5) / n; if (p.foot) p.foot.x = p.x; });
   // close stitches all round lie evenly, wherever their feet are
   else if (spots.every((p) => p.e.kind === 'st')) { const from = spots.reduce((x, p, i) => x + p.x - i / n, 0) / n; spots.forEach((p, i) => { p.x = from + i / n; }); }
   const sts = spots.filter((p) => p.e.kind === 'st'), s = sts.reduce((x, p) => x + p.s, 0) / Math.max(1, sts.length);

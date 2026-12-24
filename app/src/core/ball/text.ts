@@ -1,10 +1,11 @@
 /** The written pattern of a lace ball. */
 import { countAnnotation, sectorEntries, stitchName } from '../generate/emit';
 import type { Entry, Item, Op, Stitch } from '../generate/types';
+import { copyIn, parse, print } from '../notation';
 import { paramSetById } from '../params';
 import { apart, mirrorOf } from './model';
 import { bandEvery, short } from './spiral';
-import type { BallPlan, BallRound } from './types';
+import type { BallColor, BallDesign, BallPlan, BallRound } from './types';
 
 const nth = (n: number) => ['', '', '2nd ', '3rd '][n] ?? `${n}th `;
 const r1 = (x: number) => String(Math.round(x * 10) / 10);
@@ -140,13 +141,20 @@ export function loopsToPass(p: Pick<BallPlan, 'rounds'>): number {
 /** Chains of the loops the halves are joined in: those of the last round. */
 export const joinLength = (last: BallRound): number => Math.max(...last.tier.spots.map((x) => (x.e.kind === 'sp' ? x.e.len : 0)));
 
+/** The same pattern under the design's name and in its colours: only the header lines that name them are touched, letter by letter. */
+export function dressText(text: string, d: BallDesign): string {
+  const inks: Readonly<Record<string, BallColor | undefined>> = { A: d.color, B: (d as { second?: BallColor }).second };
+  return text.replace(/^title: .*$/m, () => `title: ${d.title}`)
+    .replace(/^colors: (.*)$/m, (_, line: string) => `colors: ${line.split('; ').map((x) => { const c = inks[x[0]]; return c ? `${x[0]} ${c.name} ${c.hex}` : x; }).join('; ')}`);
+}
+
 export function ballText(p: BallPlan): string {
   const d = p.design, whole = d.construction !== 'halves', spiral = d.construction === 'spiral', lines: string[] = [], size = r1(p.finishedCm);
   const head: [string, string][] = [
     ['title', d.title], ['terms', 'US'], ['notation', '2'], ['yarn', p.params.yarn_weight], ['hook', `${d.hookMm ?? p.params.hook_mm}mm`],
     ...(paramSetById(p.params.id) ? [['params', p.params.id] as [string, string]] : []),
     ['colors', `A ${d.color.name} ${d.color.hex}`], ['source', 'generated (lace ball designer)'], ['license', 'CC0-1.0'],
-    ['notes', `A stiffened lace ball, about ${size} cm across, for hanging up. ${spiral ? `Worked in one unbroken spiral from one pole to the other, ${d.order} loops to a turn.` : `${d.order} repeats round. ${whole ? 'Worked in one piece from one pole to the other.' : 'Two halves; the second is joined to the first in its last round.'}`} About ${Math.ceil(p.threadM)} m of thread (an estimate). Stitch sizes are estimates too: what counts is that the balloon is blown up until the lace is taut. Not a toy.`],
+    ['notes', `A stiffened lace ball, about ${size} cm across, for hanging up. ${spiral ? `Worked in one unbroken spiral from one end of the ball to the other, ${d.order} loops to a turn.` : `${d.order} repeats round. ${whole ? 'Worked in one piece from one end of the ball to the other.' : 'Two halves; the second is joined to the first in its last round.'}`} About ${Math.ceil(p.threadM)} m of thread (an estimate). Stitch sizes are estimates too: what counts is that the balloon is blown up until the lace is taut. Not a toy.`],
   ];
   for (const [k, v] of head) lines.push(`${k}: ${v}`);
   const pass = whole ? 0 : loopsToPass(p);
@@ -158,7 +166,7 @@ export function ballText(p: BallPlan): string {
   });
   if (spiral) {
     lines.push('', '# Work round and round without joining. The numbers only count the turns; keep a marker in the first stitch.',
-      ...(d.idea === 'ribbon' ? [`# The groups of dc come again after every ${bandEvery(d.order)} loops. That does not fit into a turn of ${d.order}, so each turn they come one loop earlier, right beside the group below, and the band winds round the ball.`] : ['# The loops grow a little at a time, and never all at the marker: that is why no turn shows.']), ...rounds(false));
+      ...(d.idea === 'ribbon' ? [`# Groups of dc begin in Rnd ${firstGroup(p)}: 2 dc at first, later ${d.form === 1 ? 5 : 3}, and fewer again towards the end. They come again after every ${bandEvery(d.order)} loops. That does not fit into a turn of ${d.order}, so each turn they come one loop earlier, right beside the group below, and the band winds round the ball.`] : ['# The loops grow a little at a time, and never all at the marker: that is why no turn shows.']), ...rounds(false));
   } else if (whole) lines.push('', '# Right side facing you all the time; do not turn.', ...rounds(false));
   else {
     lines.push('', '# Right side facing you all the time; do not turn.', 'piece First half:', ...rounds(false), '',
@@ -170,15 +178,46 @@ export function ballText(p: BallPlan): string {
   return lines.join('\n') + '\n';
 }
 
+/** For the chart: a ball in halves as its first half alone (the second is the same but for the joins); any other ball as it is. */
+export function chartText(p: BallPlan): string {
+  if (p.design.construction !== 'halves') return p.text;
+  const lines = p.text.split('\n'), a = lines.indexOf('piece First half:'), b = lines.indexOf('piece Second half:');
+  return [...lines.slice(0, a), ...lines.slice(a + 1, b).filter((l) => !l.startsWith('#'))].join('\n').trimEnd() + '\n';
+}
+
+/** The turn of a spiral in which its band begins. */
+const firstGroup = (p: BallPlan): number => p.rounds.findIndex((r, k) => k > 0 && r.ops.some((o) => o.k === 'into' && o.items.some((x) => x.k === 'st' && x.s.t === 'dc'))) + 1;
+
 /** What to do with the lace when the last round is done. */
-export function finishing(p: BallPlan): string[] {
+export interface Making { close: string; loop: string; /** the stiffening, step by step */ stiffen: string[] }
+export function makingUp(p: Pick<BallPlan, 'design' | 'finishedCm' | 'balloon'>): Making {
   const size = r1(p.finishedCm), whole = p.design.construction !== 'halves';
-  return [
-    ...(whole ? ['Cut the thread, draw it through the tops of the last round and pull them together. Weave the end in.'] : ['Weave the ends in. Close the two rings in the middle with their starting ends.']),
-    'Hanging loop: join the thread to a stitch of Rnd 1, ch 40, sl st in the same stitch, fasten off.',
-    `Stiffening: 1. Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips. 2. Push an empty round balloon through one of the holes, with its neck outside. 3. Blow it up slowly until the lace is taut all round, at about ${size} cm across${p.balloon?.toCm && p.balloon.toCm > p.finishedCm ? ` (not beyond ${r1(p.balloon.toCm)} cm)` : ''}, and tie it. 4. Pull the pattern straight, both poles in line, and hang the ball up to dry for a day. 5. When the lace is hard, loosen the balloon from it all round with a blunt needle or a finger, prick it beside the knot, let the air out slowly and draw it out through the hole.`,
-    BALLOON_WARNING,
-  ];
+  return {
+    close: whole ? 'Cut the thread, draw it through the tops of the last round and pull them together. Weave the end in.' : 'Weave the ends in. Close the two rings in the middle with their starting ends.',
+    loop: 'Hanging loop: join the thread to a stitch of Rnd 1, ch 40, sl st in the same stitch, fasten off.',
+    stiffen: [
+      'Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips.', 'Push an empty round balloon through one of the holes, with its neck outside.',
+      `Blow it up slowly until the lace is taut all round, at about ${size} cm across${p.balloon?.toCm && p.balloon.toCm > p.finishedCm ? ` (not beyond ${r1(p.balloon.toCm)} cm)` : ''}, and tie it.`,
+      'Pull the pattern straight, both ends of the ball in line, and hang the ball up to dry for a day.', 'When the lace is hard, loosen the balloon from it all round with a blunt needle or a finger, prick it beside the knot, let the air out slowly and draw it out through the hole.',
+    ],
+  };
+}
+/** The same as lines of the written pattern. */
+export function finishing(p: BallPlan): string[] {
+  const m = makingUp(p);
+  return [m.close, m.loop, `Stiffening: ${m.stiffen.map((s, k) => `${k + 1}. ${s}`).join(' ')}`, BALLOON_WARNING];
 }
 
 export const BALLOON_WARNING = 'Balloons are dangerous for small children: a balloon that is not blown up, or a piece of a burst one, can choke a child under 8. Blow it up yourself, keep balloons away from children, and throw every piece away at once.';
+
+/**
+ * The written pattern in UK terms. The printer leaves notes (`#`) out, and here they carry the starching steps and the balloon
+ * warning: they stay where they are, their stitch names changed too.
+ */
+export function inTerms(text: string, terms: 'US' | 'UK'): string {
+  if (terms === 'US') return text;
+  const plain = (l: string) => l.trim() !== '' && !l.startsWith('#'), lines = text.split('\n'), made = print(parse(text).ast, { terms }).split('\n').filter(plain);
+  if (made.length !== lines.filter(plain).length) throw new Error('This pattern cannot be written in UK terms.');
+  let k = 0;
+  return lines.map((l) => (plain(l) ? made[k++] : copyIn(l, terms))).join('\n');
+}

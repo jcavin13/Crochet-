@@ -7,6 +7,12 @@ import { planBall, sketchBall } from './plan';
 import { LOOPS_IN_TURN, RIBBON_TURNS } from './spiral';
 import { BallError, FORMS, PICOTS, WAYS, type BallColor, type BallDesign, type BallPlan, type Construction, type Idea } from './types';
 
+/**
+ * The version of "Surprise me". Within a version the same seed and the same choices kept give the same ball and the same text; a change
+ * that draws other balls needs the next number.
+ */
+export const BALL_GENERATOR_VERSION = 1;
+
 /** What the person has settled; everything else is drawn. */
 export type BallKeep = Partial<Pick<BallDesign, 'threadId' | 'hookMm' | 'diameterCm' | 'order' | 'construction' | 'idea' | 'color'>>;
 
@@ -28,8 +34,8 @@ function weighted<T>(r: Rand, xs: readonly (readonly [T, number])[]): T {
 }
 const LIKED: Readonly<Record<Idea, number>> = { star: 3, leaves: 2, pineapple: 1.5, swirl: 2.5, fans: 2, puffs: 2.5, wheel: 2.5, scales: 3, net: 1.5, ribbon: 2 };
 
-/** Repeats that suit an idea at a size: the wider ones need more of the ball for each. */
-function orders(idea: Idea, cm: number): readonly (readonly [number, number])[] {
+/** Repeats that suit an idea at a size, and how much each is liked: the wider ones need more of the ball for each. */
+export function suited(idea: Idea, cm: number): readonly (readonly [number, number])[] {
   const all: Readonly<Record<Idea, readonly number[]>> = {
     star: cm < 7.5 ? [6] : [6, 7, 8], leaves: [6, 7, 8, 9, 10], pineapple: cm < 9.5 ? [6] : [6, 7], swirl: [6, 7, 8, 9, 10], fans: cm < 7.5 ? [6, 7, 8] : [8, 9, 10], puffs: cm < 7.5 ? [10, 11, 12] : [12, 11, 7, 8],
     wheel: [6, 7, 8, 9, 10], scales: [6, 7, 10, 11, 12], net: [15, 16, 17, 18, 19, 20], ribbon: RIBBON_TURNS,
@@ -71,7 +77,7 @@ export function drawBall(r: Rand, seed: number, keep: BallKeep = {}): BallDesign
   const ideas = (Object.keys(WAYS) as Idea[]).filter((i) => WAYS[i].includes(way) && (i !== 'pineapple' || cm >= 9)).map((i) => [i, LIKED[i]] as const);
   const idea = keep.idea ?? weighted(r, ideas), spiral = way === 'spiral';
   const kept = keep.order !== undefined && (spiral ? keep.order >= LOOPS_IN_TURN.least : keep.order <= 12) && (idea !== 'ribbon' || RIBBON_TURNS.includes(keep.order));
-  const order = kept ? keep.order! : weighted(r, orders(idea, cm)), forms = FORMS[idea]?.length ?? 1, form = Math.floor(r() * forms), picots = PICOTS.includes(idea) && r() < 0.35;
+  const order = kept ? keep.order! : weighted(r, suited(idea, cm)), forms = FORMS[idea]?.length ?? 1, form = Math.floor(r() * forms), picots = PICOTS.includes(idea) && r() < 0.35;
   return {
     title: pick(r, NAMES[idea]), threadId: keep.threadId ?? 'thread-10_1.5mm', ...(keep.hookMm ? { hookMm: keep.hookMm } : {}), diameterCm: cm, order, construction: way, idea,
     ...(form ? { form } : {}), ...(picots ? { picots } : {}), color: keep.color ?? pick(r, COLORS), seed,

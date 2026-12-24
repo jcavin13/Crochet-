@@ -35,7 +35,7 @@ export default defineConfig({
       },
       workbox: {
         // app shell + all lazily loaded feature chunks (bundled patterns live inside the JS)
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,json,wasm}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,json,wasm}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
