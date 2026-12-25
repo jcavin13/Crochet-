@@ -15,8 +15,8 @@ export function arms(g: Stage) {
     const r = (L.armW * H) / 2, def = m.def('Arm', solidCounts(limb(r * 1.1, r * 0.74, long, 0.25), m.params), pawed(g, 0.42, 'arms'), { before: ['An arm, from the paw up.', 'Stuff the paw firmly and the rest lightly. Leave the last three rounds empty.'] }), names = both(m, 'arm', def);
     // a slanting line at the shoulder, its front end higher: the arm hangs down and a little to the front
     const edge = (def.rings[def.rounds.length - 1].count / 2) * m.w, mid = m.roundAt(body, 0.84 * m.tall(body)), tilt = Math.max(1, Math.round((0.45 * edge) / m.h / 2)), a = Math.min(body.hi - 1, mid + tilt), b = mid - tilt;
-    const line = m.slant(body, a, b, 94 * RAD, edge), ways: Ways = ['down', 'forwards'];
-    m.shut(names[0], body, [a, line.left[0]], [b, line.left[1]], ways, `Arms: sew the last round of each arm shut. Then sew that edge to the side of the body on a slant, its front end at Rnd ${a} and its back end at Rnd ${b}. ${m.apart(body, a, line.from, 0)} stitches lie between the arms at the front. They hang down and a little forwards.`);
+    const line = m.slant(body, a, b, 94 * RAD, edge), eight = d.legs === 'eight', ways: Ways = eight ? ['out', 'down'] : ['down', 'forwards'];
+    m.shut(names[0], body, [a, line.left[0]], [b, line.left[1]], ways, `Arms: sew the last round of each arm shut. Then sew that edge to the side of the body on a slant, its front end at Rnd ${a} and its back end at Rnd ${b}. ${m.apart(body, a, line.from, 0)} stitches lie between the arms at the front. ${eight ? 'They stand out a little to the sides, clear of the eight long arms.' : 'They hang down and a little forwards.'}`);
     m.shut(names[1], body, [a, line.right[0]], [b, line.right[1]], ways);
     return;
   }
@@ -31,7 +31,8 @@ export function arms(g: Stage) {
 /** The round to sew a part to that points straight out, so that it lies on the table. */
 function level(m: Maker, s: Site, def: Def): number {
   let b = 2, best = Infinity;
-  for (let r = 2; r <= s.hi && m.up(s, r) < 0.5 * m.tall(s); r++) { const e = Math.abs(m.extent(def, m.up(s, r), m.faces(s, r, m.radius(def)), 0).low + 0.5 * m.h); if (e < best) { best = e; b = r; } }
+  // (a body worked from the top down: from below the middle on)
+  for (let r = s.down ? m.roundAt(s, 0.5 * m.tall(s)) + 1 : 2; r <= (s.down ? s.hi - 1 : s.hi) && m.up(s, r) < 0.5 * m.tall(s); r++) { const e = Math.abs(m.extent(def, m.up(s, r), m.faces(s, r, m.radius(def)), 0).low + 0.5 * m.h); if (e < best) { best = e; b = r; } }
   return b;
 }
 
@@ -98,9 +99,9 @@ export function finTail(g: Stage): number {
 }
 /** A turtle's shell on the back of an animal that sits or stands: a dome, stuffed. */
 export function shell(g: Stage) {
-  const { d, m, body, L, H } = g, r = 0.44 * L.bodyW * H * d.proportions.body, def = m.def('Shell', solidCounts(dome(r, 0.7 * r), m.params), 'dark', { before: ['The shell, from its middle out.', 'Stuff it firmly before you close the last gap, and keep it evenly round.'] });
+  const { d, m, body, L, H } = g, tall = m.tall(body), low = Math.max(0.08 * tall, armsTop(g) + 0.8 * m.w), r = Math.min(0.42 * L.bodyW * H * d.proportions.body, (0.9 * tall - low) / 2), def = m.def('Shell', solidCounts(dome(r, 0.7 * r), m.params), 'dark', { before: ['The shell, from its middle out.', 'Stuff it firmly before you close the last gap, and keep it evenly round.'] });
   m.make('Shell', def);
-  const round = m.roundAt(body, 0.52 * m.tall(body)), over = m.open('Shell', def, body, round, back(m, body, round), { ways: ['out'] });
+  const round = m.roundAt(body, Math.max(low + r, Math.min(0.5 * tall, 0.9 * tall - r))), over = m.open('Shell', def, body, round, back(m, body, round), { ways: ['out'] });
   explain(m, `Shell: sew its open edge over Rnds ${over.from} to ${over.to} of the body, in the middle of the back.`);
 }
 

@@ -28,6 +28,8 @@ export function settled(d: AnimalDesign): { design: AnimalDesign; left: LeftOut[
   }
   // (a lying body and the bodies close to the ground are pieces of their own anyhow)
   if (out.onePiece && !upright(d.posture)) out.onePiece = false;
+  // (only a baby of two kinds has these)
+  out.extras = out.extras.filter((x) => x !== 'shell'); if (out.legs === 'eight') out.legs = 'legs';
   if (d.muzzle !== 'trunk') drop('tusks', 'muzzle', 'Tusks go beside a trunk, and this face has none.');
   if (d.ears === 'none') drop('innerears', 'ears', 'There are no ears to line.');
   if (d.ears === 'floppy') drop('innerears', 'ears', 'The inside of ears that hang down does not show.');

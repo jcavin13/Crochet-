@@ -157,7 +157,7 @@ function whale(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
   let below = 0;
   if (d.cross) {
     if (d.legs === 'legs') below = lowLegs(g); else if (d.legs === 'eight') below = eightArms(g).low;
-    if (d.tail !== 'none' && d.tail !== 'fluke') backParts(g, tail(g)); else backParts(g, 0);
+    if (d.tail !== 'fluke') backParts(g, tail(g));
   }
   if (d.tail === 'fluke' || (!d.cross && d.tail !== 'none')) {
     const long = L.tailL * H * p.tail, r = (L.tailW * H) / 2, tl = m.def('Tail', solidCounts([{ r: 0, z: 0 }, { r: 0.3 * r, z: 0.03 * long }, { r: 0.42 * r, z: 0.3 * long }, { r: 0.68 * r, z: 0.7 * long }, { r, z: long }], P), 'main', { before: ['The tail, from its narrow end.', FIRM] });
@@ -171,6 +171,7 @@ function whale(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
       m.flat(names[1], s, [a, A[1]], [b, B[1]], { ways: ['out', 'backwards'] });
     }
   }
+  if (d.cross && d.tail === 'fluke') backParts(g, Number(/over Rnds? (\d+)/.exec(m.sewing.find((x) => x.text.startsWith('sew Tail '))?.text ?? '')?.[1] ?? 0));
   if (d.extras.includes('spout')) spout(g);
   return { m, tall: m.height(body.def) - Math.min(0, below) };
 }
@@ -208,7 +209,7 @@ function shelled(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
   const g: Stage = { d, L, m, H, hw, head, body };
   face(g);
   const low = d.legs === 'eight' ? eightArms(g).low : lowLegs(g);
-  if (d.tail === 'fluke') finTail(g); else tail(g);
-  if (d.extras.includes('spikes') || d.extras.includes('wings')) backParts({ ...g, head: body }, 0);
+  const top = d.tail === 'fluke' ? finTail(g) : tail(g);
+  if (d.extras.includes('spikes') || d.extras.includes('wings')) backParts({ ...g, head: body }, top);
   return { m, tall: Math.max(m.height(body.def), m.up(body, on) + m.height(hd) - 0.25 * neckR) - Math.min(0, low) };
 }

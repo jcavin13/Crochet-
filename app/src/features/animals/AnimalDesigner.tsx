@@ -91,7 +91,7 @@ export function AnimalPage({ state, commit, look, shown, lucky, undo: onUndo, re
   return (
     <Page wide className="dz-page ht-page an-page">
       <div ref={top} className="an-top" />
-      <DesignerHeader page="animals" kind={LOOKS[state.design.species].title.toLowerCase()} actions={<fieldset className="an-actions" disabled={!ready} aria-label="Save and open">{actions}</fieldset>} how={how}
+      <DesignerHeader page="animals" kind={state.design.cross ? 'a cross' : LOOKS[state.design.species].title.toLowerCase()} actions={<fieldset className="an-actions" disabled={!ready} aria-label="Save and open">{actions}</fieldset>} how={how}
         start={{ label: 'Another animal', short: 'Animals', onClick: () => look('start') }} surprise={{ onClick: lucky.onNext }} history={{ undo: onUndo, redo: onRedo }}>
         <SurpriseBar state={state} lucky={lucky} onState={commit} />
       </DesignerHeader>

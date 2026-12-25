@@ -142,7 +142,7 @@ export function* animalLitter(first: AnimalKin, second: AnimalKin, litter: numbe
   const deal = prng(seed), bodies: Side[] = ['a', 'b', 'a', 'b', 'a', 'b'];
   for (let k = bodies.length - 1; k > 0; k--) { const j = Math.floor(deal() * (k + 1)); [bodies[k], bodies[j]] = [bodies[j], bodies[k]]; }
   const pet0 = Math.floor(deal() * PET_NAMES.length), step = 1 + 2 * Math.floor(deal() * (PET_NAMES.length / 2 - 1)), yarnId = wish.yarnId ?? A.design.yarnId, eyes = wish.eyes ?? (A.design.eyes === 'stitched' || B.design.eyes === 'stitched' ? 'stitched' : 'safety');
-  const before: Draw[] = [], names = new Set<string>();
+  const before: Draw[] = [], names = new Set<string>([A, B].map((x) => x.design.title.split(' ')[0]));
   for (let k = 0; k < LITTER; k++) {
     const rnd = prng(hash(`${seed}/${k}`)), all = Array.from({ length: DRAWS }, () => draw(rnd, G, bodies[k], { ...wish, eyes }, yarnId));
     const rank = (x: Draw) => x.score + 1.6 * Math.min(1, ...before.map((y) => unlike(x.marks, y.marks))), sorted = all.map((x, i) => ({ x, i, r: rank(x) })).sort((p, q) => q.r - p.r || p.i - q.i);
@@ -150,7 +150,7 @@ export function* animalLitter(first: AnimalKin, second: AnimalKin, litter: numbe
     for (const { x } of sorted.slice(0, 8)) { const design = sound(x.design); if (design) { got = { x, design }; break; } }
     if (!got) got = { x: sorted[0].x, design: sorted[0].x.design };
     const { x } = got; before.push(x);
-    // the pet name: six different ones, by a step that shares no factor with their number
+    // the pet name: six different ones, and none a parent has
     let j = (pet0 + k * step) % PET_NAMES.length; while (names.has(PET_NAMES[j])) j = (j + 1) % PET_NAMES.length;
     const pet = PET_NAMES[j]; names.add(pet);
     const kind = wordFor(got.design, k), lost = x.design.extras.filter((e) => !got!.design.extras.includes(e)).map((e) => SAY[e]);

@@ -58,7 +58,7 @@ export function Detail({ face, parents, album, act }: { face: Face; parents: { a
         <Gifts id={seen.id} gifts={seen.gifts} album={album} />
         {notes.length > 0 && <ul className="br-notes">{notes.map((n) => <li key={n.why}>{n.why}</li>)}</ul>}
         <h3 className="ht-h2">Make it a parent</h3>
-        <div className="ht-btns">{(['a', 'b'] as const).map((k) => <Button key={k} icon="paw" onClick={() => act.onParent(k)}>With {shortName(parents[k === 'a' ? 'b' : 'a'], album)}</Button>)}</div>
+        <div className="ht-btns">{(['a', 'b'] as const).map((k) => <Button key={k} icon="breed" onClick={() => act.onParent(k)}>With {shortName(parents[k === 'a' ? 'b' : 'a'], album)}</Button>)}</div>
         {seen.of === 'animals' && <p className={`br-warn${stitched ? ' br-warn--ok' : ''}`}><Icon name={stitched ? 'check' : 'alert'} size={18} /> <span>{stitched ? STITCHED : SAFETY}</span></p>}
       </div>
       <section className="br-detail__tree" aria-label="Family tree"><h3 className="ht-h2">Family tree</h3><FamilyTree key={seen.id} id={seen.id} album={album} onLitter={act.onLitter} /></section>

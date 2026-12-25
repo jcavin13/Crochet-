@@ -44,10 +44,13 @@ export default function BreedPageRoute() {
 }
 
 function Breeding({ state, store, first }: { state: BreedState; store: (s: BreedState) => void; first?: number }) {
-  const navigate = useNavigate(), pair = pairOf(state), [hist, setHist] = useState<History<BreedState>>(() => historyOf(state)), [picking, setPicking] = useState<'a' | 'b' | null>(null), [open, setOpen] = useState<number | null>(first ? first - 1 : null);
+  const navigate = useNavigate(), pair = pairOf(state), [hist, setHist] = useState<History<BreedState>>(() => historyOf(state)), [picking, setPicking] = useState<'a' | 'b' | null>(null), [open, setOpen] = useState<number | null>(null), asked = useRef(first);
   const go = useCallback((h: History<BreedState>) => { setHist(h); store(h.present); }, [store]);
   const commit = useCallback((s: BreedState, show: number | null = null) => { setOpen(show); go(record(hist, s)); }, [go, hist]);
   const { litter, face, want } = useNursery(state.of, pair, state.own), album = useMemo<Album>(() => ({ face, want, own: state.own }), [face, want, state.own]);
+  // a link to one of them: opened as soon as it is there
+  const here = asked.current ? litter.babies[asked.current - 1] : null;
+  useEffect(() => { if (here && asked.current) { setOpen(asked.current - 1); asked.current = undefined; } }, [here]);
   const shown = open === null ? null : litter.babies[open] ?? null;
 
   const text = (s: Seen) => (s.of === 'animals' ? s.made.plan.text : s.text);
