@@ -8,7 +8,7 @@ import { GROWS } from '../animal/shape';
 import { hatYarn } from '../hat/yarns';
 import { stitchParam } from '../params';
 import { same } from '../sim/detmath';
-import { add, cross, cutUp, dot, elbows, len, lengthOf, sub, tidied, turnTo, unit, type Ball, type Cut, type Form, type P3 } from './cut';
+import { add, cross, cutUp, dot, elbows, isBent, len, lengthOf, sub, tidied, turnTo, unit, type Ball, type Cut, type Form, type P3 } from './cut';
 import { ShapeError } from './outline';
 import { planParts, type AnyPlan, type Held, type Making } from './plan';
 import type { Soup } from './readmesh';
@@ -79,7 +79,9 @@ export function planModel(T: Float64Array, making: Making, say: (what: string) =
   const S = partSkins(solid, cuts);
   // of a limb, the line from where it leaves what it is sewn to
   const visible = (c: Cut): Cut => { if (c.on < 0) return c; const on = cuts[c.on].line, k = c.line.findIndex((b) => on.every((q) => len(sub(b.p, q.p)) > q.r)); return k < 0 ? c : { ...c, line: c.line.slice(Math.min(k, c.line.length - 2)) }; };
-  cuts.forEach((c, i) => { const s = S[i], form = s && turnedForm(s.cells, solid.h, visible(c), hub && !i ? d : null, w, h); if (form) c.form = form; });
+  // a long limb with a slight bend, such as a spout, is worked bent too: a straight one would only lean
+  const curved = (c: Cut) => { if (c.on < 0) return false; const l = visible(c).line; return lengthOf(l) > 4.5 * l[l.length >> 1].r && isBent(l, w, [0.35, 0.7]); };
+  cuts.forEach((c, i) => { const s = S[i], form = s && !curved(c) && turnedForm(s.cells, solid.h, visible(c), hub && !i ? d : null, w, h); if (form) c.form = form; });
   if (one && !cuts[0].form && S[0]) cuts[0].form = turnedForm(S[0].cells, solid.h, cuts[0], null, w, h, true)!;
   cuts.forEach((c, i) => {
     const s = S[i]; if (!s || c.form) return;

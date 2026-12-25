@@ -80,6 +80,11 @@ describe('from a model', () => {
     const d = planModel(T, making()), r = readBack(d.plan.text); expect(d.plan.makes.map((m) => m.name).sort()).toEqual(CAT); expect(r.problems).toEqual([]); workable(d.plan);
     const l = compareSurface(d.wish, skin(solved(d.plan))).likeness; expect(l.mean).toBeLessThan(0.04); expect(l.worst).toBeLessThan(0.22);
   }, 60000);
+  it('a spout is bent in its stitches, and the pattern says that this is calculated and not tried', () => {
+    const { plan } = planModel(stoodUp({ T: modelOf('teapot')!.make(), up: 'z' }, { up: 'z', turn: 0 }, 18), making()), spout = plan.defs.find((d) => d.name === 'Side part')!;
+    expect(spout.rounds.filter((r) => /inc/.test(r.text) && /dec/.test(r.text)).length).toBeGreaterThan(2); expect(plan.text).toMatch(/That bend is calculated and has not been tried in yarn\./); expect(plan.text).toMatch(/Part of its slant comes from how you sew it on/);
+    expect(drawn.get('star')!.plan.text).not.toMatch(/calculated/);
+  }, 30000);
   it('the same with triangles missing, or turned inside out', () => {
     expect(names(T.filter((_, i) => (Math.floor(i / 9) * 7919) % 100 >= 3) as Float64Array)).toEqual(CAT);
     expect(names(Float64Array.from(T, (_, i) => T[9 * Math.floor(i / 9) + [0, 1, 2, 6, 7, 8, 3, 4, 5][i % 9]]))).toEqual(CAT);

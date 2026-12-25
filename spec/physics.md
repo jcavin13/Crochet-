@@ -1006,6 +1006,9 @@ A tube worked for a bend θ comes out with about 0.8 θ (θ = 40°) to 0.55 θ (
 works a part for a bend 1.3 times as strong (`core/anything/bend.ts`), limited so that the inner side cannot meet itself. **Assumed, not measured**: that crocheted fabric bends as this network does. Nothing
 has been tried in yarn.
 
+For patterns of this page a part told to point somewhere leans at its seam only: it turns within 1.7·θ·ρ, however long it is, instead of 0.7 of its length (§7.7), so that no long part shows a curve
+that is not in its stitches. The turn itself stays assumed.
+
 A bent part sewn on by its open edge is set by the plane and the middle of that edge, not by the middle line of the part.
 
 ### 7.8 On a form (viewer only, TypeScript only)

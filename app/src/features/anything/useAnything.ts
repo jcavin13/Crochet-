@@ -1,17 +1,20 @@
 /** What the worker makes of the wish on the page; the last one stays until the next is there. Names and colours change at once. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { anyText, type Making } from '@/core/anything';
+import { anyText, inksOf, type Making } from '@/core/anything';
 import { ROLE_KEY } from '@/core/animal';
 import { bench, keyOf, type Made, type Mesh, type Order, type Reply, type Wish } from './work';
 
-const ROLES = ['main', 'light', 'accent', 'dark'] as const;
+const ROLES = ['main', 'light', 'dark', 'accent', 'blush'] as const;
 /** The letter of the n-th colour in the pattern. */
 export const keyOfColour = (n: number) => ROLE_KEY[ROLES[n]];
 
+export const alikeInked = (m: Made, making: Making) => m.plan.making.colours.length === making.colours.length && !!m.plan.making.icing === !!making.icing;
 export function dressed(m: Made, making: Making): Made {
-  const plan = { ...m.plan, making: { ...m.plan.making, title: making.title, colours: making.colours }, text: '' };
+  // (another number of colours is another pattern: this one keeps its own until that is there)
+  if (!alikeInked(m, making)) return m;
+  const inks = inksOf(making), plan = { ...m.plan, making: { ...m.plan.making, title: making.title, colours: making.colours, ...(making.icing ? { icing: making.icing } : {}) }, text: '' };
   plan.text = anyText(plan);
-  return { ...m, plan, pattern: { ...m.pattern, notation: plan.text, meta: { ...m.pattern.meta, title: making.title, palette: (m.pattern.meta.palette ?? []).map((p) => { const c = making.colours[ROLES.findIndex((r) => ROLE_KEY[r] === p.key)]; return c ? { ...p, ...c } : p; }) } } };
+  return { ...m, plan, pattern: { ...m.pattern, notation: plan.text, meta: { ...m.pattern.meta, title: making.title, palette: (m.pattern.meta.palette ?? []).map((p) => { const c = inks[ROLES.findIndex((r) => ROLE_KEY[r] === p.key)]; return c ? { ...p, ...c } : p; }) } } };
 }
 
 export interface Shown { /** the pattern on the page */ made: Made | null; /** the last one put together in 3D */ drawn: Made | null; current: boolean; busy: boolean; /** what is being done */ say?: string; error?: string; /** the model as it is understood */ seen: Mesh | null }
@@ -52,8 +55,8 @@ export function useAnything(wish: Wish | null, making: Making) {
     first.current = false;
     return () => clearTimeout(t);
   }, [key, send]);
-  const mine = at.key === key ? at : null, raw = mine?.made ?? last, looks = JSON.stringify([making.title, making.colours]);
-  const made = useMemo(() => (raw && raw.plan.making.colours.length <= making.colours.length + 9 ? dressed(raw, making) : raw), [raw, looks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mine = at.key === key ? at : null, raw = mine?.made ?? last, looks = JSON.stringify([making.title, making.colours, making.icing]);
+  const made = useMemo(() => (raw ? dressed(raw, making) : null), [raw, looks]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown: Shown = { made: key ? made : null, drawn: key ? drawn : null, current: !!mine?.made, busy: !!key && !mine?.error && !mine?.done, ...(mine?.say && !mine.made ? { say: mine.say } : {}), ...(mine?.error ? { error: mine.error } : {}), seen };
   return { shown, file, open: useCallback((id: string, f: File) => { setFile(null); setSeen(null); void f.arrayBuffer().then((data) => send({ file: id, name: f.name, data }), () => setFile({ error: 'This file could not be read.' })); }, [send]) };
 }

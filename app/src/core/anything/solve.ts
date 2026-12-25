@@ -14,7 +14,7 @@ import { puff } from '../sim/puff';
 import { flatRing, packedStiffness } from '../sim/stuff';
 
 /** Firmly stuffed, as the app's Stuffed view opens. */
-const STUFF = { stretch: 0.08, sewn: true } as const;
+const STUFF = { stretch: 0.08, sewn: true, asWorked: true } as const;
 export interface Shape { network: Network; surfaces: ClosedSurface[]; positions: Float64Array; report: StuffReport }
 export interface Shaping { run(deadline: number): 'running' | 'done'; result(): Shape }
 

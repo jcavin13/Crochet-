@@ -1,6 +1,6 @@
 /** The page's state: what is stored comes back clean, and what a finger draws becomes an outline. */
 import { describe, expect, it } from 'vitest';
-import { planDrawing } from '@/core/anything';
+import { planDrawing, readBack } from '@/core/anything';
 import { cleanState, drawn, initialState, makingOf, mirrored, picked, tidyLine, tipped, tried, turnedOnce } from './state';
 import { verdict } from './words';
 import { bench, keyOf, make, type Reply } from './work';
@@ -9,6 +9,13 @@ describe('the state of the page', () => {
   it('starts with a shape that works, and comes back from storage as it was', () => {
     const s = initialState(); expect(cleanState(JSON.parse(JSON.stringify(s)))).toEqual(s); expect(planDrawing(s.line, makingOf(s)).plan.makes).toHaveLength(5);
     const m = tried(picked(s, 'star'), 'cat'); expect(cleanState(JSON.parse(JSON.stringify(m)))).toEqual(m);
+  });
+  it('the gingerbread man is of one colour with icing, the others have two; colours one has chosen stay', () => {
+    const s = initialState(), text = planDrawing(s.line, makingOf(s)).plan.text; expect(s.colours).toHaveLength(1); expect(text).toMatch(/^colors: A Gingerbread #a9683a; B White icing #faf7ef$/m);
+    // one round of icing on arm and leg, none on the body
+    expect(text.match(/\(B\):/g)).toHaveLength(2); expect(text.slice(text.indexOf('piece Body'), text.indexOf('piece Leg') > text.indexOf('piece Body') ? text.search(/piece (Leg|Arm)/) : undefined)).not.toMatch(/\(B\)/); expect(readBack(text).problems).toEqual([]);
+    const star = picked(s, 'star'); expect(star.colours).toHaveLength(2); expect(star.icing).toBeUndefined(); expect(picked(star, 'gingerbread')).toEqual(s);
+    const own = { ...s, colours: [{ name: 'Moss', hex: '#667744' }] }; expect(picked(own, 'star').colours).toEqual(own.colours);
   });
   it('survives what is broken', () => {
     for (const bad of [null, 3, [], { v: 2 }, { v: 1, line: 'x', colours: [{ hex: 'red' }], sizeCm: 1e9, stood: 7, gauges: { nope: 1 } }]) { const s = cleanState(bad); expect(s.sizeCm).toBeGreaterThan(5); expect(s.sizeCm).toBeLessThan(50); expect(s.colours.length).toBeGreaterThan(0); }

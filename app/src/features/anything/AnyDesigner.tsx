@@ -4,7 +4,7 @@ import { DesignerHeader } from '@/app/DesignerHeader';
 import { TermsNote } from '@/app/TermsNote';
 import { useUndo } from '@/app/useUndo';
 import { gaugeFromParams } from '@/core/amigurumi';
-import { inTerms, MODELS, SHAPES } from '@/core/anything';
+import { inksOf, inTerms, MODELS, SHAPES } from '@/core/anything';
 import { hatYarns } from '@/core/hat';
 import { ReadPattern } from '@/features/animals/ReadPattern';
 import { copyText, useSaveOpen } from '@/features/designer/DoilyDesigner';
@@ -14,8 +14,8 @@ import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { useCopy } from '@/store';
 import { Badge, Button, Icon, Page, SegmentedControl, Select, Slider, Tabs, Toggle } from '@/ui';
 import { Pad, type Tool } from './Pad';
-import { cleanName, cleanTitle, COLOURS, drawn, gaugeDraft, length, makingOf, MOST_COLOURS, picked, SIZE, tipped, tried, turnedOnce, type AnyState, type GaugeDraft } from './state';
-import { keyOfColour, useAnything, type Shown } from './useAnything';
+import { cleanName, cleanTitle, COLOURS, drawn, gaugeDraft, ICING, length, makingOf, MOST_COLOURS, picked, SIZE, tipped, tried, turnedOnce, type AnyState, type GaugeDraft } from './state';
+import { alikeInked, keyOfColour, useAnything, type Shown } from './useAnything';
 import { TOO_MANY, type Made, type Wish } from './work';
 import { numbers, sizeWords, verdict } from './words';
 
@@ -97,7 +97,7 @@ function Model({ state, set, shown, file, fileError, onFile }: { state: AnyState
 /** The crocheted piece. The last one stays until the next is there. */
 function Stage({ state, shown }: { state: AnyState; shown: Shown }) {
   const { made, drawn: d, busy, error, say } = shown, [lay, setLay] = useState({ drawing: true, model: false }), over = lay[state.from], setOver = (v: boolean) => setLay({ ...lay, [state.from]: v }), [seen, setSeen] = useState<string | null>(null), [reset, setReset] = useState(0), [spin, setSpin] = useState(0), l = shown.current && !busy ? made?.likeness : undefined, v = l && verdict(l), what = state.from === 'drawing' ? 'your drawing' : 'your model', large = shown.current && !!made && made.plan.stitches > TOO_MANY, bent = made?.plan.parts.some((p) => p.bent);
-  const colours = useMemo(() => state.colours.map((c) => c.hex), [state.colours]);
+  const colours = useMemo(() => { const m = makingOf(state); return inksOf(d && !alikeInked(d, m) ? d.plan.making : m).map((c) => c.hex); }, [state.colours, state.icing, d]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="ui-card" aria-label="Crocheted">
       <div className="cx-made__head"><h2 className="ht-h2">Crocheted</h2>{d && <Toggle label={state.from === 'drawing' ? 'Lay my drawing over it' : 'Lay my model over it'} checked={over} onChange={setOver} />}</div>
@@ -117,7 +117,8 @@ function Stage({ state, shown }: { state: AnyState; shown: Shown }) {
           <p><strong>{made.plan.makes.length === 1 ? 'One piece' : `${made.plan.makes.length} parts`}, {made.plan.stitches.toLocaleString('en')} stitches</strong>, about {length(state.sizeCm, state.units)} at its longest.</p>
           {v && l && <><p><Badge tone={v.tone} dot>{v.short}</Badge></p><p className="ht-note">{numbers(l, what)}{sizeWords(l)}{v.more && ` ${v.more}`}</p></>}
           {made.plan.notes.map((n) => <p key={n} className="an-warn"><Icon name="info" size={18} /> <span>{n}</span></p>)}
-          {bent && <p className="ht-note">It has a part that bends. Its rounds are uneven on purpose; the bend is worked out and has not been tried in yarn. You can help it along with your hands while you stuff.</p>}
+          {made.plan.sewing.some((s) => /, pointing /.test(s.text)) && <p className="ht-note">Parts that leave the body at a slant are drawn curving near their seam. That curve is assumed, not calculated: it depends on how you sew them on.</p>}
+          {bent && <p className="ht-note">It has a part that bends. Its rounds are uneven on purpose. The bend is calculated and has not been tried in yarn, so yours may bend more or less. You can help it along with your hands while you stuff.</p>}
         </>}
       </div>
     </section>
@@ -144,7 +145,10 @@ function Choices({ state, set, made }: { state: AnyState; set: (s: AnyState) => 
       <div className="ui-field"><span className="ui-field__label">Colours</span>
         <ul className="an-yarns">{state.colours.map((c, k) => (
           <li key={k}><input type="color" aria-label={`Colour ${k + 1}`} value={c.hex} onChange={(e) => colour(k, { hex: e.target.value, ...(COLOURS.some((x) => x.name === c.name) ? { name: 'My colour' } : {}) })} />
-            <span className="an-yarns__what"><span><b>{keyOfColour(k)}</b> {uses(k)}</span><input className="ui-input" aria-label={`Name of colour ${k + 1}`} value={c.name} onChange={(e) => colour(k, { name: cleanName(e.target.value) })} /></span></li>))}</ul>
+            <span className="an-yarns__what"><span><b>{keyOfColour(k)}</b> {uses(k)}</span><input className="ui-input" aria-label={`Name of colour ${k + 1}`} value={c.name} onChange={(e) => colour(k, { name: cleanName(e.target.value) })} /></span></li>))}
+          {state.icing && <li><input type="color" aria-label="Colour of the icing" value={state.icing.hex} onChange={(e) => set({ ...state, icing: { name: state.icing!.name === ICING.name ? 'My icing' : state.icing!.name, hex: e.target.value } })} />
+            <span className="an-yarns__what"><span><b>{keyOfColour(state.colours.length)}</b> icing, one round on each limb</span><input className="ui-input" aria-label="Name of the icing's colour" value={state.icing.name} onChange={(e) => set({ ...state, icing: { ...state.icing!, name: cleanName(e.target.value) } })} /></span></li>}</ul>
+        <Toggle label="A round of icing on each limb" checked={!!state.icing} onChange={(on) => { const { icing: _i, ...rest } = state; void _i; set(on ? { ...rest, icing: ICING } : rest); }} />
         <div className="ht-btns">{state.colours.length < MOST_COLOURS && <Button size="sm" icon="plus" onClick={() => set({ ...state, colours: [...state.colours, COLOURS[state.colours.length]] })}>Another colour</Button>}{state.colours.length > 1 && <Button size="sm" variant="ghost" onClick={() => set({ ...state, colours: state.colours.slice(0, -1) })}>One colour less</Button>}</div></div>
     </section>
   );
@@ -152,7 +156,7 @@ function Choices({ state, set, made }: { state: AnyState; set: (s: AnyState) => 
 
 type Tab = 'pattern' | 'yarn';
 function Results({ state, set, made, text, ready, open, picture }: { state: AnyState; set: (s: AnyState) => void; made: Made; text: string; ready: boolean; open: (f: string) => void; picture: { current: HTMLElement | null } }) {
-  const [tab, setTab] = useState<Tab>('pattern'), [paper, setPaper] = useState<string | null>(null), used = state.colours.map((c, k) => [keyOfColour(k), c] as const), inks = useMemo(() => new Map(used), [state.colours]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [tab, setTab] = useState<Tab>('pattern'), [paper, setPaper] = useState<string | null>(null), used = inksOf(state).map((c, k) => [keyOfColour(k), c] as const), inks = useMemo(() => new Map(used), [state.colours, state.icing]); // eslint-disable-line react-hooks/exhaustive-deps
   const panel = (id: Tab, name: string, content: ReactNode) => <div role="tabpanel" aria-label={name} hidden={tab !== id} className="ht-panel">{content}</div>, small = made.plan.sewing.length > 0;
   return (
     <section className="ui-card ht-results an-results an-outcome" aria-label="Pattern" aria-busy={!ready || undefined}>

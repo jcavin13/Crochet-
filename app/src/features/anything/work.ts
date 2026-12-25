@@ -28,7 +28,7 @@ export type Reply = { id: number } & ({ say: string } | { seen: Mesh; up?: 'y' |
 /** Beyond this many stitches there is a pattern, but no picture. */
 export const TOO_MANY = 16000;
 /** What decides the stitches: not the name nor the colours, only how many. */
-export const keyOf = (a: Omit<Ask, 'id'>): string => JSON.stringify([a.wish, a.making.sizeCm, a.making.yarnId, a.making.gauge ?? null, a.making.hookMm ?? null, a.making.colours.length]);
+export const keyOf = (a: Omit<Ask, 'id'>): string => JSON.stringify([a.wish, a.making.sizeCm, a.making.yarnId, a.making.gauge ?? null, a.making.hookMm ?? null, a.making.colours.length, !!a.making.icing]);
 
 const files = new Map<string, Soup>(), tried = new Map<string, Float64Array>();
 export function takeFile(f: { file: string; name: string; data: ArrayBuffer }): Soup { const s = readModel(f.name, f.data); files.clear(); files.set(f.file, s); return s; }

@@ -254,7 +254,7 @@ export interface StuffOptions {
    * from the piece laid out by its counts. The end is the same, to a fraction of the solver's tolerance, in a third of the time or less.
    */
   from?: { rounds: { r: number; z: number }[]; over: number };
-  /** The pattern's uneven rounds are meant to bend it (bent.ts). */
+  /** The pattern's uneven rounds are meant to bend it (bent.ts), and a part sewn on at a slant leans at its seam, without a curve of its own (toy.ts). */
   asWorked?: boolean;
   /** the filling's shear stiffness over its pressure in every piece, for the audit; the app takes `packedStiffness` */
   mu?: number;

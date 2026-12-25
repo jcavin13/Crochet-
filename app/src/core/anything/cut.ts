@@ -189,12 +189,12 @@ export function formOf(l: readonly Ball[], o: { first?: P3; last?: P3; /** the f
   return { pts, s: s.map((v) => same(v - lo)), long: same(hi - lo) };
 }
 
-/** Is a line of balls so bent that a straight part would not do? */
-export function isBent(l: readonly Ball[], w: number): boolean {
+/** Is a line of balls so bent that a straight part would not do? `much`: how far off the straight line it may go, in radii and in stitches. */
+export function isBent(l: readonly Ball[], w: number, much: readonly [number, number] = [0.6, 1.4]): boolean {
   if (l.length < 4) return false;
   const a = l[0].p, b = l[l.length - 1].p, d = unit(sub(b, a)), r = l.reduce((s, x) => s + x.r, 0) / l.length;
   let off = 0; for (const x of l) { const v = sub(x.p, a); off = Math.max(off, len(add(v, d, -dot(v, d)))); }
-  return same(off) > Math.max(0.6 * r, 1.4 * w);
+  return same(off) > Math.max(much[0] * r, much[1] * w);
 }
 /** The turn that takes the direction a to the direction b, the short way round. */
 export function turnTo(a: P3, b: P3): (p: P3) => P3 {

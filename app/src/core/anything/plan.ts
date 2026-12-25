@@ -32,7 +32,11 @@ export interface Making {
   hookMm?: number;
   /** one for the trunk, one for each kind of part after it, over and over */
   colours: Colour[];
+  /** one round of this on every limb, a little above its end: icing at the wrists and ankles */
+  icing?: Colour;
 }
+/** Every colour of the pattern, in the order of its letters. */
+export const inksOf = (m: Pick<Making, 'colours' | 'icing'>): Colour[] => (m.icing ? [...m.colours.slice(0, COLOURS.length - 1), m.icing] : m.colours);
 /** A part that is worked out. */
 export interface Part {
   name: string; def: Def; site: Site & { spot: string };
@@ -64,8 +68,8 @@ export interface AnyPlan {
 /** How the trunk is held: where its first round lies and which side its marked stitch faces. */
 export interface Held { first: Facing; side: Facing }
 
-const BENT = 'Its increases and decreases are not spread evenly: they make it bend. Count each round with care.';
-const COLOURS: readonly Role[] = ['main', 'light', 'accent', 'dark', 'blush'];
+const BENT = 'Its increases and decreases are not spread evenly: they are to make it bend. That bend is calculated and has not been tried in yarn. Count each round with care, and help the bend along with your hands as you stuff.';
+const COLOURS: readonly Role[] = ['main', 'light', 'dark', 'accent', 'blush'];
 export const roleOf = (kind: number, colours: number): Role => COLOURS[kind % Math.max(1, Math.min(COLOURS.length, colours))];
 
 const plural = (n: string) => (/s$/.test(n) ? n : `${n}s`);
@@ -191,12 +195,14 @@ export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: 
   for (const k of kinds) if (!o.names && k.length === 2 && k[0].name !== k[1].name) for (const l of k) l.name = 'Fin';
   const headId = limbs.find((l) => l.name === 'Head')?.id;
   for (const k of kinds) if (!o.names && k.length === 2 && k[0].dir[2] > 0.3 && k[0].form.long < 1.6 * Math.max(...tform.pts.map((p) => p.r)) && (k[0].cut.on === headId || (headId === undefined && k[0].name === 'Top part' && held.first === 'bottom'))) for (const l of k) l.name = 'Ear';
-  const parts: Part[] = [], idOf = new Map<number, number>(), pick = (n: number) => roleOf(n, making.colours.length), used = new Set<string>();
+  const parts: Part[] = [], idOf = new Map<number, number>(), pick = (n: number) => roleOf(n, making.colours.length), iced = making.icing ? COLOURS[inksOf(making).length - 1] : null, used = new Set<string>();
   const fresh = (name: string) => { let n = name, k = 2; while (used.has(n)) n = `${name} ${k++}`; used.add(n); return n; };
   const stuffing = (widestStitches: number) => (widestStitches < 7.5 ? 'Too thin to stuff: leave it empty.' : widestStitches < 11 ? 'Stuff it lightly.' : 'Stuff it firmly, a little at a time.');
 
   const formed = (c: readonly number[]) => m.outline('part', c), pointed = (c: { line: readonly Ball[] }, tip?: P3, end = 0) => !!tip && len(sub(tip, c.line[end].p)) > 1.5 * c.line[end].r;
-  const lines = (W: Worked, kind: number) => W.rounds.map((r) => ({ count: r.count, text: r.text, role: pick(kind) }));
+  // (a limb of a few rounds has no room for it)
+  const inked = (kind: number) => (k: number, n: number): Role => (iced && kind && n >= 8 && k === Math.round(0.34 * n) ? iced : pick(kind));
+  const lines = (W: Worked, kind: number) => W.rounds.map((r, k) => ({ count: r.count, text: r.text, role: inked(kind)(k, W.rounds.length) }));
   const firstWords = [hub ? 'The middle, a ball.' : `The body, from ${held.first === 'bottom' ? 'the bottom up' : held.first === 'top' ? 'the top down' : 'one end to the other'}.`, stuffing(99)], fillNow = (n: number) => ({ [Math.max(2, n - 2)]: ['Fill it now, before the opening gets too small.'] });
   let body: Part;
   if (bodyWork) {
@@ -235,7 +241,7 @@ export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: 
     const nr = (b.z - a.z) * Math.min(1, R / Math.max(1e-6, reach * h)), nz = -(b.r - a.r), normal = unit(add([out[0] * nr, out[1] * nr, out[2] * nr], d1, -nz)), ways = pointing(normal, want);
     return { P, round, st, ways, S };
   };
-  const words = (name: string, n: number, P: Part, said: readonly { from: number; to: number }[]) => { const same1 = said.every((x) => x.from === said[0].from && x.to === said[0].to), a = said[0]; return `${n > 1 ? plural(name) : name}: sew ${n > 1 ? 'each open edge' : 'the open edge'} to ${P.name === 'Body' ? 'the body' : P.name}${same1 ? `, over ${a.from === a.to ? `Rnd ${a.from}` : `Rnds ${a.from} to ${a.to}`}` : ', at the places below'}. Pin ${n > 1 ? 'them all' : 'it'} first and compare with your picture.`; };
+  const words = (name: string, n: number, P: Part, said: readonly { from: number; to: number }[], leans: 'straight' | 'bent' | null = null) => { const same1 = said.every((x) => x.from === said[0].from && x.to === said[0].to), a = said[0]; return `${n > 1 ? plural(name) : name}: sew ${n > 1 ? 'each open edge' : 'the open edge'} to ${P.name === 'Body' ? 'the body' : P.name}${same1 ? `, over ${a.from === a.to ? `Rnd ${a.from}` : `Rnds ${a.from} to ${a.to}`}` : ', at the places below'}. Pin ${n > 1 ? 'them all' : 'it'} first and compare with your picture.${leans === 'straight' ? ` ${n > 1 ? 'They are' : 'It is'} worked straight: the slant comes from how you sew ${n > 1 ? 'them' : 'it'} on.` : leans ? ' Part of its slant comes from how you sew it on, the rest from its uneven rounds.' : ''}`; };
   /** A bent limb: made once, and turned so that it bends the right way. */
   const sewBent = (l: Limb, kind: number) => {
     const W = l.work!, R = W.at[W.at.length - 1], c = centre(R), N = R.reduce<P3>((s, p, k) => add(s, cross(sub(p, c), sub(R[(k + 1) % R.length], c))), [0, 0, 0]), out = unit(dot(N, sub(W.at.length > 3 ? centre(W.at[W.at.length - 4]) : l.line[0].p, c)) < 0 ? [-N[0], -N[1], -N[2]] : N), wide = Math.max(...W.rounds.map((r) => r.count));
@@ -244,7 +250,7 @@ export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: 
     const side = (['front', 'top', 'back', 'bottom'] as const).reduce((x, y) => (Math.abs(dot(FACE[y], out)) < Math.abs(dot(FACE[x], out)) - 0.1 ? y : x)), k = Math.max(0, W.at.length - 2), mark = facingStitch(W.at[k], c, out, side) + 1;
     m.make(name, def);
     const on = m.open(name, def, P.site, round, st, { ...(ways ? { ways } : {}), turn: sideOf(`st ${mark} of Rnd ${k + 1}`, side) });
-    m.sewing[m.sewing.length - 1].say = [`${words(name, 1, P, [on])} Turn it until it bends the way it should.`];
+    m.sewing[m.sewing.length - 1].say = [`${words(name, 1, P, [on], ways ? 'bent' : null)} Turn it until it bends the way it should.`];
     parts.push({ name, def, site: m.site(name, def, 1, k + 1), line: l.line, form: l.form, first: out, side, at: W.at, cut: l.id, on: idOf.get(l.cut.on)!, kind });
     idOf.set(l.id, parts.length - 1);
   };
@@ -253,20 +259,20 @@ export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: 
     if (kind[0].work) { sewBent(kind[0], kindNo); continue; }
     // the mean of all that are alike
     const n = kind.length, form: Form = { ...kind[0].form, long: kind.reduce((s, l) => s + l.form.long, 0) / n, pts: kind[0].form.pts.map((_, i) => ({ r: same(kind.reduce((s, l) => s + l.form.pts[i].r, 0) / n), z: same(kind.reduce((s, l) => s + l.form.pts[i].z, 0) / n) })) };
-    const counts = countsOf(form, params, { pointed: pointed(kind[0], kind[0].tip), out: formed }), thick = Math.max(...counts), name = fresh(kind[0].name), def = m.def(name, counts, pick(kindNo), { before: [`${n > 1 ? `Make ${n}. ` : ''}Worked from its far end to the edge that is sewn on.`, stuffing(thick)] });
+    const counts = countsOf(form, params, { pointed: pointed(kind[0], kind[0].tip), out: formed }), thick = Math.max(...counts), name = fresh(kind[0].name), def = m.def(name, counts, inked(kindNo), { before: [`${n > 1 ? `Make ${n}. ` : ''}Worked from its far end to the edge that is sewn on.`, stuffing(thick)] });
     // from left to right as one looks at it, or round the middle
-    const order = kind.map((l, k) => ({ l, k })).sort((a, b) => a.l.base[0] - b.l.base[0] || a.l.base[1] - b.l.base[1]).map((x) => x.l), said: { from: number; to: number }[] = [];
+    const order = kind.map((l, k) => ({ l, k })).sort((a, b) => a.l.base[0] - b.l.base[0] || a.l.base[1] - b.l.base[1]).map((x) => x.l), said: { from: number; to: number }[] = []; let leans = false;
     order.forEach((l, k) => {
       const { P, round, st, ways, S } = place(l, l.dir, m.radius(def));
       const own = n === 1 ? name : fresh(n === 2 && Math.abs(dot(order[0].base, S) - dot(order[1].base, S)) > w ? `${k === (dot(order[0].base, S) > dot(order[1].base, S) ? 0 : 1) ? 'Left' : 'Right'} ${name.toLowerCase()}` : `${name} ${k + 1}`), site = m.site(own, def, 1, Math.max(2, Math.round(counts.length / 2))), first = l.dir;
       const carries = cuts.some((c, id) => c.on === l.id && !lost.has(id)), side = (['front', 'top', 'back', 'bottom'] as const).reduce((x, y) => (Math.abs(dot(FACE[y], first)) < Math.abs(dot(FACE[x], first)) - 0.1 ? y : x));
       m.make(own, def);
       const on = m.open(own, def, P.site, round, st, { ...(ways ? { ways } : {}), ...(carries ? { turn: sideOf(site.spot, side) } : {}) });
-      said.push(on);
+      said.push(on); if (ways) leans = true;
       parts.push({ name: own, def, site, line: l.line, form: l.form, first, side, cut: l.id, on: idOf.get(l.cut.on)!, kind: kindNo });
       idOf.set(l.id, parts.length - 1);
     });
-    m.sewing[m.sewing.length - n].say = [words(name, n, parts[parts.length - 1].on >= 0 ? parts[parts[parts.length - 1].on] : parts[0], said)];
+    m.sewing[m.sewing.length - n].say = [words(name, n, parts[parts.length - 1].on >= 0 ? parts[parts[parts.length - 1].on] : parts[0], said, leans ? 'straight' : null)];
   }
   const count = new Map(m.defs.map((d) => [d.name, d.rounds.reduce((s, r) => s + r.count, 0)]));
   const plan: AnyPlan = { making, params, gauge: making.gauge ?? gaugeFromParams(base, 'sc'), measured: !!making.gauge, defs: m.defs, makes: m.makes, sewing: m.sewing, parts, source: o.source, what: o.what, ...(turned ? { turned } : {}), stitches: m.makes.reduce((s, x) => s + count.get(x.def)!, 0), notes, text: '' };
@@ -287,10 +293,10 @@ const ballForm = (r: number): Form => { const pts = Array.from({ length: 33 }, (
 
 const r1 = (x: number) => String(+x.toFixed(1));
 export function anyText(p: Omit<AnyPlan, 'parts' | 'turned' | 'text'>): string {
-  const d = p.making, lines: string[] = [], used = [...new Set(p.defs.flatMap((x) => x.rounds.map((r) => r.role)))].sort((a, b) => COLOURS.indexOf(a) - COLOURS.indexOf(b)), hook = hookLabel(d.hookMm ?? p.params.hook_mm);
+  const d = p.making, inks = inksOf(d), lines: string[] = [], used = [...new Set(p.defs.flatMap((x) => x.rounds.map((r) => r.role)))].sort((a, b) => COLOURS.indexOf(a) - COLOURS.indexOf(b)), hook = hookLabel(d.hookMm ?? p.params.hook_mm);
   const head: [string, string][] = [['title', d.title], ['terms', 'US'], ['notation', '2'], ['yarn', p.params.yarn_weight], ['hook', hook]];
   if (paramSetById(p.params.id)) head.push(['params', p.params.id]);
-  head.push(['colors', used.map((r) => { const c = d.colours[COLOURS.indexOf(r)] ?? d.colours[0]; return `${ROLE_KEY[r]} ${c.name} ${c.hex}`; }).join('; ')], ['source', p.source], ['license', 'CC0-1.0'],
+  head.push(['colors', used.map((r) => { const c = inks[COLOURS.indexOf(r)] ?? inks[0]; return `${ROLE_KEY[r]} ${c.name} ${c.hex}`; }).join('; ')], ['source', p.source], ['license', 'CC0-1.0'],
     ['notes', `About ${r1(d.sizeCm)} cm at its longest, stuffed firmly. Gauge ${r1(p.gauge.stitches)} sts x ${r1(p.gauge.rows)} rounds = 10 cm in sc before stuffing (${p.measured ? 'your own' : 'estimated, make a swatch'}). Worked in a spiral, right side out; mark the first stitch of each round.`]);
   for (const [k, v] of head) lines.push(`${k}: ${v}`);
   lines.push('', `# ${p.what}`, '# Work tightly: the stuffing must not show between the stitches. If it does, take a smaller hook; all parts then come out a little smaller alike.');

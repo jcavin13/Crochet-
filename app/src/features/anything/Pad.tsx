@@ -40,7 +40,7 @@ export function Pad({ line, mirror, tool, seen, colours, onLine, busy }: { line:
       {!free && line.length > 2 && <>
         <defs><clipPath id="cx-inside"><path d={d} /></clipPath></defs>
         <path d={d} className="cx-pad__fill" style={{ fill: colours[0] }} />
-        {!going && !busy && seen && <g clipPath="url(#cx-inside)">{[...seen.slice(1), seen[0]].map((p, i) => <g key={i} style={{ stroke: colours[p.kind % colours.length], fill: colours[p.kind % colours.length] }}>{p.line.map((b, k) => { const c = p.line[k + 1] ?? b; return <line key={k} x1={b.x} y1={100 - b.y} x2={c.x + 0.01} y2={100 - c.y} strokeWidth={(p === seen[0] ? 2 : 2.5) * b.r} strokeLinecap={k === p.line.length - 1 ? 'butt' : 'round'} />; })}</g>)}</g>}
+        {!going && !busy && seen && <g clipPath="url(#cx-inside)">{[...seen.slice(1), seen[0]].map((p, i) => <g key={i} style={{ stroke: colours[p.kind % colours.length], fill: colours[p.kind % colours.length] }}>{p.line.map((b, k) => { const c = p.line[k + 1] ?? b; return <line key={k} x1={b.x} y1={100 - b.y} x2={c.x + 0.01} y2={100 - c.y} strokeWidth={(p === seen[0] ? 2 : 2.5) * b.r} strokeLinecap={p !== seen[0] && k === p.line.length - 1 ? 'butt' : 'round'} />; })}</g>)}</g>}
         <path d={d} className="cx-pad__line" />
       </>}
       {free && <><path d={path(going, false)} className="cx-pad__line" />{mirror && <path d={path(going.map((p): P2 => [100 - p[0], p[1]]), false)} className="cx-pad__line cx-pad__line--other" />}</>}

@@ -21,10 +21,10 @@ Ideas from published work, written from scratch: rounds at even distances from a
 
 | Drawing | mean | worst | | Model | mean | worst |
 |---|---|---|---|---|---|---|
-| Gingerbread man, 5 parts | 1.4 % | 5.3 % | | Cat, 9 parts | 3.0 % | 14 % |
-| Star, 6 parts | 1.0 % | 4.8 % | | Teapot, 3 parts | 2.0 % | 10 % |
-| Fish, 3 parts | 0.8 % | 5.4 % | | Mug with a handle, 2 parts | 2.6 % | 23 % |
-| Hand, 6 parts | 2.6 % | 11 % | | Bent tube, one piece | 2.6 % | 10 % |
+| Gingerbread man, 5 parts | 1.0 % | 3.2 % | | Cat, 9 parts | 2.5 % | 13 % |
+| Star, 6 parts | 1.0 % | 4.8 % | | Teapot, 3 parts | 1.7 % | 9.9 % |
+| Fish, 3 parts | 0.8 % | 5.4 % | | Mug with a handle, 2 parts | 2.3 % | 22 % |
+| Hand, 6 parts | 2.6 % | 12 % | | Bent tube, one piece | 2.6 % | 10 % |
 | Mushroom, one piece (12 cm) | 2.4 % | 6.4 % | | Fork of three, 2 parts | 2.0 % | 11 % |
 | Christmas tree, one piece (15 cm) | 2.1 % | 5.8 % | | Ball | 0.6 % | 2.1 % |
 | Banana 2.5 / 13 %, snake 3.2 / 12 %, crescent 6.0 / 30 %, heart 4.1 / 23 % | | | | Box 5.1 / 18 %, ring 12 / 55 % (not like it) | | |
@@ -34,6 +34,7 @@ Hundreds of random outlines (blobs, scribbles, spiky stars, winding bands; 8 to 
 ## What does not work well
 
 * Strong bends come out weaker than asked, thin winding shapes above all; a crescent loses its far tip. Rings do not close.
+* How a part leans at its seam ("pointing up and out") is assumed by the view, not calculated; the pattern and the page say so. Of the 74° that the mug's handle turns in the picture, about 47° are in its stitches.
 * Flat things: every part becomes as thick as it is wide. Boxes come out as cushions.
 * Limbs pressed against the body (a sitting cat's front legs) are found, but too thick at the seam; the pattern then warns that two parts are sewn to the same place.
 * The directions of the sewing lines go in steps of 45°, so a limb may point some 20° off the drawing.
@@ -44,8 +45,10 @@ Hundreds of random outlines (blobs, scribbles, spiky stars, winding bands; 8 to 
 
 * Name in the menu "From a drawing"; the 3D model is the second choice on the page. It opens with a gingerbread man, not with an empty sheet.
 * "Both sides alike" is on from the start: hardly anyone draws two equal halves by hand.
+* A long limb with a slight bend (a teapot's spout) is worked with uneven rounds too, not as a straight tube that only leans.
 * A fish in parts, a mushroom and a tree in one piece; both ways are offered where both work.
 * The drawing lies over the crocheted piece from the start, the model does not (it hides the stitches).
+* The gingerbread man is of one colour with a round of white icing on each limb (a switch, for any shape with limbs).
 * No faces: eyes and mouths are left to the maker.
 * Names of parts (head, ear, arm, leg, tail) are guesses from where a part lies and how it looks.
 

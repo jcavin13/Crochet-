@@ -252,10 +252,10 @@ function twist(net: Network, p: SewnPart, S: Shape, first: number, f: Frame, ben
 }
 
 /** A stuffed part whose open edge lies on the surface as a ring. */
-function placeOpen(net: Network, p: SewnPart, S: Shape, Q: Placed, first: number, firstOf: number): { X: Float64Array; bent: boolean; resting: boolean } {
+function placeOpen(net: Network, p: SewnPart, S: Shape, Q: Placed, first: number, firstOf: number, /** a long part leans at its seam only, and keeps its own form beyond it (`StuffOptions.asWorked`) */ atSeam = false): { X: Float64Array; bent: boolean; resting: boolean } {
   const c = placedSpot(net, Q, firstOf, p.at!), n = facing(Q, c, Math.max(S.rimR * 1.2, 2 * S.w)), way = wayOf(p.ways, n), { bend: ask, q } = angleTo(n, way);
   const f: Frame = { o: c, n, q, k: cross(n, q) }, top = S.Z[S.Z.length - 1], long = top + 0.5 * S.w;
-  const over = (b: number) => Math.min(0.95 * long, Math.max(2.4 * b * S.rimR, long > 5 * S.rimR ? 0.7 * long : 0));
+  const over = (b: number) => Math.min(0.95 * long, Math.max((atSeam ? 1.7 : 2.4) * b * S.rimR, !atSeam && long > 5 * S.rimR ? 0.7 * long : 0));
   const N = S.X.length / 3, X = new Float64Array(S.X.length);
   // where the edge lands, by the angle round it
   const lay = (bend: number) => {
@@ -507,7 +507,7 @@ export function setupToy(net: Network, cfg: SimConfig, o: StuffOptions, stuff: (
         const Q = placed.get(p.to);
         if (!Q || placed.has(p.piece) || !Q.nT) continue;
         const S = shape(p.piece), first = pieces[p.piece].firstRound, firstOf = pieces[p.to].firstRound;
-        if (p.how === 'open') { const r = placeOpen(net, p, S, Q, first, firstOf); if (r.resting) resting.push(pieces[p.piece].name); put(p.piece, r.X, !r.bent && !isBent(p.piece)); }
+        if (p.how === 'open') { const r = placeOpen(net, p, S, Q, first, firstOf, o.asWorked); if (r.resting) resting.push(pieces[p.piece].name); put(p.piece, r.X, !r.bent && !isBent(p.piece)); }
         else if (p.how === 'round') put(p.piece, placeRound(net, p, S, Q, first, firstOf), true);
         else if (p.how === 'shut') { const r = placeShut(net, p, S, Q, firstOf); if (r.resting) resting.push(pieces[p.piece].name); put(p.piece, r.X, false); }
         else if (p.how === 'flat') { const r = placeFlat(net, p, S, Q, firstOf); if (r.resting) resting.push(pieces[p.piece].name); put(p.piece, r.X, false); }

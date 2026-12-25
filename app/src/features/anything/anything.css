@@ -26,3 +26,8 @@
   .cx-main { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .cx-choices { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-6); align-items: start; }
 }
+/* the choice and the way back stand in one row where there is room */
+@media (min-width: 600px) {
+  .cx-page .dh { display: grid; grid-template-columns: auto 1fr; align-items: center; }
+  .cx-page .dh > :not(.cx-from, .dh-tools) { grid-column: 1 / -1; }
+}
