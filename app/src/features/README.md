@@ -25,6 +25,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 | Patterns | `#/editor/:id?` (`#/pattern/:id?` redirects) | `editor/` | Workspace view "Editor" |
 | Patterns | `#/chart/:id?` | `chart/` | Workspace view "Chart" |
 | Patterns | `#/sim/:id?` | `sim/` | Workspace view "3D"; draws as yarn (`yarnFrames` → `yarnPaths` → `yarnScene`) or as a stitch map (`look.ts`). A hat of the designer is known by its `source:` line and its stitches (`hat.tsx`) and opens filled out, here and beside the counter |
+| Patterns | `#/sim/:id?grow=1` | `film/` | "Watch it grow": the time-lapse of any pattern, forwards or unravelling, saved as a film on the device. `GrowButton` opens it anywhere a pattern is shown (3D page, 3D controls, designers, finished counter); see `docs/christmas/NOTES-time-lapse.md` |
 | Counter | `#/counter/:id?` | `counter/` | Counter and crochet along: the words, and beside them the chart or the piece in 3D as far as it is made (`counter/along/`, `core/along`, docs/crochet_along.md) |
 | Settings | `#/settings` (`#/about` redirects) | `about/` | Settings, My yarns, privacy, about |
 

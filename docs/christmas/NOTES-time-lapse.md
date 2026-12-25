@@ -20,6 +20,8 @@ any moment), `mp4.ts` (the file), `record.ts` (the film), `poster.ts` (ground, l
   colours change many times a second the ball changes at most about twice a second, because it would flicker.
 - Unravel: no hook, the freed yarn keeps the waves of its stitches, the ball gets larger, a quarter faster.
 - Balls and forms are shown without balloon and form: nobody crochets over them.
+- A film of growing begins with the finished piece for 0.8 s: that is the picture a messenger or an album shows of it.
+- The far side of open lace balls and bells is drawn paler, or front and back would be one tangle.
 - Reduced motion: nothing starts by itself, the finished piece is shown.
 - Films: square 1080 x 1080 or upright 1080 x 1920, at most about 11 MB. Line and name can be switched off.
 
