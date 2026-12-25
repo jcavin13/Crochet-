@@ -7,10 +7,11 @@ import { prng } from '../generate/random';
 import type { SimConfig } from '../params';
 import type { Network } from '../sim/network';
 import { fabricOf, type Fabric } from './fabric';
+import { revolved } from './inflate';
 import { Apart, neighbourhood, settle, springsFor, type MathSprings } from './solve';
 
 export interface Shaped { x: Float64Array; ok: boolean; springs: MathSprings; fabric: Fabric }
-export interface GrowOptions { seed?: number; bend?: number; /** least distance of fabric from fabric, in stitch widths */ apart?: number; pause?: () => Promise<boolean>; told?: (share: number) => void; /** the first round to be pushed about */ gtol?: number }
+export interface GrowOptions { seed?: number; bend?: number; /** least distance of fabric from fabric, in stitch widths */ apart?: number; pause?: () => Promise<boolean>; told?: (share: number) => void; /** so many rounds begin as a body of revolution (inflate.ts), without a push: a trumpet, round up to its rim */ calm?: number; gtol?: number }
 
 export async function grow(net: Network, cfg: SimConfig, o: GrowOptions = {}): Promise<Shaped | null> {
   const f = fabricOf(net), s = springsFor(net, f, cfg, { bend: o.bend }), g = net.graph, n = net.nParticles, x = new Float64Array(3 * n), r = prng((o.seed ?? 1) >>> 0);
@@ -23,10 +24,12 @@ export async function grow(net: Network, cfg: SimConfig, o: GrowOptions = {}): P
   for (const p of net.virtualSpace.keys()) made[p] = f.used[p];
   const chains = f.used.reduce<number[]>((l, u, p) => { if (u && !f.course.includes(p) && !net.virtualSpace.has(p)) l.push(p); return l; }, []);
   chains.forEach((p, k) => { const R = (chains.length * w) / (2 * Math.PI), t = (2 * Math.PI * k) / chains.length; x[3 * p] = R * Math.cos(t); x[3 * p + 1] = R * Math.sin(t); made[p] = 1; });
+  const calm = o.calm ?? 0, round = calm ? revolved(net, f) : null;
   let y: Float64Array = x, ok = true;
   for (let q = 0; q < rounds; q++) {
     const ids = byRound[q]; if (!ids.length) continue;
-    ids.forEach((i, k) => {
+    if (round && q < calm) { for (const i of ids) { made[i] = 1; for (let d = 3 * i; d < 3 * i + 3; d++) y[d] = round[d]; } if (q < calm - 1) continue; }
+    else     ids.forEach((i, k) => {
       const legs = f.legs[i], c = [0, 0, 0];
       for (const p of legs) for (let d = 0; d < 3; d++) c[d] += y[3 * p + d] / legs.length;
       let u = [0, 0, 0];

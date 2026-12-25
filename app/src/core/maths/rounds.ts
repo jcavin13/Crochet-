@@ -1,7 +1,7 @@
 /** A piece worked in a spiral, built up round by round, and the words of its rounds. Counts and texts only: whole numbers, the same everywhere. */
 import { compressUnits, spreadEvenly, type AmiStitch, type Unit } from '../amigurumi';
 
-export interface Rnd { text: string; count: number; /** said before the round */ before?: string[] }
+export interface Rnd { text: string; count: number; /** said before the round */ before?: string[] | undefined }
 
 export class Rounds {
   readonly list: Rnd[] = [];
@@ -27,6 +27,8 @@ export class Rounds {
     this.seen = [s.angles, ...this.seen].slice(0, 2);
     return this.units(s.units);
   }
+  /** the rule begins half way to its first increase */
+  half(every: number): this { this.since = every >> 1; return this; }
   /** `every` stitches, then an increase, on and on round the spiral, for so many rounds */
   rule(every: number, rounds = 1): this {
     for (let r = 0; r < rounds; r++) {

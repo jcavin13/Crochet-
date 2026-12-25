@@ -41,12 +41,13 @@ export function linking(a: readonly P3[], b: readonly P3[]): number {
 
 /** Where a line in space crosses itself or another, seen from a direction that is in no way special. */
 interface Cross { over: number; under: number; sign: number }
-function crossings(lines: readonly (readonly P3[])[]): { crosses: Cross[]; under: number[] } {
-  // seen along a skew direction
-  const e1 = [0.8017, -0.5345, 0.2673], e2 = [0.4629, 0.2645, -0.8460], len = Math.hypot(...e1), u = e1.map((v) => v / len), d2 = e2[0] * u[0] + e2[1] * u[1] + e2[2] * u[2], v0 = e2.map((v, k) => v - d2 * u[k]), l2 = Math.hypot(...v0), v = v0.map((q) => q / l2);
+interface Hit { t: number; other: number; over: boolean; sign: number }
+const VIEWS: readonly (readonly [number[], number[]])[] = [[[0.8017, -0.5345, 0.2673], [0.4629, 0.2645, -0.846]], [[1, 0.013, 0.021], [-0.017, 1, 0.031]], [[1, 0.019, -0.027], [0.011, 0.023, 1]], [[0.017, 1, 0.029], [0.013, -0.031, 1]], [[0.7071, 0.7071, 0.05], [-0.4, 0.42, 0.81]]];
+function hitsOf(lines: readonly (readonly P3[])[], [e1, e2]: readonly [number[], number[]]): { hits: Hit[]; start: number[] } {
+  const len = Math.hypot(...e1), u = e1.map((v) => v / len), d2 = e2[0] * u[0] + e2[1] * u[1] + e2[2] * u[2], v0 = e2.map((v, k) => v - d2 * u[k]), l2 = Math.hypot(...v0), v = v0.map((q) => q / l2);
   const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], pts: number[][] = [], next: number[] = [], start: number[] = [];
   for (const l of lines) { const b = pts.length; start.push(b); l.forEach((p, k) => { pts.push([u, v, n].map((q) => q[0] * p[0] + q[1] * p[1] + q[2] * p[2])); next.push(b + ((k + 1) % l.length)); }); }
-  const hits: { t: number; other: number; s: number; over: boolean; sign: number }[] = [];
+  const hits: Hit[] = [];
   for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
     if (next[i] === j || next[j] === i) continue;
     const a = pts[i], b = pts[next[i]], c = pts[j], d = pts[next[j]];
@@ -54,9 +55,13 @@ function crossings(lines: readonly (readonly P3[])[]): { crosses: Cross[]; under
     const s = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / D, t = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / D;
     if (s < 0 || s >= 1 || t < 0 || t >= 1) continue;
     const zi = a[2] + s * (b[2] - a[2]), zj = c[2] + t * (d[2] - c[2]), up = zi > zj, sign = (up ? D : -D) > 0 ? 1 : -1;
-    hits.push({ t: i + s, other: j + t, s: 0, over: up, sign }, { t: j + t, other: i + s, s: 0, over: !up, sign });
+    hits.push({ t: i + s, other: j + t, over: up, sign }, { t: j + t, other: i + s, over: !up, sign });
   }
   hits.sort((p, q) => p.t - q.t);
+  return { hits, start };
+}
+function crossings(lines: readonly (readonly P3[])[]): { crosses: Cross[]; under: number[] } {
+  const { hits, start } = hitsOf(lines, VIEWS[0]);
   // arcs run from one crossing below to the next
   const crosses: Cross[] = [], arcAt = new Map<number, [number, number]>(); let arc = 0;
   lines.forEach((l, k) => {
@@ -82,6 +87,42 @@ export function alexanderAt(lines: readonly (readonly P3[])[], t: number): numbe
   if (d < 0n) d = -d;
   const T = BigInt(Math.abs(t)); if (T > 1n && d > 0n) while (d % T === 0n) d /= T;
   return Number(d);
+}
+/**
+ * The Jones polynomial, by Kauffman's sum over all ways to open the crossings: exponent of t (halves for links with an even number of rings, so
+ * doubled here) → coefficient. It tells most knots from their mirror images: t becomes 1/t. For up to 14 crossings; null beyond.
+ */
+export function jones(lines: readonly (readonly P3[])[]): Map<number, number> | null {
+  // the view with the fewest crossings of a few
+  let hits: Hit[] | null = null, count = Infinity;
+  for (const v of VIEWS) { const h = hitsOf(lines, v); if (h.hits.length < count) { count = h.hits.length; hits = h.hits; } }
+  const n = count / 2; if (!hits || n > 14) return null;
+  // the pieces of line between one crossing and the next, numbered along each ring
+  const starts: number[] = []; { let b = 0; for (const l of lines) { starts.push(b); b += l.length; } }
+  let edges = 0; const into = new Map<Hit, number>(), out = new Map<Hit, number>(); let bare = 0;
+  lines.forEach((l, k) => { const mine = hits!.filter((q) => q.t >= starts[k] && q.t < starts[k] + l.length); if (!mine.length) { bare++; return; } mine.forEach((q, i) => { into.set(q, edges + i); out.set(q, edges + ((i + 1) % mine.length)); }); edges += mine.length; });
+  const X = hits.filter((q) => !q.over).map((u) => { const o = hits!.find((q) => q.over && q.t === u.other)!; return { ui: into.get(u)!, uo: out.get(u)!, oi: into.get(o)!, oo: out.get(o)!, s: u.sign }; });
+  const sum = new Map<number, number>(), up = new Int32Array(edges), find = (a: number) => { while (up[a] !== a) a = up[a]; return a; };
+  const w = X.reduce((a, c) => a + c.s, 0);
+  for (let state = 0; state < 1 << n; state++) {
+    for (let i = 0; i < edges; i++) up[i] = i;
+    let loops = edges + bare, a = 0; const join = (p: number, q: number) => { const r = find(p), t = find(q); if (r !== t) { up[r] = t; loops--; } };
+    X.forEach((c, i) => {
+      const A = !((state >> i) & 1); a += A ? 1 : -1;
+      // opened along the way both strands run: the A way at a positive crossing, the B way at a negative one
+      if (A === c.s > 0) { join(c.ui, c.oo); join(c.oi, c.uo); } else { join(c.ui, c.oi); join(c.uo, c.oo); }
+    });
+    // A^a (−A² − A⁻²)^(loops − 1), then (−A)^(−3w), and t = A⁻⁴
+    let c = (loops - 1) % 2 ? -1 : 1; if (w % 2) c = -c;
+    for (let j = 0; j < loops; j++) { const e = a + 2 * (loops - 1) - 4 * j - 3 * w; sum.set(e, (sum.get(e) ?? 0) + c); c = (c * (loops - 1 - j)) / (j + 1); }
+  }
+  const V = new Map<number, number>(); for (const [e, c] of [...sum].sort((p, q) => q[0] - p[0])) if (c) V.set(-e / 2, c);
+  return V;
+}
+/** 't + t³ − t⁴' */
+export function jonesWords(V: ReadonlyMap<number, number>): string {
+  const sup = (s: string) => s.replace(/./g, (c) => ({ '-': '⁻', '/': '\u141F' } as Record<string, string>)[c] ?? '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(c)]);
+  return [...V].map(([e, c], i) => { const p = e / 2, t = p === 0 ? '' : p === 1 ? 't' : `t${sup(Number.isInteger(p) ? String(p) : `${e}/2`)}`, a = Math.abs(c); return `${i ? (c < 0 ? ' − ' : ' + ') : c < 0 ? '−' : ''}${a !== 1 || !t ? a : ''}${t}`; }).join('');
 }
 /** Bareiss: whole numbers stay whole. */
 function det(M: bigint[][]): bigint {

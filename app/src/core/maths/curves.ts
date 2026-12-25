@@ -2,7 +2,7 @@
 import type { P3 } from './measure';
 import { Apart, settle } from './solve';
 
-export type KnotId = 'ring' | 'trefoil' | 'eight' | 'cinquefoil' | 'seven' | 'eightnineteen' | 'hopf' | 'solomon' | 'borromean';
+export type KnotId = 'ring' | 'unknot' | 'trefoilleft' | 'trefoil' | 'eight' | 'cinquefoil' | 'seven' | 'eightnineteen' | 'hopf' | 'solomon' | 'borromean';
 /**
  * `rope`: the least length over the thickness (diameter) of a rope that can be tied so, for all its rings together: the shortest known from
  * computer tightening (Ashton, Cantarella, Piatek and Rawdon, 2011); the ring and the Hopf link are exact (π and 4π).
@@ -10,11 +10,15 @@ export type KnotId = 'ring' | 'trefoil' | 'eight' | 'cinquefoil' | 'seven' | 'ei
 export interface Knot { id: KnotId; rings: number; rope: number; /** Alexander's polynomial at −1 and at 2, measure.ts */ marks: [number, number]; line: (k: number, t: number) => P3 }
 
 const { cos, sin, PI } = Math;
-const torus = (p: number, q: number, rings: number, fat = 0.42) => (k: number, t: number): P3 => { const a = 2 * PI * p * t, b = 2 * PI * (q * t + k / rings), r = 1 + fat * cos(b); return [r * cos(a), r * sin(a), fat * sin(b)]; };
+const torus = (p: number, q: number, rings: number, fat = 0.42) => (k: number, t: number): P3 => { const a = 2 * PI * p * t, b = 2 * PI * (q * t + k / rings), r = 1 + fat * cos(b); return [r * cos(a), r * sin(a), -fat * sin(b)]; };
+const mirrored = (f: (k: number, t: number) => P3) => (k: number, t: number): P3 => { const p = f(k, t); return [-p[0], p[1], p[2]]; };
 const oval = (a: number, b: number) => (k: number, t: number): P3 => { const u = a * cos(2 * PI * t), v = b * sin(2 * PI * t); return k === 0 ? [u, v, 0] : k === 1 ? [0, u, v] : [v, 0, u]; };
 export const KNOTS: readonly Knot[] = [
   { id: 'ring', rings: 1, rope: PI, marks: [1, 1], line: (_, t) => [cos(2 * PI * t), sin(2 * PI * t), 0] },
   { id: 'trefoil', rings: 1, rope: 16.372, marks: [3, 3], line: torus(2, 3, 1) },
+  { id: 'trefoilleft', rings: 1, rope: 16.372, marks: [3, 3], line: mirrored(torus(2, 3, 1)) },
+  // the trefoil's outline, but the cord always lies on top of what was laid before: such a tangle is no knot at all
+  { id: 'unknot', rings: 1, rope: 15, marks: [1, 1], line: (_, t) => { const a = 2 * PI * (t + 0.0833), up = t < 0.9 ? t / 0.9 : (1 - t) / 0.1; return [(sin(a) + 2 * sin(2 * a)) / 3, (cos(a) - 2 * cos(2 * a)) / 3, 1.1 * (up - 0.5)]; } },
   { id: 'eight', rings: 1, rope: 21.045, marks: [5, 1], line: (_, t) => { const a = 2 * PI * t, r = (2 + cos(2 * a)) / 2.4; return [r * cos(3 * a), r * sin(3 * a), 0.4 * sin(4 * a)]; } },
   { id: 'cinquefoil', rings: 1, rope: 23.601, marks: [5, 11], line: torus(2, 5, 1) },
   { id: 'seven', rings: 1, rope: 30.704, marks: [7, 43], line: torus(2, 7, 1, 0.36) },
@@ -45,10 +49,11 @@ export async function ropeLine(id: KnotId, points: number, length: number, thick
   const I: number[] = [], J: number[] = [], L: number[] = [], k: number[] = [];
   for (let i = 0; i < n; i++) { I.push(i); J.push(wrap(i, 1)); L.push(step); k.push(3); for (const a of [2, 4, Math.max(5, Math.round((0.8 * thick) / step))]) { I.push(i); J.push(wrap(i, a)); L.push(a * step); k.push((o.bend ?? 0.15)); } }
   let y: Float64Array = x, s = (big * mean) / points / step;
-  const on = new Uint8Array(n).fill(1);
+  // (left to itself the unknot falls open into a plain ring, as it does in the hand: it is held in its disguise)
+  const on = new Uint8Array(n).fill(1), held = id === 'unknot' ? new Float64Array(n).fill(0.3) : null;
   for (;;) {
     s = Math.max(1, s * 0.93);
-    const l = Float64Array.from(L, (v) => v * s), r = await settle({ springs: { n, m: I.length, I: Int32Array.from(I), J: Int32Array.from(J), L: l, kL: Float64Array.from(k, (v, q) => v / l[q]), slack: new Uint8Array(I.length) }, apart: new Apart(thick, near, on, 2) }, y, { gtol: s > 1 ? 1e-2 : 1e-3, maxIter: s > 1 ? 200 : 3000, pause: o.pause });
+    const l = Float64Array.from(L, (v) => v * s), r = await settle({ springs: { n, m: I.length, I: Int32Array.from(I), J: Int32Array.from(J), L: l, kL: Float64Array.from(k, (v, q) => v / l[q]), slack: new Uint8Array(I.length) }, apart: new Apart(thick, near, on, 2), ...(held ? { tie: { to: Float64Array.from(x, (v) => (v / big) * ((s * step * points) / mean) * 0.92), k: held } } : {}) }, y, { gtol: s > 1 ? 1e-2 : 1e-3, maxIter: s > 1 ? 200 : 3000, pause: o.pause });
     if (!r) return null; y = r.x; if (s === 1) break;
   }
   return Array.from({ length: K.rings }, (_, q) => Array.from({ length: points }, (_, i) => [y[3 * (q * points + i)], y[3 * (q * points + i) + 1], y[3 * (q * points + i) + 2]] as P3));

@@ -82,6 +82,20 @@ export function fabricOf(net: Network): Fabric {
     if (new Set(f).size === f.length && f.length > 2) faces.push(f);
   };
   let before = -1, first = -1;
+  const stand = net.anchors.map((l) => l.slice()), steps = (a: number | undefined, b: number | undefined) => (a === undefined || b === undefined ? 0 : way(a, b, [])?.length ?? 9);
+  /**
+   * Stitches worked side by side into one chain loop share out its chains (physics.md 3). Which way along it they go is not said there: round the
+   * second lip of a slit the work comes back along it. They run the way that goes on from the stitch before and to the one after.
+   */
+  const alongLoop = (i: number) => {
+    const nd = g.nodes[i], leg = nd.into.findIndex((a) => 'space' in a), a = nd.into[leg]; if (!a || !('space' in a) || g.spaces[a.space].kind !== 'chsp') return;
+    const same = (j: number) => { const m = g.nodes[j]; return !!m && m.round === nd.round && m.into[leg] !== undefined && 'space' in m.into[leg] && (m.into[leg] as { space: number }).space === a.space; };
+    if (same(i - 1)) return;
+    let e = i; while (same(e + 1)) e++;
+    if (e === i) return;
+    const run = Array.from({ length: e - i + 1 }, (_, k) => stand[i + k][leg]), side = (j: number) => { const m = g.nodes[j]; return m && m.round === nd.round ? stand[j][leg] : undefined; }, from = side(i - 1), to = side(e + 1);
+    if (steps(from, run[run.length - 1]) + steps(run[0], to) < steps(from, run[0]) + steps(run[run.length - 1], to)) run.reverse().forEach((p, k) => { stand[i + k][leg] = p; });
+  };
   const closes = (i: number) => legs[i].length === 2 && !near[legs[i][0]].includes(legs[i][1]);
   for (const nd of g.nodes) {
     const i = nd.id, r = g.rounds[nd.round];
@@ -90,7 +104,7 @@ export function fabricOf(net: Network): Fabric {
     if (nd.type === 'slst' || nd.role === 'tch' || nd.type === 'picot') continue;
     const start = g.pieces?.some((p) => p.firstNode <= i && i <= p.lastNode && !(before >= p.firstNode && before <= p.lastNode));
     if (start) { before = -1; first = -1; }
-    legs[i] = net.anchors[i].slice(); course.push(i);
+    alongLoop(i); legs[i] = stand[i]; course.push(i);
     const l = legs[i], shut = closes(i);
     // a round that is closed by hand (rows, or the first of a piece in rounds with a join) starts anew
     if (before >= 0) {
@@ -106,9 +120,12 @@ export function fabricOf(net: Network): Fabric {
     for (const p of l) link(i, p, 'wale');
     if (shut) through.push({ a: l[0], mid: i, b: l[1], kind: 'wale' });
     // the end of a seam all round: its last stitch beside its first
-    if (shut && first >= 0 && (i === g.nodes.length - 1 || g.nodes[i + 1].round !== nd.round)) { l.forEach((p, k) => { if (near[p].includes(first)) faces.push([i, p, first]); else face(i, first, p, legs[first][k]); }); link(i, first, 'course'); }
+    if (shut && first >= 0 && r.kind === 'round' && (i === g.nodes.length - 1 || g.nodes[i + 1].round !== nd.round)) { l.forEach((p, k) => { if (near[p].includes(first)) faces.push([i, p, first]); else face(i, first, p, legs[first][k]); }); link(i, first, 'course'); }
     before = i;
   }
+  // a last round of six stitches or fewer is drawn shut with the end of the yarn
+  const shutRounds = new Set((g.pieces?.length ? g.pieces.map((p) => p.lastRound) : [g.rounds.length - 1]).filter((r) => g.rounds[r]?.kind === 'round' && course.filter((i) => g.nodes[i].round === r).length <= 6 && r > 0 && course.filter((i) => g.nodes[i].round === r - 1).length > 6));
+  if (shutRounds.size) for (const rim of topologyOf({ faces } as Fabric).rims) if (rim.length <= 8 && rim.some((i) => shutRounds.has(g.nodes[i]?.round))) faces.push(rim);
   // straight on up the stitches
   const over: number[][] = Array.from({ length: n }, () => []);
   for (const i of course) for (const p of legs[i]) over[p].push(i);
@@ -163,7 +180,7 @@ export function topologyOf(f: Fabric): Topology {
     if (l.length !== 2) { faults++; continue; }
     if (seen.has(a)) continue;
     const rim = [a]; seen.add(a);
-    for (let from = a, v = l[0]; v !== a && rim.length <= next.size;) { rim.push(v); seen.add(v); const m = next.get(v)!; const w = m[0] === from ? m[1] : m[0]; from = v; v = w; }
+    for (let from = a, v = l[0]; v !== a && rim.length <= next.size;) { rim.push(v); seen.add(v); const m = next.get(v) ?? []; if (m.length !== 2) { faults++; break; } const w = m[0] === from ? m[1] : m[0]; from = v; v = w; }
     rims.push(rim);
   }
   const V = corners.size, E = sides.size, F = f.faces.length, euler = V - E + F;

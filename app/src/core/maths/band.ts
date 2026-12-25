@@ -25,30 +25,51 @@ export function bandPlan(around: number, height: number, halfTwists: number, sti
   return { around, halfTwists, stitch, rounds: p.list };
 }
 
-export interface BandShape { x: Float64Array; ok: boolean; fabric: Fabric; middle: P3[]; rims: P3[][] }
+/** What a Möbius band falls into when it is cut: along its middle, or a third of the way in. Worked as finished pieces, no scissors needed. */
+export interface BandPiece { name: string; around: number; /** half twists of its own */ halfTwists: number; rounds: Rnd[]; /** where it lay in the band it was cut from: once or twice round, from this far off the middle (mm) */ turns: 1 | 2; from: number; /** a band of a chain: its place in it */ link?: number }
+export type BandSet = 'one' | 'half' | 'third' | 'chain';
+export function bandSet(set: BandSet, around: number, height: number, halfTwists: number, stitch: AmiStitch, h: number): BandPiece[] {
+  if (set === 'one') return [{ name: 'Band', ...bandPlan(around, height, halfTwists, stitch), turns: 1, from: 0 }];
+  if (set === 'chain') return Array.from({ length: 5 }, (_, k): BandPiece => { const p = bandPlan(around, height, 1, stitch); if (k) p.rounds[0] = { ...p.rounds[0], before: [`Before you join the chain, draw it through band ${k}.`, ...(p.rounds[0].before ?? [])] }; return { name: `Band ${k + 1}`, ...p, turns: 1, from: 0, link: k }; });
+  const long = (rows: number, name: string, from: number): BandPiece => ({ name, ...bandPlan(2 * around, rows, 4, stitch), turns: 2, from });
+  if (set === 'half') return [long(height, 'Long band', 0.5 * h)];
+  const third = Math.max(1, Math.round(height / 3)), outer = long(Math.max(2, 2 * third), 'Long band', (third + 0.6) * h);
+  outer.rounds[0] = { ...outer.rounds[0], before: ['Before you join the chain, draw it once through the short band.', ...(outer.rounds[0].before ?? [])] };
+  return [{ name: 'Short band', ...bandPlan(around, third, 1, stitch), turns: 1, from: 0 }, outer];
+}
+
+export interface BandShape { x: Float64Array; ok: boolean; fabric: Fabric; /** per piece: its middle or starting chain, and its edges */ pieces: { middle: P3[]; rims: P3[][] }[] }
 const pts = (x: ArrayLike<number>, ids: number[]): P3[] => ids.map((i) => [x[3 * i], x[3 * i + 1], x[3 * i + 2]] as const);
 
-/** The start is placed (a round band with its twists spread evenly); where it comes to rest is the springs' doing. `hand`: 1 or −1, which way it is twisted. */
-export async function bandShape(net: Network, cfg: SimConfig, p: BandPlan, o: { hand?: 1 | -1; pause?: () => Promise<boolean>; told?: (s: number) => void } = {}): Promise<BandShape | null> {
-  const f = fabricOf(net), s = springsFor(net, f, cfg, { bend: 4 }), g = net.graph, ring = g.spaces.find((q) => q.kind === 'ring')!.chains, N = ring.length, u = new Float64Array(net.nParticles), v = new Float64Array(net.nParticles), side = new Float64Array(net.nParticles), x = new Float64Array(3 * net.nParticles);
-  const w = net.width[f.course[0]], h = net.height[f.course[0]], R = (N * w) / (2 * Math.PI), hand = o.hand ?? 1;
-  ring.forEach((c, k) => { u[c] = k / N; });
-  for (const i of f.course) {
-    const l = f.legs[i][0], a = g.nodes[i].into[0];
-    side[i] = side[l] || ('node' in a && a.part === 'base' ? -1 : 1); u[i] = u[l]; v[i] = v[l] + side[i] * h;
-  }
-  let lo = 0, hi = 0; for (const i of f.course) { lo = Math.min(lo, v[i]); hi = Math.max(hi, v[i]); }
-  for (let i = 0; i < net.nParticles; i++) {
-    if (!f.used[i]) continue;
-    const a = 2 * Math.PI * u[i], t = hand * p.halfTwists * a / 2 + 0.6, q = v[i] - (lo + hi) / 2, r = R + q * Math.cos(t) * 0.98;
-    x[3 * i] = r * Math.cos(a); x[3 * i + 1] = r * Math.sin(a); x[3 * i + 2] = q * Math.sin(t);
-  }
-  const apart = new Apart(0.8 * Math.min(w, h), neighbourhood(f, 3), f.used, 0.3);
-  const r = await settle({ springs: s, apart }, x, { gtol: 5e-4, maxIter: 5000, pause: o.pause });
-  if (!r) return null; o.told?.(1);
-  // particles that are no part of the fabric (the slip stitch of the ring, the two that end the edge) lie on what they are worked into
-  onPlace(net, f, r.x);
-  return { x: r.x, ok: r.ok, fabric: f, middle: pts(r.x, ring), rims: topologyOf(f).rims.map((q) => pts(r.x, q)) };
+/**
+ * The start is placed: round bands with their twists spread evenly, the cut ones where they lay before the cut. Where they come to rest is the
+ * springs' doing, and as fabric does not pass through fabric, twists and links stay what they were. `hand`: 1 or −1, which way it is twisted.
+ */
+export async function bandShape(net: Network, cfg: SimConfig, plan: readonly BandPiece[], o: { hand?: 1 | -1; pause?: () => Promise<boolean>; told?: (s: number) => void } = {}): Promise<BandShape | null> {
+  const f = fabricOf(net), s = springsFor(net, f, cfg, { bend: 4 }), g = net.graph, x = new Float64Array(3 * net.nParticles), w = net.width[f.course[0]], h = net.height[f.course[0]], hand = o.hand ?? 1;
+  const rings = g.spaces.filter((q) => q.kind === 'ring'), first = plan[0];
+  plan.forEach((p, b) => {
+    const ring = rings[b].chains, N = ring.length, inside = new Set(ring), u = new Map<number, number>(), v = new Map<number, number>(), side = new Map<number, number>(), end = b + 1 < rings.length ? rings[b + 1].chains[0] : net.nNodes;
+    ring.forEach((c, k) => { u.set(c, k / N); v.set(c, 0); });
+    for (const i of f.course) {
+      const l = f.legs[i][0]; if (i < ring[0] || i >= end || !(inside.has(l) || side.has(l))) continue;
+      const a = g.nodes[i].into[0]; side.set(i, side.get(l) ?? ('node' in a && a.part === 'base' ? -1 : 1)); u.set(i, u.get(l)!); v.set(i, v.get(l)! + side.get(i)! * h);
+    }
+    const lo = Math.min(...v.values()), hi = Math.max(...v.values()), cut = p.turns === 2, R = (first.around * w) / (2 * Math.PI) * (cut || plan.length > 1 && p.link === undefined ? 1.06 : 1), k = cut ? 1 : p.halfTwists;
+    for (const [i, t] of u) {
+      const a = 2 * Math.PI * t * p.turns, q = cut ? p.from + v.get(i)! : v.get(i)! - (lo + hi) / 2, c = (hand * k * a) / 2 + 0.6, r = R + 0.98 * q * Math.cos(c), P = [r * Math.cos(a), r * Math.sin(a), q * Math.sin(c)];
+      // the bands of a chain stand crosswise to each other, a little over a radius apart
+      const at = p.link === undefined ? P : [P[0] + 1.18 * R * p.link, p.link % 2 ? P[2] : P[1], p.link % 2 ? P[1] : -P[2]];
+      for (let d = 0; d < 3; d++) x[3 * i + d] = at[d];
+    }
+  });
+  // (cut bands are held a little further apart than fabric would, so that the cut shows; places nearer than a stitch could slip through a gap)
+  const loose = plan.some((p) => p.turns === 2), near = neighbourhood(f, loose ? 5 : 3); let y: Float64Array = x, ok = true;
+  for (const D of loose ? [0.95, 1.6, 2.4] : [0.8]) { const r = await settle({ springs: s, apart: new Apart(D * Math.min(w, h), near, f.used, loose ? 1 : 0.4) }, y, { gtol: D < 2 && loose ? 5e-3 : 5e-4, maxIter: D < 2 && loose ? 800 : 6000, pause: o.pause }); if (!r) return null; y = r.x; ok = r.ok; }
+  o.told?.(1);
+  onPlace(net, f, y);
+  const rims = topologyOf(f).rims;
+  return { x: y, ok, fabric: f, pieces: plan.map((_, b) => { const from = rings[b].chains[0], to = b + 1 < rings.length ? rings[b + 1].chains[0] : net.nNodes; return { middle: pts(y, rings[b].chains), rims: rims.filter((q) => q[0] >= from && q[0] < to).map((q) => pts(y, q)) }; }) };
 }
 /** Slip stitches make no fabric of their own: they are drawn beside what they are worked into. */
 export function onPlace(net: Network, f: Fabric, x: Float64Array): void {
