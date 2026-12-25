@@ -15,6 +15,10 @@ export type Settings = {
   lastPatternId?: string;
   /** Units for yarn amounts: metres and grams, or yards and ounces. */
   yarnUnits?: 'metric' | 'imperial';
+  /** Designers whose own US/UK switch was moved since `terms` was last chosen. Every other one follows `terms` (app/pageTerms.tsx). */
+  pageTerms?: Record<string, Terms>;
+  /** `terms` was chosen since designers follow it: a choice kept in a page's own state from before then no longer counts. */
+  termsChosen?: boolean;
 };
 
 export const SETTINGS_KEY = 'crochet-tools:settings';
@@ -40,12 +44,20 @@ export const useSettings = create<SettingsState>((set, get) => ({
   set: (patch) => {
     // only what is being changed: another tab may have changed the other settings since
     const { lastPatternId: _l, ...others } = stored();
-    set({ ...others, ...patch });
+    // choosing the terms for everything puts every page's own switch back to them
+    const all = patch.terms !== undefined && patch.terms !== (others.terms ?? get().terms) ? { pageTerms: {}, termsChosen: true } : {};
+    set({ ...others, ...all, ...patch });
     const { set: _s, reset: _r, ...data } = get();
     save(data);
   },
-  reset: () => { set({ ...defaultSettings }); save(defaultSettings); },
+  reset: () => { set({ ...defaultSettings, pageTerms: undefined, termsChosen: undefined }); save(defaultSettings); },
 }));
+
+/** Move one designer's US/UK switch: it stays there until the terms are chosen anew in Settings. */
+export function setPageTerms(page: string, terms: Terms) {
+  const now = stored().pageTerms ?? useSettings.getState().pageTerms;
+  useSettings.getState().set({ pageTerms: { ...now, [page]: terms } });
+}
 
 /** Follow the settings changed in another tab (not the pattern open there). Returns a function that stops it. */
 export function syncSettings(): () => void {

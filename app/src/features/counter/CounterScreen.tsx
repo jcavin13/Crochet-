@@ -19,6 +19,7 @@ import type { Pattern } from '@/core/graph';
 import { YARN_FALLBACK } from '@/core/chart';
 import { click, useKeys, useReducedMotion, useTapSwipe, useWakeLock, vibrate, vibrateSupported } from './device';
 import { NotationLine } from './NotationLine';
+import { asWritten, writtenIn } from './along/written';
 import { DEFAULT_PREFS, PREFS_KEY, checkpointKey, progressKey, writeIndexEntry, type AlongView, type CounterPrefs, type SavedCheckpoint } from './persist';
 import { CountHelp } from './along/CountHelp';
 import { LostDialog } from './along/Lost';
@@ -70,12 +71,6 @@ function roundTimeLeft(p: CounterProgress, graph: Pattern['graph'], nodeIndex: n
   rates.sort((a, b) => a - b);
   const R = graph.rounds[graph.nodes[nodeIndex].round];
   return R ? (R.last + 1 - nodeIndex) * rates[Math.floor(rates.length / 2)] : undefined;
-}
-
-/** Source lines of round r (1-based, inclusive). */
-function roundLines(pattern: Pattern, r: number) {
-  const s = pattern.graph.rounds[r]?.src;
-  return s ? { from: s.line, to: s.endLine ?? s.line } : undefined;
 }
 
 export function CounterScreen() {
@@ -326,13 +321,22 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const end = checkpoint !== null ? roundEnd(pattern, checkpoint, terms, list.rounds[checkpoint]?.line) : undefined;
   const left = p && !finished ? roundTimeLeft(p, graph, nodeIndex) : undefined;
   const note = p?.notes[curRound];
-  const lines = roundLines(pattern, curRound);
+  // the written line speaks the language of the steps; the text as it was written is one tap away
   const mixedTerms = textTerms !== terms;
+  const [original, setOriginal] = useState(false), showsText = wide || view === 'words';
+  // (a very large pattern takes a second or so: after the counter is there)
+  const [settled, setSettled] = useState(N < 8000);
+  useEffect(() => { if (settled) return; const t = setTimeout(() => setSettled(true), 400); return () => clearTimeout(t); }, [settled]);
+  const inSteps = useMemo(() => (mixedTerms && showsText && settled ? writtenIn(pattern, list, terms, ast) : null), [mixedTerms, showsText, settled, pattern, list, terms, ast]);
+  const line = inSteps && !original ? inSteps : asWritten(pattern, list), at = line.rounds[curRound], here = line.steps[si];
+  const lines = at ? { from: at.line, to: at.endLine ?? at.line } : undefined;
+  const notationText = line.text;
+  const lineSays = !mixedTerms ? `as written, in ${textTerms} terms` : line === inSteps ? `shown in ${terms} terms, written in ${textTerms}` : `as written, in ${textTerms} terms; steps in ${terms}`;
+  const otherWay = inSteps && <button type="button" className="ctr-termsbtn" onClick={() => setOriginal(!original)}>{original ? `Show in ${terms} terms` : 'Show as written'}</button>;
   // (only where the pattern itself writes a repeat: a likeness the app finds by itself is no help in counting)
   const written = useMemo(() => { const i = step ? list.rounds[step.round] : undefined; return !list.fromNotation || (!!i && list.steps.slice(i.firstStep, i.lastStep + 1).some((x) => x.repeatSrc)); }, [list, step?.round]); // eslint-disable-line react-hooks/exhaustive-deps
   // (the ring and the slip stitches before a round's first stitch belong to no repeat)
   const repeat = written && step && step.countBefore + step.counts > 0 ? step.repeat : undefined;
-  const notationText = pattern.notation ?? '';
 
   // colours (notation.md 3.10): the yarn of the current step, a change step, yarn left per colour
   const palette = pattern.meta.palette ?? [];
@@ -465,8 +469,8 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
 
         {!wide && !pictureView && notationText && lines && (
           <div className="ctr-src-wrap">
-            {mixedTerms && <p className="ctr-terms" data-terms-note>As written, in {textTerms} terms · steps below in {terms} terms</p>}
-            <NotationLine strip text={notationText} lines={[{ ...lines, key: curRound }]} hl={step?.src} rep={step?.repeatSrc} label={`Round as written (${textTerms} terms)`} />
+            {mixedTerms && <p className="ctr-terms" data-terms-note><span>{lineSays[0].toUpperCase() + lineSays.slice(1)}</span>{otherWay}</p>}
+            <NotationLine strip text={notationText} lines={[{ ...lines, key: curRound }]} hl={here?.src} rep={here?.repeatSrc} label={`Round, ${lineSays}`} />
           </div>
         )}
         {!pictureView && !finished && (
@@ -556,13 +560,13 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
           {picture}
           {notationText && (
             <div className="ctr-card">
-              <h2 className="ctr-card__title">Pattern <small data-terms-note>as written ({textTerms} terms){mixedTerms ? ` · steps in ${terms} terms` : ''}</small></h2>
+              <h2 className="ctr-card__title">Pattern <small data-terms-note>{lineSays}</small>{otherWay && <> {otherWay}</>}</h2>
               <NotationLine
                 text={notationText}
-                lines={graph.rounds.map((Rr, r) => (Rr.src ? { from: Rr.src.line, to: Rr.src.endLine ?? Rr.src.line, current: r === curRound, key: r } : null)).filter((x, i, a) => x && a.findIndex((y) => y && y.from === x.from) === i) as { from: number; to: number; current?: boolean; key: number }[]}
-                hl={step?.src}
-                rep={step?.repeatSrc}
-                label="Pattern as written"
+                lines={line.rounds.map((src, r) => (src ? { from: src.line, to: src.endLine ?? src.line, current: r === curRound, key: r } : null)).filter((x, i, a) => x && a.findIndex((y) => y && y.from === x.from) === i) as { from: number; to: number; current?: boolean; key: number }[]}
+                hl={here?.src}
+                rep={here?.repeatSrc}
+                label={`Pattern, ${lineSays}`}
               />
             </div>
           )}

@@ -8,6 +8,7 @@
  * the project sheet; &overlay=order,arrows,seams turns overlays on; &w=<cm>&h=<cm> sets the
  * finished size (the blanket studio links here with its size).
  */
+import { usePageWords } from '@/app/pageTerms';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { MotifDesign } from '@/core/motif/types';
@@ -57,7 +58,7 @@ export function LayoutTab({ head, current, onEditMotif: onEditMotifRaw, useReque
   const planner = usePlanner();
   const saved = useMotifs();
   const [sp, setSp] = useSearchParams();
-  const { spec, commit } = planner;
+  const { spec, commit } = planner, words = usePageWords('motifs');
   const onEditMotif = useMemo(() => (onEditMotifRaw ? (d: MotifDesign, req?: MotifEditRequest) => onEditMotifRaw(d, req, spec.name) : undefined), [onEditMotifRaw, spec.name]);
 
   const usedIds = useMemo(() => new Set(Object.values(spec.kinds).flatMap((a) => a.designs.map((u) => u.id))), [spec.kinds]);
@@ -394,7 +395,7 @@ export function LayoutTab({ head, current, onEditMotif: onEditMotifRaw, useReque
             <details key={s.title} className="ml-step ui-card" open={planner.step === i || undefined} onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && planner.step !== i) planner.setStep(i); }}>
               <summary className="ml-step__head">
                 <span className="ml-step__num">{i + 1}</span>
-                <span className="ml-step__text"><span className="ml-step__title">{s.title}</span><span className="ml-step__sub">{s.sub}</span></span>
+                <span className="ml-step__text"><span className="ml-step__title">{s.title}</span><span className="ml-step__sub">{words(s.sub)}</span></span>
                 {s.warn && <Badge tone="warning">check</Badge>}
                 <Icon name="chevron-right" className="ml-step__chev" />
               </summary>
@@ -408,7 +409,7 @@ export function LayoutTab({ head, current, onEditMotif: onEditMotifRaw, useReque
         {(plan.warnings.length > 0 || plan.notes.length > 0) && (
           <Card className="ml-card">
             {plan.warnings.length > 0 && <ul className="ml-warn">{plan.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{w}</span></li>)}</ul>}
-            {plan.notes.length > 0 && <ul className="ml-notes small">{plan.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
+            {plan.notes.length > 0 && <ul className="ml-notes small">{plan.notes.map((n, i) => <li key={i}>{words(n)}</li>)}</ul>}
           </Card>
         )}
         <Card className="ml-card ml-verified"><CheckBanner state={checked} plan={plan} onSlots={showSlots} /></Card>

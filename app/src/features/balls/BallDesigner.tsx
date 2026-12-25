@@ -109,7 +109,7 @@ export function BallPage({ state, commit, ball, barred, idle, lucky, top, undo: 
         </div>
         <div className="lb-controls"><Controls state={state} commit={commit} barred={barred} /></div>
         <div ref={results} className="lb-outcome">
-          {plan && <Results plan={plan} text={text} final={final} laid={laid} title={state.design.title} onTitle={(t) => commit({ ...state, design: { ...state.design, title: cleanTitle(t) } }, 'title')} terms={state.terms} onTerms={(terms) => commit({ ...state, terms })} units={state.units} balloon={state.balloon} tab={tab} onTab={setTab} open={open} />}
+          {plan && <Results plan={plan} text={text} final={final} laid={laid} title={state.design.title} onTitle={(t) => commit({ ...state, design: { ...state.design, title: cleanTitle(t) } }, 'title')} terms={state.terms} units={state.units} balloon={state.balloon} tab={tab} onTab={setTab} open={open} />}
         </div>
       </div>
     </Page>

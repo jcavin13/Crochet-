@@ -1,6 +1,7 @@
 // The planner's steps: Project (template / tiling / region), Motifs (designs per slot kind,
 // compatibility), Colours (palette, colourways, placement, paint), Joining, Border.
 import { useMemo, useState, type ReactNode } from 'react';
+import { usePageWords } from '@/app/pageTerms';
 import { BLANKET_SIZES, PALETTES } from '@/core/blanket';
 import { SIDES_OF, type MotifColor, type MotifDesign } from '@/core/motif/types';
 import {
@@ -563,15 +564,15 @@ export function JoiningStep({ spec, commit, plan, overlay, setOverlay }: { spec:
   const j = plan.joining;
   const edit = (p: Partial<LayoutSpec>) => commit((s) => ({ ...s, ...p }));
   const methods = JOIN_METHODS.filter((m) => (plan.tiling.id === 'bunting' ? m.kind === 'cord' || m.kind === 'none' : m.kind !== 'cord'));
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(false), words = usePageWords('motifs');
   const steps = j.assembly.steps;
   const summary = compressSteps(j.assembly.summary ?? steps);
   const compressed = summary.length < steps.length;
   return (
     <div className="stack">
-      <Chips label="Join method" value={spec.join.method} onChange={(method) => edit({ join: { ...spec.join, method } })} options={methods.map((m) => ({ value: m.id, label: m.name, title: m.blurb }))} />
+      <Chips label="Join method" value={spec.join.method} onChange={(method) => edit({ join: { ...spec.join, method } })} options={methods.map((m) => ({ value: m.id, label: words(m.name), title: words(m.blurb) }))} />
       <div className="ml-joinhead">
-        <p className="small ml-p"><b>{j.method.name}.</b> {j.method.blurb} <span className="muted">Look: {j.method.look}.</span></p>
+        <p className="small ml-p"><b>{words(j.method.name)}.</b> {words(j.method.blurb)} <span className="muted">Look: {j.method.look}.</span></p>
         <label className="ui-field ml-joincol"><FieldLabel>Joining colour</FieldLabel><ColorSelect palette={spec.palette} value={spec.join.color} label="Joining colour" onChange={(color) => edit({ join: { ...spec.join, color } })} /></label>
       </div>
       {j.method.kind !== 'none' && (
@@ -589,7 +590,7 @@ export function JoiningStep({ spec, commit, plan, overlay, setOverlay }: { spec:
       {j.perSeam.map((s) => (
         <div key={s.label} className="ml-instr">
           <span className="ml-label">{s.label} <span className="muted">× {s.count}</span></span>
-          <p className="small ml-p">{s.text}</p>
+          <p className="small ml-p">{words(s.text)}</p>
         </div>
       ))}
       <div className="ml-instr">
@@ -604,10 +605,10 @@ export function JoiningStep({ spec, commit, plan, overlay, setOverlay }: { spec:
       {j.jaygRounds.length > 0 && (
         <div className="ml-instr">
           <span className="ml-label">The last round, rewritten</span>
-          {j.jaygRounds.map((r) => <p key={r.design + r.sides} className="small ml-p"><b>{r.title} — {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {r.text}</p>)}
+          {j.jaygRounds.map((r) => <p key={r.design + r.sides} className="small ml-p"><b>{r.title} — {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {words(r.text)}</p>)}
         </div>
       )}
-      <ul className="ml-notes small muted">{j.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+      <ul className="ml-notes small muted">{j.notes.map((n, i) => <li key={i}>{words(n)}</li>)}</ul>
     </div>
   );
 }
@@ -615,7 +616,7 @@ export function JoiningStep({ spec, commit, plan, overlay, setOverlay }: { spec:
 /* ------------------------------------------------------------------ 5. border */
 
 export function BorderStep({ spec, commit, plan }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan }) {
-  const b = spec.border;
+  const b = spec.border, words = usePageWords('motifs');
   const set = (p: Partial<LayoutSpec['border']>) => commit((s) => ({ ...s, border: { ...s.border, ...p } }));
   const rounds = b.rounds;
   return (
@@ -628,7 +629,7 @@ export function BorderStep({ spec, commit, plan }: { spec: LayoutSpec; commit: C
               <li key={i} className="ml-layer">
                 <span className="ml-layer__num">{i + 1}</span>
                 <select className="ui-select" aria-label={`Stitch of border round ${i + 1}`} value={r.kind} onChange={(e) => set({ rounds: rounds.map((x, j) => (j === i ? { ...x, kind: e.target.value as BorderRoundKind } : x)) })}>
-                  {BORDER_ROUNDS.map((d) => <option key={d.kind} value={d.kind}>{d.name}</option>)}
+                  {BORDER_ROUNDS.map((d) => <option key={d.kind} value={d.kind}>{words(d.name)}</option>)}
                 </select>
                 <ColorSelect palette={spec.palette} value={r.color} label={`Colour of border round ${i + 1}`} onChange={(color) => set({ rounds: rounds.map((x, j) => (j === i ? { ...x, color } : x)) })} />
                 <span className="small muted ml-layer__n">{plan.border.rounds[i]?.stitches ?? ''} sts</span>
@@ -637,11 +638,11 @@ export function BorderStep({ spec, commit, plan }: { spec: LayoutSpec; commit: C
             ))}
           </ol>
           <div className="ml-chips">
-            {BORDER_ROUNDS.map((d) => <button key={d.kind} type="button" className="ml-chip ml-chip--add" onClick={() => set({ rounds: [...rounds, { kind: d.kind, color: rounds.at(-1)?.color ?? spec.join.color }] })}>{d.name}</button>)}
+            {BORDER_ROUNDS.map((d) => <button key={d.kind} type="button" className="ml-chip ml-chip--add" onClick={() => set({ rounds: [...rounds, { kind: d.kind, color: rounds.at(-1)?.color ?? spec.join.color }] })}>{words(d.name)}</button>)}
           </div>
           <div className="ml-instr">
             <span className="ml-label">Border (estimate) · {plan.border.rounds.length} round{plan.border.rounds.length === 1 ? '' : 's'}, {(plan.border.widthMm / 10).toFixed(1)} cm wide, ≈ {Math.round(plan.border.meters * spec.copies)} m</span>
-            {plan.border.text.map((t, i) => <p key={i} className="small ml-p">{t}</p>)}
+            {plan.border.text.map((t, i) => <p key={i} className="small ml-p">{words(t)}</p>)}
             {plan.border.corners.length > 0 && (
               <p className="small muted ml-p">Corner rule: a corner that turns by θ gains 2·h·tan(θ/2) of edge per round of height h — {plan.border.corners.map((g) => `${g.count} × ${Math.abs(g.turn)}° ${g.turn > 0 ? 'outer (+' : 'inner ('}${g.perRound.join(', ')} per round)`).join('; ')}.</p>
             )}

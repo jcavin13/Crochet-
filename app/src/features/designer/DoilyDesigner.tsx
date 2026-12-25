@@ -41,6 +41,7 @@ import { DesignerHeader, SaveOpen, START_WORDS } from '@/app/DesignerHeader';
 import { listOnly, useUndo } from '@/app/useUndo';
 import { kindLine } from './Header';
 import { GrowthPicker, MirrorToggle, OrderPicker } from './ZoneControls';
+import { TermsSwitch, useDesignText, usePageTerms } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 
 /** Orders the doily designer offers as chips (7, 9 and 11 follow, marked unusual). */
@@ -126,7 +127,9 @@ export function DoilyDesigner({ state, setState: store, kindSwitch }: { state: D
   }, [setState]);
 
   const cat = useCatalogue();
-  const deferred = useDeferredValue(state);
+  const late = useDeferredValue(state), terms = usePageTerms('doily', state.terms);
+  // (the designer writes US terms, whatever the page shows: the same design, the same frozen text)
+  const deferred = useMemo<DesignerState>(() => (late.terms === 'US' ? late : { ...late, terms: 'US' }), [late]);
   // small designs are made during render, the rest in a worker (a 40 cm doily takes most of a minute);
   // a design the generator cannot make shows a notice and the last design that worked, instead of
   // crashing the page on every visit (the state is saved)
@@ -134,7 +137,7 @@ export function DoilyDesigner({ state, setState: store, kindSwitch }: { state: D
   const made = useMade({ kind: 'doily', state: deferred, catalogue: !!cat }, JSON.stringify([deferred, usesCat && !!cat]), isQuick(deferred), () => makeDoily(initialState));
   const { spec, result, params, plan, call, strays } = made.value;
   // a preset opens from its frozen text (data/presets), anything else from the generator
-  const shown = useFrozenText(call, result.text, doilyTexts);
+  const shown = useFrozenText(call, result.text, doilyTexts), text = useDesignText(shown.text, terms);
   // entry points from the Vintage collection and the Techniques view (?after=, ?like=, ?add=…)
   const applyEntry = useCallback((c: { state?: Partial<DesignerState>; layers?: Layer[]; append?: Layer[]; message?: string }) => {
     const s = stateRef.current;
@@ -146,8 +149,8 @@ export function DoilyDesigner({ state, setState: store, kindSwitch }: { state: D
     notifyLater(c.message);
   }, [commit]);
   useVintageEntry(cat, applyEntry);
-  const stale = deferred !== state || made.pending;
-  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry, settings: made.standIn ? undefined : doilySettings(made.value.state) });
+  const stale = late !== state || made.pending;
+  const { actions } = useSaveOpen(text, { call, entry: shown.latest ? undefined : shown.entry, settings: made.standIn ? undefined : doilySettings(made.value.state) });
   const yarn = useDesignYarn(result.pattern, params);
 
   const setLayers = (rounds: Layer[]) => commit({ rounds }, { presetId: undefined });
@@ -283,7 +286,7 @@ export function DoilyDesigner({ state, setState: store, kindSwitch }: { state: D
           {!made.standIn && <div className="dz-picked" data-stale={stale}>
             <div className="dz-label">{stale || made.stopped ? 'The design before' : 'This design'}</div>
             <ol className="dz-mini">
-              {result.rounds.map((r) => <li key={r.number}><span>{MOTIFS[r.motif].label}</span><RoundShapeBadge r={r} /></li>)}
+              {result.rounds.map((r) => <li key={r.number}><span>{copy(MOTIFS[r.motif].label)}</span><RoundShapeBadge r={r} /></li>)}
             </ol>
             <Button variant="primary" icon="edit" disabled={stale || made.stopped} onClick={toGuided}>Edit layer by layer</Button>
           </div>}
@@ -380,7 +383,7 @@ export function DoilyDesigner({ state, setState: store, kindSwitch }: { state: D
             {paramsFile.sets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
-        <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={state.terms} onChange={(terms) => patch({ terms })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+        <TermsSwitch page="doily" value={terms} />
         <label className="ui-field">
           <span className="ui-field__label"><span>Title</span></span>
           <Input value={state.title} placeholder={result.text.match(/^title: (.*)$/m)?.[1] ?? ''} onChange={(e) => patch({ title: e.target.value })} />
@@ -415,7 +418,7 @@ export function DoilyDesigner({ state, setState: store, kindSwitch }: { state: D
               );
             })}
           </div>
-          {!stale && !made.stopped && strays && <p className="dz-warn dz-strays" role="status">{strays}</p>}
+          {!stale && !made.stopped && strays && <p className="dz-warn dz-strays" role="status">{copy(strays)}</p>}
           {state.heights.length < HEIGHTS.length && (
             <span className="ui-field__hint">
               {state.mode === 'random' && !state.random.vintage && !state.random.like
@@ -456,7 +459,7 @@ export function DoilyDesigner({ state, setState: store, kindSwitch }: { state: D
         <div className="dz-scrub">
           <Slider
             label="Build-up" min={1} max={Math.max(1, total)} value={shownUpto + 1}
-            format={(v) => `round ${v} of ${total}${result.rounds[v - 1] ? ` · ${MOTIFS[result.rounds[v - 1].motif].label} · ${cm(2 * result.rounds[v - 1].r)}` : ''}`}
+            format={(v) => `round ${v} of ${total}${result.rounds[v - 1] ? ` · ${copy(MOTIFS[result.rounds[v - 1].motif].label)} · ${cm(2 * result.rounds[v - 1].r)}` : ''}`}
             onChange={(v) => setScrub(v - 1 >= total - 1 ? null : v - 1)}
           />
         </div>
@@ -481,7 +484,7 @@ export function DoilyDesigner({ state, setState: store, kindSwitch }: { state: D
         </div>
         {result.warnings.length > 0 && (
           <ul className="dz-warn">
-            {result.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{w}</span></li>)}
+            {result.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{copy(w)}</span></li>)}
           </ul>
         )}
         <FlatTable result={result} onPick={(i) => { const g = result.rounds[i]; if (!g.auto) setSelected(g.source); setScrub(null); }} />
@@ -492,10 +495,10 @@ export function DoilyDesigner({ state, setState: store, kindSwitch }: { state: D
           <span className="dz-label">Written pattern</span>
           <span className="small muted">read-only here · {result.diagnostics.length ? `${result.diagnostics.length} problems` : 'checked: no problems'}</span>
           <span className="spacer" />
-          <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
+          <Button size="sm" icon="copy" onClick={() => copyText(text)}>Copy</Button>
         </div>
-        <TermsNote text={shown.text} />
-        <WrittenText className="dz-code" ariaLabel="The written pattern" text={shown.text} />
+        <TermsNote text={text} />
+        <WrittenText className="dz-code" ariaLabel="The written pattern" text={text} />
       </Card>
 
       <details className="dz-card ui-card dz-details">
@@ -562,7 +565,7 @@ export function FlatTable({ result, onPick, colors }: { result: GenerateResult; 
             <tr key={r.number} onClick={() => onPick(r.number - 1)} className="dz-row-pick">
               <td>{colors?.[r.number - 1] && <i className="dz-dot" style={{ background: colors[r.number - 1] }} aria-hidden="true" />}{r.number}</td>
               <td>
-                <span className="dz-motif">{MOTIFS[r.motif].label}{r.auto ? <Badge tone="outline">added</Badge> : null}</span>
+                <span className="dz-motif">{copy(MOTIFS[r.motif].label)}{r.auto ? <Badge tone="outline">added</Badge> : null}</span>
                 <span className="dz-motif__sum">{copy(paramSummary(r))}</span>
               </td>
               <td>{r.class === 'n/a' ? '—' : r.afterBlocking ? <ShapeBadge shape="flat" qualifier="after-blocking" /> : r.slackOnly ? <ShapeBadge shape="flat" qualifier="loose-loops" /> : <ShapeBadge shape={r.class} />}{r.aim !== 'flat' && <span className="dz-aim">aimed: {r.aim === 'cup' ? 'cup' : 'ruffle'}</span>}</td>

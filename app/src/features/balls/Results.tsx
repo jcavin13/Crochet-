@@ -2,13 +2,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { WrittenText } from '@/app/WrittenText';
+import { TermsSwitch } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 import { chartText, makingUp, type BallPlan } from '@/core/ball';
 import { compilePattern, copyIn } from '@/core/notation';
 import { ChartView } from '@/features/chart/ChartView';
 import { copyText } from '@/features/designer/DoilyDesigner';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
-import { Badge, Button, SegmentedControl, Tabs } from '@/ui';
+import { Badge, Button, Tabs } from '@/ui';
 import { BallPicture } from './BallPicture';
 import type { Laid } from './OnBall';
 import { thread, Warning } from './Stage';
@@ -19,9 +20,9 @@ import { across, oneUnit } from './words';
 export type ResultTab = 'pattern' | 'chart' | 'thread';
 const TAB_WORDS: Readonly<Record<ResultTab, string>> = { pattern: 'Pattern', chart: 'Chart', thread: 'Thread' };
 
-export function Results({ plan, text, final, laid, title, onTitle, terms, onTerms, units, balloon, tab, onTab, open }: {
+export function Results({ plan, text, final, laid, title, onTitle, terms, units, balloon, tab, onTab, open }: {
   plan: BallPlan; /** in the terms chosen */ text: string; /** tried on its balloon: this is the pattern */ final: boolean; laid: Laid | null;
-  title: string; onTitle: (t: string) => void; terms: 'US' | 'UK'; onTerms: (t: 'US' | 'UK') => void; units: Units; balloon: string; tab: ResultTab; onTab: (t: ResultTab) => void; open: (feature: string) => void;
+  title: string; onTitle: (t: string) => void; terms: 'US' | 'UK'; units: Units; balloon: string; tab: ResultTab; onTab: (t: ResultTab) => void; open: (feature: string) => void;
 }) {
   const [chart, setChart] = useState(false), [paper, setPaper] = useState(false), drawn = useMemo(() => (chart && laid && final ? compilePattern(chartText(plan)).pattern ?? null : null), [chart, laid, final, plan.rounds]), wait = <p className="ht-wait small muted" role="status">Working it out…</p>;
   const panel = (id: ResultTab, content: ReactNode) => <div role="tabpanel" aria-label={TAB_WORDS[id]} hidden={tab !== id} className="ht-panel">{content}</div>;
@@ -33,7 +34,7 @@ export function Results({ plan, text, final, laid, title, onTitle, terms, onTerm
         <div className="ht-btns">
           {final ? <Badge tone="ok" dot>Checked: every round counts out</Badge> : <Badge tone="outline">Being tried on its balloon…</Badge>}
           <span className="spacer" />
-          <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={terms} onChange={onTerms} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+          <TermsSwitch page="balls" value={terms} />
         </div>
         {!final && <p className="ht-note">This is a first draft: the stitches may still change until the ball has been tried on.</p>}
         <TermsNote text={text} />

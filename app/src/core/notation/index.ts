@@ -26,6 +26,7 @@ export { rewrite, type RewriteOptions } from './rewrite';
 export { tokenize } from './lexer';
 export type { Token } from './lexer';
 export { copyIn, termsLabel } from './copyTerms';
+export { designInTerms } from './patternTerms';
 export { baseFromWord, nameOf, suggestions, tchHeight, typeCounts, unknownStitchHint } from './vocab';
 
 export interface CompilePatternResult {

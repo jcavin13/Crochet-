@@ -131,7 +131,7 @@ export function LayerBuilder({ layers, spec, plan, result, params, selected, onS
                   {main && <RoundGlyph entries={(outs.filter((r) => !r.auto).pop() ?? main).entries} repeats={main.repeats} tone={main.class === 'flat' && !main.slackOnly ? 'flat' : 'off'} />}
                   <span className="dz-round__text">
                     <span className="dz-round__top">
-                      <span className="dz-round__name">{MOTIFS[ly.motif].label}</span>
+                      <span className="dz-round__name">{copy(MOTIFS[ly.motif].label)}</span>
                       {main && <RoundShapeBadge r={main} />}
                       {ly.locked && <Badge tone="outline"><LockIcon size={12} /> locked</Badge>}
                       {main?.doubled && <Badge tone="info">×2 repeats</Badge>}
@@ -228,15 +228,15 @@ function LayerDetail({
         <Select label={order === MOTIF_ORDER ? 'Motif' : 'Round'} value={ly.motif} onChange={(e) => set({ ...keepColor(ly), motif: e.target.value as MotifId, locked: false, ...(ly.regroup ? { regroup: ly.regroup } : {}) }, 'change motif')}>
           {order === MOTIF_ORDER ? (
             <>
-              <optgroup label="Doily motifs">{order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{MOTIFS[id].label}</option>)}</optgroup>
-              <optgroup label="Vintage techniques (from old pattern books)">{[...VINTAGE_ORDER, ...CATALOGUE_ORDER, ...CATALOGUE3_LAYERS].map((id) => <option key={id} value={id}>{MOTIFS[id].label} — after {MOTIFS[id].credit!.book.replace(/^The /, '').split(/[:(]/)[0].trim()}</option>)}</optgroup>
+              <optgroup label="Doily motifs">{order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{copy(MOTIFS[id].label)}</option>)}</optgroup>
+              <optgroup label="Vintage techniques (from old pattern books)">{[...VINTAGE_ORDER, ...CATALOGUE_ORDER, ...CATALOGUE3_LAYERS].map((id) => <option key={id} value={id}>{copy(MOTIFS[id].label)} — after {MOTIFS[id].credit!.book.replace(/^The /, '').split(/[:(]/)[0].trim()}</option>)}</optgroup>
             </>
-          ) : <optgroup label="Mandala rounds">{order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{MOTIFS[id].label}</option>)}</optgroup>}
+          ) : <optgroup label="Mandala rounds">{order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{copy(MOTIFS[id].label)}</option>)}</optgroup>}
           {ZONE_GROUPS.map((g) => (
             <optgroup key={g.zone} label={`Zone · ${g.zone}`}>
               {g.motifs.filter((id) => id !== 'centre' && id !== 'hub').map((id) => (
                 <option key={id} value={id} disabled={leaning(id as MotifId) && ly.motif !== id}>
-                  {MOTIFS[id as MotifId].label}{MOTIFS[id as MotifId].after ? ` — ${MOTIFS[id as MotifId].after}` : ''}{leaning(id as MotifId) ? ' (mirror off only)' : ''}
+                  {copy(MOTIFS[id as MotifId].label)}{MOTIFS[id as MotifId].after ? ` — ${MOTIFS[id as MotifId].after}` : ''}{leaning(id as MotifId) ? ' (mirror off only)' : ''}
                 </option>
               ))}
             </optgroup>

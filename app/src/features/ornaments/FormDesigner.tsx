@@ -38,7 +38,7 @@ const keptWord = (d: FormDesign, k: Settled, units: Units): string => {
   }
 };
 
-export interface FormDesignerProps { state: ShapeState; setState: (s: ShapeState) => void; units: Units; onUnits: (u: Units) => void; terms: Terms; onTerms: (t: Terms) => void; /** the choice of shape */ top: React.ReactNode; /** the page before this design was opened, for Undo */ before?: ShapeState }
+export interface FormDesignerProps { state: ShapeState; setState: (s: ShapeState) => void; units: Units; onUnits: (u: Units) => void; terms: Terms; /** the choice of shape */ top: React.ReactNode; /** the page before this design was opened, for Undo */ before?: ShapeState }
 export function FormDesigner({ state, setState, before, ...rest }: FormDesignerProps) {
   const [hist, setHist] = useState<History<ShapeState>>(() => (before ? record(historyOf(before), state) : historyOf(state))), histRef = useRef(hist); histRef.current = hist;
   const last = useRef<{ key?: string; at: number }>({ at: 0 });
@@ -102,7 +102,7 @@ const HOW: Readonly<Record<Shape, string>> = {
   lantern: 'A sleeve, crocheted from the top edge down and stiffened on the jar itself. It is drawn off when it is dry, so that the jar can be washed.',
 };
 /** The page for what is known so far. Without work of its own, so that it can be looked at in any state (page.test.tsx). */
-export function FormPage({ state, commit, it, barred, idle, lucky, units, onUnits, terms, onTerms, top, undo: onUndo, redo: onRedo }: FormPageProps) {
+export function FormPage({ state, commit, it, barred, idle, lucky, units, onUnits, terms, top, undo: onUndo, redo: onRedo }: FormPageProps) {
   const [tab, setTab] = useState<ResultTab>('pattern'), design = useMemo(() => designOf(state), [state]), { shape } = design, thing = THING[shape], plan = it.plan, final = it.stage === 'tried' && !it.busy, words = useMemo(() => luck(shape), [shape]);
   // the last one that has been on its form: its picture stays until the next is ready
   const kept = useRef<FormPlan | null>(null); if (final && plan) kept.current = plan;
@@ -142,7 +142,7 @@ export function FormPage({ state, commit, it, barred, idle, lucky, units, onUnit
         </div>
         <div className="lb-controls"><Controls state={state} commit={commit} barred={barred} units={units} onUnits={onUnits} /></div>
         <div ref={results} className="lb-outcome">
-          {plan && <Results plan={plan} text={text} final={final} laid={laid} title={state.design.title} onTitle={(t) => commit({ ...state, design: { ...state.design, title: cleanTitle(t) } }, 'title')} terms={terms} onTerms={onTerms} units={units} paint={state.paint} tab={tab} onTab={setTab} open={open} />}
+          {plan && <Results plan={plan} text={text} final={final} laid={laid} title={state.design.title} onTitle={(t) => commit({ ...state, design: { ...state.design, title: cleanTitle(t) } }, 'title')} terms={terms} units={units} paint={state.paint} tab={tab} onTab={setTab} open={open} />}
         </div>
       </div>
     </Page>

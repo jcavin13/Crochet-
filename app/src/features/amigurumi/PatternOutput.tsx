@@ -9,6 +9,7 @@ import { toastWhenSaved } from '@/app/savedToast';
 import { copyShareLink, savedDesign } from '@/features/designer/contract';
 import type { GeneratorCall } from '@/app/frozen/key';
 import type { FrozenEntry } from '@/app/frozen/manifest';
+import { TermsSwitch, useDesignText, usePageTerms } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 
 /** Save `text` to My patterns once per distinct text; returns the record id. */
@@ -28,7 +29,9 @@ export const saveLabel = (saved: { text: string } | null, text: string) => (save
 /** The generator call that made the text (kept with the saved pattern), and the frozen preset it is. */
 type DesignSource = { call?: GeneratorCall; entry?: FrozenEntry };
 
-export function PatternOutput({ text, maxHeight, compact, source }: { text: string; maxHeight?: number; compact?: boolean; source?: DesignSource }) {
+/** `text` as the designer writes it, in US terms; shown, copied and saved in the terms of the page. */
+export function PatternOutput({ text: written, maxHeight, compact, source }: { text: string; maxHeight?: number; compact?: boolean; source?: DesignSource }) {
+  const terms = usePageTerms('amigurumi'), text = useDesignText(written, terms);
   const navigate = useNavigate();
   const save = useSaveOnce(text, source);
   const [saved, setSaved] = useState<{ text: string; id: string } | null>(null);
@@ -50,6 +53,7 @@ export function PatternOutput({ text, maxHeight, compact, source }: { text: stri
           : problems.length === 0 ? <Badge tone="ok" dot>checks out</Badge>
           : <Badge tone="error" dot>{problems.length} problem{problems.length > 1 ? 's' : ''}</Badge>}
         <span className="spacer" />
+        <TermsSwitch page="amigurumi" value={terms} />
         <Button size="sm" icon="copy" onClick={copy}>Copy</Button>
         <Button size="sm" variant="ghost" onClick={() => copyShareLink(text)} title="A link that carries this pattern itself">Share link</Button>
         <Button size="sm" variant="primary" icon="download" onClick={() => { const id = save(); void toastWhenSaved(id, 'Saved to My patterns').then((ok) => { if (ok) setSaved({ text, id }); }); }}>

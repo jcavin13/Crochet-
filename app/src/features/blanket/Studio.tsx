@@ -8,7 +8,7 @@ import {
 } from '@/ui';
 import { patternHref } from '@/app';
 import { DesignerHeader, SaveOpen, START_WORDS } from '@/app/DesignerHeader';
-import { useLibrary, useCopy } from '@/store';
+import { useLibrary, useCopy, type Terms } from '@/store';
 import { toastWhenSaved } from '@/app/savedToast';
 import { ChartView } from '@/features/chart/ChartView';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
@@ -23,7 +23,8 @@ import {
   type BlanketState, type History, type Units,
 } from './state';
 import { useDesign } from './useDesign';
-import { patternText } from './withProject';
+import { patternText, sectionsIn } from './withProject';
+import { copyIn } from '@/core/notation';
 import { MiniPic, useNarrow } from '@/features/designer/MiniChart';
 import { FrozenNote, SeedNote, copyShareLink, savedDesign, seedWords } from '@/features/designer/contract';
 import { useFrozenText, type FrozenChoice } from '@/app/frozen/frozen';
@@ -35,6 +36,7 @@ import { BlanketPreview, borderWidened } from './Preview';
 import { CornerCloseUp, StitchThumb } from './Thumbs';
 import type { SimStatus } from '@/features/sim/SimView';
 import type { RegionReport } from '@/core/sim';
+import { TermsSwitch, useDesignText, usePageTerms } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 import { plainFlatness } from '@/core/flatness';
 
@@ -83,13 +85,15 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
     return () => window.removeEventListener('keydown', onKey);
   }, [doUndo, doRedo]);
 
-  const { design, pending, error } = useDesign(spec);
+  // (the designer writes US terms, whatever the page shows: the same design, the same frozen text)
+  const terms = usePageTerms('blanket', spec.terms), asked = useMemo<BlanketSpec>(() => (spec.terms === 'UK' ? { ...spec, terms: 'US' } : spec), [spec]);
+  const { design, pending, error } = useDesign(asked);
   const units = state.units;
   // an example opens from its frozen text (data/presets), anything else from the generator; only
   // once the design shown is the one asked for (the worker may still be on the previous spec)
-  const call = useMemo<GeneratorCall>(() => ({ generator: 'blanket', input: { spec } }), [spec]);
-  const shown = useFrozenText(pending || !design ? undefined : call, patternText(design), blanketTexts);
-  const { actions, openCounter } = useSaveOpen(design, shown.text, pending ? undefined : { call, entry: shown.latest ? undefined : shown.entry });
+  const call = useMemo<GeneratorCall>(() => ({ generator: 'blanket', input: { spec: asked } }), [asked]);
+  const shown = useFrozenText(pending || !design ? undefined : call, patternText(design), blanketTexts), text = useDesignText(shown.text, terms);
+  const { actions, openCounter } = useSaveOpen(design, text, pending ? undefined : { call, entry: shown.latest ? undefined : shown.entry });
   const c2c = spec.construction === 'rect' && spec.body.pattern === C2C_ID;
 
   const summary = design && (
@@ -133,7 +137,7 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
   );
 
   const results = design ? (
-    <Results design={design} spec={spec} state={state} patch={patch} edit={edit} pending={pending} openCounter={openCounter} frozen={shown} />
+    <Results design={design} spec={spec} state={state} patch={patch} edit={edit} pending={pending} openCounter={openCounter} frozen={shown} text={text} terms={terms} />
   ) : (
     <Card className="bk-card"><p className="muted">{error ? `Could not design this blanket: ${error}` : 'Designing…'}</p></Card>
   );
@@ -349,9 +353,9 @@ function BodyStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; desig
             <dt>Multiple</dt><dd>{pat.multiple === 1 ? 'any number' : `${pat.multiple}${pat.plus ? ` + ${pat.plus}` : ''}`} sts</dd>
             <dt>Row repeat</dt><dd>{pat.rowRepeat === 1 ? 'every row the same' : `${pat.rowRepeat} rows`}</dd>
             <dt>Drape</dt><dd>{pat.drape}, {pat.texture}</dd>
-            <dt>Yarn appetite</dt><dd>{pat.yarnFactor >= 1.2 ? 'hungry' : pat.yarnFactor <= 0.75 ? 'thrifty' : 'average'} (×{pat.yarnFactor.toFixed(2)} of plain sc)</dd>
+            <dt>Yarn appetite</dt><dd>{pat.yarnFactor >= 1.2 ? 'hungry' : pat.yarnFactor <= 0.75 ? 'thrifty' : 'average'} (×{pat.yarnFactor.toFixed(2)} of plain {copy('sc')})</dd>
           </dl>
-          <p className="small bk-note"><Icon name="info" size={16} /> {pat.edge}</p>
+          <p className="small bk-note"><Icon name="info" size={16} /> {copy(pat.edge)}</p>
           {preview.length > 0 && (
             <div className="bk-repeat">
               <span className="small muted">Row repeat</span>
@@ -701,12 +705,12 @@ function perColourEstimate(design: BlanketDesign): YarnEstimate | undefined {
   }
 }
 
-function Results({ design, spec, state, patch, edit, pending, openCounter, frozen }: {
+function Results({ design, spec, state, patch, edit, pending, openCounter, frozen, text, terms }: {
   design: BlanketDesign; spec: BlanketSpec; state: BlanketState; patch: (p: Partial<BlanketState>) => void; edit: Edit; pending: boolean; openCounter: () => void;
-  /** the text saved and copied: an example's frozen text, else the design's */
-  frozen: FrozenChoice;
+  /** an example's frozen text, else the design's; `text`: the same in the page's terms, as it is saved and copied */
+  frozen: FrozenChoice; text: string; terms: Terms;
 }) {
-  const units = state.units;
+  const units = state.units, copy = useCopy();
   const estimate = useMemo(() => perColourEstimate(design), [design]);
   // the 3D view's per-region verdict (body / sides / corners), read from its status (B4)
   const [sim, setSim] = useState<{ regions?: RegionReport; phase?: string; approx?: boolean } | undefined>();
@@ -724,7 +728,7 @@ function Results({ design, spec, state, patch, edit, pending, openCounter, froze
   const colorLabels = useMemo(() => Object.fromEntries(spec.palette.map((c) => [c.key, { label: `${c.key} · ${c.name}`, css: c.hex }])), [spec.palette]);
   const hours = design.timeMin / 60;
   const shown = design.warnings.filter((w) => !w.startsWith('Pattern check'));
-  const sections = design.sections.filter((s) => s.kind !== 'header');
+  const parts = useMemo(() => sectionsIn(design, terms), [design, terms]), sections = parts.filter((s) => s.kind !== 'header'), swatchText = useDesignText(design.swatchText, terms);
   const print = () => {
     document.body.classList.add('bk-printing');
     window.print();
@@ -745,16 +749,16 @@ function Results({ design, spec, state, patch, edit, pending, openCounter, froze
       <div className="bk-stats">
         <Stat k="Finished" v={`${fmtLen(design.size.achieved.widthCm, units)} × ${fmtLen(design.size.achieved.heightCm, units)}`} hint={`target ${fmtLen(design.size.target.widthCm, units)} × ${fmtLen(design.size.target.heightCm, units)}`} />
         {design.project?.status === 'ok' && design.project.totals
-          ? <Stat k="Stitches" v={design.project.totals.stitches.toLocaleString('en')} hint={`${design.project.totals.nodes.toLocaleString('en')} with chains, sl sts and ${design.project.totals.joinStitches.toLocaleString('en')} join stitches (compiled)`} />
-          : <Stat k="Stitches" v={design.counts.stitches.toLocaleString('en')} hint={`${design.counts.nodes.toLocaleString('en')} with chains & sl sts`} />}
+          ? <Stat k="Stitches" v={design.project.totals.stitches.toLocaleString('en')} hint={`${design.project.totals.nodes.toLocaleString('en')} with chains, ${copy('sl sts')} and ${design.project.totals.joinStitches.toLocaleString('en')} join stitches (compiled)`} />
+          : <Stat k="Stitches" v={design.counts.stitches.toLocaleString('en')} hint={`${design.counts.nodes.toLocaleString('en')} with chains & ${copy('sl sts')}`} />}
         <Stat k={spec.construction === 'rect' ? 'Rows + rounds' : spec.construction === 'motif' ? 'Motifs' : 'Rounds'} v={spec.construction === 'rect' ? `${design.counts.rows} + ${design.counts.rounds}` : spec.construction === 'motif' ? String(spec.motif.cols * spec.motif.rows) : String(design.counts.rounds)} />
         <Stat k="Time" v={hours < 1 ? `${Math.round(design.timeMin)} min` : `≈ ${hours < 10 ? hours.toFixed(1) : Math.round(hours)} h`} hint={`at ${spec.spm ?? 20} sts/min (a guess — set yours below)`} />
       </div>
 
       {(shown.length > 0 || design.checks.notes.length > 0) && (
         <Card className="bk-card">
-          {shown.length > 0 && <ul className="bk-warn">{shown.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{w}</span></li>)}</ul>}
-          <ul className="bk-notes">{design.checks.notes.map((n, i) => <li key={i}>{plainFlatness(n)}</li>)}</ul>
+          {shown.length > 0 && <ul className="bk-warn">{shown.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{copy(w)}</span></li>)}</ul>}
+          <ul className="bk-notes">{design.checks.notes.map((n, i) => <li key={i}>{copy(plainFlatness(n))}</li>)}</ul>
         </Card>
       )}
 
@@ -776,7 +780,7 @@ function Results({ design, spec, state, patch, edit, pending, openCounter, froze
             </tbody>
           </table>
           {design.project
-            ? <MotifProjectNote project={design.project} />
+            ? <MotifProjectNote project={design.project} terms={terms} />
             : <p className="small muted">{MOTIF_JOINS.find((j) => j.id === spec.motif.join)?.text}</p>}
           <Link className="bk-sugg" to={`/motifs?tab=layout&w=${Math.round(spec.size.widthCm)}&h=${Math.round(spec.size.heightCm)}`}><b>More in the Motif designer →</b> <span className="muted">other tilings, several motifs, a border round the blanket, the join fit per seam.</span></Link>
         </Card>
@@ -792,18 +796,18 @@ function Results({ design, spec, state, patch, edit, pending, openCounter, froze
           <span className="bk-label">Written pattern</span>
           <span className="small muted">{design.project?.status === 'ok' ? `the whole blanket as one project: ${design.project.totals?.nodes.toLocaleString('en')} stitches incl. joins, no errors${design.project.scaled ? ' (checked on exact patches)' : ''}` : design.compiled === 'full' ? `checked: ${design.counts.nodes.toLocaleString('en')} stitches and chains, no errors` : 'full text; checked on a swatch (too big to compile whole)'}</span>
           <span className="spacer" />
-          <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={spec.terms ?? 'US'} onChange={(terms) => edit({ terms })} options={[{ value: 'US', label: 'US' }, { value: 'UK', label: 'UK' }]} />
-          <Button size="sm" icon="copy" onClick={() => navigator.clipboard.writeText(frozen.text).then(() => toast('Pattern copied'), () => toast('Copy failed', { tone: 'error' }))}>Copy</Button>
+          <TermsSwitch page="blanket" value={terms} />
+          <Button size="sm" icon="copy" onClick={() => navigator.clipboard.writeText(text).then(() => toast('Pattern copied'), () => toast('Copy failed', { tone: 'error' }))}>Copy</Button>
           <Button size="sm" onClick={print}>Print</Button>
         </div>
         <FrozenNote chosen={frozen} />
         {frozen.text !== patternText(design) ? (
-          <pre className="bk-code bk-code bk-project" tabIndex={0} aria-label="Example pattern as published">{frozen.text}</pre>
+          <pre className="bk-code bk-code bk-project" tabIndex={0} aria-label="Example pattern as published">{text}</pre>
         ) : design.project?.status === 'ok' ? (
-          <><TermsNote text={design.project.text} />
-          <WrittenText className="bk-code bk-code bk-project" ariaLabel="Project pattern" text={design.project.text} /></>
+          <><TermsNote text={text} />
+          <WrittenText className="bk-code bk-code bk-project" ariaLabel="Project pattern" text={text} /></>
         ) : <>
-        <WrittenText className="bk-code bk-code" ariaLabel="Pattern header" text={design.sections[0]?.text ?? ''} headerOnly />
+        <WrittenText className="bk-code bk-code" ariaLabel="Pattern header" text={parts[0]?.text ?? ''} headerOnly />
         {sections.map((s, i) => (
           <details key={i} className="bk-section" open={i < 2 || undefined}>
             <summary className="bk-label">{s.title}</summary>
@@ -833,7 +837,7 @@ function Results({ design, spec, state, patch, edit, pending, openCounter, froze
         {(design.project?.view ?? design.swatch) && state.showSim && (
           <div className="bk-sim"><Suspense fallback={<p className="small muted">Loading the 3D view…</p>}><SimView pattern={design.project?.view ?? design.swatch!} params={design.params} controls onStatus={onSimStatus} {...(relaxed ? { blocked: false } : {})} /></Suspense></div>
         )}
-        {(state.showChart || state.showSim) && <pre className="bk-code bk-code bk-swatch-text">{design.swatchText}</pre>}
+        {(state.showChart || state.showSim) && <pre className="bk-code bk-code bk-swatch-text">{swatchText}</pre>}
       </Card>
     </div>
   );
@@ -887,7 +891,7 @@ function RegionsCard({ sim, on, onShow, whole }: { sim?: { regions?: RegionRepor
 }
 
 /** A motif blanket's compiled project: the verified badge and how each motif joins. */
-function MotifProjectNote({ project }: { project: NonNullable<BlanketDesign['project']> }) {
+function MotifProjectNote({ project, terms }: { project: NonNullable<BlanketDesign['project']>; terms: Terms }) {
   return (
     <div className="bk-project-note">
       <p className="small"><Badge tone={project.tone === 'ok' ? 'ok' : project.tone === 'error' ? 'error' : 'warning'}>{project.tone === 'ok' ? 'Verified' : 'Check'}</Badge> {project.badge}</p>
@@ -901,7 +905,7 @@ function MotifProjectNote({ project }: { project: NonNullable<BlanketDesign['pro
       {project.guide.length > 0 && (
         <details className="small">
           <summary>How each motif joins</summary>
-          <ol className="bk-guide">{project.guide.map((g, i) => <li key={i}><b>{g.label}</b> <span className="muted">({g.names})</span>{g.text && <p className="bk-guide__rnd">{g.text}</p>}</li>)}</ol>
+          <ol className="bk-guide">{project.guide.map((g, i) => <li key={i}><b>{g.label}</b> <span className="muted">({g.names})</span>{g.text && <p className="bk-guide__rnd">{copyIn(g.text, terms)}</p>}</li>)}</ol>
         </details>
       )}
     </div>

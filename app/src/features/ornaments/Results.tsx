@@ -1,5 +1,6 @@
 /** The written pattern with what comes after the crochet, its chart, the form to print, the thread, and the pages to print. */
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { TermsSwitch } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 import { WrittenText } from '@/app/WrittenText';
 import { fitted, makingForm, makingUp, pieceText, sheetsOf, type FormPlan } from '@/core/form';
@@ -18,9 +19,9 @@ import { both, ITS_FORM, THING } from './words';
 
 export type ResultTab = 'pattern' | 'chart' | 'form' | 'thread';
 
-export function Results({ plan, text, final, laid, title, onTitle, terms, onTerms, units, paint, tab, onTab, open }: {
+export function Results({ plan, text, final, laid, title, onTitle, terms, units, paint, tab, onTab, open }: {
   plan: FormPlan; /** in the terms chosen */ text: string; /** tried on its form: this is the pattern */ final: boolean; laid: Laid | null;
-  title: string; onTitle: (t: string) => void; terms: Terms; onTerms: (t: Terms) => void; units: Units; paint: string; tab: ResultTab; onTab: (t: ResultTab) => void; open: (feature: string) => void;
+  title: string; onTitle: (t: string) => void; terms: Terms; units: Units; paint: string; tab: ResultTab; onTab: (t: ResultTab) => void; open: (feature: string) => void;
 }) {
   const d = plan.design, thing = THING[d.shape], jar = d.shape === 'lantern', [chart, setChart] = useState(false), [paper, setPaper] = useState<'pattern' | 'form' | null>(null), [half, setHalf] = useState('0'), k = plan.pieces.length > 1 ? Number(half) : 0;
   const drawn = useMemo(() => (chart && final ? compilePattern(pieceText(plan, k)).pattern ?? null : null), [chart, final, plan.pieces, k]), sheets = useMemo(() => (final ? sheetsOf(plan) : []), [final, plan.pieces, d.title]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -34,7 +35,7 @@ export function Results({ plan, text, final, laid, title, onTitle, terms, onTerm
         <div className="ht-btns">
           {final ? <Badge tone="ok" dot>Checked: every round counts out</Badge> : <Badge tone="outline">Being tried on its {ITS_FORM[d.shape]}…</Badge>}
           <span className="spacer" />
-          <SegmentedControl<Terms> label="Pattern written in" value={terms} onChange={onTerms} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+          <TermsSwitch page="ornaments" value={terms} />
         </div>
         {!final && <p className="ht-note">This is a first draft: the stitches may still change until it has been tried on.</p>}
         <TermsNote text={text} />

@@ -1,6 +1,7 @@
 /** The page of the name snowflakes (#/names): one field, the snowflake at once, what each letter did, the pattern, and the family. */
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { DesignerHeader } from '@/app/DesignerHeader';
+import { TermsSwitch } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 import type { GeneratorCall } from '@/app/frozen/key';
 import { snowflakeTemplateSvg } from '@/core/generate/snowflake';
@@ -149,7 +150,7 @@ function Results({ made, now, state, patch, firstTab, open, onPrint }: { made: M
         <div className="ht-btns">
           {now ? <Badge tone="ok" dot>Checked: every round counts out</Badge> : <Badge tone="outline">Counting…</Badge>}
           <span className="spacer" />
-          <SegmentedControl<Terms> label="Pattern written in" value={state.terms} onChange={(terms) => patch({ terms })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+          <TermsSwitch page="names" value={state.terms} />
         </div>
         <TermsNote text={made.text} />
         <Written made={made} />

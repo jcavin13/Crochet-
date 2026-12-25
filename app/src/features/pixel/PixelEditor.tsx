@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } f
 import { useNavigate } from 'react-router-dom';
 import { patternHref } from '@/app';
 import { PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE } from '@/app/newFeatures';
+import { TermsSwitch } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 import { PALETTES, paletteFrom } from '@/core/blanket/colors';
 import { analyzeFlatness, plainFlatness } from '@/core/flatness';
@@ -1402,15 +1403,7 @@ export function PixelEditor({
         </summary>
         <div className="px-details__body">
           <div className="px-toolbar">
-            <SegmentedControl<'US' | 'UK'>
-              label="Pattern written in"
-              value={state.terms}
-              onChange={(terms) => patchState({ terms })}
-              options={[
-                { value: 'US', label: 'US terms' },
-                { value: 'UK', label: 'UK terms' },
-              ]}
-            />
+            <TermsSwitch page="pixel" value={state.terms} />
             <span className="px-toolbar__spacer" />
             <Button
               size="sm"

@@ -7,6 +7,8 @@ import { ballsNeeded, formatLength, formatMass } from '@/core/yarn';
 import { checkBadge, hoursText, projectText, type LayoutPlan } from '@/core/motif/layout';
 import type { WireCheck } from './projectCheck';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
+import { usePageTerms, usePageWords } from '@/app/pageTerms';
+import { designInTerms } from '@/core/notation';
 import { useSettings } from '@/store';
 import { Badge, Button, Card, Icon, IconButton, Slider, toast } from '@/ui';
 import { LayoutPreview, exportPng, exportSvg, type PreviewHandle } from './LayoutPreview';
@@ -98,11 +100,12 @@ function download(name: string, blob: Blob) {
 }
 
 export function useExport(plan: LayoutPlan, preview: React.RefObject<PreviewHandle | null>) {
+  const terms = usePageTerms('motifs'), words = usePageWords('motifs');
   const slug = plan.spec.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'layout';
   return {
     svg: () => { const s = preview.current?.svg(); if (s) download(`${slug}.svg`, new Blob([exportSvg(s, plan)], { type: 'image/svg+xml' })); },
     png: async () => { const s = preview.current?.svg(); if (!s) return; const b = await exportPng(s, plan); if (b) download(`${slug}.png`, b); else toast('Could not render the PNG', { tone: 'error' }); },
-    copy: () => navigator.clipboard.writeText(projectText(plan, { yarnUnits: useSettings.getState().yarnUnits as 'metric' | 'imperial' })).then(() => toast('Project copied as text'), () => toast('Copy failed', { tone: 'error' })),
+    copy: () => navigator.clipboard.writeText(words(projectText(plan, { yarnUnits: useSettings.getState().yarnUnits as 'metric' | 'imperial' })).replace(/^terms: US$/gm, `terms: ${terms}`)).then(() => toast('Project copied as text'), () => toast('Copy failed', { tone: 'error' })),
   };
 }
 
@@ -121,6 +124,7 @@ export function ProjectSheet({ plan, onClose, check }: { plan: LayoutPlan; onClo
   const y = plan.yarn;
   const ry = y.yarn!;
   const yu = (useSettings((s) => s.yarnUnits) ?? 'metric') as 'metric' | 'imperial';
+  const terms = usePageTerms('motifs'), words = usePageWords('motifs');
   const used = [...new Set(plan.totals.rows.map((r) => r.design))].map((id) => plan.designs[id]).filter(Boolean);
   const j = plan.joining;
   return (
@@ -186,17 +190,17 @@ export function ProjectSheet({ plan, onClose, check }: { plan: LayoutPlan; onClo
           {used.map((d) => (
             <div key={d.id} className="ml-sheet__motif">
               <b>{d.title}</b> <span className="small muted">{fmt(2 * d.edge.apothemMm, u, 1)} across · {d.edge.stitchesPerSide} {d.edge.stitch} per side</span>
-              <pre className="ml-code">{d.text.split('\n').filter((l) => l.trim() && !/^(title|colors):/i.test(l)).join('\n')}</pre>
+              <pre className="ml-code">{designInTerms(d.text, terms).split('\n').filter((l) => l.trim() && !/^(title|colors):/i.test(l)).join('\n')}</pre>
             </div>
           ))}
         </section>
         <section className="ml-sheet__sec">
-          <h3>Joining: {j.method.name}</h3>
+          <h3>Joining: {words(j.method.name)}</h3>
           <p className="small">{j.seams} seams, {(j.seamMm / 1000).toFixed(1)} m in all{j.pointJoins ? `, ${j.pointJoins} touch points` : ''}; joining colour {plan.colors[plan.spec.join.color]?.name ?? plan.spec.join.color}; about {Math.round(j.cost.meters * plan.spec.copies)} m of yarn.</p>
-          {j.perSeam.map((s) => <p key={s.label} className="small"><b>{s.label}:</b> {s.text}</p>)}
+          {j.perSeam.map((s) => <p key={s.label} className="small"><b>{s.label}:</b> {words(s.text)}</p>)}
           {ok && check!.guide.length > 0
-            ? check!.guide.map((g, i) => <p key={i} className="small"><b>{g.label}</b> ({g.names}){g.text ? <>: <span className="ml-sheet__rnd">{g.text}</span></> : '.'}</p>)
-            : j.jaygRounds.map((r) => <p key={r.design + r.sides} className="small"><b>Last round, {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {r.text}</p>)}
+            ? check!.guide.map((g, i) => <p key={i} className="small"><b>{g.label}</b> ({g.names}){g.text ? <>: <span className="ml-sheet__rnd">{words(g.text)}</span></> : '.'}</p>)
+            : j.jaygRounds.map((r) => <p key={r.design + r.sides} className="small"><b>Last round, {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {words(r.text)}</p>)}
           {ok && check!.emit.fallbacks.map((f, i) => <p key={`f${i}`} className="small"><b>Not checked ({f.what}):</b> {f.why}</p>)}
           <ol className="ml-steps small">{compressSteps(j.assembly.summary ?? j.assembly.steps).map((s, i) => <li key={i}>{s}</li>)}</ol>
           <p className="small muted">The numbers on the layout are the order, motif by motif.</p>
@@ -205,8 +209,8 @@ export function ProjectSheet({ plan, onClose, check }: { plan: LayoutPlan; onClo
           <section className="ml-sheet__sec">
             <h3>Border <span className="small muted">({ok && check!.border.compiled ? 'compiled' : 'estimate'})</span></h3>
             {ok && check!.border.compiled
-              ? <>{check!.border.lines.map((t, i) => <p key={i} className="small ml-sheet__rnd">{t}</p>)}{check!.border.words.map((t, i) => <p key={`w${i}`} className="small">{t}</p>)}</>
-              : plan.border.text.map((t, i) => <p key={i} className="small">{t}</p>)}
+              ? <>{check!.border.lines.map((t, i) => <p key={i} className="small ml-sheet__rnd">{words(t)}</p>)}{check!.border.words.map((t, i) => <p key={`w${i}`} className="small">{words(t)}</p>)}</>
+              : plan.border.text.map((t, i) => <p key={i} className="small">{words(t)}</p>)}
           </section>
         )}
         <footer className="ml-sheet__foot small muted">

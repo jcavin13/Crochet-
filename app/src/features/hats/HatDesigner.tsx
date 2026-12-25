@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCompiled } from '@/app';
 import { DesignerHeader, START_WORDS } from '@/app/DesignerHeader';
+import { useDesignText, usePageTerms } from '@/app/pageTerms';
 import { HAT_STYLES, planHat, type HatPlan, type StyleId } from '@/core/hat';
 import { SeedNote } from '@/features/designer/contract';
 import { useSaveOpen } from '@/features/designer/DoilyDesigner';
@@ -70,7 +71,7 @@ export function HatDesigner({ state, setState, start, onStarted }: { state: Hats
   useEffect(() => { if (!made.error) good.current = made.value; }, [made]);
   const plan = made.value;
   const compiled = useCompiled(plan.text, 200);
-  const { actions, open } = useSaveOpen(plan.text);
+  const terms = usePageTerms('hats'), text = useDesignText(plan.text, terms), { actions, open } = useSaveOpen(text);
   const results = useRef<HTMLDivElement>(null), notes = useRef<HTMLDivElement>(null);
   const show = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 
@@ -80,7 +81,7 @@ export function HatDesigner({ state, setState, start, onStarted }: { state: Hats
   const size = <SizeNotes at={notes} plan={plan} units={state.units} />;
   const outcome = (
     <div ref={results} className="ht-outcome">
-      <Results plan={plan} units={state.units} tab={tab} onTab={setTab} compiled={compiled} open={open} title={state.design.title}
+      <Results plan={plan} text={text} terms={terms} units={state.units} tab={tab} onTab={setTab} compiled={compiled} open={open} title={state.design.title}
         onTitle={(t) => commit({ ...edit(state, { title: cleanTitle(t) }) }, 'title')} />
     </div>
   );
