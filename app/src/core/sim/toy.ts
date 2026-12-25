@@ -76,6 +76,21 @@ function upright(X: Float64Array, s: ClosedSurface, net: Network): Shape {
   return { kind: 'stuffed', X: Y, surface: s, R, Z, rim, rimR: R[R.length - 1], w: npMean(Array.from(net.width)), h: npMean(rim.map((i) => net.height[i])) };
 }
 
+/**
+ * A bent part that is sewn on by its open edge: z runs across the edge, whose middle is the origin of x and y, for it is the edge
+ * that lies on the other piece, not the middle of the part.
+ */
+function byItsEdge(S: Shape): Shape {
+  const P = S.rim.map((i) => at(S.X, i)), c = mean(P);
+  let a: V = [0, 0, 0];
+  P.forEach((p, k) => { a = add(a, cross(sub(p, c), sub(P[(k + 1) % P.length], c))); });
+  a = unit(a);
+  if (dot(sub(c, mean(S.surface!.rounds[Math.max(0, S.surface!.rounds.length - 4)].map((i) => at(S.X, i)))), a) < 0) a = [-a[0], -a[1], -a[2]];
+  const e1 = unit(across(sub(P[0], c), a)), e2 = cross(a, e1), top = S.Z[S.Z.length - 1], Y = new Float64Array(S.X.length);
+  for (let i = 0; i < Y.length / 3; i++) { const v = sub(at(S.X, i), c); Y[3 * i] = dot(v, e1); Y[3 * i + 1] = dot(v, e2); Y[3 * i + 2] = dot(v, a) + top; }
+  return { ...S, X: Y, rimR: npMean(S.rim.map((i) => Math.hypot(Y[3 * i], Y[3 * i + 1]))) };
+}
+
 /** How far along the fabric the stitches of every round lie from the first ring. */
 const reach = (net: Network, rounds: number[][]) => { let s = 0; return rounds.map((ids) => (s += npMean(ids.map((i) => net.height[i])))); };
 
@@ -454,7 +469,8 @@ export function setupToy(net: Network, cfg: SimConfig, o: StuffOptions, stuff: (
   let whole: { X: Float64Array; report: ToyReport } | null = null, done = 0;
 
   const assemble = () => {
-    for (const [key, j] of jobs) shapes.set(key, upright(j.job.positions(), j.surface, j.net));
+    for (const [key, j] of jobs) { const S = upright(j.job.positions(), j.surface, j.net); shapes.set(key, j.job.bent && j.surface.end === 'sewn' ? byItsEdge(S) : S); }
+    const isBent = (id: number) => !!jobs.get(keyOf.get(id)!)?.job.bent;
     const placed = new Map<number, Placed>(), resting: string[] = [], shape = (id: number) => shapes.get(keyOf.get(id)!)!;
     const put = (id: number, X: Float64Array, straight: boolean) => {
       const S = shape(id), T = S.surface ? triangles(S.surface, X) : new Float64Array(0);
@@ -481,7 +497,7 @@ export function setupToy(net: Network, cfg: SimConfig, o: StuffOptions, stuff: (
       const X = new Float64Array(S.X.length), wide = Math.max(...S.R, S.rimR), dx = P.id === held ? 0 : right + 1.3 * wide;
       right = dx + 1.3 * wide;
       for (let i = 0; i < X.length / 3; i++) { const u = at(S.X, i), z = add(add(add([dx, 0, 0], x, u[0]), y, u[1]), a, u[2]); X[3 * i] = z[0]; X[3 * i + 1] = z[1]; X[3 * i + 2] = z[2]; }
-      put(P.id, X, true);
+      put(P.id, X, !isBent(P.id));
     }
     // then every part whose piece is already there
     const todo = sew.parts.filter((p) => keyOf.has(p.piece));
@@ -491,7 +507,7 @@ export function setupToy(net: Network, cfg: SimConfig, o: StuffOptions, stuff: (
         const Q = placed.get(p.to);
         if (!Q || placed.has(p.piece) || !Q.nT) continue;
         const S = shape(p.piece), first = pieces[p.piece].firstRound, firstOf = pieces[p.to].firstRound;
-        if (p.how === 'open') { const r = placeOpen(net, p, S, Q, first, firstOf); if (r.resting) resting.push(pieces[p.piece].name); put(p.piece, r.X, !r.bent); }
+        if (p.how === 'open') { const r = placeOpen(net, p, S, Q, first, firstOf); if (r.resting) resting.push(pieces[p.piece].name); put(p.piece, r.X, !r.bent && !isBent(p.piece)); }
         else if (p.how === 'round') put(p.piece, placeRound(net, p, S, Q, first, firstOf), true);
         else if (p.how === 'shut') { const r = placeShut(net, p, S, Q, firstOf); if (r.resting) resting.push(pieces[p.piece].name); put(p.piece, r.X, false); }
         else if (p.how === 'flat') { const r = placeFlat(net, p, S, Q, firstOf); if (r.resting) resting.push(pieces[p.piece].name); put(p.piece, r.X, false); }

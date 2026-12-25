@@ -4,6 +4,7 @@
  * take. Units: cells. Pure.
  */
 import { same } from '../sim/detmath';
+import type { P3, Tree3 } from './cut';
 import type { Outline, P2 } from './outline';
 
 export interface Mid { x: number; y: number; r: number }
@@ -11,8 +12,6 @@ export interface Mid { x: number; y: number; r: number }
 export interface Limb { a: number; b: number; line: Mid[] }
 export interface Tree { nodes: (Mid & { tip?: P2 })[]; limbs: Limb[] }
 
-const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
-export const lengthOf = (l: readonly Mid[]) => { let s = 0; for (let k = 1; k < l.length; k++) s += far(l[k - 1], l[k]); return s; };
 
 /** `least`: a limb must have at least this much of the contour round it (cells). */
 export function middleOf(o: Outline, least: number): Tree {
@@ -88,51 +87,5 @@ export function middleOf(o: Outline, least: number): Tree {
   return { nodes, limbs };
 }
 
-/* ------------------------------------------------------------------ tidying */
-
-export const limbsAt = (t: Tree, n: number) => t.limbs.map((l, k) => ({ l, k })).filter(({ l }) => l.a === n || l.b === n).map((x) => x.k);
-export const other = (l: Limb, n: number) => (l.a === n ? l.b : l.a);
-/** A limb's line starting at node n. */
-export const leaving = (l: Limb, n: number): Mid[] => (l.a === n ? l.line : [...l.line].reverse());
-
-/** How far an end sticks out of the circle it grows from. */
-export function sticksOut(t: Tree, limb: number, from: number): number {
-  const l = t.limbs[limb], tip = t.nodes[other(l, from)], j = t.nodes[from], end = tip.tip ? { x: tip.tip[0], y: tip.tip[1] } : tip;
-  return far(end, j) - j.r;
-}
-
-/** Limbs shorter than `least` go, the shortest first; circles that lie in one another become one place; what then runs on is one limb. */
-export function tidied(t0: Tree, least: number): { tree: Tree; dropped: { x: number; y: number; out: number }[] } {
-  const t: Tree = { nodes: t0.nodes.map((n) => ({ ...n })), limbs: t0.limbs.map((l) => ({ ...l, line: [...l.line] })) }, dropped: { x: number; y: number; out: number }[] = [];
-  const joinUp = () => {
-    for (let n = 0; n < t.nodes.length; n++) {
-      const at = limbsAt(t, n);
-      if (at.length !== 2 || at[0] === at[1]) continue;
-      const [a, b] = at.map((k) => t.limbs[k]), A = [...leaving(a, n)].reverse(), B = leaving(b, n), one: Limb = { a: other(a, n), b: other(b, n), line: [...A, ...B.slice(1)] };
-      t.limbs = t.limbs.filter((l) => l !== a && l !== b); t.limbs.push(one); n = -1;
-    }
-  };
-  joinUp();
-  for (;;) {
-    let worst = -1, least1 = least;
-    t.limbs.forEach((l, k) => {
-      for (const [from, end] of [[l.a, l.b], [l.b, l.a]]) if (limbsAt(t, end).length === 1 && limbsAt(t, from).length > 2) { const s = sticksOut(t, k, from); if (s < least1) { least1 = s; worst = k; } }
-    });
-    if (worst < 0) break;
-    const l = t.limbs[worst], end = limbsAt(t, l.b).length === 1 ? l.b : l.a, e = t.nodes[end];
-    dropped.push({ x: e.tip?.[0] ?? e.x, y: e.tip?.[1] ?? e.y, out: least1 });
-    t.limbs.splice(worst, 1); joinUp();
-  }
-  // places whose circles overlap by more than half: one place
-  for (;;) {
-    const k = t.limbs.findIndex((l) => limbsAt(t, l.a).length > 2 && limbsAt(t, l.b).length > 2 && l.a !== l.b && lengthOf(l.line) < 0.75 * Math.max(t.nodes[l.a].r, t.nodes[l.b].r));
-    if (k < 0) break;
-    const l = t.limbs[k], A = t.nodes[l.a], B = t.nodes[l.b], keep = A.r >= B.r ? l.a : l.b, gone = keep === l.a ? l.b : l.a, C = t.nodes[keep];
-    t.limbs.splice(k, 1);
-    // of two as large, the middle between them
-    if (Math.abs(A.r - B.r) < 0.12 * C.r) { C.x = (A.x + B.x) / 2; C.y = (A.y + B.y) / 2; }
-    for (const m of t.limbs) { if (m.a === gone) { m.a = keep; m.line[0] = { ...C }; } if (m.b === gone) { m.b = keep; m.line[m.line.length - 1] = { ...C }; } }
-    joinUp();
-  }
-  return { tree: t, dropped };
-}
+/** The same tree in space, in the plane y = 0: x to the right, z up. */
+export const inSpace = (t: Tree): Tree3 => ({ nodes: t.nodes.map((q) => ({ p: [q.x, 0, q.y], r: q.r, ...(q.tip ? { tip: [q.tip[0], 0, q.tip[1]] as P3 } : {}) })), limbs: t.limbs.map((l) => ({ a: l.a, b: l.b, line: l.line.map((q) => ({ p: [q.x, 0, q.y], r: q.r })) })) });

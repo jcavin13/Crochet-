@@ -7,8 +7,8 @@ import { stitchParam } from '../params';
 import { hatYarn } from '../hat/yarns';
 import { paramsFromGauge } from '../amigurumi';
 import { same } from '../sim/detmath';
-import { add, cutUp, dot, len, sub, type Cut, type Form, type P3, type Tree3 } from './cut';
-import { middleOf, sticksOut, tidied, limbsAt, type Tree } from './middle';
+import { add, cutUp, dot, len, limbsAt, sticksOut, sub, tidied, type Cut, type Form, type P3, type Tree3 } from './cut';
+import { inSpace, middleOf } from './middle';
 import { readOutline, type Outline, type P2 } from './outline';
 import { planParts, type AnyPlan, type Held, type Making } from './plan';
 
@@ -60,7 +60,7 @@ function sliced(o: Outline, c: P2, angle: number): Turned {
 export function planDrawing(drawn: readonly P2[], making: Making, want: Build = 'auto', names?: readonly string[]): DrawnPlan {
   const o = readOutline(drawn), base = hatYarn(making.yarnId)!, params = making.gauge ? paramsFromGauge(making.gauge, 'sc', base, making.hookMm) : base, sc = stitchParam(params, 'sc'), mm = (making.sizeCm * 10) / o.long, st = (1.08 * sc.width) / mm, row = (1.08 * sc.height) / mm;
   const perimeter = o.step * o.line.length;
-  const { tree, dropped } = tidied(middleOf(o, Math.max(0.045 * perimeter, 3 * st)), Math.max(1.6 * row, 0.02 * o.long));
+  const { tree, dropped } = tidied(inSpace(middleOf(o, Math.max(0.045 * perimeter, 3 * st))), Math.max(1.6 * row, 0.02 * o.long));
   const notes = [...o.notes];
   const big = dropped.filter((d) => d.out > 0.06 * o.long).length;
   if (big) notes.push(`${big === 1 ? 'A small bump of your drawing is' : `${big} small bumps of your drawing are`} smaller than two rounds and left out.`);
@@ -84,8 +84,7 @@ export function planDrawing(drawn: readonly P2[], making: Making, want: Build = 
     return { plan, outline: o, build, both: true, view: 'front', roll: same(a - Math.PI / 2), toView: (p) => { const x = p[0] - s[0], y = p[1] - s[1], t = (ca * x + sa * y) * mm, u = (-sa * x + ca * y) * mm; return [-u, t]; } };
   }
 
-  const flat: Tree3 = { nodes: tree.nodes.map((q) => ({ p: [q.x, 0, q.y], r: q.r, ...(q.tip ? { tip: [q.tip[0], 0, q.tip[1]] as P3 } : {}) })), limbs: tree.limbs.map((l) => ({ a: l.a, b: l.b, line: l.line.map((q) => ({ p: [q.x, 0, q.y], r: q.r })) })) };
-  const cuts = evened(cutUp(flat), axis && best > 0.93 ? { c, angle: axis.angle } : sym, o.long), T = cuts[0], A = T.first ?? T.line[0].p, B = T.last ?? T.line[T.line.length - 1].p, chord = sub(B, A), hub = T.line.length < 2 || (cuts.length > 3 && len(chord) < 0.7 * T.line[0].r);
+  const cuts = evened(cutUp(tree), axis && best > 0.93 ? { c, angle: axis.angle } : sym, o.long), T = cuts[0], A = T.first ?? T.line[0].p, B = T.last ?? T.line[T.line.length - 1].p, chord = sub(B, A), hub = T.line.length < 2 || (cuts.length > 3 && len(chord) < 0.7 * T.line[0].r);
   if (hub && T.line.length > 1) { T.line = [T.line.reduce((x, y) => (y.r > x.r ? y : x))]; delete T.first; delete T.last; }
   // turned in the plane until the trunk stands or lies
   const phi = hub ? 0 : Math.atan2(chord[2], chord[0]), up = Math.abs(Math.sin(phi)) >= 0.7071, down = up ? Math.sin(phi) < 0 : Math.cos(phi) < 0;
@@ -95,8 +94,10 @@ export function planDrawing(drawn: readonly P2[], making: Making, want: Build = 
   const place = (p: P3): P3 => { const [x, y] = plane(p[0], p[2]); return lying ? [0, x, y] : [x, 0, y]; };
   const put = (k: Cut): Cut => ({ on: k.on, line: k.line.map((b) => ({ p: place(b.p), r: same(b.r * mm) })), ...(k.first ? { first: place(k.first) } : {}), ...(k.last ? { last: place(k.last) } : {}) });
   const held: Held = hub ? { first: 'front', side: 'top' } : lying ? { first: 'front', side: 'top' } : { first: 'bottom', side: 'front' };
-  const plan = planParts(cuts.map(put), held, making, { names, notes, source: 'generated (from a drawing)', what: 'Worked out from a drawn outline: every part is as thick as it is wide.' });
-  return { plan, outline: o, build: 'parts', both: !!axis, view: lying ? 'left' : 'front', roll: same(-by), toView: (p) => plane(p[0], p[1]) };
+  const plan = planParts(cuts.map(put), held, making, { names, notes, source: 'generated (from a drawing)', what: 'Worked out from a drawn outline: every part is as thick as it is wide.', plane: lying ? 0 : 1 });
+  // (a bent trunk was turned once more, in the plane)
+  const f = plan.turned, e = f?.(lying ? [0, 1, 0] : [1, 0, 0]), more = e ? (lying ? [e[1], e[2]] : [e[0], e[2]]) : [1, 0];
+  return { plan, outline: o, build: 'parts', both: !!axis, view: lying ? 'left' : 'front', roll: same(-by - Math.atan2(more[1], more[0])), toView: (p) => { const [x, y] = plane(p[0], p[1]); return [more[0] * x - more[1] * y, more[1] * x + more[0] * y]; } };
 }
 /** A drawing that is the same on both sides, but for the hand that drew it, becomes exactly so. */
 function evened(cuts: Cut[], sym: { c: P2; angle: number } | null, long: number): Cut[] {
@@ -122,7 +123,7 @@ function planTurned(line: { p: P3; r: number }[], form: Form, held: Held, making
 }
 
 /** Is everything that stands out from the middle line of the shape short and thick, like the cap of a mushroom? */
-function stout(t: Tree): boolean {
+function stout(t: Tree3): boolean {
   return t.limbs.every((l, k) => [l.a, l.b].every((n) => {
     const e = n === l.a ? l.b : l.a;
     if (limbsAt(t, e).length !== 1 || limbsAt(t, n).length < 2) return true;

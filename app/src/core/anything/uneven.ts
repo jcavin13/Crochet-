@@ -29,7 +29,7 @@ function along(L: readonly P3[], p: P3): number {
 }
 
 /** What an increase or a decrease costs against stitches that lean, and one that stands right over another of its kind. */
-const EACH = 0.35, OVER = 0.5;
+const EACH = 0.15, OVER = 0.25;
 /**
  * Which stitches of a round of P are worked how, for a round Q: the way through both rounds on which stitches lean least. Both
  * begin at their first stitch, as a spiral does.
@@ -69,7 +69,8 @@ export function workedOver(s: Skin, from: number, params: ParamSet, o: Unevenly)
     else {
       if (Math.abs(exact - prev) < 0.75) n = prev;
       n = Math.max(Math.ceil(prev / 2), Math.min(2 * prev, n, prev + 8));
-      if (n < 5) { if (o.until === undefined) { n = Math.max(4, Math.ceil(prev / 2)); if (prev <= 8) break; } else n = 5; }
+      // (thin near the end: it is drawn together; thin before that: as narrow as a round can be)
+      if (n < 5) { if (o.until === undefined && k * h > end - 2.5 * h) { n = Math.max(4, Math.ceil(prev / 2)); if (prev <= 8) break; } else n = 5; }
     }
     if (!prev) {
       const c = middleOfRing(L); let b = 0, v = -Infinity;

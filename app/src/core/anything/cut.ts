@@ -4,6 +4,7 @@
  * ends, and both are sewn on; a star has only its middle. Works for trees in the plane and in space. Pure.
  */
 import { same } from '../sim/detmath';
+import type { Skin } from './skinmesh';
 
 export type P3 = [number, number, number];
 export interface Ball { p: P3; r: number }
@@ -17,6 +18,50 @@ export const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[
 export const len = (a: P3) => Math.sqrt(dot(a, a));
 export const unit = (a: P3): P3 => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
+/* ------------------------------------------------------------------ tidying */
+
+export const limbsAt = (t: Tree3, n: number) => t.limbs.flatMap((l, k) => (l.a === n || l.b === n ? [k] : []));
+export const otherEnd = (t: Tree3, k: number, n: number) => (t.limbs[k].a === n ? t.limbs[k].b : t.limbs[k].a);
+const lineFrom = (t: Tree3, k: number, n: number): Ball[] => (t.limbs[k].a === n ? t.limbs[k].line : [...t.limbs[k].line].reverse());
+export const lengthOf = (l: readonly Ball[]) => { let s = 0; for (let k = 1; k < l.length; k++) s += len(sub(l[k].p, l[k - 1].p)); return s; };
+/** How far a loose end sticks out of the ball it grows from. */
+export function sticksOut(t: Tree3, k: number, from: number): number { const e = t.nodes[otherEnd(t, k, from)], j = t.nodes[from]; return len(sub(e.tip ?? e.p, j.p)) - j.r; }
+
+/** Limbs shorter than `least` go, the shortest first; balls that lie in one another become one place; what then runs on is one limb. */
+export function tidied(t0: Tree3, least: number): { tree: Tree3; dropped: { p: P3; out: number }[] } {
+  const t: Tree3 = { nodes: t0.nodes.map((n) => ({ ...n })), limbs: t0.limbs.map((l) => ({ ...l, line: [...l.line] })) }, dropped: { p: P3; out: number }[] = [];
+  const joinUp = () => {
+    for (let n = 0; n < t.nodes.length; n++) {
+      const at = limbsAt(t, n);
+      if (at.length !== 2 || at[0] === at[1]) continue;
+      // a thick middle between two thin limbs stays a place of its own: the body of a teapot
+      if (at.every((k) => { const L = lineFrom(t, k, n), out = L.filter((b) => len(sub(b.p, t.nodes[n].p)) > t.nodes[n].r); return out.length > 2 && t.nodes[n].r > 1.7 * [...out].sort((x, y) => x.r - y.r)[out.length >> 1].r; })) continue;
+      const [a, b] = at.map((k) => t.limbs[k]), one = { a: otherEnd(t, at[0], n), b: otherEnd(t, at[1], n), line: [...lineFrom(t, at[0], n).reverse(), ...lineFrom(t, at[1], n).slice(1)] };
+      t.limbs = t.limbs.filter((l) => l !== a && l !== b); t.limbs.push(one); n = -1;
+    }
+  };
+  joinUp();
+  for (;;) {
+    let worst = -1, end = -1, short = least;
+    t.limbs.forEach((l, k) => { for (const [from, e] of [[l.a, l.b], [l.b, l.a]]) if (limbsAt(t, e).length === 1 && limbsAt(t, from).length > 2) { const s = sticksOut(t, k, from); if (s < short) { short = s; worst = k; end = e; } } });
+    if (worst < 0) break;
+    dropped.push({ p: t.nodes[end].tip ?? t.nodes[end].p, out: short });
+    t.limbs.splice(worst, 1); joinUp();
+  }
+  // places whose balls overlap by more than half: one place
+  for (;;) {
+    const k = t.limbs.findIndex((l) => limbsAt(t, l.a).length > 2 && limbsAt(t, l.b).length > 2 && l.a !== l.b && lengthOf(l.line) < 0.75 * Math.max(t.nodes[l.a].r, t.nodes[l.b].r));
+    if (k < 0) break;
+    const l = t.limbs[k], A = t.nodes[l.a], B = t.nodes[l.b], keep = A.r >= B.r ? l.a : l.b, gone = keep === l.a ? l.b : l.a, C = t.nodes[keep];
+    t.limbs.splice(k, 1);
+    // of two as large, the middle between them
+    if (Math.abs(A.r - B.r) < 0.12 * C.r) C.p = [0, 1, 2].map((d) => (A.p[d] + B.p[d]) / 2) as P3;
+    for (const m of t.limbs) { if (m.a === gone) { m.a = keep; m.line[0] = { p: C.p, r: C.r }; } if (m.b === gone) { m.b = keep; m.line[m.line.length - 1] = { p: C.p, r: C.r }; } }
+    joinUp();
+  }
+  return { tree: t, dropped };
+}
+
 /** A part before its rounds are worked out: a line of balls from its first end to its last. */
 export interface Cut {
   line: Ball[];
@@ -24,13 +69,13 @@ export interface Cut {
   first?: P3; last?: P3;
   /** the form it is to have, where that is known better than from its balls */
   form?: Form;
+  /** its surface, closed, for a part that is not turned round a straight line; of a limb it goes on into what it is sewn to */
+  skin?: Skin;
   /** which part it is sewn to, -1 for the trunk */
   on: number;
 }
 
-const lineFrom = (t: Tree3, k: number, n: number): Ball[] => (t.limbs[k].a === n ? t.limbs[k].line : [...t.limbs[k].line].reverse());
-const otherEnd = (t: Tree3, k: number, n: number) => (t.limbs[k].a === n ? t.limbs[k].b : t.limbs[k].a);
-const at = (t: Tree3, n: number) => t.limbs.flatMap((l, k) => (l.a === n || l.b === n ? [k] : []));
+const at = limbsAt;
 /** volume of a line of balls */
 const bulk = (l: readonly Ball[]) => { let v = 0; for (let k = 1; k < l.length; k++) v += Math.PI * ((l[k - 1].r + l[k].r) / 2) ** 2 * len(sub(l[k].p, l[k - 1].p)); return v; };
 
@@ -74,7 +119,7 @@ function worth(t: Tree3, w: Way, all: number, done: ReadonlySet<number>, root: n
   w.nodes.forEach((n, i) => {
     const mine = [w.limbs[i - 1], w.limbs[i]].filter((k) => k !== undefined), rest = at(t, n).filter((k) => !mine.includes(k) && !done.has(k));
     for (const u of mine) { if (n === root) continue; let most = 0; for (const v of rest) most = Math.max(most, alike(t, n, u, v)); s -= 0.4 * most; }
-    if (mine.length === 2) { const c = dot(reach(t, mine[0], n).dir, reach(t, mine[1], n).dir); s -= 0.12 * Math.max(0, c + 0.6); }
+    if (mine.length === 2) { const c = dot(reach(t, mine[0], n).dir, reach(t, mine[1], n).dir); s -= 0.25 * Math.max(0, c + 0.7); }
   });
   return same(s);
 }
@@ -121,4 +166,19 @@ export function formOf(l: readonly Ball[], o: { first?: P3; last?: P3; /** the f
     pts.push({ r: same(k === 0 || (k === n && !o.open) ? 0 : r), z: same(z - lo) });
   }
   return { pts, s: s.map((v) => same(v - lo)), long: same(hi - lo) };
+}
+
+/** Is a line of balls so bent that a straight part would not do? */
+export function isBent(l: readonly Ball[], w: number): boolean {
+  if (l.length < 4) return false;
+  const a = l[0].p, b = l[l.length - 1].p, d = unit(sub(b, a)), r = l.reduce((s, x) => s + x.r, 0) / l.length;
+  let off = 0; for (const x of l) { const v = sub(x.p, a); off = Math.max(off, len(add(v, d, -dot(v, d)))); }
+  return same(off) > Math.max(0.6 * r, 1.4 * w);
+}
+/** The turn that takes the direction a to the direction b, the short way round. */
+export function turnTo(a: P3, b: P3): (p: P3) => P3 {
+  const v = cross(a, b), c = dot(a, b);
+  if (c < -0.9999) { const k = unit(cross(a, Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])); return (p) => { const q = add([-p[0], -p[1], -p[2]], k, 2 * dot(p, k)); return q; }; }
+  const f = 1 / (1 + c);
+  return (p) => { const x = cross(v, p), y = cross(v, x); return [same(p[0] + x[0] + f * y[0]), same(p[1] + x[1] + f * y[1]), same(p[2] + x[2] + f * y[2])]; };
 }

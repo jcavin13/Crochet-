@@ -46,6 +46,12 @@ export class Maker {
     this.defs.push(d);
     return d;
   }
+  /** A definition from rounds that are written already (core/anything). */
+  written(name: string, rounds: PieceRound[], o: { before?: string[]; after?: string[]; notes?: Record<number, string[]> } = {}): Def {
+    const d: Def = { name, rounds, before: o.before ?? [], ...(o.notes ? { notes: o.notes } : {}), flat: false, ...(o.after ? { after: o.after } : {}), ...this.formed(name, rounds, false) };
+    this.defs.push(d);
+    return d;
+  }
   /** How a part of these rounds comes out, before it is one of the pattern's. */
   outline(name: string, counts: readonly number[], flat = false): Def['out'] { return this.formed(name, roundsOf(counts, () => 'main'), flat).out; }
   /** The rounds as they lie over each other, read off the compiled part, and how it comes out. */

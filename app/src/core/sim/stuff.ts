@@ -400,7 +400,7 @@ function startOf(net: Network, cfg: SimConfig, parts: { surface: ClosedSurface; 
   return { X, shift };
 }
 
-export interface StuffJob { run(deadline: number): 'running' | 'done'; positions(): Float64Array; converged(): boolean; report(): StuffReport; filling: Filling; surfaces: ClosedSurface[]; /** springs of a last round drawn shut */ gathered: Set<number> }
+export interface StuffJob { /** its rounds do not lie round a straight axis (core/anything) */ bent?: true; run(deadline: number): 'running' | 'done'; positions(): Float64Array; converged(): boolean; report(): StuffReport; filling: Filling; surfaces: ClosedSurface[]; /** springs of a last round drawn shut */ gathered: Set<number> }
 
 /** The filling's problem without the particles marked in `out`: springs, surfaces and chords renumbered; `idx`: which particle each is. */
 function onlyThe(out: Uint8Array, s: SpringSet, parts: FillPart[], X: Float64Array): { springs: SpringSet; parts: FillPart[]; x: Float64Array; idx: Int32Array } {

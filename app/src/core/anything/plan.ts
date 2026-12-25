@@ -15,7 +15,9 @@ import { hatYarn } from '../hat/yarns';
 import { rewrite } from '../notation';
 import { paramSetById, type ParamSet } from '../params';
 import { same } from '../sim/detmath';
-import { add, cross, dot, formOf, len, smoothed, sub, unit, type Ball, type Cut, type Form, type P3 } from './cut';
+import { add, cross, dot, formOf, isBent, len, smoothed, sub, turnTo, unit, type Ball, type Cut, type Form, type P3 } from './cut';
+import { distancesFrom, gridOf, nearestTo, pointAt, skinFrom, skinOf, type Skin } from './skinmesh';
+import { workedOver, type Worked } from './uneven';
 import { ShapeError } from './outline';
 
 export const FACE: Record<Facing, P3> = { front: [0, -1, 0], back: [0, 1, 0], top: [0, 0, 1], bottom: [0, 0, -1] };
@@ -37,6 +39,8 @@ export interface Part {
   line: Ball[]; form: Form;
   /** where its first round lies, seen from the part, and the side its marked stitch faces */
   first: P3; side: Facing;
+  /** where every stitch belongs, for a part whose rounds are uneven */
+  at?: P3[][];
   on: number;
   kind: number;
 }
@@ -46,6 +50,8 @@ export interface AnyPlan {
   defs: Def[]; makes: { name: string; def: string }[]; sewing: SewLine[];
   parts: Part[];
   stitches: number;
+  /** how everything had to be turned so that the trunk lies as it is held (for a bent trunk) */
+  turned?: (p: P3) => P3;
   /** what was left out or changed, in sentences */
   notes: string[];
   text: string;
@@ -53,6 +59,7 @@ export interface AnyPlan {
 /** How the trunk is held: where its first round lies and which side its marked stitch faces. */
 export interface Held { first: Facing; side: Facing }
 
+const BENT = 'Its increases and decreases are not spread evenly: they make it bend. Count each round with care.';
 const COLOURS: readonly Role[] = ['main', 'light', 'accent', 'dark', 'blush'];
 export const roleOf = (kind: number, colours: number): Role => COLOURS[kind % Math.max(1, Math.min(COLOURS.length, colours))];
 
@@ -76,14 +83,51 @@ export function pointing(normal: P3, want: P3): Way[] | undefined {
   return best;
 }
 
-interface Limb { cut: Cut; id: number; /** from its far end to where it leaves what it is sewn to */ line: Ball[]; tip?: P3; form: Form; base: P3; dir: P3; name: string }
+/* ------------------------------------------------------------------ bent parts */
+
+/** The surface of a line of balls, its ends included. */
+function skinOfLine(l: readonly Ball[], tips: (P3 | undefined)[], w: number): Skin {
+  const balls = [...l], end = (tip: P3 | undefined, b: Ball, first: boolean) => { if (!tip) return; const d = len(sub(tip, b.p)); if (d <= 1.08 * b.r) return; const t = (d - 0.3 * b.r) / d, x: Ball = { p: add(b.p, sub(tip, b.p), t), r: 0.3 * b.r }; if (first) balls.unshift(x); else balls.push(x); };
+  end(tips[0], l[0], true); end(tips[1], l[l.length - 1], false);
+  let cell = 0.42 * w; const lo = [0, 1, 2].map((d) => Math.min(...balls.map((b) => b.p[d] - b.r))), hi = [0, 1, 2].map((d) => Math.max(...balls.map((b) => b.p[d] + b.r))), room = (hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2]);
+  cell = Math.max(cell, Math.cbrt(room / 9e5));
+  return skinOf(gridOf(balls, same(cell)));
+}
+/** Sum of the areas the rounds go round: the way a piece of these stitches is turned when it is held (core/sim `axisOf`), from its first round on. */
+function axisOfRounds(R: readonly P3[][]): P3 {
+  let n: P3 = [0, 0, 0];
+  for (const r of R) { const c = centre(r); r.forEach((p, k) => { n = add(n, cross(sub(p, c), sub(r[(k + 1) % r.length], c))); }); }
+  return unit(dot(n, sub(centre(R[R.length - 1]), centre(R[0]))) < 0 ? [-n[0], -n[1], -n[2]] : n);
+}
+const centre = (P: readonly P3[]): P3 => { const c: P3 = [0, 0, 0]; for (const p of P) for (let d = 0; d < 3; d++) c[d] += p[d] / P.length; return c; };
+/** The stitch of a round (from 0) that lies furthest to a side, seen along an axis through `o`. */
+function facingStitch(R: readonly P3[], o: P3, axis: P3, side: Facing): number {
+  const flat = (v: P3) => add(v, axis, -dot(v, axis)), F = unit(flat(FACE[side])); let b = 0, best = -Infinity;
+  R.forEach((p, k) => { const c = same(dot(unit(flat(sub(p, o))), F)); if (c > best + 1e-6) { best = c; b = k; } });
+  return b;
+}
+
+interface Limb { cut: Cut; id: number; /** from its far end to where it leaves what it is sewn to */ line: Ball[]; tip?: P3; form: Form; base: P3; dir: P3; name: string; work?: Worked }
 
 /** `cuts` in space, in mm; the first one is the trunk. */
-export function planParts(cuts: readonly Cut[], held: Held, making: Making, o: { names?: readonly string[]; notes?: readonly string[]; source: string; what: string; /** one part, but a tube: its length is corrected for the stuffing */ tube?: boolean }): AnyPlan {
+export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: { names?: readonly string[]; notes?: readonly string[]; source: string; what: string; /** one part, but a tube: its length is corrected for the stuffing */ tube?: boolean; /** everything lies in one plane: across this axis */ plane?: 0 | 1 }): AnyPlan {
+  let cuts = cuts0;
   const base = hatYarn(making.yarnId);
   if (!base) throw new ShapeError('Choose a yarn first.');
   const params = making.gauge ? paramsFromGauge(making.gauge, 'sc', base, making.hookMm) : base, m = new Maker(params), notes = [...(o.notes ?? [])], w = m.w * GROWS, h = m.h * GROWS;
-  const T = cuts[0], hub = T.line.length < 2, tl = smoothed(T.line, 6), tform = T.form ?? (hub ? ballForm(T.line[0].r) : formOf(tl, { first: T.first, last: T.last })), widest = (2 * Math.PI * Math.max(...tform.pts.map((p) => p.r))) / w;
+  let turned: AnyPlan['turned'], bodyWork: Worked | null = null;
+  {
+    // a bent trunk: its rounds first, for they say how it lies when it is held
+    const T = cuts[0], skin = T.skin ?? (!T.form && T.line.length > 1 && isBent(T.line, w) ? skinOfLine(smoothed(T.line, 6), [T.first, T.last], w) : null);
+    if (skin) {
+      const from = nearestTo(skin, T.first ?? add(T.line[0].p, unit(sub(T.line[0].p, T.line[Math.min(T.line.length - 1, 3)].p)), T.line[0].r)), side = FACE[held.side];
+      bodyWork = workedOver(skin, from, params, { start: [-side[0], -side[1], -side[2]], ring: T.first && len(sub(T.first, T.line[0].p)) > 1.5 * T.line[0].r ? 5 : 6 });
+      const a = axisOfRounds(bodyWork.at); if (o.plane !== undefined) a[o.plane] = 0;
+      const F = FACE[held.first], f = turnTo(unit(a), [-F[0], -F[1], -F[2]]), all = (c: Cut): Cut => ({ ...c, line: c.line.map((b) => ({ p: f(b.p), r: b.r })), ...(c.first ? { first: f(c.first) } : {}), ...(c.last ? { last: f(c.last) } : {}), ...(c.skin ? { skin: moved(c.skin, f) } : {}) });
+      turned = f; cuts = cuts.map(all); bodyWork.at = bodyWork.at.map((r) => r.map(f));
+    }
+  }
+  const T = cuts[0], hub = T.line.length < 2, tl = smoothed(T.line, 6), tform = (T.form && laidOn(T.form, tl, T.first)) ?? (hub ? ballForm(T.line[0].r) : formOf(tl, { first: T.first, last: T.last })), widest = (2 * Math.PI * Math.max(...tform.pts.map((p) => p.r))) / w;
   if (widest < 9 || tform.long < 4 * h) throw new ShapeError('At this size there are too few stitches for this shape. Make it larger, or take a thinner yarn.');
 
   /* the limbs, each from its far end to the surface it grows from */
@@ -96,66 +140,113 @@ export function planParts(cuts: readonly Cut[], held: Held, making: Making, o: {
     const line = l.slice(Math.max(0, Math.min(k, l.length - 1))).reverse(), B = line[line.length - 1], far = c.last ?? line[0].p;
     // where it leaves, a limb is as thick as it is a little further on: the circle in the corner is wider than the limb
     const mid = [...line].sort((a, b) => a.r - b.r)[Math.floor(line.length / 2)].r; if (line.length > 3) B.r = Math.min(B.r, 1.3 * mid);
-    const form = formOf(line, { first: c.last, open: true }), thick = (2 * Math.PI * Math.max(...form.pts.map((p) => p.r))) / w;
+    const form = (c.form && laidOn(c.form, line, c.last)) ?? formOf(line, { first: c.last, open: true }), thick = (2 * Math.PI * Math.max(...form.pts.map((p) => p.r))) / w;
     if (thick < 3.6 || form.long < 1.7 * h) { lost.add(id); return; }
     const dir = unit(sub(far, B.p));
-    limbs.push({ cut: c, id, line, tip: c.last, form, base: B.p, dir, name: o.names?.[id] ?? (c.on === 0 ? nameOf(dir, B.p, held.first === 'front' && !hub, hub) : 'Small part') });
+    let work: Worked | undefined;
+    if (c.skin || (!c.form && isBent(line, w))) {
+      const skin = c.skin ?? skinOfLine(line, [c.last, undefined], w), from = nearestTo(skin, far), D = distancesFrom(skin, from);
+      // as far as it goes before it meets what it is sewn to
+      let s = 0, n = 0; for (let i = 0; i < D.length; i++) { const v = out(pointAt(skin, i)); if (Math.abs(v) < 0.6 * w) { s += D[i]; n++; } }
+      if (n > 5) { const got = workedOver(skin, from, params, { start: o.plane === 0 ? [-1, 0, 0] : [0, 1, 0], until: s / n, ring: 6 }); if (got.rounds.length > 2) work = got; }
+    }
+    limbs.push({ cut: c, id, line, tip: c.last, form, base: B.p, dir, ...(work ? { work } : {}), name: o.names?.[id] ?? (c.on === 0 ? nameOf(dir, B.p, held.first === 'front' && !hub, hub) : 'Small part') });
   });
   if (lost.size) notes.push(`${lost.size === 1 ? 'One part is' : `${lost.size} parts are`} too thin or too short to stuff at this size and left out. A larger piece or a thinner yarn keeps ${lost.size === 1 ? 'it' : 'them'}.`);
 
   /* parts that are alike are made alike */
   const kinds: Limb[][] = [];
   for (const l of limbs) {
-    const like = kinds.find((k) => { const a = k[0]; return a.name === l.name && a.cut.on === l.cut.on && Math.abs(a.form.long - l.form.long) < 0.12 * Math.max(a.form.long, l.form.long) + 0.8 * h && a.form.pts.every((p, i) => Math.abs(p.r - l.form.pts[i].r) < 0.16 * p.r + 0.25 * w); });
+    const like = kinds.find((k) => { const a = k[0]; return !a.work && !l.work && a.name === l.name && a.cut.on === l.cut.on && Math.abs(a.form.long - l.form.long) < 0.12 * Math.max(a.form.long, l.form.long) + 0.8 * h && a.form.pts.every((p, i) => Math.abs(p.r - l.form.pts[i].r) < 0.16 * p.r + 0.25 * w); });
     if (like) like.push(l); else kinds.push([l]);
   }
   const parts: Part[] = [], idOf = new Map<number, number>(), pick = (n: number) => roleOf(n, making.colours.length), used = new Set<string>();
   const fresh = (name: string) => { let n = name, k = 2; while (used.has(n)) n = `${name} ${k++}`; used.add(n); return n; };
   const stuffing = (widestStitches: number) => (widestStitches < 7.5 ? 'Too thin to stuff: leave it empty.' : widestStitches < 11 ? 'Stuff it lightly.' : 'Stuff it firmly, a little at a time.');
 
-  const formed = (c: readonly number[]) => m.outline('part', c), pointed = (c: { first?: P3; last?: P3; line: readonly Ball[] }, tip?: P3, end = 0) => !!tip && len(sub(tip, c.line[end].p)) > 1.5 * c.line[end].r;
-  const bodyCounts = countsOf(tform, params, { pointed: pointed(T, T.first), ...(cuts.length > 1 || o.tube ? { out: formed } : {}) }), bn = bodyCounts.length;
-  const bodyDef = m.def(fresh('Body'), bodyCounts, pick(0), { before: [hub ? 'The middle, a ball.' : `The body, from ${held.first === 'bottom' ? 'the bottom up' : held.first === 'top' ? 'the top down' : 'one end to the other'}.`, stuffing(99)], notes: { [Math.max(2, bn - 2)]: ['Fill it now, before the opening gets too small.'] }, after: [CLOSE] });
-  m.make('Body', bodyDef);
-  const bodySite = m.site('Body', bodyDef, 1, Math.max(2, Math.round(bn * 0.5)));
-  parts.push({ name: 'Body', def: bodyDef, site: bodySite, line: hub ? T.line : tl, form: tform, first: hub ? FACE[held.first] : FACE[held.first], side: held.side, on: -1, kind: 0 });
+  const formed = (c: readonly number[]) => m.outline('part', c), pointed = (c: { line: readonly Ball[] }, tip?: P3, end = 0) => !!tip && len(sub(tip, c.line[end].p)) > 1.5 * c.line[end].r;
+  const lines = (W: Worked, kind: number) => W.rounds.map((r) => ({ count: r.count, text: r.text, role: pick(kind) }));
+  const firstWords = [hub ? 'The middle, a ball.' : `The body, from ${held.first === 'bottom' ? 'the bottom up' : held.first === 'top' ? 'the top down' : 'one end to the other'}.`, stuffing(99)], fillNow = (n: number) => ({ [Math.max(2, n - 2)]: ['Fill it now, before the opening gets too small.'] });
+  let body: Part;
+  if (bodyWork) {
+    const n = bodyWork.rounds.length, def = m.written(fresh('Body'), lines(bodyWork, 0), { before: [...firstWords, BENT], notes: fillNow(n), after: [CLOSE] }), k = Math.max(1, Math.round(n * 0.5)) - 1, F = FACE[held.first];
+    m.make('Body', def);
+    const st = facingStitch(bodyWork.at[k], centre(bodyWork.at.map(centre)), F, held.side) + 1, site = { ...m.site('Body', def, 1, k + 1), spot: `st ${st} of Rnd ${k + 1}` };
+    body = { name: 'Body', def, site, line: tl, form: tform, first: F, side: held.side, at: bodyWork.at, on: -1, kind: 0 };
+  } else {
+    const counts = countsOf(tform, params, { pointed: pointed(T, T.first), ...(cuts.length > 1 || o.tube ? { out: formed } : {}) }), n = counts.length, def = m.def(fresh('Body'), counts, pick(0), { before: firstWords, notes: fillNow(n), after: [CLOSE] });
+    m.make('Body', def);
+    body = { name: 'Body', def, site: m.site('Body', def, 1, Math.max(2, Math.round(n * 0.5))), line: hub ? T.line : tl, form: tform, first: FACE[held.first], side: held.side, on: -1, kind: 0 };
+  }
+  parts.push(body); const bodySite = body.site;
   idOf.set(0, 0);
   if (limbs.length) m.say(`hold Body: Rnd 1 at the ${held.first}, ${sideOf(bodySite.spot, held.side)}.`, `Hold the body ${held.first === 'front' ? 'with its first round towards you' : `standing, its first round at the ${held.first}`}. Mark ${bodySite.spot}: it faces ${held.side === 'top' ? 'up' : 'the front'}.`);
 
   let kindNo = 0;
+  /** Where a limb is sewn on, and how it must be told to point so that it goes the way it should. */
+  const place = (l: Limb, want: P3, radius: number) => {
+    const P = parts[idOf.get(l.cut.on)!], d1 = P.first, F = FACE[P.side], S = cross(d1, F);
+    if (P.at) {
+      // on a bent part: the stitch nearest to the place
+      let round = 1, st = 1, best = Infinity; P.at.forEach((R, i) => R.forEach((p, k) => { const e = len(sub(p, l.base)); if (e < best - 1e-9) { best = e; round = i + 1; st = k + 1; } }));
+      let c = P.line[0]; for (const b of P.line) if (len(sub(l.base, b.p)) - b.r < len(sub(l.base, c.p)) - c.r) c = b;
+      return { P, round, st, ways: pointing(unit(sub(l.base, c.p)), want), S };
+    }
+    // the place on what it is sewn to: how far along its work, and which way out
+    let q = 0; P.line.forEach((b, i) => { if (len(sub(l.base, b.p)) - b.r < len(sub(l.base, P.line[q].p)) - P.line[q].r) q = i; });
+    const v = sub(l.base, P.line[q].p), along = -dot(v, d1), rad = add(v, d1, along), O = P.def.out, grown = (O[O.length - 1].z + 0.5 * m.h) / P.form.long, z = (P.form.s[q] + along) * grown, R = len(rad);
+    let round = 1; O.forEach((c, i) => { const e = (c.z - z) ** 2 + (c.r - R) ** 2, b = O[round - 1]; if (e < (b.z - z) ** 2 + (b.r - R) ** 2 - 1e-9) round = i + 1; });
+    const theta = R > 1e-6 ? same(Math.atan2(dot(rad, S), dot(rad, F))) : 0, count = P.def.rings[round - 1].count, off = (Math.abs(theta) * count) / (2 * Math.PI);
+    const st = off < 0.6 ? m.mid(P.site, round) : count / 2 - off < 0.6 ? backStitch(m, P.site, round) : m.pair(P.site, round, Math.abs(theta))[theta > 0 ? 0 : 1];
+    // the surface there, from the rounds beside it
+    const reach = Math.max(1, Math.round(radius / h)), a = O[Math.max(0, round - 1 - reach)], b = O[Math.min(O.length - 1, round - 1 + reach)], out = R > 1e-6 ? unit(rad) : F;
+    const nr = b.z - a.z, nz = -(b.r - a.r), normal = unit(add([out[0] * nr, out[1] * nr, out[2] * nr], d1, -nz)), ways = pointing(normal, want);
+    return { P, round, st, ways, S };
+  };
+  const words = (name: string, n: number, P: Part, said: readonly { from: number; to: number }[]) => { const same1 = said.every((x) => x.from === said[0].from && x.to === said[0].to), a = said[0]; return `${n > 1 ? plural(name) : name}: sew ${n > 1 ? 'each open edge' : 'the open edge'} to ${P.name === 'Body' ? 'the body' : P.name}${same1 ? `, over ${a.from === a.to ? `Rnd ${a.from}` : `Rnds ${a.from} to ${a.to}`}` : ', at the places below'}. Pin ${n > 1 ? 'them all' : 'it'} first and compare with your picture.`; };
+  /** A bent limb: made once, and turned so that it bends the right way. */
+  const sewBent = (l: Limb, kind: number) => {
+    const W = l.work!, R = W.at[W.at.length - 1], c = centre(R), N = R.reduce<P3>((s, p, k) => add(s, cross(sub(p, c), sub(R[(k + 1) % R.length], c))), [0, 0, 0]), out = unit(dot(N, sub(W.at.length > 3 ? centre(W.at[W.at.length - 4]) : l.line[0].p, c)) < 0 ? [-N[0], -N[1], -N[2]] : N), wide = Math.max(...W.rounds.map((r) => r.count));
+    const name = fresh(l.name), def = m.written(name, lines(W, kind), { before: ['Worked from its far end to the edge that is sewn on.', BENT, stuffing(wide)] }), { P, round, st, ways } = place(l, out, m.radius(def));
+    // (its marked stitch lies two rounds before the edge: there the rounds go round the middle of the edge)
+    const side = (['front', 'top', 'back', 'bottom'] as const).reduce((x, y) => (Math.abs(dot(FACE[y], out)) < Math.abs(dot(FACE[x], out)) - 0.1 ? y : x)), k = Math.max(0, W.at.length - 2), mark = facingStitch(W.at[k], c, out, side) + 1;
+    m.make(name, def);
+    const on = m.open(name, def, P.site, round, st, { ...(ways ? { ways } : {}), turn: sideOf(`st ${mark} of Rnd ${k + 1}`, side) });
+    m.sewing[m.sewing.length - 1].say = [`${words(name, 1, P, [on])} Turn it until it bends the way it should.`];
+    parts.push({ name, def, site: m.site(name, def, 1, k + 1), line: l.line, form: l.form, first: out, side, at: W.at, on: idOf.get(l.cut.on)!, kind });
+    idOf.set(l.id, parts.length - 1);
+  };
   for (const kind of kinds) {
     kindNo++;
+    if (kind[0].work) { sewBent(kind[0], kindNo); continue; }
     // the mean of all that are alike
     const n = kind.length, form: Form = { ...kind[0].form, long: kind.reduce((s, l) => s + l.form.long, 0) / n, pts: kind[0].form.pts.map((_, i) => ({ r: same(kind.reduce((s, l) => s + l.form.pts[i].r, 0) / n), z: same(kind.reduce((s, l) => s + l.form.pts[i].z, 0) / n) })) };
     const counts = countsOf(form, params, { pointed: pointed(kind[0], kind[0].tip), out: formed }), thick = Math.max(...counts), name = fresh(kind[0].name), def = m.def(name, counts, pick(kindNo), { before: [`${n > 1 ? `Make ${n}. ` : ''}Worked from its far end to the edge that is sewn on.`, stuffing(thick)] });
     // from left to right as one looks at it, or round the middle
-    const order = kind.map((l, k) => ({ l, k })).sort((a, b) => a.l.base[0] - b.l.base[0] || a.l.base[1] - b.l.base[1]).map((x) => x.l), said: number[][] = [];
+    const order = kind.map((l, k) => ({ l, k })).sort((a, b) => a.l.base[0] - b.l.base[0] || a.l.base[1] - b.l.base[1]).map((x) => x.l), said: { from: number; to: number }[] = [];
     order.forEach((l, k) => {
-      const P = parts[idOf.get(l.cut.on)!], d1 = P.first, F = FACE[P.side], S = cross(d1, F);
-      // the place on what it is sewn to: how far along its work, and which way out
-      let q = 0; P.line.forEach((b, i) => { if (len(sub(l.base, b.p)) - b.r < len(sub(l.base, P.line[q].p)) - P.line[q].r) q = i; });
-      const v = sub(l.base, P.line[q].p), along = -dot(v, d1), rad = add(v, d1, along), O = P.def.out, grown = (O[O.length - 1].z + 0.5 * m.h) / P.form.long, z = (P.form.s[q] + along) * grown, R = len(rad);
-      let round = 1; O.forEach((c, i) => { const e = (c.z - z) ** 2 + (c.r - R) ** 2, b = O[round - 1]; if (e < (b.z - z) ** 2 + (b.r - R) ** 2 - 1e-9) round = i + 1; });
-      const theta = R > 1e-6 ? same(Math.atan2(dot(rad, S), dot(rad, F))) : 0, count = P.def.rings[round - 1].count, off = (Math.abs(theta) * count) / (2 * Math.PI);
-      const st = off < 0.6 ? m.mid(P.site, round) : count / 2 - off < 0.6 ? backStitch(m, P.site, round) : m.pair(P.site, round, Math.abs(theta))[theta > 0 ? 0 : 1];
-      // the surface there, from the rounds beside it
-      const reach = Math.max(1, Math.round(m.radius(def) / h)), a = O[Math.max(0, round - 1 - reach)], b = O[Math.min(O.length - 1, round - 1 + reach)], out = R > 1e-6 ? unit(rad) : F;
-      const nr = b.z - a.z, nz = -(b.r - a.r), normal = unit(add([out[0] * nr, out[1] * nr, out[2] * nr], d1, -nz)), ways = pointing(normal, l.dir);
+      const { P, round, st, ways, S } = place(l, l.dir, m.radius(def));
       const own = n === 1 ? name : fresh(n === 2 && Math.abs(dot(order[0].base, S) - dot(order[1].base, S)) > w ? `${k === (dot(order[0].base, S) > dot(order[1].base, S) ? 0 : 1) ? 'Left' : 'Right'} ${name.toLowerCase()}` : `${name} ${k + 1}`), site = m.site(own, def, 1, Math.max(2, Math.round(counts.length / 2))), first = l.dir;
       const carries = cuts.some((c, id) => c.on === l.id && !lost.has(id)), side = (['front', 'top', 'back', 'bottom'] as const).reduce((x, y) => (Math.abs(dot(FACE[y], first)) < Math.abs(dot(FACE[x], first)) - 0.1 ? y : x));
       m.make(own, def);
       const on = m.open(own, def, P.site, round, st, { ...(ways ? { ways } : {}), ...(carries ? { turn: sideOf(site.spot, side) } : {}) });
-      said.push([on.from, on.to]);
+      said.push(on);
       parts.push({ name: own, def, site, line: l.line, form: l.form, first, side, on: idOf.get(l.cut.on)!, kind: kindNo });
       idOf.set(l.id, parts.length - 1);
     });
-    const line = m.sewing[m.sewing.length - n], P = parts[parts.length - 1], what = parts[P.on].name, sameRounds = said.every((x) => x[0] === said[0][0] && x[1] === said[0][1]);
-    line.say = [`${n > 1 ? plural(name) : name}: sew ${n > 1 ? 'each open edge' : 'the open edge'} to ${what === 'Body' ? 'the body' : what}${sameRounds ? `, over ${said[0][0] === said[0][1] ? `Rnd ${said[0][0]}` : `Rnds ${said[0][0]} to ${said[0][1]}`}` : ', at the places below'}. Pin ${n > 1 ? 'them all' : 'it'} first and compare with your picture.`];
+    m.sewing[m.sewing.length - n].say = [words(name, n, parts[parts.length - 1].on >= 0 ? parts[parts[parts.length - 1].on] : parts[0], said)];
   }
   const count = new Map(m.defs.map((d) => [d.name, d.rounds.reduce((s, r) => s + r.count, 0)]));
-  const plan: AnyPlan = { making, params, gauge: making.gauge ?? gaugeFromParams(base, 'sc'), measured: !!making.gauge, defs: m.defs, makes: m.makes, sewing: m.sewing, parts, stitches: m.makes.reduce((s, x) => s + count.get(x.def)!, 0), notes, text: '' };
+  const plan: AnyPlan = { making, params, gauge: making.gauge ?? gaugeFromParams(base, 'sc'), measured: !!making.gauge, defs: m.defs, makes: m.makes, sewing: m.sewing, parts, ...(turned ? { turned } : {}), stitches: m.makes.reduce((s, x) => s + count.get(x.def)!, 0), notes, text: '' };
   plan.text = anyText(plan, o.source, o.what);
   return plan;
+}
+const moved = (s: Skin, f: (p: P3) => P3): Skin => { const X = new Float64Array(s.X.length); for (let i = 0; i < X.length / 3; i++) X.set(f(pointAt(s, i)), 3 * i); return skinFrom(X, s.T); };
+/** A form that is known already, with the places of a part's balls along it. */
+function laidOn(f: Form, l: readonly Ball[], tip?: P3): Form {
+  if (l.length < 2) return { ...f, s: [l[0].r] };
+  const e = l[l.length - 1].p, a = tip ?? add(l[0].p, unit(sub(l[0].p, l[1].p)), l[0].r), d = unit(sub(e, a));
+  return { ...f, s: l.map((b) => same(dot(sub(b.p, a), d))) };
 }
 /** A ball as a form. */
 const ballForm = (r: number): Form => { const pts = Array.from({ length: 33 }, (_, k) => { const a = (k / 32) * Math.PI; return { r: k === 0 || k === 32 ? 0 : same(r * Math.sin(a)), z: same(r * (1 - Math.cos(a))) }; }); return { pts, s: [r], long: 2 * r }; };

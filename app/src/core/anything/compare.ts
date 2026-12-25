@@ -1,10 +1,11 @@
 /**
  * How near the crocheted piece comes to what was wished for. A drawing: its outline against the outline of the finished piece seen
- * from the same side. A model: surface against surface (`compareSurface` in model.ts). The two are laid over each other as well as
+ * from the same side. A model: surface against surface (`compareSurface`). The two are laid over each other as well as
  * they go, moved and turned but never stretched: a piece that comes out too large counts as wrong. Distances as shares of the longest side.
  */
-import { evenly, type P2 } from './outline';
-import { areaOf, contourOf } from './outline';
+import { cross, dot, len, sub, unit, type P3 } from './cut';
+import { areaOf, contourOf, evenly, type P2 } from './outline';
+import { pointAt, skinFrom, type Skin } from './skinmesh';
 
 export interface Likeness {
   /** mean and largest distance between the two, as a share of the longest side of the wish */
@@ -57,4 +58,70 @@ export function compareOutline(wish: readonly P2[], made: readonly P2[]): { like
   }
   const d = [...P.map((p) => onLine(G, p).d), ...G.map((g) => onLine(P, g).d)].sort((x, y) => x - y);
   return { likeness: { mean: d.reduce((x, y) => x + y, 0) / d.length / size, worst: d[d.length - 1] / size, most: d[Math.floor(0.9 * d.length)] / size, size: box(G) / size }, moved: P };
+}
+
+/* ------------------------------------------------------------------ surfaces */
+
+/** Points of a surface in boxes, to find the nearest quickly. */
+class Near {
+  private readonly at = new Map<number, number[]>();
+  private readonly o: P3; private readonly n: number[];
+  constructor(readonly s: Skin, private readonly h: number) {
+    const lo: P3 = [Infinity, Infinity, Infinity], hi: P3 = [-Infinity, -Infinity, -Infinity], N = s.X.length / 3;
+    for (let i = 0; i < 3 * N; i++) { lo[i % 3] = Math.min(lo[i % 3], s.X[i]); hi[i % 3] = Math.max(hi[i % 3], s.X[i]); }
+    this.o = lo; this.n = [0, 1, 2].map((d) => Math.floor((hi[d] - lo[d]) / h) + 1);
+    for (let i = 0; i < N; i++) { if (!s.round[i].length) continue; const [x, y, z] = [0, 1, 2].map((d) => Math.floor((s.X[3 * i + d] - lo[d]) / h)), k = (z * this.n[1] + y) * this.n[0] + x; const l = this.at.get(k); if (l) l.push(i); else this.at.set(k, [i]); }
+  }
+  /** the nearest place of the surface to p */
+  find(p: P3): { q: P3; d: number } {
+    const c = [0, 1, 2].map((d) => Math.max(0, Math.min(this.n[d] - 1, Math.floor((p[d] - this.o[d]) / this.h)))), X = this.s.X; let best = Infinity, b = -1;
+    for (let r = 0; r <= Math.max(...this.n); r++) {
+      if (b >= 0 && Math.sqrt(best) < (r - 1) * this.h) break;
+      for (let z = Math.max(0, c[2] - r); z <= Math.min(this.n[2] - 1, c[2] + r); z++) for (let y = Math.max(0, c[1] - r); y <= Math.min(this.n[1] - 1, c[1] + r); y++) for (let x = Math.max(0, c[0] - r); x <= Math.min(this.n[0] - 1, c[0] + r); x++) {
+        if (Math.max(Math.abs(x - c[0]), Math.abs(y - c[1]), Math.abs(z - c[2])) !== r) continue;
+        for (const i of this.at.get((z * this.n[1] + y) * this.n[0] + x) ?? []) { const d = (X[3 * i] - p[0]) ** 2 + (X[3 * i + 1] - p[1]) ** 2 + (X[3 * i + 2] - p[2]) ** 2; if (d < best) { best = d; b = i; } }
+      }
+    }
+    // then the triangles round that point
+    let q = pointAt(this.s, b), dist = Math.sqrt(best);
+    for (const t of this.s.round[b]) { const e = onTriangle([0, 1, 2].map((k) => pointAt(this.s, this.s.T[3 * t + k])) as [P3, P3, P3], p), d = len(sub(e, p)); if (d < dist) { dist = d; q = e; } }
+    return { q, d: dist };
+  }
+}
+function onTriangle([a, b, c]: [P3, P3, P3], p: P3): P3 {
+  const n = unit(cross(sub(b, a), sub(c, a))), h = dot(sub(p, a), n), q: P3 = [p[0] - h * n[0], p[1] - h * n[1], p[2] - h * n[2]], inside = [[a, b], [b, c], [c, a]].every(([u, v]) => dot(cross(sub(v, u), sub(q, u)), n) >= 0);
+  if (inside) return q;
+  let best: P3 = a, d = Infinity;
+  for (const [u, v] of [[a, b], [b, c], [c, a]]) { const e = sub(v, u), t = Math.max(0, Math.min(1, dot(sub(p, u), e) / (dot(e, e) || 1))), x: P3 = [u[0] + t * e[0], u[1] + t * e[1], u[2] + t * e[2]], l = len(sub(x, p)); if (l < d) { d = l; best = x; } }
+  return best;
+}
+/** A soup of triangles as a surface with every corner of its own. */
+export const loose = (T: Float64Array): Skin => skinFrom(T, Int32Array.from({ length: T.length / 3 }, (_, k) => k));
+const boxOf = (X: ArrayLike<number>) => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < X.length; i++) { lo[i % 3] = Math.min(lo[i % 3], X[i]); hi[i % 3] = Math.max(hi[i % 3], X[i]); } return { lo, hi, long: Math.max(...hi.map((v, d) => v - lo[d])) }; };
+const heart = (s: Skin): P3 => { let v = 0; const c: P3 = [0, 0, 0]; for (let t = 0; t < s.T.length; t += 3) { const a = pointAt(s, s.T[t]), b = pointAt(s, s.T[t + 1]), d = pointAt(s, s.T[t + 2]), q = dot(a, cross(b, d)); v += q; for (let k = 0; k < 3; k++) c[k] += (q * (a[k] + b[k] + d[k])) / 4; } return [c[0] / v, c[1] / v, c[2] / v]; };
+/** every so-manyth corner of a surface that has triangles */
+const some = (s: Skin, n: number): P3[] => { const all: number[] = []; for (let i = 0; i < s.round.length; i++) if (s.round[i].length) all.push(i); const step = Math.max(1, all.length / n), out: P3[] = []; for (let k = 0; k < all.length; k += step) out.push(pointAt(s, all[Math.floor(k)])); return out; };
+
+/** Lays the wished-for surface over the made one. `moved`: the wish in the frame of the made piece. Parts that lie inside others count for nothing. */
+export function compareSurface(wish: Skin, made: Float64Array, inside: (p: P3) => boolean = () => false): { likeness: Likeness; moved: Skin } {
+  const M = loose(made), { long } = boxOf(wish.X), near = new Near(M, long / 28), wn = new Near(wish, long / 28), cw = heart(wish), cm = heart(M);
+  // turn R and shift: x → R(x − cw) + t
+  let R: P3[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: P3 = [...cm];
+  const go = (p: P3): P3 => { const v = sub(p, cw); return [dot(R[0], v) + t[0], dot(R[1], v) + t[1], dot(R[2], v) + t[2]]; }, un = (p: P3): P3 => { const v = sub(p, t); return [0, 1, 2].map((d) => R[0][d] * v[0] + R[1][d] * v[1] + R[2][d] * v[2] + cw[d]) as P3; };
+  const A = some(wish, 350), B = some(M, 500).filter((p) => !inside(p));
+  for (let i = 0; i < 22; i++) {
+    const pairs = [...A.map((p) => [p, near.find(go(p)).q] as const), ...B.map((q) => [wn.find(un(q)).q, q] as const)], n = pairs.length, a: P3 = [0, 0, 0], b: P3 = [0, 0, 0];
+    for (const [p, q] of pairs) for (let d = 0; d < 3; d++) { a[d] += p[d] / n; b[d] += q[d] / n; }
+    // the turn that fits best (Horn 1987): the longest direction of a 4 × 4 table
+    const S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (const [p, q] of pairs) for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) S[x][y] += (p[x] - a[x]) * (q[y] - b[y]);
+    const [[xx, xy, xz], [yx, yy, yz], [zx, zy, zz]] = S, N = [[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz], [zx - xz, xy + yx, yy - xx - zz, yz + zy], [xy - yx, zx + xz, yz + zy, zz - xx - yy]], shift = N.reduce((m, r) => Math.max(m, r.reduce((s, v) => s + Math.abs(v), 0)), 0);
+    let q = [1, 0.01, 0.01, 0.01]; for (let k = 0; k < 200; k++) { const v = N.map((r, j) => r.reduce((s, x, c) => s + x * q[c], shift * q[j])), l = Math.sqrt(v.reduce((s, x) => s + x * x, 0)); q = v.map((x) => x / l); }
+    const [e, x, y, z] = q; R = [[e * e + x * x - y * y - z * z, 2 * (x * y - e * z), 2 * (x * z + e * y)], [2 * (x * y + e * z), e * e - x * x + y * y - z * z, 2 * (y * z - e * x)], [2 * (x * z - e * y), 2 * (y * z + e * x), e * e - x * x - y * y + z * z]];
+    const v = sub(a, cw); t = [b[0] - dot(R[0], v), b[1] - dot(R[1], v), b[2] - dot(R[2], v)];
+  }
+  const d = [...some(wish, 1200).map((p) => near.find(go(p)).d), ...some(M, 1600).filter((p) => !inside(p)).map((q) => wn.find(un(q)).d)].sort((x, y) => x - y), X = new Float64Array(wish.X.length);
+  for (let i = 0; i < X.length / 3; i++) X.set(go(pointAt(wish, i)), 3 * i);
+  // (the size of the made piece as it lies over the wish)
+  const U = new Float64Array(M.X.length); for (let i = 0; i < U.length / 3; i++) U.set(un(pointAt(M, i)), 3 * i);
+  return { likeness: { mean: d.reduce((x, y) => x + y, 0) / d.length / long, most: d[Math.floor(0.9 * d.length)] / long, worst: d[d.length - 1] / long, size: boxOf(U).long / long }, moved: skinFrom(X, wish.T) };
 }
