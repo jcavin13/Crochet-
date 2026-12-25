@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router-dom';
 import { usePersistentState } from '@/store';
 import { initialState, migrateState, type BlanketState } from './state';
 import { Studio } from './Studio';
+import { changeMotifs } from './motifSize';
 import { DEMO_BY_ID } from './demos';
 import './blanket.css';
 
@@ -25,7 +26,7 @@ export default function BlanketPage() {
   useEffect(() => {
     if (!hydrated || !made) return;
     const s = migrateState(raw);
-    if (made === 'rect' || made === 'round' || made === 'motif') setRaw({ ...s, spec: { ...s.spec, construction: made }, step: 0 });
+    if (made === 'rect' || made === 'round' || made === 'motif') setRaw({ ...s, spec: changeMotifs(s.spec, { construction: made }), step: 0 });
     const next = new URLSearchParams(params);
     next.delete('made');
     setParams(next, { replace: true });

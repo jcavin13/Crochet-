@@ -19,6 +19,7 @@ import {
 import { create } from 'zustand';
 import { Icon, type IconName } from './icons';
 import { useBackToClose } from './history';
+import { readNumber, settleNumber, type NumberRules } from './number';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -188,6 +189,45 @@ export function Select({ label, hint, className, children, ...rest }: SelectHTML
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cx('ui-input', className)} {...rest} />;
+}
+
+/**
+ * A number typed by hand. The text is the person's own while they type (it can be emptied), and
+ * becomes a value on leaving the field or Enter; Escape puts the old value back. Empty keeps the
+ * old value (`optional`: clears it), nonsense and extremes are caught with a word (`onNote`, else
+ * shown under the field). `live` also reports every usable number while typing, for calculators.
+ */
+export function NumberField({ value, onChange, min, max, integer, unit, digits = 1, optional, live, onNote, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'min' | 'max'> & NumberRules & {
+  value: number | undefined; onChange: (v: number | undefined) => void; digits?: number; optional?: boolean; live?: boolean; onNote?: (note: string | undefined) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [own, setOwn] = useState<string | undefined>();
+  const shown = value === undefined || !Number.isFinite(value) ? '' : String(+value.toFixed(integer ? 0 : digits));
+  const note = (t: string | undefined) => { setOwn(t); onNote?.(t); };
+  const settle = () => {
+    if (draft === null) return;
+    setDraft(null);
+    if (draft === shown) return;
+    const r = settleNumber(draft, shown, { min, max, integer, unit });
+    if (r.note) note(r.note);
+    if (r.value !== undefined) { if (r.value !== value) onChange(r.value); } else if (optional && !draft.trim()) onChange(undefined);
+  };
+  return (
+    <>
+      <Input
+        inputMode={integer ? 'numeric' : 'decimal'} autoComplete="off" enterKeyHint="done" {...rest} min={min} max={max} value={draft ?? shown}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          if (own) note(undefined);
+          const v = live ? readNumber(e.target.value) : undefined;
+          if (v !== undefined && v >= (min ?? -Infinity) && v <= (max ?? Infinity) && v !== value) onChange(integer ? Math.round(v) : v);
+        }}
+        onBlur={settle}
+        onKeyDown={(e) => { if (e.key === 'Enter') settle(); else if (e.key === 'Escape' && draft !== null) { e.stopPropagation(); setDraft(null); } }}
+      />
+      {own && !onNote && <span className="ui-field__hint" role="status">{own}</span>}
+    </>
+  );
 }
 
 export function Toggle({ label, checked, onChange, disabled }: { label: ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {

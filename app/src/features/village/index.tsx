@@ -1,6 +1,7 @@
 // The tiny village (#/village). ?ready=<id> begins with one of the ready villages, ?number=<n> with that village of "Surprise me".
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useInPageTerms } from '@/app/pageTerms';
 import { randomVillage, READY } from '@/core/village';
 import { usePersistentState } from '@/store';
 import '@/features/designer/designer.css';
@@ -16,7 +17,7 @@ const INITIAL = initialVillage(READY[0].make());
 export default function Village() {
   const [raw, setRaw, hydrated] = usePersistentState<VillageState>(VILLAGE_KEY, INITIAL), [params, setParams] = useSearchParams(), ready = params.get('ready'), number = params.get('number');
   // what comes from storage is read with care; what this page made itself is taken as it is
-  const ours = useRef(new WeakSet<VillageState>()), state = useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanState(raw, INITIAL)), [raw]);
+  const ours = useRef(new WeakSet<VillageState>()), state = useInPageTerms('village', useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanState(raw, INITIAL)), [raw]));
   const setState = useCallback((s: VillageState) => { ours.current.add(s); setRaw(s); }, [setRaw]);
   const wanted = ready ?? number, done = useRef<string | null>(null);
   useEffect(() => {

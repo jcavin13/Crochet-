@@ -2,6 +2,7 @@
 // designs (the cards on Home).
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useInPageTerms } from '@/app/pageTerms';
 import { useLibrary, usePersistentState } from '@/store';
 import { toast } from '@/ui';
 import '@/features/designer/designer.css';
@@ -18,7 +19,7 @@ export default function BallsPage() {
   const records = useLibrary((s) => s.records), library = useLibrary((s) => s.hydrated);
   // what comes from storage is read with care; what this page made itself is taken as it is (a name half typed)
   const ours = useRef(new WeakSet<BallsState>());
-  const state = useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanBallsState(raw)), [raw]);
+  const state = useInPageTerms('balls', useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanBallsState(raw)), [raw]));
   const setState = useCallback((s: BallsState) => { ours.current.add(s); setRaw(s); }, [setRaw]);
   useEffect(() => {
     if (!hydrated || !library || !id) return;

@@ -21,7 +21,7 @@ export interface ColorwayGen {
 
 export const COLORWAY_GENS: { kind: ColorwayGenKind; name: string; blurb: string }[] = [
   { kind: 'rotate', name: 'Rotate', blurb: 'Shift the palette one step through the rounds for each colourway.' },
-  { kind: 'shuffle', name: 'Shuffle', blurb: 'A seeded random order of the palette per colourway.' },
+  { kind: 'shuffle', name: 'Shuffle', blurb: 'The palette in an order by chance for each colourway.' },
   { kind: 'fixed-centre', name: 'Fixed centre', blurb: 'Same centre everywhere; the rings vary.' },
   { kind: 'gradient', name: 'Gradient', blurb: 'Neighbouring colourways are similar: use with a gradient placement.' },
   { kind: 'scrappy', name: 'Scrappy', blurb: 'Random colours from the palette, one constant joining colour.' },

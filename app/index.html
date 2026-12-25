@@ -20,6 +20,7 @@
       try {
         var s = JSON.parse(localStorage.getItem('crochet-tools:settings') || '{}');
         if (s.theme === 'light' || s.theme === 'dark') document.documentElement.dataset.theme = s.theme;
+        if (s.textSize === 'large' || s.textSize === 'larger') document.documentElement.dataset.text = s.textSize;
       } catch (e) {}
     </script>
   </head>

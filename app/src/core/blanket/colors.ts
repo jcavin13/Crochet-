@@ -41,7 +41,7 @@ export const STRIPE_KINDS: { kind: StripePlan['kind']; name: string; blurb: stri
   { kind: 'solid', name: 'Solid', blurb: 'One colour throughout.' },
   { kind: 'even', name: 'Even stripes', blurb: 'Stripes of the same height, cycling through the colours.' },
   { kind: 'fibonacci', name: 'Fibonacci', blurb: 'Stripe heights 1, 1, 2, 3, 5, 8 (× a unit), cycling colours.' },
-  { kind: 'random', name: 'Random', blurb: 'Seeded random heights and colours, never the same colour twice in a row.' },
+  { kind: 'random', name: 'Random', blurb: 'Heights and colours by chance, never the same colour twice in a row.' },
   { kind: 'gradient', name: 'Gradient', blurb: 'Fades through the colours in order, with dithered stripes at each change.' },
   { kind: 'custom', name: 'Custom', blurb: 'Your own sequence of colour and rows, repeated.' },
 ];

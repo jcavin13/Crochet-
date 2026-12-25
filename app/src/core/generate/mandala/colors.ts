@@ -51,7 +51,7 @@ export const COLOR_PLANS: { kind: ColorPlanKind; name: string; blurb: string }[]
   { kind: 'bands', name: 'Bands', blurb: 'Two or three rounds per colour: wider rings.' },
   { kind: 'gradient', name: 'Gradient', blurb: 'From the first colour at the centre to the last at the edge.' },
   { kind: 'mirror', name: 'Mirrored', blurb: 'Out through the palette and back again: A B C D C B A …' },
-  { kind: 'random', name: 'Random', blurb: 'Seeded random colours, never the same in two rounds side by side.' },
+  { kind: 'random', name: 'Random', blurb: 'Colours by chance, never the same in two rounds side by side.' },
   { kind: 'single', name: 'One colour', blurb: 'The whole mandala in colour A — the texture alone.' },
 ];
 

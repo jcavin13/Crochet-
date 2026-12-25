@@ -32,8 +32,8 @@ export function ChartPaper({ plan, terms }: { plan: BallPlan; terms: 'US' | 'UK'
 export const Threads = ({ plan, laid }: { plan: BallPlan; laid: Laid | null }) => (laid ? <YarnPanel pattern={laid.pattern} params={laid.params} defaultOpen title={null} colorLabels={Object.fromEntries(inksOf(plan.design).map((i) => [i.mark, { label: i.color.name, css: i.color.hex }]))} /> : <Wait />);
 
 /** The written pattern, with what it takes above it and what comes after the crochet below. */
-export function Written({ plan, shown, text, final, terms, onTerms, units }: { plan: BallPlan; shown: Shown; /** in the terms chosen */ text: string; /** tried on its balloon: this is the pattern */ final: boolean; terms: 'US' | 'UK'; onTerms: (t: 'US' | 'UK') => void; units: Units }) {
-  return <PatternPanel text={text} ready={final} checked="Checked: every round counts out" draft={{ badge: 'Being tried on its balloon…', note: 'This is a first draft: the stitches may still change until the ball has been tried on.' }} terms={terms} onTerms={onTerms} onCopy={() => copyText(text)}
+export function Written({ plan, shown, text, final, terms, units }: { plan: BallPlan; shown: Shown; /** in the terms chosen */ text: string; /** tried on its balloon: this is the pattern */ final: boolean; terms: 'US' | 'UK'; units: Units }) {
+  return <PatternPanel text={text} ready={final} checked="Checked: every round counts out" draft={{ badge: 'Being tried on its balloon…', note: 'This is a first draft: the stitches may still change until the ball has been tried on.' }} terms={terms} termsPage="balls" onCopy={() => copyText(text)}
     needs={{ now: `about ${Math.ceil(plan.threadM)}\u00a0m of thread, estimated`, body: <Facts shown={shown} units={units} /> }} safety={<Warning />} threads={inksOf(plan.design).map((i) => ({ mark: i.mark, ...i.color }))} finishing={<Making plan={plan} terms={terms} />} />;
 }
 

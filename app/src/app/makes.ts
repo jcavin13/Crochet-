@@ -12,12 +12,12 @@ export interface Make {
   /** a few words, shown where there is room */
   say: string;
 }
-export interface MakeGroup { title: string; items: readonly Make[] }
+export interface MakeGroup { title: string; /** its heading in the menu, where small groups share one */ menu?: string; items: readonly Make[] }
 
 export const MAKES: readonly MakeGroup[] = [
   { title: 'Lace for the home', items: [
-    { label: 'Doilies', to: '/designer?kind=doily', designer: 'lace', pic: 'own:doily', say: 'Round lace for the table, every round sized to lie flat' },
-    { label: 'Mandalas', to: '/designer?kind=mandala', designer: 'lace', pic: 'own:mandala', say: 'A colour for every round, in thicker yarn' },
+    { label: 'Doilies', to: '/designer?kind=doily', designer: 'lace', pic: 'own:doily', say: 'For the table, every round sized to lie flat' },
+    { label: 'Mandalas', to: '/designer?kind=mandala', designer: 'mandala', pic: 'own:mandala', say: 'A colour for every round, in thicker yarn' },
     { label: 'Edgings', to: '/edging', designer: 'edging', pic: 'own:edging', say: 'Lace to sew on, or a frame in the size you need' },
   ] },
   { title: 'Blankets and squares', items: [
@@ -27,7 +27,7 @@ export const MAKES: readonly MakeGroup[] = [
   ] },
   { title: 'Ornaments', items: [
     { label: 'Lace balls', to: '/balls', designer: 'balls', pic: 'ball:first-frost', say: 'Dried on a balloon' },
-    { label: 'Snowflakes', to: '/designer?kind=snowflake', designer: 'lace', pic: 'own:snowflake', say: 'Pinned out on a template' },
+    { label: 'Snowflakes', to: '/designer?kind=snowflake', designer: 'snowflake', pic: 'own:snowflake', say: 'Pinned out on a template' },
     { label: 'Trees', to: '/ornaments/tree', designer: 'balls', pic: 'form:petticoat-tree', say: 'Dried on a paper cone' },
     { label: 'Angels', to: '/ornaments/angel', designer: 'balls', pic: 'form:feather-angel', say: 'With wings and a halo' },
     { label: 'Bells', to: '/ornaments/bell', designer: 'balls', pic: 'form:chapel-bell', say: 'Dried on a ball in a cone' },
@@ -44,17 +44,17 @@ export const MAKES: readonly MakeGroup[] = [
   ] },
   { title: 'Toys', items: [
     { label: 'Stuffed animals', to: '/animals', designer: 'animals', pic: 'animal:bear', say: 'Bear, bunny, cat and thirteen more' },
-    { label: 'Babies of two animals', to: '/breed', designer: 'breed', pic: 'own:litter', say: 'A dragon with long ears, a bear on eight arms' },
+    { label: 'Breed two animals', to: '/breed', designer: 'breed', pic: 'own:litter', say: 'A dragon with long ears, a bear on eight arms' },
     { label: SHAPES_NAME, to: '/amigurumi', designer: 'amigurumi', pic: 'own:shape', say: SHAPES_SAY },
     { label: 'From a drawing', to: '/anything', designer: 'anything', pic: 'own:drawing', say: 'Or from a 3D model: a star, a hand, a fish, a cat' },
   ] },
-  { title: 'Maths in yarn', items: [
+  { title: 'Maths in yarn', menu: 'Maths and pictures', items: [
     { label: 'Little reefs', to: '/maths?piece=reef', designer: 'maths', pic: 'maths:reef', say: 'Corals on a stuffed rock' },
     { label: 'Möbius bands', to: '/maths?piece=mobius', designer: 'maths', pic: 'maths:mobius', say: 'One side, one edge: a cowl with half a twist' },
     { label: 'Knots and links', to: '/maths?piece=borromean', designer: 'maths', pic: 'maths:borromean', say: 'Stuffed tubes that hold each other' },
     { label: 'Klein bottles', to: '/maths?piece=klein', designer: 'maths', pic: 'maths:klein', say: 'No inside. Also as a hat' },
   ] },
-  { title: 'Pictures', items: [
+  { title: 'Pictures', menu: 'Maths and pictures', items: [
     { label: 'Flat pictures', to: '/pixel?shape=flat', designer: 'pixel', pic: 'own:pixel-flat', say: 'Tapestry, corner-to-corner, mosaic, filet' },
     { label: 'Round pictures', to: '/pixel?shape=round', designer: 'pixel', pic: 'own:pixel-round', say: 'Pixel art in a circle, from the centre' },
   ] },
@@ -63,3 +63,5 @@ export const MAKES: readonly MakeGroup[] = [
 const ALL = MAKES.flatMap((g) => g.items);
 /** The few that Home shows first: one of each kind of thing. */
 export const FIRST_MAKES: readonly Make[] = ['Doilies', 'Stuffed animals', 'Lace shawls', 'Hats', 'Granny squares', 'Blankets', 'Lace balls', 'Round pictures'].map((l) => ALL.find((m) => m.label === l)!);
+/** The heading a designer stands under in the menu. */
+export const groupOfDesigner = (key: string): string | undefined => { const g = MAKES.find((x) => x.items.some((m) => m.designer === key)); return g && (g.menu ?? g.title); };

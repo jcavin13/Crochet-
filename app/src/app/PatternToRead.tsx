@@ -5,7 +5,8 @@
  */
 import { useMemo, type ReactNode } from 'react';
 import { fullName } from '@/core/along';
-import { Badge, Button, SegmentedControl } from '@/ui';
+import { Badge, Button } from '@/ui';
+import { TermsSwitch } from './pageTerms';
 import { splitHeader } from './PatternAbout';
 import { TermsNote, textTermsOf } from './TermsNote';
 import { WrittenText } from './WrittenText';
@@ -95,13 +96,13 @@ function roundsOf(p: ReadPart): string {
 }
 
 /** The Pattern tab of a designer: whether it has been checked, in which terms, Copy; then what is needed, the warning and the pattern. */
-export function PatternPanel({ ready, checked, draft, terms, onTerms, onCopy, needs, safety, children, text, ...read }: PatternToReadProps & {
+export function PatternPanel({ ready, checked, draft, terms, termsPage, onCopy, needs, safety, children, text, ...read }: PatternToReadProps & {
   ready: boolean; /** 'Checked: every round counts out' */ checked: string; /** what it says while the pattern may still change */ draft: { badge: string; note: string };
-  terms: 'US' | 'UK'; onTerms: (t: 'US' | 'UK') => void; onCopy: () => void; /** what it takes, folded, with the short of it to be seen */ needs?: { now: string; body: ReactNode }; /** the whole warning, in a box of its own */ safety?: ReactNode; children?: ReactNode;
+  terms: 'US' | 'UK'; /** whose switch it is (pageTerms.tsx) */ termsPage: string; onCopy: () => void; /** what it takes, folded, with the short of it to be seen */ needs?: { now: string; body: ReactNode }; /** the whole warning, in a box of its own */ safety?: ReactNode; children?: ReactNode;
 }) {
   return (<>
     <div className="ptr-top">
-      <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={terms} onChange={onTerms} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+      <TermsSwitch page={termsPage} value={terms} />
       <Button size="sm" icon="copy" disabled={!ready} onClick={onCopy}>Copy</Button>
       {ready ? <Badge tone="ok" dot>{checked}</Badge> : <Badge tone="outline">{draft.badge}</Badge>}
     </div>

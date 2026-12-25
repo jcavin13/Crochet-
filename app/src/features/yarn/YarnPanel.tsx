@@ -15,7 +15,7 @@ import {
   type YarnEstimate, type YarnOptions, type YarnUnits,
 } from '@/core/yarn';
 import { Badge, Button, Icon, SegmentedControl, Select } from '@/ui';
-import { useSettings, type YarnCalibration } from '@/store';
+import { useCopy, useSettings, type YarnCalibration } from '@/store';
 import { CalibrateDialog } from './CalibrateDialog';
 import { NumField } from './fields';
 import { useYarnFor } from './useYarn';
@@ -237,6 +237,7 @@ function RoundStrip({ est, units, ballM }: { est: YarnEstimate; units: YarnUnits
 }
 
 function ByStitch({ est, units }: { est: YarnEstimate; units: YarnUnits }) {
+  const copy = useCopy();
   const rows = Object.entries(est.byStitch).sort((a, b) => b[1] - a[1]);
   if (!rows.length) return null;
   const shown = rows.slice(0, 6);
@@ -248,7 +249,7 @@ function ByStitch({ est, units }: { est: YarnEstimate; units: YarnUnits }) {
       <ul>
         {shown.map(([k, m]) => (
           <li key={k}>
-            <span className="yn-bystitch__k mono">{k}</span>
+            <span className="yn-bystitch__k mono">{copy(k)}</span>
             <span className="yn-bystitch__bar"><span style={{ width: `${(100 * m) / est.net.meters}%` }} /></span>
             <span className="yn-bystitch__v">{formatLength(m, units)} <span className="muted">{Math.round((100 * m) / est.net.meters)} %</span></span>
           </li>

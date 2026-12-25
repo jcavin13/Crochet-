@@ -20,9 +20,9 @@ export type FormTab = 'change' | 'pattern' | 'chart' | 'form' | 'thread';
 const Wait = () => <p className="ds-small" role="status">Working it out…</p>;
 
 /** The written pattern, with what it takes above it and what comes after the crochet below. */
-export function Written({ plan, shown, text, final, terms, onTerms, units }: { plan: FormPlan; shown: Shown; /** in the terms chosen */ text: string; /** tried on its form: this is the pattern */ final: boolean; terms: Terms; onTerms: (t: Terms) => void; units: Units }) {
+export function Written({ plan, shown, text, final, terms, units }: { plan: FormPlan; shown: Shown; /** in the terms chosen */ text: string; /** tried on its form: this is the pattern */ final: boolean; terms: Terms; units: Units }) {
   const d = plan.design;
-  return <PatternPanel text={text} ready={final} checked="Checked: every round counts out" draft={{ badge: `Being tried on its ${ITS_FORM[d.shape]}…`, note: 'This is a first draft: the stitches may still change until it has been tried on.' }} terms={terms} onTerms={onTerms} onCopy={() => copyText(text)}
+  return <PatternPanel text={text} ready={final} checked="Checked: every round counts out" draft={{ badge: `Being tried on its ${ITS_FORM[d.shape]}…`, note: 'This is a first draft: the stitches may still change until it has been tried on.' }} terms={terms} termsPage="ornaments" onCopy={() => copyText(text)}
     needs={{ now: `about ${Math.ceil(plan.threadM)}\u00a0m of thread, estimated`, body: <Facts shown={shown} units={units} /> }} safety={<Safety shape={d.shape} />} threads={inksOf(d).map((i) => ({ mark: i.mark, ...i.color }))} finishing={<Making plan={plan} terms={terms} />} />;
 }
 export function Chart({ plan, final }: { plan: FormPlan; final: boolean }) {

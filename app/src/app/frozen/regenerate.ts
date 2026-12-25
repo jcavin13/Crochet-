@@ -2,7 +2,9 @@
 // (PatternRecord.design). The saved pattern is never changed: the new text becomes a new pattern,
 // and only if it differs (seed contract, decision 65). What the latest designer is asked for is in
 // latest.ts (issues G9); the generators load on demand.
+import { designInTerms } from '@/core/notation';
 import { useLibrary } from '@/store/library';
+import { textTermsOf } from '../TermsNote';
 import type { PatternRecord, SavedDesign } from '@/store/types';
 import { GENERATOR_NAMES, type GeneratorCall, type GeneratorName } from './key';
 
@@ -42,7 +44,8 @@ export async function regenerateWithLatest(
   let call: GeneratorCall;
   try {
     call = await latest(d);
-    text = await run(call);
+    // (the designers write US terms; the new text is in those of the saved one)
+    text = designInTerms(await run(call), textTermsOf(rec.text));
   } catch (e) {
     return { kind: 'failed', message: `The latest designer could not make this design: ${(e as Error).message}` };
   }

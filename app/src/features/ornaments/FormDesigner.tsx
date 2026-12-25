@@ -40,7 +40,7 @@ const keptWord = (d: FormDesign, k: Settled, units: Units): string => {
   }
 };
 
-export interface FormDesignerProps { state: ShapeState; setState: (s: ShapeState) => void; units: Units; onUnits: (u: Units) => void; terms: Terms; onTerms: (t: Terms) => void; /** the choice of shape */ top: React.ReactNode; /** the page before this design was opened, for Undo */ before?: ShapeState }
+export interface FormDesignerProps { state: ShapeState; setState: (s: ShapeState) => void; units: Units; onUnits: (u: Units) => void; terms: Terms; /** the choice of shape */ top: React.ReactNode; /** the page before this design was opened, for Undo */ before?: ShapeState }
 export function FormDesigner({ state, setState, before, ...rest }: FormDesignerProps) {
   const [hist, setHist] = useState<History<ShapeState>>(() => (before ? record(historyOf(before), state) : historyOf(state))), histRef = useRef(hist); histRef.current = hist;
   const last = useRef<{ key?: string; at: number }>({ at: 0 });
@@ -103,7 +103,7 @@ const HOW: Readonly<Record<Shape, string>> = {
   lantern: 'A sleeve, crocheted from the top edge down and stiffened on the jar itself. It is drawn off when it is dry, so that the jar can be washed.',
 };
 /** The page for what is known so far. Without work of its own, so that it can be looked at in any state (page.test.tsx). */
-export function FormPage({ state, commit, it, barred, idle, lucky, units, onUnits, terms, onTerms, top, tab: first = 'change', undo: onUndo, redo: onRedo }: FormPageProps) {
+export function FormPage({ state, commit, it, barred, idle, lucky, units, onUnits, terms, top, tab: first = 'change', undo: onUndo, redo: onRedo }: FormPageProps) {
   const [tab, setTab] = useState<FormTab>(first), [charted, setCharted] = useState(first === 'chart'), [paper, setPaper] = useState<'pattern' | 'chart' | 'form' | null>(null), [bare, setBare] = useState(false);
   const design = useMemo(() => designOf(state), [state]), { shape } = design, thing = THING[shape], plan = it.plan, final = it.stage === 'tried' && !it.busy, jar = shape === 'lantern';
   // the last one that has been on its form: its picture stays until the next is ready
@@ -128,7 +128,7 @@ export function FormPage({ state, commit, it, barred, idle, lucky, units, onUnit
       tab={tab} onTab={pick} tabs={[
         { id: 'change', label: TAB_WORDS.change, panel: <Controls state={state} commit={commit} barred={barred} units={units} onUnits={onUnits} bare={bare} onBare={setBare} onTitle={(t) => commit({ ...state, design: { ...state.design, title: cleanTitle(t) } }, 'title')}
           surprise={<KeptFold seed={state.seed !== undefined && <SeedNote seed={state.seed} />} kept={SETTLED.filter((k) => state.mine[k] && (k !== 'second' || design.second)).map((k) => ({ key: k, word: keptWord(state.design, k, units), let: () => commit(settle(state, k, false)) }))} />} /> },
-        { id: 'pattern', label: TAB_WORDS.pattern, panel: plan ? <Written plan={plan} shown={it} text={text} final={final} terms={terms} onTerms={onTerms} units={units} /> : wait },
+        { id: 'pattern', label: TAB_WORDS.pattern, panel: plan ? <Written plan={plan} shown={it} text={text} final={final} terms={terms} units={units} /> : wait },
         { id: 'chart', label: TAB_WORDS.chart, panel: charted && (plan ? <Chart plan={plan} final={final} /> : wait) },
         { id: 'form', label: jar ? 'The jar' : 'The form', panel: tab === 'form' && (plan ? <TheForm plan={plan} final={final} units={units} /> : wait) },
         { id: 'thread', label: 'Thread', panel: tab === 'thread' && (plan ? <Threads plan={plan} laid={at.laid} /> : wait) },

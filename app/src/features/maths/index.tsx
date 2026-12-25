@@ -1,6 +1,7 @@
 // Mathematical pieces (#/maths). ?piece=<name> starts with that piece, ?saved=<id> opens one saved from here in My patterns again.
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useInPageTerms } from '@/app/pageTerms';
 import { PIECES, type PieceId } from '@/core/maths';
 import { useLibrary, usePersistentState } from '@/store';
 import { toast } from '@/ui';
@@ -17,7 +18,7 @@ export default function MathsPage() {
   const [raw, setRaw, hydrated] = usePersistentState<MathsState>(STATE_KEY, INITIAL), [params, setParams] = useSearchParams(), id = params.get('saved'), wanted = params.get('piece');
   const records = useLibrary((s) => s.records), library = useLibrary((s) => s.hydrated), ours = useRef(new WeakSet<MathsState>());
   // what comes from storage is read with care; what this page made itself is taken as it is
-  const state = useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanMaths(raw)), [raw]);
+  const state = useInPageTerms('maths', useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanMaths(raw)), [raw]));
   const setState = useCallback((s: MathsState) => { ours.current.add(s); setRaw(s); }, [setRaw]), done = useRef<string | null>(null);
   useEffect(() => {
     const link = id ? `saved ${id}` : wanted ? `piece ${wanted}` : null;

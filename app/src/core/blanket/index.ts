@@ -22,6 +22,8 @@ export { PALETTES, STRIPE_KINDS, planStripes, colorRuns, paletteFrom, surpriseSt
 export type { PaletteColor, StripePlan } from './colors';
 export { planMotifs, layoutGrid, makeColourways, MOTIF_LAYOUTS, MOTIF_JOINS } from './motifs';
 export type { MotifSpec, MotifPlan, MotifLayout, MotifJoin, Colourway } from './motifs';
+export { MAX_MOTIFS, NEAR, betterRounds, fitMotifs, measureMotifs } from './motifFit';
+export type { MotifFit, MotifMeasure } from './motifFit';
 export { polygonCheck, polygonGrowth, edgeFit, fitRowEnds, spreadRowEnds, ruleText, ROW_END_RULES } from './checks';
 export type { PolygonRound, EdgeFit, RowEndRule } from './checks';
 export type { BorderSpec, Line } from './rect';

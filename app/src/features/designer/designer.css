@@ -147,7 +147,7 @@
 .dz-glyph__ch { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; }
 .dz-glyph__dot { fill: var(--ink-2); stroke: none; }
 .dz-glyph[data-tone="off"] .dz-glyph__st { stroke: var(--warning); }
-.dz-glyph__n { font-size: 11px; fill: var(--ink-3); font-family: var(--font-body); font-weight: 600; }
+.dz-glyph__n { font-size: 0.75rem; fill: var(--ink-3); font-family: var(--font-body); font-weight: 600; }
 .dz-thumb { flex: none; display: block; border-radius: 50%; background: var(--surface-2); }
 .dz-thumb .dz-glyph__st { stroke-width: 0.5; stroke: var(--ink-3); opacity: 0.55; }
 .dz-thumb .dz-glyph__ch { stroke-width: 0.45; stroke: var(--ink-3); opacity: 0.55; }

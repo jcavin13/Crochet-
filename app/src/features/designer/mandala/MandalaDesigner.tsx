@@ -46,6 +46,7 @@ import { ColorStrip, RingPreview } from './RingPreview';
 import { PaletteEditor, PlanPicker, SwatchPicker } from './Colours';
 import './mandala.css';
 import { useCopy } from '@/store';
+import { TermsSwitch, useDesignText, usePageTerms } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 
 type Design = Pick<MandalaState, 'symmetry' | 'rounds' | 'palette' | 'colorPlan' | 'paletteId'>;
@@ -103,7 +104,7 @@ function useVariationThumbs(key: string, jobs: () => Extract<Job, { kind: 'thumb
 
 export default function MandalaDesigner({ state, setState: store, kindSwitch }: { state: MandalaState; setState: (s: MandalaState) => void; kindSwitch: ReactNode }) {
   // every change on the page is a step for Undo, "Surprise me" and a premade design too
-  const { set: setState, undo: doUndo, redo: doRedo } = useUndo(state, store, listOnly);
+  const { set: setState, undo: doUndo, redo: doRedo } = useUndo(state, store, listOnly), copy = useCopy();
   const narrow = useNarrow();
   const [pane, setPane] = useState('design');
   const [selected, setSelected] = useState<number | null>(null);
@@ -119,19 +120,21 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch }: 
     setState({ ...s, ...extra, ...designOf(s), ...d });
   }, [setState]);
 
-  const deferred = useDeferredValue(state);
+  const late = useDeferredValue(state), terms = usePageTerms('mandala', state.terms);
+  // (the designer writes US terms, whatever the page shows: the same design, the same frozen text)
+  const deferred = useMemo<MandalaState>(() => (late.terms === 'US' ? late : { ...late, terms: 'US' }), [late]);
   const params = useMemo(() => mandalaParams(deferred), [deferred.paramsId]); // eslint-disable-line react-hooks/exhaustive-deps
   // small designs are made during render, the rest in a worker; one the generator cannot make shows a
   // notice and the last design that worked, instead of crashing the page on every visit (the state is saved)
   const made = useMade({ kind: 'mandala', state: deferred }, JSON.stringify(deferred), isQuick(deferred), () => makeMandala(initialMandala));
   const { spec, result, plan } = made.value;
   const eSpec = useMemo(() => engineSpec(spec), [spec]);
-  const stale = deferred !== state || made.pending;
+  const stale = late !== state || made.pending;
   const call = useMemo<GeneratorCall>(() => ({ generator: 'mandala', input: { spec, params } }), [spec, params]);
   // a preset opens from its frozen text (data/presets), anything else from the generator
-  const shown = useFrozenText(call, result.text, mandalaTexts);
+  const shown = useFrozenText(call, result.text, mandalaTexts), text = useDesignText(shown.text, terms);
   // a "surprise me" draw keeps the settings that drew it (only when the shown spec is that draw)
-  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry, settings: made.standIn ? undefined : mandalaSettings(made.value.state) });
+  const { actions } = useSaveOpen(text, { call, entry: shown.latest ? undefined : shown.entry, settings: made.standIn ? undefined : mandalaSettings(made.value.state) });
   const yarn = useDesignYarn(result.pattern, params);
   const yarnColors = useMemo(() => (result.pattern ? yarnColorsOf(result.pattern) : undefined), [result.pattern]);
 
@@ -305,7 +308,7 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch }: 
           options={[{ value: 'flat', label: 'Flat mandala' }, { value: 'bowl', label: 'Bowl / basket' }]}
         />
         {state.target.shape === 'bowl' && <p className="small muted mz-p">A flat base whose last three rounds stop increasing, so the sides rise into a bowl (the same target shape as the doily designer's bowl).</p>}
-        <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={state.terms} onChange={(terms) => patch({ terms })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+        <TermsSwitch page="mandala" value={terms} />
         <label className="ui-field">
           <span className="ui-field__label"><span>Title</span></span>
           <Input value={state.title} placeholder={result.text.match(/^title: (.*)$/m)?.[1] ?? ''} onChange={(e) => patch({ title: e.target.value })} />
@@ -351,7 +354,7 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch }: 
         <div className="dz-scrub">
           <Slider
             label="Build-up" min={1} max={Math.max(1, total)} value={shownUpto + 1}
-            format={(v) => `round ${v} of ${total}${result.rounds[v - 1] ? ` · ${MOTIFS[result.rounds[v - 1].motif].label} · ${cm(2 * result.rounds[v - 1].r)}` : ''}`}
+            format={(v) => `round ${v} of ${total}${result.rounds[v - 1] ? ` · ${copy(MOTIFS[result.rounds[v - 1].motif].label)} · ${cm(2 * result.rounds[v - 1].r)}` : ''}`}
             onChange={(v) => setScrub(v - 1 >= total - 1 ? null : v - 1)}
           />
         </div>
@@ -391,7 +394,7 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch }: 
         </div>
         {result.warnings.length > 0 && (
           <ul className="dz-warn">
-            {result.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{w}</span></li>)}
+            {result.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{copy(w)}</span></li>)}
           </ul>
         )}
         <FlatTable result={result} colors={hexes} onPick={(i) => { const g = result.rounds[i]; if (!g.auto) setSelected(g.source); setScrub(null); }} />
@@ -403,10 +406,10 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch }: 
           <span className="dz-label">Written pattern</span>
           <span className="small muted">read-only here · {result.diagnostics.length ? `${result.diagnostics.length} problems` : 'checked: no problems'}</span>
           <span className="spacer" />
-          <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
+          <Button size="sm" icon="copy" onClick={() => copyText(text)}>Copy</Button>
         </div>
-        <TermsNote text={shown.text} />
-        <WrittenText className="dz-code" ariaLabel="The written pattern" text={shown.text} />
+        <TermsNote text={text} />
+        <WrittenText className="dz-code" ariaLabel="The written pattern" text={text} />
       </Card>
     </div>
   );
@@ -414,7 +417,7 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch }: 
   return (
     <Page wide className="dz-page mz-page">
       <DesignerHeader
-        page="lace" kind="mandala" line={kindLine('mandala')} picker={kindSwitch}
+        page="mandala" line={kindLine('mandala')} picker={kindSwitch}
         actions={!made.standIn && actions}
         start={{ pressed: state.mode === 'presets', onClick: () => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); } }}
         surprise={{ pressed: state.mode === 'random', title: 'A new mandala: a random variation', onClick: () => setState({ ...state, mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 6 }, true) }}
@@ -440,6 +443,7 @@ function SurpriseCard({ state, patch, result, params, toGuided, stale, standIn, 
   state: MandalaState; patch: (p: Partial<MandalaState>) => void; result: ReturnType<typeof makeMandala>['result'];
   params: ReturnType<typeof mandalaParams>; toGuided: () => void; stale: boolean; standIn: boolean; stopped: boolean;
 }) {
+  const copy = useCopy();
   // The six variations hang off a base seed that stays put while one of them is picked, so tapping a
   // variation does not swap the whole row for six new ones. A seed from anywhere else starts a new row.
   const [base, setBase] = useState(state.seed);
@@ -481,7 +485,7 @@ function SurpriseCard({ state, patch, result, params, toGuided, stale, standIn, 
         <div className="dz-label">{stale || stopped ? 'The design before' : `This design (variation ${state.seed}, this version of the app)`}</div>
         <ol className="dz-mini mz-mini">
           {result.rounds.map((r) => (
-            <li key={r.number}><i className="dz-dot" style={{ background: result.used.find((c) => c.key === result.colors[r.number - 1])?.hex }} aria-hidden="true" /><span>{MOTIFS[r.motif].label}</span>{r.class !== 'flat' && <RoundShapeBadge r={r} />}</li>
+            <li key={r.number}><i className="dz-dot" style={{ background: result.used.find((c) => c.key === result.colors[r.number - 1])?.hex }} aria-hidden="true" /><span>{copy(MOTIFS[r.motif].label)}</span>{r.class !== 'flat' && <RoundShapeBadge r={r} />}</li>
           ))}
         </ol>
         <Button variant="primary" icon="edit" disabled={stale || stopped} onClick={toGuided}>Edit round by round</Button>
