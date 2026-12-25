@@ -21,7 +21,13 @@ Ideas from published work, written from scratch: rounds at even distances from a
 
 | Drawing | mean | worst | | Model | mean | worst |
 |---|---|---|---|---|---|---|
-@@TABLE@@
+| Gingerbread man, 5 parts | 1.4 % | 5.3 % | | Cat, 9 parts | 3.0 % | 14 % |
+| Star, 6 parts | 1.0 % | 4.8 % | | Teapot, 3 parts | 2.0 % | 10 % |
+| Fish, 3 parts | 0.8 % | 5.4 % | | Mug with a handle, 2 parts | 2.6 % | 23 % |
+| Hand, 6 parts | 2.6 % | 11 % | | Bent tube, one piece | 2.6 % | 10 % |
+| Mushroom, one piece (12 cm) | 2.4 % | 6.4 % | | Fork of three, 2 parts | 2.0 % | 11 % |
+| Christmas tree, one piece (15 cm) | 2.1 % | 5.8 % | | Ball | 0.6 % | 2.1 % |
+| Banana 2.5 / 13 %, snake 3.2 / 12 %, crescent 6.0 / 30 %, heart 4.1 / 23 % | | | | Box 5.1 / 18 %, ring 12 / 55 % (not like it) | | |
 
 Hundreds of random outlines (blobs, scribbles, spiky stars, winding bands; 8 to 45 cm, every yarn) gave a pattern that compiles, or a plain refusal; so did random tangles of tubes and models with triangles missing.
 

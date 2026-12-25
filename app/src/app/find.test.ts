@@ -19,7 +19,7 @@ describe('the search for things to make', () => {
     ['teddy', '/animals?animal=bear'], ['a stuffed bear', '/animals?animal=bear'], ['rabbit', '/animals?animal=bunny'], ['bauble', '/balls'], ['lace ball', '/balls'], ['easter egg', '/ornaments/egg'],
     ['pdf', '/paste'], ['what does blocked mean', '/help/notation?at=blocked'], ['UK terms', '/help/notation?at=terms'], ['print', '/help/notation?at=print'], ['3D', '/help/notation?at=3d'],
     ['shawl', '/shawls'], ['shawls', '/shawls'], ['a wrap for a wedding', '/shawls'], ['prayer shawl', '/shawls'], ['stole', '/shawls'], ['crescent shawl', '/shawls?design=dune-grass'], ['triangle shawl', '/shawls?design=bramble'], ['half circle shawl', '/shawls?design=tree-rings'],
-    ['gauge', '/amigurumi?tab=gauge'], ['edging', '/edging'], ['afghan', '/blanket?made=motif'],
+    ['gauge', '/amigurumi?tab=gauge'], ['edging', '/edging'], ['afghan', '/blanket?made=motif'], ['stl', '/anything?model=cat'], ['my own drawing', '/anything'],
   ])('“%s” → %s', (q, to) => expect(first(q)).toBe(to));
   it('several things by one name: all of them', () => {
     expect(all('ornament')).toEqual(expect.arrayContaining(['/balls', '/designer?kind=snowflake', ...SHAPES.map((s) => `/ornaments/${s}`)]));

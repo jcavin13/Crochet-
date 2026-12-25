@@ -48,7 +48,7 @@ export default function View({ made, over, reset, spin, colours, onDrawn }: { ma
   if (failed || !webglAvailable()) return <SvgView topology={topology} positions={shape.positions} rotation={made.rotation} colors={colors} elevation={elevation} />;
   return (
     <Scene3D topology={topology} look="yarn" network={shape.network} settled positions={shape.positions} rotation={made.rotation} colors={colors} fitKey={`any ${made.key} ${reset}`} autoFit={false} spin={spin}
-      elevation={elevation} turn={turn} distance={0.96} filling={shape.surfaces} tight onContextLost={() => setFailed(true)}>
+      elevation={elevation} turn={turn} distance={made.lines ? 1.05 : 1.14} filling={shape.surfaces} tight onContextLost={() => setFailed(true)}>
       {over && made.over && <Over mesh={made.over} rotation={made.rotation} />}
       {over && made.lines && <Line segs={made.lines} rotation={made.rotation} />}
     </Scene3D>

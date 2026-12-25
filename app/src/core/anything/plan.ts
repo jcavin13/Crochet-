@@ -175,18 +175,20 @@ export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: 
   if (!o.names) {
     // a head: one part that is thick further out than where it begins, and nearly as thick as the body; a tail: one long thin part on something with legs
     const body = Math.max(...tform.pts.map((p) => p.r)), own = limbs.filter((l) => l.cut.on === 0), most = (l: Limb, a: number, b: number) => Math.max(...l.form.pts.filter((p) => p.z >= a * l.form.long && p.z <= b * l.form.long).map((p) => p.r));
-    const heads = own.filter((l) => l.dir[2] > -0.3 && most(l, 0, 0.7) > 0.6 * body && most(l, 0, 0.7) > 1.12 * l.form.pts[l.form.pts.length - 1].r), tails = own.filter((l) => l.form.long > 5 * most(l, 0, 0.8) && l.dir[2] > -0.55 && Math.abs(l.dir[0]) < 0.6);
+    const heads = own.filter((l) => l.dir[2] > (held.first === 'front' ? -0.3 : 0.2) && most(l, 0, 0.7) > 0.6 * body && most(l, 0, 0.7) > 1.12 * l.form.pts[l.form.pts.length - 1].r), tails = own.filter((l) => l.form.long > 5 * most(l, 0, 0.8) && l.dir[2] > -0.55 && Math.abs(l.dir[0]) < 0.6);
     if (heads.length === 1) heads[0].name = 'Head';
     if (tails.length === 1 && tails[0] !== heads[0] && own.filter((l) => l.name === 'Leg').length > 1) tails[0].name = 'Tail';
   }
   /* parts that are alike are made alike */
   const kinds: Limb[][] = [];
   for (const l of limbs) {
-    const like = kinds.find((k) => { const a = k[0]; return !a.work && !l.work && (hub || a.name === l.name) && a.cut.on === l.cut.on && Math.abs(a.form.long - l.form.long) < 0.12 * Math.max(a.form.long, l.form.long) + 0.8 * h && a.form.pts.every((p, i) => Math.abs(p.r - l.form.pts[i].r) < 0.16 * p.r + 0.25 * w); });
+    const like = kinds.find((k) => { const a = k[0]; return !a.work && !l.work && (hub || a.name === l.name || (held.first === 'front' && l.cut.on === 0 && a.cut.on === 0 && Math.abs(a.base[1] - l.base[1]) < 1.5 * h && Math.abs(a.dir[1] - l.dir[1]) < 0.2)) && a.cut.on === l.cut.on && Math.abs(a.form.long - l.form.long) < 0.12 * Math.max(a.form.long, l.form.long) + 0.8 * h && a.form.pts.every((p, i) => Math.abs(p.r - l.form.pts[i].r) < 0.16 * p.r + 0.25 * w); });
     if (like) like.push(l); else kinds.push([l]);
   }
   // two side parts that are alike are arms; so are the rays of a middle
   for (const k of kinds) if (!o.names && ((k.length === 2 && k[0].name === 'Side part') || (hub && k.length > 2))) for (const l of k) l.name = 'Arm';
+  // … and one above and one below, as on a fish, are fins
+  for (const k of kinds) if (!o.names && k.length === 2 && k[0].name !== k[1].name) for (const l of k) l.name = 'Fin';
   const headId = limbs.find((l) => l.name === 'Head')?.id;
   for (const k of kinds) if (!o.names && k.length === 2 && k[0].dir[2] > 0.3 && k[0].form.long < 1.6 * Math.max(...tform.pts.map((p) => p.r)) && (k[0].cut.on === headId || (headId === undefined && k[0].name === 'Top part' && held.first === 'bottom'))) for (const l of k) l.name = 'Ear';
   const parts: Part[] = [], idOf = new Map<number, number>(), pick = (n: number) => roleOf(n, making.colours.length), used = new Set<string>();

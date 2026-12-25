@@ -56,7 +56,7 @@ export function planModel(T: Float64Array, making: Making, say: (what: string) =
   const edges = new Set<number>(), V = whole.X.length / 3; for (let t = 0; t < whole.T.length; t++) { const a = whole.T[t], b = whole.T[t % 3 === 2 ? t - 2 : t + 1]; edges.add(Math.min(a, b) * V + Math.max(a, b)); }
   const holes = Math.max(0, Math.round((2 - (V - edges.size + whole.T.length / 3)) / 2));
   if (holes) solid = cutOpen(solid);
-  const got = tidied(middleTree(solid), Math.max(1.7 * h, 2 * solid.h), 1.95), { dropped } = got, plane = mirrorOf(solid), one = holes ? null : oneAxis(solid), cuts = one ? [straightThrough(solid, one.a, one.b)] : cutUp(elbows(plane ? tidied(mirroredTree(got.tree, solid, plane), 0).tree : got.tree)), notes = [...solid.notes];
+  const got = tidied(middleTree(solid), Math.max(1.7 * h, 2 * solid.h), 1.7), { dropped } = got, plane = mirrorOf(solid), one = holes ? null : oneAxis(solid), cuts = one ? [straightThrough(solid, one.a, one.b)] : cutUp(elbows(plane ? tidied(mirroredTree(got.tree, solid, plane), 0).tree : got.tree)), notes = [...solid.notes];
   const small = one ? 0 : dropped.filter((d) => d.out > 0.05 * making.sizeCm * 10).length;
   if (small) notes.push(`${small === 1 ? 'A small part' : `${small} small parts`} of the model ${small === 1 ? 'is' : 'are'} smaller than two rounds and left out.`);
 

@@ -140,5 +140,5 @@ function stout(t: Tree3, axis: { angle: number }, c: P2, near: number): boolean 
 /** How much taller a turned piece should be worked, from how tall it came out: 1 when it is right already. `made`: its outline, `wish`: the drawing's, both in the picture. */
 export function tallerBy(wish: readonly P2[], made: readonly P2[]): number {
   const high = (P: readonly P2[]) => { let a = Infinity, b = -Infinity; for (const p of P) { a = Math.min(a, p[1]); b = Math.max(b, p[1]); } return b - a; }, f = high(wish) / high(made);
-  return Math.abs(f - 1) < 0.045 ? 1 : same(Math.max(0.8, Math.min(1.35, 1 + 1.1 * (f - 1))));
+  return Math.abs(f - 1) < 0.045 ? 1 : same(Math.max(0.8, Math.min(1.35, 1 + 0.8 * (f - 1))));
 }
