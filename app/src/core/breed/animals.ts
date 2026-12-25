@@ -4,12 +4,12 @@
  * parents are to be seen and which is like none of its brothers and sisters. Pure; no DOM. The same parents and number give the same six.
  */
 import { prng } from '../generate/random';
-import { compilePattern } from '../notation';
 import {
-  animal, choose, kindOf, LOOKS, LOW, planAnimal, setsOf, settled, SPECIES, type AnimalDesign, type ArmKind, type Colour, type EarKind, type Extra, type LegKind, type MuzzleKind, type Part, type Posture, type Proportions, type Role, type Species, type TailKind,
+  animal, choose, kindOf, LOOKS, LOW, setsOf, settled, SPECIES, type AnimalDesign, type ArmKind, type Colour, type EarKind, type Extra, type LegKind, type MuzzleKind, type Part, type Posture, type Proportions, type Role, type Species, type TailKind,
 } from '../animal';
 import { childId, hash, inOrder, LITTER, type Gift, type Giver } from './kin';
 import { kindName, PET_NAMES } from './names';
+import { faultsOf, quickToy } from './toy';
 
 export interface AnimalKin { id: string; design: AnimalDesign }
 export interface AnimalBaby extends AnimalKin { pet: string; kind: string; gifts: Gift[] }
@@ -134,8 +134,8 @@ function draw(rnd: () => number, G: Record<Side, Genes>, body: Side, wish: Anima
 /** How unlike two are: the share of what is said of one that is not said of the other. */
 const unlike = (x: readonly string[], y: readonly string[]): number => { const a = new Set(x), b = new Set(y), both = [...a].filter((v) => b.has(v)).length; return 1 - both / Math.max(1, a.size + b.size - both); };
 
-/** Draws looked at for one baby. */
-const DRAWS = 36;
+/** Draws looked at for one baby, and how many of the best are put together until one is sound. */
+const DRAWS = 36, TRIED = 12;
 
 /** The six babies of litter `litter`, each ready as soon as it is asked for. */
 export function* animalLitter(first: AnimalKin, second: AnimalKin, litter: number, wish: AnimalWish = {}): Generator<AnimalBaby> {
@@ -147,15 +147,18 @@ export function* animalLitter(first: AnimalKin, second: AnimalKin, litter: numbe
   for (let k = 0; k < LITTER; k++) {
     const rnd = prng(hash(`${seed}/${k}`)), all = Array.from({ length: DRAWS }, () => draw(rnd, G, bodies[k], { ...wish, eyes }, yarnId));
     const rank = (x: Draw) => x.score + 1.6 * Math.min(1, ...before.map((y) => unlike(x.marks, y.marks))), sorted = all.map((x, i) => ({ x, i, r: rank(x) })).sort((p, q) => q.r - p.r || p.i - q.i);
-    let got: { x: Draw; design: AnimalDesign } | undefined;
-    for (const { x } of sorted.slice(0, 12)) { const design = sound(x.design); if (design) { got = { x, design }; break; } }
-    if (!got) got = { x: sorted[0].x, design: sorted[0].x.design };
-    const { x } = got; before.push(x);
     // the pet name: six different ones, and none a parent has
     let j = (pet0 + k * step) % PET_NAMES.length; while (names.has(PET_NAMES[j])) j = (j + 1) % PET_NAMES.length;
     const pet = PET_NAMES[j]; names.add(pet);
-    const kind = wordFor(got.design, k), lost = x.design.extras.filter((e) => !got!.design.extras.includes(e)).map((e) => SAY[e]);
-    yield { id: childId(A.id, B.id, litter, k + 1), design: { ...got.design, title: `${pet} the ${kind}` }, pet, kind, gifts: x.gifts.filter((g) => !lost.includes(g.what)) };
+    let got: { x: Draw; kind: string; design: AnimalDesign; bad: number } | undefined;
+    for (const { x } of sorted.slice(0, TRIED)) {
+      const kind = wordFor(x.design, k), now = sound({ ...x.design, title: `${pet} the ${kind}` });
+      if (now && (!got || now.bad < got.bad)) got = { x, kind, ...now };
+      if (got && !got.bad) break;
+    }
+    if (!got) continue;
+    const { x, kind, design } = got, lost = x.design.extras.filter((e) => !design.extras.includes(e)).map((e) => SAY[e]); before.push(x);
+    yield { id: childId(A.id, B.id, litter, k + 1), design, pet, kind, gifts: x.gifts.filter((g) => !lost.includes(g.what)) };
   }
 }
 /** The front of the word from the kind the head is of, its end from the body's, or from whatever else there is most of. */
@@ -165,13 +168,16 @@ function wordFor(d: AnimalDesign, k: number): string {
   // (an octopus with a bear's ears is an "Octobear", a bear on eight arms a "Bearopus": what it stands on goes first)
   return front === body ? kindName(body, body) : kindName(body, front, (k % 2) as 0 | 1);
 }
-/** The design as it can be made, or null: what finds no room on the face is taken off it, it must come out as tall as asked, and the check that every pattern goes through (counts, places, edges as long as what they are sewn to) has nothing to say. */
-function sound(d: AnimalDesign): AnimalDesign | null {
+/**
+ * The design as it can be made, and how much is wrong with it, or null. What finds no room on the face is taken off it; it must come out as tall as asked; and
+ * put together it has to stay up, with no part in another and nothing to say from the checks every pattern goes through (toy.ts).
+ */
+function sound(d: AnimalDesign): { design: AnimalDesign; bad: number } | null {
   try {
-    const p = planAnimal({ ...d, title: 'Baby' }), out = p.notes.filter((n) => n.by === 'extras').map((n) => n.what as Extra);
-    if (Math.abs(p.heightCm / d.sizeCm - 1) > 0.06 || out.length > 1) return null;
-    if (compilePattern(p.text).diagnostics.some((x) => x.severity !== 'info')) return null;
-    return out.length ? { ...d, extras: d.extras.filter((x) => !out.includes(x)) } : d;
+    let design = d, toy = quickToy(d);
+    const out = toy.plan.notes.filter((n) => n.by === 'extras').map((n) => n.what as Extra);
+    if (out.length) { design = { ...d, extras: d.extras.filter((x) => !out.includes(x)) }; toy = quickToy(design); }
+    return { design, bad: faultsOf(toy).length + (Math.abs(toy.plan.heightCm / d.sizeCm - 1) > 0.06 ? 1 : 0) + (out.length > 1 ? 0.5 : 0) };
   } catch { return null; }
 }
 /** Any one of the sixteen, to begin a family with. */

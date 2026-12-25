@@ -4,12 +4,12 @@
  * part begins with instead of its solved shape: a few millimetres off, and there in a third of the time.
  */
 import { animalLitter, birthOf, doilyLitter, DOILY_THREAD, firstAnimal, firstDoily, type AnimalKin, type DoilyKin, type Gift, type Giver } from '@/core/breed';
-import { needsOf, planAnimal, SPECIES, type AnimalDesign, type Species } from '@/core/animal';
+import { needsOf, SPECIES, type AnimalDesign, type Species } from '@/core/animal';
+import { quickToy } from '@/core/breed/toy';
 import { generateDoily, type DoilySpec, type GenerateResult } from '@/core/generate';
 import type { Pattern } from '@/core/graph';
-import { compilePattern } from '@/core/notation';
 import { paramSetById, simConfig } from '@/core/params';
-import { buildNetwork, closedParts, setupStuffing, setupToy } from '@/core/sim';
+import { closedParts } from '@/core/sim';
 import { keyOf, type Made, type Shape } from '@/features/animals/work';
 import { laceSvg } from './lace';
 
@@ -53,15 +53,13 @@ export function kinOf(of: Kin, id: string, own: Owned, thread = DOILY_THREAD): A
 
 /* ------------------------------------------------------------------ pictures */
 
-/** An animal put together from the outlines of its parts. */
+/** An animal put together from the outlines of its parts, ready to be painted. */
 export function quickMade(design: AnimalDesign): Made {
-  const t0 = performance.now(), plan = planAnimal(design), c = compilePattern(plan.text), problems = c.diagnostics.filter((d) => d.severity !== 'info').map((d) => d.message);
-  if (!c.pattern) throw new Error(problems[0] ?? 'The pattern does not come out.');
-  const network = buildNetwork(c.pattern.graph, plan.params, simConfig), job = setupToy(network, simConfig, { stretch: 0.08, sewn: true }, (n, cfg, o) => ({ ...setupStuffing(n, cfg, o), run: () => 'done' as const }));
-  job.run(Infinity);
+  const t0 = performance.now(), toy = quickToy(design), { plan, pattern, problems, network, positions, report } = toy;
+  if (!pattern || !network || !positions || !report) throw new Error(problems[0] ?? 'The pattern does not come out.');
   const parts = closedParts(network, true, simConfig);
-  const shape: Shape = { network: { ...network, project: { ...network.project!, nets: [] } } as Shape['network'], surfaces: parts.ok ? parts.surfaces.map((x) => x.surface) : [], positions: Float32Array.from(job.positions()), report: job.report() };
-  return { key: keyOf(design), plan, pattern: c.pattern, problems, shape, ms: performance.now() - t0, shaped: 0 };
+  const shape: Shape = { network: { ...network, project: { ...network.project!, nets: [] } } as Shape['network'], surfaces: parts.ok ? parts.surfaces.map((x) => x.surface) : [], positions: Float32Array.from(positions), report };
+  return { key: keyOf(design), plan, pattern, problems, shape, ms: performance.now() - t0, shaped: 0 };
 }
 const tall = (d: AnimalDesign) => ({ sitting: 'sitting', standing: 'standing', fours: 'on four legs', low: 'tall', arms: 'tall' })[d.posture];
 function animalSeen(k: AnimalKin, gifts: Gift[], kind?: string): AnimalSeen {
