@@ -15,7 +15,7 @@ export function apart(balls: readonly Ball[], gap: number): [number, number, num
   // the way each goes: as it sits; one exactly in front or behind goes down and to a side
   const way = balls.map((b, k) => { let x = b.x - m.x, y = b.y - m.y; if (Math.hypot(x, y) < 0.22 * m.r) { x += 0.12 * m.r * (k % 2 ? 1 : -1); y -= 0.25 * m.r; } const d = Math.hypot(x, y); return [x / d, y / d]; });
   // the large ones first, then the pairs, then what sits in the middle: so the picture stays the same on both sides
-  const side = (k: number) => Math.abs(balls[k].x - m.x) > 0.12 * m.r, rank = (k: number) => (balls[k].r > 0.6 * m.r ? 0 : side(k) ? 1 : 2);
+  const side = (k: number) => Math.abs(balls[k].x - m.x) > 0.12 * m.r, rank = (k: number) => (side(k) ? 1 : balls[k].r > 0.6 * m.r && Math.abs(balls[k].z - m.z) < 0.6 * m.r ? 0 : 2);
   const order = balls.map((_, k) => k).filter((k) => k !== main).sort((a, b) => rank(a) - rank(b) || (Math.abs(balls[b].r - balls[a].r) > 0.04 * m.r ? balls[b].r - balls[a].r : a - b)), set = [main];
   const free = (k: number, x: number, y: number) => set.every((j) => Math.hypot(x - at[j][0], y - at[j][1]) > balls[k].r + balls[j].r + 0.9 * gap);
   for (const k of order) {
@@ -26,6 +26,7 @@ export function apart(balls: readonly Ball[], gap: number): [number, number, num
     // straight out, or a little to one side of it, whichever comes to rest nearest
     for (const turn of [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95, 1.4, -1.4]) {
       const c = Math.cos(turn), s = Math.sin(turn), dx = way[k][0] * c - way[k][1] * s, dy = way[k][0] * s + way[k][1] * c;
+      if (side(k) && dx * way[k][0] <= 0) continue;
       let d = 0;
       for (let tries = 0; tries < 60; tries++) {
         let more = 0;

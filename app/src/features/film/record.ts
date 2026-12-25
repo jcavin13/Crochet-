@@ -13,7 +13,7 @@ export interface FilmPlan {
 export interface Film { blob: Blob; type: 'mp4' | 'webm'; seconds: number; /** frame by frame: every picture is there */ steady: boolean }
 
 /** No film is larger than about this (bytes). */
-export const MOST = 13e6;
+export const MOST = 11e6;
 const rate = (p: FilmPlan) => Math.round(Math.min(p.width * p.height > 1.5e6 ? 6.5e6 : 5e6, (MOST * 8) / p.seconds));
 
 /** H.264 first, for every phone and messenger plays it; the widest profile first. */

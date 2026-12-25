@@ -41,6 +41,10 @@ describe('apart', () => {
   // head, body, muzzle, two ears, two arms, two legs, tail
   const balls: Ball[] = [[0, 50, 0, 50], [0, -45, 0, 42], [0, 40, 45, 20], [30, 105, 0, 16], [-30, 105, 0, 16], [45, -30, 10, 18], [-45, -30, 10, 18], [22, -80, 35, 20], [-22, -80, 35, 20], [0, -70, -50, 25]].map(([x, y, z, r]) => ({ x, y, z, r }));
   const at = apart(balls, 5).map((s, k) => [balls[k].x + s[0], balls[k].y + s[1], balls[k].z + s[2]]);
+  it('so does a real fox: long tail behind, legs in front of the body', () => {
+    const fox: Ball[] = [[0, 147, 0, 59], [0, 49, 0, 57], [-1, 129, 57, 29], [32, 203, 2, 29], [-31, 205, 1, 29], [48, 63, 7, 33], [-48, 64, 4, 33], [31, 19, 53, 37], [-34, 19, 50, 37], [-1, 34, -80, 52]].map(([x, y, z, r]) => ({ x, y, z, r })), s = apart(fox, 7);
+    for (const [a, b] of [[3, 4], [5, 6], [7, 8]]) { expect(fox[a].x + s[a][0]).toBeGreaterThan(0); expect(fox[b].x + s[b][0]).toBeCloseTo(-(fox[a].x + s[a][0]), 3); }
+  });
   it('no part covers another, and the largest stays', () => {
     expect(at[0]).toEqual([0, 50, 0]);
     for (let i = 0; i < at.length; i++) for (let j = 0; j < i; j++) expect(Math.hypot(at[i][0] - at[j][0], at[i][1] - at[j][1])).toBeGreaterThan(balls[i].r + balls[j].r);

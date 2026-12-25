@@ -88,7 +88,7 @@ function Player({ pattern, params, shape, title, onLost }: Required<Pick<GrowPro
       if (playing) {
         // a slow device draws a coarser picture, not fewer of them
         n.slow = gap > 45 ? n.slow + 1 : Math.max(0, n.slow - 0.2);
-        if (n.slow > 5 && n.sharp > 0.4) { n.sharp *= 0.75; n.slow = 0; }
+        if (n.slow > 5 && n.sharp > 0.6) { n.sharp *= 0.75; n.slow = 0; }
         n.gaps.push(gap); if (n.gaps.length > 90) n.gaps.shift();
         const dt = Math.min(0.12, gap / 1000);
         n.t = way === 'grow' ? n.t + dt : n.t - 1.25 * dt;

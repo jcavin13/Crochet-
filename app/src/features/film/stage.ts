@@ -28,7 +28,7 @@ export interface Look { /** turned by hand, radians, on top of the slow turn of 
 export interface Moment { /** seconds from the beginning */ t: number; /** the yarn is being pulled out: no hook, and the freed yarn is wavy */ undo?: boolean; look?: Look; /** draw every detail before returning (a film), or as much as fits into a frame */ whole?: boolean }
 
 /** Where the camera looks and from where, at evenly spaced moments. */
-interface Track { step: number; /** x, y, z of the spot, log of the distance, round, up */ at: Float64Array[] }
+interface Track { step: number; /** x, y, z of the spot, log of the distance, round, up; whether the hook comes from below (0) or from above (1) */ at: Float64Array[] }
 
 export class GrowStage {
   readonly pace: Pace;
@@ -155,7 +155,7 @@ export class GrowStage {
     const id = aspect.toFixed(2), had = this.tracks.get(id);
     if (had) return had;
     const { pace: p, solid } = this, n = this.pos.length / 3, step = 0.1, K = Math.ceil(p.total / step) + 1;
-    const rows = Array.from({ length: 6 }, () => new Float64Array(K));
+    const rows = Array.from({ length: 7 }, () => new Float64Array(K));
     const every = Math.max(1, Math.floor(n / 5000));
     const tanV = Math.tan((FOV * RAD) / 2), tanH = tanV * aspect;
     // ---- from which side
@@ -197,11 +197,20 @@ export class GrowStage {
       let d = (4.2 * this.w) / (Math.min(tanH, tanV));
       each((x, y, z) => { d = Math.max(d, z - mz + (Math.abs(x - mx) + this.w) / (0.93 * tanH), z - mz + (Math.abs(y - my) + this.w) / (0.84 * tanV)); });
       if (t <= p.grow) { widest = Math.max(widest, d); d = widest; }
+      // the hook comes from the open side: from above where the edge being worked is on top, or it would go through the wall
+      if (solid && t < p.grow) {
+        const m = Math.ceil(p.made(t)), a = this.partOf ? this.parts![this.partOf[Math.min(n - 1, m)]].first : 0, from = Math.max(a, Math.min(m - 40, Math.floor(p.made(Math.max(0, t - 0.4))))), to = Math.min(n - 1, m);
+        let all = 0, k = 0, now = 0, kn = 0, lo = Infinity, hi = -Infinity;
+        const jump = Math.max(1, Math.floor((to - a) / 600));
+        for (let i = a; i <= to; i += i >= from ? 1 : jump) { if (!this.spot(i, t, v)) continue; const y = v.dot(u); if (i >= from) { now += y; kn++; } all += y; k++; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+        rows[6][j] = kn && hi > lo + 2 * this.w ? clamp(((now / kn - all / k) / (hi - lo) - 0.05) / 0.2) : 0;
+      } else rows[6][j] = j && t >= p.grow ? rows[6][j - 1] : 0;
       c.set(0, 0, 0).addScaledVector(s, mx).addScaledVector(u, my).addScaledVector(b, mz);
       c.addScaledVector(u, -0.07 * d * tanV);
       rows[0][j] = c.x; rows[1][j] = c.y; rows[2][j] = c.z; rows[3][j] = Math.log(d);
     }
     for (let r = 0; r < 4; r++) even(rows[r], 6);
+    even(rows[6], 4);
     const out2 = { step, at: rows };
     this.tracks.set(id, out2);
     return out2;
@@ -241,7 +250,7 @@ export class GrowStage {
     cam.updateMatrixWorld();
     const light = (l: THREE.DirectionalLight, x: number, y: number, z: number) => { l.position.copy(c).addScaledVector(s, 100 * x).addScaledVector(u, 100 * y).addScaledVector(b, 100 * z); l.target.position.copy(c); l.target.updateMatrixWorld(); };
     light(this.key, -0.55, 0.75, 0.62); light(this.fill, 0.7, -0.35, 0.7);
-    this.tools(t, !!undo, { s, u, b, c, d, aspect }, height);
+    this.tools(t, !!undo, { s, u, b, c, d, aspect, above: val(6) }, height);
     let more = this.yarn.update(cam, height);
     for (let k = 0; whole && more && k < 60; k++) more = this.yarn.update(cam, height);
     this.gl.render(this.scene, cam);
@@ -249,7 +258,7 @@ export class GrowStage {
   }
 
   /** The hook, the working yarn and its ball. */
-  private tools(t: number, undo: boolean, { s, u, b, c, d, aspect }: { s: THREE.Vector3; u: THREE.Vector3; b: THREE.Vector3; c: THREE.Vector3; d: number; aspect: number }, height: number) {
+  private tools(t: number, undo: boolean, { s, u, b, c, d, aspect, above }: { s: THREE.Vector3; u: THREE.Vector3; b: THREE.Vector3; c: THREE.Vector3; d: number; aspect: number; above: number }, height: number) {
     const p = this.pace, r = this.yarn.model.r, tan = Math.tan((FOV * RAD) / 2), px = (2 * tan * d) / Math.max(1, height);
     const at = new THREE.Vector3(), here = this.work(t, at);
     // gone when the last stitch is made (when pulled out: there as soon as the first is loose)
@@ -257,7 +266,7 @@ export class GrowStage {
     this.hook.visible = there && !undo;
     if (this.hook.visible) {
       const fast = (p.made(Math.min(p.grow, t + 0.05)) - p.made(Math.max(0, t - 0.05))) / 0.1, m = p.made(Math.min(t, p.grow)), dip = Math.cos(TAU * m) * smooth(1 - fast / 16);
-      const way = new THREE.Vector3().addScaledVector(s, 0.6 + 0.1 * dip).addScaledVector(u, -0.52 - 0.1 * dip).addScaledVector(b, 0.62).normalize();
+      const way = new THREE.Vector3().addScaledVector(s, 0.6 + 0.1 * dip).addScaledVector(u, mix(-0.52, 0.72, above) - 0.1 * dip).addScaledVector(b, 0.62).normalize();
       this.hook.position.copy(at).addScaledVector(way, (0.35 * dip + 8 * gone) * this.w + gone * 0.5 * d).addScaledVector(b, 0.3 * this.w);
       const side = new THREE.Vector3().crossVectors(way, b).normalize();
       this.hook.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, way, new THREE.Vector3().crossVectors(side, way)));
@@ -275,17 +284,17 @@ export class GrowStage {
       S.group.quaternion.setFromAxisAngle(b, -0.35 * roll).multiply(new THREE.Quaternion().setFromAxisAngle(s, roll));
     }
     // (where two yarns take turns many times a second, the ball does not: it would flicker)
-    const quick = p.made(Math.min(p.grow, t + 0.2)) - p.made(Math.max(0, t - 0.2)) > 5, dyedAt = Math.min(p.grow, quick ? Math.floor(t / 0.45) * 0.45 : t);
+    const quick = p.made(Math.min(p.grow, t + 0.2)) - p.made(Math.max(0, t - 0.2)) > 5, part = p.stretches.findLast((x) => x.from <= t), dyedAt = Math.min(p.grow, quick ? Math.max(Math.floor(t / 0.45) * 0.45, (part?.from ?? 0) + 0.02) : t);
     const k = Math.min(n - 1, Math.max(0, Math.ceil(p.made(dyedAt)) - 1)), rgb = this.rgb.subarray(3 * k, 3 * k + 3), dye = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
     if (dye !== this.dyed) { this.dyed = dye; S.yarn.points.paint(Uint8Array.from(rgb)); (S.core.material as THREE.MeshLambertMaterial).color.setRGB((0.45 * rgb[0]) / 255, (0.45 * rgb[1]) / 255, (0.45 * rgb[2]) / 255); }
     if (there) {
       const N = undo ? 120 : 40, P = new Float32Array(4 * (N + 1)), rad = Math.max(r, 1.5 * px), from = home.clone().addScaledVector(u, 0.6 * R).addScaledVector(b, 0.5 * R), to = at.clone(), L = from.distanceTo(to);
-      if (gone > 0) to.lerp(from, gone);
       const sway = Math.sin(1.7 * t) * 0.05 * L;
-      const p1 = from.clone().addScaledVector(s, 0.1 * L + sway).addScaledVector(u, 0.34 * L).addScaledVector(b, 0.12 * L), p2 = to.clone().addScaledVector(s, -0.12 * L).addScaledVector(u, -0.26 * L + sway).addScaledVector(b, 0.22 * L);
+      const p1 = from.clone().addScaledVector(s, 0.1 * L + sway).addScaledVector(u, 0.34 * L).addScaledVector(b, 0.12 * L), p2 = to.clone().addScaledVector(s, -0.12 * L).addScaledVector(u, mix(-0.26, 0.3, above) * L + sway).addScaledVector(b, 0.22 * L);
       const v = new THREE.Vector3(), wide = undo ? Math.max(0.34 * this.w, 5 * px) : 0, long = Math.max(1.5 * this.w, 17 * px), run = Math.min(N / 5, (1.15 * L) / long);
       for (let q = 0; q <= N; q++) {
-        const x = q / N, y = 1 - x;
+        // (the end is drawn back to the ball when the work is done)
+        const x = (q / N) * (1 - gone), y = 1 - x;
         v.set(0, 0, 0).addScaledVector(from, y * y * y).addScaledVector(p1, 3 * y * y * x).addScaledVector(p2, 3 * y * x * x).addScaledVector(to, x * x * x);
         // yarn that has been worked keeps the waves of its stitches
         if (undo) { const a = TAU * run * x + 9 * p.made(Math.min(t, p.grow)), g = wide * Math.min(1, 6 * x, 6 * y); v.addScaledVector(u, g * Math.cos(a)).addScaledVector(b, 0.8 * g * Math.sin(a)).addScaledVector(s, -0.5 * g * Math.cos(a)); }
