@@ -106,7 +106,7 @@ export function fabricOf(net: Network): Fabric {
     for (const p of l) link(i, p, 'wale');
     if (shut) through.push({ a: l[0], mid: i, b: l[1], kind: 'wale' });
     // the end of a seam all round: its last stitch beside its first
-    if (shut && i === g.nodes.length - 1 && first >= 0) { l.forEach((p, k) => { if (near[p].includes(first)) faces.push([i, p, first]); else face(i, first, p, legs[first][k]); }); link(i, first, 'course'); }
+    if (shut && first >= 0 && (i === g.nodes.length - 1 || g.nodes[i + 1].round !== nd.round)) { l.forEach((p, k) => { if (near[p].includes(first)) faces.push([i, p, first]); else face(i, first, p, legs[first][k]); }); link(i, first, 'course'); }
     before = i;
   }
   // straight on up the stitches
