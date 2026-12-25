@@ -2,7 +2,8 @@
  * Rounds for a form that is bent or lopsided. A round of single crochet is as high everywhere, so the rounds have to lie at even
  * distances along the surface from where the work begins; each has as many stitches as its line is long; and which stitch is worked
  * into which is chosen so that every stitch stands as straight as it can over the one below. Increases then come where the surface
- * opens and decreases where it closes: on a bent tube along its outer and its inner side.
+ * fans out and decreases where it closes up. On a bent tube that is the inner side and the outer side: seen from the start the ways along
+ * the inner side, which is saddle-shaped, part from each other, and those along the outer side, which is round, meet.
  * (The idea of rounds at even distances: Igarashi and others 2008, Edelstein and others 2022. Written from scratch.)
  */
 import { compressUnits, type Unit } from '../amigurumi';

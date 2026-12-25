@@ -23,7 +23,7 @@ const View = lazy(() => import('./View')), ModelView = lazy(() => import('./View
 const HOW = <>
   <p><strong>A drawing</strong> is taken for the outline of a soft body. The page finds its middle lines, makes the thickest way through them the body and sews the rest on as limbs, each as thick as it is wide. A shape like a mushroom or a tree can be worked in one piece instead.</p>
   <p><strong>A 3D model</strong> (STL, OBJ or GLB) is made solid, cut into body and limbs in the same way, and rounds are laid over every part. It is read on your device and sent nowhere.</p>
-  <p>A part that bends gets its increases on the outer side and its decreases on the inner side. What you see in 3D is worked out from the stitches of the pattern alone, stuffed firmly, and then laid over your wish: the numbers say how near it comes. In yarn it will differ a little more.</p>
+  <p>A part that bends gets its increases on one side and its decreases on the other. What you see in 3D is worked out from the stitches of the pattern alone, stuffed firmly, and then laid over your wish: the numbers say how near it comes. In yarn it will differ a little more.</p>
   <p>Stuffing makes every part round. Flat things, sharp edges, holes and handles, and parts thinner than a finger are not for this page.</p>
 </>;
 
