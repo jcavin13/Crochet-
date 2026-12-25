@@ -285,6 +285,9 @@ function effectiveParams(spec: BlanketSpec, base: ParamSet, unit: 'sc' | 'hdc' |
   return { ...p, id: `${base.id}+gauge`, label: `${base.label} at my gauge (${spec.gauge.sts} sts × ${spec.gauge.rows} rows / 10 cm)` };
 }
 
+/** The param set a motif blanket is sized with: the yarn's own, or the maker's gauge measured in dc. */
+export const motifParams = (spec: BlanketSpec): ParamSet => effectiveParams(spec, blanketParams(spec.paramsId), 'dc');
+
 const keysTotal = (k: Record<string, number>) => Object.values(k).reduce((a, b) => a + b, 0);
 
 function byColorOf(lines: Line[]): Record<string, Record<string, number>> {
@@ -530,7 +533,7 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
   for (const e of edges) if (e.class !== 'ok') warnings.push(e.message);
   for (const p of polygon) if (p.class !== 'flat' && !p.intended) warnings.push(p.message);
   if (spec.construction === 'rect' && spec.border.layers.some((l) => l.kind === 'ruffle')) notes.push('The ruffle edging is deliberately far over flat: it will ruffle, by design.');
-  if (spec.gauge) notes.push(`Sized from your gauge: ${spec.gauge.sts} sts and ${spec.gauge.rows} rows per 10 cm.`);
+  if (spec.gauge && spec.gauge.sts > 0 && spec.gauge.rows > 0) notes.push(`Sized from your gauge: ${spec.gauge.sts} sts and ${spec.gauge.rows} rows per 10 cm.`);
 
   const stitches = motif ? stitchTotal(keysAll) : stitchTotal(keysAll);
   const stitchesByColor = Object.fromEntries(Object.entries(byColor).map(([c, k]) => [c, stitchTotal(k)]));

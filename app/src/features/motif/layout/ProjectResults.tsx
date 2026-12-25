@@ -138,7 +138,7 @@ export function CheckedNumbers({ state, plan, params }: { state: CheckState; pla
     <Card className="ml-card">
       <div className="ml-card__head"><span className="ml-label">Checked numbers</span><span className="small muted">{c.scaled ? `scaled exactly from patches (${c.ms.total.toFixed(0)} ms)` : `whole project compiled (${c.ms.total.toFixed(0)} ms)`}</span></div>
       <div className="ml-stats">
-        <div className="ml-stat"><span className="ml-stat__k">Stitches</span><span className="ml-stat__v">{(t.nodes * copies).toLocaleString('en')}</span><span className="ml-stat__h">{(t.stitches * copies).toLocaleString('en')} counting</span></div>
+        <div className="ml-stat"><span className="ml-stat__k">Stitches and chains</span><span className="ml-stat__v">{(t.nodes * copies).toLocaleString('en')}</span><span className="ml-stat__h">{(t.stitches * copies).toLocaleString('en')} without chains and sl sts</span></div>
         <div className="ml-stat"><span className="ml-stat__k">Join stitches</span><span className="ml-stat__v">{(t.joinStitches * copies).toLocaleString('en')}</span><span className="ml-stat__h">{t.joins} joins{t.seams ? `, ${t.seams} seams` : ''}</span></div>
         <div className="ml-stat"><span className="ml-stat__k">Yarn</span><span className="ml-stat__v">{formatLength(est.net.meters)}</span><span className="ml-stat__h">net, before allowance</span></div>
       </div>

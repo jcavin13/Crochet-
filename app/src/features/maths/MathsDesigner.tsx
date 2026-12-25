@@ -12,7 +12,7 @@ import { ChartView } from '@/features/chart/ChartView';
 import { copyText, useSaveOpen } from '@/features/designer/DoilyDesigner';
 import { Paper } from '@/features/designer/Paper';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
-import { Badge, Button, Icon, Input, Page, SegmentedControl, Select, Slider, Tabs } from '@/ui';
+import { Badge, Button, Icon, NumberField, Page, SegmentedControl, Select, Slider, Tabs } from '@/ui';
 import { pictureOf } from './pictures';
 import { ReadMaths } from './ReadMaths';
 import { Start } from './Start';
@@ -89,7 +89,7 @@ function Choices({ state, commit }: { state: MathsState; commit: (s: MathsState)
       <Slider label={d.piece === 'trumpet' ? 'How far' : d.piece === 'kleinhat' ? 'For whom' : 'Size'} min={1} max={most} value={d.size} aria-valuetext={sizeLabel(d)} onChange={(size) => set({ size })} format={(v) => sizeLabel({ ...d, size: v })} />
       {plane && <Slider label="An increase after every" min={1} max={9} value={d.every} aria-valuetext={`${d.every} stitches`} onChange={(every) => set({ every })} format={(v) => `${v} ${v === 1 ? 'stitch' : 'stitches'}`} hint="Fewer stitches: tighter curves and more ruffles." />}
       {living && !(d.piece === 'coral' && d.form === 'finger') && <Slider label="Ruffles" min={1} max={3} value={d.curl} aria-valuetext={CURL_WORDS[d.curl]} onChange={(curl) => set({ curl })} format={(v) => CURL_WORDS[v]} />}
-      {(living || d.piece === 'hyperbolic') && <div className="ms-seed"><label className="ui-field"><span className="ui-field__label">{d.piece === 'reef' ? 'Number of the reef' : 'Number of the drape'}</span><Input type="number" inputMode="numeric" min={1} max={9999} value={String(d.seed)} onChange={(e) => set({ seed: Math.max(1, Math.min(9999, Number(e.target.value) || 1)) })} /></label><Button onClick={() => set({ seed: newSeed() })} icon="sparkle">Another</Button></div>}
+      {(living || d.piece === 'hyperbolic') && <div className="ms-seed"><label className="ui-field"><span className="ui-field__label">{d.piece === 'reef' ? 'Number of the reef' : 'Number of the drape'}</span><NumberField type="number" integer min={1} max={9999} value={d.seed} onChange={(v) => v && set({ seed: v })} /></label><Button onClick={() => set({ seed: newSeed() })} icon="sparkle">Another</Button></div>}
       <div className="ui-field"><span className="ui-field__label">Colours</span><div className="ms-sets" role="radiogroup" aria-label="Colours">{COLOUR_SETS.map((c) => <button key={c.id} type="button" role="radio" aria-checked={d.colours === c.id} className="an-set" onClick={() => set({ colours: c.id })}><span className="an-set__dots" aria-hidden="true">{c.yarns.slice(0, 4).map(([n, hex]) => <i key={n} style={{ background: hex }} />)}</span>{c.label}</button>)}</div></div>
       <Select label="Yarn and hook" value={d.yarnId} onChange={(e) => set({ yarnId: e.target.value })}>{paramsFile.sets.filter((s) => !/thread/.test(s.yarn_weight)).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</Select>
     </div></section>

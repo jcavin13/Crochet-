@@ -154,7 +154,7 @@ optional controlled `active`/`onActiveChange`, `columns`).
 Controls: `Button` (`variant` default|primary|ghost|danger, `size` md|sm, `icon`), `buttonClass()`
 for styling a `<Link>` as a button, `IconButton` (`icon`, `label` required), `SegmentedControl`
 (`options=[{value,label}]`, e.g. relaxed/blocked), `Slider` (`label`, `value`, `min`, `max`, `step`,
-`format`), `Select` (`label`, native `<option>` children), `Input`, `Toggle`, `Tabs`, `Menu`
+`format`), `Select` (`label`, native `<option>` children), `Input`, `NumberField` (typed numbers: can be emptied, settle on leaving or Enter), `Toggle`, `Tabs`, `Menu`
 (`items=[{label, icon, onSelect, danger} | 'separator']`). `SegmentedControl` and `Menu` follow
 the WAI-ARIA radio-group and menu-button keyboard patterns (arrow keys, Home/End, Escape).
 
