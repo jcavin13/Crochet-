@@ -26,15 +26,15 @@ export function bandPlan(around: number, height: number, halfTwists: number, sti
 }
 
 /** What a Möbius band falls into when it is cut: along its middle, or a third of the way in. Worked as finished pieces, no scissors needed. */
-export interface BandPiece { name: string; around: number; /** half twists of its own */ halfTwists: number; rounds: Rnd[]; /** where it lay in the band it was cut from: once or twice round, from this far off the middle (mm) */ turns: 1 | 2; from: number; /** a band of a chain: its place in it */ link?: number }
+export interface BandPiece { name: string; around: number; /** half twists of its own */ halfTwists: number; rounds: Rnd[]; /** where it lay in the band it was cut from: once or twice round, from this far off the middle (mm) */ turns: 1 | 2; from: number; /** a band of a chain: its place in it */ link?: number; /** said before the first chain */ first?: string }
 export type BandSet = 'one' | 'half' | 'third' | 'chain';
 export function bandSet(set: BandSet, around: number, height: number, halfTwists: number, stitch: AmiStitch, h: number): BandPiece[] {
   if (set === 'one') return [{ name: 'Band', ...bandPlan(around, height, halfTwists, stitch), turns: 1, from: 0 }];
-  if (set === 'chain') return Array.from({ length: 5 }, (_, k): BandPiece => { const p = bandPlan(around, height, 1, stitch); if (k) p.rounds[0] = { ...p.rounds[0], before: [`Before you join the chain, draw it through band ${k}.`, ...(p.rounds[0].before ?? [])] }; return { name: `Band ${k + 1}`, ...p, turns: 1, from: 0, link: k }; });
+  if (set === 'chain') return Array.from({ length: 5 }, (_, k): BandPiece => { return { name: `Band ${k + 1}`, ...bandPlan(around, height, 1, stitch), turns: 1, from: 0, link: k, ...(k ? { first: `Before you join the chain into a ring, draw it through band ${k}.` } : {}) }; });
   const long = (rows: number, name: string, from: number): BandPiece => ({ name, ...bandPlan(2 * around, rows, 4, stitch), turns: 2, from });
   if (set === 'half') return [long(height, 'Long band', 0.8 * h)];
   const third = Math.max(1, Math.round(height / 3)), outer = long(Math.max(2, 2 * third), 'Long band', (third + 0.9) * h);
-  outer.rounds[0] = { ...outer.rounds[0], before: ['Before you join the chain, draw it once through the short band.', ...(outer.rounds[0].before ?? [])] };
+  outer.first = 'Before you join the chain into a ring, draw it once through the short band. Twist this band the same way as the short one.';
   return [{ name: 'Short band', ...bandPlan(around, third, 1, stitch), turns: 1, from: 0 }, outer];
 }
 

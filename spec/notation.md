@@ -1187,7 +1187,7 @@ while chains are left on that cursor. So the leaf points of Kerzman's Rosette No
 read `*…, sc in other side of next 10 ch of Rnd 4, sk other side of next ch of Rnd 4, …*`.
 
 *A ring of chains* (2026-12-25). Where that round made no plain chain but began with a chain joined into a ring, its other side is the ring's own chains, in the order they were
-made: `Foundation: ch 65, join to form ring.` then `Rnd 1: sc in each ch of ring, sc in other side of each ch across. (130)` works along one side of the chain, over the join, and along
+made, once stitches stand on them one by one: `Foundation: ch 65, join to form ring.` then `Rnd 1: sc in each ch of ring, sc in other side of each ch across. (130)` works along one side of the chain, over the join, and along
 the other, as a Möbius band is worked from its middle. A closing round takes them the same way, `*sc2tog (in next st, in other side of next ch of Rnd 1)* x8`: a tube whose end is joined to
 its beginning. Before, every such text was `E_NO_CHAIN`, so no text that compiled before changes.
 

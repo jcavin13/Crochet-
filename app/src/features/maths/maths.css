@@ -23,3 +23,4 @@
 .ms-facts dd span { display: block; color: var(--ink-2); font-size: var(--text-sm); }
 .ms-parts[data-one] { columns: auto; display: block; }
 .ms-insim { --an-stage-h: clamp(320px, calc(100vh - 260px), 680px); }
+@media (min-width: 1000px) { .ms-start .an-cards { grid-template-columns: repeat(4, minmax(0, 200px)); } }

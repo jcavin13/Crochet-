@@ -70,7 +70,7 @@ describe('"New" labels for the pixel grid designer', () => {
 describe('with the flags off', () => {
   it('drops every badge and the note', async () => {
     vi.resetModules();
-    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false, HATS_IS_NEW: false, BALLS_IS_NEW: false, ORNAMENTS_ARE_NEW: false, SHAWLS_ARE_NEW: false, ANIMALS_IS_NEW: false, PASTE_IS_NEW: false }));
+    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false, HATS_IS_NEW: false, BALLS_IS_NEW: false, ORNAMENTS_ARE_NEW: false, SHAWLS_ARE_NEW: false, ANIMALS_IS_NEW: false, MATHS_IS_NEW: false, PASTE_IS_NEW: false }));
     try {
       const nav = await import('./nav');
       expect(nav.NAV.some((n) => n.isNew)).toBe(false);

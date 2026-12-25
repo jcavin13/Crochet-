@@ -1,5 +1,5 @@
 // Pictures of the mathematical pieces for the start of their page (src/features/maths/pictures/<piece>.webp), taken from the page's own 3D view.
-// Needs a build and Playwright with a browser. From app/: npm run build && node scripts/maths-cards.mjs [piece …]
+// (the window is of a size at which the picture is square) Needs a build and Playwright with a browser. From app/: npm run build && node scripts/maths-cards.mjs [piece …]
 // It also records which piece each picture shows (pictures/shown.json), so that a test notices one that has changed since. URL: a server that runs already.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ let br;
 try {
   for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 200)); }
   br = await chromium.launch(); mkdirSync(OUT, { recursive: true });
-  const page = await (await br.newContext({ viewport: { width: 1500, height: 1100 }, serviceWorkers: 'block', reducedMotion: 'reduce' })).newPage();
+  const page = await (await br.newContext({ viewport: { width: 1130, height: 800 }, serviceWorkers: 'block', reducedMotion: 'reduce' })).newPage();
   await page.goto(`${url}#/maths`); await page.waitForSelector('.an-card', { timeout: 60000 });
   const names = await page.locator('.an-card').evaluateAll((els) => els.map((e) => e.dataset.id));
   for (const id of names) {

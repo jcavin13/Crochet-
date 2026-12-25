@@ -94,9 +94,10 @@ export function planMaths(design: MathDesign): MathPlan {
         if (edge) splitLast(lines, twists === 2 ? 'C' : 'B', twists === 2 ? undefined : 'A');
         const col = edge && twists === 3 ? 'A' : chain;
         if (edge && twists === 3) lines.forEach((l, i) => { lines[i] = l.replace(/^(Rnd 1) \(B\):/, '$1:').replace(/^(Rnds? (?:2|2-\d+)) \(A\):/, '$1:'); });
-        parts.push({ name: pieces.length > 1 ? p.name : '', lines: [`Foundation (${col}): ch ${p.around}, join to form ring.`, ...lines] });
+        parts.push({ name: pieces.length > 1 ? p.name : '', lines: [...(p.first ? [`# ${p.first}`] : []), `Foundation (${col}): ch ${p.around}, join to form ring.`, ...lines] });
       });
       if (set === 'one' && twists === 1) notes.push('Every pattern in the round says: join, being careful not to twist. Here you twist on purpose.');
+      if (d.piece === 'trefoilband') notes.push('Twist it as in the picture; the other way round its edge is the left-handed trefoil.');
       break;
     }
     case 'klein': case 'kleinhat': {
@@ -127,6 +128,8 @@ export function planMaths(design: MathDesign): MathPlan {
       notes.push('Sew the rock’s corals on where they look well: frills, brains, cups and plates by their first round, fingers by their open end, stuffed. The picture shows one way.'); break;
     }
   }
+  if (d.piece === 'seifert') notes.push('Twist all three strips as in the picture; the other way round the edge is the left-handed trefoil.');
+  if (making.kind === 'torus' || making.kind === 'handles' || making.kind === 'knot' || making.kind === 'reef') notes.push('Work tightly where you stuff, with a smaller hook if need be: the stuffing should not show.');
   const title = d.title?.trim() || NAMES[d.piece].name, used = yarns.filter((y) => parts.some((p) => p.lines.some((l) => new RegExp(`\\(${y.key}\\):|change to ${y.key}\\b`).test(l))));
   const head = [`title: ${title}`, 'terms: US', 'notation: 2', `yarn: ${params.yarn_weight}`, `hook: ${hookLabel(params.hook_mm)}`, `params: ${params.id}`, `colors: ${used.map((y) => `${y.key} ${y.name} ${y.hex}`).join('; ')}`, `source: ${MATHS_SOURCE}: ${lineOf(d)}`, 'license: CC0-1.0', `notes: ${[NAMES[d.piece].what, ...notes].join(' ')} Worked in a spiral${d.piece === 'seifert' || d.piece === 'trousers' ? ', the strips in rows' : ''}; mark the first stitch of each round. Sizes are estimates.`, ''];
   const body: string[] = [];

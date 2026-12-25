@@ -7,7 +7,7 @@ export const GROUPS: readonly Group[] = [
   { title: 'Bands with a twist', say: 'Every pattern says “be careful not to twist”. Here you do it on purpose.', pieces: ['mobius', 'half', 'third', 'chain'] },
   { title: 'Bottles without an inside', say: 'Fabric that goes through itself, by way of a slit.', pieces: ['klein', 'kleinhat'] },
   { title: 'How many holes?', say: 'Squeeze and stretch them as you like: the number of holes stays.', pieces: ['torus', 'double', 'triple', 'mug'] },
-  { title: 'Knots', say: 'A stuffed tube, tied, its ends sewn together. One of the four is not a knot.', pieces: ['unknot', 'trefoil', 'trefoilleft', 'eight'] },
+  { title: 'Knots', say: 'A stuffed tube, tied, and closed on itself. One of the four is no knot.', pieces: ['unknot', 'trefoil', 'trefoilleft', 'eight'] },
   { title: 'Links', say: 'Rings that hold each other.', pieces: ['hopf', 'solomon', 'borromean'] },
   { title: 'Edges that are knots', say: 'Follow the coloured edge with a finger.', pieces: ['hopfband', 'trefoilband', 'seifert', 'trousers'] },
 ];
