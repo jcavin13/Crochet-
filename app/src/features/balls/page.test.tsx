@@ -28,14 +28,14 @@ describe('the lace ball page', () => {
       const p = plan(s.id), t = text(page(withStyle(S0, s), { plan: p }));
       expect(t, s.id).toMatch(/\d+(\.\d)? cm \(\d(\.\d)? in\) across/); expect(t, s.id).toMatch(/The lace is taut from \d+(\.\d)? cm; do not go beyond \d+(\.\d)? cm\./);
       expect(t, s.id).toContain(`${p.stitches} stitches`); expect(t, s.id).toMatch(/About \d+ m \(\d+ yd\) of thread/); expect(t, s.id).toContain('Estimated.'); expect(t, s.id).toContain('how far your thread stretches is not measured');
-      expect(t, s.id).toContain('Checked: every round counts out'); expect(t, s.id).toContain(p.design.second && p.text.includes('Rnd 1 (A)') ? `Rnd 1 ${p.design.color.name} mr` : 'Rnd 1 mr'); expect(t, s.id).toContain('When the crochet is done'); expect(t, s.id).toContain('Wet the lace with fabric stiffener');
+      expect(t, s.id).toContain('Checked: every round counts out'); expect(t, s.id).toContain(p.design.second && p.text.includes('Rnd 1 (A)') ? `Rnd 1 (A) ${p.design.color.name} mr` : 'Rnd 1 mr'); expect(t, s.id).toContain('When the crochet is done'); expect(t, s.id).toContain('Wet the lace with fabric stiffener');
       expect(t, s.id).toContain(BALLOON_WARNING); expect(t, s.id).not.toMatch(/undefined|NaN|\bnull\b/);
     }
   });
   it('what has to be known before the first round is in sight, not folded away with the header', () => {
     const open = (id: string, terms: 'US' | 'UK' = 'US') => { const html = page({ ...withStyle(S0, ballStyle(id)!), terms }, { plan: plan(id) }); return text(html.replace(/<details[\s\S]*?<\/details>/g, '')); };
     for (const [id, words] of [['candy-cane', 'Two colours in every round: both threads are in work all the time'], ['red-roofs', 'Two colours: (A) or (B) after the number of a round is the thread it is worked with'], ['winding-ribbon', 'Work round and round without joining'], ['mistletoe', 'Right side facing you all the time; do not turn.']] as const) for (const terms of ['US', 'UK'] as const) {
-      const t = open(id, terms); expect(t, id).toContain(`Before you start`); expect(t.indexOf(words), id).toBeGreaterThan(t.indexOf('Before you start')); expect(t.indexOf(words), id).toBeLessThan(t.search(/Rnd 1 (White |Ecru )?mr/));
+      const t = open(id, terms); expect(t, id).toContain(`Before you start`); expect(t.indexOf(words), id).toBeGreaterThan(t.indexOf('Before you start')); expect(t.indexOf(words), id).toBeLessThan(t.search(/Rnd 1 (\(A\) \w+ )?mr/));
     }
   });
   it('the balloon warning stands in a box of its own above the pattern, whatever the ball, its state and the terms', () => {

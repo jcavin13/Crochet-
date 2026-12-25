@@ -67,7 +67,8 @@ export interface PatternToReadProps {
 }
 export function PatternToRead({ text, threads = [], finishing }: PatternToReadProps) {
   const r = useMemo(() => readText(text), [text]), words = useMemo(() => shortWords(text), [text]), many = threads.length > 1;
-  const ink = (mark: string) => { const t = threads.find((x) => x.mark === mark); return t ? <span className="ptr-ink"><i style={{ background: t.hex }} aria-hidden="true" />{t.name}</span> : <span className="ptr-ink">{mark}</span>; };
+  // (with its letter: the notes, and the changes within a round, speak of A and B)
+  const ink = (mark: string) => { const t = threads.find((x) => x.mark === mark); return <span className="ptr-ink">{t && <i style={{ background: t.hex }} aria-hidden="true" />}({mark}){t && ` ${t.name}`}</span>; };
   const step = (s: ReadStep, k: number) => (s.kind === 'round'
     ? <p key={k} className="ptr-rnd"><b>{s.label}</b> {many && s.thread && <>{ink(s.thread)} </>}{s.text}{s.count && <> <span className="ptr-count">{s.count}</span></>}</p>
     : <p key={k} className={s.kind === 'note' ? 'ptr-note' : 'ptr-line'}>{s.text}</p>);

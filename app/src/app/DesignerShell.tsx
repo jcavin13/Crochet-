@@ -107,9 +107,9 @@ export function DesignerShell<T extends string>({ page, kind, how, kinds, ready,
           </div>
           <div className="ds-line">
             <div className="ds-line__text" aria-live="polite" aria-busy={!!busy || undefined}>
-              {busy?.alone ? <p className="ds-line__alone" role="status">{busy.words}</p> : <>
+              {busy?.alone ? <p className="ds-line__alone">{busy.words}</p> : <>
                 <p className="ds-line__name">{piece.name}</p>
-                <p className="ds-line__what" data-busy={!!busy || undefined}><span className="ds-line__size">{piece.line}{busy && piece.line && ' · '}</span>{busy && <span role="status">{busy.words}</span>}
+                <p className="ds-line__what" data-busy={!!busy || undefined}><span className="ds-line__size">{piece.line}{busy && piece.line && ' · '}</span>{busy?.words}
                   {!busy && piece.bad && <> · <button type="button" className="ds-line__bad" onClick={() => trouble.current?.scrollIntoView({ block: 'center', behavior: smooth() })}><Icon name="alert" size={15} /> {piece.bad}</button></>}</p></>}
             </div>
             {busy?.stop && <Button size="sm" aria-label={busy.stopLabel} onClick={busy.stop}>Stop</Button>}

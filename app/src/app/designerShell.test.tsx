@@ -53,7 +53,7 @@ describe('a pattern to read', () => {
   });
   it('part names, bold numbers, notes, the thread by its colour where there are two; nothing that looks like code', () => {
     const of = (id: string) => texts.find((x) => x.id === id)!.text, two = words(renderToStaticMarkup(<PatternToRead text={of('red-roofs')} threads={[{ mark: 'A', name: 'White', hex: '#fff' }, { mark: 'B', name: 'Holly red', hex: '#a83232' }]} finishing={null} />));
-    expect(two).toMatch(/Rnd 1 White mr, .*Rnd 2 Holly red sl st/);
+    expect(two).toMatch(/Rnd 1 \(A\) White mr, .*Rnd 2 \(B\) Holly red sl st/);
     const html = renderToStaticMarkup(<PatternToRead text={of('mistletoe')} />), seen = words(html.replace(/<details class="written-details[\s\S]*?<\/details>/, '')); expect(html).toMatch(/<h3>First half<\/h3><p class="ptr-rnd"><b>Rnd 1<\/b> mr/); expect(seen).toContain('Second half Rnd 1 to 11'); expect(seen).not.toMatch(/piece (First|Second)|make (First|Second)|# |Rnd 1 \(A\)/);
     // what leads into the second half is in sight while the half itself is folded
     expect(html.indexOf('The second half is the same')).toBeLessThan(html.indexOf('class="ptr-part"')); expect(words(renderToStaticMarkup(<PatternToRead text={of('pleated-angel')} />))).toContain('Wing make 2');

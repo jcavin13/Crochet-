@@ -166,7 +166,7 @@
   .ds-main:not([data-tab="change"]) .ds-large { display: none; }
   @container ds-piece (max-width: 22em) { .ds-piece[data-small] .ds-lucky span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
   /* a finger that moves up or down scrolls the page, also on the picture; sideways it turns the piece */
-  .ds-pic canvas { touch-action: pan-y !important; }
+  .ds-pic__it * { touch-action: pan-y !important; }
   /* what is reached by the keyboard stops between the strip and the bar */
   .ds-main[data-tab="change"] .ds-panel :is(button, input, select, summary, label) { scroll-margin-block: calc(var(--ds-top) + var(--ds-stays) + var(--ds-line) + 12px) calc(var(--tabbar-h) + var(--safe-bottom, 0px) + 80px); }
 }
@@ -206,7 +206,9 @@
 @media (min-width: 760px) and (max-height: 500px) {
   .ds-page { --ds-top: 0px; --ds-pic: clamp(170px, calc(100vh - 166px), 320px); }
   .ds-head { position: static; min-height: 52px; margin-bottom: 0; }
-  .ds-pic canvas { touch-action: pan-y !important; }
+  /* the signs alone, or they would cover the piece */
+  .ds-lucky span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ds-pic__it * { touch-action: pan-y !important; }
 }
 
 /* ---- phone ---- */
