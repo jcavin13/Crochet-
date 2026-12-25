@@ -67,6 +67,22 @@ export function tidied(t0: Tree3, least: number, /** corners of something angula
   return { tree: t, dropped };
 }
 
+/** Where a thick part goes over into a thin one round a corner, as from a mug to its handle, the thin one is a limb of its own. */
+export function elbows(t0: Tree3): Tree3 {
+  const t: Tree3 = { nodes: [...t0.nodes], limbs: [] };
+  for (const l of t0.limbs) {
+    const L = l.line, wide = Math.max(...L.map((b) => b.r)), thick = L.findIndex((b) => b.r === wide); let cut = -1;
+    for (const way of [1, -1]) {
+      let k = thick, last = thick; while (k >= 0 && k < L.length && L[k].r > 0.5 * wide) { if (L[k].r > 0.92 * wide) last = k; k += way; }
+      const tip = way > 0 ? L.length - 1 : 0; if (k < 0 || k >= L.length || lengthOf(way > 0 ? L.slice(k) : L.slice(0, k + 1)) < 0.8 * wide || last < 2 || last > L.length - 3) continue;
+      const first = way > 0 ? L.findIndex((b) => b.r > 0.92 * wide) : L.length - 1 - [...L].reverse().findIndex((b) => b.r > 0.92 * wide), body = sub(L[last].p, L[first].p), limb = sub(L[Math.round((k + tip) / 2)].p, L[last].p);
+      if (len(body) > 0.3 * wide && dot(unit(body), unit(limb)) < 0.62) cut = last;
+    }
+    if (cut < 0) t.limbs.push(l); else { const n = t.nodes.length; t.nodes.push({ ...L[cut] }); t.limbs.push({ a: l.a, b: n, line: L.slice(0, cut + 1) }, { a: n, b: l.b, line: L.slice(cut) }); }
+  }
+  return t;
+}
+
 /** A part before its rounds are worked out: a line of balls from its first end to its last. */
 export interface Cut {
   line: Ball[];

@@ -8,12 +8,12 @@ import { GROWS } from '../animal/shape';
 import { hatYarn } from '../hat/yarns';
 import { stitchParam } from '../params';
 import { same } from '../sim/detmath';
-import { add, cross, cutUp, dot, len, lengthOf, sub, tidied, turnTo, unit, type Ball, type Cut, type Form, type P3 } from './cut';
+import { add, cross, cutUp, dot, elbows, len, lengthOf, sub, tidied, turnTo, unit, type Ball, type Cut, type Form, type P3 } from './cut';
 import { ShapeError } from './outline';
 import { planParts, type AnyPlan, type Held, type Making } from './plan';
 import type { Soup } from './readmesh';
 import { pointAt, skinFrom, skinOf, type Skin } from './skinmesh';
-import { middleTree, mirroredTree, mirrorOf, softened, solidOf, type Solid } from './solid';
+import { cutOpen, middleTree, oneAxis, mirroredTree, mirrorOf, softened, solidOf, type Solid } from './solid';
 
 /** How the model is stood up before it is cut: which way of the file is up, and quarter turns to its left. */
 export interface Stood { up: 'y' | 'z' | 'x'; flip?: boolean; turn: 0 | 1 | 2 | 3 }
@@ -49,17 +49,18 @@ export function planModel(T: Float64Array, making: Making, say: (what: string) =
   if (!base) throw new ShapeError('Choose a yarn first.');
   const params = making.gauge ? paramsFromGauge(making.gauge, 'sc', base, making.hookMm) : base, sc = stitchParam(params, 'sc'), w = sc.width * GROWS, h = sc.height * GROWS;
   say('Finding what is inside…');
-  const solid = solidOf(T, Math.max(56, Math.min(104, Math.round((making.sizeCm * 10) / (0.42 * w)))));
+  let solid = solidOf(T, Math.max(56, Math.min(104, Math.round((making.sizeCm * 10) / (0.42 * w)))));
   const whole = skinOf(solid, 2); seen(whole);
   say('Finding its body and limbs…');
-  const got = tidied(middleTree(solid), Math.max(1.7 * h, 2 * solid.h), 1.95), { dropped } = got, plane = mirrorOf(solid), cuts = cutUp(plane ? mirroredTree(got.tree, solid, plane) : got.tree), notes = [...solid.notes];
-  const small = dropped.filter((d) => d.out > 0.05 * making.sizeCm * 10).length;
-  if (small) notes.push(`${small === 1 ? 'A small part' : `${small} small parts`} of the model ${small === 1 ? 'is' : 'are'} smaller than two rounds and left out.`);
-
   // (corners less edges plus faces: two for a closed skin without a hole, two less for every hole)
   const edges = new Set<number>(), V = whole.X.length / 3; for (let t = 0; t < whole.T.length; t++) { const a = whole.T[t], b = whole.T[t % 3 === 2 ? t - 2 : t + 1]; edges.add(Math.min(a, b) * V + Math.max(a, b)); }
   const holes = Math.max(0, Math.round((2 - (V - edges.size + whole.T.length / 3)) / 2));
-  if (holes) notes.push(`This model has ${holes === 1 ? 'a hole or a handle' : `${holes} holes or handles`}. Rounds cannot close a ring: it is cut open at its far side, and you sew its ends together there.`);
+  if (holes) solid = cutOpen(solid);
+  const got = tidied(middleTree(solid), Math.max(1.7 * h, 2 * solid.h), 1.95), { dropped } = got, plane = mirrorOf(solid), one = holes ? null : oneAxis(solid), cuts = one ? [straightThrough(solid, one.a, one.b)] : cutUp(elbows(plane ? tidied(mirroredTree(got.tree, solid, plane), 0).tree : got.tree)), notes = [...solid.notes];
+  const small = one ? 0 : dropped.filter((d) => d.out > 0.05 * making.sizeCm * 10).length;
+  if (small) notes.push(`${small === 1 ? 'A small part' : `${small} small parts`} of the model ${small === 1 ? 'is' : 'are'} smaller than two rounds and left out.`);
+
+  if (holes) notes.push(`This model has ${holes === 1 ? 'a hole or a handle' : `${holes} holes or handles`}. Rounds cannot close a ring: it is cut open on its far side; sew the ends together there, or the loose end to what is near it.`);
 
   /* how the trunk is held */
   const B = cuts[0], a = B.first ?? B.line[0].p, b = B.last ?? B.line[B.line.length - 1].p, hub = B.line.length < 3 || (cuts.length > 1 && lengthOf(B.line) < 0.7 * B.line[0].r), d = hub ? ([0, 0, 1] as P3) : unit(sub(b, a));
@@ -79,6 +80,7 @@ export function planModel(T: Float64Array, making: Making, say: (what: string) =
   // of a limb, the line from where it leaves what it is sewn to
   const visible = (c: Cut): Cut => { if (c.on < 0) return c; const on = cuts[c.on].line, k = c.line.findIndex((b) => on.every((q) => len(sub(b.p, q.p)) > q.r)); return k < 0 ? c : { ...c, line: c.line.slice(Math.min(k, c.line.length - 2)) }; };
   cuts.forEach((c, i) => { const s = S[i], form = s && turnedForm(s.cells, solid.h, visible(c), hub && !i ? d : null, w, h); if (form) c.form = form; });
+  if (one && !cuts[0].form && S[0]) cuts[0].form = turnedForm(S[0].cells, solid.h, cuts[0], null, w, h, true)!;
   cuts.forEach((c, i) => {
     const s = S[i]; if (!s || c.form) return;
     // of two that mirror each other neither is bent if one of them can be straight
@@ -91,6 +93,8 @@ export function planModel(T: Float64Array, making: Making, say: (what: string) =
   const place = (p: P3): P3 => (plan.turned ? plan.turned(put(p)) : put(p));
   return { plan, wish: turnedSkin(whole, place), back: [place([1, 0, 0]), place([0, 1, 0]), place([0, 0, 1])] };
 }
+/** One straight line of balls through a solid that is worked in one piece. */
+function straightThrough(s: Solid, a: P3, b: P3): Cut { const n = 12, r = 0.5 * s.deep.reduce((x, y) => Math.max(x, y), 0) * s.h; return { on: -1, first: a, last: b, line: Array.from({ length: n + 1 }, (_, k) => { const t = 0.08 + (0.84 * k) / n; return { p: [0, 1, 2].map((d) => a[d] + t * (b[d] - a[d])) as P3, r }; }) }; }
 const turnedSkin = (s: Skin, f: (p: P3) => P3): Skin => { const X = new Float64Array(s.X.length); for (let i = 0; i < X.length / 3; i++) X.set(f(pointAt(s, i)), 3 * i); return skinFrom(X, s.T); };
 
 /** The surface of every part: the cells that lie nearest to its line, and of a limb a little of what it grows from. */
@@ -145,6 +149,8 @@ function turnedForm(cells: readonly P3[], cell: number, c: Cut, axis: P3 | null,
     if (len(ends) > 2.5 * cell) { let v = unit(ends); for (let t = 0; t < 8; t++) { let q: P3 = [0, 0, 0]; for (const s of K) { const e = sub(s.c, mid); q = add(q, e, dot(e, v)); } if (len(q) > 1e-9) v = unit(q); } if (dot(v, d) > 0.75) { d = v; X = slice(); } }
     const M = thickOnes(), m2 = M.reduce<P3>((t, s) => add(t, s.c, 1 / M.length), [0, 0, 0]), mean = M.reduce((t, s) => t + s.r, 0) / M.length, off = Math.max(...M.map((s) => len(cross(sub(s.c, m2), d))));
     if (!straight && same(off) > Math.max(0.5 * mean, 1.2 * w)) return null;
+    // a ring that is cut open has its middles on the line and nothing round them
+    if (!limb && !straight) { let far = 0; for (const p of cells) { const v = sub(p, m2), t = dot(v, d), s = X.S[Math.max(0, Math.min(X.S.length - 1, Math.floor((dot(sub(p, a), d) - X.S[0].z) / X.step + 0.5)))]; if (Math.sqrt(Math.max(0, dot(v, v) - t * t)) > 1.6 * s.r + 0.5 * w) far++; } if (far > 0.12 * cells.length) return null; }
   }
   let smooth = X.S.map((s) => s.r);
   for (let i = 0; i < 3; i++) smooth = smooth.map((r, k, S) => (k && k < S.length - 1 ? (S[k - 1] + 2 * r + S[k + 1]) / 4 : r));

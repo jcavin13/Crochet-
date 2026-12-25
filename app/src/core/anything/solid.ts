@@ -79,21 +79,37 @@ function depth(inside: Uint8Array, n: readonly number[]): Float32Array {
   return Float32Array.from(D, (v) => Math.sqrt(v));
 }
 
+/**
+ * A ring cannot be worked in rounds, so every ring or handle is cut open where the two ways round it meet, seen from the thickest place.
+ * Two cells side by side that are reached from far apart lie on such a cut.
+ */
+export function cutOpen(s: Solid): Solid {
+  const { n, deep, h } = s, N = s.inside.length, S = [1, n[0], n[0] * n[1]]; let root = 0; for (let q = 0; q < N; q++) if (deep[q] > deep[root]) root = q;
+  const { D, from } = ways(s, root, () => 1), half = new Int32Array(N).fill(-1), x = (q: number) => [q % n[0], Math.floor(q / n[0]) % n[1], Math.floor(q / S[2])], gone = new Uint8Array(N);
+  for (let q = 0; q < N; q++) if (s.inside[q] && D[q] < Infinity) { let a = q; while (D[a] > D[q] / 2 && from[a] >= 0) a = from[a]; half[q] = a; }
+  for (let q = 0; q < N; q++) if (half[q] >= 0) for (const e of S) { const t = q + e; if (t >= N || half[t] < 0) continue; const a = x(half[q]), b = x(half[t]), d = Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2); if (d > Math.max(4, 0.3 * D[q], 1.5 * Math.min(deep[q], deep[t]))) for (const c of [q, t]) { gone[c] = 1; for (const g of S) { gone[c - g] = 1; gone[c + g] = 1; } } }
+  const inside = Uint8Array.from(s.inside, (v, q) => (v && !gone[q] ? 1 : 0)), f = softened(inside, n, 1); for (let q = 0; q < N; q++) f[q] -= 0.5;
+  return { ...s, h, inside, f, deep: depth(inside, n) };
+}
+
+/** The shortest ways from one cell to every other; `cost` of a step into a cell. */
+function ways(s: Solid, root: number, cost: (q: number) => number): { D: Float32Array; from: Int32Array } {
+  const { n, inside } = s, N = inside.length, S = [1, n[0], n[0] * n[1]], near: [number, number][] = [];
+  for (let z = -1; z <= 1; z++) for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) if (x || y || z) near.push([x + y * S[1] + z * S[2], Math.sqrt(x * x + y * y + z * z)]);
+  const D = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), done = new Uint8Array(N), H: number[] = [root], K: number[] = [0]; D[root] = 0;
+  while (H.length) {
+    const q = H[0], e = H.pop()!, ek = K.pop()!; if (H.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= H.length) break; if (c + 1 < H.length && (K[c + 1] < K[c] || (K[c + 1] === K[c] && H[c + 1] < H[c]))) c++; if (K[c] < ek || (K[c] === ek && H[c] < e)) { H[i] = H[c]; K[i] = K[c]; i = c; } else break; } H[i] = e; K[i] = ek; }
+    if (done[q]) continue; done[q] = 1;
+    for (const [d, l] of near) { const t = q + d; if (!inside[t] || done[t]) continue; const c = Math.fround(D[q] + l * cost(t)); if (c < D[t]) { D[t] = c; from[t] = q; let i = H.length; H.push(t); K.push(c); while (i) { const p = (i - 1) >> 1; if (K[p] < c || (K[p] === c && H[p] <= t)) break; H[i] = H[p]; K[i] = K[p]; i = p; } H[i] = t; K[i] = c; } }
+  }
+  return { D, from };
+}
+
 /** The middle lines of a solid: from its thickest place to every end, each new way ending where it meets one that is there. mm. */
 export function middleTree(s: Solid): Tree3 {
-  const { n, inside, deep, h, o } = s, N = inside.length, S = [1, n[0], n[0] * n[1]], near: [number, number][] = [];
-  for (let z = -1; z <= 1; z++) for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) if (x || y || z) near.push([x + y * S[1] + z * S[2], Math.sqrt(x * x + y * y + z * z)]);
+  const { n, inside, deep, h, o } = s, N = inside.length, S = [1, n[0], n[0] * n[1]];
   let root = 0; for (let q = 0; q < N; q++) if (deep[q] > deep[root]) root = q;
-  const run = (cost: (q: number) => number) => {
-    const D = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), done = new Uint8Array(N), H: number[] = [root], K: number[] = [0]; D[root] = 0;
-    while (H.length) {
-      const q = H[0], e = H.pop()!, ek = K.pop()!; if (H.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= H.length) break; if (c + 1 < H.length && (K[c + 1] < K[c] || (K[c + 1] === K[c] && H[c + 1] < H[c]))) c++; if (K[c] < ek || (K[c] === ek && H[c] < e)) { H[i] = H[c]; K[i] = K[c]; i = c; } else break; } H[i] = e; K[i] = ek; }
-      if (done[q]) continue; done[q] = 1;
-      for (const [d, l] of near) { const t = q + d; if (!inside[t] || done[t]) continue; const c = Math.fround(D[q] + l * cost(t)); if (c < D[t]) { D[t] = c; from[t] = q; let i = H.length; H.push(t); K.push(c); while (i) { const p = (i - 1) >> 1; if (K[p] < c || (K[p] === c && H[p] <= t)) break; H[i] = H[p]; K[i] = K[p]; i = p; } H[i] = t; K[i] = c; } }
-    }
-    return { D, from };
-  };
-  const plain = run(() => 1).D, { from } = run((q) => 1 / (deep[q] * deep[q] * deep[q]) + 1e-4);
+  const plain = ways(s, root, () => 1).D, { from } = ways(s, root, (q) => 1 / (deep[q] * deep[q] * deep[q]) + 1e-4);
   const at = (q: number): P3 => [same(o[0] + h * (q % n[0])), same(o[1] + h * (Math.floor(q / n[0]) % n[1])), same(o[2] + h * Math.floor(q / S[2]))], ball = (q: number): Ball => ({ p: at(q), r: same(h * (deep[q] - 0.5)) });
   const free = Uint8Array.from(inside), clear = (q: number) => { const R = deep[q] * 1.25 + 2, x = q % n[0], y = Math.floor(q / n[0]) % n[1], z = Math.floor(q / S[2]), k = Math.ceil(R); for (let c = Math.max(0, z - k); c <= Math.min(n[2] - 1, z + k); c++) for (let b = Math.max(0, y - k); b <= Math.min(n[1] - 1, y + k); b++) for (let a = Math.max(0, x - k); a <= Math.min(n[0] - 1, x + k); a++) if ((a - x) ** 2 + (b - y) ** 2 + (c - z) ** 2 <= R * R) free[c * S[2] + b * S[1] + a] = 0; };
   const t: Tree3 = { nodes: [{ ...ball(root) }], limbs: [] }, place = new Map<number, { node: number } | { limb: number; k: number }>([[root, { node: 0 }]]);
@@ -142,8 +158,8 @@ export function mirrorOf(s: Solid): { d: 0 | 1; at: number } | null {
  * other the plainer one is taken for both. A limb without its like is given one only where the solid has it.
  */
 export function mirroredTree(t: Tree3, s: Solid, plane: { d: 0 | 1; at: number }): Tree3 {
-  const { d, at } = plane, off = (p: P3) => p[d] - at, flip = (p: P3): P3 => { const q: P3 = [...p]; q[d] = 2 * at - p[d]; return q; }, onto = (p: P3): P3 => { const q: P3 = [...p]; q[d] = at; return q; };
-  const flat = t.nodes.map((n) => Math.abs(off(n.p)) < Math.max(0.35 * n.r, 2.5 * s.h) && (!n.tip || Math.abs(off(n.tip)) < Math.max(0.5 * n.r, 3 * s.h)));
+  const { d, at } = plane, thick = (n: number) => Math.max(0, ...t.limbs.filter((l) => l.a === n || l.b === n).map((l) => [...l.line].sort((a, b) => a.r - b.r)[l.line.length >> 1].r)), off = (p: P3) => p[d] - at, flip = (p: P3): P3 => { const q: P3 = [...p]; q[d] = 2 * at - p[d]; return q; }, onto = (p: P3): P3 => { const q: P3 = [...p]; q[d] = at; return q; };
+  const flat = t.nodes.map((n, k) => { const w = n.tip ? 0.85 * thick(k) : 0; return Math.abs(off(n.p)) < Math.max(0.35 * n.r, 2.5 * s.h, w) && (!n.tip || Math.abs(off(n.tip)) < Math.max(0.5 * n.r, 3 * s.h, w)); });
   // a limb from a place in the plane to one beside it carries everything beyond it
   interface Side { root: number; limbs: number[]; tip: P3; r: number; way: number }
   const at2 = (n: number) => t.limbs.flatMap((l, k) => (l.a === n || l.b === n ? [k] : [])), sides: Side[] = [];
@@ -170,4 +186,21 @@ export function mirroredTree(t: Tree3, s: Solid, plane: { d: 0 | 1; at: number }
     else { put(S, (p) => p); if (Math.abs(off(S.tip)) > 1.2 * S.r && has(m)) put(S, flip); }
   }
   return out;
+}
+
+/**
+ * Can the whole solid be worked in one straight piece? Then hardly anything of it stands out from the piece of revolution that has the
+ * same slices: a box, an egg, a bottle, but not something with limbs. The axis, or null. Upright is tried first, then its long way.
+ */
+export function oneAxis(s: Solid): { d: P3; a: P3; b: P3 } | null {
+  const { n, o, h, inside } = s, P: P3[] = [], c: P3 = [0, 0, 0]; for (let q = 0; q < inside.length; q++) if (inside[q]) { const p: P3 = [o[0] + h * (q % n[0]), o[1] + h * (Math.floor(q / n[0]) % n[1]), o[2] + h * Math.floor(q / (n[0] * n[1]))]; P.push(p); for (let k = 0; k < 3; k++) c[k] += p[k]; }
+  for (let k = 0; k < 3; k++) c[k] /= P.length;
+  let v: P3 = [0.3, 0.5, 0.8]; { const M = [0, 1, 2].map((i) => [0, 1, 2].map((j) => P.reduce((t, p) => t + (p[i] - c[i]) * (p[j] - c[j]), 0))); for (let k = 0; k < 60; k++) { const w = M.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]), l = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]) || 1; v = [same(w[0] / l), same(w[1] / l), same(w[2] / l)]; } if (v[2] < 0) v = [-v[0], -v[1], -v[2]]; }
+  for (const d of [v[2] > 0.92 ? ([0, 0, 1] as P3) : v, [0, 0, 1] as P3, [0, 1, 0] as P3, [1, 0, 0] as P3]) {
+    const t = P.map((p) => (p[0] - c[0]) * d[0] + (p[1] - c[1]) * d[1] + (p[2] - c[2]) * d[2]); let lo = Infinity, hi = -Infinity; for (const x of t) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+    const w = 2 * h, m = Math.ceil((hi - lo) / w) + 1, area = new Float64Array(m); for (const x of t) area[Math.floor((x - lo) / w)] += (h * h * h) / w;
+    let out = 0; P.forEach((p, i) => { const r = Math.sqrt(Math.max(0, (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2 - t[i] * t[i])), a = Math.sqrt(area[Math.floor((t[i] - lo) / w)] / Math.PI); if (r > 1.42 * a + h) out++; });
+    if (out < 0.012 * P.length) return { d, a: [0, 1, 2].map((k) => c[k] + d[k] * lo) as P3, b: [0, 1, 2].map((k) => c[k] + d[k] * hi) as P3 };
+  }
+  return null;
 }
