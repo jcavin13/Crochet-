@@ -180,9 +180,11 @@ function muzzle(g: Face) {
     case 'trunk': {
       const def = m.def('Trunk', counts, 'main', { before: ['The trunk, from its tip up.', 'Stuff the half next to the head, and leave the tip nearly empty so that it bends.'] });
       m.make('Trunk', def);
-      explain((front('Trunk', def, '', ['down']), m), `Trunk: sew its open edge to Rnds of the head in the middle of the front, between and below the eyes. It hangs down.`);
+      // (on a body close to the ground it would hang to the table)
+      const low = !!d.cross && (d.posture === 'low' || d.posture === 'arms'), how = low ? 'It points straight out.' : 'It hangs down.';
+      explain((front('Trunk', def, '', [low ? 'forwards' : 'down']), m), `Trunk: sew its open edge to Rnds of the head in the middle of the front, between and below the eyes. It hangs down.`);
       const o = m.over(head, round, m.radius(def));
-      explain(m, `Trunk: sew its open edge over Rnds ${o[0]} to ${o[1]} of the head, in the middle of the front, between and below the eyes. It hangs down.`);
+      explain(m, `Trunk: sew its open edge over Rnds ${o[0]} to ${o[1]} of the head, in the middle of the front, between and below the eyes. ${how}`);
     }
   }
 }

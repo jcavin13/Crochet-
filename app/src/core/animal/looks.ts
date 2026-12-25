@@ -140,6 +140,7 @@ function crossLook(d: AnimalDesign): Look {
     if (d.species === 'whale' && kindOf(d, 'legs') !== 'turtle') { out.legL = d.legs === 'eight' ? 0.62 : 0.36; out.legW = d.legs === 'eight' ? 0.2 : 0.27; }
     if (d.species === 'turtle' && kindOf(d, 'legs') !== 'turtle') { out.legL = d.legs === 'eight' ? 0.66 : 0.46; out.legW = d.legs === 'eight' ? 0.22 : 0.3; }
     if (d.species === 'turtle' && !ownHead(d)) { const g = 1.5; out.headW *= g; out.headH *= g; out.eye *= g; }
+    if (d.muzzle === 'trunk') out.muzzleDeep *= 0.62;
     if (whole && d.muzzle !== 'none') { out.eyeUp = Math.max(out.eyeUp, 8); out.muzzleUp = Math.max(out.muzzleUp, -17); }
   }
   return out;

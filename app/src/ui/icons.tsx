@@ -6,7 +6,7 @@ export type IconName =
   | 'sun' | 'moon' | 'auto' | 'plus' | 'search' | 'upload' | 'download' | 'trash' | 'copy'
   | 'more' | 'close' | 'check' | 'alert' | 'error' | 'chevron-right' | 'chevron-left' | 'grid' | 'hook'
   | 'pattern' | 'gear' | 'vintage' | 'help' | 'doily' | 'blanket' | 'edging' | 'pixel' | 'chevron-down'
-  | 'hat' | 'ball' | 'paw' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move' | 'turn-left' | 'turn-right' | 'paste' | 'shawl';
+  | 'hat' | 'ball' | 'paw' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move' | 'turn-left' | 'turn-right' | 'paste' | 'shawl' | 'breed';
 
 const paths: Record<IconName, string> = {
   home: 'M4 11l8-7 8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5z',
@@ -57,6 +57,8 @@ const paths: Record<IconName, string> = {
   paw: 'M12 11.5c-2.6 0-5 2.3-5 4.7 0 1.8 1.2 2.8 2.7 2.8.9 0 1.4-.5 2.3-.5s1.4.5 2.3.5c1.5 0 2.7-1 2.7-2.8 0-2.4-2.4-4.7-5-4.7zM5.2 13.2a1.6 2 0 1 0 0-4 1.6 2 0 0 0 0 4zM9.2 9a1.6 2.1 0 1 0 0-4.2 1.6 2.1 0 0 0 0 4.2zM14.8 9a1.6 2.1 0 1 0 0-4.2 1.6 2.1 0 0 0 0 4.2zM18.8 13.2a1.6 2 0 1 0 0-4 1.6 2 0 0 0 0 4z',
   // a lace ball on its loop, a net round it
   ball: 'M12 21a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15zM12 6V4.5M12 4.5a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4zM5.2 10.5c4 2.6 9.6 2.6 13.6 0M5.2 16.5c4-2.6 9.6-2.6 13.6 0M12 6c-3.4 4-3.4 11 0 15M12 6c3.4 4 3.4 11 0 15',
+  // two, and one that comes of them
+  breed: 'M6 2.8a2.7 2.7 0 1 0 .01 0zM18 2.8a2.7 2.7 0 1 0 .01 0zM6 8.2v2.6h12V8.2M12 10.8v3.6M12 14.4a3.4 3.4 0 1 0 .01 0z',
   // a triangular shawl with points along its lower edges
   shawl: 'M3 5h18l-2 3.4.4 1.6-2.2.9-.2 2-2.3.7-.3 2-2.2.6L12 19l-1.7-2.8-2.2-.6-.3-2-2.3-.7-.2-2-2.2-.9.4-1.6zM12 5v13.5M8 5v5.5M16 5v5.5',
   'chevron-down': 'M5 9l7 7 7-7',

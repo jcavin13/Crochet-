@@ -21,4 +21,6 @@ export function laceSvg(pattern: Pattern, params: ParamSet, givers: readonly Giv
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x.toFixed(2)} ${y.toFixed(2)} ${side.toFixed(2)} ${side.toFixed(2)}" width="600" height="600"><rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${side.toFixed(2)}" height="${side.toFixed(2)}" fill="${CLOTH}"/>`
     + `<g fill="none" stroke-width="${(Math.max(0.16, side / 260)).toFixed(3)}" stroke-linecap="round" stroke-linejoin="round">${lines.join('')}</g></svg>`;
 }
+/** The same picture in the thread of one parent: what a parent looks like beside the litter. */
+export const inThread = (url: string, who: 'a' | 'b'): string => (url.startsWith('data:image/svg') ? url.replace(/%23(?:fbf3e2|f4b79f|bfe0a8)/g, `%23${THREADS[who].slice(1)}`) : url);
 export const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

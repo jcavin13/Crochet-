@@ -94,7 +94,7 @@ export function finTail(g: Stage): number {
   const names = both(m, 'fluke', f), edge = (f.rings[f.rounds.length - 1].count / 2) * m.w, a = 1, b = Math.min(tl.rounds.length - 1, 1 + Math.max(1, Math.round(edge / (m.h * s.k)))), A = m.pair(s, a, 90 * RAD), B = m.pair(s, b, 90 * RAD);
   m.flat(names[0], s, [a, A[0]], [b, B[0]], { ways: ['out', 'backwards'] }, `Tail fin: sew the edge of each half shut over Rnds ${a} to ${b} at the narrow end of the tail, one on either side.`);
   m.flat(names[1], s, [a, A[1]], [b, B[1]], { ways: ['out', 'backwards'] });
-  return over.to;
+  return body.down ? over.from : over.to;
 }
 /** A turtle's shell on the back of an animal that sits or stands: a dome, stuffed. */
 export function shell(g: Stage) {
@@ -157,7 +157,7 @@ export function tail(g: Stage): number {
   // on four legs the body lies: its back is the far end, a little below the top
   const st = fours ? m.mid(body, round) : back(m, body, round), over = m.open('Tail', def, body, round, st, { ways });
   explain(m, `Tail: sew the open edge to ${over.from === over.to ? `Rnd ${over.from}` : `Rnds ${over.from} to ${over.to}`} of the body, in the middle of the ${fours ? 'far end, a little above its middle' : 'back'}.${say}`);
-  return over.to;
+  return body.down ? over.from : over.to;
 }
 
 /** A round patch on the front. */
@@ -192,8 +192,9 @@ export function backParts(g: Stage, above: number) {
       const rounds = Math.max(1, Math.round(edge / (m.h * s.k))), step = Math.sign(to - from);
       for (let a = from; (to - a) * step >= rounds; a += step * (rounds + 1)) spots.push({ s, a, b: a + step * rounds });
     };
-    run(head, m.slope(head, 74), m.slope(head, head.name === body.name && head.hi === body.hi ? (d.tail === 'none' ? -14 : 14) : -14));
-    if (!(head.name === body.name && head.hi === body.hi))
+    const one = head.name === body.name && head.hi === body.hi;
+    run(head, m.slope(head, 74), one && above ? Math.min(m.slope(head, 14), above - 2) : m.slope(head, -14));
+    if (!one)
     run(body, m.roundAt(body, 0.78 * m.tall(body)), Math.max(above + 2, m.roundAt(body, 0.42 * m.tall(body))));
     spots.forEach(({ s, a, b }, k) => { const name = m.make(`Spike ${k + 1}`, def); m.flat(name, s, [a, backStitch(m, s, a)], [b, backStitch(m, s, b)], {}, ...(k ? [] : [`Spikes: sew the ${spots.length} spikes one behind the other down the middle of the back, from the top of the head. Each covers ${Math.abs(b - a)} rounds, with one round free before the next.`])); });
   }

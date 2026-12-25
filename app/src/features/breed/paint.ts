@@ -48,6 +48,8 @@ export function paintAnimal(pen: Pen, size: number, pattern: Pattern, shape: Sha
     const spread = Math.abs(flat.reduce((s, m) => s + m[0] * flat[0][0] + m[1] * flat[0][1] + m[2] * flat[0][2], 0) / (flat.length || 1)), laid = (spread > 0.9);
     const sign = laid ? (flat.reduce((s, m) => s + m[2], 0) >= 0 ? 1 : -1) : turnOut >= 0 ? 1 : -1;
     for (const l of rounds) for (const i of l) { const m = N[i]!; N[i] = [sign * m[0], sign * m[1], sign * m[2]]; }
+    // the first ring of a part laid on, drawn shut
+    if (laid && rounds[0]) { const l = rounds[0], c0: V = [0, 1, 2].map((q) => l.reduce((s, i) => s + P[i]![q], 0) / l.length) as V, w0 = 0.75 * width[l[0]] * k, col = hex(l[0]); mids.push({ d: c0[2] - 0.1 * width[l[0]], go: () => { const [x, y] = at(c0); pen.fillStyle = lit(col, 0.72); pen.beginPath(); pen.ellipse(x, y, w0, w0, 0, 0, 2 * Math.PI); pen.fill(); } }); }
   }
 
   /* the skin under the stitches, so that nothing shines through */
