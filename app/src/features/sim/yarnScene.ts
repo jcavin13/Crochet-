@@ -140,6 +140,8 @@ export interface YarnStats { stitches: number; groups: number; buildMs: number; 
 export class YarnScene {
   /** The piece lies on a form with a tip this wide from its middle; 0: none (placeFrames). */
   tip = 0;
+  /** Another way to put the stitches into groups than by where they lie; the meshes of group k are the children 2k and 2k + 1 of `group`. */
+  grouping?: (f: YarnFrames) => number[][];
   readonly group = new THREE.Group();
   readonly model: YarnModel;
   readonly box = new THREE.Box3();
@@ -156,7 +158,8 @@ export class YarnScene {
   stats: YarnStats = { stitches: 0, groups: 0, buildMs: 0, bytes: 0, triangles: 0 };
 
   /** `grows`: the piece is shown as far as it is made (`show`), stitch by stitch, for crocheting along. */
-  constructor(net: Network, public budget = TRIANGLE_BUDGET, private grows = false) {
+  constructor(net: Network, public budget = TRIANGLE_BUDGET, private grows = false, /** one of many pieces in a picture: seen from far its strands have three sides */ thin = false) {
+    if (thin) this.bases[0] = tubeBase(3, 1);
     this.fuzzMat = fuzzMaterial(/^thread|^lace/.test(categoryKey(net.params.yarn_weight)) ? 0.35 : 1);
     this.model = buildYarnModel(net);
     this.rgb = new Uint8Array(3 * this.model.n).fill(160);
@@ -170,7 +173,7 @@ export class YarnScene {
     const t0 = performance.now();
     const f = (this.frames = placeFrames(this.model, positions, rotation, this.tip));
     const live = !settled;
-    const sets = live ? [groupNodes(f, Infinity)[0] ?? []] : groupNodes(f);
+    const sets = live ? [groupNodes(f, Infinity)[0] ?? []] : this.grouping?.(f) ?? groupNodes(f);
     if (this.live !== live || sets.length !== this.groups.length || !live) this.clear();
     this.live = live;
     const r = this.model.r, built: Tubes[] = [];

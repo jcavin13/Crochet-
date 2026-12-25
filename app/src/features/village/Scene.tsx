@@ -32,13 +32,13 @@ function flakes(g: CanvasRenderingContext2D, w: number, h: number, t: number, ma
 const MANY = 110;
 
 export const Scene = forwardRef<SceneHandle, { village: Village; bench: Workbench; evening: boolean; snowing: boolean; chosen: string | null; onChoose: (id: string | null) => void; onMove: (id: string, x: number, z: number) => void; onKey: (e: React.KeyboardEvent) => void }>(function Scene({ village, bench, evening, snowing, chosen, onChoose, onMove, onKey }, ref) {
-  const canvas = useRef<HTMLCanvasElement>(null), snow = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), [failed, setFailed] = useState(false), [ready, setReady] = useState(0), clock = useRef(20);
+  const canvas = useRef<HTMLCanvasElement>(null), snow = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), [failed, setFailed] = useState(false), [ready, setReady] = useState(0), clock = useRef(20), first = useRef('');
   const now = useRef({ onChoose, onMove }); now.current = { onChoose, onMove };
   useEffect(() => {
     if (!webglAvailable()) { setFailed(true); return; }
     let s: Stage;
     try { s = new Stage(canvas.current!, { touch: matchMedia('(pointer: coarse)').matches, still: still(), onTap: (id) => now.current.onChoose(id), onMove: (id, x, z, done) => { if (done) now.current.onMove(id, x, z); } }); } catch { setFailed(true); return; }
-    stage.current = s; const cv = canvas.current!, lost = (e: Event) => { e.preventDefault(); setFailed(true); }; cv.addEventListener('webglcontextlost', lost);
+    stage.current = s; first.current = ''; const cv = canvas.current!, lost = (e: Event) => { e.preventDefault(); setFailed(true); }; cv.addEventListener('webglcontextlost', lost);
     const fit = () => { if (!box.current || !snow.current) return; const r = box.current.getBoundingClientRect(); s.size(r.width, r.height); const c = snow.current!; c.width = Math.round(r.width); c.height = Math.round(r.height); flakes(c.getContext('2d')!, c.width, c.height, clock.current, MANY); };
     fit(); const o = new ResizeObserver(fit); o.observe(box.current!); setReady((n) => n + 1);
     return () => { o.disconnect(); cv.removeEventListener('webglcontextlost', lost); s.dispose(); stage.current = null; };
@@ -46,7 +46,7 @@ export const Scene = forwardRef<SceneHandle, { village: Village; bench: Workbenc
 
   /* what stands there */
   const keys = useMemo(() => village.pieces.map((d) => { try { return modelKey(d); } catch { return ''; } }), [village.pieces]);
-  const first = useRef(''), size = `${village.title} ${village.seed ?? ''} ${village.stands.length}`;
+  const size = `${village.title} ${village.seed ?? ''} ${village.stands.length}`;
   useEffect(() => {
     const s = stage.current; if (!s) return;
     village.pieces.forEach((d, k) => { const a = bench.made.get(keyOf(d)); if (a?.ok && keys[k] && !s.has(keys[k])) s.add(keys[k], a.built, hexes(d)); });

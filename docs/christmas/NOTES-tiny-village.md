@@ -25,7 +25,9 @@ Links: `?ready=<id>` a ready village, `?number=<n>` that village of "Surprise me
   On the walls the distance between neighbours is within 8 % of the stitch width (test). The page and the pattern say it is a card form.
 * Snowman and animals go through the Stuffed solver, lace trees through "On a form"; both results are kept on the device.
 * One drawing per different piece, as fine as its nearest copy asks (`sim/yarnScene.ts`), with one budget of triangles for the whole village
-  (`BUDGET` in `stage.ts`). Nothing is drawn while nothing moves; the falling snow is a flat canvas over the scene.
+  (`BUDGET` in `stage.ts`). Sides that look away from the viewer are left out (`sides.ts`). The largest ready village (12 pieces, 14 100
+  stitches) comes to about 1.05 million triangles on a phone; it has not been timed on a real one. Where frames are slow the picture is
+  coarser while it moves. Nothing is drawn while nothing moves; the falling snow is a flat canvas over the scene.
 * A pattern carries its choices in its `source:` line (`core/village/code.ts`), so the 3D page and the counter show it on its form wherever it
   is opened, as long as nobody has changed its stitches.
 
@@ -42,7 +44,7 @@ Links: `?ready=<id>` a ready village, `?number=<n>` that village of "Surprise me
 
 * `core/project/compile.ts`: `W_PIECE_UNJOINED` is a note, not a warning, when the pattern has no joining, seam or sewing line at all and one
   piece only grows out of another (gables on walls). No stitch changes.
-* `sim/yarnScene.ts`: `budget` can be set from outside. `sim/index.tsx`, `counter/along/shape.ts`: ask `core/village` first.
+* `sim/yarnScene.ts`: `budget` can be set from outside, `grouping` and `thin` are new and off unless asked for. `sim/index.tsx`, `counter/along/shape.ts`: ask `core/village` first.
 
 ## Not done
 

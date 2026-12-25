@@ -75,16 +75,16 @@ export function VillagePage({ state, setState }: { state: VillageState; setState
       <div className="vi-main">
         <div className="vi-show">
           <Scene ref={scene} village={v} bench={bench} evening={state.evening} snowing={state.snowing} chosen={chosen} onChoose={setChosen} onMove={(id, x, z) => { if (now.current.village.pieces[now.current.village.stands.find((s) => s.id === id)?.piece ?? -1]?.what !== 'ground') put(moved(now.current.village, id, { x, z })); }} onKey={onKey} />
-          <div className="vi-bar">
-            <div className="vi-sky"><SegmentedControl<'day' | 'evening'> label="Time of day" value={state.evening ? 'evening' : 'day'} onChange={(t) => set({ ...state, evening: t === 'evening' })} options={[{ value: 'day', label: 'Day' }, { value: 'evening', label: 'Evening' }]} /><button type="button" className="an-chip" aria-pressed={state.snowing} onClick={() => set({ ...state, snowing: !state.snowing })}>Falling snow</button></div>
-            {stand && design ? (
-              <div className="vi-tools" role="group" aria-label={`Move ${design.title}`}>
-                {design.what !== 'ground' && <><button type="button" className="vi-tool" aria-label="Turn it to the left" title="Turn it to the left" onClick={() => turn(-15)}><Icon name="turn-left" size={22} /></button><button type="button" className="vi-tool" aria-label="Turn it to the right" title="Turn it to the right" onClick={() => turn(15)}><Icon name="turn-right" size={22} /></button></>}
-                <button type="button" className="vi-tool" aria-label="Look at it closely" title="Look at it closely" onClick={() => scene.current?.look(stand.id)}><Icon name="zoom-in" size={20} /></button>
-                {design.what !== 'ground' && <button type="button" className="vi-tool" aria-label="One more like it" title="One more like it" onClick={() => add(design)}><Icon name="copy" size={20} /></button>}
-                <button type="button" className="vi-tool" aria-label="Take it away" title="Take it away" disabled={v.stands.length < 2} onClick={drop}><Icon name="trash" size={20} /></button>
-              </div>) : <p className="ht-note vi-hint">Tap a piece to choose it, then drag it where you like.</p>}
-          </div>
+          {stand && design && <div className="vi-tools" role="group" aria-label={`Move ${design.title}`}>
+            {design.what !== 'ground' && <><button type="button" className="vi-tool" aria-label="Turn it to the left" title="Turn it to the left" onClick={() => turn(-15)}><Icon name="turn-left" size={22} /></button><button type="button" className="vi-tool" aria-label="Turn it to the right" title="Turn it to the right" onClick={() => turn(15)}><Icon name="turn-right" size={22} /></button></>}
+            <button type="button" className="vi-tool" aria-label="Look at it closely" title="Look at it closely" onClick={() => scene.current?.look(stand.id)}><Icon name="zoom-in" size={20} /></button>
+            {design.what !== 'ground' && <button type="button" className="vi-tool" aria-label="One more like it" title="One more like it" onClick={() => add(design)}><Icon name="copy" size={20} /></button>}
+            <button type="button" className="vi-tool" aria-label="Take it away" title="Take it away" disabled={v.stands.length < 2} onClick={drop}><Icon name="trash" size={20} /></button>
+          </div>}
+        </div>
+        <div className="vi-bar">
+          <SegmentedControl<'day' | 'evening'> label="Time of day" value={state.evening ? 'evening' : 'day'} onChange={(t) => set({ ...state, evening: t === 'evening' })} options={[{ value: 'day', label: 'Day' }, { value: 'evening', label: 'Evening' }]} /><button type="button" className="an-chip" aria-pressed={state.snowing} onClick={() => set({ ...state, snowing: !state.snowing })}>Falling snow</button>
+          <p className="ht-note vi-hint">{stand && design?.what !== 'ground' ? 'Drag it where you like, or use the arrow keys.' : 'Tap a piece to choose it, then drag it where you like.'}</p>
         </div>
         <div className="vi-side">
           <AddPiece village={v} add={add} />

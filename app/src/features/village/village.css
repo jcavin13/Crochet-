@@ -1,14 +1,15 @@
 /* The tiny village (prefix vi-); chips, colours and cards are the animal page's (an-), notes the hat designer's (ht-) */
-.vi-main { display: flex; flex-direction: column; gap: var(--s-3); }
-.vi-show { position: sticky; top: calc(var(--topbar-h) + var(--safe-top, 0px)); z-index: 5; min-width: 0; margin-inline: calc(-1 * var(--s-2)); padding: var(--s-1) var(--s-2) var(--s-2); background: var(--bg); }
-.vi-scene { position: relative; height: clamp(230px, 40vh, 400px); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: #dfe8f2; touch-action: none; }
+.vi-main { --vi-h: clamp(210px, 36vh, 380px); display: flex; flex-direction: column; gap: var(--s-3); }
+.vi-show { position: sticky; top: calc(var(--topbar-h) + var(--safe-top, 0px)); z-index: 5; min-width: 0; margin-inline: calc(-1 * var(--s-2)); padding: var(--s-1) var(--s-2); background: var(--bg); }
+.vi-scene { position: relative; height: var(--vi-h, 60vh); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: #dfe8f2; touch-action: none; }
 .vi-scene[data-evening] { background: #1a2546; }
 .vi-scene:focus-visible { outline: none; box-shadow: var(--focus); }
 .vi-scene__3d, .vi-scene__snow { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .vi-scene__snow { pointer-events: none; }
 .vi-scene--none { display: grid; place-items: center; padding: var(--s-4); background: var(--surface-2); touch-action: auto; }
-.vi-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); margin-top: var(--s-2); min-height: 40px; }
-.vi-sky, .vi-tools { display: flex; align-items: center; gap: var(--s-1); }
+.vi-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-height: 40px; }
+.vi-tools { position: absolute; left: calc(var(--s-2) + 8px); bottom: calc(var(--s-1) + 8px); display: flex; gap: var(--s-1); }
+.vi-hint { flex: 1 1 200px; }
 .vi-tool { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); cursor: pointer; }
 .vi-tool:hover:not(:disabled) { border-color: var(--accent); }
 .vi-tool:disabled { opacity: 0.45; }
@@ -37,7 +38,7 @@
 .vi-own { display: grid; gap: var(--s-1); max-height: 50vh; overflow: auto; }
 .vi-own button { width: 100%; min-height: var(--tap); padding: 0 var(--s-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 
-.vi-list { margin-top: var(--s-4); padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+.vi-list { margin-top: var(--s-4); scroll-margin-top: calc(var(--topbar-h) + var(--s-2)); padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
 .vi-list__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-3); }
 .vi-item { border-top: 1px solid var(--border); }
 .vi-item:last-child { border-bottom: 1px solid var(--border); }
@@ -57,12 +58,15 @@
 .vi-yarns__much { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 @media (min-width: 1000px) {
-  .vi-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 390px); align-items: start; gap: var(--s-4); }
-  .vi-show { top: var(--s-3); margin: 0; padding: 0; background: none; }
-  .vi-scene { height: clamp(440px, calc(100vh - 210px), 720px); }
-  .vi-side { max-height: calc(100vh - 130px); overflow-y: auto; padding-right: var(--s-1); position: sticky; top: var(--s-3); }
+  .vi-main { --vi-h: clamp(420px, calc(100vh - 262px), 720px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 390px); grid-template-areas: "show side" "bar side"; grid-template-rows: auto 1fr; align-items: start; gap: var(--s-2) var(--s-4); }
+  .vi-main > .vi-show { grid-area: show; position: relative; top: 0; margin: 0; padding: 0; background: none; }
+  .vi-tools { left: 10px; bottom: 10px; }
+  .vi-main > .vi-bar { grid-area: bar; }
+  .vi-side { grid-area: side; max-height: max(620px, calc(100vh - 190px)); overflow-y: auto; padding-right: var(--s-1); }
 }
-@media (max-width: 599px) { .vi-list { padding: var(--s-3); } .vi-hint { flex-basis: 100%; } }
+/* what is scrolled to (by the keyboard, a screen reader) stops below the picture and above the bar at the bottom */
+@media (max-width: 999px) { .vi-side :is(button, input, select, label, summary, section) { scroll-margin: calc(var(--topbar-h) + var(--safe-top, 0px) + var(--vi-h) + 24px) 0 calc(var(--tabbar-h) + var(--safe-bottom, 0px) + var(--s-3)); } }
+@media (max-width: 599px) { .vi-list { padding: var(--s-3); } }
 @media (pointer: coarse) { .vi-tool { width: var(--tap); height: var(--tap); } .vi-chips .an-chip { min-height: 40px; } }
 
 @media print {

@@ -12,11 +12,11 @@ export const LED = 'Light: only a small LED tea light, never a candle. Yarn, car
 export const PLACED = 'Houses, trees, lamp and fence are drawn lying on their card form, stitch by stitch; the snowman and the animals are stuffed by the app’s own calculation. Sizes and yarn are estimates.';
 
 const cm = (mm: number) => (mm / 10).toFixed(1).replace(/\.0$/, '');
-/** "9 x 8 cm, 11.6 cm tall" */
+/** "10.4 x 9.4 cm with its eaves, 11.6 cm tall" */
 export function sizeWords(d: PieceDesign, s: V3): string {
   if (d.what === 'ground' || d.what === 'pond') return Math.abs(s[0] - s[1]) < 4 ? `${cm(s[0])} cm across` : `${cm(s[0])} x ${cm(s[1])} cm`;
   if (d.what === 'fence') return `${cm(s[0])} cm long, ${cm(s[2])} cm high`;
-  return d.what === 'house' ? `${cm(s[0])} x ${cm(s[1])} cm, ${cm(s[2])} cm tall` : `${cm(s[2])} cm tall`;
+  return d.what === 'house' ? `${cm(s[0])} x ${cm(s[1])} cm with its eaves, ${cm(s[2])} cm tall` : `${cm(s[2])} cm tall`;
 }
 /** What kind of thing it is, beside its name. */
 export function whatWords(d: PieceDesign): string {

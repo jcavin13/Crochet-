@@ -122,13 +122,13 @@ export function planHouse(d: HouseDesign): Plan<HouseDesign> {
   if (d.kind === 'church') { const t = tower(d, pieces, poses, card, -b); front = t.front; spire = t.cut; }
   if (d.awning && door >= 0) awning(d, pieces, poses, wide, b, 4.7 * hd, w, hs);
 
-  const size: V3 = [wide + (d.roof === 'side' ? 0 : 14), 2 * Math.max(b, -front) + 14, Math.max(...Object.values(poses).map(topOf), walls + rise)];
-  const knob = poses.Door as { at: V3 } | undefined, knots = knob ? [{ at: [knob.at[0] + 1.5 * w, knob.at[1] - 2.6, 1.5 * hd] as V3, mm: 4.2, hex: '#E0B04A' }] : [];
+  const size: V3 = [wide + (d.roof === 'side' ? 0 : 14), b - front + 14, Math.max(...Object.values(poses).map(topOf), walls + rise)];
+  const knob = poses.Door as { at: V3 } | undefined, knots = knob ? [{ at: [knob.at[0] + 1.5 * w, knob.at[1] - 2.6, (d.wreath && d.kind !== 'church' ? 0.8 : 1.5) * hd] as V3, mm: 4.2, hex: '#E0B04A' }] : [];
   const plan: Plan<HouseDesign> = { design: d, params, text: '', poses, card, size, knots, light: [[0, 0, 0.35 * walls]] };
   plan.cut = cutHouse(d, { wide, deep, walls, rise, half, gables, windows, roof: roofLong, tower: spire, hip: hipHigh(d.kind, wide), w, hd });
   const cm = (mm: number) => String(+(mm / 10).toFixed(1));
   plan.text = textOf({ title: d.title, params, source: sourceOf(d), colours: (Object.keys(K) as (keyof typeof K)[]).map((k) => ({ key: K[k], ink: d.colours[k] })), pieces,
-    notes: `A house over a form of card. About ${cm(wide)} x ${cm(deep)} cm on the ground and ${cm(size[2])} cm tall (an estimate: check your gauge, ${+(100 / w).toFixed(1)} sts x ${+(100 / hs).toFixed(1)} rows = 10 cm in sc). Hook ${hookLabel(params.hook_mm)}. Cut the card after you have measured your walls.`,
+    notes: `A house over a form of card. About ${cm(wide)} x ${cm(b - front)} cm on the ground and ${cm(size[2])} cm tall (an estimate: check your gauge, ${+(100 / w).toFixed(1)} sts x ${+(100 / hs).toFixed(1)} rows = 10 cm in sc). Hook ${hookLabel(params.hook_mm)}. Cut the card after you have measured your walls.`,
     before: ['# Light: only an LED tea light, never a candle. Yarn, card and stiffener burn.', '# Not a toy for children under 3: small parts can come off.'],
     after: after(d) });
   return plan;

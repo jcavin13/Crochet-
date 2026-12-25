@@ -11,7 +11,9 @@ import { turned } from '@/features/sim/Forms';
 import { placing } from '@/core/sim';
 import { hexRgb } from '@/features/sim/topology';
 import { YarnScene } from '@/features/sim/yarnScene';
+import { nextSlow } from '@/features/sim/YarnPiece';
 import type { Built } from './build';
+import { bySide, seen, type Way } from './sides';
 
 /** Pattern space (z up, front −y) to view space (y up, front +z), row by row. */
 export const VIEW = [1, 0, 0, 0, 0, 1, 0, -1, 0];
@@ -22,7 +24,7 @@ const LINEAR = Uint8Array.from({ length: 256 }, (_, v) => { const c = v / 255; r
 const rgbOf = (hex: string) => (hexRgb(hex) ?? [0.7, 0.65, 0.6]).map((v) => LINEAR[Math.round(v * 255)]);
 
 /** Triangles for everything together: fewer on a phone. */
-export const BUDGET = { mouse: 2_600_000, touch: 1_100_000 } as const;
+export const BUDGET = { mouse: 2_600_000, touch: 900_000 } as const;
 
 /** One piece as it is drawn, once for all of the same kind. */
 class Model {
@@ -33,12 +35,19 @@ class Model {
   readonly box = new THREE.Box3();
   /** some of its stitches, to know how large it looks */
   readonly some: THREE.Vector3[] = [];
-  constructor(readonly built: Built, inks: Inks, budget: number) {
-    const b = built, y = this.yarn = new YarnScene(b.network, budget);
+  /** which way every group of stitches faces; none: all of it is always drawn */
+  ways: Way[] | null = null;
+  constructor(readonly built: Built, inks: Inks, budget: number, thin: boolean) {
+    const b = built, y = this.yarn = new YarnScene(b.network, budget, false, thin);
+    // (what has card or stuffing behind every stitch)
+    const what = b.plan.design.what, solid = what === 'house' || what === 'tree' || b.filling.length > 0;
+    if (solid) y.grouping = (f) => { const s = bySide(f, b.network.graph, (name) => /^(Chimney|Awning|Wreath|Trunk)/.test(name), what === 'tree'); this.ways = s.ways; return s.groups; };
     y.place(b.positions, VIEW, true);
     this.paint(inks);
     this.box.copy(y.box);
     const X = b.positions, step = Math.max(1, Math.floor(b.stitches / 160)); for (let i = 0; i < b.stitches; i += step) if (Number.isFinite(X[3 * i])) this.some.push(toView([X[3 * i], X[3 * i + 1], X[3 * i + 2]]));
+    // and the outermost one in every direction, or a tip would be cut off
+    for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) for (const w of [-1, 0, 1]) { if (!u && !v && !w) continue; let at = -1, far = -Infinity; for (let i = 0; i < b.stitches; i++) { const q = u * X[3 * i] + v * X[3 * i + 1] + w * X[3 * i + 2]; if (q > far) { far = q; at = i; } } if (at >= 0) this.some.push(toView([X[3 * at], X[3 * at + 1], X[3 * at + 2]])); }
     /* the card */
     const byPaper = new Map<string, number[]>();
     for (const f of b.plan.card) { const l = byPaper.get(f.paper ?? 'wall') ?? []; const q = f.at.map((p) => toView(p)); for (let k = 1; k + 1 < q.length; k++) for (const v of [q[0], q[k], q[k + 1]]) l.push(v.x, v.y, v.z); byPaper.set(f.paper ?? 'wall', l); }
@@ -109,14 +118,15 @@ class Copy {
     }
     this.sync();
   }
-  /** The yarn as it is drawn now, in the same detail as the model's. */
-  sync() {
-    const from = this.model.yarn.group.children as THREE.Mesh[];
+  back(): THREE.Matrix4 { this.group.updateMatrixWorld(); return this.group.matrixWorld.clone().invert(); }
+  /** The yarn as it is drawn now, in the same detail as the model's; `eye`: what cannot be seen from there is left out. */
+  sync(eye?: THREE.Vector3) {
+    const from = this.model.yarn.group.children as THREE.Mesh[], ways = eye ? this.model.ways : null;
     while (this.meshes.length > from.length) this.group.remove(this.meshes.pop()!);
     from.forEach((m, k) => {
       let c = this.meshes[k];
       if (!c) { c = new THREE.Mesh(m.geometry, m.material); c.castShadow = c.receiveShadow = m.castShadow; c.customDepthMaterial = m.customDepthMaterial; this.meshes.push(c); this.group.add(c); }
-      c.geometry = m.geometry; c.material = m.material; c.visible = m.visible;
+      c.geometry = m.geometry; c.material = m.material; c.visible = m.visible && (!ways || !ways[k >> 1] || seen(ways[k >> 1], eye!.x, eye!.y, eye!.z));
     });
   }
 }
@@ -149,8 +159,8 @@ export class Stage {
     r.addColorStop(0, 'rgba(255,140,30,0.75)'); r.addColorStop(0.4, 'rgba(255,125,25,0.34)'); r.addColorStop(1, 'rgba(255,130,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
     this.spot = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 72), new THREE.MeshBasicMaterial({ color: 0x2f7fd6, transparent: true, opacity: 0.9, depthWrite: false })); this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false; this.ring.renderOrder = 3; this.scene.add(this.ring);
-    this.controls = new OrbitControls(this.camera, canvas); this.controls.enableDamping = !o.still; this.controls.maxPolarAngle = 1.5; this.controls.minDistance = 90; this.controls.maxDistance = 2600; this.controls.zoomToCursor = true;
-    this.controls.addEventListener('change', () => this.draw());
+    this.camera.position.set(0, 120, 420); this.controls = new OrbitControls(this.camera, canvas); this.controls.enableDamping = !o.still; this.controls.maxPolarAngle = 1.5; this.controls.minDistance = 90; this.controls.maxDistance = 2600; this.controls.zoomToCursor = true;
+    this.controls.addEventListener('change', () => this.draw()); this.controls.addEventListener('start', () => { this.again = null; });
     this.time(false); this.hands();
   }
 
@@ -158,13 +168,25 @@ export class Stage {
   draw() { if (!this.asked && !this.gone) this.asked = requestAnimationFrame(() => { this.asked = 0; this.now(); }); }
   private now() {
     if (this.gone) return;
+    this.pace();
     const moving = this.controls.update(); this.camera.updateMatrixWorld();
-    this.haze(); const more = this.details(); this.gl.render(this.scene, this.camera); this.frames++;
+    this.haze();
+    // (the shadow is thrown by all of it, seen or not: that picture is made first, and once more without what is hidden)
+    const shade = this.gl.shadowMap.needsUpdate, more = this.details(shade) || shade; this.gl.render(this.scene, this.camera); this.frames++;
     this.canvas.dataset.stats = JSON.stringify({ frames: this.frames, triangles: this.gl.info.render.triangles, calls: this.gl.info.render.calls, pieces: this.copies.size, models: this.models.size });
     if (moving || more) this.draw();
   }
+  /** On a slow device the picture is coarser while it moves, and sharp again at rest. */
+  private pace() {
+    const t = performance.now(), gap = t - this.last; this.last = t;
+    if (gap < 1500) this.slow = nextSlow(this.slow, gap);
+    const coarse = this.slow >= 3; if (coarse !== this.coarse) { this.coarse = coarse; this.sharp(); }
+    clearTimeout(this.rest); if (coarse) this.rest = setTimeout(() => { this.slow = 0; this.last = 0; this.draw(); }, Math.max(350, Math.min(1500, 2.5 * gap)));
+  }
+  private last = 0; private slow = 0; private coarse = false; private rest: ReturnType<typeof setTimeout> | undefined; private ratio = 1; private wide = [1, 1];
+  private sharp() { this.gl.setPixelRatio(this.coarse ? (this.ratio > 1 ? 1 : 0.6) : this.ratio); this.gl.setSize(this.wide[0], this.wide[1], false); }
   /** Every model as fine as its nearest copy asks. */
-  private details(): boolean {
+  private details(whole = false): boolean {
     let more = false; const h = this.canvas.height, eye = this.camera.position, eyes = new THREE.PerspectiveCamera(this.camera.fov, this.camera.aspect, this.camera.near, this.camera.far); eyes.projectionMatrix.copy(this.camera.projectionMatrix);
     for (const m of this.models.values()) {
       let best: Copy | null = null, d = Infinity;
@@ -173,16 +195,16 @@ export class Stage {
       best.group.updateMatrixWorld();
       const back = best.group.matrixWorld.clone().invert(); eyes.position.copy(eye).applyMatrix4(back); eyes.matrixWorldInverse.multiplyMatrices(this.camera.matrixWorldInverse, best.group.matrixWorld);
       if (m.yarn.update(eyes, h)) more = true;
-      for (const { copy } of this.copies.values()) if (copy.model === m) copy.sync();
+      for (const { copy } of this.copies.values()) if (copy.model === m) { if (whole) copy.sync(); else copy.sync(eye.clone().applyMatrix4(copy.back())); }
     }
     return more;
   }
   private share() { const n = Math.max(1, this.copies.size), all = this.o.touch ? BUDGET.touch : BUDGET.mouse; for (const m of this.models.values()) m.yarn.budget = Math.max(20_000, all / n); }
 
-  size(w: number, h: number, ratio = Math.min(this.o.touch ? 2 : 2, window.devicePixelRatio || 1)) { this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.camera.aspect = w / Math.max(1, h); this.camera.updateProjectionMatrix(); this.draw(); }
+  size(w: number, h: number, ratio = Math.min(this.o.touch ? 2 : 2, window.devicePixelRatio || 1)) { if (w < 2 || h < 2) return; this.ratio = ratio; this.wide = [w, h]; this.sharp(); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.again?.(); this.draw(); }
 
   has(model: string) { return this.models.has(model); }
-  add(model: string, built: Built, inks: Inks) { if (this.models.has(model)) return; const m = new Model(built, inks, 200_000); m.light(this.evening ? 1 : 0); this.models.set(model, m); }
+  add(model: string, built: Built, inks: Inks) { if (this.models.has(model)) return; const m = new Model(built, inks, 200_000, this.o.touch); m.light(this.evening ? 1 : 0); this.models.set(model, m); }
 
   /** Everything that stands on the ground; what is not named goes. Pieces whose drawing is not there yet are left out. */
   stand(all: readonly Standing[]) {
@@ -212,7 +234,10 @@ export class Stage {
     return box;
   }
   /** Looks at everything, or at one piece, from as near as it all fits in. */
-  look(id?: string, turn = 24, up = this.camera.aspect < 1.15 ? 27 : 20, near = 1) {
+  look(id?: string, turn = 24, up?: number, near = 1) { this.again = () => this.fit(id, turn, up ?? (this.camera.aspect < 1.15 ? 27 : 20), near); this.again(); }
+  /** The last look, taken again when the picture changes its shape, until somebody turns it by hand. */
+  private again: (() => void) | null = null;
+  private fit(id: string | undefined, turn: number, up: number, near: number) {
     const some: THREE.Vector3[] = [...this.copies].flatMap(([k, { copy }]) => { if (id && this.copies.has(id) && k !== id) return []; copy.group.updateMatrixWorld(); return copy.model.some.map((p) => p.clone().applyMatrix4(copy.group.matrixWorld)); });
     if (!some.length) { const q = this.bounds(); some.push(q.min, q.max); }
     const all = new THREE.Box3().setFromPoints(some), c = all.getCenter(new THREE.Vector3()), t = Math.tan((this.camera.fov * Math.PI) / 360), a = (turn * Math.PI) / 180, e = (up * Math.PI) / 180;
@@ -249,7 +274,7 @@ export class Stage {
   /** Marks the piece that is chosen. */
   mark(id: string | null) {
     const c = id ? this.copies.get(id) : undefined; this.ring.visible = !!c;
-    if (c) { const s = c.copy.model.built.plan.size, r = 0.5 * Math.hypot(s[0], s[1]) + 5; this.ring.scale.setScalar(r); this.ring.position.set(c.at.x, (c.at.up ?? 0) + 2.2, c.at.z); }
+    if (c) { const q = c.copy.model.box, r = Math.max(Math.hypot(q.max.x, q.max.z), Math.hypot(q.min.x, q.min.z)) + 4; this.ring.scale.setScalar(r); this.ring.position.set(c.at.x, (c.at.up ?? 0) + 2.2, c.at.z); }
     this.marked = c ? id : null; this.draw();
   }
   private marked: string | null = null;
@@ -293,11 +318,11 @@ export class Stage {
 
   /** The picture as it is now, `scale` times as large. */
   picture(over?: (g: CanvasRenderingContext2D, w: number, h: number) => void, scale = 2): HTMLCanvasElement {
-    const was = this.gl.getPixelRatio(), v = this.gl.getSize(new THREE.Vector2()), mark = this.ring.visible; this.ring.visible = false;
-    this.gl.setPixelRatio(Math.min(scale * was, 3000 / Math.max(v.x, v.y))); this.gl.setSize(v.x, v.y, false); this.details(); this.gl.render(this.scene, this.camera);
+    const was = this.ratio, v = this.gl.getSize(new THREE.Vector2()), mark = this.ring.visible; this.ring.visible = false;
+    this.gl.setPixelRatio(Math.min(scale * was, 3000 / Math.max(v.x, v.y))); this.gl.setSize(v.x, v.y, false); this.details(this.gl.shadowMap.needsUpdate); this.gl.render(this.scene, this.camera);
     const c = document.createElement('canvas'); c.width = this.canvas.width; c.height = this.canvas.height; const g = c.getContext('2d')!; g.drawImage(this.canvas, 0, 0); over?.(g, c.width, c.height);
-    this.ring.visible = mark; this.gl.setPixelRatio(was); this.gl.setSize(v.x, v.y, false); this.draw(); return c;
+    this.ring.visible = mark; this.coarse = false; this.slow = 0; this.sharp(); this.draw(); return c;
   }
 
-  dispose() { this.gone = true; cancelAnimationFrame(this.asked); this.controls.dispose(); this.sky.geometry.dispose(); this.floor.geometry.dispose(); for (const m of this.models.values()) m.dispose(); this.models.clear(); this.copies.clear(); this.spot.map?.dispose(); this.spot.dispose(); this.gl.dispose(); }
+  dispose() { this.gone = true; clearTimeout(this.rest); cancelAnimationFrame(this.asked); this.controls.dispose(); this.sky.geometry.dispose(); this.floor.geometry.dispose(); for (const m of this.models.values()) m.dispose(); this.models.clear(); this.copies.clear(); this.spot.map?.dispose(); this.spot.dispose(); this.gl.dispose(); }
 }
