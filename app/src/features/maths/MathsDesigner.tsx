@@ -2,17 +2,18 @@
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DesignerHeader } from '@/app/DesignerHeader';
 import type { GeneratorCall } from '@/app/frozen/key';
+import { TermsSwitch } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 import { useUndo } from '@/app/useUndo';
 import { COLOUR_SETS, CORAL_FORMS, factsOf, MATHS_GENERATOR_VERSION, mostOf, NAMES, type Fact, type MathDesign, type PieceId } from '@/core/maths';
-import { rewrite } from '@/core/notation';
+import { designInTerms } from '@/core/notation';
 import { paramsFile } from '@/core/params';
 import { GrowButton } from '@/features/film/GrowButton';
 import { ChartView } from '@/features/chart/ChartView';
 import { copyText, useSaveOpen } from '@/features/designer/DoilyDesigner';
 import { Paper } from '@/features/designer/Paper';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
-import { Badge, Button, Icon, NumberField, Page, SegmentedControl, Select, Slider, Tabs } from '@/ui';
+import { Badge, Button, Icon, NumberField, Page, Select, Slider, Tabs } from '@/ui';
 import { pictureOf } from './pictures';
 import { ReadMaths } from './ReadMaths';
 import { Start } from './Start';
@@ -36,7 +37,7 @@ export function MathsDesigner({ state, setState: store }: { state: MathsState; s
 /** The page for what is known so far, without work of its own, so that it can be looked at in any state (page.test.tsx). */
 export function MathsPage({ state, commit, look, shown, undo, redo }: { state: MathsState; commit: (s: MathsState) => void; look: (v: MathsState['view']) => void; shown: Shown; undo?: () => void; redo?: () => void }) {
   const d = state.design, { made } = shown, top = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), view = useRef(state.view), living = d.piece === 'coral' || d.piece === 'reef';
-  const text = useMemo(() => (made ? (state.terms === 'UK' ? rewrite(made.plan.text, { terms: 'UK' }) : made.plan.text) : ''), [made, state.terms]), call = useMemo(() => callOf(state), [state]), { actions, open } = useSaveOpen(text, { call }), ready = shown.current && !!made;
+  const text = useMemo(() => (made ? designInTerms(made.plan.text, state.terms) : ''), [made, state.terms]), call = useMemo(() => callOf(state), [state]), { actions, open } = useSaveOpen(text, { call }), ready = shown.current && !!made;
   useEffect(() => { if (state.view !== view.current) { view.current = state.view; top.current?.scrollIntoView?.({ block: 'start' }); } }, [state.view]);
   const lucky = () => commit(state.view === 'start' || !living ? change(pick(state, 'reef'), { seed: newSeed() }) : change(state, { seed: newSeed() }));
   const how = <>
@@ -122,7 +123,7 @@ function Results({ made, text, ready, state, commit, open, picture }: { made: Ma
       {panel('pattern', 'Pattern', <>
         <div className="an-row an-row--end">
           <label className="ui-field an-name"><span className="ui-field__label">Name</span><input className="ui-input" value={d.title ?? a.name} onChange={(e) => setTitle(e.target.value)} /></label>
-          <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={state.terms} onChange={(terms) => commit({ ...state, terms })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+          <TermsSwitch page="maths" value={state.terms} />
         </div>
         <div className="ht-btns">
           <Button variant="primary" icon="counter" disabled={!ready} onClick={() => open('counter')}>Crochet it with the counter</Button>

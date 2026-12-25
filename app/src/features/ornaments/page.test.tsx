@@ -23,7 +23,7 @@ const style = (id: string) => FORM_STYLES.find((s) => s.id === id)!, S = (id: st
 /** One design of each shape that is worked out in a second or two. */
 const ONE: Readonly<Record<Shape, string>> = { tree: 'garland-tree', bell: 'chapel-bell', egg: 'petal-egg', icicle: 'needle-icicle', angel: 'pleated-angel', lantern: 'church-windows' };
 const page = (state: ShapeState, it: Partial<FormPageProps['it']> = {}, more: Partial<FormPageProps> = {}) =>
-  renderToStaticMarkup(<MemoryRouter><FormPage state={state} commit={() => {}} it={{ plan: null, stage: 'tried', busy: false, tried: 0, near: undefined, ...it }} barred={() => false} idle={false} lucky={{ onNext: () => {}, busy: false }} units="cm" onUnits={() => {}} terms="US" onTerms={() => {}} top={<b>TOP</b>} {...more} /></MemoryRouter>);
+  renderToStaticMarkup(<MemoryRouter><FormPage state={state} commit={() => {}} it={{ plan: null, stage: 'tried', busy: false, tried: 0, near: undefined, ...it }} barred={() => false} idle={false} lucky={{ onNext: () => {}, busy: false }} units="cm" onUnits={() => {}} terms="US" top={<b>TOP</b>} {...more} /></MemoryRouter>);
 const text = (html: string) => html.replace(/<(style|defs)[\s\S]*?<\/\1>/g, '').replace(/<[^>]*>/g, ' ').replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
 const button = (html: string, name: string) => [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].filter((m) => text(m[2]).trim() === name || m[1].includes(`aria-label="${name}"`));
 

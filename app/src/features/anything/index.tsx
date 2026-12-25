@@ -1,6 +1,7 @@
 // The page "From a drawing or a model" (#/anything). #/anything?shape=star starts with that shape, #/anything?model=cat with that model.
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useInPageTerms } from '@/app/pageTerms';
 import { modelOf, shapeOf } from '@/core/anything';
 import { usePersistentState } from '@/store';
 import '@/features/designer/designer.css';
@@ -15,7 +16,7 @@ const INITIAL = initialState();
 
 export default function AnythingPage() {
   const [raw, setRaw, hydrated] = usePersistentState<AnyState>(STATE_KEY, INITIAL), [params, setParams] = useSearchParams(), shape = params.get('shape'), model = params.get('model');
-  const ours = useRef(new WeakSet<AnyState>()), state = useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanState(raw)), [raw]), setState = useCallback((s: AnyState) => { ours.current.add(s); setRaw(s); }, [setRaw]);
+  const ours = useRef(new WeakSet<AnyState>()), state = useInPageTerms('anything', useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanState(raw)), [raw])), setState = useCallback((s: AnyState) => { ours.current.add(s); setRaw(s); }, [setRaw]);
   // (once for each link: the state changes before the address does, and this runs again)
   const done = useRef<string | null>(null), link = shape ? `shape ${shape}` : model ? `model ${model}` : null;
   useEffect(() => {

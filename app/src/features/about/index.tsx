@@ -51,7 +51,7 @@ export default function SettingsPage() {
               onChange={(terms) => s.set({ terms })}
               options={[{ value: 'US', label: 'US' }, { value: 'UK', label: 'UK' }]}
             />
-            <span className="muted small">The app’s own words use these terms: chart legends and stitch tips, counter steps and counts, designer summaries. A pattern’s text is always shown as written, in the terms of its own “terms:” line, and is labelled when that differs from this choice (the Editor can rewrite a pattern in the other terms).</span>
+            <span className="muted small">Every new pattern a designer makes is written in these terms, and the app’s own words use them. A switch beside the pattern changes that for one designer. Patterns you already have stay as they were written, with a label when that differs; the counter shows them in these terms beside the steps, and the Editor can rewrite one.</span>
           </div>
         </Card>
 

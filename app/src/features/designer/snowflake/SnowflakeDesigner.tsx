@@ -39,6 +39,7 @@ import { Working, runJob, usePool } from '../useMade';
 import { SnowPreview } from './SnowPreview';
 import './snowflake.css';
 import { useCopy } from '@/store';
+import { TermsSwitch, useDesignText, usePageTerms } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 
 type View = 'preview' | 'gallery' | 'chart' | '3d' | 'template';
@@ -98,7 +99,9 @@ export default function SnowflakeDesigner({ state, setState: store, kindSwitch }
   const setSpec = (s: Partial<SnowflakeSpec>) => patch({ spec: { ...state.spec, ...s, seed: undefined } });
   const spec = state.spec;
 
-  const deferred = useDeferredValue(state);
+  const late = useDeferredValue(state), terms = usePageTerms('snowflake', spec.terms);
+  // (the designer writes US terms, whatever the page shows: the same design, the same frozen text)
+  const deferred = useMemo<SnowState>(() => (late.spec.terms === 'UK' ? { ...late, spec: { ...late.spec, terms: undefined } } : late), [late]);
   const params = useMemo(() => paramsOf(deferred.paramsId), [deferred.paramsId]);
   // a design the generator cannot make shows a notice and the last design that worked, instead of
   // crashing the page on every visit (the state is saved)
@@ -107,11 +110,11 @@ export default function SnowflakeDesigner({ state, setState: store, kindSwitch }
   useEffect(() => { if (!made.error) lastGood.current = made.value; }, [made]);
   const res = made.value;
   const thread = useDesignYarn(res.pattern, params);
-  const stale = deferred !== state;
+  const stale = late !== state;
   const call = useMemo<GeneratorCall>(() => ({ generator: 'snowflake', input: { spec: deferred.spec, params } }), [deferred.spec, params]);
   // a preset opens from its frozen text (data/presets), anything else from the generator
-  const shown = useFrozenText(call, res.text, snowflakeTexts);
-  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry });
+  const shown = useFrozenText(call, res.text, snowflakeTexts), text = useDesignText(shown.text, terms);
+  const { actions } = useSaveOpen(text, { call, entry: shown.latest ? undefined : shown.entry });
   const constraints = { bold: state.bold, spiky: state.spiky, ornate: state.ornate, sizeCm: [Math.max(3, state.sizeCm - 1), state.sizeCm + 1] as [number, number], points: spec.points, version: 2 as const };
   const gallery = useGallery(state.gallerySeed, galleryCount, state.base, constraints, state.paramsId, view === 'gallery');
   const title = res.text.match(/^title: (.*)$/m)?.[1] ?? 'Snowflake';
@@ -296,7 +299,7 @@ export default function SnowflakeDesigner({ state, setState: store, kindSwitch }
         <Slider label="Picot size" min={3} max={6} value={spec.arm.picot} format={(v) => `ch-${v}`} onChange={(v) => setSpec({ arm: { ...spec.arm, picot: v } })} />
         <div className="sf-row">
           <SegmentedControl<'slst' | 'sc'> label="Back down the spine" value={spec.arm.back} onChange={(back) => setSpec({ arm: { ...spec.arm, back } })}
-            options={[{ value: 'slst', label: 'sl st (fine)' }, { value: 'sc', label: 'sc (bold)' }]} />
+            options={[{ value: 'slst', label: copy('sl st (fine)') }, { value: 'sc', label: copy('sc (bold)') }]} />
           <Toggle label="Graded branches" checked={!!spec.arm.graded} disabled={spec.arm.branches < 2} onChange={(v) => setSpec({ arm: { ...spec.arm, graded: v } })} />
         </div>
         <Toggle label="Join the tips with an outer round" checked={!!spec.outer} disabled={spec.arm.tip === 'bobble'}
@@ -310,7 +313,7 @@ export default function SnowflakeDesigner({ state, setState: store, kindSwitch }
         <div className="dz-label">Valleys</div>
         <SegmentedControl<ValleyDepth> label="Valley depth" value={spec.valley.depth} onChange={(depth) => setSpec({ valley: { ...spec.valley, depth, chains: undefined } })}
           options={[{ value: 'deep', label: 'Deep' }, { value: 'medium', label: 'Medium' }, { value: 'shallow', label: 'Shallow' }]} />
-        <Toggle label="Anchor the bridge with an sc in the valley" checked={spec.valley.anchor} onChange={(anchor) => setSpec({ valley: { ...spec.valley, anchor } })} />
+        <Toggle label={copy('Anchor the bridge with an sc in the valley')} checked={spec.valley.anchor} onChange={(anchor) => setSpec({ valley: { ...spec.valley, anchor } })} />
         <Slider label="Bridge chains" min={0} max={20} value={spec.valley.chains ?? 0}
           format={(v) => (v ? `ch ${v}` : `auto (ch ${[...new Set(sh.bridges.map((b) => b.chains))].join('/')})`)}
           hint="Auto sizes each bridge from the gap it spans and the depth."
@@ -339,7 +342,7 @@ export default function SnowflakeDesigner({ state, setState: store, kindSwitch }
             {paramsFile.sets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
-        <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={spec.terms ?? 'US'} onChange={(terms) => patch({ spec: { ...spec, terms } })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+        <TermsSwitch page="snowflake" value={terms} />
         <label className="ui-field">
           <span className="ui-field__label"><span>Title</span></span>
           <Input value={spec.title ?? ''} placeholder={title} onChange={(e) => patch({ spec: { ...spec, title: e.target.value || undefined } })} />
@@ -482,10 +485,10 @@ export default function SnowflakeDesigner({ state, setState: store, kindSwitch }
           <span className="dz-label">Written pattern</span>
           <span className="small muted">{res.diagnostics.length ? `${res.diagnostics.length} problems` : 'checked: no problems'}</span>
           <span className="spacer" />
-          <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
+          <Button size="sm" icon="copy" onClick={() => copyText(text)}>Copy</Button>
         </div>
-        <TermsNote text={shown.text} />
-        <WrittenText className="dz-code" ariaLabel="The written pattern" text={shown.text} />
+        <TermsNote text={text} />
+        <WrittenText className="dz-code" ariaLabel="The written pattern" text={text} />
       </Card>
     </div>
   );

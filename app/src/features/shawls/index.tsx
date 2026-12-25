@@ -1,6 +1,7 @@
 // The lace shawl designer (#/shawls). ?saved=<id> opens a shawl saved from here in My patterns again, ?design=<id> one of the designs.
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useInPageTerms } from '@/app/pageTerms';
 import '@/features/balls/balls.css';
 import '@/features/designer/designer.css';
 import '@/features/hats/hats.css';
@@ -18,7 +19,7 @@ export default function ShawlsPage() {
   const [raw, setRaw, hydrated] = usePersistentState<ShawlsState>(SHAWLS_KEY, INITIAL), [params, setParams] = useSearchParams(), navigate = useNavigate(), id = params.get('saved'), wanted = params.get('design');
   const records = useLibrary((s) => s.records), library = useLibrary((s) => s.hydrated);
   // what comes from storage is read with care; what this page made itself is taken as it is (a name half typed)
-  const ours = useRef(new WeakSet<ShawlsState>()), state = useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanShawls(raw)), [raw]);
+  const ours = useRef(new WeakSet<ShawlsState>()), state = useInPageTerms('shawls', useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanShawls(raw)), [raw]));
   const setState = useCallback((s: ShawlsState) => { ours.current.add(s); setRaw(s); }, [setRaw]), latest = useRef(state); latest.current = state;
   // what was on the page before a design was opened from elsewhere: Undo goes back to it
   const before = useRef<ShawlsState | undefined>(undefined), opened = useRef<string | null>(null);

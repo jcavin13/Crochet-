@@ -2,6 +2,7 @@
 // real project (core/motif/layout emit.ts), compiled, and shown in the chart with its join
 // stitches. The quickest way to see whether an edge joins well (or which sides do not match).
 import { useMemo, useState } from 'react';
+import { usePageWords } from '@/app/pageTerms';
 import { checkBadge, checkProject, DEFAULT_SPEC, planLayout, type JoinMethodId, type LayoutSpec, type TilingId } from '@/core/motif/layout';
 import type { MotifDesign } from '@/core/motif/types';
 import type { ParamSet } from '@/core/params';
@@ -19,7 +20,7 @@ const TRY: Partial<Record<MotifDesign['shape'], { tiling: TilingId; cols: number
 type Method = Extract<JoinMethodId, 'jayg' | 'sc-ridge' | 'slst' | 'whip-blo'>;
 
 export function TryJoin({ design, params }: { design: MotifDesign; params: ParamSet }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), words = usePageWords('motifs');
   const [method, setMethod] = useState<Method>('jayg');
   const t = TRY[design.shape];
   const result = useMemo(() => {
@@ -59,7 +60,7 @@ export function TryJoin({ design, params }: { design: MotifDesign; params: Param
       {c?.status === 'ok' && c.guide.find((g) => g.text) && (
         <details className="small">
           <summary>The joining round, as worked by {c.guide.find((g) => g.text)!.example}</summary>
-          <p className="mo-tryjoin__rnd">{c.guide.filter((g) => g.text).at(-1)!.text}</p>
+          <p className="mo-tryjoin__rnd">{words(c.guide.filter((g) => g.text).at(-1)!.text!)}</p>
         </details>
       )}
     </Card>

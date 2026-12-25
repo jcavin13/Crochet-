@@ -72,7 +72,7 @@ export function AnimalPage({ state, commit, look, shown, lucky, undo: onUndo, re
   const text = useMemo(() => (made ? animalInTerms(made.plan.text, state.terms) : ''), [made, state.terms]), paper = useDeferredValue(useMemo(() => (made ? { made, text } : null), [made, text])), call = useMemo(() => callOf(state), [state]), { actions, open } = useSaveOpen(text, { call }), ready = shown.current && !!made;
   // (the same functions from one drawing of the page to the next, so that the pattern below is left alone)
   const now = useRef({ state, open, commit }); now.current = { state, open, commit };
-  const onTitle = useCallback((t: string) => now.current.commit(change(now.current.state, { title: cleanTitle(t) }), 'title'), []), onTerms = useCallback((terms: 'US' | 'UK') => now.current.commit({ ...now.current.state, terms }), []), onOpen = useCallback((f: string) => now.current.open(f), []);
+  const onTitle = useCallback((t: string) => now.current.commit(change(now.current.state, { title: cleanTitle(t) }), 'title'), []), onOpen = useCallback((f: string) => now.current.open(f), []);
   const show = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   const how = <>
     <p>Pick an animal. Every part is worked in rounds, stuffed and sewn on; the page works out the rounds for the height and yarn you choose, and where each part goes.</p>
@@ -103,7 +103,7 @@ export function AnimalPage({ state, commit, look, shown, lucky, undo: onUndo, re
         <div className="an-about-place"><About state={state} shown={shown} ready={ready} onUndo={onUndo} onPattern={(t) => { setTab(t); show(results.current); }} /></div>
       </div>
       <div ref={results} className="an-outcome">
-        {paper && <Results made={paper.made} text={paper.text} ready={ready && paper.made === made} title={state.design.title} onTitle={onTitle} terms={state.terms} onTerms={onTerms} units={state.units} tab={tab} onTab={setTab} open={onOpen} picture={shown.drawing ? null : stage} />}
+        {paper && <Results made={paper.made} text={paper.text} ready={ready && paper.made === made} title={state.design.title} onTitle={onTitle} terms={state.terms} units={state.units} tab={tab} onTab={setTab} open={onOpen} picture={shown.drawing ? null : stage} />}
       </div>
     </Page>
   );

@@ -2,12 +2,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { patternHref } from '@/app';
+import { textTermsOf } from '@/app/TermsNote';
+import { TermsSwitch } from '@/app/pageTerms';
 import { toastWhenSaved } from '@/app/savedToast';
 import type { GeneratorCall } from '@/app/frozen/key';
 import type { PieceDesign, Village } from '@/core/village';
 import { copyText, saveDesignText } from '@/features/designer/DoilyDesigner';
 import { Paper } from '@/features/designer/Paper';
-import { Badge, Button, Icon, Menu, SegmentedControl, toast } from '@/ui';
+import { Badge, Button, Icon, Menu, toast } from '@/ui';
 import { amount, Booklet, CutSheet } from './Booklet';
 import { itemsOf, stitchesOf, yarnOfAll, type Item } from './needs';
 import { Reading } from './Reading';
@@ -18,7 +20,7 @@ import { LED, PLACED, sizeWords, whatWords } from './words';
 /** What a saved pattern keeps beside its text. An animal opens again on the animals' page; a pattern of one's own is left as it is. */
 const callOf = (d: PieceDesign, terms: 'US' | 'UK'): GeneratorCall | undefined => (d.what === 'text' ? undefined : d.what === 'animal' ? { generator: 'animal', input: { design: d.animal, terms } } : { generator: 'village', input: { design: d, terms } });
 
-export function MakeList({ village, bench, terms, onTerms, onShow, picture }: { village: Village; bench: Workbench; terms: 'US' | 'UK'; onTerms: (t: 'US' | 'UK') => void; onShow: (piece: number) => void; picture: () => HTMLCanvasElement | null }) {
+export function MakeList({ village, bench, terms, onShow, picture }: { village: Village; bench: Workbench; terms: 'US' | 'UK'; onShow: (piece: number) => void; picture: () => HTMLCanvasElement | null }) {
   const navigate = useNavigate(), items = useMemo(() => itemsOf(village, bench.made), [village, bench.made, bench.waiting]), yarn = useMemo(() => yarnOfAll(items), [items]), [open, setOpen] = useState<number | null>(null), [paper, setPaper] = useState<string | null>(null); // eslint-disable-line react-hooks/exhaustive-deps
   const things = items.reduce((s, i) => s + i.count, 0), done = bench.waiting === 0;
   useEffect(() => { setOpen(null); }, [village.title]);
@@ -27,7 +29,7 @@ export function MakeList({ village, bench, terms, onTerms, onShow, picture }: { 
   const print = () => { const c = picture(); if (!done) { toast('Some pieces are still being worked out. Try again in a moment.'); return; } let url = ''; if (c) { const k = Math.min(1, 1400 / Math.max(c.width, c.height)), s = document.createElement('canvas'); s.width = Math.round(c.width * k); s.height = Math.round(c.height * k); s.getContext('2d')!.drawImage(c, 0, 0, s.width, s.height); url = s.toDataURL('image/jpeg', 0.9); } setPaper(url); };
   return (
     <section className="ui-card vi-list" aria-label="Everything to make" aria-busy={!done || undefined}>
-      <div className="vi-list__head"><h2 className="ht-h2">Everything to make</h2><SegmentedControl<'US' | 'UK'> label="Patterns written in" value={terms} onChange={onTerms} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} /></div>
+      <div className="vi-list__head"><h2 className="ht-h2">Everything to make</h2><TermsSwitch page="village" label="Patterns written in" value={terms} /></div>
       <p className="ht-note">{items.length} {items.length === 1 ? 'pattern' : 'patterns'} for {things} {things === 1 ? 'piece' : 'pieces'}{done && `, ${stitchesOf(items).toLocaleString('en')} stitches in all`}. You need not make them all at once.</p>
       <ul className="vi-items">{items.map((i) => { const on = open === i.piece, problems = i.built?.problems ?? []; return (
         <li key={i.piece} className="vi-item" data-what={i.design.what}>
@@ -42,6 +44,7 @@ export function MakeList({ village, bench, terms, onTerms, onShow, picture }: { 
           {on && <div className="vi-item__pattern">
             <div className="ht-btns"><Button size="sm" variant="primary" icon="counter" onClick={() => go(i, 'counter')}>Crochet it with the counter</Button><Button size="sm" icon="edit" onClick={() => go(i, 'editor')}>Editor</Button><Button size="sm" icon="cube" onClick={() => go(i, 'sim')}>3D</Button>
               {i.built && (problems.length ? <Badge tone="error" dot>{problems[0]}</Badge> : <Badge tone="ok" dot>Checked: the stitches count out</Badge>)}</div>
+            {i.design.what === 'text' && textTermsOf(i.text) !== terms && <p className="ht-note" data-terms-note>Shown in {terms} terms, written in {textTermsOf(i.text)}.</p>}
             <Reading text={inTerms(i.design, i.text, terms)} />
             {!!i.built?.plan.cut?.length && <details className="vi-cuts"><summary>The card form to cut out</summary><p className="ht-note">Printed at true size with the booklet. Measure your finished walls first: if they came out larger or smaller, print the card in that proportion.</p><div className="vi-cuts__row">{i.built.plan.cut.map((c) => <CutSheet key={c.name} part={c} title={i.design.title} />)}</div></details>}
           </div>}

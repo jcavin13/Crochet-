@@ -102,7 +102,7 @@ export function VillagePage({ state, setState }: { state: VillageState; setState
           <section className="ui-card vi-yarn" aria-label="Yarn"><Select label="Yarn for the whole village" value={yarnOf(v)} onChange={(e) => put(yarned(v, e.target.value))}>{VILLAGE_YARNS.map((y) => <option key={y} value={y}>{YARN_SAY[y] ?? paramSetById(y)?.label}</option>)}</Select></section>
         </div>
       </div>
-      <MakeList village={v} bench={bench} terms={state.terms} onTerms={(terms) => set({ ...state, terms })} picture={() => scene.current?.picture() ?? null} onShow={(piece) => { const s = v.stands.find((x) => x.piece === piece); if (s) { setChosen(s.id); scene.current?.look(s.id); top.current?.scrollIntoView?.({ block: 'start' }); } }} />
+      <MakeList village={v} bench={bench} terms={state.terms} picture={() => scene.current?.picture() ?? null} onShow={(piece) => { const s = v.stands.find((x) => x.piece === piece); if (s) { setChosen(s.id); scene.current?.look(s.id); top.current?.scrollIntoView?.({ block: 'start' }); } }} />
     </Page>
   );
 }

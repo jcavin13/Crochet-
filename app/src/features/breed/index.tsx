@@ -5,7 +5,9 @@ import { DesignerHeader } from '@/app/DesignerHeader';
 import type { GeneratorCall } from '@/app/frozen/key';
 import { patternHref } from '@/app';
 import { toastWhenSaved } from '@/app/savedToast';
-import { ANIMAL_GENERATOR_VERSION } from '@/core/animal';
+import { usePageTerms } from '@/app/pageTerms';
+import { ANIMAL_GENERATOR_VERSION, animalInTerms } from '@/core/animal';
+import { designInTerms } from '@/core/notation';
 import { BREED_VERSION, DOILY_THREAD, inOrder, LAST_LITTER, LITTER } from '@/core/breed';
 import { paramSetById } from '@/core/params';
 import { STATE_KEY as ANIMALS_KEY, initialAnimalsState } from '@/features/animals/state';
@@ -53,9 +55,9 @@ function Breeding({ state, store, first }: { state: BreedState; store: (s: Breed
   useEffect(() => { if (here && asked.current) { setOpen(asked.current - 1); asked.current = undefined; } }, [here]);
   const shown = open === null ? null : litter.babies[open] ?? null;
 
-  const text = (s: Seen) => (s.of === 'animals' ? s.made.plan.text : s.text);
+  const terms = usePageTerms('breed'), text = (s: Seen) => (s.of === 'animals' ? animalInTerms(s.made.plan.text, terms) : designInTerms(s.text, terms));
   const save = (s: Seen) => {
-    const bred = { id: s.id, version: BREED_VERSION }, call: GeneratorCall = s.of === 'animals' ? { generator: 'animal', input: { design: s.design, terms: 'US', version: ANIMAL_GENERATOR_VERSION, bred } } : { generator: 'doily', input: { spec: s.spec, params: paramSetById(DOILY_THREAD), bred } };
+    const bred = { id: s.id, version: BREED_VERSION }, call: GeneratorCall = s.of === 'animals' ? { generator: 'animal', input: { design: s.design, terms, version: ANIMAL_GENERATOR_VERSION, bred } } : { generator: 'doily', input: { spec: s.spec, params: paramSetById(DOILY_THREAD), bred } };
     const id = saveDesignText(text(s), { call }); void toastWhenSaved(id, `${s.title} is in My patterns`, { action: { label: 'Open', onClick: () => navigate(patternHref('editor', id)) } });
   };
   const copy = (query: string, what: string) => { const url = `${window.location.origin}${window.location.pathname}#/breed?${query}`; navigator.clipboard.writeText(url).then(() => toast(`The link to ${what} is copied.`), () => toast('Could not copy the link.', { tone: 'error' })); };

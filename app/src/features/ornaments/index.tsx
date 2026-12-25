@@ -3,6 +3,7 @@
 // of the designs.
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useInPageTerms } from '@/app/pageTerms';
 import { formStyle, SHAPES, type Shape } from '@/core/form';
 import '@/features/balls/balls.css';
 import '@/features/designer/designer.css';
@@ -29,7 +30,7 @@ function OneShape({ shape }: { shape: Shape }) {
   const [raw, setRaw, hydrated] = usePersistentState<OrnamentsState>(ORNAMENTS_KEY, INITIAL), [params, setParams] = useSearchParams(), navigate = useNavigate(), id = params.get('saved'), wanted = params.get('design');
   const records = useLibrary((s) => s.records), library = useLibrary((s) => s.hydrated);
   // what comes from storage is read with care; what this page made itself is taken as it is (a name half typed)
-  const ours = useRef(new WeakSet<OrnamentsState>()), state = useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanOrnaments(raw)), [raw]);
+  const ours = useRef(new WeakSet<OrnamentsState>()), state = useInPageTerms('ornaments', useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanOrnaments(raw)), [raw]));
   const setState = useCallback((s: OrnamentsState) => { ours.current.add(s); setRaw(s); }, [setRaw]), latest = useRef(state); latest.current = state;
   const one = useMemo(() => shapeOf(state, shape), [state, shape]), setOne = useCallback((s: ShapeState) => setState({ ...latest.current, of: { ...latest.current.of, [s.design.shape]: s } }), [setState]);
   useEffect(() => {
@@ -51,5 +52,5 @@ function OneShape({ shape }: { shape: Shape }) {
   }, [hydrated, wanted, params, setParams, setOne, shape]);
   if (!hydrated || id || wanted) return <Loading />;
   return <FormDesigner key={shape} state={one} setState={setOne} before={before.current?.design.shape === shape ? before.current : undefined} top={<ShapeBar now={shape} />}
-    units={state.units} onUnits={(units) => setState({ ...latest.current, units })} terms={state.terms} onTerms={(terms) => setState({ ...latest.current, terms })} />;
+    units={state.units} onUnits={(units) => setState({ ...latest.current, units })} terms={state.terms} />;
 }

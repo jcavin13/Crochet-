@@ -7,7 +7,7 @@
 import { WrittenText } from '@/app/WrittenText';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Badge, Button, Card, Dialog, Icon, IconButton, Input, SegmentedControl, ShapeBadge, SplitPane, Toggle, toast } from '@/ui';
-import { useLibrary, useCopy, MY_MOTIFS_KEY } from '@/store';
+import { useLibrary, useCopy, MY_MOTIFS_KEY, type Terms } from '@/store';
 import { NOT_SAVED, toastWhenStateSaved } from '@/app/savedToast';
 import { paramsFile, type ParamSet } from '@/core/params';
 import {
@@ -29,6 +29,7 @@ import type { MotifHeadButtons } from '..';
 import { useMotifs } from '../useMotifs';
 import { TryJoin } from './TryJoin';
 import { CornerThumb, MotifArt, Peek, ShapeGlyph } from './MotifArt';
+import { TermsSwitch, useDesignText, usePageTerms } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 import { plainFlatness } from '@/core/flatness';
 import {
@@ -50,6 +51,8 @@ export interface DesignTabProps {
   setState: (s: MotifUiState | ((p: MotifUiState) => MotifUiState)) => void;
   hydrated: boolean;
   design: DesignResult;
+  /** its pattern in the terms of the page */
+  text: string; terms: Terms;
   /** the generator call that made the design (kept with a saved pattern) */
   call?: GeneratorCall;
   /** the frozen-preset choice for the text shown (app/frozen) */
@@ -61,7 +64,7 @@ export interface DesignTabProps {
   onBackToLayout: () => void;
 }
 
-export function DesignTab({ head, state, setState, design, call, frozen, stale, params, onUseInLayout, onBackToLayout }: DesignTabProps) {
+export function DesignTab({ head, state, setState, design, text, terms, call, frozen, stale, params, onUseInLayout, onBackToLayout }: DesignTabProps) {
   const copy = useCopy();
   const [pane, setPane] = useState('design');
   const [selected, setSelected] = useState<number | null>(null);
@@ -95,12 +98,12 @@ export function DesignTab({ head, state, setState, design, call, frozen, stale, 
   const plan = design.extras.plan;
   const saved = useMotifs();
   const source = { call, entry: frozen?.latest ? undefined : frozen?.entry };
-  const { open } = useSaveOpen(design.text, source);
+  const { open } = useSaveOpen(text, source);
   const saveMotif = async () => {
     const rec = await saved.save({ ...design, id: state.editingId, spec });
     setState((s) => ({ ...s, editingId: rec.id }));
     const lib = useLibrary.getState();
-    if (!Object.values(lib.records).some((r) => r.origin === 'designer' && r.text === design.text)) saveDesignText(design.text, source);
+    if (!Object.values(lib.records).some((r) => r.origin === 'designer' && r.text === text)) saveDesignText(text, source);
     if (!(await useLibrary.getState().flush())) { toast(NOT_SAVED, { tone: 'error', ms: 8000 }); return; }
     void toastWhenStateSaved(MY_MOTIFS_KEY, state.editingId ? 'Updated in My motifs (and saved to My patterns)' : 'Saved to My motifs (and to My patterns)');
   };
@@ -249,11 +252,12 @@ export function DesignTab({ head, state, setState, design, call, frozen, stale, 
           <span className="dz-label">Pattern</span>
           <span className="small muted">{design.extras.diagnostics.length ? `${design.extras.diagnostics.length} problems` : 'checked: 0 errors, 0 warnings'}</span>
           <span className="spacer" />
-          <Button size="sm" icon="copy" onClick={() => copyText(design.text)}>Copy</Button>
-          <Button size="sm" icon="download" onClick={() => printText(design.title, design.text)}>Print</Button>
+          <TermsSwitch page="motifs" value={terms} />
+          <Button size="sm" icon="copy" onClick={() => copyText(text)}>Copy</Button>
+          <Button size="sm" icon="download" onClick={() => printText(design.title, text)}>Print</Button>
         </div>
-        <TermsNote text={design.text} />
-        <WrittenText className="dz-code" ariaLabel="Generated notation" text={design.text} />
+        <TermsNote text={text} />
+        <WrittenText className="dz-code" ariaLabel="Generated notation" text={text} />
       </Card>
 
       <PartsCard design={design} params={params} palette={palette} />
@@ -731,8 +735,7 @@ function PartsCard({ design, params, palette }: { design: DesignResult; params: 
             {d.warnings.length > 0 && <ul className="dz-warn">{d.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{w}</span></li>)}</ul>}
             <details className="mo-part__pattern">
               <summary>▸ Pattern ({d.bands.length} rows)</summary>
-              <pre className="dz-code">{d.text}</pre>
-              <Button size="sm" icon="copy" onClick={() => copyText(d.text)}>Copy</Button>
+              <PartText text={d.text} />
             </details>
           </div>
         );
@@ -774,3 +777,7 @@ function MyMotifs({ current, onOpen }: { current?: string; onOpen: (m: MotifDesi
   );
 }
 
+function PartText({ text }: { text: string }) {
+  const shown = useDesignText(text, usePageTerms('motifs'));
+  return <><pre className="dz-code">{shown}</pre><Button size="sm" icon="copy" onClick={() => copyText(shown)}>Copy</Button></>;
+}

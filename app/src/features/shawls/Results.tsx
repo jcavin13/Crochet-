@@ -1,6 +1,7 @@
 /** The written pattern, its chart, the pinning plan with the steps of blocking, the yarn, and the pages to print. */
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { splitHeader } from '@/app/PatternAbout';
+import { TermsSwitch } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 import { WrittenText } from '@/app/WrittenText';
 import { chartToSvg, layoutChart } from '@/core/chart';
@@ -10,7 +11,7 @@ import { ChartView } from '@/features/chart/ChartView';
 import { ChartLegend } from '@/features/chart/Legend';
 import { copyText } from '@/features/designer/DoilyDesigner';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
-import { Badge, Button, SegmentedControl, Tabs } from '@/ui';
+import { Badge, Button, Tabs } from '@/ui';
 import { ShawlPicture } from './ShawlPicture';
 import { Plan, PlanOnPage, rowWords, yarnWords } from './Stage';
 import type { Terms, Units } from './state';
@@ -22,9 +23,9 @@ const WORDS: Readonly<Record<ResultTab, string>> = { pattern: 'Pattern', chart: 
 /** The colours by their letters in the pattern, as the yarn panel takes them. */
 const labels = (s: ShawlSheet) => Object.fromEntries(s.design.colors.map((c, k) => ['ABC'[k], { label: c.name, css: c.hex }]));
 
-export function Results({ one, text, now, title, onTitle, terms, onTerms, units, tab, onTab, open }: {
+export function Results({ one, text, now, title, onTitle, terms, units, tab, onTab, open }: {
   one: Known; /** in the terms chosen */ text: string; /** it is the shawl asked for */ now: boolean;
-  title: string; onTitle: (t: string) => void; terms: Terms; onTerms: (t: Terms) => void; units: Units; tab: ResultTab; onTab: (t: ResultTab) => void; open: (feature: string) => void;
+  title: string; onTitle: (t: string) => void; terms: Terms; units: Units; tab: ResultTab; onTab: (t: ResultTab) => void; open: (feature: string) => void;
 }) {
   const s = one.sheet, [chart, setChart] = useState(tab === 'chart'), [paper, setPaper] = useState<'all' | 'plan' | null>(null);
   const panel = (id: ResultTab, content: ReactNode) => <div role="tabpanel" aria-label={WORDS[id]} hidden={tab !== id} className="ht-panel">{content}</div>;
@@ -36,7 +37,7 @@ export function Results({ one, text, now, title, onTitle, terms, onTerms, units,
         <div className="ht-btns">
           {now ? <Badge tone="ok" dot>Checked: every row counts out</Badge> : <Badge tone="outline">Counting the rows…</Badge>}
           <span className="spacer" />
-          <SegmentedControl<Terms> label="Pattern written in" value={terms} onChange={onTerms} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+          <TermsSwitch page="shawls" value={terms} />
         </div>
         <TermsNote text={text} />
         <Written text={text} colors={s.design.colors.length} />
