@@ -79,7 +79,7 @@ describe('the page', () => {
     expect(of('garland-tree')).toContain('@page { margin: 12mm; }'); expect(text(of('garland-tree'))).toMatch(/The lace ends at this line.*Glue under the other edge.*5 cm.*2 inches/); expect(of('garland-tree')).toContain('M0 22H50'); expect(of('garland-tree')).toContain('M0 31H50.8');
   });
   it('a saved one keeps its design and its number; the picture does not depend on colours or name', () => {
-    const c = callOf(surprised(S('chapel-bell'), 31, style('star-bell').design), 'UK'); expect(c).toMatchObject({ generator: 'lace-form', input: { version: 0, terms: 'UK', design: { idea: 'star', seed: 31, title: 'Star bell' } } });
+    const c = callOf(surprised(S('chapel-bell'), 31, style('star-bell').design), 'UK'); expect(c).toMatchObject({ generator: 'lace-form', input: { version: 1, terms: 'UK', design: { idea: 'star', seed: 31, title: 'Star bell' } } });
     const p = plan('garland-tree'), a = laidOf(p)!, b = laidOf({ ...p, design: { ...p.design, title: 'X', color: { name: 'Red', hex: '#aa2222' } } })!; expect(b.key).toBe(a.key); expect(b.pattern.graph.nodes.length).toBe(p.stitches);
   });
   it('every control has a name, groups of choices have one tab stop, and no name is given twice', () => {

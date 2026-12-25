@@ -51,6 +51,7 @@ describe('what was stored', () => {
   });
   it('a pattern saved from the page opens the same animal again', () => {
     const s = gauged({ ...resize(change(made(), { ears: 'long', extras: ['belly'] }), 'legs', 1.25), terms: 'UK' }, { stitches: 21, rows: 23, hookMm: 3.5 }), call = callOf(s), back = savedAnimal(JSON.parse(JSON.stringify(call)), start)!;
+    expect(call.input).toMatchObject({ version: 1, terms: 'UK' });
     expect(designOf(back)).toEqual(designOf(s)); expect(back).toMatchObject({ view: 'make', begun: true, terms: 'UK' });
     expect(animalText(planAnimal(designOf(back)))).toBe(planAnimal(designOf(s)).text);
     expect(savedAnimal({ generator: 'ball', input: call.input }, start)).toBeNull(); expect(savedAnimal(undefined, start)).toBeNull(); expect(savedAnimal({ generator: 'animal', input: { design: 4 } }, start)).toBeNull();
