@@ -71,7 +71,8 @@ const CLASS_WORD: Record<'flat' | 'cup' | 'ruffle', string> = { flat: 'tends to 
 
 function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title: string }) {
   const auto = useStitchParams(pattern);
-  const [search, setSearch] = useSearchParams();
+  // (a link to the time-lapse: the view below begins when that is closed, not both at once)
+  const [search, setSearch] = useSearchParams(), [alone, setAlone] = useState(() => search.has('grow'));
   const [stored, setPrefs] = usePersistentState<Prefs>('sim:prefs', DEFAULT_PREFS);
   const prefs = { ...DEFAULT_PREFS, ...stored };
   const params = ((prefs.paramsId && paramSetById(prefs.paramsId)) || auto.selected) as unknown as ParamSet;
@@ -159,12 +160,12 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, status?.hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: stuffedWord(kind), title: modeText('stuffed', kind) }]), ...(status?.hasForm ? [{ value: 'form' as const, label: 'On a form', title: modeText('form', kind) }] : []), ...(status?.isBall ? [{ value: 'ball' as const, label: 'On a ball', title: modeText('ball', kind) }] : [])]} />
             {status?.renderer !== 'svg' && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
             <span className="spacer" />
-            <GrowButton pattern={pattern} params={prefs.paramsId ? params : undefined} title={title} badge opened={search.has('grow')} onClosed={() => { if (search.has('grow')) setSearch({}, { replace: true }); }} />
+            <GrowButton pattern={pattern} params={prefs.paramsId ? params : undefined} title={title} badge opened={alone} waits={!alone && !held && status?.phase !== 'ready' && status?.phase !== 'error'} onClosed={() => { setAlone(false); if (search.has('grow')) setSearch({}, { replace: true }); }} />
             <IconButton icon="cube" label="Reset view" onClick={() => setResetKey((k) => k + 1)} />
           </div>
           <p className="sim-mode-short small" data-testid="sim-mode-short">{modeShort(mode, kind)}{mode === 'blocked' && <> <Link to="/help/notation?at=blocked">More</Link></>}</p>
-          <SimView pattern={pattern} params={params} uptoRound={round} blocked={blocked} colorBy={prefs.colorBy === 'piece' && !isProject ? 'round' : prefs.colorBy}
-            onStatus={onStatus} resetViewKey={resetKey} table={table} stuff={mode === 'stuffed' ? (hat ? HAT_FILLED : stuff) : undefined} onStuff={setStuff} ball={mode === 'ball'} balloon={balloon ? undefined : false} form={mode === 'form'} formColor={form ? undefined : false} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />
+          {alone ? <div className="sim-view"><div className="sim-stage" /></div> : <SimView pattern={pattern} params={params} uptoRound={round} blocked={blocked} colorBy={prefs.colorBy === 'piece' && !isProject ? 'round' : prefs.colorBy}
+            onStatus={onStatus} resetViewKey={resetKey} table={table} stuff={mode === 'stuffed' ? (hat ? HAT_FILLED : stuff) : undefined} onStuff={setStuff} ball={mode === 'ball'} balloon={balloon ? undefined : false} form={mode === 'form'} formColor={form ? undefined : false} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />}
           <p className="sim-mode-note small muted" data-testid="sim-mode-note">{modeText(mode, kind, status?.hollow)}</p>
           <div className="sim-roundbar">
             <Button className="sim-play" variant={playing ? 'default' : 'primary'} onClick={play} aria-pressed={playing}
