@@ -52,7 +52,7 @@ describe('"New" labels for the pixel grid designer', () => {
     // (the line at the foot of the page that says what the mark means is not a mark)
     const html = renderToStaticMarkup(<MemoryRouter><DesignHub /></MemoryRouter>), foot = html.indexOf('class="hub-new"'), hub = visible(html.slice(0, foot));
     expect(visible(html.slice(foot - 3))).toContain('New: checked by the app, not yet tried in yarn');
-    for (const t of ['Flat pictures New', 'Round pictures New', 'Hats New', 'Baby hats New', 'Lace shawls New', 'Lace balls New', 'Lantern covers New', 'Stuffed animals New', 'Babies of two animals New']) expect(hub).toContain(t);
+    for (const t of ['Flat pictures New', 'Round pictures New', 'Hats New', 'Baby hats New', 'Lace shawls New', 'Lace balls New', 'Lantern covers New', 'Stuffed animals New', 'Breed two animals New']) expect(hub).toContain(t);
     // every thing that a new designer makes, and no other
     const things = MAKES.flatMap((g) => g.items); expect(hub.match(/\bNew\b/g)?.length).toBe(things.filter((m) => navByKey[m.designer].isNew).length);
     expect(hub).not.toContain('Doilies New'); expect(hub).not.toContain(`${SHAPES_NAME} New`);

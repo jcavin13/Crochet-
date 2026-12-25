@@ -1,20 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BrandMark, Icon, IconButton, Toaster } from '@/ui';
-import { useSettings, type ThemePref } from '@/store/settings';
-import { LabelWithNew } from './NewBadge';
+import { BrandMark, Icon, Toaster } from '@/ui';
+import { useSettings } from '@/store/settings';
+import { groupOfDesigner } from './makes';
+import { NewDot } from './NewBadge';
 import { Notices } from './Notices';
-import { NAV, PATTERN_VIEWS, TABS, activePage, pageTitle, type MainTab } from './nav';
+import { NAV, PATTERN_VIEWS, TABS, activePage, navByKey, pageTitle, type MainTab, type NavItem } from './nav';
 import { patternHref, safeDecode, usePatternRecord } from './hooks';
 
-const nextTheme: Record<ThemePref, ThemePref> = { system: 'light', light: 'dark', dark: 'system' };
-const themeIcon = { system: 'auto', light: 'sun', dark: 'moon' } as const;
-const themeLabel = { system: 'Theme: follow system', light: 'Theme: light', dark: 'Theme: dark' };
-
-export function ThemeButton() {
-  const theme = useSettings((s) => s.theme);
-  const set = useSettings((s) => s.set);
-  return <IconButton icon={themeIcon[theme]} label={`${themeLabel[theme]} (tap to change)`} onClick={() => set({ theme: nextTheme[theme] })} />;
+/** The way to the explanations, from everywhere: with the page one is on, so that a person can come back to it. */
+export function HelpButton() {
+  return <Link to="/help/notation" className="ui-iconbtn" aria-label="Help and words" title="Help and words"><Icon name="help" size={22} /></Link>;
 }
 
 function Brand() {
@@ -75,10 +71,20 @@ function useTitleInSight(where: string): boolean {
   return seen;
 }
 
+/** The pages of a tab for the menu: Design under the headings of its page, the others as one list. */
+export function subGroups(tab: string): { title?: string; pages: NavItem[] }[] {
+  const out: { title?: string; pages: NavItem[] }[] = [];
+  for (const n of NAV.filter((x) => x.tab === tab && x.sub && !PATTERN_VIEWS.includes(x))) {
+    const title = tab === 'design' ? groupOfDesigner(n.key) : undefined, last = out[out.length - 1];
+    if (last && last.title === title) last.pages.push(n); else out.push({ title, pages: [n] });
+  }
+  return out;
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation();
   const page = activePage(pathname, search);
-  const tab = page?.tab;
+  const tab = page?.tab, heaps = tab ? subGroups(tab) : [];
   // a pattern that is open, in one of its three views (the Patterns tab itself always leads to the list)
   const onPattern = !!page && PATTERN_VIEWS.includes(page);
   // (K1) the Counter tab, tapped on a pattern, offers that pattern on the counter's landing page
@@ -90,29 +96,33 @@ export function Layout({ children }: { children: ReactNode }) {
     <div className="shell" data-tab={tab ?? 'none'}>
       <a className="shell-skip" href="#main">Skip to content</a>
 
-      {/* desktop rail: the five destinations, with the pages of the open one beneath it */}
+      {/* desktop rail: the five destinations and the help, always in the same place, and below them the pages of the open one */}
       <aside className="shell-side">
         <Brand />
         <nav className="shell-side__nav" aria-label="Main">
           {TABS.map((t) => (
-            <div key={t.key} className="shell-side__group">
-              <Link to={t.path} state={tabState(t)} className="shell-side__link" aria-current={tab === t.key ? (page?.path === t.path && !page.sub ? 'page' : 'true') : undefined}>
-                <Icon name={t.icon} size={20} />
-                <span>{t.label}</span>
-              </Link>
-              {tab === t.key && NAV.some((n) => n.tab === t.key && n.sub) && (
-                <div className="shell-side__sub">
-                  {NAV.filter((n) => n.tab === t.key && n.sub && !PATTERN_VIEWS.includes(n)).map((n) => (
-                    <Link key={n.key} to={n.path} className="shell-side__sublink" aria-current={page?.key === n.key ? 'page' : undefined}><LabelWithNew label={n.label} isNew={n.isNew} /></Link>
-                  ))}
-                  {/* the pattern that is open, by its name */}
-                  {t.key === 'pattern' && openPattern && <Link to={patternHref('editor', openPattern.id)} className="shell-side__sublink shell-side__open" title={openPattern.title} aria-current={onPattern ? 'page' : undefined}><Icon name="pattern" size={15} /><span>{openPattern.title}</span></Link>}
-                </div>
-              )}
-            </div>
+            <Link key={t.key} to={t.path} state={tabState(t)} className="shell-side__link" aria-current={tab === t.key && page?.key !== 'help' ? (page?.path === t.path && !page.sub ? 'page' : 'true') : undefined}>
+              <Icon name={t.icon} size={20} />
+              <span>{t.label}</span>
+            </Link>
           ))}
+          <Link to="/help/notation" className="shell-side__link" aria-current={page?.key === 'help' ? 'page' : undefined}><Icon name="help" size={20} /><span>{navByKey.help.label}</span></Link>
         </nav>
-        <div className="shell-side__foot"><ThemeButton /></div>
+        {tab && heaps.length > 0 && (
+          <nav className="shell-side__sub" aria-label={TABS.find((t) => t.key === tab)?.label}>
+            {heaps.map(({ title, pages }) => (
+              <div key={title ?? tab} className="shell-side__heap" role={title ? 'group' : undefined} aria-label={title}>
+                {title && <span className="shell-side__head" aria-hidden="true">{title}</span>}
+                {pages.map((n) => (
+                  <Link key={n.key} to={n.path} className="shell-side__sublink" aria-current={page?.key === n.key ? 'page' : undefined}>{n.label}{n.isNew && <>{' '}<NewDot /></>}</Link>
+                ))}
+              </div>
+            ))}
+            {/* the pattern that is open, by its name */}
+                  {tab === 'pattern' && openPattern && <Link to={patternHref('editor', openPattern.id)} className="shell-side__sublink shell-side__open" title={openPattern.title} aria-current={onPattern ? 'page' : undefined}><Icon name="pattern" size={15} /><span>{openPattern.title}</span></Link>}
+            {heaps.some((h) => h.pages.some((n) => n.isNew)) && <p className="shell-side__new"><NewDot /> New: not yet tried in yarn</p>}
+          </nav>
+        )}
       </aside>
 
       {/* phone top bar: on a pattern page it carries the Editor | Chart | 3D switch */}
@@ -121,7 +131,7 @@ export function Layout({ children }: { children: ReactNode }) {
         {onPattern
           ? <PatternViews pathname={pathname} className="shell-views shell-views--top" />
           : <span className="shell-top__title" data-seen={titleSeen || undefined} aria-hidden="true">{title}</span>}
-        <ThemeButton />
+        <HelpButton />
       </header>
 
       <main id="main" className="shell-main" tabIndex={-1}>

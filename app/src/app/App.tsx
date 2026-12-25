@@ -106,7 +106,11 @@ function Redirect({ to }: { to: Extract<RouteDef, { redirect: unknown }>['redire
 }
 
 function useThemeEffect() {
-  const theme = useSettings((s) => s.theme);
+  const theme = useSettings((s) => s.theme), textSize = useSettings((s) => s.textSize);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (textSize && textSize !== 'normal') root.dataset.text = textSize; else delete root.dataset.text;
+  }, [textSize]);
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'system') delete root.dataset.theme;

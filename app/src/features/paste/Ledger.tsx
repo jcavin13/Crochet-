@@ -35,8 +35,6 @@ function LedgerRow({ r, out, check, result, nth, on, onQuestion, onRewrite }: {
 }) {
   const [edit, setEdit] = useState<string | null>(null);
   const open = r.questions.map((id) => result.questions.find((q) => q.id === id)!).filter((q) => q && !q.answered);
-  const status = open.length ? 'question' : r.status;
-  const mark = open.length ? { icon: 'help' as IconName, word: 'Question' } : MARK[r.status];
   const lines = r.to.map((n) => out.get(n)).filter((x): x is ReadLine => !!x);
   const shown = lines.filter((x) => (x.kind !== 'head' || x.label === 'title') && !(x.kind === 'make' && !x.text));
   const first = r.lines[0].line, last = r.lines[r.lines.length - 1].line;
@@ -44,6 +42,10 @@ function LedgerRow({ r, out, check, result, nth, on, onQuestion, onRewrite }: {
   const warn = result.remarks.filter((m) => inside(m.line) && m.kind === 'count');
   const more = result.remarks.filter((m) => inside(m.line) && (m.kind === 'filled in' || m.kind === 'reworded'));
   const words = r.lines.map((l) => l.text.trim()).join('\n');
+  // read, but the numbers disagree: no tick
+  const off = !open.length && r.to.some((n) => check.get(n) === 'no');
+  const status = open.length ? 'question' : off ? 'off' : r.status;
+  const mark = open.length ? { icon: 'help' as IconName, word: 'Question' } : off ? { icon: 'alert' as IconName, word: 'Does not add up' } : MARK[r.status];
   return (
     <div className={`pa-row is-${status.replace(/ /g, '-')}${on ? ' is-active' : ''}`} role="row" id={`pa-line-${first}`}>
       <div className="pa-was" role="cell">

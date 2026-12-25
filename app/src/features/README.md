@@ -107,13 +107,24 @@ Selection: the user's setting (About & settings) unless it is `'auto'`; then the
 
 ## Stitch terms (the rule, issue A3)
 
-- **Pattern text is shown as written**, in the terms of its own `terms:` line (US when there is
-  none). The app never rewrites stored text to match the setting. The Editor's "Written in" switch
-  is the one place that rewrites a pattern in the other terms, on request, through the printer
+- **Every new pattern a designer makes is in the terms chosen in Settings** (F1): shown, copied, printed,
+  saved, handed to the counter. The designers write US terms; the page puts the text into its own terms
+  with `useDesignText(text, terms)` (`designInTerms` in `core/notation`: through the printer, notes too, the
+  same stitches; some older designers have an `inTerms` of their own that also keeps their lines), so a
+  design, its frozen text and its generator call are the same in both. `usePageTerms(page)` says which terms
+  a page uses and `<TermsSwitch page=… value=… />` is the one switch, beside the written pattern
+  (in round lace and edgings with the title and the yarn; `app/pageTerms.tsx`). A switch that was moved holds for that page until the choice in Settings changes
+  (`Settings.pageTerms`); it is no step for Undo. A new designer uses these three; do not keep terms in a page's
+  own state.
+- **A pattern that exists is shown as written** (saved, pasted, examples, vintage), in the terms of its own
+  `terms:` line (US when there is none), and is never rewritten in storage. The Editor's "Written in" switch
+  is the one place that rewrites it, on request, through the printer
   (lossless: refused when the stitches would change; comments stay where they are, word for word,
   `core/notation/rewrite.ts`), and it does not change the setting.
 - **The counter speaks the pattern's own terms**, since it is read beside the pattern; Settings → UK, or
-  the switch in the counter's menu, changes that.
+  the switch in the counter's menu, changes that. The written line beside the steps then changes with
+  them ("shown in UK terms, written in US", `counter/along/written.ts`), with "Show as written" one tap away. If a text
+  could not be rewritten with the same stitches it would stay as written, and say so.
 - **Everything else the app writes itself follows Settings → Stitch terms**: chart legend and stitch
   tips (and the SVG/PNG export), round lines and counts, designer summaries and
   preset descriptions, stitch names in labels and tooltips. App copy is written in US terms and
@@ -122,10 +133,8 @@ Selection: the user's setting (About & settings) unless it is `'auto'`; then the
 - **A check about the text quotes the text in its own terms** (the Editor's Check tab): the word a
   message suggests is the word to type into that text.
 - **Where both appear on one screen and they differ, the screen says which terms each uses**
-  (`TermsNote` in `app/TermsNote.tsx`; the counter's "As written, in US terms · steps below in UK
-  terms"; the chart legend's "Stitch names in UK terms · the pattern is written in US terms").
-- A designer's "Pattern written in" switch chooses the terms of the pattern it writes; its
-  summaries still follow the setting.
+  (`TermsNote` in `app/TermsNote.tsx`; the chart legend's "Stitch names in UK terms · the pattern is written in US terms").
+- A designer's own switch chooses the terms of the pattern it writes; its summaries still follow the setting.
 - The pixel grid's row-by-row guide and grid-chart legend are read stitch by stitch against the
   pattern beside them, so they use the pattern's own terms (its "Pattern written in" switch), and
   each carries a line saying so ("Stitch names in UK terms, as the pattern is written · the app's
@@ -135,7 +144,7 @@ Selection: the user's setting (About & settings) unless it is `'auto'`; then the
 
 ```ts
 import { useSettings, usePersistentState } from '@/store';
-const terms = useSettings((s) => s.terms);              // 'US' | 'UK' — the app's own stitch names (see below)
+const terms = useSettings((s) => s.terms);              // 'US' | 'UK' — new patterns and the app's own stitch names (see above)
 const copy = useCopy();                                  // app copy written in US terms → the setting's terms
 const theme = useSettings((s) => s.theme);              // 'system' | 'light' | 'dark'
 const [progress, setProgress, hydrated] = usePersistentState(`counter:${id}`, { round: 0, stitch: 0 });
@@ -161,7 +170,7 @@ optional controlled `active`/`onActiveChange`, `columns`).
 Controls: `Button` (`variant` default|primary|ghost|danger, `size` md|sm, `icon`), `buttonClass()`
 for styling a `<Link>` as a button, `IconButton` (`icon`, `label` required), `SegmentedControl`
 (`options=[{value,label}]`, e.g. relaxed/blocked), `Slider` (`label`, `value`, `min`, `max`, `step`,
-`format`), `Select` (`label`, native `<option>` children), `Input`, `Toggle`, `Tabs`, `Menu`
+`format`), `Select` (`label`, native `<option>` children), `Input`, `NumberField` (typed numbers: can be emptied, settle on leaving or Enter), `Toggle`, `Tabs`, `Menu`
 (`items=[{label, icon, onSelect, danger} | 'separator']`). `SegmentedControl` and `Menu` follow
 the WAI-ARIA radio-group and menu-button keyboard patterns (arrow keys, Home/End, Escape).
 

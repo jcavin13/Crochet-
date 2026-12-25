@@ -29,6 +29,8 @@
 .ui-btn:active { transform: translateY(1px); }
 .ui-btn:disabled, .ui-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; transform: none; }
 .ui-btn svg { flex: none; }
+/* long words on a narrow phone, or in large type: the button grows, the page does not */
+@media (max-width: 759px) { .ui-btn { max-width: 100%; white-space: normal; padding-block: 2px; } .ui-badge { max-width: 100%; height: auto; min-height: 22px; white-space: normal; } }
 .ui-btn--primary { --btn-bg: var(--accent); --btn-ink: var(--accent-ink); --btn-border: var(--accent); }
 .ui-btn--primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .ui-btn--ghost { --btn-bg: transparent; --btn-border: transparent; }
@@ -138,7 +140,7 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 16px; /* no iOS zoom */
+  font-size: max(16px, 1rem); /* no iOS zoom */
   width: 100%;
 }
 .ui-select {

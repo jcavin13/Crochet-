@@ -4,6 +4,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { DesignerHeader, type DesignerHeaderProps } from '@/app/DesignerHeader';
+import { useDesignText, usePageTerms } from '@/app/pageTerms';
 import { Page, Tabs, toast } from '@/ui';
 import { MY_MOTIFS_KEY, usePersistentState } from '@/store';
 import { toastWhenStateSaved } from '@/app/savedToast';
@@ -28,16 +29,18 @@ export type MotifHeadButtons = Pick<DesignerHeaderProps, 'start' | 'surprise' | 
 export function useMotifDesign(state: MotifUiState): { design: DesignResult; stale: boolean; params: ReturnType<typeof paramSetById> & object; call: GeneratorCall } {
   const deferred = useDeferredValue(state);
   const params = useMemo(() => paramSetById(deferred.paramsId) ?? paramSetById(paramsFile.default_set) ?? paramsFile.sets[0], [deferred.paramsId]);
+  // (the designer writes US terms, whatever the page shows: a motif goes into My motifs and into layouts as it is)
+  const asked = useMemo(() => (deferred.spec.terms === 'UK' ? { ...deferred.spec, terms: undefined } : deferred.spec), [deferred.spec]);
   const { design, call } = useMemo(() => {
     // the call that made the design shown (what a frozen preset is looked up by)
     const callOf = (spec: MotifUiState['spec']): GeneratorCall => ({ generator: 'motif', input: { spec, params } });
-    try { return { design: designMotif(deferred.spec, params), call: callOf(deferred.spec) }; } catch (e) {
+    try { return { design: designMotif(asked, params), call: callOf(asked) }; } catch (e) {
       console.warn('[motif] design failed', e);
       const d = designMotif(initialState.spec, params);
       d.warnings.unshift(`This design could not be made (${(e as Error).message}); showing the classic granny square instead.`);
       return { design: d, call: callOf(initialState.spec) };
     }
-  }, [deferred.spec, params]);
+  }, [asked, params]);
   return { design, stale: deferred !== state, params, call };
 }
 
@@ -69,7 +72,8 @@ export default function MotifPage() {
   const current = useMemo<MotifDesign>(() => ({ ...design, id: state.editingId ?? 'current' }), [design, state.editingId]);
   // (D5) the same Save / "Open in…" header actions as the other designers, for the motif's pattern
   // (the same text and source the Design tab saves; "Save to my motifs" stays in Preview & pattern)
-  const { actions } = useSaveOpen(design.text, { call, entry: shown.latest ? undefined : shown.entry });
+  const terms = usePageTerms('motifs', state.spec.terms), text = useDesignText(design.text, terms);
+  const { actions } = useSaveOpen(text, { call, entry: shown.latest ? undefined : shown.entry });
 
   const saved = useMotifs();
   /** "Use in a layout →": the motif is saved first (a project refers to saved motifs by id), then the Layout tab puts it in the first slot kind it fits. */
@@ -124,7 +128,7 @@ export default function MotifPage() {
   /** The shared header and the two tabs, with what the open tab puts on the buttons. */
   const head = (buttons: MotifHeadButtons) => (
     <>
-      <DesignerHeader page="motifs" kind={tab === 'design' ? state.spec.shape : undefined} actions={tab === 'design' ? actions : undefined} {...buttons}
+      <DesignerHeader page="motifs" actions={tab === 'design' ? actions : undefined} {...buttons}
         how={<>
           <p>Design one motif — granny square, hexagon, triangle, octagon, circle — round by round, every round worked out to lie flat. Then lay copies out into a blanket, scarf or bunting: the Layout tab.</p>
           <p>Sizes come from typical stitch sizes for the yarn you choose, so they are estimates, not measurements.</p>
@@ -135,7 +139,7 @@ export default function MotifPage() {
   return (
     <Page wide className="dz-page mo-page">
       {tab === 'design'
-        ? <DesignTab head={head} state={state} setState={setState} hydrated={hydrated} design={design} call={call} frozen={shown} stale={stale} params={params} onUseInLayout={() => void onUseInLayout()} onBackToLayout={() => void onBackToLayout()} />
+        ? <DesignTab head={head} state={state} setState={setState} hydrated={hydrated} design={design} text={text} terms={terms} call={call} frozen={shown} stale={stale} params={params} onUseInLayout={() => void onUseInLayout()} onBackToLayout={() => void onBackToLayout()} />
         : <LayoutTab head={head} current={current} onEditMotif={onEditMotif} useRequest={useReq} onUsed={() => setUseReq(undefined)} />}
     </Page>
   );

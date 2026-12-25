@@ -97,7 +97,7 @@ export function BallPage({ state, commit, ball, barred, idle, lucky, top, tab: f
       tab={tab} onTab={pick} tabs={[
         { id: 'change', label: TAB_WORDS.change, panel: <Controls state={state} commit={commit} barred={barred} onTitle={(t) => commit({ ...state, design: { ...state.design, title: cleanTitle(t) } }, 'title')}
           surprise={<KeptFold kept={keptOf(state, commit)} seed={state.seed !== undefined && <SeedNote seed={state.seed} />} />} /> },
-        { id: 'pattern', label: TAB_WORDS.pattern, panel: plan ? <Written plan={plan} shown={ball} text={text} final={final} terms={terms} onTerms={(t) => commit({ ...state, terms: t })} units={units} /> : wait },
+        { id: 'pattern', label: TAB_WORDS.pattern, panel: plan ? <Written plan={plan} shown={ball} text={text} final={final} terms={terms} units={units} /> : wait },
         { id: 'chart', label: TAB_WORDS.chart, panel: charted && (plan ? <Chart plan={plan} final={final} /> : wait) },
         { id: 'thread', label: 'Thread', panel: tab === 'thread' && (plan ? <Threads plan={plan} laid={at.laid} /> : wait) },
       ]}

@@ -6,6 +6,8 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { patternHref } from '@/app';
+import { TermsSwitch, useDesignText, usePageTerms, usePageWords } from '@/app/pageTerms';
+import { TermsNote } from '@/app/TermsNote';
 import { useLibrary } from '@/store';
 import { toastWhenSaved } from '@/app/savedToast';
 import { checkBadge, numberRanges, type LayoutPlan } from '@/core/motif/layout';
@@ -33,10 +35,9 @@ function download(name: string, text: string) {
 }
 
 /** Save the project text to My patterns (once per text) and return its id. */
-function useSaveProject(check?: WireCheck) {
+function useSaveProject(check: WireCheck | undefined, text: string) {
   const navigate = useNavigate();
   const ensure = () => {
-    const text = check!.text;
     const lib = useLibrary.getState();
     const existing = Object.values(lib.records).find((r) => r.origin === 'designer' && r.text === text);
     return existing ? existing.id : lib.create({ text, origin: 'designer' }).id;
@@ -138,7 +139,7 @@ export function CheckedNumbers({ state, plan, params }: { state: CheckState; pla
     <Card className="ml-card">
       <div className="ml-card__head"><span className="ml-label">Checked numbers</span><span className="small muted">{c.scaled ? `scaled exactly from patches (${c.ms.total.toFixed(0)} ms)` : `whole project compiled (${c.ms.total.toFixed(0)} ms)`}</span></div>
       <div className="ml-stats">
-        <div className="ml-stat"><span className="ml-stat__k">Stitches</span><span className="ml-stat__v">{(t.nodes * copies).toLocaleString('en')}</span><span className="ml-stat__h">{(t.stitches * copies).toLocaleString('en')} counting</span></div>
+        <div className="ml-stat"><span className="ml-stat__k">Stitches and chains</span><span className="ml-stat__v">{(t.nodes * copies).toLocaleString('en')}</span><span className="ml-stat__h">{(t.stitches * copies).toLocaleString('en')} without chains and sl sts</span></div>
         <div className="ml-stat"><span className="ml-stat__k">Join stitches</span><span className="ml-stat__v">{(t.joinStitches * copies).toLocaleString('en')}</span><span className="ml-stat__h">{t.joins} joins{t.seams ? `, ${t.seams} seams` : ''}</span></div>
         <div className="ml-stat"><span className="ml-stat__k">Yarn</span><span className="ml-stat__v">{formatLength(est.net.meters)}</span><span className="ml-stat__h">net, before allowance</span></div>
       </div>
@@ -155,13 +156,13 @@ export function CheckedNumbers({ state, plan, params }: { state: CheckState; pla
 /** The real pattern: definitions, how each motif joins, seams, border, the full notation. */
 export function PatternCard({ state, plan, onLatest }: { state: CheckState; plan: LayoutPlan; /** set when the latest planner writes this project differently from the kept text */ onLatest?: () => void }) {
   const c = state.check;
-  const act = useSaveProject(c);
+  const terms = usePageTerms('motifs'), words = usePageWords('motifs'), text = useDesignText(c?.text ?? '', terms), act = useSaveProject(c, text);
   if (!c || c.status === 'empty') return null;
   const ok = c.status === 'ok';
-  const defsText = c.text.split(/\n(?=make |assembly:|border|seam|#)/)[0].split('\n').filter((l) => !/^(title|terms|params|colors|join|source):/.test(l)).join('\n').trim();
+  const defsText = text.split(/\n(?=make |assembly:|border|seam|#)/)[0].split('\n').filter((l) => !/^(title|terms|params|colors|join|source):/.test(l)).join('\n').trim();
   const seams = c.emit.joins.filter((j) => j.kind === 'seam');
-  const seamLines = c.text.split('\n').filter((l) => /^# Seam line/.test(l));
-  const copy = () => navigator.clipboard.writeText(c.text).then(() => toast('Pattern copied'), () => toast('Copy failed', { tone: 'error' }));
+  const seamLines = text.split('\n').filter((l) => /^# Seam line/.test(l));
+  const copy = () => navigator.clipboard.writeText(text).then(() => toast('Pattern copied'), () => toast('Copy failed', { tone: 'error' }));
   return (
     <Card className="ml-card ml-pattern">
       <div className="ml-card__head">
@@ -171,10 +172,12 @@ export function PatternCard({ state, plan, onLatest }: { state: CheckState; plan
       {!ok && <p className="small ml-warn"><Icon name="alert" size={14} /> The project is not written out until it compiles: fix the joins in step 2 (Motifs) — re-solve a motif, or turn easing on.</p>}
       {ok && onLatest && <p className="small ml-warn" role="status"><Icon name="info" size={14} /> This is the pattern as this project was first written. The latest planner writes it a little differently. <Button size="sm" onClick={onLatest}>Use the latest planner's version</Button></p>}
       {ok && <>
+      <TermsNote text={text} />
       <div className="row ml-pattern__actions">
+        <TermsSwitch page="motifs" value={terms} />
         <Button size="sm" icon="copy" onClick={copy}>Copy</Button>
-        <Button size="sm" icon="download" onClick={() => download(`${slug(plan.spec.name)}.cro`, c.text)}>.cro</Button>
-        <Button size="sm" onClick={() => { const w = window.open('', '_blank'); if (w) { w.document.write(`<pre style="white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace">${c.text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre>`); w.document.close(); w.print(); } }}>Print</Button>
+        <Button size="sm" icon="download" onClick={() => download(`${slug(plan.spec.name)}.cro`, text)}>.cro</Button>
+        <Button size="sm" onClick={() => { const w = window.open('', '_blank'); if (w) { w.document.write(`<pre style="white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace">${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre>`); w.document.close(); w.print(); } }}>Print</Button>
         <Button size="sm" variant="primary" icon="library" disabled={!act.ok} onClick={act.save}>Save to my patterns</Button>
         <Menu label="Open in" trigger={<Button size="sm" icon="more" disabled={!act.ok}>Open in…</Button>} items={[
           { label: 'Editor', icon: 'edit', onSelect: () => act.open('editor') },
@@ -194,7 +197,7 @@ export function PatternCard({ state, plan, onLatest }: { state: CheckState; plan
             {c.guide.map((g, i) => (
               <li key={i}>
                 <b>{g.label}.</b> <span className="muted small">{g.names}</span>
-                {g.text && <p className="small ml-guide__rnd"><span className="muted">As worked by {g.example}: </span>{g.text}</p>}
+                {g.text && <p className="small ml-guide__rnd"><span className="muted">As worked by {g.example}: </span>{words(g.text)}</p>}
               </li>
             ))}
           </ol>
@@ -202,22 +205,22 @@ export function PatternCard({ state, plan, onLatest }: { state: CheckState; plan
       )}
       {seams.length > 0 && (
         <details className="ml-pattern__sec">
-          <summary>Seams ({seams.length}, {seamLines.length} long line{seamLines.length === 1 ? '' : 's'}: {seams[0].method})</summary>
-          <pre className="ml-code">{c.text.split('\n').filter((l) => /^(seam|# Seam)/.test(l)).join('\n')}</pre>
+          <summary>Seams ({seams.length}, {seamLines.length} long line{seamLines.length === 1 ? '' : 's'}: {words(seams[0].method ?? '')})</summary>
+          <pre className="ml-code">{text.split('\n').filter((l) => /^(seam|# Seam)/.test(l)).join('\n')}</pre>
         </details>
       )}
       {(c.border.lines.length > 0 || c.border.words.length > 0) && (
         <details className="ml-pattern__sec" open>
           <summary>Border {c.border.compiled ? <Badge tone="ok">compiled</Badge> : <Badge tone="outline">in words — not checked</Badge>}</summary>
-          {c.border.compiled && <pre className="ml-code">{c.border.lines.join('\n')}</pre>}
+          {c.border.compiled && <pre className="ml-code">{words(c.border.lines.join('\n'))}</pre>}
           {!c.border.compiled && c.border.why && <p className="small muted">Not compiled: {c.border.why}.</p>}
-          {c.border.words.map((w, i) => <p key={i} className="small">{w}</p>)}
+          {c.border.words.map((w, i) => <p key={i} className="small">{words(w)}</p>)}
           {c.border.fit && <BorderFitList fit={c.border.fit} />}
         </details>
       )}
       <details className="ml-pattern__sec">
-        <summary>Full notation ({c.text.split('\n').length} lines)</summary>
-        <pre className="ml-code ml-code--full">{c.text}</pre>
+        <summary>Full notation ({text.split('\n').length} lines)</summary>
+        <pre className="ml-code ml-code--full">{text}</pre>
       </details>
       </>}
     </Card>

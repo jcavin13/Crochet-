@@ -138,11 +138,11 @@ describe('navigation model', () => {
     }
   });
 
-  it('names the designer mode chosen by the query string', () => {
-    expect(pageTitle('/designer', '?kind=snowflake')).toBe('Round lace: snowflake');
-    expect(pageTitle('/designer', '?kind=mandala')).toBe('Round lace: mandala');
-    expect(pageTitle('/designer', '?kind=doily')).toBe('Round lace: doily');
-    expect(pageTitle('/designer', '')).toBe('Round lace');
-    expect(pageTitle('/motifs', '?tab=layout')).toBe('Squares');
+  it('every kind of round lace goes by its own name, the one on its card', () => {
+    expect(pageTitle('/designer', '?kind=snowflake')).toBe('Snowflakes');
+    expect(pageTitle('/designer', '?kind=mandala')).toBe('Mandalas');
+    expect(pageTitle('/designer', '?kind=doily')).toBe('Doilies');
+    expect(pageTitle('/designer', '')).toBe('Doilies');
+    expect(pageTitle('/motifs', '?tab=layout')).toBe('Granny squares');
   });
 });

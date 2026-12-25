@@ -429,3 +429,6 @@ Cycle 1: 130 varied pieces and a control set of 35.
 - **FILM-devices**: "Watch it grow" and saving films were tried in Chromium only, without a graphics card; speed and memory on real phones, iPhone, Safari and Firefox are untested (2026-12-25).
 - **COUNTER-done-clip**: in the counter at about 1000 px, "Done, next" is cut off when "All 68 done" stands beside it (seen 2026-12-25).
 - **MATHS-chart**: the counter's chart of tubes, bands and houses is of little use (it says so for a Möbius band); it could open with 3D for these (2026-12-25).
+- **SIZE-in-text** (2026-12-25): the finished size of a blanket from squares is printed above the pattern but is not in the copied or saved text, because those texts are frozen. A header line in a new text version would carry it.
+- **HEX-lovey** (2026-12-25): a lovey of hexagons cannot come nearer than about 10 % to 30 × 30 cm; the page says so.
+- **TERMS-places** (2026-12-25): doilies, mandalas, snowflakes and edgings have their US/UK switch among the settings, not beside the pattern (to be moved with the shared page layout); the editor's templates are in US terms.

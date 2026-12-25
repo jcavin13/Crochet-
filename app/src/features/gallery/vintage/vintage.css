@@ -82,7 +82,7 @@
 .vin-tech__actions { margin-top: auto; justify-content: flex-end; }
 .vin-tech__card p.small.muted { margin: 0; }
 .vin-glyph { position: relative; flex: none; display: inline-grid; place-items: center; width: 76px; height: 48px; border-radius: var(--radius); background: var(--surface-2); }
-.vin-glyph__p { position: absolute; top: 2px; left: 0; right: 0; text-align: center; font-size: 10px; letter-spacing: 2px; color: var(--accent); }
+.vin-glyph__p { position: absolute; top: 2px; left: 0; right: 0; text-align: center; font-size: 0.75rem; letter-spacing: 2px; color: var(--accent); }
 .vin-kind { display: inline-flex; align-items: center; gap: var(--s-2); margin-left: auto; }
 .vin-kind .ui-select { min-height: 36px; max-width: 70vw; }
 @media (max-width: 759px) { .vin-kind { margin-left: 0; } }

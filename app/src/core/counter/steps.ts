@@ -550,6 +550,21 @@ export function buildSteps(pattern: Pattern, opts: StepOptions = {}): StepList {
   return out;
 }
 
+/**
+ * Where the steps of `list` stand in another writing of the same pattern (in the other terms): both have the same stitches, `from` and
+ * `to` with their syntax trees. Much quicker than building the steps again.
+ */
+export function placesIn(list: StepList, from: { pattern: Pattern; ast: PatternAst }, to: { pattern: Pattern; ast: PatternAst }): Pick<Step, 'src' | 'repeatSrc'>[] {
+  const a = indexUnits(from.ast, list.terms).units, b = indexUnits(to.ast, list.terms).units, G = from.pattern.graph, H = to.pattern.graph;
+  return list.steps.map((s) => {
+    if (list.granularity === 'round') { const R = H.rounds[s.round].src; return R ? { src: { line: R.line, col: 1, endLine: R.endLine ?? R.line } } : {}; }
+    const n = G.nodes[s.first].src, m = H.nodes[s.first].src, u = n && a.get(spanKey(n)), v = m && b.get(spanKey(m));
+    const whole = list.granularity === 'group' && u && v && s.src && spanKey(toSrc(u.span)) === spanKey(s.src);
+    const src = whole ? toSrc(v.span) : m && { ...m };
+    return { ...(src ? { src } : {}), ...(s.repeatSrc && v?.repeatSpan ? { repeatSrc: toSrc(v.repeatSpan) } : {}) };
+  });
+}
+
 /** Projects: piece of every step, join steps described with the neighbour, a header per piece. */
 function projectSteps(graph: Graph, steps: Step[], stepOfNode: Int32Array, terms: Terms): PieceSteps[] {
   const pieces = graph.pieces!;

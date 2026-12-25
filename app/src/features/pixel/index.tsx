@@ -1,8 +1,9 @@
 // Pixel grid pattern editor (#/pixel): tapestry, C2C, filet, and relief on rect & round grids.
 // Supports #/pixel?saved=<id> to reopen a saved pixel grid from My patterns (E5), and #/pixel?shape=round (or flat) to open
 // the page on that shape, as the Flat / Round switch does: both pictures are kept.
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useInPageTerms } from '@/app/pageTerms';
 import { useLibrary, usePersistentState } from '@/store';
 import { toast } from '@/ui';
 import { PixelEditor } from './PixelEditor';
@@ -14,6 +15,7 @@ const INITIAL_STATE = initialPixelState();
 
 export default function PixelPage() {
   const [raw, setRaw, hydrated] = usePersistentState<PixelEditorState>('pixel:state', INITIAL_STATE);
+  const shown = useInPageTerms('pixel', useMemo(() => migratePixelState(raw), [raw]));
   const libHydrated = useLibrary((s) => s.hydrated);
   const records = useLibrary((s) => s.records);
   const [params, setParams] = useSearchParams();
@@ -54,5 +56,5 @@ export default function PixelPage() {
       </div>
     );
   }
-  return <PixelEditor state={migratePixelState(raw)} setState={setRaw} />;
+  return <PixelEditor state={shown} setState={setRaw} />;
 }
