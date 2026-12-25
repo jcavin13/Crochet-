@@ -32,6 +32,7 @@ import { roundProgressLabel } from '@/core/project';
 import { useSimulation, type SimMode } from './useSimulation';
 import { FirmnessControl, NotStuffable, STUFF0, STUFFED_LABEL, stuffedNotes, stuffedSize, stuffOptions, type StuffChoice } from './stuffed';
 import { LOOK_OPTIONS, useLook, type Look } from './look';
+import { GrowButton } from '@/features/film/GrowButton';
 import './sim.css';
 
 const Scene3D = lazy(() => import('./Scene3D'));
@@ -272,7 +273,7 @@ export function SimView(props: SimViewProps) {
   const [runAnyway, setRunAnyway] = useState(() => allowedLarge.has(pattern.graph));
   const held = !props.solved && nStitches > SIM_AUTO_MAX_NODES && !runAnyway && !allowedLarge.has(pattern.graph);
   const allowLarge = () => { allowedLarge.add(pattern.graph); setRunAnyway(true); };
-  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, stuff: stuff && { ...stuffOptions(stuff), ...(brim ? { brim } : {}) }, ball: onBall ? ballOptions(params) : undefined, form: onForm ? { ...(forms ?? { forms: [] }), ...(props.formQuick ? { quick: true } : {}) } : undefined, enabled: !held, solved: props.solved });
+  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, stuff: stuff && { ...stuffOptions(stuff, pattern.meta.source), ...(brim ? { brim } : {}) }, ball: onBall ? ballOptions(params) : undefined, form: onForm ? { ...(forms ?? { forms: [] }), ...(props.formQuick ? { quick: true } : {}) } : undefined, enabled: !held, solved: props.solved });
   const closed = useMemo(() => (stuff && network ? closedParts(network, stuff.sewn, simConfig, brim) : null), [!!stuff, stuff?.sewn, network, brim]); // eslint-disable-line react-hooks/exhaustive-deps
   const filling = useMemo(() => (closed?.ok ? closed.surfaces.map((c) => c.surface) : null), [closed]);
   const round = useMemo(() => (network ? ballOf(network) : null), [network]);
@@ -441,6 +442,7 @@ export function SimView(props: SimViewProps) {
             {ownMode === 'form' && <FormToggle shown={ownForm} onChange={setOwnForm} />}
             {ownMode === 'ball' && <BalloonToggle shown={ownBalloon} onChange={setOwnBalloon} />}
             {ownMode === 'stuffed' && !hat && <FirmnessControl choice={ownStuff} onChange={setOwnStuff} />}
+            {useGl && !held && done && <GrowButton size="sm" pattern={pattern} params={props.params} />}
             {useGl && !props.look && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
             {ownMode === 'blocked' && frame?.block?.flat && (
               <span className="sim-readout small" data-verdict={frame.block.flat.verdict}>

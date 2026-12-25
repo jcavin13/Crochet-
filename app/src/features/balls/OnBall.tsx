@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Pattern } from '@/core/graph';
 import type { ParamSet } from '@/core/params';
 import { SimView, type SimStatus } from '@/features/sim/SimView';
+import { inked } from '@/features/film/inked';
 import { Icon } from '@/ui';
 
 export interface Laid { /** the same key: the same stitches, whatever their colour */ key: string; pattern: Pattern; params: ParamSet }
@@ -36,7 +37,7 @@ export function Layers({ laid, on, inks, onSettled }: { laid: Laid; on: Lying; i
 
 function Layer({ laid, view, inks, hidden, reset, onStatus }: { laid: Laid; view: Lying['view']; inks: Inks; hidden: boolean; reset: number; onStatus: (s: SimStatus) => void }) {
   // the threads' colours are taken from the page, so that another colour does not mean working the ball out again
-  const pattern = useMemo<Pattern>(() => ({ ...laid.pattern, meta: { ...laid.pattern.meta, palette: (laid.pattern.meta.palette ?? []).map((p) => ({ ...p, ...inks.find((i) => i.mark === p.key)?.color })) } }), [laid.pattern, JSON.stringify(inks)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pattern = useMemo<Pattern>(() => inked(laid.pattern, inks), [laid.pattern, JSON.stringify(inks)]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="lb-3d__layer" data-hidden={hidden || undefined} aria-hidden={hidden || undefined} inert={hidden}>
       <SimView pattern={pattern} params={laid.params} {...view} resetViewKey={reset} onStatus={onStatus} />

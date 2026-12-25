@@ -4,7 +4,7 @@
 // the right tab as active and the right title, including pages told apart by their query string
 // (#/designer?kind=snowflake is the snowflake designer, inside Design).
 import type { IconName } from '@/ui';
-import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, ORNAMENTS_ARE_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, SHAWLS_ARE_NEW } from './newFeatures';
+import { ANIMALS_IS_NEW, MATHS_IS_NEW, ANYTHING_IS_NEW, BALLS_IS_NEW, BREED_IS_NEW, HATS_IS_NEW, NAMES_ARE_NEW, ORNAMENTS_ARE_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, SHAWLS_ARE_NEW, VILLAGE_IS_NEW } from './newFeatures';
 
 export type TabKey = 'home' | 'design' | 'pattern' | 'counter' | 'settings';
 
@@ -80,12 +80,18 @@ export const NAV: NavItem[] = [
   // Ornaments
   // (the lace balls and the other shapes are one page with a choice of shape; the balls keep the address they had)
   { key: 'balls', tab: 'design', path: '/ornaments', label: 'Lace ornaments', icon: 'ball', sub: true, isNew: BALLS_IS_NEW || ORNAMENTS_ARE_NEW, blurb: 'Balls, trees, bells, eggs, icicles, angels and lantern covers in stiffened lace.', match: is('balls', 'ornaments') },
+  { key: 'names', tab: 'design', path: '/names', label: 'Name snowflakes', short: 'Name snowflakes', icon: 'snowflake', sub: true, isNew: NAMES_ARE_NEW, blurb: 'Type a name and get the snowflake that spells it. One for everyone in the family.', match: is('names') },
+  { key: 'village', tab: 'design', path: '/village', label: 'Tiny village', short: 'Village', icon: 'village', sub: true, isNew: VILLAGE_IS_NEW, blurb: 'Little houses with lit windows, trees and a snowman on the snow, with a pattern for every piece.', match: is('village') },
   // To wear
   { key: 'hats', tab: 'design', path: '/hats', label: 'Hats', icon: 'hat', sub: true, isNew: HATS_IS_NEW, blurb: 'Beanies, caps, bucket and sun hats for any head, from the crown down.', match: is('hats') },
   { key: 'shawls', tab: 'design', path: '/shawls', label: 'Lace shawls', icon: 'shawl', sub: true, isNew: SHAWLS_ARE_NEW, blurb: 'Triangles, half circles and crescents to wrap in, with a plan for pinning them out.', match: is('shawls') },
   // Toys
   { key: 'animals', tab: 'design', path: '/animals', label: 'Stuffed animals', short: 'Animals', icon: 'paw', sub: true, isNew: ANIMALS_IS_NEW, blurb: 'Bear, bunny, cat and thirteen more. Change ears, tail, size and colours.', match: is('animals') },
+  { key: 'breed', tab: 'design', path: '/breed', label: 'Breeding', icon: 'breed', sub: true, isNew: BREED_IS_NEW, blurb: 'Pick two animals or two doilies and get a litter of six, each with something from both.', match: is('breed') },
   { key: 'amigurumi', tab: 'design', path: '/amigurumi', label: SHAPES_NAME, short: SHAPES_NAME.replace(/^Stuffed s/, 'S'), icon: 'ami', sub: true, blurb: `${SHAPES_SAY}: draw the outline, get the count of every round.`, match: is('amigurumi') },
+  { key: 'anything', tab: 'design', path: '/anything', label: 'From a drawing', short: 'Drawing', icon: 'pen', sub: true, isNew: ANYTHING_IS_NEW, blurb: 'Draw a shape, or open a 3D model, and get a pattern for it, stuffed and in rounds.', match: is('anything') },
+  // Mathematics
+  { key: 'maths', tab: 'design', path: '/maths', label: 'Maths in yarn', short: 'Maths', icon: 'knot', sub: true, isNew: MATHS_IS_NEW, blurb: 'Coral, Möbius bands, a Klein bottle, knots and links, each with its numbers.', match: is('maths') },
   // Pictures
   { key: 'pixel', tab: 'design', path: '/pixel', label: 'Pixel pictures', short: 'Pixels', icon: 'pixel', sub: true, isNew: PIXEL_IS_NEW, blurb: 'Pictures square by square, flat or round: tapestry, corner-to-corner, mosaic, filet.', match: is('pixel') },
   // Patterns: my own with the examples, the vintage collection, ways to bring one in

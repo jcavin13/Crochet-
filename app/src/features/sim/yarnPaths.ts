@@ -631,9 +631,9 @@ export function finishStrands(s: Strands): Tubes {
 }
 
 /** Groups of stitches that lie together, about `size` each, for culling and for detail by distance. */
-export function groupNodes(f: YarnFrames, size = 420, most = 40): number[][] {
-  const all: number[] = [];
-  for (let i = 0; i < f.model.n; i++) if (f.ok[i]) all.push(i);
+export function groupNodes(f: YarnFrames, size = 420, most = 40, of?: readonly number[]): number[][] {
+  const all: number[] = of ? [...of] : [];
+  if (!of) for (let i = 0; i < f.model.n; i++) if (f.ok[i]) all.push(i);
   const parts = Math.max(1, Math.min(most, Math.ceil(all.length / size)));
   const out: number[][] = [];
   const split = (ids: number[], k: number) => {

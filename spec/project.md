@@ -203,7 +203,7 @@ Rnd 2: ch 1, sc in same st, *3 sc in corner, sc in each st across to corner* x4,
 * Diagnostics: `E_JOIN_MISMATCH` (both counts + a fix), `E_UNKNOWN_PIECE` (no such piece or
   definition, with the list), `E_UNKNOWN_SIDE` (side number out of range; a circle joined by
   sides; `of it` before `along`), `E_SIDE_JOINED_TWICE`, `E_JOIN_ORDER` (joining a piece made
-  later), `W_PIECE_UNJOINED` (warning; info when nothing in the file is joined), `W_JOIN_LOOP`
+  later), `W_PIECE_UNJOINED` (warning; info when nothing in the file is joined, or when pieces only grow out of one another and no line joins, seams or sews any), `W_JOIN_LOOP`
   (warning, when some piece has no `place`: the pieces placed from their joins by core/project's
   placement solver — regular polygons at their blocked size, circles at their last round's radius;
   pieces in rows are left out — and a join that did not place a piece does not hold: "the joins of

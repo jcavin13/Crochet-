@@ -15,6 +15,7 @@ export interface Goal {
 }
 
 const animal = (id: string, label: string, words = ''): Goal => ({ label, to: `/animals?animal=${id}`, icon: 'paw', say: 'Stuffed animals', words: `${words} toy stuffed animal plush softie amigurumi` });
+const piece = (id: string, label: string, words = ''): Goal => ({ label, to: `/maths?piece=${id}`, icon: 'knot', say: 'Maths in yarn', words: `${words} math maths mathematical mathematics topology knot surface science` });
 const hat = (id: string, label: string, words = ''): Goal => ({ label, to: `/hats?style=${id}`, icon: 'hat', say: 'Hats', words: `${words} hat cap wear head` });
 const shawl = (id: string, label: string, words = ''): Goal => ({ label, to: `/shawls?design=${id}`, icon: 'shawl', say: 'Lace shawls', words: `${words} shawl shawls wrap shoulders lace stole prayer shawlette wear` });
 const ornament = (shape: string, label: string, words = ''): Goal => ({ label, to: `/ornaments/${shape}`, icon: 'ball', say: 'Lace ornaments, stiffened', words: `${words} ornament decoration lace stiffened starched` });
@@ -22,9 +23,11 @@ const ornament = (shape: string, label: string, words = ''): Goal => ({ label, t
 export const GOALS: readonly Goal[] = [
   { label: 'Doily', to: '/designer?kind=doily', icon: 'doily', say: 'Round lace', words: 'doilies doiley coaster mat tablemat placemat centrepiece centerpiece tablecloth table round circle lace pineapple oval rosette' },
   { label: 'Snowflake', to: '/designer?kind=snowflake', icon: 'doily', say: 'Round lace', words: 'snowflakes star stars christmas xmas winter window tree ornament decoration' },
+  { label: 'Name snowflake', to: '/names', icon: 'snowflake', say: 'Name snowflakes: a snowflake that spells a name', words: 'name names snowflakes personal personalised personalized family letters initials spell gift present card tag christmas xmas ornament' },
   { label: 'Mandala', to: '/designer?kind=mandala', icon: 'doily', say: 'Round lace, a colour per round', words: 'mandalas colourful colorful circle round wall hanging rug cushion table' },
   { label: 'Lace ball', to: '/balls', icon: 'ball', say: 'Lace ornaments, dried on a balloon', words: 'christmas xmas ornament bauble ball balls tree decoration sphere balloon stiffened starched' },
   ornament('tree', 'Lace tree', 'christmas xmas fir table standing'),
+  { label: 'Tiny village', to: '/village', icon: 'village', say: 'Houses, trees and a snowman on the snow', words: 'christmas xmas winter village town house houses cottage church shop snowman tree trees fir lamp fence snow scene decoration ornament advent light led putz miniature' },
   ornament('bell', 'Lace bell', 'christmas xmas'),
   ornament('angel', 'Lace angel', 'christmas xmas tree'),
   ornament('icicle', 'Icicle', 'christmas xmas winter tree'),
@@ -50,7 +53,14 @@ export const GOALS: readonly Goal[] = [
   animal('fox', 'Fox'), animal('pig', 'Pig', 'piglet'), animal('mouse', 'Mouse', 'mice rat'), animal('elephant', 'Elephant'),
   animal('sheep', 'Sheep', 'lamb'), animal('frog', 'Frog'), animal('dragon', 'Dragon', 'dinosaur dino'), animal('turtle', 'Turtle', 'tortoise'),
   animal('penguin', 'Penguin'), animal('duck', 'Duck', 'duckling bird chick'), animal('octopus', 'Octopus'), animal('whale', 'Whale', 'fish'),
+  { label: 'Babies of two animals', to: '/breed?of=animals', icon: 'breed', say: 'Breeding: a dragon with long ears, a bear on eight arms', words: 'breed breeding cross mix hybrid litter baby parents family funny odd strange creature monster toy animal' },
+  { label: 'Young of two doilies', to: '/breed?of=doilies', icon: 'breed', say: 'Breeding: six new ones from any two', words: 'breed breeding cross mix hybrid litter parents family doily doilies lace' },
+  piece('reef', 'Little reef', 'coral reef sea ocean hyperbolic freeform'), piece('coral', 'Coral', 'corals ruffle ruffles frill reef sea hyperbolic'), piece('hyperbolic', 'Hyperbolic plane', 'saddle geometry curvature ruffle ruffled'), piece('trumpet', 'Trumpet', 'pseudosphere horn curvature'),
+  piece('mobius', 'Möbius band', 'moebius strip cowl scarf infinity twist twisted bracelet headband'), piece('klein', 'Klein bottle', 'topology bottle'), piece('kleinhat', 'Klein bottle hat', 'topology hat funny'), piece('torus', 'Ring', 'torus doughnut donut genus cushion teether'),
+  piece('mug', 'Mug that is a doughnut', 'cup donut torus coffee tea genus'), piece('trefoil', 'Trefoil knot', 'overhand'), piece('eight', 'Figure-of-eight knot', 'figure eight'), piece('hopf', 'Hopf link', 'rings linked chain friendship'),
+  piece('borromean', 'Borromean rings', 'three rings linked'), piece('seifert', 'Surface on a trefoil', 'seifert'),
   { label: 'A shape of your own', to: '/amigurumi', icon: 'ami', say: `${SHAPES_NAME}: ball, egg, cone, body`, words: 'amigurumi shape sphere ball egg cone cylinder bowl basket bead pear mushroom round stuffed toy doll body increases decreases' },
+  { label: 'From a drawing', to: '/anything', icon: 'pen', say: 'Draw an outline, get a stuffed shape', words: 'draw drawing drawn sketch outline doodle own idea anything star hand gingerbread man fish toy stuffed amigurumi shape finger kid child picture into' },
   { label: 'A picture in squares', to: '/pixel?shape=flat', icon: 'pixel', say: 'Pixel pictures, flat', words: 'pixel pixels art grid graph graphgan picture image photo chart tapestry corner to corner c2c mosaic filet cross stitch logo letters wall hanging flat' },
   { label: 'A round picture in squares', to: '/pixel?shape=round', icon: 'pixel', say: 'Pixel pictures, round', words: 'pixel pixels art circular circle round grid graph picture tapestry mosaic filet rug mandala' },
   // a pattern one has
@@ -66,6 +76,8 @@ export const GOALS: readonly Goal[] = [
   { label: 'See a pattern in 3D', to: '/help/notation?at=3d', icon: 'help', say: 'Where the button is', words: '3d three dimensional preview model view shape look' },
   { label: 'Gauge calculator', to: '/amigurumi?tab=gauge', icon: 'ami', say: SHAPES_NAME, words: 'gauge tension swatch size measure calculate stitches rows' },
   { label: 'How to write a pattern', to: '/help/notation?at=start', icon: 'help', say: 'Rounds, stitches, repeats', words: 'write writing notation abbreviations symbols help guide learn' },
+  // (last: "3D" by itself asks for the view)
+  { label: 'From a 3D model', to: '/anything?model=cat', icon: 'pen', say: 'STL, OBJ or GLB, read on your device', words: '3d model models stl obj glb mesh file print printing printer blender sculpture scan convert import' },
 ];
 
 /** Words that say nothing about the thing. */

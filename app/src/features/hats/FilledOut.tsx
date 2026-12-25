@@ -5,6 +5,7 @@
 import type { Pattern } from '@/core/graph';
 import type { ParamSet } from '@/core/params';
 import { SimView } from '@/features/sim/SimView';
+import { GrowButton } from '@/features/film/GrowButton';
 import type { StuffChoice } from '@/features/sim/stuffed';
 
 const FILLED: StuffChoice = { firm: 'light', sewn: true };
@@ -17,6 +18,7 @@ export default function FilledOut({ pattern, params, brim, turn, note }: { patte
       <figcaption className="ht-note">
         The hat filled out evenly, as an estimate. <strong>Not measured: how much your fabric stretches.</strong>{note && ` ${note}`} Drag to turn.
       </figcaption>
+      <GrowButton size="sm" className="film-beside" pattern={pattern} params={params} />
     </figure>
   );
 }

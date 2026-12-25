@@ -2,7 +2,7 @@
  * The animals: what each is made of, and its proportions against the height of the whole. Generic animals only: no
  * characters, no brands. A person's own proportions (`AnimalDesign.proportions`) multiply these.
  */
-import type { AnimalDesign, Colour, Extra, Proportions, Role, Species } from './types';
+import type { AnimalDesign, Colour, Extra, Part, Proportions, Role, Species } from './types';
 
 export interface Look {
   title: string;
@@ -100,7 +100,53 @@ const OWNER = {
   tail: { ball: 'bear', long: 'cat', thin: 'mouse', bushy: 'fox', thick: 'dragon', curl: 'pig', stub: 'penguin', fluke: 'whale' },
 } as const satisfies Record<string, Record<string, Species>>;
 const MEASURES = { ears: ['earL', 'earW', 'earUp'], muzzle: ['muzzleW', 'muzzleDeep', 'muzzleUp'], arms: ['armL', 'armW'], legs: ['legL', 'legW'], tail: ['tailL', 'tailW'] } as const;
+/** Whose this part is: the animal's own kind, or the parent it comes from. */
+export const kindOf = (d: AnimalDesign, part: Part): Species => d.cross?.parts[part] ?? d.species;
+/** The kinds that are all head, or all shell, close to the ground. */
+export const LOW: readonly Species[] = ['turtle', 'whale', 'octopus'];
+/** The heads of those three when they sit on the neck of another body. */
+const AS_HEAD: Partial<Record<Species, Partial<Look>>> = {
+  octopus: { headW: 0.6, headH: 0.55, low: 0.46, neck: 0.4, eyeUp: -4, eyeOut: 24, eye: 0.052 },
+  whale: { headW: 0.68, headH: 0.44, low: 0.56, neck: 0.36, eyeUp: 0, eyeOut: 33, eye: 0.048 },
+  turtle: { headW: 0.48, headH: 0.45, low: 0.52, neck: 0.44, eyeUp: 10, eyeOut: 36, eye: 0.052 },
+};
+/** Limbs and tails of those three on a body that sits or stands, over its height. */
+const AS_PART: Partial<Record<Species, Partial<Look>>> = {
+  octopus: { legL: 0.5, legW: 0.13 }, whale: { armL: 0.34, armW: 0.18, tailL: 0.46, tailW: 0.24 }, turtle: { legL: 0.24, legW: 0.17, tailL: 0.13, tailW: 0.1 },
+};
+const HEAD = ['headW', 'headH', 'low', 'neck', 'eyeUp', 'eyeOut', 'eye'] as const;
+/** A shell with the turtle's own head, which looks out from under it; with ears, a nose or anything else on it the head stands on a neck. */
+export const ownHead = (d: AnimalDesign): boolean => d.species === 'turtle' && kindOf(d, 'head') === 'turtle' && d.ears === 'none' && d.muzzle === 'none' && !d.extras.some((x) => ON_HEAD.includes(x));
+const ON_HEAD: readonly Extra[] = ['cheeks', 'whiskers', 'horns', 'eyebumps', 'eyepatches', 'wool', 'spout'];
+/** A face without a nose of its own, only a smile. */
+export const plainFace = (d: AnimalDesign): boolean => (d.cross ? LOW.includes(kindOf(d, 'head')) : d.posture === 'low' || d.posture === 'arms');
+/** The measures of a baby, each part's from the parent it comes from. */
+function crossLook(d: AnimalDesign): Look {
+  const out = { ...LOOKS[d.species] }, low = LOW.includes(d.species), whole = d.species === 'whale' || d.species === 'octopus';
+  const own = (part: 'ears' | 'muzzle' | 'arms' | 'legs' | 'tail'): Look => {
+    // (a kind of part this parent does not have itself: whose it usually is)
+    const s = kindOf(d, part), kind = d[part], usual = (OWNER[part] as Record<string, Species>)[kind], from = PRESETS[s][part] === kind || kind === 'eight' || !usual ? (kind === 'eight' ? 'octopus' : s) : usual;
+    return { ...LOOKS[from], ...(low ? {} : AS_PART[from]) };
+  };
+  if (!whole) { const h = kindOf(d, 'head'), L = { ...LOOKS[h], ...AS_HEAD[h] }; if (!ownHead(d)) for (const k of HEAD) out[k] = L[k]; }
+  for (const part of ['ears', 'muzzle', 'arms', 'legs', 'tail'] as const) if (d[part] !== 'none') { const from = own(part); for (const k of MEASURES[part]) out[k] = from[k]; }
+  // short enough to end above eight arms on the table
+  if (d.legs === 'eight' && !low) out.armL *= 0.84;
+  if (low) {
+    // on a body as wide as that, parts measured by a head or by the height of an animal that sits
+    const f = whole ? (d.ears === 'long' || d.ears === 'floppy' || d.ears === 'big' ? 0.62 : 0.8) : 1;
+    out.earL *= f; out.earW *= f; out.muzzleW *= whole ? 0.72 : 1;
+    if (!LOW.includes(kindOf(d, 'tail')) && d.tail !== 'none' && d.tail !== 'fluke') { out.tailL *= 1.25; out.tailW *= 1.35; }
+    if (d.species === 'whale' && kindOf(d, 'legs') !== 'turtle') { out.legL = d.legs === 'eight' ? 0.62 : 0.36; out.legW = d.legs === 'eight' ? 0.2 : 0.27; }
+    if (d.species === 'turtle' && kindOf(d, 'legs') !== 'turtle') { out.legL = d.legs === 'eight' ? 0.66 : 0.46; out.legW = d.legs === 'eight' ? 0.22 : 0.3; }
+    if (d.species === 'turtle' && !ownHead(d)) { const g = 1.5; out.headW *= g; out.headH *= g; out.eye *= g; }
+    if (d.muzzle === 'trunk') out.muzzleDeep *= 0.62;
+    if (whole && d.muzzle !== 'none') { out.eyeUp = Math.max(out.eyeUp, 8); out.muzzleUp = Math.max(out.muzzleUp, -17); }
+  }
+  return out;
+}
 export function lookOf(d: AnimalDesign): Look {
+  if (d.cross) return crossLook(d);
   const out = { ...LOOKS[d.species] }, own = PRESETS[d.species];
   for (const part of ['ears', 'muzzle', 'arms', 'legs', 'tail'] as const) {
     if (d[part] === own[part] || d[part] === 'none') continue;
