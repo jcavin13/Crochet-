@@ -26,6 +26,7 @@ export const GOALS: readonly Goal[] = [
   { label: 'Mandala', to: '/designer?kind=mandala', icon: 'doily', say: 'Round lace, a colour per round', words: 'mandalas colourful colorful circle round wall hanging rug cushion table' },
   { label: 'Lace ball', to: '/balls', icon: 'ball', say: 'Lace ornaments, dried on a balloon', words: 'christmas xmas ornament bauble ball balls tree decoration sphere balloon stiffened starched' },
   ornament('tree', 'Lace tree', 'christmas xmas fir table standing'),
+  { label: 'Tiny village', to: '/village', icon: 'village', say: 'Houses, trees and a snowman on the snow', words: 'christmas xmas winter village town house houses cottage church shop snowman tree trees fir lamp fence snow scene decoration ornament advent light led putz miniature' },
   ornament('bell', 'Lace bell', 'christmas xmas'),
   ornament('angel', 'Lace angel', 'christmas xmas tree'),
   ornament('icicle', 'Icicle', 'christmas xmas winter tree'),

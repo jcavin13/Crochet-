@@ -35,6 +35,7 @@ export const MAKES: readonly MakeGroup[] = [
     { label: 'Eggs', to: '/ornaments/egg', designer: 'balls', pic: 'form:petal-egg', say: 'Two halves, tied with a ribbon' },
     { label: 'Name snowflakes', to: '/names', designer: 'names', pic: 'own:names', say: 'Type a name, get its own snowflake' },
     { label: 'Lantern covers', to: '/ornaments/lantern', designer: 'balls', pic: 'form:little-town', say: 'For a jam jar with an LED light' },
+    { label: 'A tiny village', to: '/village', designer: 'village', pic: 'village:church', say: 'Little houses with lit windows, trees, a snowman' },
   ] },
   { title: 'To wear', items: [
     { label: 'Hats', to: '/hats', designer: 'hats', pic: 'own:hat', say: 'Beanies, caps, bucket and sun hats' },
