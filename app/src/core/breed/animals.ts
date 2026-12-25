@@ -33,7 +33,9 @@ const rgb = (hex: string) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 
 const BLACK: Colour = { name: 'Black', hex: '#2a2624' }, PALE: Colour = { name: 'Cream', hex: '#f3e7d0' };
 /** Every main colour the animals come in: a colour between two parents is one of these, so that there is a yarn like it. */
 const YARNS: readonly Colour[] = SPECIES.flatMap((s) => setsOf(s).map((x) => x.colours.main));
-function between(a: Colour, b: Colour): Colour { const x = rgb(a.hex), y = rgb(b.hex), mid = { name: '', hex: `#${x.map((v, k) => Math.round((v + y[k]) / 2).toString(16).padStart(2, '0')).join('')}` }; return YARNS.reduce((m, c) => (gap(c, mid) < gap(m, mid) ? c : m)); }
+function between(a: Colour, b: Colour): Colour { const x = rgb(a.hex), y = rgb(b.hex), mid = { name: '', hex: `#${x.map((v, k) => Math.round((v + y[k]) / 2).toString(16).padStart(2, '0')).join('')}` }; // (no grey between two colours, though green and oatmeal do meet there)
+  const vivid = (c: Colour) => { const v = rgb(c.hex); return Math.max(...v) - Math.min(...v); }, all = vivid(a) > 40 || vivid(b) > 40 ? YARNS.filter((c) => vivid(c) > 40) : YARNS;
+  return all.reduce((m, c) => (gap(c, mid) < gap(m, mid) ? c : m)); }
 
 /* ------------------------------------------------------------------ one baby */
 
@@ -100,7 +102,8 @@ function draw(rnd: () => number, G: Record<Side, Genes>, body: Side, wish: Anima
   else gifts.push({ what: `${c.main.name.toLowerCase()} yarn`, by: near ? 'both' : skin });
   if (darkly && gap(c.dark, c.main) < 45) c.dark = gap(T.main, c.main) > 45 ? T.main : bright(c.main) > 128 ? { name: 'Chestnut', hex: '#7d5138' } : { name: 'Sand', hex: '#ecd6b2' };
   if (gap(c.light, c.main) < 28) c.light = bright(c.main) > 200 ? { name: 'Sand', hex: '#ecd6b2' } : PALE;
-  if (gap(c.accent, c.main) < 45) c.accent = gap(T.accent, c.main) > 45 ? T.accent : { name: 'Coral', hex: '#e98662' };
+  if (d.extras.includes('spout') && !['snout', 'beak', 'bill'].includes(d.muzzle)) c.accent = [S.accent, T.accent].find((x) => rgb(x.hex)[2] > rgb(x.hex)[0] + 15) ?? { name: 'Pale aqua', hex: '#c4e4e8' };
+  else if (gap(c.accent, c.main) < 45) c.accent = gap(T.accent, c.main) > 45 ? T.accent : { name: 'Coral', hex: '#e98662' };
   // nose and mouth have to show on what they are on
   const wool = d.extras.includes('wool'), noseKind = kinds.muzzle, second = d.cross!.second ?? [], face = d.muzzle === 'none' || d.muzzle === 'beak' || d.muzzle === 'bill' || d.muzzle === 'trunk' ? (second.includes('head') || (wool && kind !== 'turtle') ? c.dark : c.main) : d.muzzle === 'snout' ? c.accent : noseKind === 'mouse' || noseKind === 'dragon' ? (second.includes('muzzle') ? c.dark : c.main) : c.light;
   c.thread = bright(face) < 115 ? PALE : BLACK;
@@ -122,7 +125,9 @@ function draw(rnd: () => number, G: Record<Side, Genes>, body: Side, wish: Anima
   const all = [...told, ...gifts, ...(odd ? [{ what: odd, by: 'new' as Giver }] : [])], share = Math.min(sum.a, sum.b) / Math.max(1e-6, sum.a + sum.b);
   // things only the other parent could have brought, on a body that never has them
   const strange = told.filter((t) => ODD.includes(t.what) && t.by !== body && t.by !== 'both').length;
-  return { design: d, gifts: all, marks: [...told.map((t) => `${t.what} ${t.by}`), `coat ${c.main.hex} ${d.cross!.second ? 'patch' : ''}`, holds], score: 2 * Math.min(1, share / 0.4) + 0.3 * Math.min(3, strange) };
+  // nothing at all on top of the head: it looks like a seal, whoever its parents are
+  const bald = d.ears === 'none' && !(['horns', 'eyebumps', 'spout', 'wool', 'spikes'] as const).some((x) => d.extras.includes(x));
+  return { design: d, gifts: all, marks: [...told.map((t) => `${t.what} ${t.by}`), `coat ${c.main.hex} ${d.cross!.second ? 'patch' : ''}`, holds], score: 2 * Math.min(1, share / 0.4) + 0.3 * Math.min(3, strange) - (bald ? 0.8 : 0) };
 }
 
 /** How unlike two are: the share of what is said of one that is not said of the other. */

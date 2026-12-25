@@ -131,7 +131,7 @@ function octopus(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
   const body = m.site('Body', def, 1, Math.round(n * 0.55), { down: true }), g: Stage = { d, L, m, H, hw: w, head: body, body };
   m.say(`hold Body: Rnd 1 at the top, ${at(body.spot, 'front')}.`, held('with its first round on top', body));
   face(g);
-  const r = (L.legW * H) / 2, arm = m.def('Arm', solidCounts([{ r: 0, z: 0 }, { r: 0.5 * r, z: 0.06 * L.legL * H }, { r: 0.72 * r, z: 0.4 * L.legL * H * p.legs }, { r, z: L.legL * H * p.legs }], P), woolly ? 'dark' : 'main', { before: ['An arm, from its tip.', LIGHT] });
+  const r = ((d.cross ? 0.93 : 1) * L.legW * H) / 2, arm = m.def('Arm', solidCounts([{ r: 0, z: 0 }, { r: 0.5 * r, z: 0.06 * L.legL * H }, { r: 0.72 * r, z: 0.4 * L.legL * H * p.legs }, { r, z: L.legL * H * p.legs }], P), woolly ? 'dark' : 'main', { before: ['An arm, from its tip.', LIGHT] });
   const round = m.roundAt(body, 1.15 * m.radius(arm)), ring = body.def.rings[round - 1].count;
   for (let k = 0; k < 8; k++) {
     const name = m.make(`Arm ${k + 1}`, arm), o = m.open(name, arm, body, round, whole(m, body, round, ((k + 0.5) * Math.PI) / 4), { ways: ['out'] });
