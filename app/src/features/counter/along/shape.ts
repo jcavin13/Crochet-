@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { Pattern } from '@/core/graph';
 import { analyzeFlatness } from '@/core/flatness';
 import { simConfig, type ParamSet } from '@/core/params';
-import { ballOf, buildNetwork, closedParts, formParts, type Network } from '@/core/sim';
+import { ballOf, buildNetwork, closedParts, formParts, type Network, type ShownDetail } from '@/core/sim';
 import { hashText, patternHash } from '@/core/counter';
 import { flatIntended, SIM_AUTO_MAX_NODES } from '@/features/sim/explain';
 import { HAT_FILLED, hatView } from '@/features/sim/hat';
@@ -17,9 +17,9 @@ import { idbKV, memoryKV, type KV } from '@/store/kv';
 
 /** What the finished piece is shown as: pinned flat, filled, on its balloon, on the form it names, a hat filled out, or as it falls. */
 export type ShapeKind = 'flat' | 'stuffed' | 'ball' | 'form' | 'hat' | 'free';
-interface Stored { v: 1; kind: ShapeKind; axis: [number, number, number]; positions: Float32Array; at: number }
+interface Stored { v: 1; kind: ShapeKind; axis: [number, number, number]; positions: Float32Array; at: number; /** the eyes and embroidery of an animal (kept since the time-lapse) */ details?: ShownDetail[] }
 
-export interface Shape { network: Network; kind: ShapeKind; axis: [number, number, number]; positions: Float32Array }
+export interface Shape { network: Network; kind: ShapeKind; axis: [number, number, number]; positions: Float32Array; details?: ShownDetail[] }
 export type ShapeState = { state: 'solving'; part?: number } | { state: 'held'; stitches: number; run: () => void } | { state: 'error' } | ({ state: 'ready' } & Shape);
 
 let shelf: KV | null = null;
@@ -96,16 +96,17 @@ export function useShape(pattern: Pattern, params: ParamSet): ShapeState {
         network = buildNetwork(pattern.graph, params, simConfig);
         kind = kindOf(pattern, params, network);
         // (one kept from before in another view is worked out again)
-        if (old?.v === 1 && old.kind === kind && old.positions.length === 3 * network.nParticles) { ready({ network, kind: old.kind, axis: old.axis, positions: old.positions }); return; }
+        if (old?.v === 1 && old.kind === kind && old.positions.length === 3 * network.nParticles && (kind !== 'stuffed' || !pattern.graph.sewing?.details.length || old.details)) { ready({ network, kind: old.kind, axis: old.axis, positions: old.positions, details: old.details }); return; }
       } catch { setS({ state: 'error' }); return; }
       const rounds = Math.max(1, pattern.graph.rounds.length);
       stop = solve(pattern, params, kind, (f) => {
         if (off) return;
         if (!f.step.done) { setS({ state: 'solving', part: Math.min(0.99, f.step.progress ?? f.step.roundsGrown / rounds) }); return; }
         const axis: [number, number, number] = kind === 'flat' ? [0, 0, 1] : f.stuffed?.axis ?? f.metric?.axis ?? [0, 0, 1];
-        void keep(key, { v: 1, kind, axis, positions: f.positions, at: Date.now() });
+        const details = f.stuffed?.toy?.details ?? (pattern.graph.sewing ? [] : undefined);
+        void keep(key, { v: 1, kind, axis, positions: f.positions, at: Date.now(), ...(details ? { details } : {}) });
         stop();
-        ready({ network, kind, axis, positions: f.positions });
+        ready({ network, kind, axis, positions: f.positions, details });
       }, () => { if (!off) setS({ state: 'error' }); });
     }, 30);
     return () => { off = true; clearTimeout(t); stop(); };

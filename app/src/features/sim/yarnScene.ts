@@ -64,15 +64,15 @@ class Points {
   constructor(private bases: ReturnType<typeof tubeBase>[], private sphere: THREE.Sphere) {}
 
   /**
-   * Draw only the stitches before `made`. The strands must lie in working order (YarnScene `grows`),
-   * so what is made is a first part of the buffer and nothing is built again.
+   * Draw only the stitches before `made`; of 12.4 the first 12 and four tenths of the yarn of the next. The strands must lie in
+   * working order (YarnScene `grows`), so what is made is a first part of the buffer and nothing is built again.
    */
   upTo(made: number) {
     const { node, points } = this.tubes;
     const at = (q: number) => (node[q] < 0 ? -1 - node[q] : node[q]);
-    let lo = 0, hi = points;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (at(m) < made) lo = m + 1; else hi = m; }
-    this.cut = lo;
+    const first = (n: number) => { let lo = 0, hi = points; while (lo < hi) { const m = (lo + hi) >> 1; if (at(m) < n) lo = m + 1; else hi = m; } return lo; };
+    const whole = Math.floor(made), a = first(whole);
+    this.cut = made > whole ? a + Math.floor((made - whole) * (first(whole + 1) - a)) : a;
     for (const g of this.geo.values()) g.instanceCount = this.segments;
   }
 
@@ -130,7 +130,10 @@ class Points {
   dispose() { for (const g of this.geo.values()) g.dispose(); this.geo.clear(); }
 }
 
-interface Group { nodes: number[]; box: THREE.Box3; sphere: THREE.Sphere; mesh: THREE.Mesh; fuzz: THREE.Mesh; simple: Points; full?: Points; level: number }
+/** A strand drawn by itself (`YarnScene.loose`). */
+export interface LooseYarn { mesh: THREE.Mesh; points: { paint(rgb: Uint8Array): void; dispose(): void } }
+
+interface Group { /** the part it belongs to, with `partOf` */ part: number; nodes: number[]; box: THREE.Box3; sphere: THREE.Sphere; mesh: THREE.Mesh; fuzz: THREE.Mesh; simple: Points; full?: Points; level: number }
 
 /** Average points per stitch of the full drawing, before a group has been built (for the budget). */
 const GUESS = 27;
@@ -155,8 +158,11 @@ export class YarnScene {
   private live = false;
   stats: YarnStats = { stitches: 0, groups: 0, buildMs: 0, bytes: 0, triangles: 0 };
 
-  /** `grows`: the piece is shown as far as it is made (`show`), stitch by stitch, for crocheting along. */
-  constructor(net: Network, private budget = TRIANGLE_BUDGET, private grows = false) {
+  /**
+   * `grows`: the piece is shown as far as it is made (`show`), stitch by stitch, for crocheting along.
+   * `partOf`: the part each stitch belongs to, for a piece whose parts can be moved (`shift`).
+   */
+  constructor(net: Network, private budget = TRIANGLE_BUDGET, private grows = false, private partOf?: ArrayLike<number>) {
     this.fuzzMat = fuzzMaterial(/^thread|^lace/.test(categoryKey(net.params.yarn_weight)) ? 0.35 : 1);
     this.model = buildYarnModel(net);
     this.rgb = new Uint8Array(3 * this.model.n).fill(160);
@@ -170,7 +176,7 @@ export class YarnScene {
     const t0 = performance.now();
     const f = (this.frames = placeFrames(this.model, positions, rotation, this.tip));
     const live = !settled;
-    const sets = live ? [groupNodes(f, Infinity)[0] ?? []] : groupNodes(f);
+    const sets = live ? [groupNodes(f, Infinity)[0] ?? []] : this.partOf ? groupParts(f, this.partOf) : groupNodes(f);
     if (this.live !== live || sets.length !== this.groups.length || !live) this.clear();
     this.live = live;
     const r = this.model.r, built: Tubes[] = [];
@@ -201,7 +207,7 @@ export class YarnScene {
         mesh.castShadow = mesh.receiveShadow = true;
         const fuzz = new THREE.Mesh(undefined, this.fuzzMat);
         fuzz.visible = false;
-        g = { nodes: sets[k], box, sphere, mesh, fuzz, simple: new Points(this.bases, sphere), level: 0 };
+        g = { part: this.partOf?.[sets[k][0]] ?? 0, nodes: sets[k], box, sphere, mesh, fuzz, simple: new Points(this.bases, sphere), level: 0 };
         this.groups.push(g); this.group.add(mesh, fuzz);
       }
       g.nodes = sets[k];
@@ -225,6 +231,10 @@ export class YarnScene {
   }
   private begins: Set<number> | null = null;
   private made = Infinity;
+  /** With `partOf`: moves a part away from its place (view frame, mm). */
+  shift(part: number, x: number, y: number, z: number) {
+    for (const g of this.groups) if (g.part === part) { g.mesh.position.set(x, y, z); g.fuzz.position.set(x, y, z); }
+  }
   /** The piece as far as it is made: stitches 0 … made − 1. Costs nothing but a count per group. */
   show(made: number) {
     this.made = made;
@@ -253,6 +263,22 @@ export class YarnScene {
     for (const i of nodes) { all[3 * i] = rgb[0]; all[3 * i + 1] = rgb[1]; all[3 * i + 2] = rgb[2]; }
     this.now.points.paint(all);
     this.now.mesh.geometry = this.now.points.geometry(2);
+  }
+
+  /**
+   * A strand of its own, not part of any stitch: the working yarn, the ball. `strands`: runs of x, y, z, radius; one colour (linear,
+   * 0…255). Give the mesh back to draw it anew in the same place; `live` when that happens often. The caller adds it to the picture.
+   */
+  loose(strands: readonly ArrayLike<number>[], rgb: ArrayLike<number>, level = 1, live = false, had?: LooseYarn): LooseYarn {
+    const s = new Strands();
+    for (const p of strands) { for (let q = 0; q + 3 < p.length; q += 4) s.put(p[q], p[q + 1], p[q + 2], p[q + 3]); s.end(0); }
+    const t = finishStrands(s), l = had ?? { mesh: new THREE.Mesh(undefined, this.mat), points: new Points(this.bases, new THREE.Sphere(new THREE.Vector3(), Infinity)) };
+    l.mesh.frustumCulled = false;
+    l.mesh.visible = t.points > 1;
+    if (t.points < 2) return l;
+    (l.points as Points).set(t, null, live); l.points.paint(Uint8Array.from([rgb[0], rgb[1], rgb[2]]));
+    l.mesh.geometry = (l.points as Points).geometry(level);
+    return l;
   }
 
   /** Where some stitches stand, which way they go up and which way they face (`weight`: how much each says); undefined when not placed. */
@@ -312,8 +338,9 @@ export class YarnScene {
     if (this.live || !this.frames) return false;
     const scale = height / (2 * Math.tan((camera.fov * Math.PI) / 360));
     const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    const px = this.groups.map((g) => (view.intersectsSphere(g.sphere)
-      ? (this.model.r * scale) / Math.max(camera.near, g.box.distanceToPoint(camera.position)) : 0));
+    const ball = new THREE.Sphere(), eye = new THREE.Vector3();
+    const px = this.groups.map((g) => (view.intersectsSphere(ball.set(eye.copy(g.sphere.center).add(g.mesh.position), g.sphere.radius))
+      ? (this.model.r * scale) / Math.max(camera.near, g.box.distanceToPoint(eye.copy(camera.position).sub(g.mesh.position))) : 0));
     const want = chooseDetail(px, this.groups.map((g) => g.simple.segments), (k) => this.groups[k].full?.segments ?? GUESS * this.groups[k].nodes.length, this.budget);
     let spent = 0, more = false;
     this.groups.forEach((g, k) => {
@@ -357,6 +384,14 @@ export class YarnScene {
   }
 
   dispose() { this.clear(); this.now?.points.dispose(); this.mat.dispose(); this.nearMat.dispose(); this.depth.dispose(); this.fuzzMat.dispose(); }
+}
+
+/** Groups that never hold stitches of two parts. */
+function groupParts(f: YarnFrames, partOf: ArrayLike<number>): number[][] {
+  const by = new Map<number, number[]>();
+  for (let i = 0; i < f.model.n; i++) if (f.ok[i]) { const l = by.get(partOf[i]); if (l) l.push(i); else by.set(partOf[i], [i]); }
+  const most = Math.max(1, Math.floor(40 / by.size));
+  return [...by.values()].flatMap((ids) => groupNodes(f, 420, most, ids));
 }
 
 function bounds(t: Tubes, box: THREE.Box3, sphere: THREE.Sphere, pad: number) {

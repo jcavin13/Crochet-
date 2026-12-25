@@ -6,7 +6,8 @@ export type IconName =
   | 'sun' | 'moon' | 'auto' | 'plus' | 'search' | 'upload' | 'download' | 'trash' | 'copy'
   | 'more' | 'close' | 'check' | 'alert' | 'error' | 'chevron-right' | 'chevron-left' | 'grid' | 'hook'
   | 'pattern' | 'gear' | 'vintage' | 'help' | 'doily' | 'blanket' | 'edging' | 'pixel' | 'chevron-down'
-  | 'hat' | 'ball' | 'paw' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move' | 'turn-left' | 'turn-right' | 'paste' | 'shawl';
+  | 'hat' | 'ball' | 'paw' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move' | 'turn-left' | 'turn-right' | 'paste' | 'shawl'
+  | 'play' | 'pause' | 'film';
 
 const paths: Record<IconName, string> = {
   home: 'M4 11l8-7 8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5z',
@@ -67,6 +68,9 @@ const paths: Record<IconName, string> = {
   // a turntable, its front going to one side
   'turn-left': 'M6.5 7.5C8 6.9 9.9 6.5 12 6.5c4.7 0 8.5 2 8.5 4.5s-3.8 4.5-8.5 4.5H8.5M11.5 12.5l-3 3 3 3',
   'turn-right': 'M17.5 7.5C16 6.9 14.1 6.5 12 6.5c-4.7 0-8.5 2-8.5 4.5s3.8 4.5 8.5 4.5h3.5M12.5 12.5l3 3-3 3',
+  play: 'M8 5l11 7-11 7z',
+  pause: 'M8.5 5v14M15.5 5v14',
+  film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',
   move: 'M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20',
 };
 

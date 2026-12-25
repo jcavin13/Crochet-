@@ -1,0 +1,36 @@
+// The time-lapse, step 2: the parts of an animal lie round the middle while they are made, none in front of another, and come together
+// at the end. Pure: a shift for every part, in the plane of the picture (x to the right, y up) of a viewer in front of the finished piece.
+export interface Ball { x: number; y: number; z: number; r: number }
+
+/**
+ * `balls`: a ball round every part where it sits in the finished piece. Each part is moved straight away from the largest one until nothing
+ * touches; parts exactly in front of or behind it go down, where there is room. Returns x, y, z per part; the largest stays.
+ */
+export function apart(balls: readonly Ball[], gap: number): [number, number, number][] {
+  const n = balls.length, out = balls.map((): [number, number, number] => [0, 0, 0]);
+  if (n < 2) return out;
+  let main = 0;
+  balls.forEach((b, k) => { if (b.r > balls[main].r) main = k; });
+  const m = balls[main], at = balls.map((b) => [b.x, b.y]);
+  // the way each goes: as it sits, a little spread so that two parts on one line do not go the same way
+  const way = balls.map((b, k) => { let x = b.x - m.x, y = b.y - m.y; if (Math.hypot(x, y) < 0.22 * m.r) { x += 0.12 * m.r * (k % 2 ? 1 : -1); y -= 0.25 * m.r; } const d = Math.hypot(x, y); return [x / d, y / d]; });
+  const order = balls.map((_, k) => k).filter((k) => k !== main).sort((a, b) => balls[b].r - balls[a].r || a - b), set = [main];
+  for (const k of order) {
+    let best: [number, number] = [0, 0], far = Infinity;
+    // straight out, or a little to one side of it, whichever comes to rest nearest
+    for (const turn of [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95, 1.4, -1.4]) {
+      const c = Math.cos(turn), s = Math.sin(turn), dx = way[k][0] * c - way[k][1] * s, dy = way[k][0] * s + way[k][1] * c;
+      let d = 0;
+      for (let tries = 0; tries < 60; tries++) {
+        let more = 0;
+        for (const j of set) { const x = m.x + dx * d - at[j][0], y = m.y + dy * d - at[j][1], need = balls[k].r + balls[j].r + gap, has = Math.hypot(x, y); if (has < need - 1e-6) more = Math.max(more, need - has); }
+        if (!more) break;
+        d += Math.max(0.05 * gap, more);
+      }
+      const cost = d * (1 + 0.25 * Math.abs(turn));
+      if (cost < far) { far = cost; best = [m.x + dx * d, m.y + dy * d]; }
+    }
+    at[k] = best; set.push(k);
+  }
+  return balls.map((b, k) => [at[k][0] - b.x, at[k][1] - b.y, k === main ? 0 : m.z - b.z]);
+}

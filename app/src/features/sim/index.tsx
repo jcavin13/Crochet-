@@ -1,7 +1,7 @@
 // 3D page: the spring simulation of a pattern — watch it grow round by round, relaxed or blocked,
 // and compare the simulated shape with the analytic flatness check.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { NoPatternYet } from '@/app/NoPatternYet';
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
 import type { Pattern } from '@/core/graph';
@@ -26,6 +26,7 @@ import { BallCard } from './onBall';
 import { FormCard } from './onForm';
 import { HAT_FILLED, HAT_FREE, HatCard, hatView } from './hat';
 import { STUFF0, StuffedCard, type StuffChoice } from './stuffed';
+import { GrowButton } from '@/features/film/GrowButton';
 import './sim.css';
 
 type Prefs = { colorBy: ColorBy; paramsId: string; pinMode: PinMode; showPins: boolean };
@@ -70,6 +71,7 @@ const CLASS_WORD: Record<'flat' | 'cup' | 'ruffle', string> = { flat: 'tends to 
 
 function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title: string }) {
   const auto = useStitchParams(pattern);
+  const [search, setSearch] = useSearchParams();
   const [stored, setPrefs] = usePersistentState<Prefs>('sim:prefs', DEFAULT_PREFS);
   const prefs = { ...DEFAULT_PREFS, ...stored };
   const params = ((prefs.paramsId && paramSetById(prefs.paramsId)) || auto.selected) as unknown as ParamSet;
@@ -157,6 +159,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, status?.hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: stuffedWord(kind), title: modeText('stuffed', kind) }]), ...(status?.hasForm ? [{ value: 'form' as const, label: 'On a form', title: modeText('form', kind) }] : []), ...(status?.isBall ? [{ value: 'ball' as const, label: 'On a ball', title: modeText('ball', kind) }] : [])]} />
             {status?.renderer !== 'svg' && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
             <span className="spacer" />
+            <GrowButton pattern={pattern} params={prefs.paramsId ? params : undefined} title={title} badge opened={search.has('grow')} onClosed={() => { if (search.has('grow')) setSearch({}, { replace: true }); }} />
             <IconButton icon="cube" label="Reset view" onClick={() => setResetKey((k) => k + 1)} />
           </div>
           <p className="sim-mode-short small" data-testid="sim-mode-short">{modeShort(mode, kind)}{mode === 'blocked' && <> <Link to="/help/notation?at=blocked">More</Link></>}</p>
