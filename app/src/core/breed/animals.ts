@@ -4,6 +4,7 @@
  * parents are to be seen and which is like none of its brothers and sisters. Pure; no DOM. The same parents and number give the same six.
  */
 import { prng } from '../generate/random';
+import { compilePattern } from '../notation';
 import {
   animal, choose, kindOf, LOOKS, LOW, planAnimal, setsOf, settled, SPECIES, type AnimalDesign, type ArmKind, type Colour, type EarKind, type Extra, type LegKind, type MuzzleKind, type Part, type Posture, type Proportions, type Role, type Species, type TailKind,
 } from '../animal';
@@ -147,7 +148,7 @@ export function* animalLitter(first: AnimalKin, second: AnimalKin, litter: numbe
     const rnd = prng(hash(`${seed}/${k}`)), all = Array.from({ length: DRAWS }, () => draw(rnd, G, bodies[k], { ...wish, eyes }, yarnId));
     const rank = (x: Draw) => x.score + 1.6 * Math.min(1, ...before.map((y) => unlike(x.marks, y.marks))), sorted = all.map((x, i) => ({ x, i, r: rank(x) })).sort((p, q) => q.r - p.r || p.i - q.i);
     let got: { x: Draw; design: AnimalDesign } | undefined;
-    for (const { x } of sorted.slice(0, 8)) { const design = sound(x.design); if (design) { got = { x, design }; break; } }
+    for (const { x } of sorted.slice(0, 12)) { const design = sound(x.design); if (design) { got = { x, design }; break; } }
     if (!got) got = { x: sorted[0].x, design: sorted[0].x.design };
     const { x } = got; before.push(x);
     // the pet name: six different ones, and none a parent has
@@ -164,11 +165,12 @@ function wordFor(d: AnimalDesign, k: number): string {
   // (an octopus with a bear's ears is an "Octobear", a bear on eight arms a "Bearopus": what it stands on goes first)
   return front === body ? kindName(body, body) : kindName(body, front, (k % 2) as 0 | 1);
 }
-/** The design as it can be made, or null: what finds no room on the face is taken off it, and it must come out as tall as asked. */
+/** The design as it can be made, or null: what finds no room on the face is taken off it, it must come out as tall as asked, and the check that every pattern goes through (counts, places, edges as long as what they are sewn to) has nothing to say. */
 function sound(d: AnimalDesign): AnimalDesign | null {
   try {
     const p = planAnimal({ ...d, title: 'Baby' }), out = p.notes.filter((n) => n.by === 'extras').map((n) => n.what as Extra);
     if (Math.abs(p.heightCm / d.sizeCm - 1) > 0.06 || out.length > 1) return null;
+    if (compilePattern(p.text).diagnostics.some((x) => x.severity !== 'info')) return null;
     return out.length ? { ...d, extras: d.extras.filter((x) => !out.includes(x)) } : d;
   } catch { return null; }
 }

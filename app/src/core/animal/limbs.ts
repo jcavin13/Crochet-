@@ -23,7 +23,9 @@ export function arms(g: Stage) {
   // flat: wings of a bird, flippers
   const word = d.arms === 'wings' ? 'wing' : 'flipper', wide = L.armW * H * Math.sqrt(k), low = d.posture === 'low';
   const def = m.def(word === 'wing' ? 'Wing' : 'Flipper', flatCounts(long, (t) => wide * (t < 0.55 ? Math.sin((t / 0.55) * 0.5 * Math.PI) ** 0.8 : 1 - 0.3 * ((t - 0.55) / 0.45)), m.params), 'main', { flat: true, before: [`A ${word}, from its tip up.`, FLAT] }), names = both(m, word, def);
-  const round = low ? m.slope(body, -18) : m.roundAt(body, (d.onePiece ? 0.9 : 0.8) * m.tall(body)), span = spanOf(m, body, def), a = along(m, body, round, (low ? 78 : 92) * RAD, span), ways: Ways = ['down', 'out'];
+  // (on a body that is all head, below the ears)
+  const ear = d.cross && low ? m.sewing.find((x) => x.text.startsWith(`sew Left ear to ${body.name}:`))?.text : undefined, under = ear ? 2 + Math.max(...[...ear.matchAll(/Rnd (\d+)/g)].map((x) => Number(x[1]))) : 0;
+  const round = low ? Math.min(body.hi - 2, Math.max(m.slope(body, -18), under)) : m.roundAt(body, (d.onePiece ? 0.9 : 0.8) * m.tall(body)), span = spanOf(m, body, def), a = along(m, body, round, (low ? 78 : 92) * RAD, span), ways: Ways = ['down', 'out'];
   m.flat(names[0], body, [round, a.left[0]], [round, a.left[1]], { ways }, `${word === 'wing' ? 'Wings' : 'Flippers'}: sew the edge of each ${word} shut along Rnd ${round} of the body, over ${span} stitches at the side${low ? '' : ', so that it hangs down and stands out a little'}. ${a.apart} stitches lie between them at the front.`);
   m.flat(names[1], body, [round, a.right[0]], [round, a.right[1]], { ways });
 }

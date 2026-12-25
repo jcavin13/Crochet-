@@ -26,7 +26,7 @@ function Turning({ face }: { face: Face }) {
     <div className="br-stage" data-state={there ? 'ready' : 'busy'} role="group" aria-label={`${seen.title} in 3D. Drag to turn it.`}>
       {!there && <img src={face.pic} alt="" className="br-stage__first" />}
       {made && <Suspense fallback={null}><AnimalView made={made} colours={seen.design.colours} reset={0} spin={0} onDrawn={() => setThere(true)} /></Suspense>}
-      <p className="br-stage__say">{there ? 'Drag to turn it' : 'The one to turn is on its way…'}</p>
+      {!there && <p className="br-stage__say" role="status">One to turn is on its way…</p>}
     </div>
   );
 }
@@ -46,7 +46,7 @@ export function Detail({ face, parents, album, act }: { face: Face; parents: { a
     <div className="br-detail" data-of={seen.of}>
       <div>
         {seen.of === 'animals' ? <Turning face={face} /> : <span className="br-detail__lace"><img src={face.pic} alt={`${seen.title}, every stitch, in the colours of its parents`} /></span>}
-        <p className="br-facts">{seen.facts}. Estimated from usual stitch sizes.</p>
+        <p className="br-facts">{seen.facts}. Estimated from usual stitch sizes.{seen.of === 'animals' && ' Drag the picture to turn it.'}</p>
       </div>
       <div className="br-detail__side">
         <div className="ht-btns">

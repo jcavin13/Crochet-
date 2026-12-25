@@ -103,7 +103,9 @@ export function* doilyLitter(first: DoilyKin, second: DoilyKin, litter: number, 
     const solve = (p: Plan) => {
       const spec = { ...p.spec, title }; let result: GenerateResult;
       try { result = generateDoily(spec, params); } catch { return; }
-      const lost = p.layers.filter((_, i) => !result.rounds.some((r) => r.source === i && !r.auto)).length, bad = faults(result) + 3 * lost + (texts.has(shapeOf(result)) ? 2 : 0) + (p.spec.mirror && /^symmetry: C/m.test(result.text) ? 0.5 : 0);
+      // (a last round alone makes nobody a child of its parent)
+      const own = (s: Side) => result.rounds.filter((r) => p.layers[r.source]?.by === s).length, slight = Math.min(own('a'), own('b')) < Math.max(2, 0.2 * result.rounds.length) ? 1.5 : 0;
+      const lost = p.layers.filter((_, i) => !result.rounds.some((r) => r.source === i && !r.auto)).length, bad = faults(result) + slight + 3 * lost + (texts.has(shapeOf(result)) ? 2 : 0) + (p.spec.mirror && /^symmetry: C/m.test(result.text) ? 0.5 : 0);
       if (!best || bad < best.bad) best = { p: { ...p, spec }, result, bad };
     };
     for (const { p } of sorted) {
@@ -118,20 +120,21 @@ export function* doilyLitter(first: DoilyKin, second: DoilyKin, litter: number, 
     if (!best) continue;
     const { p, result } = best; before.push(p); texts.add(shapeOf(result));
     const givers = result.rounds.map((r): Giver => p.layers[r.source]?.by ?? 'both');
-    yield { id: childId(A.id, B.id, litter, k + 1), spec: p.spec, words, title, result, givers, gifts: giftsOf(result, givers, p) };
+    yield { id: childId(A.id, B.id, litter, k + 1), spec: p.spec, words, title, result, givers, gifts: giftsOf(result, givers, p, S) };
   }
 }
 /** The stitches of a pattern without its name. */
 const shapeOf = (r: GenerateResult) => r.rounds.map((q) => q.text.replace(/^[^:]*:/, '')).join('\n');
 /** "Rounds 1 to 3: centre, spokes", and whose they are. */
-function giftsOf(result: GenerateResult, givers: Giver[], p: Plan): Gift[] {
+function giftsOf(result: GenerateResult, givers: Giver[], p: Plan, S: Record<Side, DoilySpec>): Gift[] {
   const out: Gift[] = [], R = result.rounds;
   for (let i = 0; i < R.length;) {
     let j = i; while (j + 1 < R.length && givers[j + 1] === givers[i]) j++;
     const what = [...new Set(R.slice(i, j + 1).filter((r) => !r.auto).map((r) => MOTIFS[r.motif].label.toLowerCase()))].join(', ');
     out.push({ what: `${i === j ? `round ${R[i].number}` : `rounds ${R[i].number} to ${R[j].number}`}${what ? `: ${what}` : ''}`, by: givers[i] }); i = j + 1;
   }
-  out.push({ what: `${p.spec.symmetry} repeats round`, by: 'both' });
+  const n = p.spec.symmetry, a = S.a.symmetry === n, b = S.b.symmetry === n;
+  out.push({ what: `${n} repeats round`, by: a === b ? 'both' : a ? 'a' : 'b' });
   return out;
 }
 

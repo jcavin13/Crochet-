@@ -72,7 +72,7 @@ function settledCross(d: AnimalDesign): { design: AnimalDesign; left: LeftOut[] 
   if (own) {
     drop('belly', 'posture', 'A body this low has no belly to show.');
     drop('shell', 'posture', kind === 'turtle' ? 'It is all shell already.' : 'A shell on the back is made for animals that sit or stand.');
-    if (kind === 'octopus') put('legs', 'none', 'It stands on its eight arms.');
+    if (kind === 'octopus') { put('legs', 'none', 'It stands on its eight arms.'); put('arms', 'none', 'Eight arms are arms enough.'); }
     if (kind === 'turtle' && out.legs !== 'eight') put('legs', 'legs', 'A shell stands on four legs.');
     if (out.legs === 'feet') put('legs', 'legs', 'A body this low has legs, not feet.');
     if (out.arms === 'arms' || kind === 'turtle') put('arms', 'none', kind === 'turtle' ? 'Arms would be in the way of the legs.' : 'Arms would hang to the ground here, so there are none.');
@@ -128,7 +128,7 @@ function offersCross(d: AnimalDesign): Offers {
   const own = LOW.includes(d.species), fours = d.posture === 'fours', kind = d.species, no = (x: string) => !(own && ['belly', 'shell', ...(kind === 'turtle' ? ['wool'] : ['wings'])].includes(x));
   const legs: LegKind[] = own ? (kind === 'octopus' ? [] : kind === 'turtle' ? ['legs', 'eight'] : ['none', 'legs', 'eight']) : fours ? [] : ['legs', 'feet', 'eight', 'none'];
   return {
-    postures: own ? [] : ['sitting', 'standing', 'fours'], ears: [...EARS], muzzles: [...MUZZLES], arms: fours || kind === 'turtle' ? [] : own ? ['flippers', 'wings', 'none'] : [...ARMS], legs, tails: [...TAILS],
+    postures: own ? [] : ['sitting', 'standing', 'fours'], ears: [...EARS], muzzles: [...MUZZLES], arms: fours || kind === 'turtle' || kind === 'octopus' ? [] : own ? ['flippers', 'wings', 'none'] : [...ARMS], legs, tails: [...TAILS],
     extras: ([...EXTRAS, 'shell'] as Extra[]).filter((x) => no(x) && !(fours && x === 'shell')), onePiece: !own && !fours, feet: !own && !fours && d.legs === 'feet',
     sizes: [...(kind === 'whale' ? [] : ['head' as const]), ...(kind === 'octopus' ? [] : ['body' as const]), ...(d.ears === 'none' ? [] : ['ears' as const]), ...(d.muzzle === 'none' ? [] : ['muzzle' as const]), ...(fours || d.arms === 'none' ? [] : ['arms' as const]), ...(d.legs === 'none' && !fours && kind !== 'octopus' ? [] : ['legs' as const]), ...(d.tail === 'none' ? [] : ['tail' as const]), 'eyes'],
   };

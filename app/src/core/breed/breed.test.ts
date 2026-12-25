@@ -28,7 +28,7 @@ describe('who comes from whom', () => {
 describe('a litter of animals', () => {
   it('version 0: golden hashes (they may change until the release; then the generator gets its next number)', () => {
     expect(BREED_VERSION).toBe(0);
-    expect([['dragon', 'bunny', 3], ['octopus', 'bear', 1], ['whale', 'sheep', 2], ['turtle', 'elephant', 1]].map(([a, b, n]) => litter(a as Species, b as Species, n as number).map((x) => `${x.design.title} ${fnv1a(planAnimal(x.design).text)}`))).toMatchSnapshot();
+    expect([['dragon', 'bunny', 3], ['octopus', 'bear', 1], ['whale', 'sheep', 2], ['turtle', 'elephant', 1]].map(([a, b, n]) => litter(a as Species, b as Species, n as number).map((x) => `${x.design.title} ${fnv1a(planAnimal(x.design).text)}`))).toMatchInlineSnapshot();
   });
   it('six, with six names, the same whichever parent is named first, and other ones in the next litter', () => {
     const a = litter('dragon', 'bunny', 4), b = litter('bunny', 'dragon', 4), c = litter('dragon', 'bunny', 5);
@@ -80,7 +80,7 @@ describe('a litter of animals', () => {
 
 describe('a litter of doilies', () => {
   const P = paramSetById(DOILY_THREAD)!, young = (a: string, b: string, n: number) => [...doilyLitter(firstDoily(a)!, firstDoily(b)!, n)];
-  it('version 0: golden hashes', () => { expect(([['irish-rose', 'spiderweb', 1], ['leaf-rosette', 'shell-fan', 1]] as [string, string, number][]).map(([a, b, n]) => young(a, b, n).map((x) => `${x.title} ${fnv1a(x.result.text)}`))).toMatchSnapshot(); });
+  it('version 0: golden hashes', () => { expect(([['irish-rose', 'spiderweb', 1], ['leaf-rosette', 'shell-fan', 1]] as [string, string, number][]).map(([a, b, n]) => young(a, b, n).map((x) => `${x.title} ${fnv1a(x.result.text)}`))).toMatchInlineSnapshot(); });
   for (const [a, b, n] of [['irish-rose', 'spiderweb', 1], ['tiered-star', 'petal-flower', 1], ['trtr-wheel', 'victorian-fans', 2], ['coaster', 'ridged-rosette', 1]] as [string, string, number][])
     it(`${a} with ${b}: six, each flat round by round, clean, with rounds of both parents`, () => {
       const six = young(a, b, n); expect(six).toHaveLength(6); expect(new Set(six.map((x) => x.title)).size).toBe(6);

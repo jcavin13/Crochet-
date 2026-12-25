@@ -19,7 +19,6 @@ export const MAKES: readonly MakeGroup[] = [
     { label: 'Doilies', to: '/designer?kind=doily', designer: 'lace', pic: 'own:doily', say: 'Round lace for the table, every round sized to lie flat' },
     { label: 'Mandalas', to: '/designer?kind=mandala', designer: 'lace', pic: 'own:mandala', say: 'A colour for every round, in thicker yarn' },
     { label: 'Edgings', to: '/edging', designer: 'edging', pic: 'own:edging', say: 'Lace to sew on, or a frame in the size you need' },
-    { label: 'Young of two doilies', to: '/breed?of=doilies', designer: 'breed', pic: 'own:litter-lace', say: 'Six new ones from any two you like' },
   ] },
   { title: 'Blankets and squares', items: [
     { label: 'Granny squares', to: '/motifs', designer: 'motifs', pic: 'own:granny', say: 'And hexagons, triangles, octagons, circles' },
@@ -43,7 +42,7 @@ export const MAKES: readonly MakeGroup[] = [
   ] },
   { title: 'Toys', items: [
     { label: 'Stuffed animals', to: '/animals', designer: 'animals', pic: 'animal:bear', say: 'Bear, bunny, cat and thirteen more' },
-    { label: 'Babies of two animals', to: '/breed?of=animals', designer: 'breed', pic: 'own:litter', say: 'A dragon with long ears, a bear on eight arms' },
+    { label: 'Babies of two animals', to: '/breed', designer: 'breed', pic: 'own:litter', say: 'A dragon with long ears, a bear on eight arms' },
     { label: SHAPES_NAME, to: '/amigurumi', designer: 'amigurumi', pic: 'own:shape', say: SHAPES_SAY },
   ] },
   { title: 'Pictures', items: [
