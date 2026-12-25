@@ -66,7 +66,10 @@ function Player({ pattern, params, shape, title, onLost }: Required<Pick<GrowPro
     n.t = calm() ? s.pace.total : 0; n.dirty = true;
     setShown(n.t); setStage(s);
     if (!calm()) setPlaying(true);
-    return () => { el.removeEventListener('webglcontextlost', gone); s.dispose(); r.dispose(); gl.current = null; setStage(null); setPlaying(false); };
+    return () => { el.removeEventListener('webglcontextlost', gone); s.dispose(); r.dispose(); gl.current = null;
+      // a browser keeps only some sixteen pictures of this kind: this one is given back at once, not when it is next tidied up
+      setTimeout(() => { if (!el.isConnected) r.forceContextLoss(); }, 0);
+      setStage(null); setPlaying(false); };
   }, [shape, params]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { stage?.paint(pattern, palette); now.current.dirty = true; }, [stage, pattern, palette]);
 

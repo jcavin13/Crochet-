@@ -21,20 +21,22 @@ export const DETAIL_PX = [0, 1.15, 2.8, 7];
 /** Most triangles drawn at once; above it the details step down. Fewer on a phone or tablet. */
 export const TRIANGLE_BUDGET = 1_500_000, TOUCH_BUDGET = 900_000;
 
+/** A strand as a flat band that always faces the viewer, two triangles a segment: a tube of two pixels looks no different. For a growing piece (`grows`). */
+const BAND = { sides: 1, rings: 1 } as const;
 const one = (level: number) => TUBES[level].sides * TUBES[level].rings * 2;
 /** Triangles for this many segments (close up, the loose fibres are a second, coarser tube). */
-const triangles = (level: number, segments: number) => segments * (one(level) + (level === 3 ? one(2) : 0));
+const triangles = (level: number, segments: number, bands = false) => segments * (bands && level === 0 ? 2 : one(level) + (level === 3 ? one(2) : 0));
 
 /**
  * Detail level per group, from its strand size on screen: the sizes ask, the budget limits.
  * Pure, so it is tested without a graphics card.
  */
-export function chooseDetail(px: number[], simple: number[], full: (k: number) => number, budget = TRIANGLE_BUDGET): number[] {
+export function chooseDetail(px: number[], simple: number[], full: (k: number) => number, budget = TRIANGLE_BUDGET, bands = false): number[] {
   let scale = 1, level: number[] = [];
   for (let tries = 0; tries < 14; tries++) {
     level = px.map((v) => { const s = v * scale; let l = 0; for (let k = 1; k < DETAIL_PX.length; k++) if (s >= DETAIL_PX[k]) l = k; return v <= 0 ? -1 : l; });
     let sum = 0;
-    level.forEach((l, k) => { if (l >= 0) sum += triangles(l, l === 0 ? simple[k] : full(k)); });
+    level.forEach((l, k) => { if (l >= 0) sum += triangles(l, l === 0 ? simple[k] : full(k), bands); });
     if (sum <= budget) break;
     scale *= 0.75;
   }
@@ -139,6 +141,8 @@ interface Group { /** the part it belongs to, with `partOf` */ part: number; nod
 
 /** Average points per stitch of the full drawing, before a group has been built (for the budget). */
 const GUESS = 27;
+/** `grows`: this much detail that is out of use is kept for going back and forth. */
+const DETAIL_BYTES = 16e6;
 
 export interface YarnStats { stitches: number; groups: number; buildMs: number; bytes: number; triangles: number }
 
@@ -151,6 +155,7 @@ export class YarnScene {
   private bases = TUBES.map((t) => tubeBase(t.sides, t.rings));
   private mat = strandMaterial(false);
   private nearMat = strandMaterial(true);
+  private farMat: THREE.Material;
   private depth = strandDepthMaterial();
   private fuzzMat: THREE.Material;
   private groups: Group[] = [];
@@ -165,6 +170,8 @@ export class YarnScene {
    * `partOf`: the part each stitch belongs to, for a piece whose parts can be moved (`shift`).
    */
   constructor(net: Network, private budget = TRIANGLE_BUDGET, private grows = false, private partOf?: ArrayLike<number>) {
+    this.farMat = grows ? strandMaterial(false, true) : this.mat;
+    if (grows) this.bases[0] = tubeBase(BAND.sides, BAND.rings);
     this.fuzzMat = fuzzMaterial(/^thread|^lace/.test(categoryKey(net.params.yarn_weight)) ? 0.35 : 1);
     this.model = buildYarnModel(net);
     this.rgb = new Uint8Array(3 * this.model.n).fill(160);
@@ -183,12 +190,16 @@ export class YarnScene {
     this.live = live;
     const r = this.model.r, built: Tubes[] = [];
     if (this.grows) sets.forEach((s) => s.sort((a, b) => a - b));
+    let raw: Strands[] = [];
     sets.forEach((nodes, k) => {
       const s = new Strands(), pen = new StitchPen(f, s);
       for (const i of nodes) { if (this.grows) this.ringsAt(i, s); pen.draw(i, false); }
       if (!this.grows && k === 0) drawRings(f, s);
-      built.push(finishStrands(s));
+      raw.push(s);
     });
+    // a very large growing piece (some 35,000 stitches on a phone): fewer bends in every strand, until all of it fits
+    for (let t = 0; this.grows && t < 3 && triangles(0, raw.reduce((a, s) => a + s.count, 0), true) > this.budget; t++) raw = raw.map(thinned);
+    for (const s of raw) built.push(finishStrands(s));
     this.near = null;
     if (settled) {
       const n = built.reduce((a, b) => a + b.points, 0), all = new Float32Array(n * STRIDE);
@@ -204,7 +215,7 @@ export class YarnScene {
       bounds(t, box, sphere, 3 * r);
       this.box.union(box);
       if (!g) {
-        const mesh = new THREE.Mesh(undefined, this.mat);
+        const mesh = new THREE.Mesh(undefined, this.farMat);
         mesh.customDepthMaterial = this.depth;
         mesh.castShadow = mesh.receiveShadow = true;
         const fuzz = new THREE.Mesh(undefined, this.fuzzMat);
@@ -215,7 +226,7 @@ export class YarnScene {
       g.nodes = sets[k];
       g.simple.set(t, this.near ? this.near.shade(t, r) : null, live);
       g.simple.paint(this.rgb);
-      g.mesh.geometry = g.simple.geometry(0); g.mesh.material = this.mat; g.level = 0; g.fuzz.visible = false;
+      g.mesh.geometry = g.simple.geometry(0); g.mesh.material = this.farMat; g.level = 0; g.fuzz.visible = false;
     });
     this.stats.buildMs = performance.now() - t0;
     if (this.grows) this.show(this.made);
@@ -343,7 +354,7 @@ export class YarnScene {
     const ball = new THREE.Sphere(), eye = new THREE.Vector3();
     const px = this.groups.map((g) => (view.intersectsSphere(ball.set(eye.copy(g.sphere.center).add(g.mesh.position), g.sphere.radius))
       ? (this.model.r * scale) / Math.max(camera.near, g.box.distanceToPoint(eye.copy(camera.position).sub(g.mesh.position))) : 0));
-    const want = chooseDetail(px, this.groups.map((g) => g.simple.segments), (k) => this.groups[k].full?.segments ?? GUESS * this.groups[k].nodes.length * this.groups[k].simple.share, this.budget);
+    const want = chooseDetail(px, this.groups.map((g) => g.simple.segments), (k) => this.groups[k].full?.segments ?? GUESS * this.groups[k].nodes.length * this.groups[k].simple.share, this.budget, this.grows);
     let spent = 0, more = false;
     this.groups.forEach((g, k) => {
       let l = want[k];
@@ -354,11 +365,16 @@ export class YarnScene {
       if (l === g.level) return;
       g.level = l;
       g.mesh.geometry = (l === 0 ? g.simple : g.full!).geometry(l);
-      g.mesh.material = l === 3 ? this.nearMat : this.mat;
+      g.mesh.material = l === 3 ? this.nearMat : l === 0 ? this.farMat : this.mat;
       g.fuzz.visible = l === 3;
       if (l === 3) g.fuzz.geometry = g.full!.geometry(2);
     });
     if (spent > 0) this.stats.buildMs += spent;
+    // a growing piece is seen from close by only while it is small: detail no longer looked at is given back
+    if (this.grows && !more) {
+      let kept = this.groups.reduce((s, g) => s + (g.full?.bytes ?? 0), 0);
+      for (const g of this.groups) if (kept > DETAIL_BYTES && g.full && g.level === 0) { kept -= g.full.bytes; g.full.dispose(); g.full = undefined; }
+    }
     this.count();
     return more;
   }
@@ -376,7 +392,7 @@ export class YarnScene {
 
   private count() {
     let tri = 0, bytes = 0, n = 0;
-    for (const g of this.groups) { tri += triangles(g.level, (g.level ? g.full! : g.simple).segments); bytes += g.simple.bytes + (g.full?.bytes ?? 0); n += g.nodes.length; }
+    for (const g of this.groups) { if (g.mesh.visible) tri += triangles(g.level, (g.level ? g.full! : g.simple).segments, this.grows); bytes += g.simple.bytes + (g.full?.bytes ?? 0); n += g.nodes.length; }
     this.stats = { ...this.stats, stitches: n, groups: this.groups.length, bytes, triangles: tri };
   }
 
@@ -385,7 +401,19 @@ export class YarnScene {
     this.groups = [];
   }
 
-  dispose() { this.clear(); this.now?.points.dispose(); this.mat.dispose(); this.nearMat.dispose(); this.depth.dispose(); this.fuzzMat.dispose(); }
+  dispose() { this.clear(); this.now?.points.dispose(); this.mat.dispose(); this.farMat.dispose(); this.nearMat.dispose(); this.depth.dispose(); this.fuzzMat.dispose(); }
+}
+
+/** Every other point of every strand, and its last. */
+export function thinned(s: Strands): Strands {
+  const out = new Strands();
+  for (let k = 0; k < s.strands; k++) {
+    const a = s.start[k], b = s.start[k + 1] - 1;
+    for (let q = a; q < b; q += 2) out.put(s.pts[4 * q], s.pts[4 * q + 1], s.pts[4 * q + 2], s.pts[4 * q + 3]);
+    out.put(s.pts[4 * b], s.pts[4 * b + 1], s.pts[4 * b + 2], s.pts[4 * b + 3]);
+    out.end(s.node[k], s.stuff[k]);
+  }
+  return out;
 }
 
 /** Groups that never hold stitches of two parts. */

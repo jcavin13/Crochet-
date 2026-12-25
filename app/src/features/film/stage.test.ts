@@ -9,6 +9,7 @@ import { paramsFor, simConfig } from '@/core/params';
 import { buildNetwork, setupToy, simulate } from '@/core/sim';
 import { setupStuffing } from '@/core/sim/stuff';
 import type { Shape } from '@/features/counter/along/shape';
+import { TOUCH_BUDGET, YarnScene } from '@/features/sim/yarnScene';
 import { GrowStage } from './stage';
 
 const palette = { dark: false } as never;
@@ -51,6 +52,21 @@ describe('the pictures', () => {
     const f = fox();
     expect(f.stage.parts!.length).toBe(10);
     for (const [w, h] of [[1080, 1080], [1080, 1920]]) expect(inPicture(f, w, h)).toBeLessThan(1);
+  }, 120_000);
+  it('never draws more than a phone may, from the first stitch to the last, however large the piece', () => {
+    for (const rows of [80, 250, 400]) {
+      // a plain blanket, its stitches laid out by hand: 100 to a row
+      const p = compilePattern(`title: Blanket\nnotation: 2\nparams: worsted-4_5.0mm\n\nRow 1: ch 101.\nRow 2: sc in 2nd ch from hook, sc in next 99 ch. (100)\nRows 3-${rows}: ch 1, turn, sc in each st across. (100)\n`).pattern!, network = buildNetwork(p.graph, paramsFor(p), simConfig), X = new Float32Array(3 * network.nParticles).fill(NaN);
+      p.graph.rounds.forEach((r, k) => { for (let i = r.first; i <= r.last; i++) X.set([6.5 * (k % 2 ? r.last - i : i - r.first), 6.2 * k, 0], 3 * i); });
+      const s = stageOf(p, { network, kind: 'flat', axis: [0, 0, 1], positions: X });
+      let most = 0;
+      for (let t = 0; t <= s.stage.pace.total; t += 0.5) for (const h of [780, 1920]) { s.stage.draw({ t, whole: true }, 1080, h); most = Math.max(most, s.stage.yarn.stats.triangles); expect(s.stage.yarn.stats.bytes).toBeLessThan(60e6); }
+      expect(most, `${p.graph.nodes.length} stitches`).toBeLessThanOrEqual(TOUCH_BUDGET); expect(most).toBeGreaterThan(200_000);
+      if (rows > 250) continue;
+      // the standing picture of the same piece, as the 3D view draws it
+      const still = new YarnScene(network, TOUCH_BUDGET); still.place(X, [1, 0, 0, 0, 0, 1, 0, -1, 0], true); still.update(s.seen.cam, 1920);
+      expect(most).toBeLessThanOrEqual(Math.max(TOUCH_BUDGET, still.stats.triangles));
+    }
   }, 120_000);
   it('the same moment gives the same picture, whatever was shown before; more and more yarn is drawn', () => {
     const d = doily(), at = (t: number) => { d.stage.draw({ t, whole: true }, 400, 400); return [d.seen.segments, ...d.seen.cam.position.toArray()]; };

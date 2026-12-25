@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '@/core/notation';
 import { apart, type Ball } from './apart';
+import { atGrowLink } from './link';
 import { mp4, type Frame } from './mp4';
 import { growSeconds, paceOf, weights } from './pace';
 
@@ -76,5 +77,13 @@ describe('mp4', () => {
   it('pictures that are decoded in another order than they are shown say so', () => {
     const b = file([frame(0, 9, 0), frame(1, 9, 2), frame(2, 9, 1)]), c = find(b, [...stbl, 'ctts']);
     expect([0, 1, 2].map((k) => u32(b, c + 20 + 8 * k) | 0)).toEqual([0, 1000, -1000]);
+  });
+});
+
+describe('the link to a time-lapse', () => {
+  it('is taken out of the address only while the browser still stands there: whoever has gone elsewhere is not thrown back', () => {
+    expect(atGrowLink('p-1', '#/sim/p-1?grow=1')).toBe(true);
+    expect(atGrowLink('fixture:sc_cone', '#/sim/fixture%3Asc_cone?grow=1')).toBe(true);
+    for (const there of ['#/library', '#/sim/p-1', '#/sim/p-2?grow=1', '#/shared?p=zabc', '#/chart/p-1?grow=1', '', '#/sim/%E0%A4%A?grow=1']) expect(atGrowLink('p-1', there), there).toBe(false);
   });
 });

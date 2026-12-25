@@ -66,7 +66,7 @@ async function steady(p: FilmPlan, config: VideoEncoderConfig): Promise<Film> {
       f.close();
       p.progress((k + 1) / n);
       await breathe();
-      while (enc.encodeQueueSize > 6 && !failed) await wait(4);
+      while (enc.encodeQueueSize > 2 && !failed) await wait(4);
     }
     await enc.flush();
     if (failed) throw failed;

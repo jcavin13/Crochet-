@@ -29,7 +29,19 @@ any moment), `mp4.ts` (the file), `record.ts` (the film), `poster.ts` (ground, l
 
 - The piece grows in its finished shape, and the page says so. How it would hang or curl while it is being made is not shown.
 - Motifs of a blanket grow in their places; only the parts of animals lie apart and come together.
-- Speed on a real phone is not measured: only a computer without a graphics card was at hand. The page's own work per picture was there
-  0.8 ms (2,046 stitches), 0.9 ms (8,262) and 1.4 ms (25,000) in the middle, 21 ms at worst; what the graphics card has to draw is at most 0.53,
-  0.92 and 2.6 million triangles. Drawn by the processor alone that was 5 to 6 and, at 25,000, 3 pictures a second. The 2.6 million are above
-  the 0.9 million meant for phones: the coarsest drawing of the yarn cannot get smaller. A slow device draws coarser and skips pictures.
+- Speed on a real phone is not measured: only a computer without a graphics card was at hand. The page's own work per picture was there about
+  1 ms in the middle, 21 ms at worst.
+
+## Within a phone's means
+
+A growing piece never draws more than the 0.9 million triangles meant for phones (1.5 million elsewhere), however large it is
+(`stage.test.ts`: 8,000, 25,000 and 40,000 stitches). Far away a strand is a flat band that faces the viewer, 2 triangles a segment
+where the standing 3D view has 8; from some 26,000 stitches on, strands also get fewer bends. Films use the same drawing. Close-up detail
+that is out of use is given back above 16 MB; everything together stayed under 60 MB. The standing 3D view itself still draws 2.6 million at
+25,000 stitches: its coarsest drawing is the tube. The band could be switched on there too; that is not done here.
+
+## Leaving it
+
+`node scripts/grow-check.mjs` (after a build) leaves the view in nine ways and looks for anything left behind. Opened by a link
+(`?grow=1`), closing takes the `grow` out of the address; this used to happen also when the person had already gone to another address, and threw
+them back. Now only while the browser still stands at that link (`film/link.ts`). The graphics context is given back at once on closing.
