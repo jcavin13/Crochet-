@@ -54,7 +54,11 @@ function guides(n: number, R: number, offset = 0): string {
 export function snowflakeTemplateSvg(res: Pick<SnowflakeResult, 'shape' | 'spec'> & { title?: string }): string {
   const sh: BlockedShape = res.shape;
   const R = sh.tipR + 4;
-  const outline = sh.outline.length ? `<path class="outline" d="M${sh.outline.map((p) => `${f(p.x)} ${f(p.y)}`).join(' L')} Z" fill="none" stroke="#111" stroke-width="0.4" stroke-dasharray="1.5 1"/>` : '';
+  // an arm with many twigs: its own lines say more than the line from pin to pin, which runs to and fro
+  const line = (a: { x: number; y: number }, b: { x: number; y: number }) => `M${f(a.x)} ${f(a.y)}L${f(b.x)} ${f(b.y)}`;
+  const outline = res.spec.arm.twigs
+    ? `<path class="outline" d="${sh.arms.map((a) => [...a.spine, ...a.branches].map((s) => line(s.a, s.b)).join('')).join('')}${sh.web.map((w) => line(w.a, w.pin) + line(w.pin, w.b)).join('')}" fill="none" stroke="#111" stroke-width="0.4"/>`
+    : sh.outline.length ? `<path class="outline" d="M${sh.outline.map((p) => `${f(p.x)} ${f(p.y)}`).join(' L')} Z" fill="none" stroke="#111" stroke-width="0.4" stroke-dasharray="1.5 1"/>` : '';
   const body = guides(sh.points, R)
     + ring(sh.bodyR, '1 1') + ring(sh.valleyR, '2 1') + ring(sh.tipR)
     + (sh.minorTipR ? ring(sh.minorTipR, '0.6 1.2') : '')

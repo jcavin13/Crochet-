@@ -15,7 +15,7 @@ describe('the search for things to make', () => {
   it.each([
     ['circular pixel art', '/pixel?shape=round'], ['round picture in pixels', '/pixel?shape=round'], ['pixel art', '/pixel?shape=flat'],
     ['granny', '/motifs'], ['granny square blanket', '/blanket?made=motif'], ['a hat for a baby', '/hats?style=baby'], ['beanie', '/hats?style=beanie'],
-    ['snowflake', '/designer?kind=snowflake'], ['snowflakes', '/designer?kind=snowflake'], ['doilies', '/designer?kind=doily'], ['Mandala', '/designer?kind=mandala'],
+    ['snowflake', '/designer?kind=snowflake'], ['snowflakes', '/designer?kind=snowflake'], ['name snowflake', '/names'], ['name', '/names'], ['a snowflake with a name', '/names'], ['doilies', '/designer?kind=doily'], ['Mandala', '/designer?kind=mandala'],
     ['teddy', '/animals?animal=bear'], ['a stuffed bear', '/animals?animal=bear'], ['rabbit', '/animals?animal=bunny'], ['bauble', '/balls'], ['lace ball', '/balls'], ['easter egg', '/ornaments/egg'],
     ['pdf', '/paste'], ['what does blocked mean', '/help/notation?at=blocked'], ['UK terms', '/help/notation?at=terms'], ['print', '/help/notation?at=print'], ['3D', '/help/notation?at=3d'],
     ['shawl', '/shawls'], ['shawls', '/shawls'], ['a wrap for a wedding', '/shawls'], ['prayer shawl', '/shawls'], ['stole', '/shawls'], ['crescent shawl', '/shawls?design=dune-grass'], ['triangle shawl', '/shawls?design=bramble'], ['half circle shawl', '/shawls?design=tree-rings'],

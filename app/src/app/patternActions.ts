@@ -1,5 +1,6 @@
 // UI-level pattern actions shared by Editor and Library (file export/import with toasts).
 import { toast } from '@/ui';
+import { isNameSnowflake, nameIn } from '@/core/name/tell';
 import { isPasted } from '@/core/paste/source';
 import { downloadFile, exportCro, exportGraphJson, parseImport, pickFiles } from '@/store/io';
 import { useLibrary } from '@/store/library';
@@ -40,11 +41,17 @@ export async function importPatterns(): Promise<string[]> {
 
 /**
  * Copy a link that carries the pattern text itself. A pattern that was pasted in may be one somebody
- * bought: before its text goes into a link, that is said, and the link is made only on a second tap.
+ * bought, and a name snowflake carries a name: before its text goes into a link, that is said, and the link is made only on a second tap.
  */
 export function copyShareLink(text: string) {
   if (isPasted(text)) {
     toast('This pattern was pasted in. If you bought it, it is for your own use, so please do not pass it on. Is it yours to share?', { ms: 15000, action: { label: 'Yes, copy the link', onClick: () => copyLink(text) } });
+    return;
+  }
+  // a name goes into a link only when the person has seen it there
+  if (isNameSnowflake(text)) {
+    const name = nameIn(text);
+    toast(name ? `The link will carry the name “${name}”, for whoever opens it. Is that all right?` : 'This snowflake spells a name, and whoever opens the link can read it from the stitches. Is that all right?', { ms: 15000, action: { label: 'Yes, copy the link', onClick: () => copyLink(text) } });
     return;
   }
   copyLink(text);

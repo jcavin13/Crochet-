@@ -22,6 +22,7 @@ const ornament = (shape: string, label: string, words = ''): Goal => ({ label, t
 export const GOALS: readonly Goal[] = [
   { label: 'Doily', to: '/designer?kind=doily', icon: 'doily', say: 'Round lace', words: 'doilies doiley coaster mat tablemat placemat centrepiece centerpiece tablecloth table round circle lace pineapple oval rosette' },
   { label: 'Snowflake', to: '/designer?kind=snowflake', icon: 'doily', say: 'Round lace', words: 'snowflakes star stars christmas xmas winter window tree ornament decoration' },
+  { label: 'Name snowflake', to: '/names', icon: 'snowflake', say: 'Name snowflakes: a snowflake that spells a name', words: 'name names snowflakes personal personalised personalized family letters initials spell gift present card tag christmas xmas ornament' },
   { label: 'Mandala', to: '/designer?kind=mandala', icon: 'doily', say: 'Round lace, a colour per round', words: 'mandalas colourful colorful circle round wall hanging rug cushion table' },
   { label: 'Lace ball', to: '/balls', icon: 'ball', say: 'Lace ornaments, dried on a balloon', words: 'christmas xmas ornament bauble ball balls tree decoration sphere balloon stiffened starched' },
   ornament('tree', 'Lace tree', 'christmas xmas fir table standing'),

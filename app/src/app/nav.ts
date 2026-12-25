@@ -4,7 +4,7 @@
 // the right tab as active and the right title, including pages told apart by their query string
 // (#/designer?kind=snowflake is the snowflake designer, inside Design).
 import type { IconName } from '@/ui';
-import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, ORNAMENTS_ARE_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, SHAWLS_ARE_NEW, VILLAGE_IS_NEW } from './newFeatures';
+import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, NAMES_ARE_NEW, ORNAMENTS_ARE_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, SHAWLS_ARE_NEW, VILLAGE_IS_NEW } from './newFeatures';
 
 export type TabKey = 'home' | 'design' | 'pattern' | 'counter' | 'settings';
 
@@ -80,6 +80,7 @@ export const NAV: NavItem[] = [
   // Ornaments
   // (the lace balls and the other shapes are one page with a choice of shape; the balls keep the address they had)
   { key: 'balls', tab: 'design', path: '/ornaments', label: 'Lace ornaments', icon: 'ball', sub: true, isNew: BALLS_IS_NEW || ORNAMENTS_ARE_NEW, blurb: 'Balls, trees, bells, eggs, icicles, angels and lantern covers in stiffened lace.', match: is('balls', 'ornaments') },
+  { key: 'names', tab: 'design', path: '/names', label: 'Name snowflakes', short: 'Name snowflakes', icon: 'snowflake', sub: true, isNew: NAMES_ARE_NEW, blurb: 'Type a name and get the snowflake that spells it. One for everyone in the family.', match: is('names') },
   { key: 'village', tab: 'design', path: '/village', label: 'Tiny village', short: 'Village', icon: 'village', sub: true, isNew: VILLAGE_IS_NEW, blurb: 'Little houses with lit windows, trees and a snowman on the snow, with a pattern for every piece.', match: is('village') },
   // To wear
   { key: 'hats', tab: 'design', path: '/hats', label: 'Hats', icon: 'hat', sub: true, isNew: HATS_IS_NEW, blurb: 'Beanies, caps, bucket and sun hats for any head, from the crown down.', match: is('hats') },

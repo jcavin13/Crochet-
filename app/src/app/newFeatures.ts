@@ -16,6 +16,9 @@ export const ORNAMENTS_ARE_NEW = true;
 /** The lace shawl designer is new: a "New" badge wherever it is listed and on the page itself. */
 export const SHAWLS_ARE_NEW = true;
 
+/** The name snowflakes are new: a "New" badge wherever they are listed and on the page itself. */
+export const NAMES_ARE_NEW = true;
+
 /** Crochet along is new: a "New" badge on the counter's first page and on the picture beside the counter. */
 export const ALONG_IS_NEW = true;
 

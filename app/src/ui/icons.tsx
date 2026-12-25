@@ -6,7 +6,7 @@ export type IconName =
   | 'sun' | 'moon' | 'auto' | 'plus' | 'search' | 'upload' | 'download' | 'trash' | 'copy'
   | 'more' | 'close' | 'check' | 'alert' | 'error' | 'chevron-right' | 'chevron-left' | 'grid' | 'hook'
   | 'pattern' | 'gear' | 'vintage' | 'help' | 'doily' | 'blanket' | 'edging' | 'pixel' | 'chevron-down'
-  | 'hat' | 'ball' | 'paw' | 'village' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move' | 'turn-left' | 'turn-right' | 'paste' | 'shawl';
+  | 'hat' | 'ball' | 'paw' | 'village' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move' | 'turn-left' | 'turn-right' | 'paste' | 'shawl' | 'snowflake';
 
 const paths: Record<IconName, string> = {
   home: 'M4 11l8-7 8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5z',
@@ -60,6 +60,8 @@ const paths: Record<IconName, string> = {
   ball: 'M12 21a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15zM12 6V4.5M12 4.5a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4zM5.2 10.5c4 2.6 9.6 2.6 13.6 0M5.2 16.5c4-2.6 9.6-2.6 13.6 0M12 6c-3.4 4-3.4 11 0 15M12 6c3.4 4 3.4 11 0 15',
   // a triangular shawl with points along its lower edges
   shawl: 'M3 5h18l-2 3.4.4 1.6-2.2.9-.2 2-2.3.7-.3 2-2.2.6L12 19l-1.7-2.8-2.2-.6-.3-2-2.3-.7-.2-2-2.2-.9.4-1.6zM12 5v13.5M8 5v5.5M16 5v5.5',
+  // six arms, each with a pair of branches
+  snowflake: 'M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.8 4.4L12 6.6l2.2-2.2M9.8 19.6l2.2-2.2 2.2 2.2M4.4 11l3-.8-.8-3M19.6 13l-3 .8.8 3M6.6 16.8l.8-3-3-.8M17.4 7.2l-.8 3 3 .8',
   'chevron-down': 'M5 9l7 7 7-7',
   undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',

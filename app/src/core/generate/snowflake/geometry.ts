@@ -206,6 +206,7 @@ export function blockedShape(spec: SnowflakeSpec, plan: SnowPlan, params: ParamS
 
   const frames = {
     point: armFrame(armItems(spec.arm, isFramed(spec)), params),
+    other: spec.arm2 ? armFrame(armItems(spec.arm2, isFramed(spec)), params) : null,
     minor: spec.minor.style === 'none' || spec.minor.style === 'picot' ? null : armFrame(minorItems(spec.minor, spec.arm.back), params),
   };
   const lcPicot = 0.5 * (wsc + stitchParam(params, 'picot').width);
@@ -231,7 +232,8 @@ export function blockedShape(spec: SnowflakeSpec, plan: SnowPlan, params: ParamS
         pins.push({ p, kind: 'valley' });
         anchorPins.push({ kind: 'valley', tip: p, sides: [], branches: [] });
       } else {
-        const fr = el.kind === 'point' ? frames.point : frames.minor;
+        const second = !!spec.arm2 && k % 2 === 1;
+        const fr = el.kind === 'point' ? (second ? frames.other : frames.point) : frames.minor;
         const tipKind = el.kind === 'point' ? 'tip' : 'minor';
         if (el.kind === 'point') bases.push(len(el.first));
         let tip: Pt, sides: Pt[] = [], branchPts: Pt[] = [], segs: Seg[] = [], bsegs: Seg[] = [];
@@ -239,7 +241,7 @@ export function blockedShape(spec: SnowflakeSpec, plan: SnowPlan, params: ParamS
           const u: V2 = [el.first[0] / (len(el.first) || 1), el.first[1] / (len(el.first) || 1)];
           const v: V2 = [-u[1], u[0]];
           const sg = fr.kind === 'loop' && (el.last[0] - el.first[0]) * v[0] + (el.last[1] - el.first[1]) * v[1] < 0 ? -1 : 1;
-          const sa = armStretch(el.kind === 'point' ? spec.arm : { tip: spec.minor.style === 'trefoil' ? 'trefoil' : 'spike', back: spec.arm.back }, params);
+          const sa = armStretch(el.kind === 'point' ? (second ? spec.arm2! : spec.arm) : { tip: spec.minor.style === 'trefoil' ? 'trefoil' : 'spike', back: spec.arm.back }, params);
           const M = (p: V2): Pt => T([el.first[0] + sa * (p[0] * u[0] + sg * p[1] * v[0]), el.first[1] + sa * (p[0] * u[1] + sg * p[1] * v[1])]);
           tip = M(fr.tip);
           sides = fr.sides.map(M);
@@ -332,7 +334,7 @@ export function judge(spec: SnowflakeSpec, plan: SnowPlan, shape: BlockedShape, 
     items.push({ id: 'web', ok: true, text: b ? `Valley bridges: ch ${b.chains} over a ${b.gapMm.toFixed(0)} mm gap (×${b.ratio.toFixed(2)}) — they pin out smoothly without pulling the body in.` : 'No valley bridges.' });
   }
 
-  const hasBranches = branchPairs(spec.arm) > 0 || spec.arm.tip === 'trefoil' || spec.arm.tip === 'crown' || spec.arm.tip === 'cluster' || spec.minor.style !== 'none';
+  const hasBranches = !!spec.arm.twigs || branchPairs(spec.arm) > 0 || spec.arm.tip === 'trefoil' || spec.arm.tip === 'crown' || spec.arm.tip === 'cluster' || spec.minor.style !== 'none';
   const what = hasBranches ? 'arm branches' : 'the arms';
   const c = shape.clearanceMm;
   if (c < 0) items.push({ id: 'clearance', ok: false, text: `Branches of neighbouring arms overlap by ${Math.abs(c).toFixed(1)} mm — use smaller picots, fewer branches or longer arms.` });
