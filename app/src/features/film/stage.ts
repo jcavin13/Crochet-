@@ -200,7 +200,7 @@ export class GrowStage {
       rows[7][j] = Math.max(2 * this.w, (z1 - z0) / 2);
       const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
       let d = (4.2 * this.w) / (Math.min(tanH, tanV));
-      each((x, y, z) => { d = Math.max(d, z - mz + (Math.abs(x - mx) + this.w) / (0.93 * tanH), z - mz + (Math.abs(y - my) + this.w) / (0.84 * tanV)); });
+      each((x, y, z) => { d = Math.max(d, z - mz + (Math.abs(x - mx) + this.w) / (0.93 * tanH), z - mz + (Math.abs(y - my) + this.w) / (0.81 * tanV)); });
       if (t <= p.grow) { widest = Math.max(widest, d); d = widest; }
       // the hook comes from the open side: from above where the edge being worked is on top, or it would go through the wall
       if (solid && t < p.grow) {
@@ -211,7 +211,7 @@ export class GrowStage {
         rows[6][j] = kn && hi > lo + 2 * this.w ? clamp(((now / kn - all / k) / (hi - lo) - 0.05) / 0.2) : 0;
       } else rows[6][j] = j && t >= p.grow ? rows[6][j - 1] : 0;
       c.set(0, 0, 0).addScaledVector(s, mx).addScaledVector(u, my).addScaledVector(b, mz);
-      c.addScaledVector(u, -0.07 * d * tanV);
+      c.addScaledVector(u, -0.04 * d * tanV);
       rows[0][j] = c.x; rows[1][j] = c.y; rows[2][j] = c.z; rows[3][j] = Math.log(d);
     }
     for (let r = 0; r < 4; r++) even(rows[r], 6);
