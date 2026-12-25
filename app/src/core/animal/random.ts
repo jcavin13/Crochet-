@@ -1,13 +1,14 @@
 /**
- * "Surprise me": an animal from a number. The same number gives the same animal in this version of the app. The version of the
- * generator and the golden hashes of its first draws are NOT RECORDED YET: that is done at the release, once the choices below are
- * settled (seed contract, decision 65). Until then a number promises nothing, and nothing made from one is frozen.
+ * "Surprise me": an animal from a number. Released 2026-12-25 as version 1: the same number, with the same things settled, gives the same
+ * animal for good (seed contract, decision 65; golden hashes in random.test.ts). Whoever changes what is drawn gives the generator its next number.
  */
 import { prng } from '../generate/random';
 import { choose, offersOf, refusal } from './choices';
 import { animal } from './looks';
 import { setsOf } from './sets';
 import { SPECIES, type AnimalDesign, type EarKind, type Extra, type Proportions, type Role, type Species, type TailKind, type Colour } from './types';
+
+export const ANIMAL_GENERATOR_VERSION = 1;
 
 /** What the person has settled. */
 export interface AnimalKeep {

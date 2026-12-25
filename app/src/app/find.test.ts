@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { SPECIES } from '@/core/animal/types';
 import { HAT_STYLES } from '@/core/hat/styles';
 import { SHAPES } from '@/core/form/types';
-import { DESIGN_GROUPS, DESIGNERS, LACE_KINDS } from './nav';
+import { MAKES, FIRST_MAKES } from './makes';
+import { DESIGNERS, LACE_KINDS, navByKey } from './nav';
+import { pictureFor } from '@/features/gallery/pictures';
 import { find, GOALS } from './find';
 import { resolveRoute } from './routes';
 
@@ -35,7 +37,11 @@ describe('the search for things to make', () => {
     for (const k of LACE_KINDS) expect(to, k.kind).toContain(`/designer?kind=${k.kind}`);
     for (const d of DESIGNERS) expect(page.has(resolveRoute(d.path).page), d.key).toBe(true);
   });
-  it('the menu, Home and the Design page have the same designers in the same order', () => {
-    expect(DESIGN_GROUPS.flatMap((g) => [...g.keys])).toEqual(DESIGNERS.map((d) => d.key));
+  it('the Design page has the designers of the menu, in the same order, each thing with a picture and a page that is there', () => {
+    const all = MAKES.flatMap((g) => g.items); expect([...new Set(all.map((m) => m.designer))].filter((k) => k)).toEqual(DESIGNERS.map((d) => d.key));
+    for (const g of MAKES) expect(g.items.length, g.title).toBeGreaterThan(1);
+    for (const m of all) { expect(pictureFor(m.pic), m.label).toBeDefined(); expect(navByKey[m.designer].match(resolveRoute(m.to).url.split('?')[0], new URLSearchParams()), m.label).toBe(true); }
+    expect(all.map((m) => m.label)).toContain(navByKey.amigurumi.label);
+    expect(new Set(all.map((m) => m.to)).size).toBe(all.length); expect(FIRST_MAKES).toHaveLength(8); expect(FIRST_MAKES.every(Boolean)).toBe(true);
   });
 });

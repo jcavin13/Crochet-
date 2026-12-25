@@ -1,6 +1,7 @@
 // "What do you want to make?": from the words people use to the page that makes it or explains it. A short list, searched on the
 // page itself; nothing leaves the device. The words are what a crocheter might type, not what the app calls things.
 import type { IconName } from '@/ui';
+import { SHAPES_NAME } from './nav';
 
 export interface Goal {
   /** what it is called in the list */
@@ -30,7 +31,7 @@ export const GOALS: readonly Goal[] = [
   ornament('egg', 'Lace egg', 'easter gift'),
   ornament('lantern', 'Lantern cover', 'jar jam light candle table cosy'),
   { label: 'Lace edging', to: '/edging', icon: 'edging', say: 'Edgings', words: 'edge edgings border trim trimming insertion pillowcase handkerchief hanky towel napkin frame lace' },
-  { label: 'Granny square', to: '/motifs', icon: 'grid', say: 'Motifs', words: 'granny squares grannies motif motifs patch hexagon triangle octagon pentagon circle coaster african flower' },
+  { label: 'Granny square', to: '/motifs', icon: 'grid', say: 'Squares and motifs', words: 'granny squares grannies motif motifs patch hexagon triangle octagon pentagon circle coaster african flower' },
   { label: 'Granny square blanket', to: '/blanket?made=motif', icon: 'blanket', say: 'Blankets, from squares', words: 'granny squares grannies motif patchwork throw afghan hexagon baby' },
   { label: 'Blanket in rows', to: '/blanket?made=rect', icon: 'blanket', say: 'Blankets', words: 'throw afghan baby cot pram bedspread cover stripes striped corner to corner c2c moss ripple scarf rectangle' },
   { label: 'Blanket in the round', to: '/blanket?made=round', icon: 'blanket', say: 'Blankets, from the centre', words: 'throw afghan baby round circle circular hexagon giant granny square' },
@@ -49,12 +50,12 @@ export const GOALS: readonly Goal[] = [
   animal('fox', 'Fox'), animal('pig', 'Pig', 'piglet'), animal('mouse', 'Mouse', 'mice rat'), animal('elephant', 'Elephant'),
   animal('sheep', 'Sheep', 'lamb'), animal('frog', 'Frog'), animal('dragon', 'Dragon', 'dinosaur dino'), animal('turtle', 'Turtle', 'tortoise'),
   animal('penguin', 'Penguin'), animal('duck', 'Duck', 'duckling bird chick'), animal('octopus', 'Octopus'), animal('whale', 'Whale', 'fish'),
-  { label: 'A shape of your own', to: '/amigurumi', icon: 'ami', say: 'Amigurumi: ball, egg, cone, body', words: 'amigurumi shape sphere ball egg cone cylinder bowl basket bead pear mushroom round stuffed toy doll body increases decreases' },
-  { label: 'A picture in squares', to: '/pixel?shape=flat', icon: 'pixel', say: 'Pixel grid, flat', words: 'pixel pixels art grid graph graphgan picture image photo chart tapestry corner to corner c2c mosaic filet cross stitch logo letters wall hanging flat' },
-  { label: 'A round picture in squares', to: '/pixel?shape=round', icon: 'pixel', say: 'Pixel grid, round', words: 'pixel pixels art circular circle round grid graph picture tapestry mosaic filet rug mandala' },
+  { label: 'A shape of your own', to: '/amigurumi', icon: 'ami', say: `${SHAPES_NAME}: ball, egg, cone, body`, words: 'amigurumi shape sphere ball egg cone cylinder bowl basket bead pear mushroom round stuffed toy doll body increases decreases' },
+  { label: 'A picture in squares', to: '/pixel?shape=flat', icon: 'pixel', say: 'Pixel pictures, flat', words: 'pixel pixels art grid graph graphgan picture image photo chart tapestry corner to corner c2c mosaic filet cross stitch logo letters wall hanging flat' },
+  { label: 'A round picture in squares', to: '/pixel?shape=round', icon: 'pixel', say: 'Pixel pictures, round', words: 'pixel pixels art circular circle round grid graph picture tapestry mosaic filet rug mandala' },
   // a pattern one has
   { label: 'Paste in a pattern', to: '/paste', icon: 'paste', say: 'From a web page, a PDF or your notes', words: 'pdf website web site text copy paste import own have bought etsy ravelry notes read' },
-  { label: 'My patterns', to: '/library', icon: 'library', say: 'What you have saved, and a search', words: 'saved save library find yesterday mine own open file import download backup example examples' },
+  { label: 'My patterns', to: '/library', icon: 'library', say: 'What you have saved, and the examples', words: 'saved save library find yesterday mine own open file import download backup example examples' },
   { label: 'Vintage patterns', to: '/vintage', icon: 'vintage', say: 'From books of 1846 to 1920', words: 'old antique victorian edwardian book books doily traditional' },
   { label: 'Techniques', to: '/techniques', icon: 'hook', say: 'How the rounds of the vintage patterns are made', words: 'technique stitch stitches mesh shells picots' },
   { label: 'Counter', to: '/counter', icon: 'counter', say: 'Go on where you stopped, or start', words: 'count counting row round rows rounds stitch tally along continue stopped follow' },
@@ -63,8 +64,8 @@ export const GOALS: readonly Goal[] = [
   { label: 'US and UK stitch names', to: '/help/notation?at=terms', icon: 'help', say: 'How to change them', words: 'us uk terms american british english double single treble crochet convert change translate' },
   { label: 'Print a pattern', to: '/help/notation?at=print', icon: 'help', say: 'Where the button is', words: 'print printing printer paper pdf sheet' },
   { label: 'See a pattern in 3D', to: '/help/notation?at=3d', icon: 'help', say: 'Where the button is', words: '3d three dimensional preview model view shape look' },
-  { label: 'Gauge calculator', to: '/amigurumi?tab=gauge', icon: 'ami', say: 'Amigurumi', words: 'gauge tension swatch size measure calculate stitches rows' },
-  { label: 'How to write a pattern', to: '/help/notation', icon: 'help', say: 'Rounds, stitches, repeats', words: 'write writing notation abbreviations symbols help guide learn' },
+  { label: 'Gauge calculator', to: '/amigurumi?tab=gauge', icon: 'ami', say: SHAPES_NAME, words: 'gauge tension swatch size measure calculate stitches rows' },
+  { label: 'How to write a pattern', to: '/help/notation?at=start', icon: 'help', say: 'Rounds, stitches, repeats', words: 'write writing notation abbreviations symbols help guide learn' },
 ];
 
 /** Words that say nothing about the thing. */

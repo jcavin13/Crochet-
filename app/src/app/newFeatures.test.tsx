@@ -5,7 +5,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { NAV, navByKey } from './nav';
+import { MAKES } from './makes';
+import { NAV, navByKey, SHAPES_NAME } from './nav';
 import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE, SHAWLS_ARE_NEW } from './newFeatures';
 import { LabelWithNew } from './NewBadge';
 
@@ -31,7 +32,7 @@ describe('"New" labels for the pixel grid designer', () => {
     expect(navByKey.animals.isNew).toBe(ANIMALS_IS_NEW);
     expect(SHAWLS_ARE_NEW).toBe(true);
     expect(navByKey.shawls.isNew).toBe(SHAWLS_ARE_NEW);
-    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['paste', 'balls', 'hats', 'shawls', 'animals', 'pixel']);
+    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['balls', 'hats', 'shawls', 'animals', 'pixel', 'paste']);
   });
 
   it('puts the badge after a label only when asked', () => {
@@ -44,12 +45,10 @@ describe('"New" labels for the pixel grid designer', () => {
     // (the line at the foot of the page that says what the mark means is not a mark)
     const html = renderToStaticMarkup(<MemoryRouter><DesignHub /></MemoryRouter>), foot = html.indexOf('class="hub-new"'), hub = visible(html.slice(0, foot));
     expect(visible(html.slice(foot - 3))).toContain('New: checked by the app, not yet tried in yarn');
-    expect(hub).toContain('Pixel grid New');
-    expect(hub).toContain('Hats New');
-    expect(hub).toContain('Lace ornaments New');
-    expect(hub).toContain('Stuffed animals New');
-    expect(hub).toContain('Lace shawls New');
-    expect(hub.match(/\bNew\b/g)?.length).toBe(5);
+    for (const t of ['Flat pictures New', 'Round pictures New', 'Hats New', 'Baby hats New', 'Lace shawls New', 'Lace balls New', 'Lantern covers New', 'Stuffed animals New']) expect(hub).toContain(t);
+    // every thing that a new designer makes, and no other
+    const things = MAKES.flatMap((g) => g.items); expect(hub.match(/\bNew\b/g)?.length).toBe(things.filter((m) => navByKey[m.designer].isNew).length);
+    expect(hub).not.toContain('Doilies New'); expect(hub).not.toContain(`${SHAPES_NAME} New`);
   });
 
   it('shows the round-piece note on round pixel grids only', async () => {

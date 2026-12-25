@@ -92,7 +92,7 @@ export default function SettingsPage() {
           <Section title="Help">
             <Link to="/help/notation" className="about-link">
               <Icon name="help" size={20} />
-              <span><strong>How to write a pattern</strong><span className="muted small">Rounds, stitches, repeats and chain spaces, the way this app reads them.</span></span>
+              <span><strong>Help and words</strong><span className="muted small">What “blocked” and other words mean, where things are, and how a pattern is written.</span></span>
               <Icon name="chevron-right" />
             </Link>
           </Section>

@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { activePage, DESIGN_GROUPS, NAV } from '@/app/nav';
+import { MAKES } from '@/app/makes';
+import { activePage, NAV } from '@/app/nav';
 import { resolveRoute } from '@/app/routes';
 import { runGenerator } from '@/app/frozen/generators';
 import { compilePattern } from '@/core/notation';
@@ -27,7 +28,7 @@ const text = (html: string) => html.replace(/<(style|defs)[\s\S]*?<\/\1>/g, '').
 const button = (html: string, name: string) => [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].filter((m) => text(m[2]).trim() === name || m[1].includes(`aria-label="${name}"`));
 
 describe('where it is', () => {
-  it('has an address, a place among what one wears, and a name', () => { expect(resolveRoute('/shawls')).toMatchObject({ page: 'shawls', redirects: 0 }); expect(activePage('/shawls')?.key).toBe('shawls'); expect(DESIGN_GROUPS.find((g) => g.title === 'To wear')!.keys).toEqual(['hats', 'shawls']); expect(NAV.find((n) => n.key === 'shawls')!.label).toBe('Lace shawls'); });
+  it('has an address, a place among what one wears, and a name', () => { expect(resolveRoute('/shawls')).toMatchObject({ page: 'shawls', redirects: 0 }); expect(activePage('/shawls')?.key).toBe('shawls'); expect(MAKES.find((g) => g.title === 'To wear')!.items.map((m) => m.designer)).toEqual(['hats', 'hats', 'shawls']); expect(NAV.find((n) => n.key === 'shawls')!.label).toBe('Lace shawls'); });
 });
 
 describe('the page', () => {

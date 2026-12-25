@@ -12,7 +12,8 @@ import { planForm, planIfGood, sketchForm } from './plan';
 import { suitedTo } from './suited';
 import { FormError, type Edge, type FormDesign, type FormIdea, type FormPlan, type Shape } from './types';
 
-export const FORM_GENERATOR_VERSION = 0;
+/** Released 2026-12-25: the same number, with the same things settled, gives the same piece for good (seed contract, decision 65; golden hashes in generate.test.ts). */
+export const FORM_GENERATOR_VERSION = 1;
 
 /** What the person has settled; the rest is drawn. The shape always is. */
 export type FormKeep = Pick<FormDesign, 'shape'> & Partial<Pick<FormDesign, 'size' | 'threadId' | 'hookMm' | 'idea' | 'order' | 'edge' | 'color' | 'second'>>;

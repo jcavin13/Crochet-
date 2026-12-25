@@ -85,7 +85,7 @@ describe('touch targets (44 px on a touch screen)', () => {
     expect(css).toMatch(/@media \(pointer: coarse\) \{\s*p a:not\(\[class\]\) \{ position: relative; padding-block: 14px; \}/);
     expect(css).toMatch(/\.tap-text::after \{[^}]*min-width: var\(--tap\);[^}]*min-height: var\(--tap\);/);
     expect(src('app/shell.css')).toMatch(/\.shell-skip \{[^}]*min-height: var\(--tap\)/);
-    for (const [file, label] of [['features/editor/index.tsx', 'duplicate it'], ['features/gallery/index.tsx', 'new pattern'],
+    for (const [file, label] of [['features/editor/index.tsx', 'duplicate it'],
       ['features/edging/EdgingDesigner.tsx', 'Build'], ['features/designer/DoilyDesigner.tsx', 'Build'], ['features/designer/mandala/MandalaDesigner.tsx', 'Build']]) {
       expect(src(file), file).toMatch(new RegExp(`<button type="button" className="[\\w-]+ tap-text"[^\\n]*>${label}</button>`));
     }

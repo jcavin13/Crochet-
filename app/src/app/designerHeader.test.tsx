@@ -22,7 +22,7 @@ describe('the header of the designers', () => {
   it('title, line, then: start from a design, surprise me, undo, redo', () => {
     const html = renderToStaticMarkup(<MemoryRouter><DesignerHeader page="pixel" kind="round" how={<p>So.</p>} start={{ onClick: () => {} }} surprise={{ onClick: () => {} }} history={{ undo: () => {} }} actions={<SaveOpen onSave={() => {}} items={[]} />} /></MemoryRouter>);
     const at = (x: string) => { const i = html.indexOf(x); expect(i, x).toBeGreaterThan(-1); return i; };
-    const order = ['Pixel grid', 'Save to my patterns', 'Open in…', 'How this works', 'Start from a design', 'Surprise me', 'aria-label="Undo"', 'aria-label="Redo"'].map(at);
+    const order = ['Pixel pictures', 'Save to my patterns', 'Open in…', 'How this works', 'Start from a design', 'Surprise me', 'aria-label="Undo"', 'aria-label="Redo"'].map(at);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(html).toContain('<h1'); expect(html).toContain(': round'); expect(html).toContain(NEW_WORDS);
     // redo has nothing to do: there, and grey

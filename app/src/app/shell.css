@@ -54,6 +54,9 @@
 }
 .shell-side__sublink:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
 .shell-side__sublink[aria-current="page"] { color: var(--accent); font-weight: 650; }
+.shell-side__open { gap: 6px; }
+.shell-side__open svg { flex: none; color: var(--accent); }
+.shell-side__open span { overflow: hidden; text-overflow: ellipsis; }
 .shell-side__foot { margin-top: auto; display: flex; align-items: center; gap: var(--s-1); }
 
 /* ---- Pattern workspace: Editor | Chart | 3D ---- */
@@ -94,6 +97,7 @@
   }
   .shell-top .shell-brand__name { font-size: var(--text-md); }
   .shell-views--desk { display: none; }
+  .shell-top__back { flex: none; margin-left: calc(-1 * var(--s-2)); }
   .shell-views--top { flex: 1; min-width: 0; padding: 2px; }
   .shell-views--top .shell-views__tab { min-height: var(--tap); padding: 0 var(--s-2); }
   .shell-top__title { flex: 1; text-align: right; font-size: var(--text-sm); font-weight: 600; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity var(--dur) var(--ease); }

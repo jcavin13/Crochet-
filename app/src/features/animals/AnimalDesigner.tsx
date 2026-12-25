@@ -2,7 +2,7 @@
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { GeneratorCall } from '@/app/frozen/key';
 import { DesignerHeader } from '@/app/DesignerHeader';
-import { animalInTerms, LOOKS, needsOf, type Species } from '@/core/animal';
+import { ANIMAL_GENERATOR_VERSION, animalInTerms, LOOKS, needsOf, type Species } from '@/core/animal';
 import { SeedNote } from '@/features/designer/contract';
 import { useSaveOpen } from '@/features/designer/DoilyDesigner';
 import { historyOf, record, redo, undo, type History } from '@/features/designer/history';
@@ -25,8 +25,8 @@ const QUIET_MS = 250, LONG_MS = 5000;
 /** One press of a turning button (degrees). */
 const TURN = 45;
 
-/** What a saved animal keeps beside its text. (No version of the designer yet: that begins with the release, core/animal/random.ts.) */
-export const callOf = (s: AnimalsState): GeneratorCall => ({ generator: 'animal', input: { design: designOf(s), terms: s.terms } });
+/** What a saved animal keeps beside its text: the design, and the version of the designer that made it. */
+export const callOf = (s: AnimalsState): GeneratorCall => ({ generator: 'animal', input: { design: designOf(s), terms: s.terms, version: ANIMAL_GENERATOR_VERSION } });
 
 export function AnimalDesigner({ state, setState }: { state: AnimalsState; setState: (s: AnimalsState) => void }) {
   const [hist, setHist] = useState<History<AnimalsState>>(() => historyOf(state)), histRef = useRef(hist); histRef.current = hist;
