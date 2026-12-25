@@ -15,7 +15,7 @@ export interface GrowOptions { seed?: number; bend?: number; /** least distance 
 export async function grow(net: Network, cfg: SimConfig, o: GrowOptions = {}): Promise<Shaped | null> {
   const f = fabricOf(net), s = springsFor(net, f, cfg, { bend: o.bend }), g = net.graph, n = net.nParticles, x = new Float64Array(3 * n), r = prng((o.seed ?? 1) >>> 0);
   let w = 0, h = 0; for (const i of f.course) { w += net.width[i] / f.course.length; h += net.height[i] / f.course.length; }
-  const near = neighbourhood(f, 3), rounds = g.rounds.length, roundOf = (p: number) => net.particleRound[p], made = new Uint8Array(n), byRound: number[][] = Array.from({ length: rounds }, () => []);
+  const near = neighbourhood(f, 3), rounds = g.rounds.length, made = new Uint8Array(n), byRound: number[][] = Array.from({ length: rounds }, () => []);
   for (const i of f.course) byRound[g.nodes[i].round].push(i);
   // smooth pushes: a few waves round the piece, of chance size
   const waves = Array.from({ length: 6 }, (_, k) => ({ k: k + 2, a: r() - 0.5, p: 2 * Math.PI * r() }));
@@ -23,7 +23,7 @@ export async function grow(net: Network, cfg: SimConfig, o: GrowOptions = {}): P
   for (const p of net.virtualSpace.keys()) made[p] = f.used[p];
   const chains = f.used.reduce<number[]>((l, u, p) => { if (u && !f.course.includes(p) && !net.virtualSpace.has(p)) l.push(p); return l; }, []);
   chains.forEach((p, k) => { const R = (chains.length * w) / (2 * Math.PI), t = (2 * Math.PI * k) / chains.length; x[3 * p] = R * Math.cos(t); x[3 * p + 1] = R * Math.sin(t); made[p] = 1; });
-  let y = x, ok = true;
+  let y: Float64Array = x, ok = true;
   for (let q = 0; q < rounds; q++) {
     const ids = byRound[q]; if (!ids.length) continue;
     ids.forEach((i, k) => {
@@ -50,6 +50,5 @@ export async function grow(net: Network, cfg: SimConfig, o: GrowOptions = {}): P
     if (!res) return null;
     y = res.x; ok = res.ok; o.told?.((q + 1) / rounds);
   }
-  void roundOf;
   return { x: y, ok, springs: s, fabric: f };
 }

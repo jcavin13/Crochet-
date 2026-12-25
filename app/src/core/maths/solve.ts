@@ -63,6 +63,8 @@ const holds = (a: Int32Array, v: number) => { let lo = 0, hi = a.length - 1; whi
 export class Apart {
   private pairs: Int32Array = new Int32Array(0);
   private at: Float64Array | null = null;
+  /** `size`: a share of D for every place (pieces drawn small while they find room) */
+  size: Float64Array | null = null;
   constructor(readonly D: number, readonly near: Int32Array[], readonly on: Uint8Array, readonly k = 1, private readonly margin = 0.6 * D) {}
   private look(x: Float64Array) {
     const R = this.D + this.margin, n = x.length / 3, cells = new Map<number, number[]>(), c = (v: number) => Math.floor(v / R) + 512, out: number[] = [];
@@ -83,8 +85,9 @@ export class Apart {
     const P = this.pairs, D = this.D, k = this.k;
     for (let q = 0; q < P.length; q += 2) {
       const i = 3 * P[q], j = 3 * P[q + 1], a = x[i] - x[j], b = x[i + 1] - x[j + 1], c = x[i + 2] - x[j + 2], s = a * a + b * b + c * c;
-      if (s >= D * D) continue;
-      const d = Math.sqrt(s) || 1e-9, e = D - d, m = (-k * e) / d;
+      const Z = this.size, W = Z ? (D * (Z[P[q]] + Z[P[q + 1]])) / 2 : D;
+      if (s >= W * W) continue;
+      const d = Math.sqrt(s) || 1e-9, e = W - d, m = (-k * e) / d;
       E += 0.5 * k * e * e;
       g[i] += m * a; g[i + 1] += m * b; g[i + 2] += m * c; g[j] -= m * a; g[j + 1] -= m * b; g[j + 2] -= m * c;
     }
@@ -110,8 +113,26 @@ export function enclosed(T: ArrayLike<number>, x: ArrayLike<number>, dV?: Float6
   }
   return V / 6;
 }
-export interface Filled { tri: Int32Array; V0: number }
-export interface Terms { springs: SpringSet; apart?: Apart | null; filled?: Filled[]; /** pulls towards given places */ tie?: { to: Float64Array; k: ArrayLike<number> } }
+/** The volume under a lid over a closed line of stitches (a fan to its middle), added to dV as well. */
+function lidVolume(rim: readonly number[], x: ArrayLike<number>, dV?: Float64Array): number {
+  const m = rim.length, c = [0, 0, 0]; for (const p of rim) for (let d = 0; d < 3; d++) c[d] += x[3 * p + d] / m;
+  let V = 0; const gc = [0, 0, 0];
+  for (let k = 0; k < m; k++) {
+    const a = 3 * rim[k], b = 3 * rim[(k + 1) % m], ax = x[a], ay = x[a + 1], az = x[a + 2], bx = x[b], by = x[b + 1], bz = x[b + 2];
+    const u = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]; V += u[0] * c[0] + u[1] * c[1] + u[2] * c[2];
+    if (dV) {
+      for (let d = 0; d < 3; d++) gc[d] += u[d] / 6;
+      dV[a] += (by * c[2] - bz * c[1]) / 6; dV[a + 1] += (bz * c[0] - bx * c[2]) / 6; dV[a + 2] += (bx * c[1] - by * c[0]) / 6;
+      dV[b] += (c[1] * az - c[2] * ay) / 6; dV[b + 1] += (c[2] * ax - c[0] * az) / 6; dV[b + 2] += (c[0] * ay - c[1] * ax) / 6;
+    }
+  }
+  if (dV) for (const p of rim) for (let d = 0; d < 3; d++) dV[3 * p + d] += gc[d] / m;
+  return V / 6;
+}
+/** Something stuffed: its faces, turned outwards, the lids over its open ends, and the volume at which the stuffing pushes no more. */
+export interface Filled { tri: Int32Array; lids: number[][]; V0: number }
+export const volumeOf = (f: Pick<Filled, 'tri' | 'lids'>, x: ArrayLike<number>, dV?: Float64Array): number => f.lids.reduce((v, l) => v + lidVolume(l, x, dV), enclosed(f.tri, x, dV));
+export interface Terms { springs: SpringSet; apart?: Apart | null; filled?: Filled[]; /** pulls towards given places */ tie?: { to: Float64Array; k: ArrayLike<number> }; /** a table to lie on, at this height */ floor?: number }
 export const FILL_K = 0.02;
 
 export function objective(t: Terms) {
@@ -119,8 +140,9 @@ export function objective(t: Terms) {
   return (x: Float64Array, g: Float64Array): number => {
     let E = springEnergy(t.springs, x, g);
     if (t.apart) E = t.apart.add(x, g, E);
-    for (const f of t.filled ?? []) { buf ??= new Float64Array(x.length); buf.fill(0); const q = enclosed(f.tri, x, buf) / f.V0 - 1, c = FILL_K * q; for (let i = 0; i < g.length; i++) g[i] += c * buf[i]; E += 0.5 * FILL_K * f.V0 * q * q; }
+    for (const f of t.filled ?? []) { buf ??= new Float64Array(x.length); buf.fill(0); const q = volumeOf(f, x, buf) / f.V0 - 1, c = FILL_K * q; for (let i = 0; i < g.length; i++) g[i] += c * buf[i]; E += 0.5 * FILL_K * f.V0 * q * q; }
     if (t.tie) for (let p = 0; p < t.tie.k.length; p++) { const k = t.tie.k[p]; if (k) for (let d = 3 * p; d < 3 * p + 3; d++) { const e = x[d] - t.tie.to[d]; E += 0.5 * k * e * e; g[d] += k * e; } }
+    if (t.floor !== undefined) for (let q = 2; q < x.length; q += 3) { const e = x[q] - t.floor; if (e < 0) { E += 0.5 * e * e; g[q] += e; } }
     return E;
   };
 }
