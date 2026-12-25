@@ -1,7 +1,7 @@
-/** The designs to start from, as cards with a filter; and what goes with "Surprise me", which keeps what the person has settled. */
+/** The designs to start from; and what goes with "Surprise me", which keeps what the person has settled (the strip and the second button are the shawl page's). */
 import { useEffect, useState, type Ref } from 'react';
 import { BALL_STYLES, type BallStyle } from '@/core/ball';
-import { START_WORDS } from '@/app/DesignerHeader';
+import { DesignRow, type DesignFilter } from '@/app/DesignerShell';
 import { SeedNote } from '@/features/designer/contract';
 import { Button, Icon } from '@/ui';
 import { BallPicture } from './BallPicture';
@@ -9,29 +9,16 @@ import { pictureOf } from './pictures';
 import { SETTLED, settle, styleShown, type BallsState, type Settled } from './state';
 import { useSketches } from './useBall';
 import { filterLine, WayGlyph } from './Ways';
-import { balloonOf, filters, ideaWord, oneUnit, passes, WAY_WORDS, type Filter } from './words';
+import { balloonOf, filters, ideaWord, oneUnit, passes, WAY_WORDS } from './words';
 
 const NO_PICTURE = BALL_STYLES.filter((s) => !pictureOf(s.id));
+/** The filters over all the designs, each with what its word means. */
+export const FILTERS: readonly DesignFilter[] = filters(BALL_STYLES).map((f) => ({ value: f.value, label: f.label, ...(f.value !== 'all' && f.value !== 'two' ? { icon: <WayGlyph way={f.value} size={20} /> } : {}), say: filterLine(f.value), has: (id) => passes(f.value, BALL_STYLES.find((s) => s.id === id)!) }));
 
-export function Cards({ state, onPick, idle }: { state: BallsState; onPick: (s: BallStyle) => void; idle: boolean }) {
-  const [filter, setFilter] = useState<Filter>('all'), [all, setAll] = useState(false), drawn = useSketches(NO_PICTURE, idle), of = filters(BALL_STYLES), shown = BALL_STYLES.filter((s) => passes(filter, s)), now = state.seed === undefined ? styleShown(state.design) : undefined;
-  return (
-    <section className="lb-start" aria-labelledby="lb-start">
-      <div className="lb-start__head"><h2 id="lb-start" className="ht-h2">{START_WORDS}</h2>
-        <div className="lb-filter" role="group" aria-label="Which designs">
-          {of.map((f) => <button key={f.value} type="button" className="lb-chip" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>{f.value !== 'all' && f.value !== 'two' && <WayGlyph way={f.value} size={20} />}{f.label} <span className="lb-chip__n">{f.n}</span></button>)}
-        </div></div>
-      <p className="lb-filter__say">{filterLine(filter)}</p>
-      <ul className="lb-cards" data-all={all || undefined}>
-        {shown.map((s) => { const pic = pictureOf(s.id), sketch = drawn.get(s.id); return (
-          <li key={s.id}><button type="button" className="lb-card" data-id={s.id} aria-pressed={now === s.id} title={s.blurb} onClick={() => onPick(s)}>
-            <span className="lb-card__pic" style={pic ? undefined : { background: 'var(--surface-2)' }}>{pic ? <img src={pic} alt="" width={240} height={240} loading="lazy" decoding="async" /> : sketch ? <BallPicture plan={sketch} balloon={balloonOf(s)} /> : null}</span>
-            <span className="lb-card__name">{s.label}</span><span className="lb-card__way">{WAY_WORDS[s.design.construction].label}</span>
-          </button></li>); })}
-      </ul>
-      <button type="button" className="lb-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show them in one row' : `Show all ${shown.length} at once`}</button>
-    </section>
-  );
+export function Designs({ state, onPick, idle }: { state: BallsState; onPick: (s: BallStyle) => void; idle: boolean }) {
+  const drawn = useSketches(NO_PICTURE, idle), now = state.seed === undefined ? styleShown(state.design) : undefined;
+  return <DesignRow now={now} filters={FILTERS} onPick={(id) => onPick(BALL_STYLES.find((s) => s.id === id)!)} designs={BALL_STYLES.map((s) => { const pic = pictureOf(s.id), sketch = drawn.get(s.id); return {
+    id: s.id, label: s.label, sub: WAY_WORDS[s.design.construction].label, title: s.blurb, picture: pic ? <img src={pic} alt="" width={240} height={240} loading="lazy" decoding="async" /> : sketch ? <BallPicture plan={sketch} balloon={balloonOf(s)} /> : null }; })} />;
 }
 
 const keptWord = (s: BallsState, k: Settled): string => {
@@ -49,10 +36,8 @@ export interface Lucky { onNext: () => void; onBack?: () => void; /** one is bei
 /** What is going on while somebody waits. */
 export const looking = (tried = 0): string => `Looking for a ball that lies well${tried ? `: ${tried} ${tried === 1 ? 'draft' : 'drafts'} tried on a balloon so far` : ''}…`;
 
-/** What goes with "Surprise me" in the header: what it keeps, and the way back. */
-export function SurpriseBar({ state, lucky, onState }: { state: BallsState; lucky: Lucky; onState: (s: BallsState) => void }) {
-  return <SurpriseStrip lucky={lucky} seed={state.seed} kept={SETTLED.filter((k) => state.mine[k]).map((k) => ({ key: k, word: keptWord(state, k), let: () => onState(settle(state, k, false)) }))} />;
-}
+/** What "Surprise me" keeps, each with a way to let it go. */
+export const keptOf = (s: BallsState, onState: (s: BallsState) => void) => SETTLED.filter((k) => s.mine[k]).map((k) => ({ key: k, word: keptWord(s, k), let: () => onState(settle(s, k, false)) }));
 /** The words that are different from one thing to another. */
 export interface LuckyWords { /** 'A new ball at every press.' */ fresh: string; looking: (tried?: number) => string; stop: string; before: string }
 const BALL_LUCK: LuckyWords = { fresh: 'A new ball at every press.', looking, stop: 'Stop looking and keep this ball', before: 'Back to the ball before' };

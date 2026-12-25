@@ -16,12 +16,12 @@ try {
   for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 200)); }
   br = await chromium.launch(); mkdirSync(OUT, { recursive: true });
   const page = await (await br.newContext({ viewport: { width: 1500, height: 1100 }, serviceWorkers: 'block', reducedMotion: 'reduce' })).newPage();
-  await page.goto(`${url}#/balls`); await page.waitForSelector('.lb-card');
-  await page.addStyleTag({ content: '.lb-stage .sim-note, .lb-stage .lb-reset, .lb-stage__busy { display: none !important; }' });
-  for (const id of await page.locator('.lb-card').evaluateAll((els) => els.map((e) => e.dataset.id))) {
+  await page.goto(`${url}#/balls`); await page.waitForSelector('.ds-card');
+  await page.addStyleTag({ content: '.lb-stage .sim-note, .lb-stage .lb-reset, .ds-corner, .ds-tools { display: none !important; }' });
+  for (const id of await page.locator('.ds-card').evaluateAll((els) => els.map((e) => e.dataset.id))) {
     if (only.length && !only.includes(id)) continue;
-    await page.locator(`.lb-card[data-id="${id}"]`).click();
-    await page.waitForFunction((x) => { const s = document.querySelector('.lb-stage'); return s?.dataset.state === 'ready' && document.querySelector(`.lb-card[data-id="${x}"]`)?.getAttribute('aria-pressed') === 'true'; }, id, { timeout: 120000 });
+    await page.locator(`.ds-card[data-id="${id}"]`).click();
+    await page.waitForFunction((x) => { const s = document.querySelector('.lb-stage'); return s?.dataset.state === 'ready' && document.querySelector(`.ds-card[data-id="${x}"]`)?.getAttribute('aria-pressed') === 'true'; }, id, { timeout: 120000 });
     await page.waitForTimeout(2500);
     // the ball fills the card: a square round the middle of the picture
     const canvas = page.locator('.lb-3d__layer:not([data-hidden]) canvas').first(), png = (await canvas.screenshot()).toString('base64');

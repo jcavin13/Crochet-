@@ -1,20 +1,24 @@
 /** The lace ball designer (#/balls): an ornament ball in fine cotton, drawn at once, tried on its balloon, and written out. */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DesignerHeader } from '@/app/DesignerHeader';
-import { BALL_GENERATOR_VERSION, inTerms, type BallDesign, type BallPlan, type BallStyle } from '@/core/ball';
+import { DesignerShell, elsewhere, KeptFold, TAB_WORDS } from '@/app/DesignerShell';
+import { readText } from '@/app/PatternToRead';
+import { BALL_GENERATOR_VERSION, BALLOON_WARNING, inTerms, type BallDesign, type BallPlan } from '@/core/ball';
 import type { GeneratorCall } from '@/app/frozen/key';
+import { SeedNote } from '@/features/designer/contract';
 import { useSaveOpen } from '@/features/designer/DoilyDesigner';
 import { historyOf, record, redo, undo, type History } from '@/features/designer/history';
+import { GrowButton } from '@/features/film/GrowButton';
+import { inked } from '@/features/film/inked';
 import { ShapeBar } from '@/features/ornaments/ShapeBar';
-import { Button, Page, toast } from '@/ui';
-import { BallPicture } from './BallPicture';
+import { BALL_LABEL } from '@/features/sim/onBall';
+import { Button, toast } from '@/ui';
 import { Controls } from './Controls';
-import { Results, type ResultTab } from './Results';
-import { Facts, laidOf, Notes, Stage } from './Stage';
-import { Cards, SurpriseAgain, SurpriseBar, useInSight, type Lucky } from './Start';
+import { Chart, ChartPaper, Paper, PrintSheet, Threads, Written, type BallTab } from './Results';
+import { inShort, Notes, Stage, useStage, Warning, WARNING_SHORT } from './Stage';
+import { Designs, keptOf, looking, type Lucky } from './Start';
 import { change, cleanTitle, designOf, keepOf, surprised, withStyle, type BallsState } from './state';
+import { inksOf } from './threads';
 import { useBall, useBarred, useSurprises, type Near, type Shown } from './useBall';
-import { oneUnit } from './words';
 
 /** Changes of one control within this time are one step for Undo (dragging a slider, typing a name). */
 const TOGETHER_MS = 900;
@@ -46,19 +50,18 @@ export function BallDesigner({ state, setState, before }: { state: BallsState; s
   const design = useMemo(() => designOf(state), [state]), ball = useBall(design);
   const settled = !ball.busy && ball.near !== 'looking', keep = useMemo(() => keepOf(state), [state]), { next, stop, tried, calm } = useSurprises(keep, settled), barred = useBarred(design, settled && calm);
 
-  // "Surprise me": what was on the page before each press, so that there is a way back however often it is pressed
-  const [trail, setTrail] = useState<BallsState[]>([]), [drawing, setDrawing] = useState(false), pressed = useRef(false), now = useRef(state); now.current = state;
+  // "Surprise me": one step for Undo, like any other change
+  const [drawing, setDrawing] = useState(false), pressed = useRef(false), now = useRef(state); now.current = state;
   const onNext = useCallback(async () => {
     if (pressed.current) return;
     pressed.current = true; setDrawing(true);
     const got = await next(); pressed.current = false; setDrawing(false);
     if (got === 'stopped') return;
     if (got === 'none') { toast('No ball could be drawn with these choices. Let one of the kept ones go.', { tone: 'error' }); return; }
-    setTrail((t) => [...t.slice(-19), now.current]); commit(surprised(now.current, got.seed, got.plan.design));
+    commit(surprised(now.current, got.seed, got.plan.design));
   }, [next, commit]);
-  const onBack = trail.length ? () => { const p = trail[trail.length - 1]; setTrail(trail.slice(0, -1)); commit(p); } : undefined;
 
-  return <BallPage top={<ShapeBar now="ball" />} state={state} commit={commit} ball={ball} barred={barred} idle={settled && calm} lucky={{ onNext: () => void onNext(), onBack, busy: drawing, tried, onStop: stop }}
+  return <BallPage top={<ShapeBar now="ball" />} state={state} commit={commit} ball={ball} barred={barred} idle={settled && calm} lucky={{ onNext: () => void onNext(), busy: drawing, tried, onStop: stop }}
     undo={hist.past.length ? back : undefined} redo={hist.future.length ? again : undefined} />;
 }
 
@@ -66,52 +69,45 @@ export function BallDesigner({ state, setState, before }: { state: BallsState; s
 export const whatChanges = (a: BallDesign, b: BallDesign): Partial<BallDesign> => ({ ...(a.diameterCm === b.diameterCm ? {} : { diameterCm: b.diameterCm }), ...(a.order === b.order ? {} : { order: b.order }), ...((a.form ?? 0) === (b.form ?? 0) ? {} : { form: b.form ?? 0 }) });
 
 export interface BallPageProps {
-  state: BallsState; commit: (s: BallsState, key?: string) => void; ball: Shown & { near: Near | undefined }; barred: (d: BallDesign) => boolean; idle: boolean; lucky: Lucky; undo?: () => void; redo?: () => void; /** the choice of shape: balls are one of them */ top?: ReactNode;
+  state: BallsState; commit: (s: BallsState, key?: string) => void; ball: Shown & { near: Near | undefined }; barred: (d: BallDesign) => boolean; idle: boolean; lucky: Lucky; undo?: () => void; redo?: () => void; /** the choice of shape: balls are one of them */ top?: ReactNode; /** the tab to begin with */ tab?: BallTab;
 }
 /** The page for what is known so far. Without work of its own, so that it can be looked at in any state (page.test.tsx). */
-export function BallPage({ state, commit, ball, barred, idle, lucky, top, undo: onUndo, redo: onRedo }: BallPageProps) {
-  const [tab, setTab] = useState<ResultTab>('pattern'), design = useMemo(() => designOf(state), [state]), plan = ball.plan, final = ball.stage === 'tried' && !ball.busy;
+export function BallPage({ state, commit, ball, barred, idle, lucky, top, tab: first = 'change', undo: onUndo, redo: onRedo }: BallPageProps) {
+  const [tab, setTab] = useState<BallTab>(first), [charted, setCharted] = useState(first === 'chart'), [paper, setPaper] = useState<'pattern' | 'chart' | null>(null), design = useMemo(() => designOf(state), [state]), plan = ball.plan, final = ball.stage === 'tried' && !ball.busy, { terms, units } = state;
   // the last ball that has been on its balloon: its picture stays until the next is ready
   const kept = useRef<BallPlan | null>(null); if (final && plan) kept.current = plan;
-  const tried = final ? plan : kept.current, laid = useMemo(() => (tried ? laidOf(tried) : null), [tried?.rounds, tried?.finishedCm]); // eslint-disable-line react-hooks/exhaustive-deps
-  const text = useMemo(() => (plan ? inTerms(plan.text, state.terms) : ''), [plan, state.terms]);
-  const call = useMemo(() => callOf(state), [state]), { actions, open } = useSaveOpen(text, { call });
-  const [bar, seen] = useInSight(), results = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null);
-  const show = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  const pick = (s: BallStyle) => commit(withStyle(state, s));
+  const tried = final ? plan : kept.current, at = useStage(ball, tried, design);
+  const text = useMemo(() => (plan ? inTerms(plan.text, terms) : ''), [plan, terms]);
+  const call = useMemo(() => callOf(state), [state]), { save, open } = useSaveOpen(text, { call });
+  const pick = (t: BallTab) => { if (t === 'chart') setCharted(true); setTab(t); };
+  const wait = <p className="ds-small" role="status">Working it out…</p>;
   return (
-    <Page wide className="dz-page ht-page lb-page">
-      <DesignerHeader page="balls" kind="ball" picker={top} toolsRef={bar}
-        surprise={{ onClick: lucky.onNext, busy: lucky.busy }} history={{ undo: onUndo, redo: onRedo }}
-        actions={<fieldset className="lb-actions" disabled={!final} aria-label="Save and open">{actions}</fieldset>}
-        how={<>
-          <p>A lace ball is an ornament in fine cotton. The lace is crocheted, wetted with starch or fabric stiffener and dried on a balloon. Then the balloon is let down and taken out.</p>
-          <p>Every round is made as wide as the ball is there. Each ball is tried on its balloon before the pattern is ready: that gives the size to blow the balloon up to, and shows which rounds would lie too tight or too full.</p>
-          <p>Surprise me keeps what you have chosen yourself and draws the rest. Sizes come from usual stitch sizes, so they are estimates.</p>
-        </>}>
-        <SurpriseBar state={state} lucky={lucky} onState={commit} />
-      </DesignerHeader>
-      <Cards state={state} onPick={pick} idle={idle} />
-      <div className="lb-main">
-        <div className="lb-show" ref={stage}>
-          <Stage shown={ball} tried={tried} design={design} balloon={state.balloon} units={state.units} />
-          <div className="ui-card lb-about">
-            <p className="ht-hat__name">{design.title}</p>
-            <Facts shown={ball} units={state.units}><SurpriseAgain lucky={lucky} seen={seen} /></Facts>
-            <Notes shown={ball} near={ball.near} design={design} units={state.units} onTake={(d) => commit(change(state, whatChanges(state.design, d)))} />
-            {ball.error && onUndo && <Button size="sm" onClick={onUndo}>Undo the last change</Button>}
-          </div>
-        </div>
-        <div className="lb-mini ui-card" aria-label="The ball in short" role="group">
-          <span className="lb-mini__pic">{plan && <BallPicture plan={plan} balloon={state.balloon} />}</span>
-          <span className="lb-mini__text"><strong>{plan ? `${final ? '' : 'About '}${oneUnit(plan.finishedCm, state.units)}` : '…'}</strong><span>{ball.error ? 'Cannot be made' : !final ? 'Working…' : ball.near !== undefined ? 'Lies badly' : 'Lies well'}</span></span>
-          <Button size="sm" onClick={() => show(stage.current)}>Ball</Button><Button size="sm" onClick={() => { setTab('pattern'); show(results.current); }}>Pattern</Button>
-        </div>
-        <div className="lb-controls"><Controls state={state} commit={commit} barred={barred} /></div>
-        <div ref={results} className="lb-outcome">
-          {plan && <Results plan={plan} text={text} final={final} laid={laid} title={state.design.title} onTitle={(t) => commit({ ...state, design: { ...state.design, title: cleanTitle(t) } }, 'title')} terms={state.terms} onTerms={(terms) => commit({ ...state, terms })} units={state.units} balloon={state.balloon} tab={tab} onTab={setTab} open={open} />}
-        </div>
-      </div>
-    </Page>
+    <DesignerShell<BallTab> page="balls" kind="ball" className="ht-page lb-page" kinds={top} ready={final}
+      onCrochet={() => open('counter')} first={{ key: 'ball', body: <>{text && readText(text).before.map((t) => <p key={t}>{t}</p>)}<Warning /></> }}
+      print={[{ label: 'The pattern', onSelect: () => setPaper('pattern') }, { label: 'The chart', onSelect: () => setPaper('chart') }]} onSave={save} more={elsewhere(open, text)}
+      piece={{ label: 'The ball', name: design.title, line: inShort(plan, ball.stage === 'tried', units),
+        picture: <Stage shown={ball} tried={tried} design={design} balloon={state.balloon} units={units} at={at} />,
+        corner: at.laid && !at.behind && <GrowButton size="sm" className="ds-grow" pattern={inked(at.laid.pattern, inksOf(design))} params={at.laid.params} title={design.title} />,
+        busy: lucky.busy ? { words: looking(lucky.tried), alone: true, stop: lucky.onStop, stopLabel: 'Stop looking and keep this ball' } : at.words ? { words: at.words } : undefined,
+        bad: ball.error ? 'cannot be made' : final && ball.near !== undefined ? 'lies badly' : undefined }}
+      surprise={{ onClick: lucky.onNext, busy: lucky.busy }} history={{ undo: onUndo, redo: onRedo }}
+      safety={{ short: WARNING_SHORT, whole: <p>{BALLOON_WARNING}</p> }}
+      notes={<><Notes shown={ball} near={ball.near} design={design} units={units} onTake={(d) => commit(change(state, whatChanges(state.design, d)))} />{ball.error && onUndo && <Button size="sm" onClick={onUndo}>Undo the last change</Button>}</>}
+      designs={<Designs state={state} onPick={(s) => commit(withStyle(state, s))} idle={idle} />}
+      tab={tab} onTab={pick} tabs={[
+        { id: 'change', label: TAB_WORDS.change, panel: <Controls state={state} commit={commit} barred={barred} onTitle={(t) => commit({ ...state, design: { ...state.design, title: cleanTitle(t) } }, 'title')}
+          surprise={<KeptFold kept={keptOf(state, commit)} seed={state.seed !== undefined && <SeedNote seed={state.seed} />} />} /> },
+        { id: 'pattern', label: TAB_WORDS.pattern, panel: plan ? <Written plan={plan} shown={ball} text={text} final={final} terms={terms} onTerms={(t) => commit({ ...state, terms: t })} units={units} /> : wait },
+        { id: 'chart', label: TAB_WORDS.chart, panel: charted && (plan ? <Chart plan={plan} final={final} /> : wait) },
+        { id: 'thread', label: 'Thread', panel: tab === 'thread' && (plan ? <Threads plan={plan} laid={at.laid} /> : wait) },
+      ]}
+      how={<>
+        <p>A lace ball is an ornament in fine cotton. The lace is crocheted, wetted with starch or fabric stiffener and dried on a balloon. Then the balloon is let down and taken out.</p>
+        <p>Every round is made as wide as the ball is there. Each ball is tried on its balloon before the pattern is ready: that gives the size to blow the balloon up to, and shows which rounds would lie too tight or too full.</p>
+        <p>The picture: {BALL_LABEL} Drag it to turn it.</p>
+        <p>Surprise me keeps what you have chosen yourself and draws the rest. Sizes come from usual stitch sizes, so they are estimates.</p>
+      </>}>
+      {paper && plan && <Paper onDone={() => setPaper(null)}>{paper === 'pattern' ? <PrintSheet plan={plan} text={text} units={units} balloon={state.balloon} terms={terms} /> : <ChartPaper plan={plan} terms={terms} />}</Paper>}
+    </DesignerShell>
   );
 }

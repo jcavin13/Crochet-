@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Round lace: doily, before and after (sketch)</title>
+<style>
+:root{--bg:#f4efe4;--sunk:#ebe4d5;--surface:#fffcf5;--border:#ddd3c0;--ink:#2a241d;--ink2:#554b3f;--ink3:#706455;--accent:#a3412a;--soft:#f3dfd5;--ok:#00704f;--oksoft:#d4ede4}
+*{box-sizing:border-box}body{margin:0;padding:24px;background:#8a8a8a;font:14px/1.4 system-ui,sans-serif;color:var(--ink)}
+h1{font:600 22px Georgia,serif;color:#fff;margin:0 0 4px}p.lead{color:#fff;margin:0 0 20px;max-width:900px}
+h2{font:600 16px system-ui;color:#fff;margin:28px 0 10px}
+.row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.cap{color:#fff;font-weight:600;margin:0 0 6px}
+.phone{width:390px;height:844px;background:var(--bg);position:relative;overflow:hidden;border-radius:6px}
+.desk{width:960px;height:600px;background:var(--bg);position:relative;overflow:hidden;border-radius:6px;display:flex}
+.top{height:52px;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid var(--border)}
+.logo{width:28px;height:28px;border-radius:7px;background:var(--accent)}
+.brand{font:700 15px Georgia,serif;flex:1}
+.ic{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;font-weight:700;color:var(--ink2);background:var(--surface)}
+.pad{padding:12px 16px}
+.h1{font:700 22px Georgia,serif}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-weight:600;white-space:nowrap}
+.btn.p{background:var(--accent);border-color:var(--accent);color:#fffaf2}
+.btn.s{background:var(--soft);border-color:#e3bfb0}
+.seg{display:flex;background:var(--sunk);border:1px solid var(--border);border-radius:10px;padding:3px}
+.seg span{flex:1;text-align:center;padding:9px 6px;border-radius:8px;font-weight:600;color:var(--ink2)}
+.seg .on{background:var(--surface);color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px}
+.muted{color:var(--ink3);font-size:13px}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--border);margin:10px 0}
+.tabs span{padding:8px 2px;font-weight:600;color:var(--ink3)}.tabs .on{color:var(--ink);border-bottom:2px solid var(--accent)}
+.chip{display:inline-grid;place-items:center;min-width:44px;height:44px;border-radius:22px;border:1px solid var(--border);background:var(--surface);font-weight:600}
+.chip.on{background:var(--soft);border-color:var(--accent)}
+.flat{display:inline-block;background:var(--oksoft);color:var(--ok);font-weight:700;font-size:12px;border-radius:10px;padding:2px 8px}
+.doily{border-radius:50%;background:
+ radial-gradient(circle,transparent 0 12%,#7fa9a0 12% 13%,transparent 13% 27%,#7fa9a0 27% 28%,transparent 28% 43%,#7fa9a0 43% 44%,transparent 44% 58%,#7fa9a0 58% 59%,transparent 59% 68%,#5d8f85 68% 70%,transparent 70%),
+ repeating-conic-gradient(#b9d8d0 0 3deg,#e3f1ed 3deg 30deg);border:1px dashed #5d8f85}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:60px;background:var(--surface);border-top:1px solid var(--border);display:flex}
+.tabbar span{flex:1;text-align:center;padding-top:34px;font-size:11px;color:var(--ink2);position:relative}
+.tabbar span:before{content:"";position:absolute;left:50%;top:10px;width:20px;height:20px;margin-left:-10px;border:2px solid currentColor;border-radius:5px}
+.tabbar .on{color:var(--accent);font-weight:700}
+.sticky{position:absolute;left:12px;right:12px;bottom:68px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 24px rgb(60 40 20/.18)}
+.note{position:absolute;background:#fff3a8;border:1px solid #c9b000;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:600;max-width:190px;z-index:5}
+.rail{width:150px;background:var(--sunk);padding:12px 10px;font-size:12px;flex:none}
+.rail div{padding:5px 8px;border-radius:7px;color:var(--ink2)}.rail .on{background:var(--surface);color:var(--ink);font-weight:700}.rail .sub{padding-left:22px;font-size:11px}
+.rail .new:after{content:" New";color:var(--accent);font-size:9px;font-weight:700}
+.main{flex:1;padding:14px 18px;min-width:0}
+.stat{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:6px 8px;font-size:10px;color:var(--ink3)}.stat b{display:block;font-size:14px;color:var(--ink)}
+.layer{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--border)}
+.num{width:24px;height:24px;border-radius:50%;background:var(--sunk);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.grow{flex:1;min-width:0}
+</style></head><body>
+<h1>Round lace: doily. Before and after</h1>
+<p class="lead">A sketch, not a build. Before is drawn from the running app at 390 × 844 and 1440 × 900 (the computer is shown at two thirds). Yellow notes say what changed. Words and stitches of the pattern are untouched.</p>
+
+<h2>Phone</h2>
+<div class="row">
+<div><p class="cap">Before: the first screen is settings; the doily is a 40 px thumb</p>
+<div class="phone">
+ <div class="top"><div class="logo"></div><div class="brand">Crochet Tools</div><div class="ic">◐</div></div>
+ <div class="pad">
+  <div style="display:flex;align-items:center;gap:8px"><div class="h1" style="flex:1">Round lace</div><span class="btn p">Save</span><span class="btn">···</span></div>
+  <p class="muted" style="margin:8px 0">Lace rounds from the centre out, every round sized to lie flat. <b style="color:var(--accent)">How this works ⌄</b></p>
+  <div class="seg"><span class="on">Doily</span><span>Snowflake</span><span>Mandala</span></div>
+  <div style="display:flex;gap:8px;margin-top:8px"><span class="btn">▦ Designs</span><span class="btn s">✦ Surprise me</span><span style="flex:1"></span><span class="btn">↶</span><span class="btn">↷</span></div>
+  <div class="tabs"><span class="on">Layers</span><span>Chart &amp; pattern</span></div>
+  <div class="card">
+   <div style="display:flex;gap:8px"><div class="grow"><b>Repeats around</b><div class="muted">12-fold symmetry: every round is 12 identical repeats</div></div><span class="btn">‹ &nbsp;<b>12</b>&nbsp; ›</span></div>
+   <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="muted">Usual:</span><span class="chip">4</span><span class="chip">5</span><span class="chip">6</span><span class="chip">8</span><span class="chip">10</span><span class="chip on">12</span><span class="chip">16</span><span class="muted"><i>unusual:</i></span><span class="chip">7</span><span class="chip">9</span><span class="chip">11</span></div>
+   <p style="margin:12px 0 4px"><b>◉ Mirror symmetry</b></p>
+   <p class="muted" style="margin:0">Every zone reads the same both ways. Turn off for leaning wings, one-way flames, ramps and a whorl.</p>
+   <p class="muted">Keeps the design's character: <span class="chip">3</span> <span class="chip">4</span></p>
+   <p class="muted">Changing it works out every unlocked layer again for the new count…</p>
+  </div>
+ </div>
+ <div class="card sticky"><div class="doily" style="width:40px;height:40px"></div><div class="grow"><span class="flat">● Lies flat</span> 9 rnds<div class="muted">≈ 8.4 cm</div></div><span class="btn p">Chart ›</span></div>
+ <div class="tabbar"><span>Home</span><span class="on">Design</span><span>Patterns</span><span>Counter</span><span>Settings</span></div>
+ <div class="note" style="right:8px;top:60px">Theme switch holds the only free place in the bar</div>
+ <div class="note" style="left:130px;top:262px">Result tab has a different name on every designer</div>
+ <div class="note" style="left:60px;top:708px">The piece: 40 px</div>
+</div></div>
+
+<div><p class="cap">After: the doily first, pinned; choices scroll under it</p>
+<div class="phone">
+ <div class="top"><div class="logo"></div><div class="brand">Crochet Tools</div><div class="ic">?</div></div>
+ <div class="pad" style="padding-bottom:0">
+  <div style="display:flex;align-items:center;gap:8px"><div class="h1" style="flex:1">Round lace</div><span class="btn p">Save</span><span class="btn">···</span></div>
+  <div class="seg" style="margin-top:8px"><span class="on">Doily</span><span>Snowflake</span><span>Mandala</span></div>
+ </div>
+ <div style="margin:10px 16px 0;background:#8fa9b8;border-radius:14px;height:210px;display:flex;align-items:center;justify-content:center;position:relative">
+  <div class="doily" style="width:180px;height:180px;background-color:#eef5f3"></div>
+  <div style="position:absolute;left:10px;bottom:8px;background:var(--surface);border-radius:10px;padding:3px 8px;font-size:12px"><span class="flat">● Lies flat</span> 9 rounds · about 8.4 cm</div>
+  <div style="position:absolute;right:8px;top:8px;display:flex;gap:6px"><span class="ic">↶</span><span class="ic">↷</span></div>
+ </div>
+ <div class="pad" style="padding-top:0">
+  <div class="tabs"><span class="on">Design</span><span>Pattern</span><span>Chart</span><span>3D</span></div>
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><b class="grow">Start from a design</b><span class="btn s" style="height:36px">✦ Surprise me</span></div>
+  <div style="display:flex;gap:8px;overflow:hidden">
+   <div class="card" style="padding:6px;text-align:center;flex:none;width:92px;border-color:var(--accent)"><div class="doily" style="width:60px;height:60px;margin:auto"></div><b style="font-size:12px">Shell doily</b></div>
+   <div class="card" style="padding:6px;text-align:center;flex:none;width:92px"><div class="doily" style="width:60px;height:60px;margin:auto;filter:hue-rotate(60deg)"></div><b style="font-size:12px">Pineapple</b></div>
+   <div class="card" style="padding:6px;text-align:center;flex:none;width:92px"><div class="doily" style="width:60px;height:60px;margin:auto;filter:hue-rotate(200deg)"></div><b style="font-size:12px">Star</b></div>
+   <div class="card" style="padding:6px;text-align:center;flex:none;width:92px"><div class="doily" style="width:60px;height:60px;margin:auto;filter:hue-rotate(300deg)"></div><b style="font-size:12px">Web</b></div>
+  </div>
+  <div class="card" style="margin-top:10px">
+   <div style="display:flex;gap:8px;align-items:center"><div class="grow"><b>Repeats around</b><div class="muted">How many times each round repeats</div></div><span class="btn">‹ &nbsp;<b>12</b>&nbsp; ›</span></div>
+  </div>
+  <div class="card" style="margin-top:10px;padding-top:6px;padding-bottom:4px">
+   <b>Rounds</b> <span class="muted">centre out</span>
+   <div class="layer"><span class="num">1</span><b class="grow">Centre</b><span class="muted">0.9 cm</span> ›</div>
+   <div class="layer"><span class="num">2</span><b class="grow">Spokes</b><span class="muted">2.1 cm</span> ›</div>
+  </div>
+ </div>
+ <div class="card sticky" style="padding:8px"><span class="btn" style="flex:1">Count along</span><span class="btn p" style="flex:1.4">See the pattern ›</span></div>
+ <div class="tabbar"><span>Home</span><span class="on">Design</span><span>Patterns</span><span>Counter</span><span>Settings</span></div>
+ <div class="note" style="right:8px;top:60px">Help, on every page. Theme lives in Settings</div>
+ <div class="note" style="left:20px;top:170px">Piece on the first screen; shrinks to 96 px when one scrolls, never leaves</div>
+ <div class="note" style="left:150px;top:396px">Same four tab names on every designer</div>
+ <div class="note" style="left:200px;top:640px">One line per round; details on tap. "Lies flat" said once, on the piece</div>
+ <div class="note" style="left:20px;top:700px">Same two buttons on every designer</div>
+</div></div>
+</div>
+
+<h2>Computer</h2>
+<div class="row">
+<div><p class="cap">Before</p>
+<div class="desk">
+ <div class="rail"><div><b>Crochet Tools</b></div><div>Home</div><div class="on">Design</div>
+  <div class="sub" style="color:var(--accent)">Round lace</div><div class="sub">Edgings</div><div class="sub">Squares and motifs</div><div class="sub">Blankets</div><div class="sub new">Lace ornaments</div><div class="sub new">Name snowflakes</div><div class="sub new">Tiny village</div><div class="sub new">Hats</div><div class="sub new">Lace shawls</div><div class="sub new">Stuffed animals</div><div class="sub new">Breeding</div><div class="sub">Amigurumi</div><div class="sub new">From a drawing</div><div class="sub new">Maths in yarn</div><div class="sub new">Pixel pictures</div>
+  <div>Patterns</div><div>Counter</div><div>Settings</div></div>
+ <div class="main">
+  <div style="display:flex;align-items:center;gap:8px"><div class="h1" style="flex:1">Round lace: <span style="font-weight:400">doily</span></div><span class="btn p" style="height:32px">Save to my patterns</span><span class="btn" style="height:32px">··· Open in…</span></div>
+  <p class="muted" style="margin:4px 0">Lace rounds from the centre out, every round sized to lie flat. How this works ⌄</p>
+  <div class="seg" style="width:220px"><span class="on">Doily</span><span>Snowflake</span><span>Mandala</span></div>
+  <div style="display:flex;gap:6px;margin:6px 0"><span class="btn" style="height:32px">▦ Start from a design</span><span class="btn s" style="height:32px">✦ Surprise me</span><span class="btn" style="height:32px">↶</span><span class="btn" style="height:32px">↷</span></div>
+  <div style="display:flex;gap:12px">
+   <div style="width:270px;flex:none">
+    <div class="card" style="font-size:12px"><b>Repeats around</b> ‹ 12 ›<div class="muted">Usual: 4 5 6 8 10 12 16 · unusual: 7 9 11</div><p style="margin:6px 0"><b>◉ Mirror symmetry</b></p><div class="muted">Every zone reads the same both ways… Keeps the design's character: 3 4 6 24. Changing it works out every unlocked layer again…</div></div>
+    <div class="card" style="font-size:12px;margin-top:8px"><b>Layers</b> <span class="muted">centre out · tap one for its numbers</span>
+     <div class="layer"><span class="num">1</span><div class="grow"><b>Centre</b> <span class="flat">● Flat</span><div class="muted">12 dc into a magic ring — chosen to lie flat</div></div></div>
+     <div class="layer"><span class="num">2</span><div class="grow"><b>Spokes</b> <span class="flat">● Flat</span><div class="muted">dc spokes with ch 2 between — chosen to lie flat</div></div></div>
+    </div>
+   </div>
+   <div class="grow">
+    <div style="display:flex;gap:6px"><div class="stat">ROUNDS<b>9</b></div><div class="stat">STITCHES<b>216</b></div><div class="stat">ACROSS (EST.)<b>8.4 cm</b></div><div class="stat">YARN<b>≈ 9.2 m</b></div></div>
+    <div class="card" style="margin-top:8px;height:330px;display:grid;place-items:center"><div class="doily" style="width:300px;height:300px"></div></div>
+   </div>
+  </div>
+ </div>
+ <div class="note" style="left:6px;top:330px">15 tool names, 11 marked New</div>
+ <div class="note" style="left:470px;top:150px">Picture starts at 354 px; scrolls away with the page</div>
+</div></div>
+
+<div><p class="cap">After</p>
+<div class="desk">
+ <div class="rail"><div><b>Crochet Tools</b></div><div>Home</div><div class="on">Design</div>
+  <div class="sub" style="color:var(--accent)">Lace for the home</div><div class="sub">Blankets and squares</div><div class="sub">Ornaments</div><div class="sub">To wear</div><div class="sub">Toys</div><div class="sub">Maths in yarn</div><div class="sub">Pictures</div>
+  <div>Patterns</div><div>Counter</div><div>Settings</div><div style="margin-top:150px">? Help and words</div></div>
+ <div class="main">
+  <div style="display:flex;align-items:center;gap:8px"><div class="h1" style="flex:1">Round lace: <span style="font-weight:400">doily</span></div><span class="btn" style="height:32px">Count along</span><span class="btn p" style="height:32px">Save to my patterns</span><span class="btn" style="height:32px">···</span></div>
+  <div style="display:flex;gap:8px;align-items:center;margin:6px 0"><div class="seg" style="width:220px"><span class="on">Doily</span><span>Snowflake</span><span>Mandala</span></div><span class="btn s" style="height:32px">✦ Surprise me</span><span class="btn" style="height:32px">↶</span><span class="btn" style="height:32px">↷</span></div>
+  <div style="display:flex;gap:12px">
+   <div style="width:300px;flex:none">
+    <b style="font-size:12px">Start from a design</b>
+    <div style="display:flex;gap:6px;margin:4px 0 8px"><div class="card" style="padding:4px;border-color:var(--accent)"><div class="doily" style="width:52px;height:52px"></div></div><div class="card" style="padding:4px"><div class="doily" style="width:52px;height:52px;filter:hue-rotate(60deg)"></div></div><div class="card" style="padding:4px"><div class="doily" style="width:52px;height:52px;filter:hue-rotate(200deg)"></div></div><div class="card" style="padding:4px"><div class="doily" style="width:52px;height:52px;filter:hue-rotate(300deg)"></div></div></div>
+    <div class="card" style="font-size:12px"><b>Repeats around</b> ‹ 12 › <span class="muted">· More choices ⌄</span></div>
+    <div class="card" style="font-size:12px;margin-top:8px;padding-bottom:4px"><b>Rounds</b> <span class="muted">centre out</span>
+     <div class="layer"><span class="num">1</span><b class="grow">Centre</b><span class="muted">0.9 cm</span> ›</div>
+     <div class="layer"><span class="num">2</span><b class="grow">Spokes</b><span class="muted">2.1 cm</span> ›</div>
+     <div class="layer"><span class="num">3</span><b class="grow">Shells</b><span class="muted">3.1 cm</span> ›</div>
+     <div class="layer"><span class="num">4</span><b class="grow">Chain-loop mesh</b><span class="muted">4.0 cm</span> ›</div>
+     <div class="layer"><span class="num">5</span><b class="grow">Growing arches</b><span class="muted">4.9 cm</span> ›</div>
+    </div>
+   </div>
+   <div class="grow">
+    <div class="tabs" style="margin-top:0"><span class="on">Piece</span><span>Pattern</span><span>Chart</span><span>3D</span></div>
+    <div class="card" style="height:340px;display:grid;place-items:center;position:relative"><div class="doily" style="width:300px;height:300px"></div>
+     <div style="position:absolute;left:10px;bottom:8px;font-size:12px"><span class="flat">● Lies flat</span> 9 rounds · 216 stitches · about 8.4 cm · ≈ 9.2 m</div></div>
+   </div>
+  </div>
+ </div>
+ <div class="note" style="left:6px;top:215px">Seven groups, the Design page's own headings; no New marks here</div>
+ <div class="note" style="left:6px;top:420px">Help always in reach</div>
+ <div class="note" style="left:640px;top:96px">Picture from 150 px, stays pinned while the left column scrolls; numbers in one line under it</div>
+ <div class="note" style="left:170px;top:106px">Starting designs as pictures, as on Hats and Shawls</div>
+</div></div>
+</div>
+</body></html>

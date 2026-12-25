@@ -1,66 +1,44 @@
 /** The written pattern with what comes after the crochet, its chart, the form to print, the thread, and the pages to print. */
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { TermsNote } from '@/app/TermsNote';
-import { WrittenText } from '@/app/WrittenText';
+import { Fragment, useMemo, useState } from 'react';
+import { PatternPanel } from '@/app/PatternToRead';
 import { fitted, makingForm, makingUp, pieceText, sheetsOf, type FormPlan } from '@/core/form';
 import { compilePattern, copyIn } from '@/core/notation';
 import type { Laid } from '@/features/balls/OnBall';
-import { Before, Paper } from '@/features/balls/Results';
+import { ChartSheet } from '@/features/chart/ChartSheet';
 import { ChartView } from '@/features/chart/ChartView';
 import { copyText } from '@/features/designer/DoilyDesigner';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
-import { Badge, Button, SegmentedControl, Tabs } from '@/ui';
+import { SegmentedControl } from '@/ui';
 import { FormPicture } from './FormPicture';
 import { SheetPicture } from './FormSheets';
-import { formLine, inksOf, Safety, safetyOf, thread } from './Stage';
+import { Facts, formLine, inksOf, Safety, safetyOf, thread } from './Stage';
 import type { Terms, Units } from './state';
-import { both, ITS_FORM, THING } from './words';
+import type { Shown } from './useForm';
+import { both, ITS_FORM } from './words';
 
-export type ResultTab = 'pattern' | 'chart' | 'form' | 'thread';
+export type FormTab = 'change' | 'pattern' | 'chart' | 'form' | 'thread';
+const Wait = () => <p className="ds-small" role="status">Working it out…</p>;
 
-export function Results({ plan, text, final, laid, title, onTitle, terms, onTerms, units, paint, tab, onTab, open }: {
-  plan: FormPlan; /** in the terms chosen */ text: string; /** tried on its form: this is the pattern */ final: boolean; laid: Laid | null;
-  title: string; onTitle: (t: string) => void; terms: Terms; onTerms: (t: Terms) => void; units: Units; paint: string; tab: ResultTab; onTab: (t: ResultTab) => void; open: (feature: string) => void;
-}) {
-  const d = plan.design, thing = THING[d.shape], jar = d.shape === 'lantern', [chart, setChart] = useState(false), [paper, setPaper] = useState<'pattern' | 'form' | null>(null), [half, setHalf] = useState('0'), k = plan.pieces.length > 1 ? Number(half) : 0;
-  const drawn = useMemo(() => (chart && final ? compilePattern(pieceText(plan, k)).pattern ?? null : null), [chart, final, plan.pieces, k]), sheets = useMemo(() => (final ? sheetsOf(plan) : []), [final, plan.pieces, d.title]); // eslint-disable-line react-hooks/exhaustive-deps
-  const wait = <p className="ht-wait small muted" role="status">Working it out…</p>, words: Record<ResultTab, string> = { pattern: 'Pattern', chart: 'Chart', form: jar ? 'The jar' : 'The form', thread: 'Thread' };
-  const panel = (id: ResultTab, content: ReactNode) => <div role="tabpanel" aria-label={words[id]} hidden={tab !== id} className="ht-panel">{content}</div>;
-  return (
-    <section className="ui-card ht-results" aria-label="Pattern, form and thread">
-      <Tabs<ResultTab> label="Pattern, form and thread" value={tab} onChange={(t) => { if (t === 'chart') setChart(true); onTab(t); }} tabs={(Object.keys(words) as ResultTab[]).map((id) => ({ id, label: words[id] }))} />
-      {panel('pattern', <>
-        <label className="ui-field"><span className="ui-field__label">Name of the {thing}</span><input className="ui-input" value={title} onChange={(e) => onTitle(e.target.value)} /></label>
-        <div className="ht-btns">
-          {final ? <Badge tone="ok" dot>Checked: every round counts out</Badge> : <Badge tone="outline">Being tried on its {ITS_FORM[d.shape]}…</Badge>}
-          <span className="spacer" />
-          <SegmentedControl<Terms> label="Pattern written in" value={terms} onChange={onTerms} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
-        </div>
-        {!final && <p className="ht-note">This is a first draft: the stitches may still change until it has been tried on.</p>}
-        <TermsNote text={text} />
-        <Safety shape={d.shape} />
-        <Before text={text} />
-        <WrittenText className="dz-code ht-code" ariaLabel="The written pattern" text={text} />
-        <Making plan={plan} terms={terms} />
-        <div className="ht-btns">
-          <Button variant="primary" icon="counter" disabled={!final} onClick={() => open('counter')}>Crochet it with the counter</Button>
-          <Button icon="pattern" disabled={!final} onClick={() => setPaper('pattern')}>Print</Button>
-          <Button icon="copy" disabled={!final} onClick={() => copyText(text)}>Copy</Button>
-          <Button icon="edit" disabled={!final} onClick={() => open('editor')}>Open in the editor</Button>
-        </div>
-      </>)}
-      {panel('chart', chart && (drawn ? <>
-        {plan.pieces.length > 1 && <SegmentedControl label="Which half" value={half} onChange={setHalf} options={plan.pieces.map((p, i) => ({ value: String(i), label: p.name ?? '' }))} />}
-        <div className="ht-chart"><ChartView pattern={drawn} params={plan.params} /></div>
-        <p className="ht-note">{chartNote(plan)}</p>
-      </> : wait))}
-      {panel('form', tab === 'form' && (final ? <TheForm plan={plan} sheets={sheets} units={units} onPrint={() => setPaper('form')} /> : wait))}
-      {panel('thread', tab === 'thread' && (laid ? <YarnPanel pattern={laid.pattern} params={laid.params} defaultOpen title={null} colorLabels={Object.fromEntries(inksOf(d).map((i) => [i.mark, { label: i.color.name, css: i.color.hex }]))} /> : wait))}
-      {paper === 'pattern' && <Paper onDone={() => setPaper(null)}><PrintSheet plan={plan} text={text} units={units} paint={paint} terms={terms} /></Paper>}
-      {paper === 'form' && <Paper onDone={() => setPaper(null)}><FormPaper plan={plan} units={units} /></Paper>}
-    </section>
-  );
+/** The written pattern, with what it takes above it and what comes after the crochet below. */
+export function Written({ plan, shown, text, final, terms, onTerms, units }: { plan: FormPlan; shown: Shown; /** in the terms chosen */ text: string; /** tried on its form: this is the pattern */ final: boolean; terms: Terms; onTerms: (t: Terms) => void; units: Units }) {
+  const d = plan.design;
+  return <PatternPanel text={text} ready={final} checked="Checked: every round counts out" draft={{ badge: `Being tried on its ${ITS_FORM[d.shape]}…`, note: 'This is a first draft: the stitches may still change until it has been tried on.' }} terms={terms} onTerms={onTerms} onCopy={() => copyText(text)}
+    needs={{ now: `about ${Math.ceil(plan.threadM)}\u00a0m of thread, estimated`, body: <Facts shown={shown} units={units} /> }} safety={<Safety shape={d.shape} />} threads={inksOf(d).map((i) => ({ mark: i.mark, ...i.color }))} finishing={<Making plan={plan} terms={terms} />} />;
 }
+export function Chart({ plan, final }: { plan: FormPlan; final: boolean }) {
+  const [half, setHalf] = useState('0'), k = plan.pieces.length > 1 ? Number(half) : 0, drawn = useMemo(() => (final ? compilePattern(pieceText(plan, k)).pattern ?? null : null), [final, plan.pieces, k]); // eslint-disable-line react-hooks/exhaustive-deps
+  return drawn ? <>
+    {plan.pieces.length > 1 && <SegmentedControl label="Which half" value={half} onChange={setHalf} options={plan.pieces.map((p, i) => ({ value: String(i), label: p.name ?? '' }))} />}
+    <div className="ht-chart"><ChartView pattern={drawn} params={plan.params} /></div>
+    <p className="ds-small">{chartNote(plan)}</p>
+  </> : <Wait />;
+}
+/** The chart on paper; an egg has one for each half. */
+export function ChartPaper({ plan, terms }: { plan: FormPlan; terms: Terms }) {
+  const all = useMemo(() => plan.pieces.flatMap((p, k) => { const c = compilePattern(pieceText(plan, k)).pattern; return c ? [{ name: p.name, pattern: c }] : []; }), [plan]);
+  return <div className="lb-sheet">{all.map((c, k) => <ChartSheet key={k} pattern={c.pattern} params={plan.params} terms={terms} title={`${plan.design.title}${all.length > 1 && c.name ? `: ${c.name.toLowerCase()}` : ''}`} note={chartNote(plan)} colours={inksOf(plan.design).length > 1} />)}</div>;
+}
+export const Threads = ({ plan, laid }: { plan: FormPlan; laid: Laid | null }) => (laid ? <YarnPanel pattern={laid.pattern} params={laid.params} defaultOpen title={null} colorLabels={Object.fromEntries(inksOf(plan.design).map((i) => [i.mark, { label: i.color.name, css: i.color.hex }]))} /> : <Wait />);
 function chartNote(p: FormPlan): string {
   switch (p.design.shape) {
     case 'lantern': return 'Seen from the top edge, laid flat. On the jar every round is as wide as the first.';
@@ -70,17 +48,22 @@ function chartNote(p: FormPlan): string {
   }
 }
 
-/** How the form is made or measured, with the card to print. */
-function TheForm({ plan, sheets, units, onPrint }: { plan: FormPlan; sheets: ReturnType<typeof sheetsOf>; units: Units; onPrint: () => void }) {
-  const cards = sheets.filter((s) => s.kind === 'card').length, rings = sheets.length - cards, what = cards ? (rings ? 'The card and the ring' : 'The card') : 'The ring and the outline';
+/** What there is to print at true size: "The card", "The card and the ring", "The ring and the outline"; nothing for a jar. */
+export function sheetWords(plan: FormPlan): string | null {
+  const sheets = sheetsOf(plan), cards = sheets.filter((s) => s.kind === 'card').length; if (!sheets.length) return null;
+  return cards ? (sheets.length > cards ? 'The card and the ring' : 'The card') : 'The ring and the outline';
+}
+/** How the form is made or measured, with the sheets as they are printed. */
+export function TheForm({ plan, final, units }: { plan: FormPlan; final: boolean; units: Units }) {
+  const sheets = useMemo(() => (final ? sheetsOf(plan) : []), [final, plan.pieces, plan.design.title]), cards = sheets.filter((s) => s.kind === 'card').length; // eslint-disable-line react-hooks/exhaustive-deps
+  if (!final) return <Wait />;
   return (<>
     <p>{formLine(plan, units)}</p>
     {sheets.length > 0 && <>
-      <div className="ht-btns"><Button variant="primary" icon="pattern" onClick={onPrint}>Print {what.toLowerCase()} at true size</Button></div>
-      <p className="ht-note">{sheets.length === 1 ? 'One sheet' : `${sheets.length} sheets`}, for A4 or Letter paper. In the print window choose 100 % (“actual size”), not “fit to page”, and lay a ruler on the two lines on the sheet before you cut.{cards > 1 ? ` The cone is made of ${cards} pieces, all alike: glue each under the next, so that the short lines on their edges meet.` : ''} Glue the sheet onto thin card, or print on card.</p>
+      <p className="ds-small"><strong>Print</strong> offers {sheetWords(plan)!.toLowerCase()} at true size, on {sheets.length === 1 ? 'one sheet' : `${sheets.length} sheets`} for A4 or Letter paper. In the print window choose 100 % (“actual size”), not “fit to page”, and lay a ruler on the two lines on the sheet before you cut.{cards > 1 ? ` The cone is made of ${cards} pieces, all alike: glue each under the next, so that the short lines on their edges meet.` : ''} Glue the sheet onto thin card, or print on card.</p>
       <ul className="or-sheets">{sheets.map((s, k) => <li key={k}><SheetPicture sheet={s} design={plan.design} units={units} /></li>)}</ul>
     </>}
-    {makingForm(plan.design, plan).map((t) => <p key={t} className="ht-note">{t}</p>)}
+    {makingForm(plan.design, plan).map((t) => <p key={t} className="ds-small">{t}</p>)}
   </>);
 }
 /** The sheets on paper, each on a page of its own, with margins that fit A4 and Letter alike. */
@@ -88,12 +71,12 @@ export function FormPaper({ plan, units }: { plan: FormPlan; units: Units }) {
   return <div className="lb-sheet or-paper"><style>{'@page { margin: 12mm; }'}</style>{sheetsOf(plan).map((s, k) => <SheetPicture key={k} className="or-paper__sheet" sheet={s} design={plan.design} units={units} />)}</div>;
 }
 
-/** The form, starching, drying and hanging, as steps; the same words stand at the end of the written pattern. */
-function Making({ plan, terms }: { plan: FormPlan; terms: Terms }) {
+/** The form, starching, drying and hanging, as steps, in place of the notes at the end of the written pattern, which say the same. */
+export function Making({ plan, terms }: { plan: FormPlan; terms: Terms }) {
   const m = useMemo(() => makingUp(plan.design, plan), [plan.design, plan.pieces]), said = safetyOf(plan.design.shape), jar = plan.design.shape === 'lantern';
   return (
     <section className="lb-making">
-      <h3 className="ht-h2">When the crochet is done</h3>
+      <h3>When the crochet is done</h3>
       <p>{copyIn(m.finish, terms)}</p>
       {makingForm(plan.design, plan).map((t) => <p key={t}>{t}</p>)}
       <h4>Stiffening it {jar ? 'on the jar' : 'on the form'}</h4>
