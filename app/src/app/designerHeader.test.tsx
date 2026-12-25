@@ -11,7 +11,7 @@ const src = (f: string) => readFileSync(fileURLToPath(new URL(`../features/${f}`
 /** Where each designer's header is. */
 const PAGES: Record<string, string[]> = {
   lace: ['designer/DoilyDesigner.tsx', 'designer/snowflake/SnowflakeDesigner.tsx', 'designer/mandala/MandalaDesigner.tsx'], balls: ['balls/BallDesigner.tsx', 'ornaments/FormDesigner.tsx'],
-  edging: ['edging/EdgingDesigner.tsx'], motifs: ['motif/index.tsx'], blanket: ['blanket/Studio.tsx'], hats: ['hats/HatDesigner.tsx'], shawls: ['shawls/ShawlDesigner.tsx'], names: ['names/NamePage.tsx'], animals: ['animals/AnimalDesigner.tsx'], village: ['village/VillagePage.tsx'], breed: ['breed/index.tsx'], amigurumi: ['amigurumi/index.tsx'], pixel: ['pixel/PixelEditor.tsx'],
+  edging: ['edging/EdgingDesigner.tsx'], motifs: ['motif/index.tsx'], blanket: ['blanket/Studio.tsx'], hats: ['hats/HatDesigner.tsx'], shawls: ['shawls/ShawlDesigner.tsx'], names: ['names/NamePage.tsx'], animals: ['animals/AnimalDesigner.tsx'], village: ['village/VillagePage.tsx'], breed: ['breed/index.tsx'], anything: ['anything/AnyDesigner.tsx'], amigurumi: ['amigurumi/index.tsx'], pixel: ['pixel/PixelEditor.tsx'],
 };
 
 describe('the header of the designers', () => {

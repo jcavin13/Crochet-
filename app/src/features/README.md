@@ -23,6 +23,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 | Design | `#/names` | `names/` | Name snowflakes (`core/name`, docs/christmas/NOTES-name-snowflakes.md): one field, the snowflake that spells the name, what each letter did, the pattern, a family sheet and a card to fold. Design and picture come from `names.worker.ts`; `yarn2d.ts` draws the pinned piece with the 3D view's own pen on a canvas. The name is never put into an address; `?saved=<id>` as for the balls |
 | Design | `#/animals` | `animals/` | Stuffed animals (`core/animal`): plans, checks and shapes in a Web Worker (`work.ts`, `useAnimal.ts`), every part remembered by its rounds; one 3D picture for the whole visit (`AnimalView.tsx`, `Scene3D` `keepView`); `?animal=<name>` starts with one, `?saved=<id>` opens a saved one again. Pictures: `scripts/animal-cards.mjs` |
 | Design | `#/village` | `village/` | A tiny village (`core/village`): ready villages, "Surprise me", pieces to add and move in one 3D scene (`stage.ts`, plain three.js; one drawing per different piece, shared budget), the list of everything to make, a booklet. Pieces are worked out in a Web Worker (`build.ts`, `useBuilt.ts`); `?ready=<id>`, `?number=<n>`, `&at=day`. Pictures: `scripts/village-cards.mjs`. `Laid.tsx` is the 3D page of its patterns. Notes: `docs/christmas/NOTES-tiny-village.md` |
+| Design | `#/anything` | `anything/` | Patterns from a drawn outline or a 3D model (`core/anything`): the sheet to draw on (`Pad.tsx`), the model (`View.tsx`), all work in a Web Worker (`work.ts`, `useAnything.ts`), the piece put together from its text and compared with the wish; `?shape=<id>`, `?model=<id>` start with one of the app's own. An opened file is never stored |
 | Design | `#/hats` | `hats/` | Hats from the crown down (`core/hat`); its own side drawing (`drawing.ts`) shows folded ribs, rolled edges, stripes and textures |
 | Patterns | `#/editor/:id?` (`#/pattern/:id?` redirects) | `editor/` | Workspace view "Editor" |
 | Patterns | `#/chart/:id?` | `chart/` | Workspace view "Chart" |
@@ -41,7 +42,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
   the menu has the designers behind them in the same order (`find.test.ts`).
 - `src/app/find.ts` is the search on Home and the Design page: words people use, and where they lead. A new designer adds its own; the
   test asks for every designer, animal, hat, ornament and kind of lace. Links it uses: `#/hats?style=<id>`, `#/blanket?made=rect|round|motif`,
-  `#/pixel?shape=flat|round`, `#/animals?animal=<name>`, `#/help/notation?at=<word>`.
+  `#/pixel?shape=flat|round`, `#/animals?animal=<name>`, `#/anything?shape=<id>`, `#/anything?model=<id>`, `#/help/notation?at=<word>`.
 - A new part is marked with the word "New" in the menu, on the Design page and on its own page; on small tiles with a dot
   (`LabelWithNew … dot`), and one line beside them says what it means (`NEW_WORDS`).
 

@@ -6,10 +6,11 @@ export type IconName =
   | 'sun' | 'moon' | 'auto' | 'plus' | 'search' | 'upload' | 'download' | 'trash' | 'copy'
   | 'more' | 'close' | 'check' | 'alert' | 'error' | 'chevron-right' | 'chevron-left' | 'grid' | 'hook'
   | 'pattern' | 'gear' | 'vintage' | 'help' | 'doily' | 'blanket' | 'edging' | 'pixel' | 'chevron-down'
-  | 'hat' | 'ball' | 'paw' | 'village' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move' | 'turn-left' | 'turn-right' | 'paste' | 'shawl' | 'snowflake' | 'breed';
+  | 'hat' | 'ball' | 'paw' | 'village' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move' | 'turn-left' | 'turn-right' | 'paste' | 'shawl' | 'snowflake' | 'breed' | 'pen';
 
 const paths: Record<IconName, string> = {
   home: 'M4 11l8-7 8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5z',
+  pen: 'M4 20c5 .5 3-4 7-4s2.5 4.5 7 3.500M9 13l9.500-9.500 2.500 2.500L11.500 15.500 8.500 16z',
   library: 'M5 4h3v16H5zM10 4h3v16h-3zM15.2 4.6l2.9-.8 3.9 15.4-2.9.8z',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   chart: 'M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z',

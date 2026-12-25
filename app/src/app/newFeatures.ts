@@ -32,6 +32,8 @@ export const VILLAGE_IS_NEW = true;
 
 /** The page of the litters is new: a "New" badge wherever it is listed and on the page itself. */
 export const BREED_IS_NEW = true;
+/** Patterns from a drawing or a 3D model are new: a "New" badge wherever the page is listed and on the page itself. */
+export const ANYTHING_IS_NEW = true;
 /** Shown in the pixel designer for round pieces while `PIXEL_IS_NEW` is on. */
 export const ROUND_PIXEL_UNTRIED_NOTE =
   "New: round pixel pieces haven't been tried in yarn yet, so how flat they lie is a prediction.";

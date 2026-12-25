@@ -23,6 +23,7 @@ import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { addTableEnergy } from './table';
 import { setupBall, type BallJob, type BallOptions, type BallReport } from './onBall';
 import { setupForm, type FormJob, type FormOptions, type FormReport } from './onForm';
+import { stuffAsWorked } from './bent';
 import { setupStuffing, type StuffOptions, type StuffReport } from './stuff';
 import { isToy, setupToy, type ToyJob } from './toy';
 import { dsin, npMean } from './detmath';
@@ -352,7 +353,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
     }
     // stuffed (viewer only): the whole piece, of which the rounds up to the target are shown
     if (!blocked && opts.stuff) {
-      stuffJob ??= isToy(net) ? setupToy(net, cfg, opts.stuff, setupStuffing) : setupStuffing(net, cfg, opts.stuff);
+      { const stuff = opts.stuff.asWorked ? stuffAsWorked : setupStuffing; stuffJob ??= isToy(net) ? setupToy(net, cfg, opts.stuff, stuff) : stuff(net, cfg, opts.stuff); }
       const st = stuffReport ? 'done' : stuffJob.run(deadline);
       const X = stuffJob.positions();
       for (let p = 0; p < net.nParticles; p++) if (net.particleRound[p] > target) X.fill(NaN, 3 * p, 3 * p + 3);

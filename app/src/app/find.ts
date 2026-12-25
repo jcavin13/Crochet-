@@ -55,6 +55,7 @@ export const GOALS: readonly Goal[] = [
   { label: 'Babies of two animals', to: '/breed?of=animals', icon: 'breed', say: 'Breeding: a dragon with long ears, a bear on eight arms', words: 'breed breeding cross mix hybrid litter baby parents family funny odd strange creature monster toy animal' },
   { label: 'Young of two doilies', to: '/breed?of=doilies', icon: 'breed', say: 'Breeding: six new ones from any two', words: 'breed breeding cross mix hybrid litter parents family doily doilies lace' },
   { label: 'A shape of your own', to: '/amigurumi', icon: 'ami', say: `${SHAPES_NAME}: ball, egg, cone, body`, words: 'amigurumi shape sphere ball egg cone cylinder bowl basket bead pear mushroom round stuffed toy doll body increases decreases' },
+  { label: 'From a drawing', to: '/anything', icon: 'pen', say: 'Draw an outline, get a stuffed shape', words: 'draw drawing drawn sketch outline doodle own idea anything star hand gingerbread man fish toy stuffed amigurumi shape finger kid child picture into' },
   { label: 'A picture in squares', to: '/pixel?shape=flat', icon: 'pixel', say: 'Pixel pictures, flat', words: 'pixel pixels art grid graph graphgan picture image photo chart tapestry corner to corner c2c mosaic filet cross stitch logo letters wall hanging flat' },
   { label: 'A round picture in squares', to: '/pixel?shape=round', icon: 'pixel', say: 'Pixel pictures, round', words: 'pixel pixels art circular circle round grid graph picture tapestry mosaic filet rug mandala' },
   // a pattern one has
@@ -70,6 +71,8 @@ export const GOALS: readonly Goal[] = [
   { label: 'See a pattern in 3D', to: '/help/notation?at=3d', icon: 'help', say: 'Where the button is', words: '3d three dimensional preview model view shape look' },
   { label: 'Gauge calculator', to: '/amigurumi?tab=gauge', icon: 'ami', say: SHAPES_NAME, words: 'gauge tension swatch size measure calculate stitches rows' },
   { label: 'How to write a pattern', to: '/help/notation?at=start', icon: 'help', say: 'Rounds, stitches, repeats', words: 'write writing notation abbreviations symbols help guide learn' },
+  // (last: "3D" by itself asks for the view)
+  { label: 'From a 3D model', to: '/anything?model=cat', icon: 'pen', say: 'STL, OBJ or GLB, read on your device', words: '3d model models stl obj glb mesh file print printing printer blender sculpture scan convert import' },
 ];
 
 /** Words that say nothing about the thing. */
