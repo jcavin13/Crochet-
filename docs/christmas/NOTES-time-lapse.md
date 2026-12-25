@@ -8,7 +8,7 @@ any moment), `mp4.ts` (the file), `record.ts` (the film), `poster.ts` (ground, l
 - The finished shape is solved once (`counter/along/shape.ts`, now also taking over what a 3D view or a designer has solved already). Playing
   solves nothing and builds nothing: a moment is the number of yarn segments drawn. The yarn lies in working order in one buffer per group.
 - The same moment always gives the same picture. So a film is made picture by picture with the browser's own video encoder (WebCodecs), 30 a
-  second, H.264 in an MP4 file written by 90 lines of our own (`mp4.ts`); where only VP9 can be made, VP9 in MP4. A slow phone takes longer, but
+  second, H.264 in an MP4 file written by 60 lines of our own (`mp4.ts`); where only VP9 can be made, VP9 in MP4. A slow phone takes longer, but
   the film runs evenly. Without WebCodecs the canvas is filmed while it plays (MediaRecorder). Without that: a picture.
 - No sound. Nothing leaves the device.
 
