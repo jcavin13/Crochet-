@@ -30,7 +30,7 @@ export function hash64(s: string): string {
 }
 
 /** The generators whose output can be frozen or regenerated (see generators.ts). */
-export const GENERATOR_NAMES = ['doily', 'oval', 'mandala', 'snowflake', 'edging', 'motif', 'amigurumi', 'blanket', 'ball', 'animal', 'lace-form', 'lace-shawl'] as const;
+export const GENERATOR_NAMES = ['doily', 'oval', 'mandala', 'snowflake', 'edging', 'motif', 'amigurumi', 'blanket', 'ball', 'animal', 'lace-form', 'lace-shawl', 'village'] as const;
 export type GeneratorName = (typeof GENERATOR_NAMES)[number];
 
 /** A generator and its exact input: what a saved design keeps so it can be regenerated later. */

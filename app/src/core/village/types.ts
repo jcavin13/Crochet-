@@ -1,4 +1,5 @@
 /** A tiny village: what each piece is, and what is worked out from it. Sizes in mm; z is up, the front faces −y. */
+import type { AnimalDesign } from '../animal';
 import type { ParamSet } from '../params';
 
 export type V3 = [number, number, number];
@@ -46,14 +47,19 @@ export type TreeKind = (typeof TREES)[number];
 interface Base { title: string; yarnId: string; seed?: number }
 export interface TreeDesign extends Base { what: 'tree'; kind: TreeKind; highCm: number; colours: { tree: Ink; edge: Ink; trunk: Ink } }
 /** `round`: stitches round its body, 18 to 42, six at a time. */
-export interface SnowmanDesign extends Base { what: 'snowman'; round: number; colours: { snow: Ink; hat: Ink; scarf: Ink; nose: Ink; dark: Ink } }
+export interface SnowmanDesign extends Base { what: 'snowman'; round: number; colours: { snow: Ink; hat: Ink; scarf: Ink; nose: Ink } }
 export interface LampDesign extends Base { what: 'lamp'; highCm: number; colours: { post: Ink; snow: Ink } }
 export interface FenceDesign extends Base { what: 'fence'; posts: number; colours: { fence: Ink; snow: Ink } }
 /** `longCm` beyond `wideCm`: oblong with round ends. */
 export interface GroundDesign extends Base { what: 'ground'; wideCm: number; longCm: number; bobbles: boolean; colours: { snow: Ink } }
 export interface PondDesign extends Base { what: 'pond'; wideCm: number; colours: { ice: Ink; edge: Ink } }
 
-export type PieceDesign = HouseDesign | TreeDesign | SnowmanDesign | LampDesign | FenceDesign | GroundDesign | PondDesign;
+/** A stuffed animal of the app (core/animal), small enough to live here. Its colours are its own. */
+export interface AnimalPiece extends Base { what: 'animal'; animal: AnimalDesign }
+/** A pattern as it is written: a lace tree of the app, or one the person has saved. It has to say how it stands: sewing lines, or a form. */
+export interface TextPiece extends Base { what: 'text'; text: string; /** beside its name in lists */ from: string }
+
+export type PieceDesign = AnimalPiece | TextPiece | HouseDesign | TreeDesign | SnowmanDesign | LampDesign | FenceDesign | GroundDesign | PondDesign;
 export type What = PieceDesign['what'];
 
 /* ------------------------------------------------------------------ worked out */

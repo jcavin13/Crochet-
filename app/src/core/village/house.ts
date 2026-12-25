@@ -9,7 +9,7 @@ import { VillageError, type CardFace, type HouseDesign, type PieceText, type Pla
 import { aroundOf, LEAD, SIDES, spread, WINDOW, wallLines, type Side, type WallSpec, type Window } from './walls';
 import { gableLines, gableRise, H, pyramidCounts, pyramidLines, roofLines, steppedLines, tilePitch, tileWidth, W } from './roof';
 import { lines, sts, type Line } from './words';
-import { cutHouse } from './cut';
+import { cutHouse, type CutSpec } from './cut';
 import { textOf } from './text';
 
 export const KEYS = { wall: 'A', base: 'B', roof: 'C', snow: 'D', door: 'E', green: 'F', tile: 'G' } as const;
@@ -88,6 +88,7 @@ export function planHouse(d: HouseDesign): Plan<HouseDesign> {
   }
 
   /* the roof */
+  let roofLong = 0;
   const alongY = d.roof !== 'side', long = alongY ? deep : wide;
   if (d.roof === 'hip') hip(d, pieces, poses, card, { at: [0, 0, walls], wide, deep, end: 0 }, 'Roof');
   else {
@@ -97,7 +98,7 @@ export function planHouse(d: HouseDesign): Plan<HouseDesign> {
     pieces.push({ name: 'Roof', before: ['From the ridge down to the eaves, first one slope, then the other.'], lines: lines(r.lines) });
     const c = half / down, s = rise / down, lift = 5.4 / c;
     poses.Roof = { on: 'slopes', at: [0, 0, walls + rise + lift], along: alongY ? [0, 1, 0] : [1, 0, 0], a: alongY ? [c, 0, -s] : [0, -c, -s], b: alongY ? [-c, 0, -s] : [0, c, -s], second: r.second };
-    const e = (n * w) / 2 - 1.5, reach = (down + 3) / down, X = half * reach, top = walls + rise + 4 / c, Z = top - rise * reach;
+    roofLong = n * w - 3; const e = roofLong / 2, reach = (down + 3) / down, X = half * reach, top = walls + rise + 4 / c, Z = top - rise * reach;
     for (const g of [1, -1]) card.push({ paper: 'roof', at: alongY ? [[0, -e, top], [g * X, -e, Z], [g * X, e, Z], [0, e, top]] : [[-e, 0, top], [-e, g * X, Z], [e, g * X, Z], [e, 0, top]] });
     if (d.chimney) chimney(d, pieces, poses, { x: 0.42 * down, down, half, rise, top, alongY, long, params: { w, hs } });
   }
@@ -114,14 +115,14 @@ export function planHouse(d: HouseDesign): Plan<HouseDesign> {
     putDoor(pieces, poses, [x, -b - OFF - 1.6, 0], params, 3.3 * hd, `Sew the door to the front, its foot at the ground, over stitches ${door + 1} to ${door + DOOR} of the front, counted from its right corner.`);
     if (d.wreath) putWreath(pieces, poses, [x, -b - OFF - 4.2, 2.35 * hd], w, hs, 'Sew the wreath to the door.');
   }
-  let front = -b;
-  if (d.kind === 'church') front = tower(d, pieces, poses, card, -b);
+  let front = -b, spire: CutSpec['tower'] = null;
+  if (d.kind === 'church') { const t = tower(d, pieces, poses, card, -b); front = t.front; spire = t.cut; }
   if (d.awning && door >= 0) awning(d, pieces, poses, wide, b, 4.7 * hd, w, hs);
 
   const size: V3 = [wide + (d.roof === 'side' ? 0 : 14), 2 * Math.max(b, -front) + 14, Math.max(...Object.values(poses).map(topOf), walls + rise)];
   const knob = poses.Door as { at: V3 } | undefined, knots = knob ? [{ at: [knob.at[0] + 1.5 * w, knob.at[1] - 2.6, 1.5 * hd] as V3, mm: 4.2, hex: '#E0B04A' }] : [];
   const plan: Plan<HouseDesign> = { design: d, params, text: '', poses, card, size, knots, light: [[0, 0, 0.35 * walls]] };
-  plan.cut = cutHouse(d, { wide, deep, walls, rise, half, gables: [...gables], tower: d.kind === 'church' ? TOWER : null, w, hd });
+  plan.cut = cutHouse(d, { wide, deep, walls, rise, half, gables, windows, roof: roofLong, tower: spire, hip: 0.95 * wide, w, hd });
   const cm = (mm: number) => String(+(mm / 10).toFixed(1));
   plan.text = textOf({ title: d.title, params, source: `generated (tiny village: ${d.kind})`, colours: (Object.keys(K) as (keyof typeof K)[]).map((k) => ({ key: K[k], ink: d.colours[k] })), pieces,
     notes: `A house over a form of card. About ${cm(wide)} x ${cm(deep)} cm on the ground and ${cm(size[2])} cm tall (an estimate: check your gauge, ${+(100 / w).toFixed(1)} sts x ${+(100 / hs).toFixed(1)} rows = 10 cm in sc). Hook ${hookLabel(params.hook_mm)}. Cut the card after you have measured your walls.`,
@@ -196,7 +197,7 @@ function awning(d: HouseDesign, pieces: PieceText[], poses: Record<string, Pose>
 }
 
 /** The tower of a church in front of it; returns how far forward it stands. */
-function tower(d: HouseDesign, pieces: PieceText[], poses: Record<string, Pose>, card: CardFace[], front: number): number {
+function tower(d: HouseDesign, pieces: PieceText[], poses: Record<string, Pose>, card: CardFace[], front: number): { front: number; cut: NonNullable<CutSpec['tower']> } {
   const params = paramSetById(d.yarnId)!, w = W(params), hd = H(params, 'dc'), K = KEYS, wide = (TOWER.front + 1) * w, deep = (TOWER.side + 1) * w, y = front - deep / 2 - 1;
   const rounds = wallRounds(d) + 5, from = rounds - 4, sides = ['front', 'left', 'right'] as const;
   const spec: WallSpec = { count: { back: TOWER.front, front: TOWER.front, left: TOWER.side, right: TOWER.side }, start: 'left', rounds, colour: (r) => (r === 0 ? K.base : r === rounds - 1 && d.snow !== 'none' ? K.snow : K.wall),
@@ -208,6 +209,6 @@ function tower(d: HouseDesign, pieces: PieceText[], poses: Record<string, Pose>,
   hip(d, pieces, poses, card, { at: [0, y, z], wide, deep, end: 0, tall: 1.75 * wide }, 'Spire');
   putDoor(pieces, poses, [0, y - b - OFF - 1.6, 0], params, 3.6 * hd, 'Sew the door to the middle of the front of the tower, its foot at the ground.');
   if (d.wreath) putWreath(pieces, poses, [0, y - b - OFF - 1.8, 5.2 * hd], w, H(params, 'sc'), 'Sew the wreath to the tower above the door.');
-  return y - b;
+  return { front: y - b, cut: { wide, deep, walls: z, windows: spec.windows, spire: 1.75 * wide } };
 }
 export const widthOfHouse = (d: HouseDesign) => same(((d.front + 1) * stitchParam(paramSetById(d.yarnId)!, 'sc').width) / 10);

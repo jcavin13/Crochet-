@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { marksOf } from '@/features/sim/Details';
 import { fillingMesh } from '@/features/sim/Filling';
+import { turned } from '@/features/sim/Forms';
+import { placing } from '@/core/sim';
 import { hexRgb } from '@/features/sim/topology';
 import { YarnScene } from '@/features/sim/yarnScene';
 import type { Built } from './build';
@@ -42,6 +44,17 @@ class Model {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
       const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.toneMapped = false; m.userData.paper = paper; this.paper.push(m);
       const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; mesh.receiveShadow = true; this.extra.add(mesh);
+    }
+    /* lace on a form: the form, in quiet card or as a jar */
+    if (b.forms) {
+      const { report, names } = b.forms, parts = report.parts.map((p) => ({ spec: p.fits, name: names[p.piece] ?? '' })); y.tip = Math.max(0, ...report.parts.map((p) => p.fits.tip ?? 0));
+      if (y.tip) y.place(b.positions, VIEW, true);
+      parts.forEach((p, k) => {
+        if (p.spec.kind === 'flat') return;
+        const m = turned(p.spec, placing(parts, k), VIEW, report.thread * 0.75), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.position, 3)); g.setIndex(m.index); g.computeVertexNormals();
+        const light = Object.values(inks).some((h) => { const [r, q, v] = hexRgb(h) ?? [0, 0, 0]; return 0.3 * r + 0.59 * q + 0.11 * v > 0.7; }), mat = new THREE.MeshLambertMaterial({ color: light ? 0x6f8a84 : 0xe4dccb, side: THREE.DoubleSide }); mat.toneMapped = false;
+        const mesh = new THREE.Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true; this.extra.add(mesh);
+      });
     }
     /* windows with paper behind them, lit from inside */
     if (b.glows.length) {
@@ -108,7 +121,7 @@ class Copy {
 
 export interface StageOptions { touch: boolean; still: boolean; onTap?: (id: string | null) => void; onMove?: (id: string, x: number, z: number, done: boolean) => void }
 
-const SKY = { day: ['#bcd3e6', '#eef3f7'], evening: ['#0b1430', '#2c3a63'] } as const;
+const SKY = { day: ['#bcd3e6', '#eef3f7'], evening: ['#0a1128', '#39456b'] } as const;
 
 export class Stage {
   readonly gl: THREE.WebGLRenderer;
@@ -142,7 +155,7 @@ export class Stage {
   private now() {
     if (this.gone) return;
     const moving = this.controls.update(); this.camera.updateMatrixWorld();
-    const more = this.details(); this.gl.render(this.scene, this.camera); this.frames++;
+    this.haze(); const more = this.details(); this.gl.render(this.scene, this.camera); this.frames++;
     this.canvas.dataset.stats = JSON.stringify({ frames: this.frames, triangles: this.gl.info.render.triangles, calls: this.gl.info.render.calls, pieces: this.copies.size, models: this.models.size });
     if (moving || more) this.draw();
   }
@@ -186,7 +199,7 @@ export class Stage {
     const box = this.bounds(), c = box.getCenter(new THREE.Vector3()), r = Math.max(60, 0.55 * box.getSize(new THREE.Vector3()).length());
     this.sun.position.copy(c).add(new THREE.Vector3(-0.55, 0.8, 0.62).normalize().multiplyScalar(3 * r)); this.sun.target.position.copy(c); this.sun.target.updateMatrixWorld();
     const cam = this.sun.shadow.camera; cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = r; cam.far = 5 * r; cam.updateProjectionMatrix(); this.sun.shadow.normalBias = 0.6; this.sun.shadow.bias = -0.0005; this.sun.shadow.radius = 2;
-    this.gl.shadowMap.needsUpdate = true;
+    this.reach = r; this.gl.shadowMap.needsUpdate = true;
   }
   bounds(): THREE.Box3 {
     const box = new THREE.Box3();
@@ -209,14 +222,18 @@ export class Stage {
     const s = SKY[evening ? 'evening' : 'day'], c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d')!, l = g.createLinearGradient(0, 0, 0, 256);
     l.addColorStop(0, s[0]); l.addColorStop(0.62, s[1]); l.addColorStop(1, s[1]); g.fillStyle = l; g.fillRect(0, 0, 4, 256);
     (this.scene.background as THREE.Texture | null)?.dispose?.(); const bg = new THREE.CanvasTexture(c); bg.colorSpace = THREE.SRGBColorSpace; this.scene.background = bg;
-    this.scene.fog = new THREE.Fog(new THREE.Color(s[1]), 900, 2600);
+    this.scene.fog = new THREE.Fog(new THREE.Color(s[1]), 900, 2600); this.haze();
     const [sky, ground, h, sun, k, fill] = evening ? [0xb9c4ee, 0x9a7350, 1.3, 0xb9c8ff, 0.85, 0.35] : [0xf4f8ff, 0xe6eaf0, 1.35, 0xfff6ea, 2.2, 0.8];
     this.hemi.color.set(sky); this.hemi.groundColor.set(ground); this.hemi.intensity = h; this.sun.color.set(sun); this.sun.intensity = k; this.fill.intensity = fill; this.fill.position.set(0.7, 0.4, 0.8);
-    (this.floor.material as THREE.MeshLambertMaterial).color.set(evening ? 0x5f74ad : 0xdfe8f2);
+    (this.floor.material as THREE.MeshLambertMaterial).color.set(evening ? 0x59678f : 0xdfe8f2);
     for (const m of this.models.values()) m.light(evening ? 1 : 0);
     for (const x of this.copies.values()) if (x.copy.pool) x.copy.pool.visible = evening;
     this.draw();
   }
+
+  /** The snow fades into the sky a little way behind the village, wherever one looks from. */
+  private haze() { const f = this.scene.fog as THREE.Fog | null, d = this.camera.position.distanceTo(this.controls?.target ?? new THREE.Vector3()); if (f && d > 1) { const r = this.reach; f.near = d + 0.9 * r; f.far = d + 3.4 * r; } }
+  private reach = 300;
 
   /** Marks the piece that is chosen. */
   mark(id: string | null) {
