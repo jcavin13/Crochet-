@@ -422,4 +422,10 @@ Cycle 1: 130 varied pieces and a control set of 35.
 - **HAT-reopen**: a hat is saved without its design, so it cannot be opened again in the hat designer, only as a pattern (found in the design audit, 2026-12-24).
 - **GRANNY-corner-3d**: the classic granny square shows a loose bit of yarn at one corner in 3D (found in the design audit, 2026-12-24).
 - **EXAMPLE-names**: example patterns have technical names, such as "Simple doily (16-fold, no pineapples)"; the title is part of the frozen data, so a friendlier shown name would have to stand beside it.
-
+- **SPRINT-untried**: nothing of the Christmas sprint has been made in yarn: name snowflakes, village, babies, maths pieces, patterns from drawings. All are marked "New" (2026-12-25).
+- **ANY-bends**: patterns from a drawing or model: strong bends come out too weak (a crescent is 6 / 30 % off on average / at worst), rings do not close, flat things become cushions; the slant at a seam is assumed, and the page says so (2026-12-25).
+- **BREED-two**: of 720 babies solved in full, `dog.dragon.4-3` would tip over and in `frog.pig.4-1` an eye bump overlaps an ear by 0.7 mm; the quick check before showing does not see it (2026-12-25).
+- **SIM-triangles**: the standing 3D view draws 2.6 M triangles at 25,000 stitches, over the limit of 0.9 M for phones; the flat band used by "Watch it grow" would help, but changes existing pictures (2026-12-25).
+- **FILM-devices**: "Watch it grow" and saving films were tried in Chromium only, without a graphics card; speed and memory on real phones, iPhone, Safari and Firefox are untested (2026-12-25).
+- **COUNTER-done-clip**: in the counter at about 1000 px, "Done, next" is cut off when "All 68 done" stands beside it (seen 2026-12-25).
+- **MATHS-chart**: the counter's chart of tubes, bands and houses is of little use (it says so for a Möbius band); it could open with 3D for these (2026-12-25).
