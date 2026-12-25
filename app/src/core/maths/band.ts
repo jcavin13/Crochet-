@@ -5,7 +5,7 @@
 import type { SimConfig } from '../params';
 import type { Network } from '../sim/network';
 import { fabricOf, topologyOf, type Fabric } from './fabric';
-import type { P3 } from './measure';
+import { linking, type P3 } from './measure';
 import { Rounds, type Rnd } from './rounds';
 import { Apart, neighbourhood, settle, springsFor } from './solve';
 import type { AmiStitch } from '../amigurumi';
@@ -32,8 +32,8 @@ export function bandSet(set: BandSet, around: number, height: number, halfTwists
   if (set === 'one') return [{ name: 'Band', ...bandPlan(around, height, halfTwists, stitch), turns: 1, from: 0 }];
   if (set === 'chain') return Array.from({ length: 5 }, (_, k): BandPiece => { const p = bandPlan(around, height, 1, stitch); if (k) p.rounds[0] = { ...p.rounds[0], before: [`Before you join the chain, draw it through band ${k}.`, ...(p.rounds[0].before ?? [])] }; return { name: `Band ${k + 1}`, ...p, turns: 1, from: 0, link: k }; });
   const long = (rows: number, name: string, from: number): BandPiece => ({ name, ...bandPlan(2 * around, rows, 4, stitch), turns: 2, from });
-  if (set === 'half') return [long(height, 'Long band', 0.5 * h)];
-  const third = Math.max(1, Math.round(height / 3)), outer = long(Math.max(2, 2 * third), 'Long band', (third + 0.6) * h);
+  if (set === 'half') return [long(height, 'Long band', 0.8 * h)];
+  const third = Math.max(1, Math.round(height / 3)), outer = long(Math.max(2, 2 * third), 'Long band', (third + 0.9) * h);
   outer.rounds[0] = { ...outer.rounds[0], before: ['Before you join the chain, draw it once through the short band.', ...(outer.rounds[0].before ?? [])] };
   return [{ name: 'Short band', ...bandPlan(around, third, 1, stitch), turns: 1, from: 0 }, outer];
 }
@@ -64,12 +64,20 @@ export async function bandShape(net: Network, cfg: SimConfig, plan: readonly Ban
     }
   });
   // (cut bands are held a little further apart than fabric would, so that the cut shows; places nearer than a stitch could slip through a gap)
-  const loose = plan.some((p) => p.turns === 2), near = neighbourhood(f, loose ? 5 : 3); let y: Float64Array = x, ok = true;
-  for (const D of loose ? [0.95, 1.6, 2.4] : [0.8]) { const r = await settle({ springs: s, apart: new Apart(D * Math.min(w, h), near, f.used, loose ? 1 : 0.4) }, y, { gtol: D < 2 && loose ? 5e-3 : 5e-4, maxIter: D < 2 && loose ? 800 : 6000, pause: o.pause }); if (!r) return null; y = r.x; ok = r.ok; }
+  const loose = plan.some((p) => p.turns === 2), near = neighbourhood(f, loose ? 5 : 3), m = Math.min(w, h), rims = topologyOf(f).rims;
+  const read = (y: Float64Array): BandShape['pieces'] => plan.map((_, b) => { const from = rings[b].chains[0], to = b + 1 < rings.length ? rings[b + 1].chains[0] : net.nNodes; return { middle: pts(y, rings[b].chains), rims: rims.filter((q) => q[0] >= from && q[0] < to).map((q) => pts(y, q)) }; });
+  // what goes through what, in the start and at the end: a solver takes steps, and a step could carry one strand past another
+  const held = (p: BandShape['pieces']) => [...p.filter((q) => q.rims.length > 1).map((q) => linking(q.rims[0], q.rims[1])), ...p.slice(1).map((q, b) => linking(q.middle, p[b].middle))].map((v) => Math.round(v)).join(), was = held(read(x));
+  let y: Float64Array = x, ok = true;
+  for (const hard of loose ? [1.15, 1.3, 1.45] : [0.8, 1.1]) {
+    const firm = new Apart(hard * m, near, f.used, loose ? 3 : 0.4); y = x;
+    // the air comes in little by little and pushes softly; the fabric itself pushes back hard
+    for (const air of loose ? [1.5, 1.8, 2.2] : [0]) { const last = !loose || air > 2, r = await settle({ springs: s, apart: air ? [firm, new Apart(air * m, near, f.used, 0.12)] : firm }, y, { gtol: last ? 5e-4 : 1e-2, maxIter: last ? 5000 : 500, pause: o.pause }); if (!r) return null; y = r.x; ok = r.ok; }
+    if (held(read(y)) === was) break; ok = false;
+  }
   o.told?.(1);
   onPlace(net, f, y);
-  const rims = topologyOf(f).rims;
-  return { x: y, ok, fabric: f, pieces: plan.map((_, b) => { const from = rings[b].chains[0], to = b + 1 < rings.length ? rings[b + 1].chains[0] : net.nNodes; return { middle: pts(y, rings[b].chains), rims: rims.filter((q) => q[0] >= from && q[0] < to).map((q) => pts(y, q)) }; }) };
+  return { x: y, ok, fabric: f, pieces: read(y) };
 }
 /** Slip stitches make no fabric of their own: they are drawn beside what they are worked into. */
 export function onPlace(net: Network, f: Fabric, x: Float64Array): void {

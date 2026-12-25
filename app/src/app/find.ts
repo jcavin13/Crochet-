@@ -15,6 +15,7 @@ export interface Goal {
 }
 
 const animal = (id: string, label: string, words = ''): Goal => ({ label, to: `/animals?animal=${id}`, icon: 'paw', say: 'Stuffed animals', words: `${words} toy stuffed animal plush softie amigurumi` });
+const piece = (id: string, label: string, words = ''): Goal => ({ label, to: `/maths?piece=${id}`, icon: 'knot', say: 'Maths in yarn', words: `${words} math maths mathematical mathematics topology knot surface science` });
 const hat = (id: string, label: string, words = ''): Goal => ({ label, to: `/hats?style=${id}`, icon: 'hat', say: 'Hats', words: `${words} hat cap wear head` });
 const shawl = (id: string, label: string, words = ''): Goal => ({ label, to: `/shawls?design=${id}`, icon: 'shawl', say: 'Lace shawls', words: `${words} shawl shawls wrap shoulders lace stole prayer shawlette wear` });
 const ornament = (shape: string, label: string, words = ''): Goal => ({ label, to: `/ornaments/${shape}`, icon: 'ball', say: 'Lace ornaments, stiffened', words: `${words} ornament decoration lace stiffened starched` });
@@ -50,6 +51,10 @@ export const GOALS: readonly Goal[] = [
   animal('fox', 'Fox'), animal('pig', 'Pig', 'piglet'), animal('mouse', 'Mouse', 'mice rat'), animal('elephant', 'Elephant'),
   animal('sheep', 'Sheep', 'lamb'), animal('frog', 'Frog'), animal('dragon', 'Dragon', 'dinosaur dino'), animal('turtle', 'Turtle', 'tortoise'),
   animal('penguin', 'Penguin'), animal('duck', 'Duck', 'duckling bird chick'), animal('octopus', 'Octopus'), animal('whale', 'Whale', 'fish'),
+  piece('reef', 'Little reef', 'coral reef sea ocean hyperbolic freeform'), piece('coral', 'Coral', 'corals ruffle ruffles frill reef sea hyperbolic'), piece('hyperbolic', 'Hyperbolic plane', 'saddle geometry curvature ruffle ruffled'), piece('trumpet', 'Trumpet', 'pseudosphere horn curvature'),
+  piece('mobius', 'Möbius band', 'moebius strip cowl scarf infinity twist twisted bracelet headband'), piece('klein', 'Klein bottle', 'topology bottle'), piece('kleinhat', 'Klein bottle hat', 'topology hat funny'), piece('torus', 'Ring', 'torus doughnut donut genus cushion teether'),
+  piece('mug', 'Mug that is a doughnut', 'cup donut torus coffee tea genus'), piece('trefoil', 'Trefoil knot', 'overhand'), piece('eight', 'Figure-of-eight knot', 'figure eight'), piece('hopf', 'Hopf link', 'rings linked chain friendship'),
+  piece('borromean', 'Borromean rings', 'three rings linked'), piece('seifert', 'Surface on a trefoil', 'seifert'),
   { label: 'A shape of your own', to: '/amigurumi', icon: 'ami', say: `${SHAPES_NAME}: ball, egg, cone, body`, words: 'amigurumi shape sphere ball egg cone cylinder bowl basket bead pear mushroom round stuffed toy doll body increases decreases' },
   { label: 'A picture in squares', to: '/pixel?shape=flat', icon: 'pixel', say: 'Pixel pictures, flat', words: 'pixel pixels art grid graph graphgan picture image photo chart tapestry corner to corner c2c mosaic filet cross stitch logo letters wall hanging flat' },
   { label: 'A round picture in squares', to: '/pixel?shape=round', icon: 'pixel', say: 'Pixel pictures, round', words: 'pixel pixels art circular circle round grid graph picture tapestry mosaic filet rug mandala' },

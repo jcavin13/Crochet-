@@ -3,7 +3,7 @@ import type { MathDesign } from './types';
 import type { Numbers } from './shape';
 
 export interface Fact { label: string; value: string; note?: string; /** counted from the stitch graph alone, or measured on the shape */ by: 'stitches' | 'shape' }
-const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six'], num = (n: number) => NUM[n] ?? String(n), cap = (s: string) => s[0].toUpperCase() + s.slice(1), signed = (n: number) => (n < 0 ? `−${-n}` : String(n));
+const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six'], num = (n: number) => NUM[n] ?? String(n), signed = (n: number) => (n < 0 ? `−${-n}` : String(n));
 
 export function factsOf(d: MathDesign, n: Numbers): Fact[] {
   const t = n.topology, out: Fact[] = [], add = (label: string, value: string, by: Fact['by'], note?: string) => { out.push({ label, value, by, ...(note ? { note } : {}) }); };
@@ -11,7 +11,7 @@ export function factsOf(d: MathDesign, n: Numbers): Fact[] {
   const klein = d.piece === 'klein' || d.piece === 'kleinhat', bands = d.piece === 'third' || d.piece === 'chain';
   if (d.piece === 'third') add('Sides', 'the short band one, the long band two', 'stitches'); else if (d.piece === 'chain') add('Sides', 'one for every band', 'stitches'); else if (t.pieces === 1) add('Sides', t.twoSided ? 'two' : 'one', 'stitches');
   if (klein) add('Edges', 'one: the slit', 'stitches', 'Without the slit there would be none.');
-  else if (d.piece === 'third') add('Edges', 'the short band one, the long band two', 'stitches'); else if (d.piece === 'chain') add('Edges', 'one for every band', 'stitches'); else add('Edges', num(t.edges), 'stitches', t.edges === 0 ? 'It closes all round.' : undefined);
+  else if (d.piece === 'third') add('Edges', 'the short band one, the long band two', 'stitches'); else if (d.piece === 'chain') add('Edges', 'one for every band', 'stitches'); else add('Edges', t.edges ? num(t.edges) : 'none', 'stitches', t.edges === 0 ? 'It closes all round.' : undefined);
   if (t.pieces === 1 && t.edges === 0) add('Holes', num(t.genus), 'stitches');
   if (d.piece === 'seifert') add('Holes', 'one, once a disc closes the edge', 'stitches');
   if (!bands && t.pieces === 1) add('Corners − edges + faces', signed(t.euler + (klein ? 1 : 0)), 'stitches', klein ? 'With the slit sewn shut; as it is, −1.' : `${t.corners.toLocaleString('en')} stitches and chains as corners. Euler’s number: it does not depend on how the piece is worked.`);

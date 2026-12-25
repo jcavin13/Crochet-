@@ -132,14 +132,14 @@ function lidVolume(rim: readonly number[], x: ArrayLike<number>, dV?: Float64Arr
 /** Something stuffed: its faces, turned outwards, the lids over its open ends, and the volume at which the stuffing pushes no more. */
 export interface Filled { tri: Int32Array; lids: number[][]; V0: number }
 export const volumeOf = (f: Pick<Filled, 'tri' | 'lids'>, x: ArrayLike<number>, dV?: Float64Array): number => f.lids.reduce((v, l) => v + lidVolume(l, x, dV), enclosed(f.tri, x, dV));
-export interface Terms { springs: SpringSet; apart?: Apart | null; filled?: Filled[]; /** pulls towards given places */ tie?: { to: Float64Array; k: ArrayLike<number> }; /** a table to lie on, at this height */ floor?: number }
+export interface Terms { springs: SpringSet; apart?: Apart | readonly Apart[] | null; filled?: Filled[]; /** pulls towards given places */ tie?: { to: Float64Array; k: ArrayLike<number> }; /** a table to lie on, at this height */ floor?: number }
 export const FILL_K = 0.02;
 
 export function objective(t: Terms) {
   let buf: Float64Array | null = null;
   return (x: Float64Array, g: Float64Array): number => {
     let E = springEnergy(t.springs, x, g);
-    if (t.apart) E = t.apart.add(x, g, E);
+    if (t.apart) for (const a of 'length' in t.apart ? t.apart : [t.apart]) E = a.add(x, g, E);
     for (const f of t.filled ?? []) { buf ??= new Float64Array(x.length); buf.fill(0); const q = volumeOf(f, x, buf) / f.V0 - 1, c = FILL_K * q; for (let i = 0; i < g.length; i++) g[i] += c * buf[i]; E += 0.5 * FILL_K * f.V0 * q * q; }
     if (t.tie) for (let p = 0; p < t.tie.k.length; p++) { const k = t.tie.k[p]; if (k) for (let d = 3 * p; d < 3 * p + 3; d++) { const e = x[d] - t.tie.to[d]; E += 0.5 * k * e * e; g[d] += k * e; } }
     if (t.floor !== undefined) for (let q = 2; q < x.length; q += 3) { const e = x[q] - t.floor; if (e < 0) { E += 0.5 * e * e; g[q] += e; } }

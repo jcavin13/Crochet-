@@ -212,6 +212,9 @@ function Row({ r, mark, onDelete, onRename }: { r: PatternRecord | BuiltinRecord
             ...(r.design?.generator === 'lace-shawl'
               ? [{ label: <LabelWithNew label={`Open in ${navByKey.shawls.label}`} isNew={navByKey.shawls.isNew} />, icon: navByKey.shawls.icon, onSelect: () => navigate(`${navByKey.shawls.path}?saved=${encodeURIComponent(r.id)}`) }]
               : []),
+            ...(r.design?.generator === 'maths'
+              ? [{ label: <LabelWithNew label={`Open in ${navByKey.maths.label}`} isNew={navByKey.maths.isNew} />, icon: navByKey.maths.icon, onSelect: () => navigate(`${navByKey.maths.path}?saved=${encodeURIComponent(r.id)}`) }]
+              : []),
             ...(r.design?.generator === 'animal'
               ? [{ label: <LabelWithNew label={`Open in ${navByKey.animals.label}`} isNew={navByKey.animals.isNew} />, icon: navByKey.animals.icon, onSelect: () => navigate(`${navByKey.animals.path}?saved=${encodeURIComponent(r.id)}`) }]
               : []),

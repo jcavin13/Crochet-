@@ -1085,3 +1085,35 @@ by, a shawl is never "not judged", and the view does not say that it cannot judg
 shawls. Wingspan and depth follow from the nominal stitch sizes (§2) and are no better than those. Not seen: a shawl pinned so far that its start is pushed up over the long
 edge; the weight of the wet cloth; how much the yarn gives. **Checks:** `shawl.test.ts` (shapes, mirrored wings, straight edge, one pin in a point, what is
 *not* a shawl), `spec/fixtures/extra/blocking/shawl_*.blocking.json` against the lab.
+
+### 7.10 Mathematical pieces (viewer only, TypeScript only)
+
+Bands with twists, tubes tied into knots, rings with bars across, a Klein bottle, coral (`core/maths`, page `#/maths`). None of them is a disc, a strip or a ball, and most of them
+close on themselves in a way the layouts above do not know. They have a path of their own, which `simulate()`, the other states, the verdicts and the lab never use. The spring
+constants are those of §2 and §3.
+
+**The surface** (`fabric.ts`) is read from the stitch graph alone. Corners: the tops of the stitches, the chains of a starting ring, the centre of a magic ring. Edges: from a stitch to the next one
+on the yarn, and to every place it is worked into. Between two neighbours on the yarn and the shortest way over the fabric between the places they stand on lies one face. A chain bridge has nothing
+under it: a slit stays open. A stitch with two legs in places that are not neighbours (`sc2tog (in next st, in other side of next ch of Rnd 1)`) closes a seam and has a face on either side. A last
+round of at most six stitches is drawn shut. Stitches side by side in one chain loop run along it the way that goes on from the stitch before and to the one after (round the second lip of a slit, backwards).
+The faces are turned alike, breadth first; if that fails the fabric has one side. So follow V − E + F, sides, edges, pieces, and handles or crosscaps. *How* a band is twisted or a tube is
+knotted is not in the graph: a band worked along both sides of its chain has one side, whether it was given one half twist or three.
+
+**Rest lengths.** Along the round the mean width, a chain as wide as the stitch on it; up a stitch its height h, and √(h² + (w/4)²) where two stitches share a place or one stands on two; shears across every
+four-cornered face; bends over two edges that go straight on. No reference layout: a frill is not laid out flat first.
+
+**Energy** (`solve.ts`): the springs; places of the fabric that are not neighbours (more than three edges apart) and nearer than D push each other away, ½ k Σ (D − d)², D = 0.8 of a stitch, so that a ruffle does not
+pass through itself (a stitch could slip through a cell of the mesh only below 0.71 of a stitch); the filling of §7.5, with its stretch held at 4 %; a weak tie to given places where something is *placed*.
+Narrow stuffed tubes (up to 16 stitches round) have weak chords across them (0.25) and struts along them (0.08): packed fibre carries shear, and without it a bend folds at one place. **Assumed:** D and these stiffnesses.
+
+**What is worked out and what is placed.** A frill or plane is grown round by round (`grow.ts`); which way it first bends is a small push from a number. A trumpet begins as a body of revolution. A band begins as a
+round band with its twists spread evenly, a tube along a drawn line that is brought to its length without crossing itself (`curves.ts`), a cut band where it lay in the uncut one. From there they come to rest. In the two cut bands a soft push holds the turns up to 2.2
+stitches apart, so that the cut can be seen. The unknot is held in its disguise; without that it falls open. The **Klein bottle** is placed: body and funnel turned about an axis, the neck round a drawn line, the wall
+round the slit opened by Zhukovsky's map; then the stitches settle with a tie of 0.02. Corals on the rock begin small and grow at their places, so that none starts inside another.
+
+**Checks** (`maths.test.ts`, every piece in every size): V − E + F, sides, edges and genus against theory. Curvature as the angles missing at the corners over the area: 0.8 to 1.1 of
+−1/R², R = h / ln((n + 2)/(n + 1)); a ring 4π outside and −4π round its hole, to a quarter of that, and zero in all. Linking numbers by Gauss's integral, exact for lines of straight pieces; Alexander's polynomial at −1 and 2 and the Jones polynomial from the crossings,
+for the solved tubes and edges, not only for the drawn lines. After a band is solved its linking numbers are compared with those of its start; if a strand has slipped through another, it is solved again with a harder push.
+
+**Limits.** No weight, no friction. Fabric has many ways to lie, and one is shown. Tight knots are drawn a little softer than stuffed yarn is. The trumpet comes out less curved than its rule near the rim (0.6 to 0.9), because the springs spread the
+widening. Sizes are nominal.

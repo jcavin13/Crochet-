@@ -24,6 +24,7 @@ import { pieceColor, roundColor, toCss, type Palette } from './topology';
 import { LOOK_OPTIONS, useLook, type Look } from './look';
 import { BallCard } from './onBall';
 import { FormCard } from './onForm';
+import { MathsInSim, mathsOf } from '@/features/maths/InSim';
 import { HAT_FILLED, HAT_FREE, HatCard, hatView } from './hat';
 import { STUFF0, StuffedCard, type StuffChoice } from './stuffed';
 import './sim.css';
@@ -63,6 +64,9 @@ export default function SimPage() {
       </Page>
     );
   }
+  // a mathematical piece closes, twists or passes through itself in ways the views here do not know
+  const maths = mathsOf(cur.pattern);
+  if (maths) return <MathsInSim key={cur.id} id={cur.id!} pattern={cur.pattern} title={cur.record.title} design={maths} />;
   return <SimScreen key={cur.id} id={cur.id!} pattern={cur.pattern} title={cur.record.title} />;
 }
 

@@ -14,8 +14,7 @@ const dot = (a: P3, b: P3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (
 /** One tube of `n` stitches round and `rows` rounds, closed on itself by a round worked through both ends. */
 export function tubeRounds(n: number, rows: number): Rnd[] {
   const p = new Rounds();
-  p.chain(n).even(rows - 2).say('Stuff the tube as it grows, evenly and not hard: it has to bend. Leave the last bit empty until the ends meet.');
-  p.list[1].before = ['The tube.'];
+  p.chain(n).say('The tube. Stuff it as it grows, evenly and not hard: it has to bend. Leave the last bit empty until the ends meet.').even(rows - 2);
   return [...p.list, { text: closing(n), count: n, before: ['Bring the end to the beginning, without twisting the tube, and close it: every stitch goes through a stitch of the last round and through the empty side of a chain of the first.', 'Two or three stitches before the end, fill the last gap with stuffing.'] }];
 }
 export const closing = (n: number): string => `*sc2tog (in next st, in other side of next ch of Rnd 1)* x${n}`;

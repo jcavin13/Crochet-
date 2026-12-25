@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { MAKES } from './makes';
 import { NAV, navByKey, SHAPES_NAME } from './nav';
-import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE, SHAWLS_ARE_NEW } from './newFeatures';
+import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, MATHS_IS_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE, SHAWLS_ARE_NEW } from './newFeatures';
 import { LabelWithNew } from './NewBadge';
 
 const visible = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, ' ').trim();
@@ -30,9 +30,10 @@ describe('"New" labels for the pixel grid designer', () => {
     expect(navByKey.paste.isNew).toBe(PASTE_IS_NEW);
     expect(ANIMALS_IS_NEW).toBe(true);
     expect(navByKey.animals.isNew).toBe(ANIMALS_IS_NEW);
+    expect(navByKey.maths.isNew).toBe(MATHS_IS_NEW);
     expect(SHAWLS_ARE_NEW).toBe(true);
     expect(navByKey.shawls.isNew).toBe(SHAWLS_ARE_NEW);
-    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['balls', 'hats', 'shawls', 'animals', 'pixel', 'paste']);
+    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['balls', 'hats', 'shawls', 'animals', 'maths', 'pixel', 'paste']);
   });
 
   it('puts the badge after a label only when asked', () => {

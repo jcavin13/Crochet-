@@ -1,0 +1,25 @@
+/* Mathematical pieces (prefix ms-); cards, stage, chips and the reader are the animal page's (an-), fields and notes the hat designer's (ht-) */
+.ms-start { display: grid; gap: var(--s-6); }
+.ms-start > .ui-btn { justify-self: start; }
+.ms-group .ht-h2 { font-size: var(--text-xl); }
+.ms-group .an-start__say { margin-bottom: var(--s-3); }
+.ms-page .an-card__name { padding-inline: var(--s-2); text-align: center; line-height: 1.2; text-wrap: balance; }
+.ms-controls { padding-top: var(--s-1); }
+.ms-controls .an-chip { min-height: var(--tap); }
+.ms-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: var(--s-2); }
+.ms-seed { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2); }
+.ms-seed .ui-field { flex: 0 1 160px; min-width: 0; }
+.ms-about { display: grid; gap: var(--s-3); }
+.ms-about p { margin: 0; line-height: 1.5; max-width: 68ch; }
+.ms-about .ht-hat__name { margin: calc(-1 * var(--s-2)) 0 0; font-size: var(--text-xl); }
+.ms-kicker { color: var(--ink-3); font-size: var(--text-sm); }
+.ms-try { display: flex; gap: var(--s-2); padding: var(--s-2) var(--s-3); border-radius: var(--radius); background: var(--accent-soft); }
+.ms-try svg { flex: none; margin-top: 3px; color: var(--accent); }
+.ms-facts { margin: 0; display: grid; gap: var(--s-2); }
+.ms-facts h3 { margin: var(--s-2) 0 0; font-size: var(--text-sm); color: var(--ink-2); font-weight: 650; }
+.ms-facts > div { display: grid; grid-template-columns: minmax(104px, 0.8fr) 2fr; gap: var(--s-1) var(--s-3); padding-top: var(--s-2); border-top: 1px solid var(--border); }
+.ms-facts dt { color: var(--ink-2); font-size: var(--text-sm); }
+.ms-facts dd { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.ms-facts dd span { display: block; color: var(--ink-2); font-size: var(--text-sm); }
+.ms-parts[data-one] { columns: auto; display: block; }
+.ms-insim { --an-stage-h: clamp(320px, calc(100vh - 260px), 680px); }

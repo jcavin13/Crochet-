@@ -7,7 +7,7 @@ export interface Make {
   to: string;
   /** the page that makes it, by its key in nav.ts */
   designer: string;
-  /** its picture: 'own:' from features/gallery/pictures, 'ball:', 'form:', 'animal:' and 'shawl:' from those designers */
+  /** its picture: 'own:' from features/gallery/pictures, 'ball:', 'form:', 'animal:', 'maths:' and 'shawl:' from those designers */
   pic: string;
   /** a few words, shown where there is room */
   say: string;
@@ -43,6 +43,12 @@ export const MAKES: readonly MakeGroup[] = [
   { title: 'Toys', items: [
     { label: 'Stuffed animals', to: '/animals', designer: 'animals', pic: 'animal:bear', say: 'Bear, bunny, cat and thirteen more' },
     { label: SHAPES_NAME, to: '/amigurumi', designer: 'amigurumi', pic: 'own:shape', say: SHAPES_SAY },
+  ] },
+  { title: 'Maths in yarn', items: [
+    { label: 'Little reefs', to: '/maths?piece=reef', designer: 'maths', pic: 'maths:reef', say: 'Corals on a stuffed rock' },
+    { label: 'Möbius bands', to: '/maths?piece=mobius', designer: 'maths', pic: 'maths:mobius', say: 'One side, one edge: a cowl with half a twist' },
+    { label: 'Knots and links', to: '/maths?piece=borromean', designer: 'maths', pic: 'maths:borromean', say: 'Stuffed tubes that hold each other' },
+    { label: 'Klein bottles', to: '/maths?piece=klein', designer: 'maths', pic: 'maths:klein', say: 'No inside. Also as a hat' },
   ] },
   { title: 'Pictures', items: [
     { label: 'Flat pictures', to: '/pixel?shape=flat', designer: 'pixel', pic: 'own:pixel-flat', say: 'Tapestry, corner-to-corner, mosaic, filet' },

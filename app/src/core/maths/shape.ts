@@ -33,8 +33,8 @@ export interface Shaped { network: Network; positions: Float32Array; up: [number
 
 /** The network as it is drawn: every stitch on the places the fabric says (fabric.ts), which for the second lip of a slit are not in the order the network assumes. */
 export function drawn(net: Network, f: Fabric): Network { return { ...net, anchors: net.anchors.map((a, i) => (f.legs[i].length ? f.legs[i] : a)) }; }
-/** What can be sent from a worker to the page. */
-export const portable = (net: Network): Network => (net.project ? { ...net, project: { ...net.project, nets: [] } } as Network : net);
+/** What can be sent from a worker to the page: without the plane layouts, which hold functions and are not used here. */
+export const portable = (net: Network): Network => ({ ...net, outline: null, c2c: null, course: undefined, stadium: undefined, shawl: undefined, ...(net.project ? { project: { ...net.project, nets: [] } } : {}) }) as Network;
 
 const whole = (v: number) => Math.round(v) + 0;
 /** Shapes a plan. Null when it was given up (`pause` said no). */
