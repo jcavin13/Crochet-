@@ -29,4 +29,7 @@ any moment), `mp4.ts` (the file), `record.ts` (the film), `poster.ts` (ground, l
 
 - The piece grows in its finished shape, and the page says so. How it would hang or curl while it is being made is not shown.
 - Motifs of a blanket grow in their places; only the parts of animals lie apart and come together.
-- On a phone the speed was not measured: only a computer without a graphics card was at hand.
+- Speed on a real phone is not measured: only a computer without a graphics card was at hand. The page's own work per picture was there
+  0.8 ms (2,046 stitches), 0.9 ms (8,262) and 1.4 ms (25,000) in the middle, 21 ms at worst; what the graphics card has to draw is at most 0.53,
+  0.92 and 2.6 million triangles. Drawn by the processor alone that was 5 to 6 and, at 25,000, 3 pictures a second. The 2.6 million are above
+  the 0.9 million meant for phones: the coarsest drawing of the yarn cannot get smaller. A slow device draws coarser and skips pictures.
