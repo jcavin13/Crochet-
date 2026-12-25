@@ -6,7 +6,7 @@ export type IconName =
   | 'sun' | 'moon' | 'auto' | 'plus' | 'search' | 'upload' | 'download' | 'trash' | 'copy'
   | 'more' | 'close' | 'check' | 'alert' | 'error' | 'chevron-right' | 'chevron-left' | 'grid' | 'hook'
   | 'pattern' | 'gear' | 'vintage' | 'help' | 'doily' | 'blanket' | 'edging' | 'pixel' | 'chevron-down'
-  | 'hat' | 'ball' | 'paw' | 'village' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move' | 'turn-left' | 'turn-right' | 'paste' | 'shawl' | 'snowflake' | 'breed' | 'pen'
+  | 'hat' | 'ball' | 'paw' | 'village' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move' | 'turn-left' | 'turn-right' | 'paste' | 'shawl' | 'knot' | 'snowflake' | 'breed' | 'pen'
   | 'play' | 'pause' | 'film';
 
 const paths: Record<IconName, string> = {
@@ -66,6 +66,8 @@ const paths: Record<IconName, string> = {
   shawl: 'M3 5h18l-2 3.4.4 1.6-2.2.9-.2 2-2.3.7-.3 2-2.2.6L12 19l-1.7-2.8-2.2-.6-.3-2-2.3-.7-.2-2-2.2-.9.4-1.6zM12 5v13.5M8 5v5.5M16 5v5.5',
   // six arms, each with a pair of branches
   snowflake: 'M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.8 4.4L12 6.6l2.2-2.2M9.8 19.6l2.2-2.2 2.2 2.2M4.4 11l3-.8-.8-3M19.6 13l-3 .8.8 3M6.6 16.8l.8-3-3-.8M17.4 7.2l-.8 3 3 .8',
+  // a trefoil knot, open where it passes below
+  knot: 'M13.6 10.2C12.9 6 10.7 3 8.4 4.2 5.6 5.8 7.6 11 12 13.6c3 1.8 6.6 2.4 8 .5M17.6 11.2c2.6 2 3.7 4.8 2 6.4-2.3 2.1-7.4-.6-9.4-5.2-.4-1-.7-2-.8-3M10.6 16.6C7.4 19.4 3.8 20 2.9 17.7c-1.1-3 3.3-6.400 8.300-6.300 1.200 0 2.300.2 3.300.5',
   'chevron-down': 'M5 9l7 7 7-7',
   undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',

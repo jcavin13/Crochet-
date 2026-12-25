@@ -24,6 +24,7 @@ import { pieceColor, roundColor, toCss, type Palette } from './topology';
 import { LOOK_OPTIONS, useLook, type Look } from './look';
 import { BallCard } from './onBall';
 import { FormCard } from './onForm';
+import { MathsInSim, mathsOf } from '@/features/maths/InSim';
 import { HAT_FILLED, HAT_FREE, HatCard, hatView } from './hat';
 import { STUFF0, StuffedCard, type StuffChoice } from './stuffed';
 import { GrowButton } from '@/features/film/GrowButton';
@@ -68,6 +69,9 @@ export default function SimPage() {
       </Page>
     );
   }
+  // a mathematical piece closes, twists or passes through itself in ways the views here do not know
+  const maths = mathsOf(cur.pattern);
+  if (maths) return <MathsInSim key={cur.id} id={cur.id!} pattern={cur.pattern} title={cur.record.title} design={maths} />;
   const screen = <SimScreen key={cur.id} id={cur.id!} pattern={cur.pattern} title={cur.record.title} />;
   return /^generated \(tiny village: /.test(cur.pattern.meta.source ?? '') && !('sewing' in cur.pattern.graph) ? <Suspense fallback={<div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div>}><Laid key={cur.id} id={cur.id!} pattern={cur.pattern} title={cur.record.title}>{screen}</Laid></Suspense> : screen;
 }
