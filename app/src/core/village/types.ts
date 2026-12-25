@@ -40,14 +40,18 @@ export interface HouseDesign {
 
 /* ------------------------------------------------------------------ everything else */
 
-export const TREES = ['frilled', 'slim', 'snowy'] as const;
+/** frilled: a cone with rounds of small scallops; snowy: the same with every scallop round in white; slim: tall and narrow, with garlands of bobbles. */
+export const TREES = ['frilled', 'snowy', 'slim'] as const;
 export type TreeKind = (typeof TREES)[number];
-export interface TreeDesign { what: 'tree'; title: string; kind: TreeKind; highCm: number; colours: { tree: Ink; edge: Ink; trunk: Ink }; yarnId: string; seed?: number }
-export interface SnowmanDesign { what: 'snowman'; title: string; highCm: number; hat: 'top' | 'cap'; colours: { snow: Ink; hat: Ink; scarf: Ink; nose: Ink; dark: Ink }; yarnId: string; seed?: number }
-export interface LampDesign { what: 'lamp'; title: string; highCm: number; colours: { post: Ink; light: Ink }; yarnId: string }
-export interface FenceDesign { what: 'fence'; title: string; posts: number; colours: { fence: Ink; snow: Ink }; yarnId: string }
-export interface GroundDesign { what: 'ground'; title: string; /** across, or the short way of an oblong one */ wideCm: number; longCm: number; bobbles: boolean; colours: { snow: Ink }; yarnId: string }
-export interface PondDesign { what: 'pond'; title: string; wideCm: number; colours: { ice: Ink; edge: Ink }; yarnId: string }
+interface Base { title: string; yarnId: string; seed?: number }
+export interface TreeDesign extends Base { what: 'tree'; kind: TreeKind; highCm: number; colours: { tree: Ink; edge: Ink; trunk: Ink } }
+/** `round`: stitches round its body, 18 to 42, six at a time. */
+export interface SnowmanDesign extends Base { what: 'snowman'; round: number; colours: { snow: Ink; hat: Ink; scarf: Ink; nose: Ink; dark: Ink } }
+export interface LampDesign extends Base { what: 'lamp'; highCm: number; colours: { post: Ink; snow: Ink } }
+export interface FenceDesign extends Base { what: 'fence'; posts: number; colours: { fence: Ink; snow: Ink } }
+/** `longCm` beyond `wideCm`: oblong with round ends. */
+export interface GroundDesign extends Base { what: 'ground'; wideCm: number; longCm: number; bobbles: boolean; colours: { snow: Ink } }
+export interface PondDesign extends Base { what: 'pond'; wideCm: number; colours: { ice: Ink; edge: Ink } }
 
 export type PieceDesign = HouseDesign | TreeDesign | SnowmanDesign | LampDesign | FenceDesign | GroundDesign | PondDesign;
 export type What = PieceDesign['what'];
@@ -66,7 +70,8 @@ export type Pose =
   | { on: 'slopes'; /** the middle of the ridge */ at: V3; along: V3; a: V3; b: V3; /** the round, counted in the piece, with which the second slope begins */ second: number }
   | { on: 'tube'; at: V3; r: number; down?: boolean; /** a flat bottom of so many rounds before it goes up */ flat?: number }
   | { on: 'cone'; tip: V3; high: number; r: number }
-  | { on: 'disc'; at: V3; long?: number; bulge?: number }
+  | { on: 'frill'; /** the piece it grows on, a cone */ of: string; /** degrees it stands off the slope */ off: number }
+  | { on: 'disc'; at: V3; /** length of the straight sides of an oblong one */ long?: number }
   | { on: 'ring'; at: V3; r: number; n: V3 };
 
 /** A flat piece of the card inside; `glow`: a window, lit from inside in the evening. */

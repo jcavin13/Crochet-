@@ -74,7 +74,7 @@ class Model {
   private inks: Inks = {};
   /** Day or evening: the card, and what shines. */
   light(evening: number) {
-    for (const m of this.paper) { const c = new THREE.Color(this.inks[m.userData.paper === 'roof' ? 'C' : 'A'] ?? '#cbb894'); m.color.copy(c).multiplyScalar(0.72); }
+    for (const m of this.paper) { const c = new THREE.Color(this.inks[m.userData.paper === 'roof' ? 'C' : 'A'] ?? '#cbb894'); if (m.userData.paper === 'light') { m.color.set(evening > 0.5 ? 0x000000 : 0xf3d489); m.emissive.set(evening > 0.5 ? 0xffc65e : 0x000000); } else m.color.copy(c).multiplyScalar(0.72); }
     if (this.glow) { const m = this.glow.material as THREE.MeshBasicMaterial; if (evening > 0.5) m.color.set(0xffffff); else m.color.setRGB(0.05, 0.075, 0.2); }
   }
   dispose() { this.yarn.dispose(); this.extra.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); }); }
@@ -212,7 +212,7 @@ export class Stage {
     this.scene.fog = new THREE.Fog(new THREE.Color(s[1]), 900, 2600);
     const [sky, ground, h, sun, k, fill] = evening ? [0xb9c4ee, 0x9a7350, 1.3, 0xb9c8ff, 0.85, 0.35] : [0xf4f8ff, 0xe6eaf0, 1.35, 0xfff6ea, 2.2, 0.8];
     this.hemi.color.set(sky); this.hemi.groundColor.set(ground); this.hemi.intensity = h; this.sun.color.set(sun); this.sun.intensity = k; this.fill.intensity = fill; this.fill.position.set(0.7, 0.4, 0.8);
-    (this.floor.material as THREE.MeshLambertMaterial).color.set(evening ? 0x5f74ad : 0xf6f9fc);
+    (this.floor.material as THREE.MeshLambertMaterial).color.set(evening ? 0x5f74ad : 0xdfe8f2);
     for (const m of this.models.values()) m.light(evening ? 1 : 0);
     for (const x of this.copies.values()) if (x.copy.pool) x.copy.pool.visible = evening;
     this.draw();

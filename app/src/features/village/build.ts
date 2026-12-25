@@ -4,7 +4,7 @@
  */
 import { colorOf } from '@/core/graph';
 import { compilePattern } from '@/core/notation';
-import { simConfig } from '@/core/params';
+import { paramSetById, simConfig } from '@/core/params';
 import { buildNetwork, closedParts, setupStuffing, setupToy, type ClosedSurface, type Network, type ShownDetail } from '@/core/sim';
 import { openings, planPiece, raise, type PieceDesign, type Plan, type V3 } from '@/core/village';
 
@@ -32,7 +32,7 @@ export const keyOf = (d: PieceDesign): string => { const { title: _t, colours: _
 export function build(d: PieceDesign): Answer {
   const t0 = performance.now();
   try {
-    const plan = planPiece(d), c = compilePattern(plan.text), problems = c.diagnostics.filter((x) => x.severity !== 'info').map((x) => x.message);
+    const plan = (d as unknown as { raw?: string }).raw ? ({ design: d, params: paramSetById('dk-3_4.0mm')!, text: (d as unknown as { raw: string }).raw, card: [], size: [80, 80, 100] } as Plan) : planPiece(d), c = compilePattern(plan.text), problems = c.diagnostics.filter((x) => x.severity !== 'info').map((x) => x.message);
     if (!c.pattern) return { ok: false, message: `The pattern does not come out: ${problems[0] ?? 'unknown reason'}` };
     const graph = c.pattern.graph, network = buildNetwork(graph, plan.params, simConfig);
     let positions: Float64Array, filling: ClosedSurface[] = [], details: ShownDetail[] = [], glows: V3[][] = [];

@@ -72,7 +72,7 @@ function slope(t: TileKind, n: number, rows: number, ink: (k: number) => string,
       const m = (n - 1) / 3;
       out.push(k === 1 ? { word: 'Row', text: `ch 1, sc in next st, *ch 5, sk 2 sts, sc in next st* x${m}${turn}`, count: m + 1, colour }
         : k % 2 === 0 ? { word: 'Row', text: `ch 5 (counts as dc, ch 2), sc in next ch-5 sp, *ch 5, sc in next ch-5 sp* x${m - 1}, ch 2, dc in next st${turn}`, count: m + 2, colour }
-          : { word: 'Row', text: `ch 1, sc in next st, *ch 5, sc in next ch-5 sp* x${m - 1}, ch 5, sc in next st${turn}`, count: m + 1, colour });
+          : { word: 'Row', text: `ch 1, sc in next st, *ch 5, sc in next ch-5 sp* x${m - 1}, ch 5, sk next st, sc in next st${turn}`, count: m + 1, colour });
     } else if (t === 'ribs') {
       out.push(icy ? { word: 'Row', text: `ch 1, sc in next st, *picot, sc in next ${sts(2)}* x${(n - 1) / 2}`, count: n, colour }
         : { word: 'Row', text: `ch 2 (does not count as st), hdc blo in each st across${turn}`, count: n, colour });

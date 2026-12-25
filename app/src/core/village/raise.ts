@@ -31,7 +31,7 @@ function flow(net: Network, rounds: number[], o: { base?: (particle: number) => 
     /* a chain worked back along: spread evenly, its places are those of the stitches worked into it */
     const own = new Set(ids), start = ids.filter((i) => g.nodes[i].type === 'ch' && !net.anchors[i].length);
     const into = solid.filter((i) => own.has(net.anchors[i][0]) && g.nodes[net.anchors[i][0]].type === 'ch');
-    if (into.length && into.length === solid.length && !solid.some((i) => find(net.anchors[i][0]))) {
+    if (!o.ring && into.length && into.length === solid.length && !solid.some((i) => find(net.anchors[i][0]))) {
       const w = width(into[0]), lead = start.filter((i) => !into.some((s) => net.anchors[s][0] === i));
       const n = into.length;
       into.forEach((s, k) => { const u = -(k - (n - 1) / 2) * w * (r === rounds[0] ? 1 : 1); at.set(net.anchors[s][0], { u, v: 0 }); at.set(s, { u, v: high(s) }); });
@@ -129,9 +129,22 @@ function onForm(pose: Pose): (q: UV, i: number) => V3 {
       };
     }
     case 'plane': return ({ u, v }) => add(add(pose.at, pose.u, u), pose.v, v);
-    case 'tube': return ({ u, v }) => { const a = u, z = pose.down ? -v : v; return [pose.at[0] + pose.r * Math.cos(a), pose.at[1] + pose.r * Math.sin(a), pose.at[2] + z]; };
-    case 'cone': { const L = Math.sqrt(pose.high ** 2 + pose.r ** 2), s = pose.r / L, c = pose.high / L; return ({ u, v }) => [pose.tip[0] + v * s * Math.cos(u), pose.tip[1] + v * s * Math.sin(u), pose.tip[2] - v * c]; }
-    case 'disc': return ({ u, v }) => [pose.at[0] + v * Math.cos(u), pose.at[1] + v * Math.sin(u), pose.at[2]];
+    case 'tube': return ({ u, v }) => {
+      const a = pose.down ? -u : u, foot = pose.flat ? pose.r : 0, z = pose.down ? -(v - foot) : v - foot;
+      if (v < foot) return [pose.at[0] + v * Math.cos(a), pose.at[1] + v * Math.sin(a), pose.at[2]];
+      return [pose.at[0] + pose.r * Math.cos(a), pose.at[1] + pose.r * Math.sin(a), pose.at[2] + z]; };
+    case 'cone': { // right side out, worked from the tip down: against the clock from above
+       const L = Math.sqrt(pose.high ** 2 + pose.r ** 2), s = pose.r / L, c = pose.high / L; return ({ u, v }) => [pose.tip[0] + v * s * Math.cos(u), pose.tip[1] + v * s * Math.sin(u), pose.tip[2] - v * c]; }
+    case 'disc': return ({ u, v }) => {
+      const L = pose.long ?? 0;
+      if (!L) return [pose.at[0] + v * Math.cos(u), pose.at[1] + v * Math.sin(u), pose.at[2]];
+      // once round: round the left end, along the front, round the right end, back
+      const P = 2 * L + TAU * v; let s = ((((u / TAU) * P - Math.PI * v) % P) + P) % P;
+      if (s < L) return [pose.at[0] - L / 2 + s, pose.at[1] - v, pose.at[2]];
+      if ((s -= L) < Math.PI * v) { const a = s / v - Math.PI / 2; return [pose.at[0] + L / 2 + v * Math.cos(a), pose.at[1] + v * Math.sin(a), pose.at[2]]; }
+      if ((s -= Math.PI * v) < L) return [pose.at[0] + L / 2 - s, pose.at[1] + v, pose.at[2]];
+      const a = (s - L) / v + Math.PI / 2; return [pose.at[0] - L / 2 + v * Math.cos(a), pose.at[1] + v * Math.sin(a), pose.at[2]];
+    };
     case 'ring': { const n = unit(pose.n), x = unit(Math.abs(n[2]) > 0.9 ? [1, 0, 0] : cross([0, 0, 1], n)), y = cross(n, x); return ({ u, v }) => add(add(pose.at, x, (pose.r + v) * Math.cos(u)), y, (pose.r + v) * Math.sin(u)); }
     default: throw new Error('a form of two sheets is laid in parts');
   }
@@ -155,6 +168,15 @@ export function raise(net: Network, poses: Record<string, Pose>): Float64Array {
       const chain = (p: number): UV | null => { const q = A.get(p); return q && g.nodes[p]?.type === 'ch' ? { u: q.u, v: 0 } : null; };
       lay(flow(net, b, { base: chain }), plane(pose.b));
       // the chain of the ridge lies on top
+      continue;
+    }
+    if (pose.on === 'frill') {
+      const cone = poses[pose.of]; if (!cone || cone.on !== 'cone') continue;
+      // every stitch stands on the front loop of one of the cone's, and leans away from the slope
+      const foot = net.anchors[first][0], R0 = there(foot)!, r = Math.hypot(R0[0] - cone.tip[0], R0[1] - cone.tip[1]), z = R0[2], L = Math.sqrt(cone.high ** 2 + cone.r ** 2), t = (pose.off * Math.PI) / 180;
+      const s = cone.r / L, c = cone.high / L, out = s * Math.cos(t) + c * Math.sin(t), down = c * Math.cos(t) - s * Math.sin(t);
+      const at = flow(net, rounds, { base: (p) => { const q = known.get(p); return q && p < first ? { u: q.u * r, v: 0 } : null; } });
+      lay(at, ({ u, v }) => { const a = u / r, w = r + 1.4 + v * out; return [cone.tip[0] + w * Math.cos(a), cone.tip[1] + w * Math.sin(a), z - v * down]; });
       continue;
     }
     const place = onForm(pose);
