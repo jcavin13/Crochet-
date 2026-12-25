@@ -6,7 +6,8 @@ export type IconName =
   | 'sun' | 'moon' | 'auto' | 'plus' | 'search' | 'upload' | 'download' | 'trash' | 'copy'
   | 'more' | 'close' | 'check' | 'alert' | 'error' | 'chevron-right' | 'chevron-left' | 'grid' | 'hook'
   | 'pattern' | 'gear' | 'vintage' | 'help' | 'doily' | 'blanket' | 'edging' | 'pixel' | 'chevron-down'
-  | 'hat' | 'ball' | 'paw' | 'village' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move' | 'turn-left' | 'turn-right' | 'paste' | 'shawl' | 'snowflake' | 'breed' | 'pen';
+  | 'hat' | 'ball' | 'paw' | 'village' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move' | 'turn-left' | 'turn-right' | 'paste' | 'shawl' | 'knot' | 'snowflake' | 'breed' | 'pen'
+  | 'play' | 'pause' | 'film';
 
 const paths: Record<IconName, string> = {
   home: 'M4 11l8-7 8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5z',
@@ -65,6 +66,8 @@ const paths: Record<IconName, string> = {
   shawl: 'M3 5h18l-2 3.4.4 1.6-2.2.9-.2 2-2.3.7-.3 2-2.2.6L12 19l-1.7-2.8-2.2-.6-.3-2-2.3-.7-.2-2-2.2-.9.4-1.6zM12 5v13.5M8 5v5.5M16 5v5.5',
   // six arms, each with a pair of branches
   snowflake: 'M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.8 4.4L12 6.6l2.2-2.2M9.8 19.6l2.2-2.2 2.2 2.2M4.4 11l3-.8-.8-3M19.6 13l-3 .8.8 3M6.6 16.8l.8-3-3-.8M17.4 7.2l-.8 3 3 .8',
+  // a trefoil knot, open where it passes below
+  knot: 'M13.6 10.2C12.9 6 10.7 3 8.4 4.2 5.6 5.8 7.6 11 12 13.6c3 1.8 6.6 2.4 8 .5M17.6 11.2c2.6 2 3.7 4.8 2 6.4-2.3 2.1-7.4-.6-9.4-5.2-.4-1-.7-2-.8-3M10.6 16.6C7.4 19.4 3.8 20 2.9 17.7c-1.1-3 3.3-6.400 8.300-6.300 1.200 0 2.300.2 3.300.5',
   'chevron-down': 'M5 9l7 7 7-7',
   undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
@@ -73,6 +76,9 @@ const paths: Record<IconName, string> = {
   // a turntable, its front going to one side
   'turn-left': 'M6.5 7.5C8 6.9 9.9 6.5 12 6.5c4.7 0 8.5 2 8.5 4.5s-3.8 4.5-8.5 4.5H8.5M11.5 12.5l-3 3 3 3',
   'turn-right': 'M17.5 7.5C16 6.9 14.1 6.5 12 6.5c-4.7 0-8.5 2-8.5 4.5s3.8 4.5 8.5 4.5h3.5M12.5 12.5l3 3-3 3',
+  play: 'M8 5l11 7-11 7z',
+  pause: 'M8.5 5v14M15.5 5v14',
+  film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',
   move: 'M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20',
 };
 

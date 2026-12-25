@@ -7,6 +7,7 @@ import { STATE_KEY as ANIMALS_KEY } from '@/features/animals/state';
 import { STATE_KEY as BREED_KEY } from '@/features/breed/state';
 import { STATE_KEY as BALLS_KEY } from '@/features/balls/state';
 import { STATE_KEY as HATS_KEY } from '@/features/hats/state';
+import { STATE_KEY as MATHS_KEY } from '@/features/maths/state';
 import { SHAWLS_KEY } from '@/features/shawls/state';
 import { STATE_KEY as MOTIF_KEY } from '@/features/motif/design/state';
 
@@ -25,10 +26,11 @@ describe('designerStateKeys', () => {
     expect(designerStateKeys('/shawls')).toEqual([SHAWLS_KEY]);
     expect(designerStateKeys('/animals')).toEqual([ANIMALS_KEY]);
     expect(designerStateKeys('/breed')).toEqual([BREED_KEY]);
+    expect(designerStateKeys('/maths')).toEqual([MATHS_KEY]);
   });
   it('offers nothing on pages that are not designers, and never names saved patterns, yarns or motifs', () => {
     for (const p of ['/', '/library', '/editor/p-1', '/chart', '/sim', '/counter', '/settings', '/design', '/nope']) expect(designerStateKeys(p)).toEqual([]);
-    const all = ['/designer', '/motifs', '/edging', '/blanket', '/amigurumi', '/hats', '/balls', '/shawls', '/animals', '/breed'].flatMap((p) => designerStateKeys(p));
+    const all = ['/designer', '/motifs', '/edging', '/blanket', '/amigurumi', '/hats', '/balls', '/shawls', '/animals', '/breed', '/maths'].flatMap((p) => designerStateKeys(p));
     for (const k of all) expect(k).not.toMatch(/^(pattern:|yarn:|motif:mine|motif:layout|counter:)/);
   });
 });

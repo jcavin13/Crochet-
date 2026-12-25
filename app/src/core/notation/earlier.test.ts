@@ -732,3 +732,20 @@ describe('N8: beginning cluster (ch 4 (counts as leg), tr5tog)', () => {
     expect(errs(base + 'Rnd 2: ch 3 (counts as leg), ch 2, dc3tog.')[0].code).toBe('E_SYNTAX');
   });
 });
+
+describe('the other side of a chain joined into a ring (a band from its middle, a tube closed on itself)', () => {
+  const at = (p: Pattern, r: string) => nodesOf(p, r).map((n) => n.into.map((a) => ('node' in a ? `${a.node}${a.part === 'base' ? 'b' : ''}` : 's')).join('+'));
+  it('runs the way the chains were made, right after the first side', () => {
+    const p = ok('notation: 2\n\nFoundation: ch 5, join to form ring.\nRnd 1: sc in each ch of ring, sc in other side of each ch across. (10)\nRnd 2: sc in each st around. (10)');
+    expect(at(p, 'Rnd 1')).toEqual(['0', '1', '2', '3', '4', '0b', '1b', '2b', '3b', '4b']);
+    expect(at(ok('notation: 2\n\nFoundation: ch 5, join to form ring.\nRnd 1: sc in each ch of ring, sc in other side of next 5 ch. (10)'), 'Rnd 1')).toEqual(at(p, 'Rnd 1'));
+  });
+  it('closes a tube: a stitch with one leg in the last round and one in the first chain', () => {
+    const p = ok('notation: 2\n\nRnd 1: ch 5, join to form ring, sc in each ch of ring. (5)\nRnds 2-3: sc in each st around. (5)\nRnd 4: *sc2tog (in next st, in other side of next ch of Rnd 1)* x5. (5)');
+    expect(at(p, 'Rnd 4').map((a) => a.split('+')[1])).toEqual(['0b', '1b', '2b', '3b', '4b']); expect(validateGraph(p.graph).filter((i) => i.severity === 'error')).toEqual([]);
+  });
+  it('is not there when the ring itself was worked into, and runs out', () => {
+    expect(errs('notation: 2\n\nRnd 1: ch 5, join to form ring, 8 sc in ring. (8)\nRnd 2: sc in other side of next 5 ch of Rnd 1.')[0].code).toBe('E_NO_CHAIN');
+    expect(errs('notation: 2\n\nFoundation: ch 5, join to form ring.\nRnd 1: sc in each ch of ring, sc in other side of next 6 ch.')[0].code).toBe('E_NO_CHAIN');
+  });
+});

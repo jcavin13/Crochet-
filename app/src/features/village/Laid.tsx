@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { PatternPicker } from '@/app';
 import { colorOf, type Pattern } from '@/core/graph';
 import { laidOut } from '@/core/village';
+import { GrowButton } from '@/features/film/GrowButton';
 import { webglAvailable } from '@/features/sim/SimView';
 import { Button, Icon, Page, PageHeader, SegmentedControl } from '@/ui';
 import { Stage } from './stage';
@@ -30,7 +31,7 @@ export default function Laid({ id, pattern, title, children }: { id: string; pat
       <div className="vi-laid">
         <div ref={box} className="vi-scene" data-evening={evening || undefined} role="group" aria-label={`${title} in 3D. Drag to turn it.`}><canvas ref={canvas} className="vi-scene__3d" />
           <button type="button" className="an-round an-reset" aria-label="Look from the front again" title="Look from the front again" onClick={() => stage.current?.look()}><Icon name="cube" size={18} /></button></div>
-        <div className="vi-bar"><SegmentedControl<'day' | 'evening'> label="Time of day" value={evening ? 'evening' : 'day'} onChange={(t) => setEvening(t === 'evening')} options={[{ value: 'day', label: 'Day' }, { value: 'evening', label: 'Evening' }]} /><Button size="sm" onClick={() => setUsual(true)}>The usual 3D views</Button></div>
+        <div className="vi-bar"><SegmentedControl<'day' | 'evening'> label="Time of day" value={evening ? 'evening' : 'day'} onChange={(t) => setEvening(t === 'evening')} options={[{ value: 'day', label: 'Day' }, { value: 'evening', label: 'Evening' }]} /><GrowButton size="sm" pattern={pattern} title={title} badge /><Button size="sm" onClick={() => setUsual(true)}>The usual 3D views</Button></div>
         <p>{sizeWords(laid.plan.design, laid.plan.size)}, {pattern.graph.nodes.length.toLocaleString('en')} stitches. It is shown as it lies on its form, every stitch where the pattern puts it. Sizes are estimates from usual stitch sizes.</p>
         <p className="ht-note">{(laid.plan.design.what === 'house' || laid.plan.design.what === 'lamp') && `${LED} `}Without its form the lace is soft: the usual views show it like that. <Link to="/village">To the tiny village</Link></p>
       </div>

@@ -2,7 +2,9 @@
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { GeneratorCall } from '@/app/frozen/key';
 import { DesignerHeader } from '@/app/DesignerHeader';
-import { ANIMAL_GENERATOR_VERSION, animalInTerms, LOOKS, needsOf, type Species } from '@/core/animal';
+import { ANIMAL_GENERATOR_VERSION, animalInTerms, LOOKS, needsOf, ROLE_KEY, ROLES, type Species } from '@/core/animal';
+import { GrowButton } from '@/features/film/GrowButton';
+import { inked } from '@/features/film/inked';
 import { SeedNote } from '@/features/designer/contract';
 import { useSaveOpen } from '@/features/designer/DoilyDesigner';
 import { historyOf, record, redo, undo, type History } from '@/features/designer/history';
@@ -143,7 +145,8 @@ function About({ state, shown, ready, onUndo, onPattern }: { state: AnimalsState
         : <p className="an-about__line" aria-live="polite">{plan ? <><strong>About {length(plan.heightCm, u)} tall</strong>{how && `, ${how}`}. {plan.makes.length} parts, {plan.stitches.toLocaleString('en')} stitches, {needs!.stuffingG} g of stuffing.</> : 'Working it out…'}</p>}
       {ready && crowded.length > 0 && <div className="an-said"><Icon name="info" size={16} /><ul>{crowded.map((n) => <li key={n.why}>{n.why}</li>)}</ul></div>}
       <p className="ht-note" role="status">{shown.unchanged && !error ? 'That change is smaller than one stitch or round, so the pattern stays the same.' : <>Estimated from {plan?.measured ? 'your gauge' : 'usual stitch sizes'}. Drag the picture to turn it, pinch or scroll to come closer.</>}</p>
-      <div className="ht-btns"><Button variant="primary" size="sm" icon="pattern" onClick={() => onPattern('pattern')}>See the pattern</Button><Button size="sm" icon="library" onClick={() => onPattern('needs')}>What you need</Button></div>
+      <div className="ht-btns"><Button variant="primary" size="sm" icon="pattern" onClick={() => onPattern('pattern')}>See the pattern</Button><Button size="sm" icon="library" onClick={() => onPattern('needs')}>What you need</Button>
+        {ready && made?.shape && <GrowButton size="sm" pattern={inked(made.pattern, ROLES.map((r) => ({ mark: ROLE_KEY[r], color: d.colours[r] })))} title={d.title.trim() || undefined} solved={{ kind: 'stuffed', positions: made.shape.positions, network: made.shape.network, details: made.shape.report.toy?.details }} />}</div>
       {state.seed !== undefined && <SeedNote seed={state.seed} what="Surprise" className="an-seed" />}
     </section>
   );

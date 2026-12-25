@@ -15,6 +15,7 @@ export interface Goal {
 }
 
 const animal = (id: string, label: string, words = ''): Goal => ({ label, to: `/animals?animal=${id}`, icon: 'paw', say: 'Stuffed animals', words: `${words} toy stuffed animal plush softie amigurumi` });
+const piece = (id: string, label: string, words = ''): Goal => ({ label, to: `/maths?piece=${id}`, icon: 'knot', say: 'Maths in yarn', words: `${words} math maths mathematical mathematics topology knot surface science` });
 const hat = (id: string, label: string, words = ''): Goal => ({ label, to: `/hats?style=${id}`, icon: 'hat', say: 'Hats', words: `${words} hat cap wear head` });
 const shawl = (id: string, label: string, words = ''): Goal => ({ label, to: `/shawls?design=${id}`, icon: 'shawl', say: 'Lace shawls', words: `${words} shawl shawls wrap shoulders lace stole prayer shawlette wear` });
 const ornament = (shape: string, label: string, words = ''): Goal => ({ label, to: `/ornaments/${shape}`, icon: 'ball', say: 'Lace ornaments, stiffened', words: `${words} ornament decoration lace stiffened starched` });
@@ -54,6 +55,10 @@ export const GOALS: readonly Goal[] = [
   animal('penguin', 'Penguin'), animal('duck', 'Duck', 'duckling bird chick'), animal('octopus', 'Octopus'), animal('whale', 'Whale', 'fish'),
   { label: 'Babies of two animals', to: '/breed?of=animals', icon: 'breed', say: 'Breeding: a dragon with long ears, a bear on eight arms', words: 'breed breeding cross mix hybrid litter baby parents family funny odd strange creature monster toy animal' },
   { label: 'Young of two doilies', to: '/breed?of=doilies', icon: 'breed', say: 'Breeding: six new ones from any two', words: 'breed breeding cross mix hybrid litter parents family doily doilies lace' },
+  piece('reef', 'Little reef', 'coral reef sea ocean hyperbolic freeform'), piece('coral', 'Coral', 'corals ruffle ruffles frill reef sea hyperbolic'), piece('hyperbolic', 'Hyperbolic plane', 'saddle geometry curvature ruffle ruffled'), piece('trumpet', 'Trumpet', 'pseudosphere horn curvature'),
+  piece('mobius', 'Möbius band', 'moebius strip cowl scarf infinity twist twisted bracelet headband'), piece('klein', 'Klein bottle', 'topology bottle'), piece('kleinhat', 'Klein bottle hat', 'topology hat funny'), piece('torus', 'Ring', 'torus doughnut donut genus cushion teether'),
+  piece('mug', 'Mug that is a doughnut', 'cup donut torus coffee tea genus'), piece('trefoil', 'Trefoil knot', 'overhand'), piece('eight', 'Figure-of-eight knot', 'figure eight'), piece('hopf', 'Hopf link', 'rings linked chain friendship'),
+  piece('borromean', 'Borromean rings', 'three rings linked'), piece('seifert', 'Surface on a trefoil', 'seifert'),
   { label: 'A shape of your own', to: '/amigurumi', icon: 'ami', say: `${SHAPES_NAME}: ball, egg, cone, body`, words: 'amigurumi shape sphere ball egg cone cylinder bowl basket bead pear mushroom round stuffed toy doll body increases decreases' },
   { label: 'From a drawing', to: '/anything', icon: 'pen', say: 'Draw an outline, get a stuffed shape', words: 'draw drawing drawn sketch outline doodle own idea anything star hand gingerbread man fish toy stuffed amigurumi shape finger kid child picture into' },
   { label: 'A picture in squares', to: '/pixel?shape=flat', icon: 'pixel', say: 'Pixel pictures, flat', words: 'pixel pixels art grid graph graphgan picture image photo chart tapestry corner to corner c2c mosaic filet cross stitch logo letters wall hanging flat' },

@@ -1,7 +1,7 @@
 // 3D page: the spring simulation of a pattern — watch it grow round by round, relaxed or blocked,
 // and compare the simulated shape with the analytic flatness check.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { NoPatternYet } from '@/app/NoPatternYet';
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
 import type { Pattern } from '@/core/graph';
@@ -24,8 +24,11 @@ import { pieceColor, roundColor, toCss, type Palette } from './topology';
 import { LOOK_OPTIONS, useLook, type Look } from './look';
 import { BallCard } from './onBall';
 import { FormCard } from './onForm';
+import { MathsInSim, mathsOf } from '@/features/maths/InSim';
 import { HAT_FILLED, HAT_FREE, HatCard, hatView } from './hat';
 import { STUFF0, StuffedCard, type StuffChoice } from './stuffed';
+import { GrowButton } from '@/features/film/GrowButton';
+import { atGrowLink } from '@/features/film/link';
 import './sim.css';
 
 /** A piece of the tiny village on its card form (features/village/Laid.tsx); known by its `source:` line and its stitches. */
@@ -66,6 +69,9 @@ export default function SimPage() {
       </Page>
     );
   }
+  // a mathematical piece closes, twists or passes through itself in ways the views here do not know
+  const maths = mathsOf(cur.pattern);
+  if (maths) return <MathsInSim key={cur.id} id={cur.id!} pattern={cur.pattern} title={cur.record.title} design={maths} />;
   const screen = <SimScreen key={cur.id} id={cur.id!} pattern={cur.pattern} title={cur.record.title} />;
   return /^generated \(tiny village: /.test(cur.pattern.meta.source ?? '') && !('sewing' in cur.pattern.graph) ? <Suspense fallback={<div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div>}><Laid key={cur.id} id={cur.id!} pattern={cur.pattern} title={cur.record.title}>{screen}</Laid></Suspense> : screen;
 }
@@ -74,6 +80,8 @@ const CLASS_WORD: Record<'flat' | 'cup' | 'ruffle', string> = { flat: 'tends to 
 
 function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title: string }) {
   const auto = useStitchParams(pattern);
+  // (a link to the time-lapse: the view below begins when that is closed, not both at once)
+  const [search, setSearch] = useSearchParams(), [alone, setAlone] = useState(() => search.has('grow'));
   const [stored, setPrefs] = usePersistentState<Prefs>('sim:prefs', DEFAULT_PREFS);
   const prefs = { ...DEFAULT_PREFS, ...stored };
   const params = ((prefs.paramsId && paramSetById(prefs.paramsId)) || auto.selected) as unknown as ParamSet;
@@ -161,11 +169,12 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, status?.hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: stuffedWord(kind), title: modeText('stuffed', kind) }]), ...(status?.hasForm ? [{ value: 'form' as const, label: 'On a form', title: modeText('form', kind) }] : []), ...(status?.isBall ? [{ value: 'ball' as const, label: 'On a ball', title: modeText('ball', kind) }] : [])]} />
             {status?.renderer !== 'svg' && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
             <span className="spacer" />
+            <GrowButton pattern={pattern} params={prefs.paramsId ? params : undefined} title={title} badge opened={alone} waits={!alone && !held && status?.phase !== 'ready' && status?.phase !== 'error'} onClosed={() => { setAlone(false); if (atGrowLink(id, window.location.hash)) setSearch({}, { replace: true }); }} />
             <IconButton icon="cube" label="Reset view" onClick={() => setResetKey((k) => k + 1)} />
           </div>
           <p className="sim-mode-short small" data-testid="sim-mode-short">{modeShort(mode, kind)}{mode === 'blocked' && <> <Link to="/help/notation?at=blocked">More</Link></>}</p>
-          <SimView pattern={pattern} params={params} uptoRound={round} blocked={blocked} colorBy={prefs.colorBy === 'piece' && !isProject ? 'round' : prefs.colorBy}
-            onStatus={onStatus} resetViewKey={resetKey} table={table} stuff={mode === 'stuffed' ? (hat ? HAT_FILLED : stuff) : undefined} onStuff={setStuff} ball={mode === 'ball'} balloon={balloon ? undefined : false} form={mode === 'form'} formColor={form ? undefined : false} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />
+          {alone ? <div className="sim-view"><div className="sim-stage" /></div> : <SimView pattern={pattern} params={params} uptoRound={round} blocked={blocked} colorBy={prefs.colorBy === 'piece' && !isProject ? 'round' : prefs.colorBy}
+            onStatus={onStatus} resetViewKey={resetKey} table={table} stuff={mode === 'stuffed' ? (hat ? HAT_FILLED : stuff) : undefined} onStuff={setStuff} ball={mode === 'ball'} balloon={balloon ? undefined : false} form={mode === 'form'} formColor={form ? undefined : false} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />}
           <p className="sim-mode-note small muted" data-testid="sim-mode-note">{modeText(mode, kind, status?.hollow)}</p>
           <div className="sim-roundbar">
             <Button className="sim-play" variant={playing ? 'default' : 'primary'} onClick={play} aria-pressed={playing}

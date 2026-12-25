@@ -42,6 +42,16 @@ let jobSeq = 0;
  */
 const solvedFrames = new WeakMap<object, Map<string, SimFrame>>();
 const frameKey = (table: boolean, pinsKey: string, upto: number, blocked: boolean) => `${table}|${pinsKey}|${upto}|${blocked}`;
+/** The yarn and hook each of them was solved for. */
+const solvedFor = new WeakMap<SimFrame, string>();
+const optionsKey = (o: SimulationOptions) => (o.pins?.length ? JSON.stringify(o.pins) : '') + (o.pinMode && o.pinMode !== 'auto' ? `|${o.pinMode}` : '')
+  + (o.stuff ? `|stuffed ${o.stuff.stretch} ${!!o.stuff.sewn} ${o.stuff.brim ?? ''}` : '') + (o.ball ? `|ball ${o.ball.diameter ?? ''} ${o.ball.thread ?? ''}` : '') + (o.form ? `|form ${JSON.stringify(o.form)}` : '');
+
+/** The whole piece as a 3D view on this page has solved it already with these options, so that nobody waits for the same thing twice. */
+export function solvedBefore(graph: Pattern['graph'], params: ParamSet, blocked: boolean, opts: SimulationOptions = {}): SimFrame | undefined {
+  const f = solvedFrames.get(graph)?.get(frameKey(!!opts.table, optionsKey(opts), graph.rounds.length - 1, blocked));
+  return f && solvedFor.get(f) === JSON.stringify(params) ? f : undefined;
+}
 
 function mainThreadClient(onMsg: (m: FromWorker) => void): Client {
   const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn: () => void) => setTimeout(fn, 16);
@@ -136,8 +146,7 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
   const latest = useRef({ upto, blocked });
   latest.current = { upto, blocked };
   const table = !!opts.table && !asFree;
-  const pinsKey = (opts.pins?.length ? JSON.stringify(opts.pins) : '') + (opts.pinMode && opts.pinMode !== 'auto' ? `|${opts.pinMode}` : '')
-    + (opts.stuff ? `|stuffed ${opts.stuff.stretch} ${!!opts.stuff.sewn} ${opts.stuff.brim ?? ''}` : '') + (opts.ball ? `|ball ${opts.ball.diameter ?? ''} ${opts.ball.thread ?? ''}` : '') + (opts.form ? `|form ${JSON.stringify(opts.form)}` : '');
+  const pinsKey = optionsKey(opts);
   const extra = useRef(opts);
   extra.current = opts;
 
@@ -167,6 +176,7 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
       const { type: _t, ...f } = m;
       if (f.step.done) {
         cache.set(frameKey(table, pinsKey, f.step.shownRound, latest.current.blocked), f);
+        solvedFor.set(f, JSON.stringify(params));
         // the finished free shape of a piece that may be hollow
         if (mayBeHollow && !table && !f.block && f.metric && f.step.shownRound === nRounds - 1 && !stances.get(graph)?.has(paramsKey)) {
           const w = standsFree(f.metric) ? wayUp(network, f.positions, f.metric.axis) : 'no';

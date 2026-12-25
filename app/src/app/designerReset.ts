@@ -20,6 +20,7 @@ const KEYS: Record<string, string[]> = {
   ornaments: ['ornaments:state'],
   shawls: ['shawls:state'],
   names: ['names:state'],
+  maths: ['maths:state'],
   pixel: ['pixel:state'],
 };
 

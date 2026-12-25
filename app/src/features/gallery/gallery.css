@@ -40,8 +40,8 @@
   .hub-shelf { grid-template-columns: repeat(var(--of), minmax(0, 1fr)); }
   .hub-group, .hub-group:not([data-few]) { grid-column: span var(--n); }
   .hub-group[data-many] .makes { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
-  .hub-group[data-many] .make__say { display: none; }
-  .hub-group[data-many] .make__name { padding-bottom: var(--s-2); font-size: var(--text-sm); }
+  .hub-group[data-many]:not([data-rows]) .make__say { display: none; }
+  .hub-group[data-many]:not([data-rows]) .make__name { padding-bottom: var(--s-2); font-size: var(--text-sm); }
 }
 @media (max-width: 759px) {
   .hub-group__title { font-size: var(--text-lg); margin-bottom: var(--s-2); }

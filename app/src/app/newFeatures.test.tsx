@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { MAKES } from './makes';
 import { NAV, navByKey, SHAPES_NAME } from './nav';
-import { ANIMALS_IS_NEW, BREED_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, NAMES_ARE_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE, SHAWLS_ARE_NEW, VILLAGE_IS_NEW } from './newFeatures';
+import { ANIMALS_IS_NEW, BREED_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, NAMES_ARE_NEW, MATHS_IS_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE, SHAWLS_ARE_NEW, VILLAGE_IS_NEW } from './newFeatures';
 import { LabelWithNew } from './NewBadge';
 
 const visible = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, ' ').trim();
@@ -32,13 +32,14 @@ describe('"New" labels for the pixel grid designer', () => {
     expect(navByKey.animals.isNew).toBe(ANIMALS_IS_NEW);
     expect(BREED_IS_NEW).toBe(true);
     expect(navByKey.breed.isNew).toBe(BREED_IS_NEW);
+    expect(navByKey.maths.isNew).toBe(MATHS_IS_NEW);
     expect(SHAWLS_ARE_NEW).toBe(true);
     expect(navByKey.shawls.isNew).toBe(SHAWLS_ARE_NEW);
     expect(NAMES_ARE_NEW).toBe(true);
     expect(navByKey.names.isNew).toBe(NAMES_ARE_NEW);
     expect(VILLAGE_IS_NEW).toBe(true);
     expect(navByKey.village.isNew).toBe(VILLAGE_IS_NEW);
-    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['balls', 'names', 'village', 'hats', 'shawls', 'animals', 'breed', 'anything', 'pixel', 'paste']);
+    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['balls', 'names', 'village', 'hats', 'shawls', 'animals', 'breed', 'anything', 'maths', 'pixel', 'paste']);
   });
 
   it('puts the badge after a label only when asked', () => {
@@ -75,7 +76,7 @@ describe('"New" labels for the pixel grid designer', () => {
 describe('with the flags off', () => {
   it('drops every badge and the note', async () => {
     vi.resetModules();
-    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false, HATS_IS_NEW: false, BALLS_IS_NEW: false, ORNAMENTS_ARE_NEW: false, SHAWLS_ARE_NEW: false, NAMES_ARE_NEW: false, ANIMALS_IS_NEW: false, VILLAGE_IS_NEW: false, BREED_IS_NEW: false, ANYTHING_IS_NEW: false, PASTE_IS_NEW: false }));
+    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false, HATS_IS_NEW: false, BALLS_IS_NEW: false, ORNAMENTS_ARE_NEW: false, SHAWLS_ARE_NEW: false, NAMES_ARE_NEW: false, ANIMALS_IS_NEW: false, VILLAGE_IS_NEW: false, BREED_IS_NEW: false, ANYTHING_IS_NEW: false, MATHS_IS_NEW: false, PASTE_IS_NEW: false }));
     try {
       const nav = await import('./nav');
       expect(nav.NAV.some((n) => n.isNew)).toBe(false);

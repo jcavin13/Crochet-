@@ -2258,6 +2258,9 @@ class Compiler {
           run.push(id);
         } else if (n.type !== 'picot') run = undefined; // a picot at the tip does not split a chain
       }
+      // a round that made no plain chain, but whose starting chain was joined into a ring: the ring's own chains have a free
+      // other side too, once stitches stand on them one by one (a band worked from its middle outwards, 3.13)
+      if (!runs.length) for (const sp of this.spaces) if (sp.round === idx && sp.kind === 'ring' && !sp.mid && !sp.padding && sp.chains.length && this.nodes.some((n) => n.type !== 'slst' && n.into.some((a) => 'node' in a && sp.chains.includes(a.node)))) runs.push(sp.chains.slice());
       // walked in this round's direction: reversed after an odd number of turns since that round
       let flips = c.turned ? 1 : 0;
       for (let r = idx + 1; r < c.index; r++) if (this.rounds[r].turned) flips++;

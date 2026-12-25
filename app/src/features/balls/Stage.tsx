@@ -4,8 +4,10 @@ import { BALLOON_WARNING, formsOf, type BallDesign, type BallPlan } from '@/core
 import { hash64 } from '@/app/frozen/key';
 import { compilePattern } from '@/core/notation';
 import { Button, Icon } from '@/ui';
+import { inked } from '@/features/film/inked';
 import { BallPicture } from './BallPicture';
 import { BALL_LABEL } from '@/features/sim/onBall';
+import { GrowButton } from '@/features/film/GrowButton';
 import type { Laid } from './OnBall';
 import type { Units } from './state';
 import { eachColor, inksOf } from './threads';
@@ -33,6 +35,7 @@ export function Stage({ shown, tried, design, balloon, units }: { shown: Shown; 
       {behind && !shown.error && <p className="lb-stage__busy" role="status"><span className="sim-busy__spin" aria-hidden="true" /> {!plan || shown.stage === 'last' ? 'Working it out…' : shown.busy ? 'Trying it on its balloon…' : 'Drawing the ball…'}</p>}
     </div>
     <figcaption className="ht-note">{BALL_LABEL} Drag to turn it.</figcaption>
+    {laid && !behind && <GrowButton size="sm" className="film-beside" pattern={inked(laid.pattern, inksOf(design))} params={laid.params} title={design.title} />}
   </figure>);
 }
 

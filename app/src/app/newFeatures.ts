@@ -24,6 +24,7 @@ export const ALONG_IS_NEW = true;
 
 /** Pasting in patterns as people write them is new: a "New" badge wherever it is listed and on the page itself. */
 export const PASTE_IS_NEW = true;
+
 /** The stuffed animals page is new: a "New" badge wherever it is listed and on the page itself. */
 export const ANIMALS_IS_NEW = true;
 
@@ -32,8 +33,16 @@ export const VILLAGE_IS_NEW = true;
 
 /** The page of the litters is new: a "New" badge wherever it is listed and on the page itself. */
 export const BREED_IS_NEW = true;
+
 /** Patterns from a drawing or a 3D model are new: a "New" badge wherever the page is listed and on the page itself. */
 export const ANYTHING_IS_NEW = true;
+
+/** "Watch it grow", the time-lapse of any pattern, is new: a "New" badge on its button in the 3D page and on its own title. */
+export const FILM_IS_NEW = true;
+
+/** The mathematical pieces page is new: a "New" badge wherever it is listed and on the page itself. */
+export const MATHS_IS_NEW = true;
+
 /** Shown in the pixel designer for round pieces while `PIXEL_IS_NEW` is on. */
 export const ROUND_PIXEL_UNTRIED_NOTE =
   "New: round pixel pieces haven't been tried in yarn yet, so how flat they lie is a prediction.";

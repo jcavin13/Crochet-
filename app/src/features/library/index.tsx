@@ -215,6 +215,9 @@ function Row({ r, mark, onDelete, onRename }: { r: PatternRecord | BuiltinRecord
             ...(r.design?.generator === 'name-snowflake'
               ? [{ label: <LabelWithNew label={`Open in ${navByKey.names.label}`} isNew={navByKey.names.isNew} />, icon: navByKey.names.icon, onSelect: () => navigate(`${navByKey.names.path}?saved=${encodeURIComponent(r.id)}`) }]
               : []),
+            ...(r.design?.generator === 'maths'
+              ? [{ label: <LabelWithNew label={`Open in ${navByKey.maths.label}`} isNew={navByKey.maths.isNew} />, icon: navByKey.maths.icon, onSelect: () => navigate(`${navByKey.maths.path}?saved=${encodeURIComponent(r.id)}`) }]
+              : []),
             ...(r.design?.generator === 'animal'
               ? [{ label: <LabelWithNew label={`Open in ${navByKey.animals.label}`} isNew={navByKey.animals.isNew} />, icon: navByKey.animals.icon, onSelect: () => navigate(`${navByKey.animals.path}?saved=${encodeURIComponent(r.id)}`) }]
               : []),
