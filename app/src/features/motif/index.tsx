@@ -124,7 +124,7 @@ export default function MotifPage() {
   /** The shared header and the two tabs, with what the open tab puts on the buttons. */
   const head = (buttons: MotifHeadButtons) => (
     <>
-      <DesignerHeader page="motifs" kind={tab === 'design' ? state.spec.shape : undefined} actions={tab === 'design' ? actions : undefined} {...buttons}
+      <DesignerHeader page="motifs" actions={tab === 'design' ? actions : undefined} {...buttons}
         how={<>
           <p>Design one motif — granny square, hexagon, triangle, octagon, circle — round by round, every round worked out to lie flat. Then lay copies out into a blanket, scarf or bunting: the Layout tab.</p>
           <p>Sizes come from typical stitch sizes for the yarn you choose, so they are estimates, not measurements.</p>

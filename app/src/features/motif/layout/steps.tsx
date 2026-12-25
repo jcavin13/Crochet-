@@ -443,7 +443,7 @@ export function ColoursStep({ spec, commit, plan, brush, setBrush, tool, setTool
         <FieldLabel aside={<Button size="sm" variant="ghost" icon="sparkle" onClick={() => edit({ placement: { ...spec.placement, seed: spec.placement.seed + 1 } })}>Shuffle</Button>}>Placement of the colourways</FieldLabel>
         <Chips<PlacementRule> label="Placement" value={spec.placement.rule} onChange={(rule) => edit({ placement: { ...spec.placement, rule } })}
           options={[
-            { value: 'no-adjacent', label: 'Random, no two alike', title: 'Seeded random, never the same colourway on both sides of a seam' },
+            { value: 'no-adjacent', label: 'Random, no two alike', title: 'By chance, never the same colourway on both sides of a seam' },
             { value: 'random', label: 'Random' }, { value: 'checkerboard', label: 'Checkerboard' }, { value: 'diagonal', label: 'Diagonal stripes' },
             { value: 'rings', label: 'Concentric rings' }, { value: 'rows', label: 'Rows' }, { value: 'columns', label: 'Columns' },
             { value: 'gradient-lr', label: 'Gradient →' }, { value: 'gradient-centre', label: 'Gradient from centre' }, { value: 'mirror', label: 'Mirror' },

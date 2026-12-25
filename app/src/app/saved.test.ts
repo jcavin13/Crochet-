@@ -44,7 +44,7 @@ describe('saved data still loads after the navigation change', () => {
         const r = resolveRoute(`/designer?kind=${s.kind}`);
         expect(r.page).toBe('lace');
         expect(activeTab('/designer', `?kind=${s.kind}`)).toBe('design');
-        expect(pageTitle('/designer', `?kind=${s.kind}`).toLowerCase()).toContain(kind);
+        expect(pageTitle('/designer', `?kind=${s.kind}`)).toBe({ doily: 'Doilies', snowflake: 'Snowflakes', mandala: 'Mandalas' }[kind]);
       }
     }
   });

@@ -143,15 +143,16 @@ function Reading({ state, setState, onEdit }: { state: PasteState; setState: (s:
   };
   const all = result.read === result.total;
   const sure = checked(result);
-  const how = sure && <p className={`pa-check is-${sure.kind}`}><Icon name={sure.kind === 'all' ? 'check' : 'info'} size={17} /><span>{sure.lead && <strong>{sure.lead}</strong>} {sure.text}</span></p>;
+  const how = sure && <p className={`pa-check is-${sure.kind}`}><Icon name={result.checks.no ? 'alert' : sure.kind === 'all' ? 'check' : 'info'} size={17} /><span>{sure.lead && <strong>{sure.lead}</strong>} {sure.text}</span></p>;
   return (
     <div className="pa-work">
       {/* nothing confirms the reading: that comes before how much was read */}
       {sure?.kind === 'none' && how}
-      <div className={`pa-bar${good && all && open === 0 && sure?.kind !== 'none' ? ' is-done' : ''}`} role="status" aria-live="polite">
+      <div className={`pa-bar${good && all && open === 0 && !result.checks.no && sure?.kind !== 'none' ? ' is-done' : ''}`} role="status" aria-live="polite">
         <span className="pa-bar__what">
           <strong>{read}</strong>
-          {open > 0 ? <Badge tone="warning">{plural(open, 'question')}</Badge> : result.total > 0 && all ? <Badge tone={sure?.kind === 'none' ? 'neutral' : 'ok'}>{sure?.kind !== 'none' && <Icon name="check" size={12} />}nothing left to ask</Badge> : null}
+          {open > 0 ? <Badge tone="warning">{plural(open, 'question')}</Badge> : result.total > 0 && all && !result.checks.no ? <Badge tone={sure?.kind === 'none' ? 'neutral' : 'ok'}>{sure?.kind !== 'none' && <Icon name="check" size={12} />}nothing left to ask</Badge> : null}
+          {result.checks.no > 0 && <Badge tone="warning"><Icon name="alert" size={12} />{result.checks.no === 1 ? '1 does not add up' : `${result.checks.no} do not add up`}</Badge>}
           {result.total - result.read > 0 && <Badge tone="error">{result.total - result.read === 1 ? '1 not read' : `${result.total - result.read} not read`}</Badge>}
         </span>
         <span className="pa-bar__do">

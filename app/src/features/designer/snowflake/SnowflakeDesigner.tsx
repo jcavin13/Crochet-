@@ -493,7 +493,7 @@ export default function SnowflakeDesigner({ state, setState: store, kindSwitch }
   return (
     <Page wide className="dz-page sf-page">
       <DesignerHeader
-        page="lace" kind="snowflake" line={kindLine('snowflake')} picker={kindSwitch}
+        page="snowflake" line={kindLine('snowflake')} picker={kindSwitch}
         actions={actions}
         start={{ onClick: () => setPresetsOpen(true) }}
         surprise={{ busy: isDrawing, title: 'A new snowflake: a random variation, in the style set under “What Surprise me draws”', onClick: () => surprise() }}

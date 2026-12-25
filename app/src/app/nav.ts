@@ -48,6 +48,8 @@ export type NavItem = {
 
 const seg = (pathname: string) => pathname.split('/')[1] ?? '';
 const is = (...names: string[]) => (pathname: string) => names.includes(seg(pathname));
+/** One kind of round lace; a bare /designer counts as doilies until the page has named the kind used last. */
+const lace = (kind: LaceKind) => (pathname: string, q: URLSearchParams) => seg(pathname) === 'designer' && (laceKind(q) ?? 'doily') === kind;
 
 /** The round-lace designer's three kinds, told apart by ?kind= (the stored choice when absent). */
 export const LACE_KINDS = [
@@ -72,14 +74,17 @@ export const NAV: NavItem[] = [
   { key: 'design', tab: 'design', path: '/design', label: 'Design', icon: 'sparkle', blurb: 'Make a new pattern from a few choices', match: is('design') },
   // (the order here is the order of the menu, of Home and of the Design page: by what people make, see makes.ts)
   // Lace for the home
-  { key: 'lace', tab: 'design', path: '/designer', label: 'Round lace', icon: 'doily', sub: true, blurb: 'Doilies, snowflakes and mandalas, worked from the centre out.', match: is('designer') },
+// (doilies, mandalas and snowflakes are one page with a choice of kind; each is a place of its own here, under its own name)
+  { key: 'lace', tab: 'design', path: '/designer?kind=doily', label: 'Doilies', icon: 'doily', sub: true, blurb: 'Lace rounds from the centre out, every round sized to lie flat.', match: lace('doily') },
+  { key: 'mandala', tab: 'design', path: '/designer?kind=mandala', label: 'Mandalas', icon: 'mandala', sub: true, blurb: 'Textured rounds in a colour per round, in cotton DK or worsted.', match: lace('mandala') },
   { key: 'edging', tab: 'design', path: '/edging', label: 'Edgings', icon: 'edging', sub: true, blurb: 'Lace edgings and insertions to sew on, in the length you need.', match: is('edging') },
   // Blankets and squares
-  { key: 'motifs', tab: 'design', path: '/motifs', label: 'Squares and motifs', short: 'Squares', icon: 'grid', sub: true, blurb: 'Granny squares, hexagons and other shapes, to join into a blanket, scarf or bunting.', match: is('motifs') },
+  { key: 'motifs', tab: 'design', path: '/motifs', label: 'Granny squares', icon: 'grid', sub: true, blurb: 'And hexagons, triangles, octagons and circles, to join into a blanket, scarf or bunting.', match: is('motifs') },
   { key: 'blanket', tab: 'design', path: '/blanket', label: 'Blankets', icon: 'blanket', sub: true, blurb: 'In rows with a border, in the round, or from granny squares, in the size you need.', match: is('blanket') },
   // Ornaments
   // (the lace balls and the other shapes are one page with a choice of shape; the balls keep the address they had)
   { key: 'balls', tab: 'design', path: '/ornaments', label: 'Lace ornaments', icon: 'ball', sub: true, isNew: BALLS_IS_NEW || ORNAMENTS_ARE_NEW, blurb: 'Balls, trees, bells, eggs, icicles, angels and lantern covers in stiffened lace.', match: is('balls', 'ornaments') },
+  { key: 'snowflake', tab: 'design', path: '/designer?kind=snowflake', label: 'Snowflakes', icon: 'flake', sub: true, blurb: 'Pointed thread snowflakes, with a template to pin them out on.', match: lace('snowflake') },
   { key: 'names', tab: 'design', path: '/names', label: 'Name snowflakes', short: 'Name snowflakes', icon: 'snowflake', sub: true, isNew: NAMES_ARE_NEW, blurb: 'Type a name and get the snowflake that spells it. One for everyone in the family.', match: is('names') },
   { key: 'village', tab: 'design', path: '/village', label: 'Tiny village', short: 'Village', icon: 'village', sub: true, isNew: VILLAGE_IS_NEW, blurb: 'Little houses with lit windows, trees and a snowman on the snow, with a pattern for every piece.', match: is('village') },
   // To wear
@@ -87,7 +92,7 @@ export const NAV: NavItem[] = [
   { key: 'shawls', tab: 'design', path: '/shawls', label: 'Lace shawls', icon: 'shawl', sub: true, isNew: SHAWLS_ARE_NEW, blurb: 'Triangles, half circles and crescents to wrap in, with a plan for pinning them out.', match: is('shawls') },
   // Toys
   { key: 'animals', tab: 'design', path: '/animals', label: 'Stuffed animals', short: 'Animals', icon: 'paw', sub: true, isNew: ANIMALS_IS_NEW, blurb: 'Bear, bunny, cat and thirteen more. Change ears, tail, size and colours.', match: is('animals') },
-  { key: 'breed', tab: 'design', path: '/breed', label: 'Breeding', icon: 'breed', sub: true, isNew: BREED_IS_NEW, blurb: 'Pick two animals or two doilies and get a litter of six, each with something from both.', match: is('breed') },
+  { key: 'breed', tab: 'design', path: '/breed', label: 'Breed two animals', short: 'Breeding', icon: 'breed', sub: true, isNew: BREED_IS_NEW, blurb: 'Pick two animals, or two doilies, and get a litter of six, each with something from both.', match: is('breed') },
   { key: 'amigurumi', tab: 'design', path: '/amigurumi', label: SHAPES_NAME, short: SHAPES_NAME.replace(/^Stuffed s/, 'S'), icon: 'ami', sub: true, blurb: `${SHAPES_SAY}: draw the outline, get the count of every round.`, match: is('amigurumi') },
   { key: 'anything', tab: 'design', path: '/anything', label: 'From a drawing', short: 'Drawing', icon: 'pen', sub: true, isNew: ANYTHING_IS_NEW, blurb: 'Draw a shape, or open a 3D model, and get a pattern for it, stuffed and in rounds.', match: is('anything') },
   // Mathematics
@@ -110,7 +115,7 @@ export const NAV: NavItem[] = [
   { key: 'counter', tab: 'counter', path: '/counter', label: 'Counter', icon: 'counter', takesPattern: true, blurb: 'A big-button counter that follows the pattern', match: is('counter') },
   // Settings, and help beside it
   { key: 'settings', tab: 'settings', path: '/settings', label: 'Settings', icon: 'gear', blurb: 'Appearance, stitch terms, your yarns and gauge, and about this app', match: is('settings', 'about') },
-  { key: 'help', tab: 'settings', path: '/help/notation', label: 'Help and words', short: 'Help', icon: 'help', sub: true, blurb: 'How patterns are written in this app, what the words mean and where things are', match: is('help') },
+  { key: 'help', tab: 'settings', path: '/help/notation', label: 'Help and words', short: 'Help', icon: 'help', blurb: 'How patterns are written in this app, what the words mean and where things are', match: is('help') },
 ];
 
 /** Every designer, in the order of the menu. */
@@ -139,14 +144,10 @@ export function laceKind(search: string | URLSearchParams): LaceKind | undefined
   return LACE_KINDS.some((x) => x.kind === k) ? (k as LaceKind) : undefined;
 }
 
-/** Title for the phone top bar: the page, refined by the query string where it names a mode. */
+/** Title for the phone top bar. */
 export function pageTitle(pathname: string, search: string | URLSearchParams = ''): string {
   const page = activePage(pathname, search);
   if (!page) return '';
-  if (page.key === 'lace') {
-    const k = laceKind(search);
-    return k ? `${page.label}: ${k}` : page.label;
-  }
   if (page.key === 'home') return '';
   return page.short ?? page.label;
 }

@@ -17,7 +17,7 @@ export const COLOR_PLANS: { kind: ColorPlanKind; name: string; blurb: string }[]
   { kind: 'single', name: 'One colour', blurb: 'The whole motif in colour A.' },
   { kind: 'each', name: 'Every round new', blurb: 'Each round in the next colour of the palette.' },
   { kind: 'centre-rings-edge', name: 'Centre, rings, edge', blurb: 'Centre in A, the body rounds through the middle colours, the edge in the last colour — the joining colour.' },
-  { kind: 'random', name: 'Random', blurb: 'Seeded random colours, never the same twice in a row.' },
+  { kind: 'random', name: 'Random', blurb: 'Colours by chance, never the same twice in a row.' },
   { kind: 'gradient', name: 'Gradient', blurb: 'Fades from the first colour to the last, centre outward.' },
 ];
 

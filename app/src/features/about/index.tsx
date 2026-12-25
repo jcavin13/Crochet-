@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Card, Icon, Page, PageHeader, Section, SegmentedControl, Select, ShapeBadge } from '@/ui';
 import { compilerAvailable } from '@/app/coreApi';
 import { useAllPatterns, useStitchParams } from '@/app/hooks';
-import { useSettings, type ThemePref, type Terms } from '@/store/settings';
+import { useSettings, type ThemePref, type Terms, type TextSize } from '@/store/settings';
 import { MyYarnsManager } from '@/features/yarn/MyYarns';
 import type { ParamSet } from '@/core/params';
 import { DamagedItems } from '@/app/DamagedItems';
@@ -32,6 +32,16 @@ export default function SettingsPage() {
               onChange={(theme) => s.set({ theme })}
               options={[{ value: 'system', label: 'Auto' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]}
             />
+          </div>
+          <div className="about-setting">
+            <span className="about-setting__label">Text size</span>
+            <SegmentedControl<TextSize>
+              label="Text size"
+              value={s.textSize ?? 'normal'}
+              onChange={(textSize) => s.set({ textSize })}
+              options={[{ value: 'normal', label: 'Normal' }, { value: 'large', label: 'Large' }, { value: 'larger', label: 'Larger' }]}
+            />
+            <span className="muted small">On top of the size your browser is set to. The counter has a text size of its own beside the steps.</span>
           </div>
           <div className="about-setting">
             <span className="about-setting__label">Stitch terms</span>

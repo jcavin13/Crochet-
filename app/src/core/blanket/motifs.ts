@@ -29,7 +29,7 @@ export interface MotifSpec {
 }
 
 export const MOTIF_LAYOUTS: { id: MotifLayout; name: string }[] = [
-  { id: 'random', name: 'Random (seeded)' }, { id: 'checkerboard', name: 'Checkerboard' }, { id: 'diagonal', name: 'Diagonal' }, { id: 'gradient', name: 'Gradient' },
+  { id: 'random', name: 'By chance' }, { id: 'checkerboard', name: 'Checkerboard' }, { id: 'diagonal', name: 'Diagonal' }, { id: 'gradient', name: 'Gradient' },
 ];
 
 export const MOTIF_JOINS: { id: MotifJoin; name: string; text: string }[] = [

@@ -4,9 +4,12 @@ import { copyIn } from '@/core/notation/copyTerms';
 
 export type ThemePref = 'system' | 'light' | 'dark';
 export type Terms = 'US' | 'UK';
+/** How large the type is, on top of what the browser is set to. */
+export type TextSize = 'normal' | 'large' | 'larger';
 
 export type Settings = {
   theme: ThemePref;
+  textSize?: TextSize;
   /** Terminology for displaying/printing notation (the graph is always US). */
   terms: Terms;
   /** Stitch-parameter set id from spec/stitch_params.json, or 'auto' = the pattern's `params:` header, else the default set. */
