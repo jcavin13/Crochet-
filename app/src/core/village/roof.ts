@@ -92,7 +92,7 @@ export function roofLines(t: TileKind, n: number, rows: number, snow: SnowKind, 
   return {
     lines: [
       { word: 'Row', text: `ch ${n + 1}, sc in 2nd ch from hook and each ch across, turn`, count: n, colour: first }, ...a,
-      { word: 'Row', text: `sc in other side of next ${n} ch of Row 1, turn`, count: n, colour: first, before: 'The other slope: fasten off, and join the yarn at the end of the chain of Row 1, to work along its other side.' }, ...b.slice(0, -1), { ...b[b.length - 1], text: `${b[b.length - 1].text}, fasten off` },
+      { word: 'Row', text: `sc in other side of next ${n} ch of Row 1, turn`, count: n, colour: first, before: 'The other slope: fasten off. With the same side facing you as in Row 1, join the yarn where Row 1 ended, and work along the other side of the chain.' }, ...b.slice(0, -1), { ...b[b.length - 1], text: `${b[b.length - 1].text}, fasten off` },
     ], second: rows + 1,
   };
 }
