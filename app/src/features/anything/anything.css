@@ -1,0 +1,28 @@
+/* From a drawing or a model (prefix cx-); fields, chips, stage and the pattern to read are the animals' and the hats' */
+.cx-from { align-self: flex-start; }
+.cx-main { display: grid; gap: var(--s-3); min-width: 0; }
+.cx-main > *, .cx-main section { min-width: 0; }
+.cx-wish, .cx-choices, .cx-made > section { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3); }
+.cx-wish p, .cx-about p { margin: 0; }
+.cx-pad { display: block; width: 100%; aspect-ratio: 1; max-height: 62vh; margin-inline: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.cx-pad[data-tool="pull"] { cursor: grab; }
+.cx-pad--model { position: relative; overflow: hidden; cursor: grab; display: grid; place-items: center; }
+.cx-pad--model > div { position: absolute !important; inset: 0; }
+.cx-pad--model[data-over] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.cx-pad__mid { stroke: var(--border-strong); stroke-width: 0.4; stroke-dasharray: 2 2; }
+.cx-pad__fill { opacity: 0.9; }
+.cx-pad__line { fill: none; stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; stroke-linecap: round; }
+.cx-pad__line--other { opacity: 0.4; }
+.cx-pad__hint { fill: var(--ink-3); font-size: 5px; text-anchor: middle; }
+.cx-none { max-width: 34ch; padding: var(--s-3); text-align: center; color: var(--ink-2); line-height: 1.45; }
+.cx-stage > .cx-none { position: absolute; inset: 0; display: grid; place-content: center; margin: auto; }
+.cx-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-3); }
+.cx-file { margin-left: var(--s-2); font: 400 var(--text-sm) var(--font-body); color: var(--ink-2); overflow-wrap: anywhere; }
+.cx-made__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-3); }
+.cx-stage { height: auto; aspect-ratio: 1; max-height: 62vh; }
+.cx-about { display: flex; flex-direction: column; gap: var(--s-2); line-height: 1.45; }
+.cx-page .an-stage__busy { max-width: calc(100% - 2 * var(--s-3)); }
+@media (min-width: 900px) {
+  .cx-main { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .cx-choices { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-6); align-items: start; }
+}

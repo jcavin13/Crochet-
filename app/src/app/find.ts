@@ -51,6 +51,8 @@ export const GOALS: readonly Goal[] = [
   animal('sheep', 'Sheep', 'lamb'), animal('frog', 'Frog'), animal('dragon', 'Dragon', 'dinosaur dino'), animal('turtle', 'Turtle', 'tortoise'),
   animal('penguin', 'Penguin'), animal('duck', 'Duck', 'duckling bird chick'), animal('octopus', 'Octopus'), animal('whale', 'Whale', 'fish'),
   { label: 'A shape of your own', to: '/amigurumi', icon: 'ami', say: `${SHAPES_NAME}: ball, egg, cone, body`, words: 'amigurumi shape sphere ball egg cone cylinder bowl basket bead pear mushroom round stuffed toy doll body increases decreases' },
+  { label: 'From a drawing', to: '/anything', icon: 'pen', say: 'Draw an outline, get a stuffed shape', words: 'draw drawing drawn sketch outline doodle own idea anything star hand gingerbread man fish toy stuffed amigurumi shape finger kid child picture into' },
+  { label: 'From a 3D model', to: '/anything?model=cat', icon: 'pen', say: 'STL, OBJ or GLB, read on your device', words: '3d model models stl obj glb mesh file print printing printer blender sculpture scan convert import' },
   { label: 'A picture in squares', to: '/pixel?shape=flat', icon: 'pixel', say: 'Pixel pictures, flat', words: 'pixel pixels art grid graph graphgan picture image photo chart tapestry corner to corner c2c mosaic filet cross stitch logo letters wall hanging flat' },
   { label: 'A round picture in squares', to: '/pixel?shape=round', icon: 'pixel', say: 'Pixel pictures, round', words: 'pixel pixels art circular circle round grid graph picture tapestry mosaic filet rug mandala' },
   // a pattern one has

@@ -4,7 +4,7 @@
 // the right tab as active and the right title, including pages told apart by their query string
 // (#/designer?kind=snowflake is the snowflake designer, inside Design).
 import type { IconName } from '@/ui';
-import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, ORNAMENTS_ARE_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, SHAWLS_ARE_NEW } from './newFeatures';
+import { ANIMALS_IS_NEW, ANYTHING_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, ORNAMENTS_ARE_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, SHAWLS_ARE_NEW } from './newFeatures';
 
 export type TabKey = 'home' | 'design' | 'pattern' | 'counter' | 'settings';
 
@@ -86,6 +86,7 @@ export const NAV: NavItem[] = [
   // Toys
   { key: 'animals', tab: 'design', path: '/animals', label: 'Stuffed animals', short: 'Animals', icon: 'paw', sub: true, isNew: ANIMALS_IS_NEW, blurb: 'Bear, bunny, cat and thirteen more. Change ears, tail, size and colours.', match: is('animals') },
   { key: 'amigurumi', tab: 'design', path: '/amigurumi', label: SHAPES_NAME, short: SHAPES_NAME.replace(/^Stuffed s/, 'S'), icon: 'ami', sub: true, blurb: `${SHAPES_SAY}: draw the outline, get the count of every round.`, match: is('amigurumi') },
+  { key: 'anything', tab: 'design', path: '/anything', label: 'From a drawing or a model', short: 'Draw it', icon: 'pen', sub: true, isNew: ANYTHING_IS_NEW, blurb: 'Draw a shape or open a 3D model: it is cut into parts, and the pattern written.', match: is('anything') },
   // Pictures
   { key: 'pixel', tab: 'design', path: '/pixel', label: 'Pixel pictures', short: 'Pixels', icon: 'pixel', sub: true, isNew: PIXEL_IS_NEW, blurb: 'Pictures square by square, flat or round: tapestry, corner-to-corner, mosaic, filet.', match: is('pixel') },
   // Patterns: my own with the examples, the vintage collection, ways to bring one in

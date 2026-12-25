@@ -44,12 +44,13 @@ export function stoodUp(s: Soup, st: Stood, sizeCm: number): Float64Array {
 }
 
 /** Works a model out. `say`: what is being done, for the page. */
-export function planModel(T: Float64Array, making: Making, say: (what: string) => void = () => {}): ModelPlan {
+export function planModel(T: Float64Array, making: Making, say: (what: string) => void = () => {}, seen: (wish: Skin) => void = () => {}): ModelPlan {
   const base = hatYarn(making.yarnId);
   if (!base) throw new ShapeError('Choose a yarn first.');
   const params = making.gauge ? paramsFromGauge(making.gauge, 'sc', base, making.hookMm) : base, sc = stitchParam(params, 'sc'), w = sc.width * GROWS, h = sc.height * GROWS;
   say('Finding what is inside…');
   const solid = solidOf(T, Math.max(56, Math.min(104, Math.round((making.sizeCm * 10) / (0.42 * w)))));
+  const whole = skinOf(solid, 2); seen(whole);
   say('Finding its body and limbs…');
   const got = tidied(middleTree(solid), Math.max(1.7 * h, 2 * solid.h)), { dropped } = got, plane = mirrorOf(solid), cuts = cutUp(plane ? mirroredTree(got.tree, solid, plane) : got.tree), notes = [...solid.notes];
   const small = dropped.filter((d) => d.out > 0.05 * making.sizeCm * 10).length;
@@ -79,7 +80,7 @@ export function planModel(T: Float64Array, making: Making, say: (what: string) =
   const all = cuts.map((c): Cut => ({ ...c, line: c.line.map((x): Ball => ({ p: put(x.p), r: x.r })), ...(c.first ? { first: put(c.first) } : {}), ...(c.last ? { last: put(c.last) } : {}), ...(c.skin ? { skin: turnedSkin(c.skin, put) } : {}) }));
   const plan = planParts(all, held, making, { notes, source: 'generated (from a 3D model)', what: 'Worked out from a 3D model, cut into parts that can be worked in rounds.', tube: true });
   const place = (p: P3): P3 => (plan.turned ? plan.turned(put(p)) : put(p));
-  return { plan, wish: turnedSkin(skinOf(solid, 2), place), back: [place([1, 0, 0]), place([0, 1, 0]), place([0, 0, 1])] };
+  return { plan, wish: turnedSkin(whole, place), back: [place([1, 0, 0]), place([0, 1, 0]), place([0, 0, 1])] };
 }
 const turnedSkin = (s: Skin, f: (p: P3) => P3): Skin => { const X = new Float64Array(s.X.length); for (let i = 0; i < X.length / 3; i++) X.set(f(pointAt(s, i)), 3 * i); return skinFrom(X, s.T); };
 

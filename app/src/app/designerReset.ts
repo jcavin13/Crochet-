@@ -12,6 +12,7 @@ const KEYS: Record<string, string[]> = {
   edging: ['edging:state'],
   amigurumi: ['amigurumi:shape', 'amigurumi:gauge'],
   animals: ['animals:state'],
+  anything: ['anything:state'],
   hats: ['hats:state'],
   balls: ['balls:state'],
   ornaments: ['ornaments:state'],

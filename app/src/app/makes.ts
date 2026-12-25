@@ -43,6 +43,7 @@ export const MAKES: readonly MakeGroup[] = [
   { title: 'Toys', items: [
     { label: 'Stuffed animals', to: '/animals', designer: 'animals', pic: 'animal:bear', say: 'Bear, bunny, cat and thirteen more' },
     { label: SHAPES_NAME, to: '/amigurumi', designer: 'amigurumi', pic: 'own:shape', say: SHAPES_SAY },
+    { label: 'From a drawing', to: '/anything', designer: 'anything', pic: 'own:drawing', say: 'Or from a 3D model: a star, a hand, a fish, a cat' },
   ] },
   { title: 'Pictures', items: [
     { label: 'Flat pictures', to: '/pixel?shape=flat', designer: 'pixel', pic: 'own:pixel-flat', say: 'Tapestry, corner-to-corner, mosaic, filet' },

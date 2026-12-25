@@ -24,6 +24,8 @@ export interface DrawnPlan {
   toView(p: P2): P2;
   /** how far the held piece has to be turned in the picture to lie as it was drawn (radians, anticlockwise) */
   roll: number;
+  /** how the drawing was cut: for every part its place in the plan's list and its circles, in the drawing's own units */
+  seen: { kind: number; line: { x: number; y: number; r: number }[] }[];
   /** from which side the held piece looks like the drawing */
   view: 'front' | 'left';
 }
@@ -81,7 +83,7 @@ export function planDrawing(drawn: readonly P2[], making: Making, want: Build = 
     const plan = planTurned(line, form, { first: 'bottom', side: 'front' }, making, notes);
     const a = axis.angle + (flip ? Math.PI : 0), s: P2 = flip ? [axis.start[0] + axis.long * Math.cos(axis.angle), axis.start[1] + axis.long * Math.sin(axis.angle)] : axis.start, ca = Math.cos(a), sa = Math.sin(a);
     // along the axis, and across it to the left of it
-    return { plan, outline: o, build, both: true, view: 'front', roll: same(a - Math.PI / 2), toView: (p) => { const x = p[0] - s[0], y = p[1] - s[1], t = (ca * x + sa * y) * mm, u = (-sa * x + ca * y) * mm; return [-u, t]; } };
+    return { plan, outline: o, build, both: true, seen: [], view: 'front', roll: same(a - Math.PI / 2), toView: (p) => { const x = p[0] - s[0], y = p[1] - s[1], t = (ca * x + sa * y) * mm, u = (-sa * x + ca * y) * mm; return [-u, t]; } };
   }
 
   const cuts = evened(cutUp(tree), axis && best > 0.93 ? { c, angle: axis.angle } : sym, o.long), T = cuts[0], A = T.first ?? T.line[0].p, B = T.last ?? T.line[T.line.length - 1].p, chord = sub(B, A), hub = T.line.length < 2 || (cuts.length > 3 && len(chord) < 0.7 * T.line[0].r);
@@ -94,10 +96,12 @@ export function planDrawing(drawn: readonly P2[], making: Making, want: Build = 
   const place = (p: P3): P3 => { const [x, y] = plane(p[0], p[2]); return lying ? [0, x, y] : [x, 0, y]; };
   const put = (k: Cut): Cut => ({ on: k.on, line: k.line.map((b) => ({ p: place(b.p), r: same(b.r * mm) })), ...(k.first ? { first: place(k.first) } : {}), ...(k.last ? { last: place(k.last) } : {}) });
   const held: Held = hub ? { first: 'front', side: 'top' } : lying ? { first: 'front', side: 'top' } : { first: 'bottom', side: 'front' };
+  const raw = cuts.map((c) => (c.on < 0 ? c.line : c.line.filter((b) => cuts[c.on].line.every((q) => len(sub(b.p, q.p)) > 0.8 * q.r))));
   const plan = planParts(cuts.map(put), held, making, { names, notes, source: 'generated (from a drawing)', what: 'Worked out from a drawn outline: every part is as thick as it is wide.', plane: lying ? 0 : 1 });
   // (a bent trunk was turned once more, in the plane)
   const f = plan.turned, e = f?.(lying ? [0, 1, 0] : [1, 0, 0]), more = e ? (lying ? [e[1], e[2]] : [e[0], e[2]]) : [1, 0];
-  return { plan, outline: o, build: 'parts', both: !!axis, view: lying ? 'left' : 'front', roll: same(-by - Math.atan2(more[1], more[0])), toView: (p) => { const [x, y] = plane(p[0], p[1]); return [more[0] * x - more[1] * y, more[1] * x + more[0] * y]; } };
+  const seen = plan.parts.map((p) => ({ kind: p.kind, line: raw[p.cut].map((b) => ({ x: b.p[0] / o.scale + o.x0, y: b.p[2] / o.scale + o.y0, r: b.r / o.scale })) }));
+  return { plan, outline: o, build: 'parts', both: !!axis, seen, view: lying ? 'left' : 'front', roll: same(-by - Math.atan2(more[1], more[0])), toView: (p) => { const [x, y] = plane(p[0], p[1]); return [more[0] * x - more[1] * y, more[1] * x + more[0] * y]; } };
 }
 /** A drawing that is the same on both sides, but for the hand that drew it, becomes exactly so. */
 function evened(cuts: Cut[], sym: { c: P2; angle: number } | null, long: number): Cut[] {

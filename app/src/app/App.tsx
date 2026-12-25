@@ -28,6 +28,7 @@ const Blanket = page(() => import('@/features/blanket/index.tsx'));
 const Motifs = page(() => import('@/features/motif/index.tsx'));
 const Edging = page(() => import('@/features/edging/index.tsx'));
 const Animals = page(() => import('@/features/animals/index.tsx'));
+const Anything = page(() => import('@/features/anything/index.tsx'));
 const Hats = page(() => import('@/features/hats/index.tsx'));
 const Balls = page(() => import('@/features/balls/index.tsx'));
 const Ornaments = page(() => import('@/features/ornaments/index.tsx'));
@@ -89,7 +90,7 @@ function NotFound() {
 
 const PAGES: Record<PageKey, ComponentType> = {
   home: Gallery, library: Library, paste: Paste, vintage: Vintage, techniques: Techniques, help: NotationGuide,
-  design: DesignHub, lace: Designer, motifs: Motifs, blanket: Blanket, edging: Edging, amigurumi: Amigurumi, animals: Animals, hats: Hats, balls: Balls, ornaments: Ornaments, shawls: Shawls, pixel: Pixel,
+  design: DesignHub, lace: Designer, motifs: Motifs, blanket: Blanket, edging: Edging, amigurumi: Amigurumi, animals: Animals, anything: Anything, hats: Hats, balls: Balls, ornaments: Ornaments, shawls: Shawls, pixel: Pixel,
   editor: Editor, chart: Chart, sim: Sim, counter: Counter, settings: Settings, shared: Shared, notfound: NotFound,
 };
 

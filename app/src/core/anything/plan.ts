@@ -42,6 +42,8 @@ export interface Part {
   first: P3; side: Facing;
   /** where every stitch belongs, for a part whose rounds are uneven */
   at?: P3[][];
+  /** which of the cuts it is */
+  cut: number;
   on: number;
   kind: number;
 }
@@ -51,6 +53,8 @@ export interface AnyPlan {
   defs: Def[]; makes: { name: string; def: string }[]; sewing: SewLine[];
   parts: Part[];
   stitches: number;
+  /** the `source:` line, and what is said first */
+  source: string; what: string;
   /** how everything had to be turned so that the trunk lies as it is held (for a bent trunk) */
   turned?: (p: P3) => P3;
   /** what was left out or changed, in sentences */
@@ -178,11 +182,11 @@ export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: 
     const n = bodyWork.rounds.length, def = m.written(fresh('Body'), lines(bodyWork, 0), { before: [...firstWords, BENT], notes: fillNow(n), after: [CLOSE] }), k = Math.max(1, Math.round(n * 0.5)) - 1, F = FACE[held.first];
     m.make('Body', def);
     const st = facingStitch(bodyWork.at[k], centre(bodyWork.at.map(centre)), F, held.side) + 1, site = { ...m.site('Body', def, 1, k + 1), spot: `st ${st} of Rnd ${k + 1}` };
-    body = { name: 'Body', def, site, line: tl, form: tform, first: F, side: held.side, at: bodyWork.at, on: -1, kind: 0 };
+    body = { name: 'Body', def, site, line: tl, form: tform, first: F, side: held.side, at: bodyWork.at, cut: 0, on: -1, kind: 0 };
   } else {
     const counts = countsOf(tform, params, { pointed: pointed(T, T.first), ...(cuts.length > 1 || o.tube ? { out: formed } : {}) }), n = counts.length, def = m.def(fresh('Body'), counts, pick(0), { before: firstWords, notes: fillNow(n), after: [CLOSE] });
     m.make('Body', def);
-    body = { name: 'Body', def, site: m.site('Body', def, 1, Math.max(2, Math.round(n * 0.5))), line: hub ? T.line : tl, form: tform, first: FACE[held.first], side: held.side, on: -1, kind: 0 };
+    body = { name: 'Body', def, site: m.site('Body', def, 1, Math.max(2, Math.round(n * 0.5))), line: hub ? T.line : tl, form: tform, first: FACE[held.first], side: held.side, cut: 0, on: -1, kind: 0 };
   }
   parts.push(body); const bodySite = body.site;
   idOf.set(0, 0);
@@ -219,7 +223,7 @@ export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: 
     m.make(name, def);
     const on = m.open(name, def, P.site, round, st, { ...(ways ? { ways } : {}), turn: sideOf(`st ${mark} of Rnd ${k + 1}`, side) });
     m.sewing[m.sewing.length - 1].say = [`${words(name, 1, P, [on])} Turn it until it bends the way it should.`];
-    parts.push({ name, def, site: m.site(name, def, 1, k + 1), line: l.line, form: l.form, first: out, side, at: W.at, on: idOf.get(l.cut.on)!, kind });
+    parts.push({ name, def, site: m.site(name, def, 1, k + 1), line: l.line, form: l.form, first: out, side, at: W.at, cut: l.id, on: idOf.get(l.cut.on)!, kind });
     idOf.set(l.id, parts.length - 1);
   };
   for (const kind of kinds) {
@@ -237,14 +241,14 @@ export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: 
       m.make(own, def);
       const on = m.open(own, def, P.site, round, st, { ...(ways ? { ways } : {}), ...(carries ? { turn: sideOf(site.spot, side) } : {}) });
       said.push(on);
-      parts.push({ name: own, def, site, line: l.line, form: l.form, first, side, on: idOf.get(l.cut.on)!, kind: kindNo });
+      parts.push({ name: own, def, site, line: l.line, form: l.form, first, side, cut: l.id, on: idOf.get(l.cut.on)!, kind: kindNo });
       idOf.set(l.id, parts.length - 1);
     });
     m.sewing[m.sewing.length - n].say = [words(name, n, parts[parts.length - 1].on >= 0 ? parts[parts[parts.length - 1].on] : parts[0], said)];
   }
   const count = new Map(m.defs.map((d) => [d.name, d.rounds.reduce((s, r) => s + r.count, 0)]));
-  const plan: AnyPlan = { making, params, gauge: making.gauge ?? gaugeFromParams(base, 'sc'), measured: !!making.gauge, defs: m.defs, makes: m.makes, sewing: m.sewing, parts, ...(turned ? { turned } : {}), stitches: m.makes.reduce((s, x) => s + count.get(x.def)!, 0), notes, text: '' };
-  plan.text = anyText(plan, o.source, o.what);
+  const plan: AnyPlan = { making, params, gauge: making.gauge ?? gaugeFromParams(base, 'sc'), measured: !!making.gauge, defs: m.defs, makes: m.makes, sewing: m.sewing, parts, source: o.source, what: o.what, ...(turned ? { turned } : {}), stitches: m.makes.reduce((s, x) => s + count.get(x.def)!, 0), notes, text: '' };
+  plan.text = anyText(plan);
   return plan;
 }
 const moved = (s: Skin, f: (p: P3) => P3): Skin => { const X = new Float64Array(s.X.length); for (let i = 0; i < X.length / 3; i++) X.set(f(pointAt(s, i)), 3 * i); return skinFrom(X, s.T); };
@@ -260,14 +264,14 @@ const ballForm = (r: number): Form => { const pts = Array.from({ length: 33 }, (
 /* ------------------------------------------------------------------ the words */
 
 const r1 = (x: number) => String(+x.toFixed(1));
-export function anyText(p: AnyPlan, source: string, what: string): string {
+export function anyText(p: Omit<AnyPlan, 'parts' | 'turned' | 'text'>): string {
   const d = p.making, lines: string[] = [], used = [...new Set(p.defs.flatMap((x) => x.rounds.map((r) => r.role)))].sort((a, b) => COLOURS.indexOf(a) - COLOURS.indexOf(b)), hook = hookLabel(d.hookMm ?? p.params.hook_mm);
   const head: [string, string][] = [['title', d.title], ['terms', 'US'], ['notation', '2'], ['yarn', p.params.yarn_weight], ['hook', hook]];
   if (paramSetById(p.params.id)) head.push(['params', p.params.id]);
-  head.push(['colors', used.map((r) => { const c = d.colours[COLOURS.indexOf(r)] ?? d.colours[0]; return `${ROLE_KEY[r]} ${c.name} ${c.hex}`; }).join('; ')], ['source', source], ['license', 'CC0-1.0'],
+  head.push(['colors', used.map((r) => { const c = d.colours[COLOURS.indexOf(r)] ?? d.colours[0]; return `${ROLE_KEY[r]} ${c.name} ${c.hex}`; }).join('; ')], ['source', p.source], ['license', 'CC0-1.0'],
     ['notes', `About ${r1(d.sizeCm)} cm at its longest, stuffed firmly. Gauge ${r1(p.gauge.stitches)} sts x ${r1(p.gauge.rows)} rounds = 10 cm in sc before stuffing (${p.measured ? 'your own' : 'estimated, make a swatch'}). Worked in a spiral, right side out; mark the first stitch of each round.`]);
   for (const [k, v] of head) lines.push(`${k}: ${v}`);
-  lines.push('', `# ${what}`, '# Work tightly: the stuffing must not show between the stitches. If it does, take a smaller hook; all parts then come out a little smaller alike.');
+  lines.push('', `# ${p.what}`, '# Work tightly: the stuffing must not show between the stitches. If it does, take a smaller hook; all parts then come out a little smaller alike.');
   if (p.makes.length > 1) lines.push('# Leave a long end at every open edge and sew with it. Pin every part in place and look at it from the front before you sew.');
   for (const x of p.defs) {
     if (p.makes.length > 1) lines.push('', `piece ${x.name}:`); else lines.push('');
