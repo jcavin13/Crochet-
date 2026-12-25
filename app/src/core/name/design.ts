@@ -2,7 +2,7 @@
  * The snowflake of a name. Its first letter chooses the heart (centre and the rounds around it), every letter stands on the arm as a pair of
  * side branches, from the middle outwards, and the last letter chooses the tip. Nothing is drawn by lot.
  */
-import type { ParamSet } from '../params';
+import { paramSetById, paramsFile, type ParamSet } from '../params';
 import { generateSnowflake, type ArmSpec, type SnowBodyMotif, type SnowCentreStyle, type SnowflakeResult, type SnowflakeSpec, type TipStyle } from '../generate/snowflake';
 import { divide, NAME_VERSION, twigOf } from './letters';
 import { keyOf, readName, type Letter, type Reading } from './read';
@@ -88,4 +88,13 @@ export function nameSnowflake(typed: string, params: ParamSet, o: NameOptions = 
   const spec: SnowflakeSpec = { ...p.spec, terms: o.terms, title: o.nameless ? NAME_TITLE : titled(p.name), notes: 'A small ornament with thin loops: not for children under 3.' };
   const first = generateSnowflake(spec, params), steps = armSteps(first.text, p.arms);
   return { ...p, steps, result: generateSnowflake({ ...spec, remarks: remarksOf(steps, !!o.nameless) }, params) };
+}
+
+/** One yarn for all: the fine cotton snowflakes are made of. In another yarn the heart would need other counts to lie flat. */
+export const NAME_THREAD: ParamSet = paramSetById('thread-10_1.5mm') ?? paramsFile.sets[0];
+/** The written pattern alone (what a saved one is made again from). */
+export function nameText(name: string, o: NameOptions = {}): string {
+  const r = nameSnowflake(name, NAME_THREAD, o);
+  if ('trouble' in r) throw new Error('No snowflake for this name.');
+  return r.result.text;
 }

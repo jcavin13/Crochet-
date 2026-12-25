@@ -3,16 +3,17 @@ import type { ArmTwig } from '../generate/snowflake';
 import { ACCENT_GAP, ALPHABET, GAP, SELDOM_GAP, spell, WORD_GAP } from './letters';
 import { keyOf, type Letter } from './read';
 
-const NUMBER = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
+const NUMBER = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 /** "twigs of five stitches with a picot at the end" */
 export function twigWords([form, size]: readonly [ArmTwig['form'], number, ...unknown[]]): string {
-  if (form === 'loop') return `${size === 4 ? 'small' : size === 6 ? 'middling' : 'large'} loops of ${size} chains`;
+  if (form === 'loop') return `${size === 4 ? 'small' : size === 6 ? 'medium' : 'large'} loops of ${size} chains`;
   return `${form === 'leaf' ? 'twigs' : 'plain twigs'} of ${NUMBER[size]} stitch${size > 1 ? 'es' : ''}${form === 'leaf' ? ' with a picot at the end' : ''}`;
 }
-/** What a letter does on the arm: "a pair of small loops of 4 chains". What is beyond the usual three bare stitches is said with its reason. */
+/** What a letter does on the arm: "A pair of small loops of 4 chains." Where more than the usual three bare stitches come before it, how many and what for. */
 export function letterWords(l: Letter): string {
-  const why = [ALPHABET[l.ch][2] ? `${NUMBER[SELDOM_GAP]} more` : '', l.accent ? `${NUMBER[ACCENT_GAP]} more for the accent` : '', l.word ? `${NUMBER[WORD_GAP]} more for the new word` : ''].filter(Boolean);
-  return `A pair of ${twigWords(ALPHABET[l.ch])}${why.length ? `, after ${NUMBER[GAP]} bare stitches and ${why.join(' and ')}` : ''}.`;
+  const gap = GAP + ALPHABET[l.ch][2] * SELDOM_GAP + (l.accent ? ACCENT_GAP : 0) + (l.word ? WORD_GAP : 0);
+  const why = [l.accent ? `${NUMBER[ACCENT_GAP]} of them for the accent` : '', l.word ? `${NUMBER[WORD_GAP]} of them for the new word` : ''].filter(Boolean);
+  return `A pair of ${twigWords(ALPHABET[l.ch])}${gap > GAP ? `, after ${NUMBER[gap]} bare stitches${why.length ? `, ${why.join(' and ')}` : ''}` : ''}.`;
 }
 
 export interface ArmSteps {

@@ -1,14 +1,12 @@
 /** The work of the page, in a Web Worker: a name made into a snowflake with its pattern, and its picture in yarn. */
 import { snowflakePins, type BlockedShape, type SnowCheck, type SnowflakeSpec, type SnowPin, type SnowStats } from '@/core/generate/snowflake';
 import type { Pattern } from '@/core/graph';
-import { nameSnowflake, partsOf, type ArmSteps, type Letter, type NameSnowflake, type NameTrouble, type Reading } from '@/core/name';
-import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
+import { NAME_THREAD, nameSnowflake, partsOf, type ArmSteps, type Letter, type NameSnowflake, type NameTrouble, type Reading } from '@/core/name';
 import { roomOf, type RoomOf } from '@/features/ornaments/room';
 import type { Terms } from './state';
 import { yarnPicture, type YarnPicture } from './yarn2d';
 
-/** One yarn for all: the fine cotton snowflakes are made of. In another yarn the heart would need other counts to lie flat. */
-export const THREAD: ParamSet = paramSetById('thread-10_1.5mm') ?? paramsFile.sets[0];
+export const THREAD = NAME_THREAD;
 
 export interface Ask { kind: 'design' | 'picture'; name: string; terms: Terms; nameless: boolean }
 /** What the page needs of a snowflake: plain data. */

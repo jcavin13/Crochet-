@@ -63,12 +63,12 @@ export function yarnPicture(graph: Graph, params: ParamSet, pins: (BlockPin & { 
 }
 
 /** Colours of a drawing: the yarn from its lowest to its highest place, the line round it, and the ground (none: nothing is painted). */
-export interface Look { low: string; high: string; edge: string; ground?: string }
+export interface Look { low: string; high: string; edge: string; ground?: string; /** a letter that is shown */ lit: string }
 export const LOOKS = {
   /** white yarn on a winter evening */
-  night: { low: '#c3cedb', high: '#ffffff', edge: '#33475e', ground: '#27405c' },
+  night: { low: '#c3cedb', high: '#ffffff', edge: '#33475e', ground: '#27405c', lit: '#ffc247' },
   /** ink on paper: yarn as pale as the sheet needs a line round it */
-  paper: { low: '#c6d8ea', high: '#f7fbff', edge: '#2c4a68' },
+  paper: { low: '#c6d8ea', high: '#f7fbff', edge: '#2c4a68', lit: '#e8772e' },
 } satisfies Record<string, Look>;
 
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -78,8 +78,8 @@ const between = (a: string, b: string, t: number) => { const p = rgb(a), q = rgb
 export type Pen = Pick<CanvasRenderingContext2D, 'save' | 'restore' | 'beginPath' | 'moveTo' | 'lineTo' | 'stroke' | 'translate' | 'scale'> & { strokeStyle: unknown; lineWidth: number; lineCap: CanvasLineCap; lineJoin: CanvasLineJoin };
 
 /** Draws the snowflake into the square at x, y with this side (pixels of the canvas). `lit`: the part shown in `litIn`. */
-export function paint(c: Pen, p: YarnPicture, look: Look, x: number, y: number, side: number, lit?: number, litIn = '#ffc247') {
-  const k = side / (2 * p.half), steps = 12, tone = Array.from({ length: steps + 1 }, (_, i) => between(look.low, look.high, i / steps)), glow = Array.from({ length: steps + 1 }, (_, i) => between(between('#5a3a00', litIn, 0.72), litIn, i / steps));
+export function paint(c: Pen, p: YarnPicture, look: Look, x: number, y: number, side: number, lit?: number) {
+  const litIn = look.lit, k = side / (2 * p.half), steps = 12, tone = Array.from({ length: steps + 1 }, (_, i) => between(look.low, look.high, i / steps)), glow = Array.from({ length: steps + 1 }, (_, i) => between('#5a3a00', litIn, 0.72 + (0.28 * i) / steps));
   c.save(); c.translate(x + side / 2, y + side / 2); c.scale(k, k); c.lineJoin = 'round';
   // (a small picture: yarn thinner than a dot of the screen turns grey)
   const yarn = Math.max(p.yarn, 1.15 / k), line = Math.max(0.3 * p.yarn, Math.min(0.6 / k, 0.5 * p.yarn));
