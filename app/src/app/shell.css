@@ -129,6 +129,7 @@
     font: inherit; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.01em;
     cursor: pointer;
   }
+  .shell-tabs__tab:hover { color: var(--ink-3); } /* a finger leaves the hover behind: only the place one is at is red */
   .shell-tabs__tab[aria-current="page"] { color: var(--accent); }
   .shell-tabs__tab[aria-current="page"] svg { stroke-width: 2.1; }
 }
