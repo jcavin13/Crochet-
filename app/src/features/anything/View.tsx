@@ -28,7 +28,7 @@ function Over({ mesh, rotation }: { mesh: Mesh; rotation: readonly number[] }) {
 /** The drawn line over the piece, in front of everything. */
 function Line({ segs, rotation }: { segs: Float32Array; rotation: readonly number[] }) {
   const invalidate = useThree((s) => s.invalidate), geo = useMemo(() => {
-    const P = put(rotation, segs), n = P.length / 6, r = Math.max(...P.map(Math.abs)) * 0.006, m = new THREE.InstancedMesh(new THREE.CylinderGeometry(r, r, 1, 6), new THREE.MeshBasicMaterial({ color: '#2f5fae', depthTest: false, transparent: true, opacity: 0.85 }), n), a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), q = new THREE.Quaternion();
+    const P = put(rotation, segs), n = P.length / 6, r = Math.max(...P.map(Math.abs)) * 0.006, m = new THREE.InstancedMesh(new THREE.CylinderGeometry(r, r, 1, 6), new THREE.MeshBasicMaterial({ color: '#2f5fae', depthTest: false, transparent: true, opacity: 1 }), n), a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), q = new THREE.Quaternion();
     for (let k = 0; k < n; k++) { a.fromArray(P, 6 * k); b.fromArray(P, 6 * k + 3); const l = a.distanceTo(b); q.setFromUnitVectors(up, b.clone().sub(a).normalize()); M.compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, l * 1.15, 1)); m.setMatrixAt(k, M); }
     m.frustumCulled = false; m.renderOrder = 5;
     return m;

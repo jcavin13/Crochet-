@@ -129,10 +129,14 @@ export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: 
       const from = nearestTo(skin, T.first ?? add(T.line[0].p, unit(sub(T.line[0].p, T.line[Math.min(T.line.length - 1, 3)].p)), T.line[0].r)), side = FACE[held.side];
       const more = bentMore(skin, smoothed(T.line, 6));
       bodyWork = workedOver(more.skin, from, params, { start: [-side[0], -side[1], -side[2]], ring: T.first && len(sub(T.first, T.line[0].p)) > 1.5 * T.line[0].r ? 5 : 6 });
-      bodyWork.at = bodyWork.at.map((r) => r.map(more.back));
-      const a = axisOfRounds(bodyWork.at); if (o.plane !== undefined) a[o.plane] = 0;
-      const F = FACE[held.first], f = turnTo(unit(a), [-F[0], -F[1], -F[2]]), all = (c: Cut): Cut => ({ ...c, line: c.line.map((b) => ({ p: f(b.p), r: b.r })), ...(c.first ? { first: f(c.first) } : {}), ...(c.last ? { last: f(c.last) } : {}), ...(c.skin ? { skin: moved(c.skin, f) } : {}) });
-      turned = f; cuts = cuts.map(all); bodyWork.at = bodyWork.at.map((r) => r.map(f));
+      // (a surface that gives no rounds is worked as if it were straight)
+      if (bodyWork.rounds.length < 6) bodyWork = null;
+      else {
+        bodyWork.at = bodyWork.at.map((r) => r.map(more.back));
+        const a = axisOfRounds(bodyWork.at); if (o.plane !== undefined) a[o.plane] = 0;
+        const F = FACE[held.first], f = turnTo(unit(a), [-F[0], -F[1], -F[2]]), all = (c: Cut): Cut => ({ ...c, line: c.line.map((b) => ({ p: f(b.p), r: b.r })), ...(c.first ? { first: f(c.first) } : {}), ...(c.last ? { last: f(c.last) } : {}), ...(c.skin ? { skin: moved(c.skin, f) } : {}) });
+        turned = f; cuts = cuts.map(all); bodyWork.at = bodyWork.at.map((r) => r.map(f));
+      }
     }
   }
   const T = cuts[0], hub = T.line.length < 2, tl = smoothed(T.line, 6), tform = (T.form && laidOn(T.form, tl, T.first)) ?? (hub ? ballForm(T.line[0].r) : formOf(tl, { first: T.first, last: T.last })), widest = (2 * Math.PI * Math.max(...tform.pts.map((p) => p.r))) / w;
@@ -162,6 +166,19 @@ export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: 
   });
   if (lost.size) notes.push(`${lost.size === 1 ? 'One part is' : `${lost.size} parts are`} too thin or too short to stuff at this size and left out. A larger piece or a thinner yarn keeps ${lost.size === 1 ? 'it' : 'them'}.`);
 
+  // two parts that begin close to each other are drawn in where they are sewn on, so that both find room
+  for (const a of limbs) if (!a.work) {
+    let room = Infinity; for (const b of limbs) if (b !== a && b.cut.on === a.cut.on) { const d = len(sub(a.base, b.base)), rb = b.form.pts[b.form.pts.length - 1].r, ra = a.form.pts[a.form.pts.length - 1].r; room = Math.min(room, (0.86 * d * ra) / Math.max(1e-6, ra + rb)); }
+    const P = a.form.pts, end = P[P.length - 1].r, to = Math.max(0.55 * end, room);
+    if (to < end) a.form = { ...a.form, pts: P.map((p) => { const t = Math.max(0, (p.z / a.form.long - 0.6) / 0.4); return { ...p, r: same(p.r * (1 - t * (1 - to / end))) }; }) };
+  }
+  if (!o.names) {
+    // a head: one part that is thick further out than where it begins, and nearly as thick as the body; a tail: one long thin part on something with legs
+    const body = Math.max(...tform.pts.map((p) => p.r)), own = limbs.filter((l) => l.cut.on === 0), most = (l: Limb, a: number, b: number) => Math.max(...l.form.pts.filter((p) => p.z >= a * l.form.long && p.z <= b * l.form.long).map((p) => p.r));
+    const heads = own.filter((l) => l.dir[2] > -0.3 && most(l, 0, 0.7) > 0.6 * body && most(l, 0, 0.7) > 1.12 * l.form.pts[l.form.pts.length - 1].r), tails = own.filter((l) => l.form.long > 5 * most(l, 0, 0.8) && l.dir[2] > -0.55 && Math.abs(l.dir[0]) < 0.6);
+    if (heads.length === 1) heads[0].name = 'Head';
+    if (tails.length === 1 && tails[0] !== heads[0] && own.filter((l) => l.name === 'Leg').length > 1) tails[0].name = 'Tail';
+  }
   /* parts that are alike are made alike */
   const kinds: Limb[][] = [];
   for (const l of limbs) {
@@ -170,6 +187,8 @@ export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: 
   }
   // two side parts that are alike are arms; so are the rays of a middle
   for (const k of kinds) if (!o.names && ((k.length === 2 && k[0].name === 'Side part') || (hub && k.length > 2))) for (const l of k) l.name = 'Arm';
+  const headId = limbs.find((l) => l.name === 'Head')?.id;
+  for (const k of kinds) if (!o.names && k.length === 2 && k[0].dir[2] > 0.3 && k[0].form.long < 1.6 * Math.max(...tform.pts.map((p) => p.r)) && (k[0].cut.on === headId || (headId === undefined && k[0].name === 'Top part' && held.first === 'bottom'))) for (const l of k) l.name = 'Ear';
   const parts: Part[] = [], idOf = new Map<number, number>(), pick = (n: number) => roleOf(n, making.colours.length), used = new Set<string>();
   const fresh = (name: string) => { let n = name, k = 2; while (used.has(n)) n = `${name} ${k++}`; used.add(n); return n; };
   const stuffing = (widestStitches: number) => (widestStitches < 7.5 ? 'Too thin to stuff: leave it empty.' : widestStitches < 11 ? 'Stuff it lightly.' : 'Stuff it firmly, a little at a time.');
@@ -210,7 +229,8 @@ export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: 
     const st = off < 0.6 ? m.mid(P.site, round) : count / 2 - off < 0.6 ? backStitch(m, P.site, round) : m.pair(P.site, round, Math.abs(theta))[theta > 0 ? 0 : 1];
     // the surface there, from the rounds beside it
     const reach = Math.max(1, Math.round(radius / h)), a = O[Math.max(0, round - 1 - reach)], b = O[Math.min(O.length - 1, round - 1 + reach)], out = R > 1e-6 ? unit(rad) : F;
-    const nr = b.z - a.z, nz = -(b.r - a.r), normal = unit(add([out[0] * nr, out[1] * nr, out[2] * nr], d1, -nz)), ways = pointing(normal, want);
+    // (round an end of the piece the sides level each other out: there it faces straight on)
+    const nr = (b.z - a.z) * Math.min(1, R / Math.max(1e-6, reach * h)), nz = -(b.r - a.r), normal = unit(add([out[0] * nr, out[1] * nr, out[2] * nr], d1, -nz)), ways = pointing(normal, want);
     return { P, round, st, ways, S };
   };
   const words = (name: string, n: number, P: Part, said: readonly { from: number; to: number }[]) => { const same1 = said.every((x) => x.from === said[0].from && x.to === said[0].to), a = said[0]; return `${n > 1 ? plural(name) : name}: sew ${n > 1 ? 'each open edge' : 'the open edge'} to ${P.name === 'Body' ? 'the body' : P.name}${same1 ? `, over ${a.from === a.to ? `Rnd ${a.from}` : `Rnds ${a.from} to ${a.to}`}` : ', at the places below'}. Pin ${n > 1 ? 'them all' : 'it'} first and compare with your picture.`; };
@@ -255,7 +275,7 @@ const moved = (s: Skin, f: (p: P3) => P3): Skin => { const X = new Float64Array(
 /** A form that is known already, with the places of a part's balls along it. */
 function laidOn(f: Form, l: readonly Ball[], tip?: P3): Form {
   if (l.length < 2) return { ...f, s: [l[0].r] };
-  const e = l[l.length - 1].p, a = tip ?? add(l[0].p, unit(sub(l[0].p, l[1].p)), l[0].r), d = unit(sub(e, a));
+  const e = l[l.length - 1].p, a = tip ?? add(l[0].p, unit(sub(l[0].p, e)), l[0].r), d = unit(sub(e, a));
   return { ...f, s: l.map((b) => same(dot(sub(b.p, a), d))) };
 }
 /** A ball as a form. */

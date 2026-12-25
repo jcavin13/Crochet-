@@ -5,7 +5,7 @@ const pc = (v: number) => { const p = 100 * v; return p < 9.95 ? `${p.toFixed(1)
 /** In a few words, and what follows from it. */
 export function verdict(l: Likeness): { tone: 'ok' | 'info' | 'warning'; short: string; more?: string } {
   if (l.mean < 0.022 && l.worst < 0.12) return { tone: 'ok', short: 'Very like it' };
-  if (l.mean < 0.04) return { tone: 'ok', short: 'Quite like it', ...(l.worst > 0.14 ? { more: 'One place is further off: lay your wish over it to see where.' } : {}) };
+  if (l.mean < 0.04 && l.worst < 0.24) return { tone: 'ok', short: 'Quite like it', ...(l.worst > 0.14 ? { more: 'One place is further off: lay your wish over it to see where.' } : {}) };
   if (l.mean < 0.07) return { tone: 'info', short: 'Only roughly like it', more: 'Sharp bends and thin or flat parts get lost in stuffed rounds. A larger size, a thinner yarn or a simpler shape may help.' };
   return { tone: 'warning', short: 'Not much like it', more: 'This shape does not suit stuffed rounds well. Try the other way of making it, or a simpler shape.' };
 }

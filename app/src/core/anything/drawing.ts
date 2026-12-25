@@ -7,7 +7,7 @@ import { stitchParam } from '../params';
 import { hatYarn } from '../hat/yarns';
 import { paramsFromGauge } from '../amigurumi';
 import { same } from '../sim/detmath';
-import { add, cutUp, dot, len, limbsAt, sticksOut, sub, tidied, type Cut, type Form, type P3, type Tree3 } from './cut';
+import { add, cutUp, dot, len, lengthOf, limbsAt, sticksOut, sub, tidied, type Cut, type Form, type P3, type Tree3 } from './cut';
 import { inSpace, middleOf } from './middle';
 import { readOutline, type Outline, type P2 } from './outline';
 import { planParts, type AnyPlan, type Held, type Making } from './plan';
@@ -86,7 +86,7 @@ export function planDrawing(drawn: readonly P2[], making: Making, want: Build = 
     return { plan, outline: o, build, both: true, seen: [], view: 'front', roll: same(a - Math.PI / 2), toView: (p) => { const x = p[0] - s[0], y = p[1] - s[1], t = (ca * x + sa * y) * mm, u = (-sa * x + ca * y) * mm; return [-u, t]; } };
   }
 
-  const cuts = evened(cutUp(tree), axis && best > 0.93 ? { c, angle: axis.angle } : sym, o.long), T = cuts[0], A = T.first ?? T.line[0].p, B = T.last ?? T.line[T.line.length - 1].p, chord = sub(B, A), hub = T.line.length < 2 || (cuts.length > 3 && len(chord) < 0.7 * T.line[0].r);
+  const cuts = evened(cutUp(tree), axis && best > 0.93 ? { c, angle: axis.angle } : sym, o.long), T = cuts[0], A = T.first ?? T.line[0].p, B = T.last ?? T.line[T.line.length - 1].p, chord = sub(B, A), hub = T.line.length < 2 || (cuts.length > 3 && lengthOf(T.line) < 0.7 * T.line[0].r);
   if (hub && T.line.length > 1) { T.line = [T.line.reduce((x, y) => (y.r > x.r ? y : x))]; delete T.first; delete T.last; }
   // turned in the plane until the trunk stands or lies
   const phi = hub ? 0 : Math.atan2(chord[2], chord[0]), up = Math.abs(Math.sin(phi)) >= 0.7071, down = up ? Math.sin(phi) < 0 : Math.cos(phi) < 0;

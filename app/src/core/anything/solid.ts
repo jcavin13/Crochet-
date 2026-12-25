@@ -103,7 +103,8 @@ export function middleTree(s: Solid): Tree3 {
     if (tip < 0) break;
     // an end is where nothing near it lies further off: not a ridge along the side of something, nor a second corner of the same end
     {
-      let c = tip; for (let i = 0; i < 60 && deep[from[c]] > deep[c]; i++) c = from[c];
+      // (as thick as the end is: the largest ball that still touches it)
+      let c = tip; for (let i = 0; i < 60 && deep[from[c]] > deep[c] && len(sub(at(from[c]), at(tip))) < h * (1.15 * deep[from[c]] + 1.5); i++) c = from[c];
       const R = 1.9 * deep[c] + 2.5, x = tip % n[0], y = Math.floor(tip / n[0]) % n[1], z = Math.floor(tip / S[2]), k = Math.ceil(R); let over = false;
       for (let e = Math.max(0, z - k); e <= Math.min(n[2] - 1, z + k) && !over; e++) for (let b = Math.max(0, y - k); b <= Math.min(n[1] - 1, y + k) && !over; b++) for (let a = Math.max(0, x - k); a <= Math.min(n[0] - 1, x + k); a++) { const t2 = e * S[2] + b * S[1] + a; if (inside[t2] && plain[t2] > plain[tip] + 0.01 && (a - x) ** 2 + (b - y) ** 2 + (e - z) ** 2 <= R * R) { over = true; break; } }
       if (over) { clear(tip); clear(c); continue; }

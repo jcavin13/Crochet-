@@ -27,8 +27,13 @@ export const lengthOf = (l: readonly Ball[]) => { let s = 0; for (let k = 1; k <
 /** How far a loose end sticks out of the ball it grows from. */
 export function sticksOut(t: Tree3, k: number, from: number): number { const e = t.nodes[otherEnd(t, k, from)], j = t.nodes[from]; return len(sub(e.tip ?? e.p, j.p)) - j.r; }
 
+/** Does a loose end run to a point, short and wide, as the corner of a box does? */
+function corner(t: Tree3, k: number, from: number, slim: number): boolean {
+  const N = t.nodes[from], L = lineFrom(t, k, from), out = L.find((b) => len(sub(b.p, N.p)) > N.r), end = L[L.length - 1];
+  return !out || (end.r < 0.45 * out.r && sticksOut(t, k, from) < slim * out.r);
+}
 /** Limbs shorter than `least` go, the shortest first; balls that lie in one another become one place; what then runs on is one limb. */
-export function tidied(t0: Tree3, least: number): { tree: Tree3; dropped: { p: P3; out: number }[] } {
+export function tidied(t0: Tree3, least: number, /** corners of something angular are no limbs: a loose end must be this many times as long as it is thick where it leaves */ slim = 0): { tree: Tree3; dropped: { p: P3; out: number }[] } {
   const t: Tree3 = { nodes: t0.nodes.map((n) => ({ ...n })), limbs: t0.limbs.map((l) => ({ ...l, line: [...l.line] })) }, dropped: { p: P3; out: number }[] = [];
   const joinUp = () => {
     for (let n = 0; n < t.nodes.length; n++) {
@@ -43,7 +48,7 @@ export function tidied(t0: Tree3, least: number): { tree: Tree3; dropped: { p: P
   joinUp();
   for (;;) {
     let worst = -1, end = -1, short = least;
-    t.limbs.forEach((l, k) => { for (const [from, e] of [[l.a, l.b], [l.b, l.a]]) if (limbsAt(t, e).length === 1 && limbsAt(t, from).length > 2) { const s = sticksOut(t, k, from); if (s < short) { short = s; worst = k; end = e; } } });
+    t.limbs.forEach((l, k) => { for (const [from, e] of [[l.a, l.b], [l.b, l.a]]) if (limbsAt(t, e).length === 1 && limbsAt(t, from).length > 2) { const s = sticksOut(t, k, from) * (slim && corner(t, k, from, slim) ? 0.001 : 1); if (s < short) { short = s; worst = k; end = e; } } });
     if (worst < 0) break;
     dropped.push({ p: t.nodes[end].tip ?? t.nodes[end].p, out: short });
     t.limbs.splice(worst, 1); joinUp();
