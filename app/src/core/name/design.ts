@@ -6,6 +6,7 @@ import type { ParamSet } from '../params';
 import { generateSnowflake, type ArmSpec, type SnowBodyMotif, type SnowCentreStyle, type SnowflakeResult, type SnowflakeSpec, type TipStyle } from '../generate/snowflake';
 import { divide, NAME_VERSION, twigOf } from './letters';
 import { keyOf, readName, type Letter, type Reading } from './read';
+import { armSteps, remarksOf, type ArmSteps } from './tell';
 
 type Body = SnowflakeSpec['body'];
 const corners = (side: 'chain' | 'shell' | 'solid') => ({ motif: 'corners' as SnowBodyMotif, params: { side } });
@@ -69,11 +70,22 @@ export function planName(typed: string): NamePlan | { trouble: NameTrouble } {
   };
 }
 
-export interface NameSnowflake extends NamePlan { result: SnowflakeResult }
+export interface NameSnowflake extends NamePlan { result: SnowflakeResult; steps: ArmSteps[] }
+export interface NameOptions {
+  terms?: 'US' | 'UK';
+  /** Without the name in the pattern: neither in its title nor beside the letters. (The stitches spell it all the same.) */
+  nameless?: boolean;
+}
 
-/** The snowflake with its written pattern. `title`: how the pattern is called (without one, no name is written into it). */
-export function nameSnowflake(typed: string, params: ParamSet, o: { terms?: 'US' | 'UK'; title?: string } = {}): NameSnowflake | { trouble: NameTrouble } {
+export const NAME_TITLE = 'Name snowflake';
+/** A title is one line, and # begins a comment. */
+const titled = (name: string) => `${NAME_TITLE}: ${name.replace(/[#\r\n]+/g, ' ').trim()}`;
+
+/** The snowflake with its written pattern. */
+export function nameSnowflake(typed: string, params: ParamSet, o: NameOptions = {}): NameSnowflake | { trouble: NameTrouble } {
   const p = planName(typed);
   if ('trouble' in p) return p;
-  return { ...p, result: generateSnowflake({ ...p.spec, terms: o.terms, title: o.title || 'Name snowflake' }, params) };
+  const spec: SnowflakeSpec = { ...p.spec, terms: o.terms, title: o.nameless ? NAME_TITLE : titled(p.name), notes: 'A small ornament with thin loops: not for children under 3.' };
+  const first = generateSnowflake(spec, params), steps = armSteps(first.text, p.arms);
+  return { ...p, steps, result: generateSnowflake({ ...spec, remarks: remarksOf(steps, !!o.nameless) }, params) };
 }

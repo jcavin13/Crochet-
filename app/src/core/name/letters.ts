@@ -4,21 +4,21 @@
  * read back (`spell`): two names that read differently never give the same snowflake.
  */
 import type { ArmTwig } from '../generate/snowflake';
-import type { Letter } from './read';
+import { keyOf, type Letter } from './read';
 
 /** 0 until the release; then fixed for good: the snowflake of a name never changes. */
 export const NAME_VERSION = 0;
 
 /**
  * [form, size, seldom]. Thirteen pairs of branches for 26 letters: each is shared by a common letter and a seldom one, and before the seldom one
- * the arm has two more bare stitches. The two that share are letters that do not stand in for each other in names (not a and o, not s and z).
+ * the arm has two more bare stitches. (No twig of one stitch with a picot: that is a loop of four chains.) The two that share are letters that do not stand in for each other in names (not a and o, not s and z).
  */
 export const ALPHABET: Readonly<Record<string, readonly [ArmTwig['form'], number, 0 | 1]>> = {
   e: ['loop', 4, 0], u: ['loop', 4, 1], a: ['loop', 6, 0], y: ['loop', 6, 1], i: ['loop', 8, 0], o: ['loop', 8, 1],
   c: ['twig', 2, 0], b: ['twig', 2, 1], r: ['twig', 3, 0], p: ['twig', 3, 1], h: ['twig', 4, 0], v: ['twig', 4, 1],
   l: ['twig', 5, 0], x: ['twig', 5, 1], t: ['twig', 6, 0], z: ['twig', 6, 1],
-  k: ['leaf', 1, 0], g: ['leaf', 1, 1], d: ['leaf', 2, 0], f: ['leaf', 2, 1], n: ['leaf', 3, 0], q: ['leaf', 3, 1],
-  s: ['leaf', 4, 0], j: ['leaf', 4, 1], m: ['leaf', 5, 0], w: ['leaf', 5, 1],
+  d: ['leaf', 2, 0], f: ['leaf', 2, 1], n: ['leaf', 3, 0], q: ['leaf', 3, 1],
+  s: ['leaf', 4, 0], j: ['leaf', 4, 1], m: ['leaf', 5, 0], w: ['leaf', 5, 1], k: ['leaf', 6, 0], g: ['leaf', 6, 1],
 };
 /** Bare stitches before a letter; more of them before one with an accent, a seldom one, and one that begins a new word. */
 export const GAP = 3, ACCENT_GAP = 1, SELDOM_GAP = 2, WORD_GAP = 4;
@@ -50,8 +50,8 @@ export function divide(l: readonly Letter[]): [Letter[]] | [Letter[], Letter[]] 
   if (!at.length && n <= ONE_ARM) return [l.slice()];
   const best = at.filter((k) => fits(k) && Math.abs(n - 2 * k) <= UNEVEN).sort((a, b) => Math.abs(2 * a - n) - Math.abs(2 * b - n) || a - b)[0];
   let i = best ?? Math.ceil(n / 2);
-  const same = () => 2 * i === n && l.slice(0, i).every((x, k) => x.ch === l[i + k].ch && !x.accent === !l[i + k].accent && !x.word === !l[i + k].word);
   // (a word that is the same half twice: divided elsewhere, or it would look like the half alone)
-  if (same()) i++;
-  return fits(i) ? [l.slice(0, i), l.slice(i)] : undefined;
+  const twice = keyOf(l.slice(0, i)) === keyOf(l.slice(i));
+  if (twice) i++;
+  return twice || fits(i) ? [l.slice(0, i), l.slice(i)] : undefined;
 }
