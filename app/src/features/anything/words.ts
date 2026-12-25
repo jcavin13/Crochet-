@@ -1,7 +1,7 @@
 /** What the page says about how near the piece comes to the wish. */
 import type { Likeness } from '@/core/anything';
 
-const pc = (v: number) => { const p = 100 * v; return p < 9.95 ? `${p.toFixed(1).replace(/\.0$/, '')} %` : `${Math.round(p)} %`; };
+const pc = (v: number) => { const p = 100 * v; return p < 9.95 ? `${p.toFixed(1).replace(/\.0$/, '')}\u00a0%` : `${Math.round(p)}\u00a0%`; };
 /** In a few words, and what follows from it. */
 export function verdict(l: Likeness): { tone: 'ok' | 'info' | 'warning'; short: string; more?: string } {
   if (l.mean < 0.022 && l.worst < 0.12) return { tone: 'ok', short: 'Very like it' };
