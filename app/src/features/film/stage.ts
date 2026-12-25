@@ -42,7 +42,7 @@ export class GrowStage {
   private shifts: [number, number, number][] = [];
   private partOf: Int16Array | null = null;
   private solid: boolean;
-  private front: number;
+  private front: number; private high?: number;
   private w: number;
   private pos: Float32Array;
   private hook: THREE.Group;
@@ -62,10 +62,11 @@ export class GrowStage {
     this.solid = kind !== 'flat';
     if (kind === 'ball' || kind === 'form') this.scene.fog = this.haze = new THREE.Fog(0xffffff);
     const hat = hatView(pattern, params);
-    this.front = kind === 'hat' ? (hat?.turn ?? 0) * RAD : 0;
+    this.front = shape.seen ? shape.seen[1] * RAD : kind === 'hat' ? (hat?.turn ?? 0) * RAD : 0; this.high = shape.seen?.[0];
     let rotation = rotationToY(axis);
     const plain = pieceKind(g, analyzeFlatness(g, params, { rule: 'v0.4.4' }), params.id);
-    if (turnedByRows(plain, kind === 'stuffed' || kind === 'hat') && !network.shawl) rotation = uprightRows(g.rounds, shape.positions, rotation) ?? rotation;
+    // (not one whose best side is known)
+    if (!shape.seen && turnedByRows(plain, kind === 'stuffed' || kind === 'hat') && !network.shawl) rotation = uprightRows(g.rounds, shape.positions, rotation) ?? rotation;
     const positions = kind === 'flat' && topology.nLayers > 1 ? tierOffset(shape.positions, topology, rotation) : shape.positions;
     const pieces = g.sewing ? (g.pieces ?? []).filter((p) => p.firstNode >= 0) : [];
     this.parts = pieces.length > 1 ? pieces.map((p, k) => { const like = p.def ? pieces.findIndex((q) => q.def === p.def) : -1; return { first: p.firstNode, last: p.lastNode, name: p.name, ...(like >= 0 && like < k ? { like } : {}) }; }) : null;
@@ -163,7 +164,7 @@ export class GrowStage {
     const every = Math.max(1, Math.floor(n / 5000));
     const tanV = Math.tan((FOV * RAD) / 2), tanH = tanV * aspect;
     // ---- from which side
-    const last = p.grow + p.join, endUp = this.parts ? 9 : solid ? 17 : 66;
+    const last = p.grow + p.join, endUp = this.high ?? (this.parts ? 9 : solid ? 17 : 66);
     const out = new THREE.Vector3(), near: number[] = [];
     for (let j = 0; j < K; j++) {
       const t = j * step, x = clamp(t / p.grow);

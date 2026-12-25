@@ -26,7 +26,7 @@ export const KNOTS: readonly Knot[] = [
   { id: 'eightnineteen', rings: 1, rope: 30.493, marks: [3, 39], line: torus(3, 4, 1) },
   { id: 'hopf', rings: 2, rope: 4 * PI, marks: [2, 1], line: torus(1, 1, 2, 0.5) },
   { id: 'solomon', rings: 2, rope: 20.006, marks: [4, 5], line: torus(1, 2, 2, 0.4) },
-  { id: 'borromean', rings: 3, rope: 29.007, marks: [16, 1], line: oval(1.5, 0.8) },
+  { id: 'borromean', rings: 3, rope: 29.004, marks: [16, 1], line: oval(1.5, 0.8) },
 ];
 export const knotOf = (id: KnotId): Knot => KNOTS.find((k) => k.id === id)!;
 

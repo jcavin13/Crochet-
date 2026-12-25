@@ -16,12 +16,15 @@ import { STUFF0, stuffOptions } from '@/features/sim/stuffed';
 import { solvedBefore } from '@/features/sim/useSimulation';
 import { idbKV, memoryKV, type KV } from '@/store/kv';
 import { laidOut } from '@/core/village';
+import { mathsOf } from '@/features/maths/known';
+import { workshop } from '@/features/maths/useMaths';
+import { seenFrom } from '@/features/maths/words';
 
 /** What the finished piece is shown as: pinned flat, filled, on its balloon, on the form it names, a hat filled out, or as it falls. */
 export type ShapeKind = 'flat' | 'stuffed' | 'ball' | 'form' | 'hat' | 'free';
 interface Stored { v: 1; kind: ShapeKind; axis: [number, number, number]; positions: Float32Array; at: number; /** the eyes and embroidery of an animal (kept since the time-lapse) */ details?: ShownDetail[] }
 
-export interface Shape { network: Network; kind: ShapeKind; axis: [number, number, number]; positions: Float32Array; details?: ShownDetail[] }
+export interface Shape { network: Network; kind: ShapeKind; axis: [number, number, number]; positions: Float32Array; details?: ShownDetail[]; /** from where the finished piece is best seen, where that is known: how high and how far round (degrees) */ seen?: [number, number] }
 export type ShapeState = { state: 'solving'; part?: number } | { state: 'held'; stitches: number; run: () => void } | { state: 'error' } | ({ state: 'ready' } & Shape);
 
 let shelf: KV | null = null;
@@ -96,7 +99,18 @@ export function useShape(pattern: Pattern, params: ParamSet): ShapeState {
     // after the words are on the screen
     const t = setTimeout(async () => {
       // (a piece of the tiny village lies on its card form: known from the pattern, nothing to solve)
-      const laid = laidOut(pattern); if (laid) { if (!off) ready({ network: laid.network, kind: 'form', axis: [0, 0, 1], positions: laid.positions }); return; }
+      const laid = laidOut(pattern); if (laid) { if (!off) ready({ network: laid.network, kind: 'form', axis: [0, 0, 1], positions: laid.positions, seen: [20, 24] }); return; }
+      // (a mathematical piece closes, twists or is knotted in ways the views here do not know: its own page's worker shapes it)
+      const maths = mathsOf(pattern);
+      if (maths) {
+        const shop = workshop(); stop = () => shop.close();
+        shop.ask(maths, (r) => {
+          if (off || !r.answer) return;
+          const shape = r.answer.ok ? r.answer.made.shape : null; shop.close();
+          if (shape) ready({ network: shape.network, kind: 'free', axis: shape.up, positions: shape.positions, seen: seenFrom(maths.piece) }); else setS({ state: 'error' });
+        });
+        return;
+      }
       const key = shapeKey(pattern, params);
       let old: Stored | undefined;
       try { old = await store().get<Stored>(key); } catch { /* none */ }

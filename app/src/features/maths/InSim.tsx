@@ -5,25 +5,18 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { PatternPicker } from '@/app';
-import type { Graph, Pattern } from '@/core/graph';
-import { factsOf, NAMES, planMaths, readSource, type MathDesign } from '@/core/maths';
-import { compilePattern } from '@/core/notation';
+import type { Pattern } from '@/core/graph';
+import { factsOf, NAMES, type MathDesign } from '@/core/maths';
+import { GrowButton } from '@/features/film/GrowButton';
 import '@/features/animals/animals.css';
 import { Card, Page, PageHeader } from '@/ui';
 import './maths.css';
 import MathsView from './MathsView';
 import { sizeWords } from './state';
+import { seenFrom } from './words';
 import { useMaths } from './useMaths';
 
-const known = new WeakMap<Graph, MathDesign | null>();
-const stitches = (g: Graph) => g.nodes.map((n) => `${n.type}${n.into.map((a) => ('node' in a ? `${a.node}${a.part ?? ''}` : `s${a.space}`)).join('+')}`).join(' ');
-/** The design a pattern was made from, if its stitches are still the same. */
-export function mathsOf(p: Pick<Pattern, 'meta' | 'graph'>): MathDesign | null {
-  const had = known.get(p.graph); if (had !== undefined) return had;
-  const d = readSource(p.meta.source, p.meta.params); let out: MathDesign | null = null;
-  if (d) { const own = compilePattern(planMaths(d).text).pattern; if (own && stitches(own.graph) === stitches(p.graph)) out = d; }
-  known.set(p.graph, out); return out;
-}
+export { mathsOf } from './known';
 export function MathsInSim({ id, title, pattern, design }: { id: string; title: string; pattern: Pattern; design: MathDesign }) {
   const { drawn, error, drawing } = useMaths(design), a = NAMES[design.piece], n = drawn?.shape?.numbers, facts = n ? factsOf(design, n) : [];
   // (in the yarns the pattern names now)
@@ -33,6 +26,7 @@ export function MathsInSim({ id, title, pattern, design }: { id: string; title: 
       <PageHeader title={title} actions={<PatternPicker value={id} />} />
       <div className="sim-layout">
         <div className="sim-main"><div className="an-stage ms-insim" data-state={drawing ? 'busy' : 'ready'} role="group" aria-label={`${title} in 3D. Drag to turn it.`}>{made ? <MathsView made={made} /> : <p className="an-stage__busy" role="status">{error ?? 'Working out the shape…'}</p>}</div>
+          {drawn?.shape && !drawing && <GrowButton pattern={pattern} title={title} badge solved={{ kind: 'free', axis: drawn.shape.up, seen: seenFrom(design.piece), positions: drawn.shape.positions, network: drawn.shape.network }} />}
           <p className="sim-mode-note small muted">{a.picture}</p></div>
         <aside className="sim-side"><Card>
           <h2 className="ui-card__title">{a.name}</h2><p className="small">{a.say}</p>

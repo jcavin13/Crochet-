@@ -20,6 +20,9 @@ const LOOKS: Partial<Record<PieceId, [number, number, number]>> = {
 };
 export const lookOf = (p: PieceId): [number, number, number] => LOOKS[p] ?? [35, 0, 1.05];
 
+/** How high and how far round, for the views that find the distance themselves. */
+export const seenFrom = (p: PieceId): [number, number] => [lookOf(p)[0], lookOf(p)[1]];
+
 export const FORM_WORDS: Readonly<Record<CoralForm, string>> = { lettuce: 'Frill', brain: 'Brain', cup: 'Cup', plate: 'Plate', finger: 'Finger' };
 export const CURL_WORDS = ['', 'loose', 'curly', 'tight'];
 /** What a step of the size slider is for this piece. */

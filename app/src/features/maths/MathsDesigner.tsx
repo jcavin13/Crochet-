@@ -7,6 +7,7 @@ import { useUndo } from '@/app/useUndo';
 import { COLOUR_SETS, CORAL_FORMS, factsOf, MATHS_GENERATOR_VERSION, mostOf, NAMES, type Fact, type MathDesign, type PieceId } from '@/core/maths';
 import { rewrite } from '@/core/notation';
 import { paramsFile } from '@/core/params';
+import { GrowButton } from '@/features/film/GrowButton';
 import { ChartView } from '@/features/chart/ChartView';
 import { copyText, useSaveOpen } from '@/features/designer/DoilyDesigner';
 import { Paper } from '@/features/designer/Paper';
@@ -17,7 +18,7 @@ import { ReadMaths } from './ReadMaths';
 import { Start } from './Start';
 import { change, cleanTitle, newSeed, pick, sizeWords, type MathsState } from './state';
 import { useMaths, type Shown } from './useMaths';
-import { CURL_WORDS, FORM_WORDS, groupOf, sizeLabel } from './words';
+import { CURL_WORDS, FORM_WORDS, groupOf, seenFrom, sizeLabel } from './words';
 import type { Made } from './work';
 
 const MathsView = lazy(() => import('./MathsView'));
@@ -76,7 +77,7 @@ function Stage({ state, shown }: { state: MathsState; shown: Shown }) {
         <button type="button" className="an-round an-turn an-turn--left" aria-label="Turn it to the left" title="Turn it to the left" onClick={() => setSpin((n) => n - TURN)}><Icon name="turn-left" size={24} /></button>
         <button type="button" className="an-round an-turn an-turn--right" aria-label="Turn it to the right" title="Turn it to the right" onClick={() => setSpin((n) => n + TURN)}><Icon name="turn-right" size={24} /></button>
       </>}
-    </div></figure>
+    </div>{drawn?.shape && !behind && !error && <GrowButton size="sm" className="film-beside" pattern={drawn.pattern} params={drawn.plan.params} title={drawn.plan.title} solved={{ kind: 'free', axis: drawn.shape.up, seen: seenFrom(drawn.plan.design.piece), positions: drawn.shape.positions, network: drawn.shape.network }} />}</figure>
   );
 }
 
