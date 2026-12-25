@@ -22,6 +22,13 @@ export type TipStyle = 'picot' | 'trefoil' | 'spike' | 'bobble' | 'loop' | 'crow
 export type MinorStyle = 'none' | 'picot' | 'spike' | 'trefoil';
 export type ValleyDepth = 'deep' | 'medium' | 'shallow';
 
+/**
+ * One pair of side branches of an arm written twig by twig (`ArmSpec.twigs`): a picot loop, a plain
+ * twig of chain worked back in sl st, or a twig that ends in a picot; `gap` is the bare stretch of
+ * spine on its inner side, in stitches.
+ */
+export interface ArmTwig { form: 'loop' | 'twig' | 'leaf'; /** loop: picot size, chains; twig, leaf: stitches along it. */ size: number; gap: number }
+
 export interface ArmSpec {
   /** Spine length in chains (the arm without its tip), 3–24. */
   length: number;
@@ -42,6 +49,11 @@ export interface ArmSpec {
   branchForm?: 'picot' | 'chain';
   /** Chain branches: stitches along each branch, 2–8 (default about a third of the spine). */
   branchLen?: number;
+  /**
+   * The arm spelled out twig by twig, from the middle outwards (the name snowflakes, core/name).
+   * `length` then follows from the twigs, and `branches`, `graded`, `branchForm`, `branchLen` do nothing.
+   */
+  twigs?: ArmTwig[];
 }
 
 export interface MinorSpec {
@@ -67,6 +79,8 @@ export interface SnowflakeSpec {
   /** Body rounds between the centre and the arms (0–5), each solved to lie flat. */
   body: { motif: SnowBodyMotif; params?: RoundParams }[];
   arm: ArmSpec;
+  /** Another arm for every second point (even numbers of points only): the snowflake then repeats every two points. */
+  arm2?: ArmSpec;
   minor: MinorSpec;
   valley: ValleySpec;
   /**
@@ -79,6 +93,9 @@ export interface SnowflakeSpec {
   seed?: number;
   terms?: 'US' | 'UK';
   notes?: string;
+  /** Who made the design, for the `source:` line (default: the snowflake designer), and comment lines above the arm round. */
+  by?: string;
+  remarks?: string[];
   /**
    * The spring-network rules the body pull sizes the arm round with (bodypull.ts): absent, those
    * origin/main shipped (random v1, the presets and saved designs stay byte-identical); 2, the
@@ -104,6 +121,8 @@ export interface SnowPlannedRound {
   cls: 'flat' | 'cup' | 'ruffle';
   rho: number; r: number;
   prevLead: number;
+  /** Repeats of `ops` in the round when not one per point (`arm2`: one per two points). */
+  repeats?: number;
 }
 
 export interface SnowRound {

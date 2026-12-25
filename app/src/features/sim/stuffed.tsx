@@ -6,7 +6,9 @@ import { Button, Card, SegmentedControl } from '@/ui';
 /** What the person chose for the Stuffed view. */
 export interface StuffChoice { firm: Firmness; /** show an open piece as if its last round were sewn onto something flat */ sewn: boolean }
 export const STUFF0: StuffChoice = { firm: 'firm', sewn: false };
-export const stuffOptions = (c: StuffChoice): StuffOptions => ({ stretch: STUFFED_STRETCH[c.firm], sewn: c.sewn });
+export const stuffOptions = (c: StuffChoice, source?: string): StuffOptions => ({ stretch: STUFFED_STRETCH[c.firm], sewn: c.sewn, ...(source && FROM_A_WISH.test(source) ? { asWorked: true } : {}) });
+/** The `source:` line of patterns whose uneven rounds are there to bend a part (core/anything). */
+const FROM_A_WISH = /^generated \(from a (drawing|3D model)\)/;
 
 const pct = (f: Firmness) => `${Math.round(100 * STUFFED_STRETCH[f])} %`;
 /** The label in the view. */

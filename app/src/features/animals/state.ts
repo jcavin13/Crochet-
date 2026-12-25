@@ -3,8 +3,8 @@
  * What is stored is read through `cleanAnimalsState`, so a file from another version, or a broken one, still opens.
  */
 import {
-  animal, ARMS, choose, coloursOf, EARS, EXTRAS, LEGS, LOOKS, MUZZLES, POSTURES, randomAnimal, ROLES, settled, setsOf, SPECIES, TAILS,
-  type AnimalDesign, type AnimalKeep, type Colour, type Extra, type Proportions, type Role, type Species,
+  animal, ARMS, choose, coloursOf, EARS, EXTRAS, LEGS, LOOKS, MUZZLES, PARTS, POSTURES, randomAnimal, ROLES, settled, setsOf, SPECIES, TAILS,
+  type AnimalDesign, type AnimalKeep, type Colour, type Cross, type Extra, type Proportions, type Role, type Species,
 } from '@/core/animal';
 import { hatYarn } from '@/core/hat';
 
@@ -89,16 +89,23 @@ const num = (x: unknown, lo: number, hi: number): number | undefined => (typeof 
 const one = <T extends string>(x: unknown, of: readonly T[], or: T): T => (of.includes(x as T) ? (x as T) : or);
 const HEX = /^#[0-9a-f]{6}$/i;
 
+/** Whose each part of a baby of two kinds is (page Breeding), or undefined. */
+function cleanCross(r: unknown): Cross | undefined {
+  if (!isObj(r) || !isObj(r.parts)) return undefined;
+  const p = r.parts; if (!PARTS.every((k) => SPECIES.includes(p[k] as Species))) return undefined;
+  const second = Array.isArray(r.second) ? PARTS.filter((k) => (r.second as unknown[]).includes(k)) : [];
+  return { parts: Object.fromEntries(PARTS.map((k) => [k, p[k]])) as Cross['parts'], ...(second.length ? { second } : {}) };
+}
 /** A design from a file, or null when it is none. Choices this version does not know become the animal's own; numbers are brought into range. */
 export function cleanDesign(r: unknown): AnimalDesign | null {
   if (!isObj(r) || !SPECIES.includes(r.species as Species)) return null;
   const species = r.species as Species, own = animal(species), { min, max } = heightsOf(species), given = isObj(r.colours) ? r.colours : {}, base = coloursOf(species), p = isObj(r.proportions) ? r.proportions : {};
-  const low = own.posture === 'low' || own.posture === 'arms';
+  const low = own.posture === 'low' || own.posture === 'arms', cross = cleanCross(r.cross), allExtras: readonly Extra[] = cross ? [...EXTRAS, 'shell'] : EXTRAS;
   const d: AnimalDesign = {
-    title: cleanTitle(typeof r.title === 'string' ? r.title : '').trim() || own.title, species, sizeCm: num(r.sizeCm, min, max) ?? own.sizeCm, yarnId: typeof r.yarnId === 'string' && hatYarn(r.yarnId) ? r.yarnId : own.yarnId,
+    title: cleanTitle(typeof r.title === 'string' ? r.title : '').trim() || own.title, species, ...(cross ? { cross } : {}), sizeCm: num(r.sizeCm, min, max) ?? own.sizeCm, yarnId: typeof r.yarnId === 'string' && hatYarn(r.yarnId) ? r.yarnId : own.yarnId,
     posture: low ? own.posture : one(r.posture, POSTURES.filter((x) => x !== 'low' && x !== 'arms'), own.posture), ...(r.onePiece === true ? { onePiece: true } : {}),
-    ears: one(r.ears, EARS, own.ears), muzzle: one(r.muzzle, MUZZLES, own.muzzle), arms: one(r.arms, ARMS, own.arms), legs: one(r.legs, LEGS, own.legs), ...(r.feet === 'round' || r.feet === 'flat' ? { feet: r.feet } : {}), tail: one(r.tail, TAILS, own.tail),
-    extras: Array.isArray(r.extras) ? [...new Set((r.extras as unknown[]).filter((x): x is Extra => EXTRAS.includes(x as Extra)))] : own.extras, ...(r.wingSize === 'small' || r.wingSize === 'large' ? { wingSize: r.wingSize } : {}),
+    ears: one(r.ears, EARS, own.ears), muzzle: one(r.muzzle, MUZZLES, own.muzzle), arms: one(r.arms, ARMS, own.arms), legs: cross && r.legs === 'eight' ? 'eight' : one(r.legs, LEGS, own.legs), ...(r.feet === 'round' || r.feet === 'flat' ? { feet: r.feet } : {}), tail: one(r.tail, TAILS, own.tail),
+    extras: Array.isArray(r.extras) ? [...new Set((r.extras as unknown[]).filter((x): x is Extra => allExtras.includes(x as Extra)))] : own.extras, ...(r.wingSize === 'small' || r.wingSize === 'large' ? { wingSize: r.wingSize } : {}),
     proportions: Object.fromEntries((Object.keys(own.proportions) as (keyof Proportions)[]).map((k) => [k, num(p[k], PART.min, PART.max) ?? 1])) as unknown as Proportions, eyes: one(r.eyes, ['safety', 'stitched'] as const, 'safety'),
     colours: Object.fromEntries(ROLES.map((k) => { const c = given[k]; return [k, isObj(c) && typeof c.hex === 'string' && HEX.test(c.hex) ? { name: cleanName(typeof c.name === 'string' ? c.name : '').trim() || 'My colour', hex: c.hex.toLowerCase() } : base[k]]; })) as Record<Role, Colour>,
   };

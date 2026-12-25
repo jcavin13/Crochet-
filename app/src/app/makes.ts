@@ -7,7 +7,7 @@ export interface Make {
   to: string;
   /** the page that makes it, by its key in nav.ts */
   designer: string;
-  /** its picture: 'own:' from features/gallery/pictures, 'ball:', 'form:', 'animal:' and 'shawl:' from those designers */
+  /** its picture: 'own:' from features/gallery/pictures, 'ball:', 'form:', 'animal:', 'maths:' and 'shawl:' from those designers */
   pic: string;
   /** a few words, shown where there is room */
   say: string;
@@ -33,7 +33,9 @@ export const MAKES: readonly MakeGroup[] = [
     { label: 'Bells', to: '/ornaments/bell', designer: 'balls', pic: 'form:chapel-bell', say: 'Dried on a ball in a cone' },
     { label: 'Icicles', to: '/ornaments/icicle', designer: 'balls', pic: 'form:needle-icicle', say: 'Dried on a slim cone' },
     { label: 'Eggs', to: '/ornaments/egg', designer: 'balls', pic: 'form:petal-egg', say: 'Two halves, tied with a ribbon' },
+    { label: 'Name snowflakes', to: '/names', designer: 'names', pic: 'own:names', say: 'Type a name, get its own snowflake' },
     { label: 'Lantern covers', to: '/ornaments/lantern', designer: 'balls', pic: 'form:little-town', say: 'For a jam jar with an LED light' },
+    { label: 'A tiny village', to: '/village', designer: 'village', pic: 'village:church', say: 'Little houses with lit windows, trees, a snowman' },
   ] },
   { title: 'To wear', items: [
     { label: 'Hats', to: '/hats', designer: 'hats', pic: 'own:hat', say: 'Beanies, caps, bucket and sun hats' },
@@ -42,7 +44,15 @@ export const MAKES: readonly MakeGroup[] = [
   ] },
   { title: 'Toys', items: [
     { label: 'Stuffed animals', to: '/animals', designer: 'animals', pic: 'animal:bear', say: 'Bear, bunny, cat and thirteen more' },
+    { label: 'Babies of two animals', to: '/breed', designer: 'breed', pic: 'own:litter', say: 'A dragon with long ears, a bear on eight arms' },
     { label: SHAPES_NAME, to: '/amigurumi', designer: 'amigurumi', pic: 'own:shape', say: SHAPES_SAY },
+    { label: 'From a drawing', to: '/anything', designer: 'anything', pic: 'own:drawing', say: 'Or from a 3D model: a star, a hand, a fish, a cat' },
+  ] },
+  { title: 'Maths in yarn', items: [
+    { label: 'Little reefs', to: '/maths?piece=reef', designer: 'maths', pic: 'maths:reef', say: 'Corals on a stuffed rock' },
+    { label: 'Möbius bands', to: '/maths?piece=mobius', designer: 'maths', pic: 'maths:mobius', say: 'One side, one edge: a cowl with half a twist' },
+    { label: 'Knots and links', to: '/maths?piece=borromean', designer: 'maths', pic: 'maths:borromean', say: 'Stuffed tubes that hold each other' },
+    { label: 'Klein bottles', to: '/maths?piece=klein', designer: 'maths', pic: 'maths:klein', say: 'No inside. Also as a hat' },
   ] },
   { title: 'Pictures', items: [
     { label: 'Flat pictures', to: '/pixel?shape=flat', designer: 'pixel', pic: 'own:pixel-flat', say: 'Tapestry, corner-to-corner, mosaic, filet' },

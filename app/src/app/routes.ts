@@ -4,7 +4,7 @@ import { matchRoutes } from 'react-router-dom';
 
 export type PageKey =
   | 'home' | 'library' | 'paste' | 'vintage' | 'techniques' | 'help'
-  | 'design' | 'lace' | 'motifs' | 'blanket' | 'edging' | 'amigurumi' | 'animals' | 'hats' | 'balls' | 'ornaments' | 'shawls' | 'pixel'
+  | 'design' | 'lace' | 'motifs' | 'blanket' | 'edging' | 'amigurumi' | 'animals' | 'village' | 'breed' | 'anything' | 'hats' | 'balls' | 'ornaments' | 'shawls' | 'names' | 'maths' | 'pixel'
   | 'editor' | 'chart' | 'sim' | 'counter' | 'settings' | 'shared' | 'notfound';
 
 export type RouteDef =
@@ -27,10 +27,15 @@ export const ROUTE_TABLE: RouteDef[] = [
   { path: '/edging', page: 'edging' },
   { path: '/amigurumi', page: 'amigurumi' },
   { path: '/animals', page: 'animals' },
+  { path: '/village', page: 'village' },
+  { path: '/breed', page: 'breed' },
+  { path: '/anything', page: 'anything' },
   { path: '/hats', page: 'hats' },
   { path: '/balls', page: 'balls' },
   { path: '/ornaments/:shape?', page: 'ornaments' },
   { path: '/shawls', page: 'shawls' },
+  { path: '/names', page: 'names' },
+  { path: '/maths', page: 'maths' },
   { path: '/pixel', page: 'pixel' },
   { path: '/editor/:id?', page: 'editor' },
   { path: '/chart/:id?', page: 'chart' },

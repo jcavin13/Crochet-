@@ -31,6 +31,14 @@ void strand() {
     r *= mix(1.0, 0.9 + 0.14 * h, step(0.9, aCol.a));
   #endif
   sPos = c + r * sNrm;
+  #ifdef BAND
+    // across the strand as the viewer sees it, its two edges leaning away like a tube's
+    vec3 eye = cameraPosition - (modelMatrix * vec4(c, 1.0)).xyz;
+    eye = eye * mat3(modelMatrix);
+    vec3 v = normalize(eye - dot(eye, sTan) * sTan + 1e-7 * n), side = (2.0 * position.x - 1.0) * cross(sTan, v);
+    sPos = c + r * side;
+    sNrm = normalize(0.8 * side + 0.6 * v);
+  #endif
   sOcc = mix(aO0, aO1, t);
   if (aCol.a < 0.01) sPos = aP0.xyz;
 }
@@ -46,11 +54,12 @@ float yNoise(vec2 p, float wrap) {
 }
 `;
 
-/** The visible strand. `near`: the plies also shape the outline (close-up only). */
-export function strandMaterial(near: boolean): THREE.MeshLambertMaterial {
+/** The visible strand. `near`: the plies also shape the outline (close-up only). `band`: a flat band facing the viewer, for far away. */
+export function strandMaterial(near: boolean, band = false): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
   m.toneMapped = false;   // the yarn keeps its own colour
   if (near) m.defines = { PLY_SHAPE: '' };
+  if (band) m.defines = { BAND: '' };
   m.onBeforeCompile = (s) => {
     s.uniforms.uGrow = { value: 1 };
     s.vertexShader = s.vertexShader
@@ -86,7 +95,7 @@ export function strandMaterial(near: boolean): THREE.MeshLambertMaterial {
         reflectedLight.indirectDiffuse += isYarn * rim * 0.3 * shade * (0.35 * vYarn.rgb + 0.65 * vYarn.rgb * vYarn.rgb + 0.05);
       `);
   };
-  m.customProgramCacheKey = () => `strand${near ? '-near' : ''}`;
+  m.customProgramCacheKey = () => `strand${near ? '-near' : band ? '-band' : ''}`;
   return m;
 }
 

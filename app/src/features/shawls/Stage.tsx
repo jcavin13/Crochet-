@@ -3,6 +3,7 @@ import { lazy, Suspense, useId, useState, type ReactNode } from 'react';
 import { hash64 } from '@/app/frozen/key';
 import { blockingPlan, planWords, type ShawlDesign, type ShawlSheet } from '@/core/shawl';
 import { Button, Icon, Toggle } from '@/ui';
+import { GrowButton } from '@/features/film/GrowButton';
 import { ShawlPicture } from './ShawlPicture';
 import type { Units } from './state';
 import type { Known, Near, Shown } from './useShawl';
@@ -29,6 +30,7 @@ export function Stage({ shown, design, units, onStop, onAgain }: { shown: Shown;
       {state === 'untried' && <div className="lb-stage__busy sh-going"><p>{shown.untried === 'stopped' ? 'Not pinned out yet.' : 'The 3D picture could not be made here.'}</p><button type="button" className="or-stop" onClick={onAgain}>{shown.untried === 'stopped' ? 'Pin it out' : 'Try again'}</button></div>}
     </div>
     <figcaption className="ht-note sh-caption"><span>{up ? 'Pinned out, in 3D. Drag to turn it.' : 'A quick drawing from the stitch sizes, before it is pinned out.'}</span>{up && <Toggle label="Wire and pins" checked={pins} onChange={setPins} />}</figcaption>
+    {up && one && <GrowButton size="sm" className="film-beside" pattern={{ ...one.pattern, meta: { ...one.pattern.meta, palette: (one.pattern.meta.palette ?? []).map((p, k) => ({ ...p, ...design.colors[k] })) } }} params={one.params} title={design.title} solved={{ kind: 'flat', positions: solved!.positions }} />}
   </figure>);
 }
 function Going({ shown, onStop }: { shown: Shown; onStop: () => void }) {

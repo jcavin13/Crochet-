@@ -3,6 +3,8 @@ import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { hash64 } from '@/app/frozen/key';
 import { compilePattern } from '@/core/notation';
 import { fitted, LED_ONLY, NOT_A_TOY, type FormDesign, type FormPlan, type Shape } from '@/core/form';
+import { GrowButton } from '@/features/film/GrowButton';
+import { inked } from '@/features/film/inked';
 import type { Laid } from '@/features/balls/OnBall';
 import { formLabel } from '@/features/sim/onForm';
 import { Button, Icon } from '@/ui';
@@ -34,6 +36,7 @@ export function Stage({ shown, tried, design, paint, units, onStop }: { shown: S
     </div>
     <figcaption className="ht-note or-caption"><span>{formLabel(design.shape === 'lantern')} Drag to turn it.</span>
       <label className="or-check"><input type="checkbox" checked={!bare} onChange={(e) => setBare(!e.target.checked)} /> {design.shape === 'lantern' ? 'Show the jar' : 'Show the form'}</label></figcaption>
+    {laid && !behind && <GrowButton size="sm" className="film-beside" pattern={inked(laid.pattern, inksOf(design))} params={laid.params} title={design.title} />}
   </figure>);
 }
 /** "Trying it on its cone: 3 drafts so far…" */

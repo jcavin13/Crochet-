@@ -27,11 +27,16 @@ const DesignHub = page(() => import('@/features/gallery/DesignHub.tsx'));
 const Blanket = page(() => import('@/features/blanket/index.tsx'));
 const Motifs = page(() => import('@/features/motif/index.tsx'));
 const Edging = page(() => import('@/features/edging/index.tsx'));
+const Village = page(() => import('@/features/village/index.tsx'));
 const Animals = page(() => import('@/features/animals/index.tsx'));
+const Breed = page(() => import('@/features/breed/index.tsx'));
+const Anything = page(() => import('@/features/anything/index.tsx'));
 const Hats = page(() => import('@/features/hats/index.tsx'));
 const Balls = page(() => import('@/features/balls/index.tsx'));
 const Ornaments = page(() => import('@/features/ornaments/index.tsx'));
 const Shawls = page(() => import('@/features/shawls/index.tsx'));
+const Names = page(() => import('@/features/names/index.tsx'));
+const Maths = page(() => import('@/features/maths/index.tsx'));
 const Pixel = page(() => import('@/features/pixel/index.tsx'));
 const Vintage = page(() => import('@/features/gallery/vintage/VintagePage.tsx'));
 const Techniques = page(() => import('@/features/gallery/vintage/TechniquesPage.tsx'));
@@ -89,7 +94,7 @@ function NotFound() {
 
 const PAGES: Record<PageKey, ComponentType> = {
   home: Gallery, library: Library, paste: Paste, vintage: Vintage, techniques: Techniques, help: NotationGuide,
-  design: DesignHub, lace: Designer, motifs: Motifs, blanket: Blanket, edging: Edging, amigurumi: Amigurumi, animals: Animals, hats: Hats, balls: Balls, ornaments: Ornaments, shawls: Shawls, pixel: Pixel,
+  design: DesignHub, lace: Designer, motifs: Motifs, blanket: Blanket, edging: Edging, amigurumi: Amigurumi, animals: Animals, village: Village, breed: Breed, anything: Anything, hats: Hats, balls: Balls, ornaments: Ornaments, shawls: Shawls, names: Names, maths: Maths, pixel: Pixel,
   editor: Editor, chart: Chart, sim: Sim, counter: Counter, settings: Settings, shared: Shared, notfound: NotFound,
 };
 

@@ -596,14 +596,16 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
     for (const p of pieces) for (const j of p.joins ?? []) { linked.add(j.piece); linked.add(j.to); }
     for (const p of pieces) for (const w of p.worksInto ?? []) { linked.add(p.id); linked.add(w.piece); }
     for (const s of sewing?.parts ?? []) { linked.add(s.piece); linked.add(s.to); }
-    const any = linked.size > 0;
+    // (a piece that only grows out of another, as a flap or a gable does, says nothing of how the rest are put on)
+    const any = pieces.some((p) => p.joins?.length) || !!sewing?.parts.length;
     for (const p of motifs) {
       if (linked.has(p.id)) continue;
       const st = steps.find((s) => s.kind === 'make' && s.name === p.name) as { ast: MakeAst } | undefined;
       if (st?.ast.joins.length) continue; // its joins failed: already reported
       add(any ? 'warning' : 'info', 'W_PIECE_UNJOINED', any
         ? sewing?.parts.length ? `${p.name} is not sewn to any other piece: add a line "sew ${p.name} to …".` : `${p.name} is not joined to any other piece — add "joining side N to side M of …" to its make line, or a "seam:" line.`
-        : `${p.name}: the pieces are not joined to each other (separate pieces, e.g. a set of coasters).`, st ? st.ast.nameSpan : { line: 1, col: 1, endLine: 1, endCol: 1 }, p.name);
+        : linked.size ? `${p.name}: no line says how it is joined to the other pieces (put on by hand, as the pattern's own words say).`
+          : `${p.name}: the pieces are not joined to each other (separate pieces, e.g. a set of coasters).`, st ? st.ast.nameSpan : { line: 1, col: 1, endLine: 1, endCol: 1 }, p.name);
       if (!any) break;
     }
   }
