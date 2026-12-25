@@ -298,7 +298,7 @@ function ears(g: Face) {
     case 'big': e = make(flatCounts(long, discWidth(wide, long * 1.05), P), 'main', 'An ear, from its outer edge in.'); cupped = false; angle = 98; break;
     default: e = make(flatCounts(long, (t) => wide * Math.sin(Math.PI * (0.06 + 0.86 * t)) ** 0.7, P), d.extras.includes('wool') ? 'dark' : 'main', 'An ear, from its tip in.'); ways = ['out']; angle = 88;
   }
-  const tries = steps(upTo(-18, 6), upTo(24, 6), (up, out) => m.across(head, deg + up, (angle + out) * RAD, e.edge * (cupped ? 0.88 : 1)));
+  const tries = steps(upTo(d.cross ? -42 : -18, 6), upTo(24, 6), (up, out) => m.across(head, deg + up, (angle + out) * RAD, e.edge * (cupped ? 0.88 : 1)));
   // (nor is there room where the edge would have to be stretched or gathered)
   const { got: on } = nearest(tries, (t) => (t.off > Math.max(m.w, 0.12 * e.edge) ? -100 - t.off : room.free(...standing(g, t, cupped ? 0.21 * e.edge : 0))), CLEAR * m.w), { a, b, left, right } = on, [lo, hi] = a < b ? [a, b] : [b, a];
   room.put(...standing(g, on, cupped ? 0.21 * e.edge : 0));

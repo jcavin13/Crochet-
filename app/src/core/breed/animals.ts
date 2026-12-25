@@ -62,10 +62,11 @@ function draw(rnd: () => number, G: Record<Side, Genes>, body: Side, wish: Anima
   const kinds = Object.fromEntries((Object.keys(who) as Part[]).map((k) => [k, G[who[k]].kinds[k]])) as Record<Part, Species>;
   const up = often(0.62), posture: Posture = low ? B.posture : B.posture === 'fours' && !up ? 'fours' : B.posture === 'fours' ? 'sitting' : B.posture;
   const extras = [...new Set([...B.extras, ...O.extras])].filter((x) => { const both = B.extras.includes(x) && O.extras.includes(x), y = often(both ? 0.9 : ODD.includes(SAY[x]) ? 0.62 : 0.45); return y; });
+  const holds: Posture = posture === 'fours' && extras.includes('shell') ? 'sitting' : posture;
   const p = Object.fromEntries((Object.keys(B.p) as (keyof Proportions)[]).map((k) => { const s: Side = k === 'eyes' ? who.head : who[k as Part], v = 0.9 + 0.25 * rnd(); return [k, Math.max(0.7, Math.min(1.4, Math.round(G[s].p[k] * v * 20) / 20))]; })) as unknown as Proportions;
   const coat = one(['a', 'b', 'patch', 'patch', 'mix'] as const), swap = often(0.35), size = (B.size + O.size) / 2;
   let d: AnimalDesign = {
-    ...animal(kind), title: '', species: kind, cross: { parts: kinds }, posture, yarnId, eyes: wish.eyes ?? 'safety', ears: G[who.ears].ears, muzzle: G[who.muzzle].muzzle, arms: G[who.arms].arms, legs: G[who.legs].legs, tail: G[who.tail].tail, extras, proportions: p,
+    ...animal(kind), title: '', species: kind, cross: { parts: kinds }, posture: holds, yarnId, eyes: wish.eyes ?? 'safety', ears: G[who.ears].ears, muzzle: G[who.muzzle].muzzle, arms: G[who.arms].arms, legs: G[who.legs].legs, tail: G[who.tail].tail, extras, proportions: p,
   };
   delete d.onePiece;
   if (B.onePiece && who.head === body) d.onePiece = true;
@@ -121,7 +122,7 @@ function draw(rnd: () => number, G: Record<Side, Genes>, body: Side, wish: Anima
   const all = [...told, ...gifts, ...(odd ? [{ what: odd, by: 'new' as Giver }] : [])], share = Math.min(sum.a, sum.b) / Math.max(1e-6, sum.a + sum.b);
   // things only the other parent could have brought, on a body that never has them
   const strange = told.filter((t) => ODD.includes(t.what) && t.by !== body && t.by !== 'both').length;
-  return { design: d, gifts: all, marks: [...told.map((t) => `${t.what} ${t.by}`), `coat ${c.main.hex} ${d.cross!.second ? 'patch' : ''}`, posture], score: 2 * Math.min(1, share / 0.4) + 0.3 * Math.min(3, strange) };
+  return { design: d, gifts: all, marks: [...told.map((t) => `${t.what} ${t.by}`), `coat ${c.main.hex} ${d.cross!.second ? 'patch' : ''}`, holds], score: 2 * Math.min(1, share / 0.4) + 0.3 * Math.min(3, strange) };
 }
 
 /** How unlike two are: the share of what is said of one that is not said of the other. */

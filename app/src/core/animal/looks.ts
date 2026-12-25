@@ -130,9 +130,11 @@ function crossLook(d: AnimalDesign): Look {
   };
   if (!whole) { const h = kindOf(d, 'head'), L = { ...LOOKS[h], ...AS_HEAD[h] }; if (!ownHead(d)) for (const k of HEAD) out[k] = L[k]; }
   for (const part of ['ears', 'muzzle', 'arms', 'legs', 'tail'] as const) if (d[part] !== 'none') { const from = own(part); for (const k of MEASURES[part]) out[k] = from[k]; }
+  // short enough to end above eight arms on the table
+  if (d.legs === 'eight' && !low) out.armL *= 0.84;
   if (low) {
     // on a body as wide as that, parts measured by a head or by the height of an animal that sits
-    const f = whole ? 0.66 : 1;
+    const f = whole ? (d.ears === 'long' || d.ears === 'floppy' || d.ears === 'big' ? 0.62 : 0.8) : 1;
     out.earL *= f; out.earW *= f; out.muzzleW *= whole ? 0.72 : 1;
     if (!LOW.includes(kindOf(d, 'tail')) && d.tail !== 'none' && d.tail !== 'fluke') { out.tailL *= 1.25; out.tailW *= 1.35; }
     if (d.species === 'whale' && kindOf(d, 'legs') !== 'turtle') { out.legL = d.legs === 'eight' ? 0.62 : 0.36; out.legW = d.legs === 'eight' ? 0.2 : 0.27; }

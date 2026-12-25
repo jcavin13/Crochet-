@@ -8,3 +8,4 @@
 export * from './kin';
 export { animalLitter, firstAnimal, type AnimalBaby, type AnimalKin, type AnimalWish } from './animals';
 export { kindName, PET_NAMES } from './names';
+export { doilyLitter, DOILY_THREAD, FIRST_DOILIES, firstDoily, surpriseId, type DoilyBaby, type DoilyKin, type DoilyWish } from './doilies';

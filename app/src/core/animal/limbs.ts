@@ -96,11 +96,11 @@ export function finTail(g: Stage): number {
   m.flat(names[1], s, [a, A[1]], [b, B[1]], { ways: ['out', 'backwards'] });
   return over.to;
 }
-/** A turtle's shell on the back of an animal that sits, stands or goes on four legs: a dome, stuffed. The highest round of the body it covers. */
+/** A turtle's shell on the back of an animal that sits or stands: a dome, stuffed. */
 export function shell(g: Stage) {
-  const { d, m, body, L, H } = g, fours = d.posture === 'fours', r = (fours ? 0.36 : 0.35) * L.bodyW * H * d.proportions.body, def = m.def('Shell', solidCounts(dome(r, 0.62 * r), m.params), 'dark', { before: ['The shell, from its middle out.', 'Stuff it firmly before you close the last gap, and keep it evenly round.'] });
+  const { d, m, body, L, H } = g, r = 0.44 * L.bodyW * H * d.proportions.body, def = m.def('Shell', solidCounts(dome(r, 0.7 * r), m.params), 'dark', { before: ['The shell, from its middle out.', 'Stuff it firmly before you close the last gap, and keep it evenly round.'] });
   m.make('Shell', def);
-  const round = fours ? m.share(body, 0.62) : m.roundAt(body, 0.56 * m.tall(body)), over = m.open('Shell', def, body, round, fours ? m.mid(body, round) : back(m, body, round), { ways: fours ? ['up'] : ['out'] });
+  const round = m.roundAt(body, 0.52 * m.tall(body)), over = m.open('Shell', def, body, round, back(m, body, round), { ways: ['out'] });
   explain(m, `Shell: sew its open edge over Rnds ${over.from} to ${over.to} of the body, in the middle of the back.`);
 }
 
@@ -175,7 +175,9 @@ export function backParts(g: Stage, above: number) {
   const { d, m, body, head, H, hw } = g;
   if (d.extras.includes('wings')) {
     // no wider at the seam (`foot` of its width) than the back is high
-    const large = d.wingSize !== 'small', foot = large ? 0.58 : 0.83, long = (large ? 0.62 : 0.42) * H, wide = Math.min((large ? 0.46 : 0.32) * H, (0.64 * m.tall(body)) / foot);
+    const large = d.wingSize !== 'small', foot = large ? 0.58 : 0.83, long = (large ? 0.62 : 0.42) * H, under = d.cross ? Math.max(armsTop(g) && armsTop(g) + 0.5 * m.h, d.tail === 'thick' && above ? m.up(body, above) : 0, 0.22 * m.tall(body)) : 0;
+    // (a baby's stay clear of a thick tail and of eight arms)
+    const wide = Math.min((large ? 0.46 : 0.32) * H, (0.64 * m.tall(body)) / foot, d.cross ? (0.86 * m.tall(body) - under) / foot : Infinity);
     const shape = (t: number) => (large ? (t < 0.55 ? 0.22 + 0.78 * Math.sin((t / 0.55) * 0.5 * Math.PI) ** 0.9 : 1 - (1 - foot) * ((t - 0.55) / 0.45)) : 0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, 0.72 * t + 0.02)) ** 0.8);
     const def = m.def('Back wing', flatCounts(long, (t) => wide * shape(t), m.params), 'accent', { flat: true, before: ['A wing, from its tip in.', FLAT] }), names = both(m, 'back wing', def);
     const edge = (def.rings[def.rounds.length - 1].count / 2) * m.w, deg = 142 * RAD, top = m.roundAt(body, 0.86 * m.tall(body)), low = m.roundAt(body, Math.max(0.2 * m.tall(body), m.up(body, top) - edge)), line = m.slant(body, top, low, deg, edge, [1, 1]), ways: Ways = ['out', 'up'];

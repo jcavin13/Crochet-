@@ -117,7 +117,6 @@ function fours(d: AnimalDesign, L: Look, m: Maker, H: number): Built {
     m.open(names[2 * k + 1], leg, body, round, q, { ways: ['down'] });
   });
   tail(g);
-  if (d.extras.includes('shell')) shell(g);
   // heights over the middle of the body: the feet, and the top of the head, whose neck sinks a little over the round back
   const low = m.extent(leg, m.at(body, front).r * Math.cos(deg), 90 - deg / RAD, -90).low, back = m.at(body, on), sink = m.radius(hd) ** 2 / (4 * back.r);
   return { m, tall: back.r - sink + m.height(hd) - low };
