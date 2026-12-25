@@ -1,0 +1,275 @@
+/**
+ * The scene of the village: a snowy ground, the pieces standing on it, day and evening light. One drawing of every different piece (as yarn,
+ * sim/yarnScene.ts, as fine as its size on the screen asks), however many of it there are. Nothing is drawn while nothing moves. In view
+ * space y is up and the front faces the viewer; positions of pieces are in mm on the ground, x to the right and z to the front.
+ */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { marksOf } from '@/features/sim/Details';
+import { fillingMesh } from '@/features/sim/Filling';
+import { hexRgb } from '@/features/sim/topology';
+import { YarnScene } from '@/features/sim/yarnScene';
+import type { Built } from './build';
+
+/** Pattern space (z up, front −y) to view space (y up, front +z), row by row. */
+export const VIEW = [1, 0, 0, 0, 0, 1, 0, -1, 0];
+const toView = (p: readonly number[], v = new THREE.Vector3()) => v.set(p[0], p[2], -p[1]);
+export type Inks = Record<string, string>;
+
+const LINEAR = Uint8Array.from({ length: 256 }, (_, v) => { const c = v / 255; return Math.round(255 * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); });
+const rgbOf = (hex: string) => (hexRgb(hex) ?? [0.7, 0.65, 0.6]).map((v) => LINEAR[Math.round(v * 255)]);
+
+/** Triangles for everything together: fewer on a phone. */
+export const BUDGET = { mouse: 2_600_000, touch: 1_100_000 } as const;
+
+/** One piece as it is drawn, once for all of the same kind. */
+class Model {
+  readonly yarn: YarnScene;
+  readonly extra = new THREE.Group();
+  readonly glow: THREE.Mesh | null = null;
+  readonly paper: THREE.MeshLambertMaterial[] = [];
+  readonly box = new THREE.Box3();
+  uses = 0;
+  constructor(readonly built: Built, inks: Inks, budget: number) {
+    const b = built, y = this.yarn = new YarnScene(b.network, budget);
+    y.place(b.positions, VIEW, true);
+    this.paint(inks);
+    this.box.copy(y.box);
+    /* the card */
+    const byPaper = new Map<string, number[]>();
+    for (const f of b.plan.card) { const l = byPaper.get(f.paper ?? 'wall') ?? []; const q = f.at.map((p) => toView(p)); for (let k = 1; k + 1 < q.length; k++) for (const v of [q[0], q[k], q[k + 1]]) l.push(v.x, v.y, v.z); byPaper.set(f.paper ?? 'wall', l); }
+    for (const [paper, P] of byPaper) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+      const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.toneMapped = false; m.userData.paper = paper; this.paper.push(m);
+      const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; mesh.receiveShadow = true; this.extra.add(mesh);
+    }
+    /* windows with paper behind them, lit from inside */
+    if (b.glows.length) {
+      const P: number[] = [], C: number[] = []; let low = Infinity, high = -Infinity;
+      for (const q of b.glows) for (const p of q) { low = Math.min(low, p[2]); high = Math.max(high, p[2]); }
+      for (const q of b.glows) { const v = q.map((p) => toView(p)); for (const k of [0, 1, 2, 0, 2, 3]) { P.push(v[k].x, v[k].y, v[k].z); const t = (v[k].y - low) / Math.max(1, high - low); C.push(1, 0.78 - 0.16 * t, 0.36 - 0.18 * t); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+      const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); m.toneMapped = false;
+      this.glow = new THREE.Mesh(g, m); this.extra.add(this.glow);
+    }
+    for (const k of b.plan.knots ?? []) { const mesh = new THREE.Mesh(new THREE.SphereGeometry(k.mm / 2, 14, 10), new THREE.MeshLambertMaterial({ color: k.hex })); toView(k.at, mesh.position); mesh.castShadow = true; this.extra.add(mesh); }
+    /* stuffing, eyes and embroidery */
+    const w = b.network.width.reduce((s: number, x: number) => s + x, 0) / b.network.width.length;
+    for (const s of b.filling) {
+      const m = fillingMesh(s, b.positions, VIEW, 0.25 * w), g = new THREE.BufferGeometry(), col = new Float32Array(3 * m.particle.length), c = new THREE.Color(); let last: readonly number[] = [0.6, 0.6, 0.6];
+      m.particle.forEach((p, k) => { const h = p >= 0 ? inks[b.inks[p] ?? ''] : undefined; if (h) last = hexRgb(h) ?? last; c.setRGB(last[0], last[1], last[2], THREE.SRGBColorSpace); col[3 * k] = 0.6 * c.r; col[3 * k + 1] = 0.6 * c.g; col[3 * k + 2] = 0.6 * c.b; });
+      g.setAttribute('position', new THREE.BufferAttribute(m.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.normal, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(m.index);
+      const mat = new THREE.MeshLambertMaterial({ vertexColors: true }); mat.toneMapped = false; const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.receiveShadow = true; this.extra.add(mesh);
+    }
+    for (const k of marksOf(b.details, VIEW, w, new Map(Object.entries(inks)))) {
+      const mesh = new THREE.Mesh(k.geo, new THREE.MeshStandardMaterial({ color: k.color, roughness: k.shine ? 0.18 : 0.95 })); mesh.position.copy(k.at); mesh.quaternion.copy(k.turn); mesh.scale.set(...k.scale); mesh.castShadow = true; this.extra.add(mesh);
+    }
+  }
+  private paint(inks: Inks) {
+    const n = this.built.inks.length, rgb = new Uint8Array(3 * n), of = new Map(Object.entries(inks).map(([k, h]) => [k, rgbOf(h)]));
+    this.built.inks.forEach((k, i) => { const c = (k && of.get(k)) || [180, 170, 150]; rgb[3 * i] = c[0]; rgb[3 * i + 1] = c[1]; rgb[3 * i + 2] = c[2]; });
+    this.yarn.paint(rgb);
+    this.inks = inks;
+  }
+  private inks: Inks = {};
+  /** Day or evening: the card, and what shines. */
+  light(evening: number) {
+    for (const m of this.paper) { const c = new THREE.Color(this.inks[m.userData.paper === 'roof' ? 'C' : 'A'] ?? '#cbb894'); m.color.copy(c).multiplyScalar(0.72); }
+    if (this.glow) { const m = this.glow.material as THREE.MeshBasicMaterial; if (evening > 0.5) m.color.set(0xffffff); else m.color.setRGB(0.05, 0.075, 0.2); }
+  }
+  dispose() { this.yarn.dispose(); this.extra.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); }); }
+}
+
+export interface Standing { id: string; model: string; x: number; z: number; /** degrees, against the clock from above */ turn: number; /** how high the ground is under it */ up?: number }
+
+/** A copy of a model at a place: meshes of its own that share the model's shapes. */
+class Copy {
+  readonly group = new THREE.Group();
+  private meshes: THREE.Mesh[] = [];
+  readonly pool: THREE.Mesh | null = null;
+  constructor(readonly model: Model, spot: THREE.Material) {
+    for (const o of model.extra.children) { const m = o as THREE.Mesh, c = new THREE.Mesh(m.geometry, m.material); c.position.copy(m.position); c.quaternion.copy(m.quaternion); c.scale.copy(m.scale); c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; this.group.add(c); }
+    if (model.glow || model.built.plan.design.what === 'lamp') {
+      const s = model.built.plan.size, m = new THREE.Mesh(new THREE.PlaneGeometry(s[0] + 170, s[1] + 170), spot); m.rotation.x = -Math.PI / 2; m.position.y = 1.2; m.renderOrder = 2; this.pool = m; this.group.add(m);
+    }
+    this.sync();
+  }
+  /** The yarn as it is drawn now, in the same detail as the model's. */
+  sync() {
+    const from = this.model.yarn.group.children as THREE.Mesh[];
+    while (this.meshes.length > from.length) this.group.remove(this.meshes.pop()!);
+    from.forEach((m, k) => {
+      let c = this.meshes[k];
+      if (!c) { c = new THREE.Mesh(m.geometry, m.material); c.castShadow = c.receiveShadow = m.castShadow; c.customDepthMaterial = m.customDepthMaterial; this.meshes.push(c); this.group.add(c); }
+      c.geometry = m.geometry; c.material = m.material; c.visible = m.visible;
+    });
+  }
+}
+
+export interface StageOptions { touch: boolean; still: boolean; onTap?: (id: string | null) => void; onMove?: (id: string, x: number, z: number, done: boolean) => void }
+
+const SKY = { day: ['#bcd3e6', '#eef3f7'], evening: ['#0b1430', '#2c3a63'] } as const;
+
+export class Stage {
+  readonly gl: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(32, 1, 10, 6000);
+  readonly controls: OrbitControls;
+  private models = new Map<string, Model>();
+  private copies = new Map<string, { copy: Copy; at: Standing }>();
+  private hemi = new THREE.HemisphereLight(); private sun = new THREE.DirectionalLight(); private fill = new THREE.DirectionalLight();
+  private floor: THREE.Mesh; private ring: THREE.Mesh; private spot: THREE.MeshBasicMaterial;
+  private asked = 0; private evening = false; private gone = false;
+  frames = 0;
+  constructor(readonly canvas: HTMLCanvasElement, private o: StageOptions) {
+    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.shadowMap.autoUpdate = false;
+    this.scene.add(this.hemi, this.sun, this.sun.target, this.fill);
+    this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(o.touch ? 2048 : 4096);
+    const f = new THREE.MeshLambertMaterial({ color: 0xffffff }); f.toneMapped = false;
+    this.floor = new THREE.Mesh(new THREE.CircleGeometry(2600, 64), f); this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; this.scene.add(this.floor);
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!, r = g.createRadialGradient(64, 64, 6, 64, 64, 64);
+    r.addColorStop(0, 'rgba(255,140,30,0.75)'); r.addColorStop(0.4, 'rgba(255,125,25,0.34)'); r.addColorStop(1, 'rgba(255,130,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+    this.spot = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 72), new THREE.MeshBasicMaterial({ color: 0x2f7fd6, transparent: true, opacity: 0.9, depthWrite: false })); this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false; this.ring.renderOrder = 3; this.scene.add(this.ring);
+    this.controls = new OrbitControls(this.camera, canvas); this.controls.enableDamping = !o.still; this.controls.maxPolarAngle = 1.5; this.controls.minDistance = 90; this.controls.maxDistance = 2600; this.controls.zoomToCursor = true;
+    this.controls.addEventListener('change', () => this.draw());
+    this.time(false); this.hands();
+  }
+
+  /** Something has changed: one picture, soon. */
+  draw() { if (!this.asked && !this.gone) this.asked = requestAnimationFrame(() => { this.asked = 0; this.now(); }); }
+  private now() {
+    if (this.gone) return;
+    const moving = this.controls.update(); this.camera.updateMatrixWorld();
+    const more = this.details(); this.gl.render(this.scene, this.camera); this.frames++;
+    this.canvas.dataset.stats = JSON.stringify({ frames: this.frames, triangles: this.gl.info.render.triangles, calls: this.gl.info.render.calls, pieces: this.copies.size, models: this.models.size });
+    if (moving || more) this.draw();
+  }
+  /** Every model as fine as its nearest copy asks. */
+  private details(): boolean {
+    let more = false; const h = this.canvas.height, eye = this.camera.position, eyes = new THREE.PerspectiveCamera(this.camera.fov, this.camera.aspect, this.camera.near, this.camera.far); eyes.projectionMatrix.copy(this.camera.projectionMatrix);
+    for (const m of this.models.values()) {
+      let best: Copy | null = null, d = Infinity;
+      for (const { copy } of this.copies.values()) if (copy.model === m) { const k = copy.group.position.distanceTo(eye); if (k < d) { d = k; best = copy; } }
+      if (!best) continue;
+      best.group.updateMatrixWorld();
+      const back = best.group.matrixWorld.clone().invert(); eyes.position.copy(eye).applyMatrix4(back); eyes.matrixWorldInverse.multiplyMatrices(this.camera.matrixWorldInverse, best.group.matrixWorld);
+      if (m.yarn.update(eyes, h)) more = true;
+      for (const { copy } of this.copies.values()) if (copy.model === m) copy.sync();
+    }
+    return more;
+  }
+  private share() { const n = Math.max(1, this.copies.size), all = this.o.touch ? BUDGET.touch : BUDGET.mouse; for (const m of this.models.values()) m.yarn.budget = Math.max(20_000, all / n); }
+
+  size(w: number, h: number, ratio = Math.min(this.o.touch ? 2 : 2, window.devicePixelRatio || 1)) { this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.camera.aspect = w / Math.max(1, h); this.camera.updateProjectionMatrix(); this.draw(); }
+
+  has(model: string) { return this.models.has(model); }
+  add(model: string, built: Built, inks: Inks) { if (this.models.has(model)) return; const m = new Model(built, inks, 200_000); m.light(this.evening ? 1 : 0); this.models.set(model, m); }
+
+  /** Everything that stands on the ground; what is not named goes. Pieces whose drawing is not there yet are left out. */
+  stand(all: readonly Standing[]) {
+    const keep = new Set(all.map((s) => s.id));
+    for (const [id, c] of this.copies) if (!keep.has(id)) { this.scene.remove(c.copy.group); this.copies.delete(id); }
+    for (const s of all) {
+      const m = this.models.get(s.model); let c = this.copies.get(s.id);
+      if (c && c.copy.model !== m) { if (!m) continue; this.scene.remove(c.copy.group); this.copies.delete(s.id); c = undefined; }
+      if (!m) continue;
+      if (!c) { c = { copy: new Copy(m, this.spot), at: s }; this.copies.set(s.id, c); this.scene.add(c.copy.group); if (c.copy.pool) c.copy.pool.visible = this.evening; }
+      c.at = s; this.put(c.copy.group, s);
+    }
+    for (const [k, m] of this.models) if (![...this.copies.values()].some((c) => c.copy.model === m)) { m.dispose(); this.models.delete(k); }
+    this.share(); this.shadows(); this.draw();
+  }
+  private put(g: THREE.Group, s: Standing) { g.position.set(s.x, s.up ?? 0, s.z); g.rotation.y = (s.turn * Math.PI) / 180; }
+  private shadows() {
+    const box = this.bounds(), c = box.getCenter(new THREE.Vector3()), r = Math.max(60, 0.55 * box.getSize(new THREE.Vector3()).length());
+    this.sun.position.copy(c).add(new THREE.Vector3(-0.55, 0.8, 0.62).normalize().multiplyScalar(3 * r)); this.sun.target.position.copy(c); this.sun.target.updateMatrixWorld();
+    const cam = this.sun.shadow.camera; cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = r; cam.far = 5 * r; cam.updateProjectionMatrix(); this.sun.shadow.normalBias = 0.6; this.sun.shadow.bias = -0.0005; this.sun.shadow.radius = 2;
+    this.gl.shadowMap.needsUpdate = true;
+  }
+  bounds(): THREE.Box3 {
+    const box = new THREE.Box3();
+    for (const { copy } of this.copies.values()) { copy.group.updateMatrixWorld(); box.union(copy.model.box.clone().applyMatrix4(copy.group.matrixWorld)); }
+    if (box.isEmpty()) box.set(new THREE.Vector3(-60, 0, -60), new THREE.Vector3(60, 60, 60));
+    return box;
+  }
+  /** Looks at everything, or at one piece. */
+  look(id?: string, turn = 24, up = 20, near = 1) {
+    const box = id && this.copies.has(id) ? (() => { const c = this.copies.get(id)!.copy; c.group.updateMatrixWorld(); return c.model.box.clone().applyMatrix4(c.group.matrixWorld); })() : this.bounds();
+    const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), t = Math.tan((this.camera.fov * Math.PI) / 360), a = (turn * Math.PI) / 180, e = (up * Math.PI) / 180;
+    const wide = Math.abs(s.x * Math.cos(a)) + Math.abs(s.z * Math.sin(a)), high = s.y * Math.cos(e) + (Math.abs(s.z * Math.cos(a)) + Math.abs(s.x * Math.sin(a))) * Math.sin(e), deep = Math.abs(s.z * Math.cos(a)) + Math.abs(s.x * Math.sin(a));
+    const d = (Math.max(high / 2 / t, wide / 2 / t / this.camera.aspect) * 1.08 + deep * 0.38 * Math.cos(e)) * near;
+    this.controls.target.copy(c); this.camera.position.set(c.x + d * Math.sin(a) * Math.cos(e), c.y + d * Math.sin(e), c.z + d * Math.cos(a) * Math.cos(e)); this.camera.near = Math.max(4, d / 50); this.camera.far = d * 12; this.camera.updateProjectionMatrix(); this.controls.update(); this.draw();
+  }
+
+  /** Day or evening. */
+  time(evening: boolean) {
+    this.evening = evening;
+    const s = SKY[evening ? 'evening' : 'day'], c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d')!, l = g.createLinearGradient(0, 0, 0, 256);
+    l.addColorStop(0, s[0]); l.addColorStop(0.62, s[1]); l.addColorStop(1, s[1]); g.fillStyle = l; g.fillRect(0, 0, 4, 256);
+    (this.scene.background as THREE.Texture | null)?.dispose?.(); const bg = new THREE.CanvasTexture(c); bg.colorSpace = THREE.SRGBColorSpace; this.scene.background = bg;
+    this.scene.fog = new THREE.Fog(new THREE.Color(s[1]), 900, 2600);
+    const [sky, ground, h, sun, k, fill] = evening ? [0xb9c4ee, 0x9a7350, 1.3, 0xb9c8ff, 0.85, 0.35] : [0xf4f8ff, 0xe6eaf0, 1.35, 0xfff6ea, 2.2, 0.8];
+    this.hemi.color.set(sky); this.hemi.groundColor.set(ground); this.hemi.intensity = h; this.sun.color.set(sun); this.sun.intensity = k; this.fill.intensity = fill; this.fill.position.set(0.7, 0.4, 0.8);
+    (this.floor.material as THREE.MeshLambertMaterial).color.set(evening ? 0x5f74ad : 0xf6f9fc);
+    for (const m of this.models.values()) m.light(evening ? 1 : 0);
+    for (const x of this.copies.values()) if (x.copy.pool) x.copy.pool.visible = evening;
+    this.draw();
+  }
+
+  /** Marks the piece that is chosen. */
+  mark(id: string | null) {
+    const c = id ? this.copies.get(id) : undefined; this.ring.visible = !!c;
+    if (c) { const s = c.copy.model.built.plan.size, r = 0.5 * Math.hypot(s[0], s[1]) + 5; this.ring.scale.setScalar(r); this.ring.position.set(c.at.x, (c.at.up ?? 0) + 2.2, c.at.z); }
+    this.marked = c ? id : null; this.draw();
+  }
+  private marked: string | null = null;
+
+  /* ---------------------------------------------------------------- hands */
+  private ray = new THREE.Raycaster();
+  private aim(e: PointerEvent) { const r = this.canvas.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.camera); }
+  /** The piece under the finger: the nearest whose box the ray meets; the ground's own mat is none. */
+  private under(): string | null {
+    let best: string | null = null, d = Infinity; const p = new THREE.Vector3();
+    for (const [id, { copy }] of this.copies) {
+      if (copy.model.built.plan.design.what === 'ground') continue;
+      const back = copy.group.matrixWorld.clone().invert(), ray = this.ray.ray.clone().applyMatrix4(back);
+      if (ray.intersectBox(copy.model.box, p)) { const k = p.distanceTo(ray.origin); if (k < d) { d = k; best = id; } }
+    }
+    return best;
+  }
+  private hands() {
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+    let held: { id: string; dx: number; dz: number; x: number; y: number; moved: boolean; pointer: number } | null = null, down: { x: number; y: number; id: string | null } | null = null;
+    const cv = this.canvas, off = (e: PointerEvent) => {
+      if (held && held.pointer === e.pointerId) { const c = this.copies.get(held.id); if (held.moved && c) { this.shadows(); this.o.onMove?.(held.id, c.at.x, c.at.z, true); } held = null; this.controls.enabled = true; }
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 7) this.o.onTap?.(down.id);
+      down = null;
+    };
+    cv.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary) { held = null; down = null; this.controls.enabled = true; return; }
+      this.aim(e); const id = this.under(); down = { x: e.clientX, y: e.clientY, id };
+      // the piece that is chosen goes with the finger, everything else turns the view
+      if (id && id === this.marked && this.o.onMove) { const c = this.copies.get(id)!; if (this.ray.ray.intersectPlane(plane, hit)) { held = { id, dx: c.at.x - hit.x, dz: c.at.z - hit.z, x: e.clientX, y: e.clientY, moved: false, pointer: e.pointerId }; this.controls.enabled = false; cv.setPointerCapture(e.pointerId); } }
+    }, { capture: true });
+    cv.addEventListener('pointermove', (e) => {
+      if (!held || held.pointer !== e.pointerId) return;
+      if (!held.moved && Math.hypot(e.clientX - held.x, e.clientY - held.y) < 7) return;
+      held.moved = true; this.aim(e);
+      const c = this.copies.get(held.id); if (!c || !this.ray.ray.intersectPlane(plane, hit)) return;
+      c.at = { ...c.at, x: Math.max(-900, Math.min(900, hit.x + held.dx)), z: Math.max(-900, Math.min(900, hit.z + held.dz)) }; this.put(c.copy.group, c.at); this.ring.position.set(c.at.x, this.ring.position.y, c.at.z); this.o.onMove?.(held.id, c.at.x, c.at.z, false); this.draw();
+    });
+    cv.addEventListener('pointerup', off); cv.addEventListener('pointercancel', off);
+  }
+
+  /** The picture as it is now, `scale` times as large. */
+  picture(over?: (g: CanvasRenderingContext2D, w: number, h: number) => void, scale = 2): HTMLCanvasElement {
+    const was = this.gl.getPixelRatio(), v = this.gl.getSize(new THREE.Vector2()), mark = this.ring.visible; this.ring.visible = false;
+    this.gl.setPixelRatio(Math.min(scale * was, 3000 / Math.max(v.x, v.y))); this.gl.setSize(v.x, v.y, false); this.details(); this.gl.render(this.scene, this.camera);
+    const c = document.createElement('canvas'); c.width = this.canvas.width; c.height = this.canvas.height; const g = c.getContext('2d')!; g.drawImage(this.canvas, 0, 0); over?.(g, c.width, c.height);
+    this.ring.visible = mark; this.gl.setPixelRatio(was); this.gl.setSize(v.x, v.y, false); this.draw(); return c;
+  }
+
+  dispose() { this.gone = true; cancelAnimationFrame(this.asked); this.controls.dispose(); for (const m of this.models.values()) m.dispose(); this.models.clear(); this.copies.clear(); this.spot.map?.dispose(); this.spot.dispose(); this.gl.dispose(); }
+}

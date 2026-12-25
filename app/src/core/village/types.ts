@@ -1,0 +1,97 @@
+/** A tiny village: what each piece is, and what is worked out from it. Sizes in mm; z is up, the front faces −y. */
+import type { ParamSet } from '../params';
+
+export type V3 = [number, number, number];
+export interface Ink { name: string; hex: string }
+
+/* ------------------------------------------------------------------ houses */
+
+export const HOUSES = ['cottage', 'town', 'church', 'shop'] as const;
+export type HouseKind = (typeof HOUSES)[number];
+/** What fills a window: panes of two chains, small panes, drawn curtains, a pointed church window, a wide shop window. */
+export const WINDOWS = ['panes', 'small', 'curtain', 'tall', 'wide'] as const;
+export type WindowKind = (typeof WINDOWS)[number];
+/** gable: two slopes, a gable in front; side: the same with the gables at the sides; stepped: a stepped gable in front; hip: a pyramid. */
+export const ROOFS = ['gable', 'side', 'stepped', 'hip'] as const;
+export type RoofKind = (typeof ROOFS)[number];
+/** scales: rows of shells; loops: rows of chain loops; ribs: rows of hdc in the back loops; snow: sc with bobbles. */
+export const TILES = ['scales', 'loops', 'ribs', 'snow'] as const;
+export type TileKind = (typeof TILES)[number];
+export const SNOWS = ['none', 'ridge', 'eaves', 'both'] as const;
+export type SnowKind = (typeof SNOWS)[number];
+
+export interface HouseColours { wall: Ink; base: Ink; roof: Ink; /** every other row of tiles */ tile: Ink; snow: Ink; door: Ink; green: Ink }
+export interface HouseDesign {
+  what: 'house';
+  title: string;
+  kind: HouseKind;
+  /** Stitches of the front and of a side, without the corner stitches; the front is odd. */
+  front: number; side: number;
+  storeys: number;
+  window: WindowKind;
+  roof: RoofKind; tiles: TileKind; snow: SnowKind;
+  /** The door stands left or right of the window, or in the middle where there is no room for one. */
+  door: 'left' | 'right';
+  chimney: boolean; wreath: boolean; awning: boolean;
+  colours: HouseColours;
+  yarnId: string;
+  seed?: number;
+}
+
+/* ------------------------------------------------------------------ everything else */
+
+export const TREES = ['frilled', 'slim', 'snowy'] as const;
+export type TreeKind = (typeof TREES)[number];
+export interface TreeDesign { what: 'tree'; title: string; kind: TreeKind; highCm: number; colours: { tree: Ink; edge: Ink; trunk: Ink }; yarnId: string; seed?: number }
+export interface SnowmanDesign { what: 'snowman'; title: string; highCm: number; hat: 'top' | 'cap'; colours: { snow: Ink; hat: Ink; scarf: Ink; nose: Ink; dark: Ink }; yarnId: string; seed?: number }
+export interface LampDesign { what: 'lamp'; title: string; highCm: number; colours: { post: Ink; light: Ink }; yarnId: string }
+export interface FenceDesign { what: 'fence'; title: string; posts: number; colours: { fence: Ink; snow: Ink }; yarnId: string }
+export interface GroundDesign { what: 'ground'; title: string; /** across, or the short way of an oblong one */ wideCm: number; longCm: number; bobbles: boolean; colours: { snow: Ink }; yarnId: string }
+export interface PondDesign { what: 'pond'; title: string; wideCm: number; colours: { ice: Ink; edge: Ink }; yarnId: string }
+
+export type PieceDesign = HouseDesign | TreeDesign | SnowmanDesign | LampDesign | FenceDesign | GroundDesign | PondDesign;
+export type What = PieceDesign['what'];
+
+/* ------------------------------------------------------------------ worked out */
+
+/**
+ * Where a piece of the pattern lies on its card form (raise.ts). `u` runs along a round or a row, `v` from the first one on.
+ * box: rounds round an oblong, from the ground up or (`down`) from the top; pyramid: rounds from the tip down; plane: rows on a flat
+ * sheet; tube and cone: rounds round a stick or a cone; disc: rounds lying flat.
+ */
+export type Pose =
+  | { on: 'box'; at: V3; wide: number; deep: number; /** how far round, from the back left corner, the round begins (mm) */ start: number; /** worked from the top down */ down?: boolean; /** quarter turns about its own middle */ turn?: number; /** goes on from another piece on the same form */ grown?: boolean }
+  | { on: 'pyramid'; tip: V3; wide: number; deep: number; high: number; /** the ridge of an oblong one, along y */ start?: number }
+  | { on: 'plane'; /** the middle of the first row */ at: V3; u: V3; v: V3; /** the first row's stitches lie on those of another piece */ grown?: boolean }
+  | { on: 'slopes'; /** the middle of the ridge */ at: V3; along: V3; a: V3; b: V3; /** the round, counted in the piece, with which the second slope begins */ second: number }
+  | { on: 'tube'; at: V3; r: number; down?: boolean; /** a flat bottom of so many rounds before it goes up */ flat?: number }
+  | { on: 'cone'; tip: V3; high: number; r: number }
+  | { on: 'disc'; at: V3; long?: number; bulge?: number }
+  | { on: 'ring'; at: V3; r: number; n: V3 };
+
+/** A flat piece of the card inside; `glow`: a window, lit from inside in the evening. */
+export interface CardFace { at: V3[]; glow?: boolean; paper?: string }
+
+export interface PieceText { name: string; before?: string[]; lines: string[]; /** made more than once */ times?: number }
+
+export interface Plan<D extends PieceDesign = PieceDesign> {
+  design: D;
+  params: ParamSet;
+  text: string;
+  /** absent for what is stuffed: that is put together from its sewing lines */
+  poses?: Record<string, Pose>;
+  card: CardFace[];
+  /** the room it takes (mm): across, front to back, up */
+  size: V3;
+  /** outlines to cut from card, at true size */
+  cut?: CutPart[];
+  /** small knots of yarn or beads that are not stitches (mm across) */
+  knots?: { at: V3; mm: number; hex: string }[];
+  /** a light stands in it, or it is one */
+  light?: V3[];
+}
+
+/** A part of the card form, drawn flat (mm, y down): what to cut, where to fold, the holes for windows. */
+export interface CutPart { name: string; count: number; cut: string; folds: string[]; holes: string[]; wide: number; high: number; /** where words go */ words: { x: number; y: number; text: string }[] }
+
+export class VillageError extends Error {}

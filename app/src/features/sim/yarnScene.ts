@@ -156,7 +156,7 @@ export class YarnScene {
   stats: YarnStats = { stitches: 0, groups: 0, buildMs: 0, bytes: 0, triangles: 0 };
 
   /** `grows`: the piece is shown as far as it is made (`show`), stitch by stitch, for crocheting along. */
-  constructor(net: Network, private budget = TRIANGLE_BUDGET, private grows = false) {
+  constructor(net: Network, public budget = TRIANGLE_BUDGET, private grows = false) {
     this.fuzzMat = fuzzMaterial(/^thread|^lace/.test(categoryKey(net.params.yarn_weight)) ? 0.35 : 1);
     this.model = buildYarnModel(net);
     this.rgb = new Uint8Array(3 * this.model.n).fill(160);
