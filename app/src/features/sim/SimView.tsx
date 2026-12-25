@@ -32,6 +32,7 @@ import { roundProgressLabel } from '@/core/project';
 import { useSimulation, type SimMode } from './useSimulation';
 import { FirmnessControl, NotStuffable, STUFF0, STUFFED_LABEL, stuffedNotes, stuffedSize, stuffOptions, type StuffChoice } from './stuffed';
 import { LOOK_OPTIONS, useLook, type Look } from './look';
+import { GrowButton } from '@/features/film/GrowButton';
 import './sim.css';
 
 const Scene3D = lazy(() => import('./Scene3D'));
@@ -441,6 +442,7 @@ export function SimView(props: SimViewProps) {
             {ownMode === 'form' && <FormToggle shown={ownForm} onChange={setOwnForm} />}
             {ownMode === 'ball' && <BalloonToggle shown={ownBalloon} onChange={setOwnBalloon} />}
             {ownMode === 'stuffed' && !hat && <FirmnessControl choice={ownStuff} onChange={setOwnStuff} />}
+            {useGl && !held && done && <GrowButton size="sm" pattern={pattern} params={props.params} />}
             {useGl && !props.look && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
             {ownMode === 'blocked' && frame?.block?.flat && (
               <span className="sim-readout small" data-verdict={frame.block.flat.verdict}>
