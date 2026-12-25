@@ -25,7 +25,7 @@ const page = (s: BreedState, l: Litter, history = {}) => renderToStaticMarkup(<M
 describe('the page', () => {
   it('two parents by name, six babies with theirs, and the way to more', () => {
     const html = page(S0, { babies: faces(animals), done: true }), t = text(html);
-    for (const w of ['Breeding', 'Dragon', 'Bunny', 'Litter 1', 'Another litter', 'Surprise me', 'Animals', 'Doilies', 'Copy a link to this litter']) expect(t).toContain(w);
+    for (const w of ['Breed two animals', 'Dragon', 'Bunny', 'Litter 1', 'Another litter', 'Surprise me', 'Animals', 'Doilies', 'Copy a link to this litter']) expect(t).toContain(w);
     expect(html.match(/class="br-baby"/g)).toHaveLength(6); for (const x of animals) { const [pet, kind] = x.title.split(' the '); expect(t).toContain(`${pet} the ${kind}`); }
     expect(t).not.toMatch(/undefined|NaN|\bnull\b/);
   });
