@@ -11,7 +11,7 @@ import { BALLOONS, balloonFor, balloonOf, secondFor, THREAD_COLORS, unlike } fro
 
 const named = (n: string): BallColor => THREAD_COLORS.find((c) => c.name === n)!, RED = named('Holly red'), WHITE = named('White'), PLUM = named('Plum'), PINE = named('Pine');
 const S0 = initialBallsState(), of = (id: string) => withStyle(S0, ballStyle(id)!);
-const show = (s: BallsState) => renderToStaticMarkup(createElement(Controls, { state: s, commit: () => {}, barred: () => false })).replace(/<[^>]*>/g, ' ');
+const show = (s: BallsState) => renderToStaticMarkup(createElement(Controls, { state: s, commit: () => {}, barred: () => false, onTitle: () => {} })).replace(/<[^>]*>/g, ' ');
 
 describe('the threads of a ball', () => {
   it('every ball has the first, the ideas for two colours may have the second; a hue makes no other ball, another colour does', () => {

@@ -1,12 +1,9 @@
-/** The ornament itself: the picture, the form it takes, what to know about it, and "Surprise me" beside it. */
-import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+/** The ornament itself: the picture, the form it takes, and what to know about it. */
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { hash64 } from '@/app/frozen/key';
 import { compilePattern } from '@/core/notation';
 import { fitted, LED_ONLY, NOT_A_TOY, type FormDesign, type FormPlan, type Shape } from '@/core/form';
-import { GrowButton } from '@/features/film/GrowButton';
-import { inked } from '@/features/film/inked';
 import type { Laid } from '@/features/balls/OnBall';
-import { formLabel } from '@/features/sim/onForm';
 import { Button, Icon } from '@/ui';
 import { FormPicture } from './FormPicture';
 import { keyOf, type Units } from './state';
@@ -22,22 +19,25 @@ export const laidOf = (p: FormPlan): Laid | null => { const { seed: _s, ...d } =
 export const markOf = (p: Pick<FormPlan, 'text'>): string => hash64(p.text.split('\n').filter((l) => /^(Rnd|Rnds|Row) /.test(l)).join('\n'));
 export const inksOf = (d: FormDesign) => [{ mark: 'A', color: d.color }, ...(d.second ? [{ mark: 'B', color: d.second }] : [])];
 
-export function Stage({ shown, tried, design, paint, units, onStop }: { shown: Shown; /** the last one that has been on its form */ tried: FormPlan | null; design: FormDesign; paint: string; units: Units; onStop?: () => void }) {
+/** What the picture shows: the last one that has been on its form, and whether another is on its way. */
+export function useStage(shown: Shown, tried: FormPlan | null, design: FormDesign) {
   const laid = useMemo(() => (tried ? laidOf(tried) : null), [tried?.pieces]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [drawn, setDrawn] = useState<string | null>(null), [bare, setBare] = useState(false), plan = shown.plan, thing = THING[design.shape];
+  const [drawn, setDrawn] = useState<string | null>(null), behind = !laid || drawn !== keyOf(design), halted = !shown.busy && shown.stage !== 'tried';
+  const words = !behind || shown.error || halted ? undefined : !shown.plan || shown.stage === 'last' ? 'Working it out…' : shown.busy ? trying(design.shape, shown.tried) : `Drawing the ${THING[design.shape]}…`;
+  return { laid, behind, first: drawn === null, words, setDrawn };
+}
+
+/** The picture. It fills the place it is given. */
+export function Stage({ shown, tried, design, paint, units, bare, at }: { shown: Shown; /** the last one that has been on its form */ tried: FormPlan | null; design: FormDesign; paint: string; units: Units; /** the lace without its form */ bare: boolean; at: ReturnType<typeof useStage> }) {
+  const { laid, behind, first, setDrawn } = at, plan = shown.plan, words = plan ? `${design.title}: ${sizeLine(plan, units)}, drawn quickly` : undefined;
   // the quick drawing: over the whole stage until there is a first one, small in the corner while the next is on its way
-  const behind = !laid || drawn !== keyOf(design), first = drawn === null, words = plan ? `${design.title}: ${sizeLine(plan, units)}, drawn quickly` : undefined;
-  return (<figure className="lb-figure">
-    <div className="lb-stage" data-ball={tried ? markOf(tried) : undefined} data-state={shown.error ? 'error' : behind ? 'busy' : 'ready'} role="group" aria-label={`The ${thing}`}>
+  return (
+    <div className="lb-stage" data-ball={tried ? markOf(tried) : undefined} data-state={shown.error ? 'error' : behind ? 'busy' : 'ready'} role="group" aria-label={`The ${THING[design.shape]}. Drag to turn it.`}>
       {laid && <Suspense fallback={null}><OnForm laid={laid} paint={paint} bare={bare} inks={inksOf(design)} onSettled={setDrawn} /></Suspense>}
       {first && <div className="lb-stage__sketch">{plan && <FormPicture plan={plan} paint={paint} label={words} />}</div>}
       {!first && behind && plan && shown.stage !== 'last' && <div className="lb-stage__next"><FormPicture plan={plan} paint={paint} label={words} /></div>}
-      {behind && !shown.error && !(shown.busy === false && shown.stage !== 'tried') && <div className="lb-stage__busy or-busy"><p role="status"><span className="sim-busy__spin" aria-hidden="true" /> {!plan || shown.stage === 'last' ? 'Working it out…' : shown.busy ? trying(design.shape, shown.tried) : `Drawing the ${thing}…`}</p>{shown.busy && onStop && <button type="button" className="or-stop" onClick={onStop} aria-label="Stop working it out">Stop</button>}</div>}
     </div>
-    <figcaption className="ht-note or-caption"><span>{formLabel(design.shape === 'lantern')} Drag to turn it.</span>
-      <label className="or-check"><input type="checkbox" checked={!bare} onChange={(e) => setBare(!e.target.checked)} /> {design.shape === 'lantern' ? 'Show the jar' : 'Show the form'}</label></figcaption>
-    {laid && !behind && <GrowButton size="sm" className="film-beside" pattern={inked(laid.pattern, inksOf(design))} params={laid.params} title={design.title} />}
-  </figure>);
+  );
 }
 /** "Trying it on its cone: 3 drafts so far…" */
 export const trying = (shape: Shape, tried: number): string => `Trying it on its ${ITS_FORM[shape]}${tried ? `: ${tried} ${tried === 1 ? 'draft' : 'drafts'} so far` : ''}…`;
@@ -47,6 +47,8 @@ export function sizeLine(p: FormPlan, units: Units): string {
   const f = fitted(p.pieces[0]);
   return f.kind === 'jar' ? `for a jar ${long(f.around!, units)} round` : p.design.shape === 'egg' ? `${long(f.high!, units)} long` : p.design.shape === 'icicle' ? `${long(f.high!, units)} long` : `${long(f.high!, units)} high`;
 }
+/** Its size and thread in one line, for under the picture: "12.5 cm high · 30 m of thread". */
+export const inShort = (p: FormPlan | null, tried: boolean, units: Units): string => (p ? `${tried ? '' : 'About '}${sizeLine(p, units)}${tried ? ` · ${Math.ceil(p.threadM)}\u00a0m of thread` : ''}` : '');
 /** "About 53 m (58 yd) of thread, 25 m (28 yd) of it Holly red": the same on the page and on paper. */
 export const thread = (p: FormPlan): string => { const len = (m: number) => `${Math.ceil(m)}\u00a0m (${Math.ceil(m * 1.0936)}\u00a0yd)`; return `About ${len(p.threadM)} of thread${p.secondM && p.design.second ? `, ${len(p.secondM)} of it ${p.design.second.name}` : ''}`; };
 
@@ -61,19 +63,20 @@ export function formLine(p: FormPlan, units: Units): string {
     default: return `Dried on the jar itself. It covers ${l(p.pieces[0].tall ?? z.high!)} of its height. For an LED light only.`;
   }
 }
-export function Facts({ shown, units, children }: { shown: Shown; units: Units; children?: ReactNode }) {
-  const p = shown.plan, on = shown.stage === 'tried', f = p && fitted(p.pieces[0]), jar = f?.kind === 'jar';
-  return (
-    <div className="lb-facts" aria-busy={shown.busy || undefined}>
-      <p className="lb-facts__size"><strong>{f ? <>{on ? '' : 'About '}{both(jar ? f.around! : f.high!, units)}</> : 'Working it out…'}</strong> <span>{!p ? '' : jar ? 'round' : p.design.shape === 'egg' || p.design.shape === 'icicle' ? 'long' : 'high'}</span></p>
-      <p className="lb-facts__line" aria-live="polite">{!p ? ' ' : on ? formLine(p, units) : shown.stopped ? 'This is a first draft. It was not tried on.' : `Being tried on its ${ITS_FORM[p.design.shape]}. The size may still change a little.`}</p>
-      <p className="lb-facts__line">{p ? <>{EDGE_LINE(p.design)}{p.stitches} stitches. {thread(p)}, some to spare.</> : ' '}</p>
-      <p className="lb-facts__est"><strong>Estimated.</strong> The stitch sizes are usual ones, and how far your thread stretches is not measured. Go by the lace: it should be taut all round.</p>
-      {children}
-    </div>
-  );
+/** What it takes. */
+export function Facts({ shown, units }: { shown: Shown; units: Units }) {
+  const p = shown.plan, on = shown.stage === 'tried'; if (!p) return null;
+  const f = fitted(p.pieces[0]), jar = f.kind === 'jar', egg = p.design.shape === 'egg';
+  return (<>
+    <dl className="ds-facts">
+      <dt>Size</dt><dd><strong>{on ? '' : 'About '}{both(jar ? f.around! : f.high!, units)}</strong> {jar ? 'round' : egg || p.design.shape === 'icicle' ? 'long' : 'high'}</dd>
+      <dt>{jar ? 'Jar' : 'Form'}</dt><dd>{on ? formLine(p, units) : shown.stopped ? 'This is a first draft. It was not tried on.' : `Being tried on its ${ITS_FORM[p.design.shape]}. The size may still change a little.`}</dd>
+      <dt>Thread</dt><dd>{thread(p)}, some to spare. {p.params.label}.</dd>
+      <dt>Work</dt><dd>{egg ? 'Two halves, tied together with a ribbon. ' : `Edge: ${EDGE_WORDS[p.design.edge].toLowerCase()}. `}{p.stitches} stitches.</dd>
+    </dl>
+    <p className="ds-small"><strong>Estimated.</strong> The stitch sizes are usual ones, and how far your thread stretches is not measured. Go by the lace: it should be taut all round.</p>
+  </>);
 }
-const EDGE_LINE = (d: FormDesign) => (d.shape === 'egg' ? 'Two halves, tied together with a ribbon. ' : `Edge: ${EDGE_WORDS[d.edge].toLowerCase()}. `);
 
 /** What is not as it should be, in plain words, with a way to the nearest that lies well. */
 export function Notes({ shown, near, design, units, onTake, onStop, onResume }: { shown: Shown; near: Near | undefined; design: FormDesign; units: Units; onTake: (d: FormDesign) => void; onStop?: () => void; onResume?: () => void }) {
@@ -101,3 +104,5 @@ export function difference(a: FormDesign, b: FormDesign, units: Units): string {
 /** Always in sight above the pattern, and on paper: what it is not for. */
 export const safetyOf = (shape: Shape): string => (shape === 'lantern' ? LED_ONLY : NOT_A_TOY);
 export const Safety = ({ shape }: { shape: Shape }) => <p className="lb-warning"><Icon name="alert" size={18} /> <span>{safetyOf(shape)}</span></p>;
+/** The same in a few words, for under the picture. */
+export const safetyShort = (shape: Shape): string => (shape === 'lantern' ? 'For an LED light only, never a flame.' : 'Not a toy: not for children under 3.');

@@ -123,6 +123,19 @@
   .lb-reset { width: var(--tap); height: var(--tap); }
 }
 
+/* in the shared shell (app/DesignerShell.tsx) the stage fills the place it is given */
+.ds-pic .lb-stage { height: 100%; }
+.ds-pic .lb-reset { width: var(--tap); height: var(--tap); }
+/* while the next one is worked out its quick drawing stands small in the corner; in the little picture there is room for it alone */
+@media (max-width: 999px) and (min-height: 501px), (max-width: 759px) { .ds-main[data-tab="change"] .ds-piece[data-small] .lb-stage__next { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; } }
+/* "Watch it grow" on the picture: the sign alone on a phone, its name for whoever has it read out */
+.ds-corner .ui-btn { min-height: var(--tap); }
+@media (max-width: 759px) { .ds-corner .ds-grow { width: var(--tap); padding: 0; gap: 0; justify-content: center; font-size: 0; } }
+.ptr .lb-making { font-size: inherit; line-height: inherit; gap: var(--s-2); }
+.ptr .lb-making h3 { margin-bottom: 0; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+.ptr .lb-making h4 { margin-top: var(--s-2); font-size: var(--text-md); }
+.ptr .lb-making ol { max-width: 76ch; gap: var(--s-1); }
+
 /* on paper: the sheet alone, set as a leaflet */
 .lb-sheet { display: none; }
 @media print {
@@ -140,4 +153,6 @@
   .lb-sheet .lb-warning { display: flex; border: 1.5pt solid #000; background: #fff; color: #000; margin: 0 0 8pt; font-size: 10pt; break-inside: avoid; }
   .lb-sheet .lb-warning svg { color: #000; }
   .lb-sheet .lb-making { display: block; }
+  .chart-sheet svg { display: block; width: 100%; height: auto; max-height: 225mm; }
+  .lb-sheet > div + div { break-before: page; }
 }

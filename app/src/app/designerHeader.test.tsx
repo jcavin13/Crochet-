@@ -16,8 +16,8 @@ const PAGES: Record<string, string[]> = {
 
 describe('the header of the designers', () => {
   it.each(DESIGNERS.map((d) => d.key))('%s uses it, with its name from the menu', (key) => {
-    expect(PAGES[key], 'a new designer: use DesignerHeader and name its file here').toBeDefined();
-    for (const f of PAGES[key]) { const s = src(f); expect(s, f).toContain("from '@/app/DesignerHeader'"); expect(s, f).toMatch(new RegExp(`<DesignerHeader\\s+page="${key}"`)); expect(s, f).not.toMatch(/PageHeader/); }
+    expect(PAGES[key], 'a new designer: use DesignerShell (or DesignerHeader) and name its file here').toBeDefined();
+    for (const f of PAGES[key]) { const s = src(f), shell = s.includes("from '@/app/DesignerShell'"); /* the shared page has the header of its own (designerShell.test.tsx) */ if (!shell) expect(s, f).toContain("from '@/app/DesignerHeader'"); expect(s, f).toMatch(new RegExp(shell ? `<DesignerShell(?:<\\w+>)?\\s+page="${key}"` : `<DesignerHeader\\s+page="${key}"`)); expect(s, f).not.toMatch(/PageHeader/); }
   });
   it('title, line, then: start from a design, surprise me, undo, redo', () => {
     const html = renderToStaticMarkup(<MemoryRouter><DesignerHeader page="pixel" kind="round" how={<p>So.</p>} start={{ onClick: () => {} }} surprise={{ onClick: () => {} }} history={{ undo: () => {} }} actions={<SaveOpen onSave={() => {}} items={[]} />} /></MemoryRouter>);

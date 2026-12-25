@@ -13,7 +13,7 @@ import { recorded } from '@/core/form/recorded';
 import { compilePattern } from '@/core/notation';
 import { callOf, FormPage, takeNear, whatChanges, type FormPageProps } from './FormDesigner';
 import { pictured } from './pictures';
-import { FormPaper, PrintSheet } from './Results';
+import { FormPaper, PrintSheet, sheetWords } from './Results';
 import { pathOf } from './ShapeBar';
 import { difference, laidOf, markOf, trying } from './Stage';
 import { change, keyOf, ORNAMENTS_KEY, styleState, surprised, type ShapeState } from './state';
@@ -39,16 +39,17 @@ describe('the page', () => {
   for (const shape of SHAPES) it(`${shape}: size in both units, the form, thread, the estimate, what it is not for, the pattern`, () => {
     const id = ONE[shape], p = plan(id), html = page(S(id), { plan: p }), t = text(html);
     expect(t).toMatch(/\d+(\.\d)? cm \(\d+(\.\d)? in\) (high|long|round)/); expect(t).toContain(`${p.stitches} stitches`); expect(t).toMatch(/About \d+ m \(\d+ yd\) of thread/); expect(t).toContain('Estimated.'); expect(t).toContain('how far your thread stretches is not measured');
-    expect(t).toMatch(shape === 'lantern' ? /Dried on the jar itself\. It covers/ : /Dried on a/); expect(t).toContain('Checked: every round counts out'); expect(t).toContain('Rnd 1 (A):'); expect(t).toContain('When the crochet is done'); expect(t).not.toMatch(/undefined|NaN|\bnull\b/); expect(html.indexOf('TOP')).toBeLessThan(html.indexOf('class="lb-lucky"'));
+    expect(t).toMatch(shape === 'lantern' ? /Dried on the jar itself\. It covers/ : /Dried on a/); expect(t).toContain('Checked: every round counts out'); expect(t).toMatch(/Rnd 1 (\w+ )?(mr|ch)/); expect(t).toContain('When the crochet is done'); expect(t).not.toMatch(/undefined|NaN|\bnull\b/); expect(html.indexOf('TOP')).toBeLessThan(html.indexOf('class="ds-piece"'));
     // what it is not for: in a box of its own above the pattern, and once more at its end
-    const box = html.indexOf('class="lb-warning"'), says = shape === 'lantern' ? LED_ONLY : NOT_A_TOY; expect(text(html.slice(box, html.indexOf('</p>', box)))).toContain(says); expect(box).toBeLessThan(html.indexOf('Rnd 1 (A)'));
+    const box = html.indexOf('class="lb-warning"'), says = shape === 'lantern' ? LED_ONLY : NOT_A_TOY; expect(text(html.slice(box, html.indexOf('</p>', box)))).toContain(says); expect(box).toBeLessThan(html.indexOf('<b>Rnd 1</b>'));
+    const line = html.indexOf('class="ds-safety"'); expect(line).toBeLessThan(html.indexOf('class="ds-designs"')); expect(text(html.slice(line, line + 700))).toMatch(shape === 'lantern' ? /For an LED light only, never a flame\. More/ : /Not a toy: not for children under 3\. More/);
     const ideas = html.slice(html.indexOf('role="radiogroup" aria-label="Idea"')); expect((ideas.slice(0, ideas.indexOf('</div>')).match(/role="radio"/g) ?? []).length).toBe(ideasFor(shape).length); expect([...html.matchAll(/data-id="([^"]+)"/g)].map((m) => m[1])).toEqual(FORM_STYLES.filter((s) => s.design.shape === shape).map((s) => s.id)); expect(html).toMatch(new RegExp(`data-id="${id}" aria-pressed="true"`));
   });
   it('sizes are asked for the way a maker has them', () => { const t = (id: string) => text(page(S(id), { plan: plan(id) })); expect(t('chapel-bell')).toMatch(/The ball you have .*The bell round it: 7\.8 cm high/); expect(t('petal-egg')).toMatch(/Length of the egg .*6 cm across/); expect(t('church-windows')).toMatch(/Round the jar .*Height to cover/); });
   it('while it is worked out: the sketch with its size as a guess, how far it is, a way to stop, and nothing to save or print yet', () => {
     const p = sketchForm(style('garland-tree').design), html = page(S('garland-tree'), { plan: p, stage: 'sketch', busy: true, tried: 3, stop: () => {} }), t = text(html);
-    expect(t).toMatch(/About \d+(\.\d)? cm/); expect(t).toContain('Trying it on its cone: 3 drafts so far…'); expect(button(html, 'Stop working it out')).toHaveLength(1); expect(t).toContain('the stitches may still change'); expect(html).toMatch(/<fieldset[^>]*disabled=""[^>]*aria-label="Save and open"/);
-    for (const b of ['Print', 'Copy', 'Crochet it with the counter', 'Open in the editor']) expect(button(html, b)[0][1], b).toContain('disabled=""'); expect(trying('lantern', 1)).toBe('Trying it on its jar: 1 draft so far…');
+    expect(t).toMatch(/About \d+(\.\d)? cm/); expect(t).toContain('Trying it on its cone: 3 drafts so far…'); expect(button(html, 'Stop working it out')).toHaveLength(1); expect(t).toContain('the stitches may still change'); 
+    for (const b of ['Crochet it', 'Print', 'Save', 'Copy']) expect(button(html, b)[0][1], b).toContain('disabled=""'); expect(trying('lantern', 1)).toBe('Trying it on its jar: 1 draft so far…');
     const halted = page(S('garland-tree'), { plan: p, stage: 'sketch', stopped: true, resume: () => {} }); expect(text(halted)).toContain('Stopped.'); expect(button(halted, 'Go on')).toHaveLength(1); expect(button(halted, 'Print')[0][1]).toContain('disabled=""');
     expect(text(page(S('garland-tree'), { plan: null, stage: 'last', busy: true }))).toContain('Working it out…');
   });
@@ -76,7 +77,7 @@ describe('the page', () => {
   });
   it('the form on paper: every sheet with the bars to check it by, in millimetres; none for a jar', () => {
     const of = (id: string) => renderToStaticMarkup(<FormPaper plan={plan(id)} units="cm" />); for (const [id, n] of [['garland-tree', 1], ['chapel-bell', 2], ['petal-egg', 1], ['pleated-angel', 2], ['church-windows', 0]] as const) { const html = of(id); expect((html.match(/width="186mm" height="254mm"/g) ?? []).length, id).toBe(n); expect((html.match(/data-bars/g) ?? []).length).toBe(n); }
-    expect(of('garland-tree')).toContain('@page { margin: 12mm; }'); expect(text(of('garland-tree'))).toMatch(/The lace ends at this line.*Glue under the other edge.*5 cm.*2 inches/); expect(of('garland-tree')).toContain('M0 22H50'); expect(of('garland-tree')).toContain('M0 31H50.8');
+    expect((['garland-tree', 'chapel-bell', 'petal-egg', 'church-windows'] as const).map((id) => sheetWords(plan(id)))).toEqual(['The card', 'The card and the ring', 'The ring and the outline', null]); expect(of('garland-tree')).toContain('@page { margin: 12mm; }'); expect(text(of('garland-tree'))).toMatch(/The lace ends at this line.*Glue under the other edge.*5 cm.*2 inches/); expect(of('garland-tree')).toContain('M0 22H50'); expect(of('garland-tree')).toContain('M0 31H50.8');
   });
   it('a saved one keeps its design and its number; the picture does not depend on colours or name', () => {
     const c = callOf(surprised(S('chapel-bell'), 31, style('star-bell').design), 'UK'); expect(c).toMatchObject({ generator: 'lace-form', input: { version: 1, terms: 'UK', design: { idea: 'star', seed: 31, title: 'Star bell' } } });
