@@ -4,7 +4,7 @@ import { WrittenText } from '@/app/WrittenText';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Badge, Button, Card, Dialog, Icon, IconButton, Input, Menu, Page, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, buttonClass, toast,
+  Badge, Button, Card, Dialog, Icon, IconButton, Input, Menu, Page, NumberField, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, buttonClass, toast,
 } from '@/ui';
 import { patternHref } from '@/app';
 import { DesignerHeader, SaveOpen, START_WORDS } from '@/app/DesignerHeader';
@@ -15,7 +15,7 @@ import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { estimateYarnFromCounts, resolveYarn, yarnAmount, type YarnEstimate } from '@/core/yarn';
 import {
   BLANKET_SIZES, BORDERS, BORDER_PRESETS, C2C_BORDER_KINDS, C2C_BORDER_WHY, C2C_COLOR_BY, C2C_ID, MOTIF_JOINS, MOTIF_LAYOUTS, PALETTES, ROUND_STYLES, ROUND_STYLE_BY_ID,
-  ROW_END_RULES, SIZE_NOTE, STITCH_BY_ID, STITCH_PATTERNS, STRIPE_KINDS, KEYS, blanketParamSets, bordersFor, planStripes,
+  MAX_MOTIFS, NEAR, ROW_END_RULES, SIZE_NOTE, STITCH_BY_ID, STITCH_PATTERNS, STRIPE_KINDS, KEYS, betterRounds, blanketParamSets, bordersFor, planStripes,
   randomBlanket, ruleText, surpriseStripes, type BlanketDesign, type BlanketSpec, type BorderKind, type CornerStyle, type StripePlan,
 } from '@/core/blanket';
 import {
@@ -23,7 +23,9 @@ import {
   type BlanketState, type History, type Units,
 } from './state';
 import { useDesign } from './useDesign';
-import { patternText } from './withProject';
+import { patternText, stitchCounts } from './withProject';
+import { missWords } from '@/features/shared/sizeWords';
+import { askSize, changeMotifs, motifSizeView, motifsMake, ownSize, sizeSentence } from './motifSize';
 import { MiniPic, useNarrow } from '@/features/designer/MiniChart';
 import { FrozenNote, SeedNote, copyShareLink, savedDesign, seedWords } from '@/features/designer/contract';
 import { useFrozenText, type FrozenChoice } from '@/app/frozen/frozen';
@@ -69,7 +71,7 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
     setHist((h) => record(sync(h, s.spec), next));
     setState({ ...s, spec: next });
   }, [setState]);
-  const edit = (p: Partial<BlanketSpec>) => commit({ ...stateRef.current.spec, ...p });
+  const edit = (p: Partial<BlanketSpec>) => commit(changeMotifs(stateRef.current.spec, p));
   const doUndo = useCallback(() => setHist((h) => { const u = undo(h); if (u !== h) setState({ ...stateRef.current, spec: u.present }); return u; }), [setState]);
   const doRedo = useCallback(() => setHist((h) => { const u = redo(h); if (u !== h) setState({ ...stateRef.current, spec: u.present }); return u; }), [setState]);
   useEffect(() => {
@@ -95,7 +97,7 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
   const summary = design && (
     <div className="bk-summary" aria-live="polite">
       <b>{fmtLen(design.size.achieved.widthCm, units)} × {fmtLen(design.size.achieved.heightCm, units)}</b>
-      <span>{design.counts.stitches.toLocaleString('en')} sts</span>
+      <span>{stitchCounts(design).stitches.toLocaleString('en')} sts</span>
       {pending && <Badge>updating…</Badge>}
     </div>
   );
@@ -107,7 +109,7 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
       ? { title: 'Body stitch', sub: c2c ? `Corner-to-corner${design?.c2c ? ` · ${design.c2c.W} × ${design.c2c.H} tiles` : ''}` : STITCH_BY_ID[spec.body.pattern]?.name ?? '', body: <BodyStep spec={spec} edit={edit} design={design} /> }
       : spec.construction === 'round'
         ? { title: 'Rounds', sub: `${design?.counts.rounds ?? '…'} rounds`, body: <RoundStep spec={spec} edit={edit} /> }
-        : { title: 'Motifs & layout', sub: `${spec.motif.cols} × ${spec.motif.rows} ${spec.motif.style === 'hexagon' ? 'hexagons' : 'squares'}`, body: <MotifStep spec={spec} edit={edit} /> },
+        : { title: 'Motifs & layout', sub: `${spec.motif.cols} × ${spec.motif.rows} ${spec.motif.style === 'hexagon' ? 'hexagons' : 'squares'}`, body: <MotifStep spec={spec} edit={edit} units={units} /> },
     { title: 'Colours', sub: `${spec.palette.length} colours · ${STRIPE_KINDS.find((k) => k.kind === spec.stripes.kind)?.name.toLowerCase()}`, body: <ColorStep spec={spec} edit={edit} design={design} seed={state.seed} setSeed={(seed) => patch({ seed })} /> },
   ];
   if (spec.construction === 'rect') steps.push({ title: 'Border', sub: spec.border.enabled ? `${spec.border.layers.length + 1} rounds` : 'none', body: <BorderStep spec={spec} edit={edit} design={design} /> });
@@ -143,7 +145,7 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
       <DesignerHeader
         page="blanket" actions={actions}
         start={{ onClick: () => setStarts(true) }}
-        surprise={{ title: seedWords(state.seed + 1), onClick: () => { const next = randomBlanket(state.seed + 1, { construction: spec.construction }); patch({ seed: state.seed + 1, spec: next }); setHist((h) => record(h, next)); } }}
+        surprise={{ title: seedWords(state.seed + 1), onClick: () => { const made = randomBlanket(state.seed + 1, { construction: spec.construction }), next = made.construction === 'motif' ? ownSize(made) : made; patch({ seed: state.seed + 1, spec: next }); setHist((h) => record(h, next)); } }}
         history={{ undo: hist.past.length ? doUndo : undefined, redo: hist.future.length ? doRedo : undefined }}
         how={<>
           <p>Rectangles worked in rows with a fitted border, blankets worked in the round from the centre, and blankets from granny squares or hexagons: sized from your gauge, coloured stripe by stripe, with the whole pattern written out and checked.</p>
@@ -259,35 +261,42 @@ function RoundIcon({ style }: { style: string }) {
   return <svg className="bk-style__icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><g fill="none" stroke={c} strokeWidth="1.6">{shape}</g></svg>;
 }
 
+/** Blankets are planned from 10 cm to 4 m a side. */
+const SIDE_CM = { min: 10, max: 400 };
+
 function SizeStep({ state, spec, edit, patch, design }: { state: BlanketState; spec: BlanketSpec; edit: Edit; patch: (p: Partial<BlanketState>) => void; design?: BlanketDesign }) {
   const units = state.units;
-  const toU = (cm: number) => (units === 'cm' ? Math.round(cm) : Math.round((cm / 2.54) * 10) / 10);
-  const fromU = (v: number) => (units === 'cm' ? v : v * 2.54);
+  const [note, setNote] = useState<string | undefined>();
   const squareOnly = spec.construction === 'round' && ROUND_STYLE_BY_ID[spec.round.style].squareOnly;
+  const motifs = useMemo(() => (spec.construction === 'motif' ? motifSizeView(spec) : undefined), [spec]);
+  // squares set by hand: the fields and the buttons tell the size the blanket has
+  const size = motifs && !motifs.wish ? motifs.now : spec.size;
+  const preset = motifs ? motifs.preset : spec.size.preset;
+  const ask = (s: BlanketSpec['size']) => edit(motifs ? askSize(spec, s) : { size: s });
+  const side = (label: string, cm: number, set: (cm: number) => void) => (
+    <label className="ui-field"><span className="ui-field__label"><span>{label} ({units})</span></span>
+      <NumberField value={units === 'cm' ? cm : cm / 2.54} unit={units} min={units === 'cm' ? SIDE_CM.min : 4} max={units === 'cm' ? SIDE_CM.max : 157} onNote={setNote}
+        onChange={(v) => v && set(units === 'cm' ? v : v * 2.54)} />
+    </label>
+  );
   return (
     <div className="stack">
       <div className="bk-chips bk-sizes" role="group" aria-label="Size presets">
         {BLANKET_SIZES.map((s) => (
-          <button key={s.id} type="button" className="bk-size" aria-pressed={spec.size.preset === s.id} title={s.note}
-            onClick={() => edit({ size: { preset: s.id, widthCm: s.widthCm, heightCm: s.heightCm } })}>
+          <button key={s.id} type="button" className="bk-size" aria-pressed={preset === s.id} title={s.note}
+            onClick={() => { setNote(undefined); ask({ preset: s.id, widthCm: s.widthCm, heightCm: s.heightCm }); }}>
             <span className="bk-size__name">{s.name}</span>
             <span className="bk-size__dim">{units === 'cm' ? `${s.widthCm}×${s.heightCm}` : `${s.widthIn}×${s.heightIn}″`}</span>
           </button>
         ))}
       </div>
-      {spec.construction !== 'motif' && (
-        <div className="bk-dims">
-          <label className="ui-field"><span className="ui-field__label"><span>{squareOnly ? 'Across' : 'Width'} ({units})</span></span>
-            <Input inputMode="decimal" value={String(toU(spec.size.widthCm))} onChange={(e) => { const v = parseFloat(e.target.value); if (v > 0) edit({ size: { widthCm: fromU(v), heightCm: squareOnly ? fromU(v) : spec.size.heightCm } }); }} />
-          </label>
-          {!squareOnly && (
-            <label className="ui-field"><span className="ui-field__label"><span>Length ({units})</span></span>
-              <Input inputMode="decimal" value={String(toU(spec.size.heightCm))} onChange={(e) => { const v = parseFloat(e.target.value); if (v > 0) edit({ size: { widthCm: spec.size.widthCm, heightCm: fromU(v) } }); }} />
-            </label>
-          )}
-          <SegmentedControl<Units> label="Units" value={units} onChange={(u) => patch({ units: u })} options={[{ value: 'cm', label: 'cm' }, { value: 'in', label: 'in' }]} />
-        </div>
-      )}
+      <div className="bk-dims">
+        {side(squareOnly ? 'Across' : 'Width', size.widthCm, (cm) => ask({ widthCm: cm, heightCm: squareOnly ? cm : size.heightCm }))}
+        {!squareOnly && side('Length', size.heightCm, (cm) => ask({ widthCm: size.widthCm, heightCm: cm }))}
+        <SegmentedControl<Units> label="Units" value={units} onChange={(u) => { setNote(undefined); patch({ units: u }); }} options={[{ value: 'cm', label: 'cm' }, { value: 'in', label: 'in' }]} />
+        {note && <span className="ui-field__hint" role="status">{note}</span>}
+      </div>
+      {motifs && <MotifSize spec={spec} edit={edit} units={units} finished />}
       <p className="small muted bk-p">{SIZE_NOTE}</p>
       <label className="ui-field">
         <span className="ui-field__label"><span>Yarn and hook</span></span>
@@ -299,15 +308,16 @@ function SizeStep({ state, spec, edit, patch, design }: { state: BlanketState; s
       {(state.myGauge || spec.gauge) && (
         <div className="bk-gauge">
           <label className="ui-field"><span className="ui-field__label"><span>Stitches / 10 cm</span></span>
-            <Input inputMode="decimal" placeholder="e.g. 14" value={spec.gauge?.sts ? String(spec.gauge.sts) : ''} onChange={(e) => { const v = parseFloat(e.target.value); edit({ gauge: { sts: v > 0 ? v : 0, rows: spec.gauge?.rows ?? 0 } }); }} />
+            <NumberField placeholder="e.g. 14" optional min={1} max={99} value={spec.gauge?.sts || undefined} onChange={(v) => edit({ gauge: { sts: v ?? 0, rows: spec.gauge?.rows ?? 0 } })} />
           </label>
           <label className="ui-field"><span className="ui-field__label"><span>Rows / 10 cm</span></span>
-            <Input inputMode="decimal" placeholder="e.g. 16" value={spec.gauge?.rows ? String(spec.gauge.rows) : ''} onChange={(e) => { const v = parseFloat(e.target.value); edit({ gauge: { sts: spec.gauge?.sts ?? 0, rows: v > 0 ? v : 0 } }); }} />
+            <NumberField placeholder="e.g. 16" optional min={1} max={99} value={spec.gauge?.rows || undefined} onChange={(v) => edit({ gauge: { sts: spec.gauge?.sts ?? 0, rows: v ?? 0 } })} />
           </label>
+          {!(spec.gauge?.sts && spec.gauge.rows) && <p className="small bk-p">Fill in both: until then the yarn's usual gauge is used.</p>}
           <p className="small muted bk-p">Measured over the {spec.construction === 'rect' && spec.body.pattern === C2C_ID ? 'dc of the tiles (sts and rows of dc; a tile is about 3 dc wide and one dc tall)' : spec.construction === 'rect' ? `body pattern (${STITCH_BY_ID[spec.body.pattern]?.name.toLowerCase()})` : 'main stitch'}, blocked. Not sure? <Link to="/amigurumi?tab=gauge">Gauge calculator</Link>.</p>
         </div>
       )}
-      {design && (
+      {design && !motifs && (
         <div className="bk-achieved">
           <span>Finished</span>
           <b>{fmtLen(design.size.achieved.widthCm, units, 1)} × {fmtLen(design.size.achieved.heightCm, units, 1)}</b>
@@ -315,6 +325,28 @@ function SizeStep({ state, spec, edit, patch, design }: { state: BlanketState; s
           {design.size.body && <span className="muted">body {design.size.body.columns} {design.c2c ? 'tiles across' : 'sts'} × {design.size.body.rows} {design.c2c ? 'up' : 'rows'} · border {fmtLen(design.size.borderCm, units, 1)} each side</span>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** What the squares come to, how far that is from the size asked for, and the change that helps. */
+function MotifSize({ spec, edit, units, finished }: { spec: BlanketSpec; edit: Edit; units: Units; finished?: boolean }) {
+  const v = useMemo(() => motifSizeView(spec), [spec]);
+  const far = v.off > NEAR;
+  const better = useMemo(() => (v.wish && far ? betterRounds(spec, v.wish) : undefined), [spec, v, far]);
+  const noun = v.now.shape;
+  return (
+    <div className="bk-achieved" aria-live="polite">
+      {finished && <><span>Finished</span><b>{fmtLen(v.now.widthCm, units)} × {fmtLen(v.now.heightCm, units)}</b></>}
+      <span>{sizeSentence(v, units)}</span>
+      {far && v.wish && <span className="bk-miss"><Icon name="alert" size={16} /> <span>That is {missWords(v.now, v.wish, units, NEAR)} than you asked for: whole {noun}s of this size come no nearer.</span></span>}
+      {better && (
+        <div className="bk-better">
+          <span><b>{better.rounds} rounds</b> per {noun} instead of {spec.motif.rounds}: {motifsMake(better, units)}.</span>
+          <Button size="sm" variant="primary" onClick={() => edit({ size: v.wish!, motif: { ...spec.motif, rounds: better.rounds, cols: better.cols, rows: better.rows } })}>Use this</Button>
+        </div>
+      )}
+      {!finished && <span className="muted">{v.wish ? 'Across and Down follow the size asked for in step 2, until you move them yourself.' : 'Set by hand. Choose a size in step 2 to have them worked out.'}</span>}
     </div>
   );
 }
@@ -431,9 +463,23 @@ function RoundStep({ spec, edit }: { spec: BlanketSpec; edit: Edit }) {
   );
 }
 
-function MotifStep({ spec, edit }: { spec: BlanketSpec; edit: Edit }) {
+/** How many across or down: a slider, and one more or fewer at its ends. */
+function CountSlider({ label, what, value, onChange, hint }: { label: string; what: string; value: number; onChange: (v: number) => void; hint?: string }) {
+  return (
+    <div className="bk-count">
+      <Slider label={label} min={1} max={MAX_MOTIFS} value={value} onChange={onChange} format={(v) => `${v} ${v === 1 ? what.replace(/s\b/, '') : what}`} hint={hint} />
+      <div className="bk-count__one">
+        <Button size="sm" aria-label={`${label}: one fewer`} disabled={value <= 1} onClick={() => onChange(value - 1)}>−</Button>
+        <Button size="sm" aria-label={`${label}: one more`} disabled={value >= MAX_MOTIFS} onClick={() => onChange(value + 1)}>+</Button>
+      </div>
+    </div>
+  );
+}
+
+function MotifStep({ spec, edit, units }: { spec: BlanketSpec; edit: Edit; units: Units }) {
   const m = spec.motif;
   const set = (p: Partial<typeof m>) => edit({ motif: { ...m, ...p } });
+  const hex = m.style === 'hexagon';
   return (
     <div className="stack">
       <Link className="bk-sugg" to={`/motifs?tab=layout&w=${Math.round(spec.size.widthCm)}&h=${Math.round(spec.size.heightCm)}`}>
@@ -442,8 +488,9 @@ function MotifStep({ spec, edit }: { spec: BlanketSpec; edit: Edit }) {
       <Chips label="Motif" value={m.style} onChange={(style) => set({ style })}
         options={[{ value: 'granny-square', label: 'Granny square' }, { value: 'solid-square', label: 'Solid square' }, { value: 'hexagon', label: 'Hexagon' }]} />
       <Slider label="Rounds per motif" min={2} max={12} value={m.rounds} onChange={(rounds) => set({ rounds })} />
-      <Slider label="Across" min={2} max={20} value={m.cols} onChange={(cols) => set({ cols })} format={(v) => `${v} motifs`} />
-      <Slider label="Down" min={2} max={24} value={m.rows} onChange={(rows) => set({ rows })} format={(v) => `${v} motifs`} />
+      <CountSlider label="Across" what={hex ? 'hexagons in a row' : 'squares'} value={m.cols} onChange={(cols) => set({ cols })} hint={hex ? 'Every second row sits half a hexagon to the side.' : undefined} />
+      <CountSlider label="Down" what={hex ? 'rows' : 'squares'} value={m.rows} onChange={(rows) => set({ rows })} />
+      <MotifSize spec={spec} edit={edit} units={units} />
       <Slider label="Colourways" min={1} max={8} value={m.colorways} onChange={(colorways) => set({ colorways })} />
       <div className="ui-field"><span className="ui-field__label"><span>Layout</span></span>
         <Chips label="Layout" value={m.layout} onChange={(layout) => set({ layout })} options={MOTIF_LAYOUTS.map((l) => ({ value: l.id, label: l.name }))} />
@@ -722,7 +769,10 @@ function Results({ design, spec, state, patch, edit, pending, openCounter, froze
   }, []);
   useEffect(() => { setSim(undefined); }, [design]);
   const colorLabels = useMemo(() => Object.fromEntries(spec.palette.map((c) => [c.key, { label: `${c.key} · ${c.name}`, css: c.hex }])), [spec.palette]);
-  const hours = design.timeMin / 60;
+  const count = stitchCounts(design);
+  const hours = count.timeMin / 60;
+  const square = spec.construction === 'round' && ROUND_STYLE_BY_ID[spec.round.style].squareOnly;
+  const wish = useMemo(() => (spec.construction === 'motif' ? motifSizeView(spec).wish : spec.size), [spec]);
   const shown = design.warnings.filter((w) => !w.startsWith('Pattern check'));
   const sections = design.sections.filter((s) => s.kind !== 'header');
   const print = () => {
@@ -743,12 +793,10 @@ function Results({ design, spec, state, patch, edit, pending, openCounter, froze
       </Card>
 
       <div className="bk-stats">
-        <Stat k="Finished" v={`${fmtLen(design.size.achieved.widthCm, units)} × ${fmtLen(design.size.achieved.heightCm, units)}`} hint={`target ${fmtLen(design.size.target.widthCm, units)} × ${fmtLen(design.size.target.heightCm, units)}`} />
-        {design.project?.status === 'ok' && design.project.totals
-          ? <Stat k="Stitches" v={design.project.totals.stitches.toLocaleString('en')} hint={`${design.project.totals.nodes.toLocaleString('en')} with chains, sl sts and ${design.project.totals.joinStitches.toLocaleString('en')} join stitches (compiled)`} />
-          : <Stat k="Stitches" v={design.counts.stitches.toLocaleString('en')} hint={`${design.counts.nodes.toLocaleString('en')} with chains & sl sts`} />}
+        <Stat k="Finished" v={`${fmtLen(design.size.achieved.widthCm, units)} × ${fmtLen(design.size.achieved.heightCm, units)}`} hint={wish && `${spec.construction === 'motif' ? 'nearest to' : 'target'} ${fmtLen(design.size.target.widthCm, units)} × ${fmtLen(square ? design.size.target.widthCm : design.size.target.heightCm, units)}`} />
+        <Stat k="Stitches" v={count.stitches.toLocaleString('en')} hint={count.joins === undefined ? `${count.nodes.toLocaleString('en')} with chains & sl sts` : `${count.nodes.toLocaleString('en')} with chains & sl sts; ${count.joins.toLocaleString('en')} of these are the joins`} />
         <Stat k={spec.construction === 'rect' ? 'Rows + rounds' : spec.construction === 'motif' ? 'Motifs' : 'Rounds'} v={spec.construction === 'rect' ? `${design.counts.rows} + ${design.counts.rounds}` : spec.construction === 'motif' ? String(spec.motif.cols * spec.motif.rows) : String(design.counts.rounds)} />
-        <Stat k="Time" v={hours < 1 ? `${Math.round(design.timeMin)} min` : `≈ ${hours < 10 ? hours.toFixed(1) : Math.round(hours)} h`} hint={`at ${spec.spm ?? 20} sts/min (a guess — set yours below)`} />
+        <Stat k="Time" v={hours < 1 ? `${Math.round(count.timeMin)} min` : `≈ ${hours < 10 ? hours.toFixed(1) : Math.round(hours)} h`} hint={`at ${spec.spm ?? 20} sts/min (a guess — set yours below)`} />
       </div>
 
       {(shown.length > 0 || design.checks.notes.length > 0) && (
@@ -790,12 +838,13 @@ function Results({ design, spec, state, patch, edit, pending, openCounter, froze
       <Card className="bk-card bk-print">
         <div className="bk-card__head">
           <span className="bk-label">Written pattern</span>
-          <span className="small muted">{design.project?.status === 'ok' ? `the whole blanket as one project: ${design.project.totals?.nodes.toLocaleString('en')} stitches incl. joins, no errors${design.project.scaled ? ' (checked on exact patches)' : ''}` : design.compiled === 'full' ? `checked: ${design.counts.nodes.toLocaleString('en')} stitches and chains, no errors` : 'full text; checked on a swatch (too big to compile whole)'}</span>
+          <span className="small muted">{design.project?.status === 'ok' ? `the whole blanket as one project: ${count.nodes.toLocaleString('en')} stitches, chains and sl sts with the joins, no errors${design.project.scaled ? ' (checked on exact patches)' : ''}` : design.compiled === 'full' ? `checked: ${design.counts.nodes.toLocaleString('en')} stitches and chains, no errors` : 'full text; checked on a swatch (too big to compile whole)'}</span>
           <span className="spacer" />
           <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={spec.terms ?? 'US'} onChange={(terms) => edit({ terms })} options={[{ value: 'US', label: 'US' }, { value: 'UK', label: 'UK' }]} />
           <Button size="sm" icon="copy" onClick={() => navigator.clipboard.writeText(frozen.text).then(() => toast('Pattern copied'), () => toast('Copy failed', { tone: 'error' }))}>Copy</Button>
           <Button size="sm" onClick={print}>Print</Button>
         </div>
+        {design.motif && <p className="bk-p"><b>Finished size, with the joins:</b> {motifsMake({ shape: design.motif.shape, rounds: design.motif.lines.length, cols: design.motif.grid[0].length, rows: design.motif.grid.length, acrossCm: design.motif.acrossMm / 10, ...design.size.achieved }, units)}.</p>}
         <FrozenNote chosen={frozen} />
         {frozen.text !== patternText(design) ? (
           <pre className="bk-code bk-code bk-project" tabIndex={0} aria-label="Example pattern as published">{frozen.text}</pre>

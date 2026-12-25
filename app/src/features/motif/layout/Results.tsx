@@ -4,7 +4,7 @@ import { yarnStatusWords } from '@/features/yarn/words';
 import { useMemo, useRef } from 'react';
 import { paramSetById, type ParamSet } from '@/core/params';
 import { ballsNeeded, formatLength, formatMass } from '@/core/yarn';
-import { checkBadge, hoursText, projectText, type LayoutPlan } from '@/core/motif/layout';
+import { acrossDown, checkBadge, hoursText, projectText, type LayoutPlan } from '@/core/motif/layout';
 import type { WireCheck } from './projectCheck';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { useSettings } from '@/store';
@@ -34,7 +34,7 @@ export function Stats({ plan, setPace, checked }: { plan: LayoutPlan; setPace: (
       <div className="ml-stats">
         <Stat k="Finished" v={`${fmt(plan.size.widthMm, u)} × ${fmt(plan.size.heightMm, u)}`} hint={plan.size.targetMm ? `target ${fmt(plan.size.targetMm.w, u)} × ${fmt(plan.size.targetMm.h, u)}` : plan.size.borderMm ? `incl. ${fmt(plan.size.borderMm, u, 1)} border` : 'joined, blocked'} />
         <Stat k="Pieces" v={String(plan.totals.pieces)} hint={Math.abs(eq - plan.totals.pieces) > 0.01 ? `${eq.toFixed(1)} motifs' worth` : `${plan.totals.rows.length} kind${plan.totals.rows.length === 1 ? '' : 's'}`} />
-        <Stat k="Stitches" v={(checked ? checked.nodes * copies : plan.totals.stitches).toLocaleString('en')} hint={checked ? `compiled${checked.scaled ? ' (scaled from patches)' : ''}: motifs, joins, border` : 'estimate: motifs, joins and border'} />
+        <Stat k="Stitches and chains" v={(checked ? checked.nodes * copies : plan.totals.stitches).toLocaleString('en')} hint={checked ? `compiled${checked.scaled ? ' (scaled from patches)' : ''}: motifs, joins, border` : 'estimate: motifs, joins and border'} />
         <Stat k="Time" v={`≈ ${hoursText(plan.totals.minutes.total)}`} hint={`at ${plan.spec.pace} sts/min · joins ${hoursText(plan.totals.minutes.joins)}`} />
       </div>
       <Slider label="My speed" min={5} max={60} value={plan.spec.pace} onChange={setPace} format={(v) => `${v} stitches a minute`} hint="Used for the time estimate only." />
@@ -138,7 +138,7 @@ export function ProjectSheet({ plan, onClose, check }: { plan: LayoutPlan; onClo
           <div>
             <span className="ml-label">Motif project</span>
             <h2 className="ml-sheet__title">{plan.spec.name}</h2>
-            <p className="small">{plan.tiling.name}{plan.region.kind === 'rect' ? `, ${plan.region.cols} × ${plan.region.rows}` : `, ${plan.region.kind} of ${plan.region.n}`} · <b>{fmt(plan.size.widthMm, u, 1)} × {fmt(plan.size.heightMm, u, 1)}</b> finished · {plan.totals.pieces} pieces · ≈ {hoursText(plan.totals.minutes.total)}</p>
+            <p className="small">{plan.tiling.name}{plan.region.kind === 'rect' ? `, ${acrossDown(plan.tiling.id, plan.region).join(' × ')}` : `, ${plan.region.kind} of ${plan.region.n}`} · <b>{fmt(plan.size.widthMm, u, 1)} × {fmt(plan.size.heightMm, u, 1)}</b> finished · {plan.totals.pieces} pieces · ≈ {hoursText(plan.totals.minutes.total)}</p>
           </div>
           <Badge tone={y.status === 'calibrated' ? 'ok' : 'outline'}>yarn: {y.status}</Badge>
         </header>

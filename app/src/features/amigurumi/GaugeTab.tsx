@@ -1,7 +1,7 @@
 // Gauge calculator tab: gauge + measurements → stitch counts (and patterns where it makes sense).
 import { useCallback, useEffect, useId, useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Card, SegmentedControl, Toggle, toast } from '@/ui';
+import { Badge, Button, Card, NumberField, SegmentedControl, Toggle, toast } from '@/ui';
 import { useStitchParams } from '@/app';
 import { usePersistentState, useCopy } from '@/store';
 import { circle, convertGauge, gaugeFromParams, hat, paramsFromGauge, rectangle, tube, type AmiStitch, type Gauge } from '@/core/amigurumi';
@@ -59,11 +59,9 @@ function RepeatField({ multiple, plus, onChange }: { multiple: number; plus: num
       <label className="ui-field__label" htmlFor={id}>Stitch count must be</label>
       <div className="ami-repeat__row">
         <span className="small muted">a multiple of</span>
-        <input id={id} className="ui-input" type="number" inputMode="numeric" min={1} value={multiple} aria-label="multiple of"
-          onChange={(e) => { const v = parseInt(e.target.value, 10); if (v > 0) onChange(v, plus); }} />
+        <NumberField id={id} type="number" live integer min={1} value={multiple} aria-label="multiple of" onChange={(v) => v && onChange(v, plus)} />
         <span className="small muted">plus</span>
-        <input className="ui-input" type="number" inputMode="numeric" min={0} value={plus} aria-label="plus"
-          onChange={(e) => { const v = parseInt(e.target.value, 10); if (v >= 0) onChange(multiple, v); }} />
+        <NumberField type="number" live integer min={0} value={plus} aria-label="plus" onChange={(v) => v !== undefined && onChange(multiple, v)} />
       </div>
       <span className="ui-field__hint">For a stitch-pattern repeat, e.g. 6 + 1 for shells; 1 + 0 = any count.</span>
     </div>

@@ -56,10 +56,20 @@
 .bk-size__name { font-weight: 600; font-size: var(--text-sm); }
 .bk-size__dim { font-size: var(--text-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .bk-dims, .bk-gauge { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--s-2); align-items: end; }
+.bk-dims > [role="status"] { grid-column: 1 / -1; }
 .bk-gauge { grid-template-columns: 1fr 1fr; }
 .bk-gauge > p { grid-column: 1 / -1; }
 .bk-achieved { display: flex; flex-direction: column; gap: 2px; padding: var(--s-2) var(--s-3); border-radius: var(--radius); background: var(--surface-2); font-size: var(--text-sm); }
 .bk-achieved b { font-family: var(--font-display); font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+.bk-miss { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; }
+.bk-miss svg { flex: none; margin-top: 2px; color: var(--warning); }
+.bk-better { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); margin-top: var(--s-2); padding-top: var(--s-2); border-top: 1px solid var(--border); }
+.bk-better b { font: inherit; font-weight: 700; }
+.bk-better .ui-btn { flex: none; }
+.bk-count { display: flex; align-items: flex-end; gap: var(--s-2); }
+.bk-count > .ui-field { flex: 1; }
+.bk-count__one { display: flex; gap: var(--s-1); }
+.bk-count__one .ui-btn { min-width: var(--tap); padding: 0; }
 
 /* stitch patterns */
 .bk-patterns { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: var(--s-2); }

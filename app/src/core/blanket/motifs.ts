@@ -68,6 +68,22 @@ export interface MotifPlan {
   notes: string[];
 }
 
+/** Finished size of cols × rows motifs, `across` flat to flat, joined with `joinW` between them, mm. */
+export function motifGridMm(shape: MotifShape, cols: number, rows: number, across: number, joinW: number): { widthMm: number; heightMm: number } {
+  if (shape === 'square') return { widthMm: cols * across + (cols - 1) * joinW, heightMm: rows * across + (rows - 1) * joinW };
+  // pointy-top hexagons in offset rows: flat-to-flat across, side = across / √3
+  const side = across / Math.sqrt(3);
+  return { widthMm: cols * across + (rows > 1 ? across / 2 : 0) + (cols - 1) * joinW, heightMm: 2 * side + (rows - 1) * 1.5 * side + (rows - 1) * joinW };
+}
+
+/** What a join adds between two motifs, mm. */
+export const joinWidthMm = (join: MotifJoin, P: ParamSet) => (join === 'sc' ? 0.5 * stitchParam(P, 'sc').width : 0);
+
+/** One motif of the grid: its rounds and its size. */
+export function buildMotif(style: MotifSpec['style'], rounds: number, P: ParamSet) {
+  return buildRounds({ style, textures: [], corner: 'auto', widthMm: 1e9, heightMm: 1e9, P, color: () => 'A', maxRounds: Math.max(2, Math.round(rounds)) });
+}
+
 /** Colourways from the palette: centre and middle bands from the palette, last round in the joining colour. */
 export function makeColourways(k: number, rounds: number, keys: string[]): { colorways: Colourway[]; joinColor: string } {
   const join = keys.length >= 3 ? keys[keys.length - 1] : keys[0];
@@ -112,27 +128,17 @@ export function layoutGrid(cols: number, rows: number, k: number, layout: MotifL
 
 export function planMotifs(spec: MotifSpec, P: ParamSet, keys: string[]): MotifPlan {
   const shape: MotifShape = spec.style === 'hexagon' ? 'hexagon' : 'square';
-  const R = Math.max(2, Math.round(spec.rounds));
-  const built = buildRounds({ style: spec.style, textures: [], corner: 'auto', widthMm: 1e9, heightMm: 1e9, P, color: () => 'A', maxRounds: R });
+  const built = buildMotif(spec.style, spec.rounds, P);
   const lines = built.lines;
   const across = built.widthMm;
   const { colorways, joinColor } = makeColourways(spec.colorways, lines.length, keys);
   const grid = layoutGrid(spec.cols, spec.rows, colorways.length, spec.layout, spec.seed);
   const totals = colorways.map((cw) => grid.flat().filter((v) => v === cw.index).length);
   const w = stitchParam(P, 'sc').width;
-  const joinW = spec.join === 'sc' ? 0.5 * w : 0;
-  let widthMm: number, heightMm: number, seamMm: number;
-  if (shape === 'square') {
-    widthMm = spec.cols * across + (spec.cols - 1) * joinW;
-    heightMm = spec.rows * across + (spec.rows - 1) * joinW;
-    seamMm = ((spec.cols - 1) * spec.rows + (spec.rows - 1) * spec.cols) * across;
-  } else {
-    // pointy-top hexagons in offset rows: flat-to-flat across, side = across / √3
-    const side = across / Math.sqrt(3);
-    widthMm = spec.cols * across + (spec.rows > 1 ? across / 2 : 0) + (spec.cols - 1) * joinW;
-    heightMm = 2 * side + (spec.rows - 1) * 1.5 * side + (spec.rows - 1) * joinW;
-    seamMm = ((spec.cols - 1) * spec.rows + (spec.rows - 1) * (2 * spec.cols - 1)) * side;
-  }
+  const { widthMm, heightMm } = motifGridMm(shape, spec.cols, spec.rows, across, joinWidthMm(spec.join, P));
+  const seamMm = shape === 'square'
+    ? ((spec.cols - 1) * spec.rows + (spec.rows - 1) * spec.cols) * across
+    : ((spec.cols - 1) * spec.rows + (spec.rows - 1) * (2 * spec.cols - 1)) * (across / Math.sqrt(3));
   const seamSts = Math.round(seamMm / w);
   const joinKeys: Record<string, number> = spec.join === 'sc' ? { sc: seamSts } : spec.join === 'whip' ? { 'sl st': seamSts } : { 'sl st': Math.round(seamSts / 4) };
   const perMotif = colorways.map((cw) => {

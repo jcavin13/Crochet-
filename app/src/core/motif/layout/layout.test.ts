@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { blanketParams } from '../../blanket';
 import { SIDES_OF, type MotifDesign, type MotifShapeKind } from '../types';
 import {
-  DEFAULT_SPEC, JOIN_BY_ID, JOIN_METHODS, PROJECT_TEMPLATES, TILINGS, applyTemplate, area, generateColorways, historyOf, judge,
+  DEFAULT_SPEC, JOIN_BY_ID, JOIN_METHODS, PROJECT_TEMPLATES, TILINGS, acrossDown, applyTemplate, area, generateColorways, historyOf, judge,
   migratePlanner, migrateSpec, planLayout, record, redo, sampleMotifs, suggestLayouts, undo, type LayoutPlan, type LayoutSpec,
   type Pt, type TilingId,
 } from '.';
@@ -151,6 +151,17 @@ describe('tilings: closed-form counts for rectangles', () => {
       expect(planLayout({ ...specFor('triangle-grid', 1, 1), region: { kind: 'diamond', n } }, FIX, P).slots.length).toBe(2 * n * n);
     }
   });
+  it('a flat-top honeycomb in a finished size: wide and long the right way round, and no neighbour nearer', () => {
+    for (const [w, h] of [[275, 230], [127, 152], [60, 180]]) {
+      const plan = (region: LayoutSpec['region']) => planLayout({ ...specFor('hex-flat', 1, 1), region, border: { enabled: false, rounds: [] } }, FIX, P).size;
+      const p = planLayout({ ...specFor('hex-flat', 1, 1), region: { kind: 'size', widthCm: w, heightCm: h }, border: { enabled: false, rounds: [] } }, FIX, P);
+      const r = p.region as { kind: 'rect'; cols: number; rows: number };
+      const [across, down] = acrossDown('hex-flat', r);
+      expect(Math.abs(p.size.widthMm - w * 10)).toBeLessThanOrEqual(Math.min(...[-1, 1].filter((d) => across + d > 0).map((d) => Math.abs(plan({ ...r, rows: across + d }).widthMm - w * 10))) + 1);
+      expect(Math.abs(p.size.heightMm - h * 10)).toBeLessThanOrEqual(Math.min(...[-1, 1].filter((d) => down + d > 0).map((d) => Math.abs(plan({ ...r, cols: down + d }).heightMm - h * 10))) + 1);
+    }
+  });
+
   it('a target size picks counts and reports the achieved size', () => {
     const p = planLayout({ ...specFor('square-grid', 1, 1), region: { kind: 'size', widthCm: 90, heightCm: 120 }, border: { enabled: false, rounds: [] } }, FIX, P);
     expect(p.region).toEqual({ kind: 'rect', cols: 9, rows: 12 });

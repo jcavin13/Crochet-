@@ -4,6 +4,7 @@
  */
 import { ballsNeeded, formatLength, formatMass, type YarnUnits } from '../../yarn';
 import type { LayoutPlan } from './plan';
+import { acrossDown } from './tilings';
 import { compressSteps } from './compressSteps';
 
 const len = (mm: number, units: 'cm' | 'in') => (units === 'cm' ? `${(mm / 10).toFixed(1)} cm` : `${(mm / 25.4).toFixed(1)} in`);
@@ -21,7 +22,7 @@ export function projectText(plan: LayoutPlan, opts: { yarnUnits?: YarnUnits } = 
   const name = (k: string) => plan.colors[k]?.name ?? k;
   L.push(plan.spec.name.toUpperCase(), '');
   L.push(`Finished size: ${len(plan.size.widthMm, u)} × ${len(plan.size.heightMm, u)}${plan.size.borderMm ? ` (with a ${len(plan.size.borderMm, u)} border)` : ''}.`);
-  L.push(`Layout: ${plan.tiling.name}${plan.region.kind === 'rect' ? `, ${plan.region.cols} × ${plan.region.rows}` : `, ${plan.region.kind} of ${plan.region.n}`}. ${plan.totals.pieces} pieces${plan.spec.copies > 1 ? ` (${plan.spec.copies} panels)` : ''}.`);
+  L.push(`Layout: ${plan.tiling.name}${plan.region.kind === 'rect' ? `, ${acrossDown(plan.tiling.id, plan.region).join(' × ')}` : `, ${plan.region.kind} of ${plan.region.n}`}. ${plan.totals.pieces} pieces${plan.spec.copies > 1 ? ` (${plan.spec.copies} panels)` : ''}.`);
   L.push(`About ${plan.totals.stitches.toLocaleString('en')} stitches; roughly ${hoursText(plan.totals.minutes.total)} at ${plan.spec.pace} stitches a minute.`, '');
   L.push('MAKE');
   for (const r of plan.totals.rows) L.push(`  [ ] ${r.count} × ${r.designTitle}${r.partLabel ? ` — ${r.partLabel.toLowerCase()}` : ''}, ${r.colorwayName}${r.colorway ? ` (${Object.entries(r.colors).map(([k, c]) => `${k}: ${c.name}`).join(', ')})` : ''}`);
