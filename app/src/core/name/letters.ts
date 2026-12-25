@@ -6,8 +6,8 @@
 import type { ArmTwig } from '../generate/snowflake';
 import { keyOf, type Letter } from './read';
 
-/** 0 until the release; then fixed for good: the snowflake of a name never changes. */
-export const NAME_VERSION = 0;
+/** Released 2026-12-25 and fixed for good: the snowflake of a name never changes (release.test.ts). */
+export const NAME_VERSION = 1;
 
 /**
  * [form, size, seldom]. Thirteen pairs of branches for 26 letters: each is shared by a common letter and a seldom one, and before the seldom one
