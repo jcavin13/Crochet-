@@ -17,6 +17,7 @@ import type { Shape } from '@/features/counter/along/shape';
 import { apart } from './apart';
 import { paceOf, type Pace } from './pace';
 import { hookMesh } from './hook';
+import { GROUND } from './poster';
 
 const FOV = 30, TAU = 2 * Math.PI, RAD = Math.PI / 180;
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -28,7 +29,7 @@ export interface Look { /** turned by hand, radians, on top of the slow turn of 
 export interface Moment { /** seconds from the beginning */ t: number; /** the yarn is being pulled out: no hook, and the freed yarn is wavy */ undo?: boolean; look?: Look; /** draw every detail before returning (a film), or as much as fits into a frame */ whole?: boolean }
 
 /** Where the camera looks and from where, at evenly spaced moments. */
-interface Track { step: number; /** x, y, z of the spot, log of the distance, round, up; whether the hook comes from below (0) or from above (1) */ at: Float64Array[] }
+interface Track { step: number; /** x, y, z of the spot, log of the distance, round, up; whether the hook comes from below (0) or from above (1); half the depth of what is made */ at: Float64Array[] }
 
 export class GrowStage {
   readonly pace: Pace;
@@ -59,6 +60,7 @@ export class GrowStage {
     const { network, axis, kind } = shape, g = network.graph, topology = buildTopology(network);
     this.w = topology.wbar;
     this.solid = kind !== 'flat';
+    if (kind === 'ball' || kind === 'form') this.scene.fog = this.haze = new THREE.Fog(0xffffff);
     const hat = hatView(pattern, params);
     this.front = kind === 'hat' ? (hat?.turn ?? 0) * RAD : 0;
     let rotation = rotationToY(axis);
@@ -100,9 +102,11 @@ export class GrowStage {
     this.rgb = yarnColors(g.nodes.length, { by: 'yarn', palette, yarn: g.nodes.map((n) => { const k = colorOf(g, n.id); return (k && hex.get(k)) || plain; }) as RGB[] } as never);
     this.yarn.paint(this.rgb);
     this.sky.groundColor.set(palette.dark ? 0x8a8078 : 0xcfc4b6); this.sky.intensity = palette.dark ? 1.15 : 1.25;
+    this.haze?.color.setRGB(...GROUND[palette.dark ? 1 : 0][0], THREE.SRGBColorSpace);
     this.dyed = -1;
   }
   private dyed = -1;
+  private haze: THREE.Fog | null = null;
 
   private ballOf(first: number, last: number): THREE.Sphere {
     const box = new THREE.Box3(), v = new THREE.Vector3(), out = new THREE.Sphere();
@@ -155,7 +159,7 @@ export class GrowStage {
     const id = aspect.toFixed(2), had = this.tracks.get(id);
     if (had) return had;
     const { pace: p, solid } = this, n = this.pos.length / 3, step = 0.1, K = Math.ceil(p.total / step) + 1;
-    const rows = Array.from({ length: 7 }, () => new Float64Array(K));
+    const rows = Array.from({ length: 8 }, () => new Float64Array(K));
     const every = Math.max(1, Math.floor(n / 5000));
     const tanV = Math.tan((FOV * RAD) / 2), tanH = tanV * aspect;
     // ---- from which side
@@ -193,6 +197,7 @@ export class GrowStage {
       const each = (f: (x: number, y: number, z: number) => void) => { for (let i = 0; i < made; i += made < 400 ? 1 : every) if (this.spot(i, t, v)) f(v.dot(s), v.dot(u), v.dot(b)); if (this.spot(made - 1, t, v)) f(v.dot(s), v.dot(u), v.dot(b)); };
       each((x, y, z) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
       if (!(x1 >= x0)) { x0 = x1 = y0 = y1 = z0 = z1 = 0; }
+      rows[7][j] = Math.max(2 * this.w, (z1 - z0) / 2);
       const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
       let d = (4.2 * this.w) / (Math.min(tanH, tanV));
       each((x, y, z) => { d = Math.max(d, z - mz + (Math.abs(x - mx) + this.w) / (0.93 * tanH), z - mz + (Math.abs(y - my) + this.w) / (0.84 * tanV)); });
@@ -210,7 +215,7 @@ export class GrowStage {
       rows[0][j] = c.x; rows[1][j] = c.y; rows[2][j] = c.z; rows[3][j] = Math.log(d);
     }
     for (let r = 0; r < 4; r++) even(rows[r], 6);
-    even(rows[6], 4);
+    even(rows[6], 4); even(rows[7], 6);
     const out2 = { step, at: rows };
     this.tracks.set(id, out2);
     return out2;
@@ -245,6 +250,8 @@ export class GrowStage {
     const turned = Math.min(1, Math.abs(look?.az ?? 0) + Math.abs(look?.el ?? 0));
     if (turned > 0) d *= 1 + 0.12 * turned;
     cam.aspect = aspect; cam.near = Math.max(0.05, d / 60); cam.far = d * 12; cam.updateProjectionMatrix();
+    // lace one can look through: its far side is paler, or front and back would be one tangle
+    if (this.haze) { this.haze.near = d - 0.1 * val(7); this.haze.far = d + 1.75 * val(7); }
     cam.position.copy(c).addScaledVector(b, d);
     cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(s, u, b));
     cam.updateMatrixWorld();

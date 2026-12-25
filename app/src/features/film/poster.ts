@@ -2,12 +2,14 @@
 import type { Palette, RGB } from '@/features/sim/topology';
 
 export interface Frills { line: boolean; name: string | null }
+/** The ground, its middle and its edge: light and dark. */
+export const GROUND: [[RGB, RGB], [RGB, RGB]] = [[[1, 0.988, 0.965], [0.905, 0.87, 0.8]], [[0.2, 0.18, 0.16], [0.1, 0.09, 0.08]]];
 const css = (c: RGB) => `rgb(${c.map((v) => Math.round(255 * v)).join(' ')})`;
 
 /** `t`: seconds shown so far; `making`: part of the work done 0…1; `card` 0…1: how far the name has come up. */
 export function paintPoster(g: CanvasRenderingContext2D, piece: CanvasImageSource, w: number, h: number, palette: Pick<Palette, 'dark'>, f: Frills, making: number, card: number) {
   const ground = g.createRadialGradient(w / 2, 0.42 * h, 0, w / 2, 0.42 * h, 0.75 * Math.max(w, h));
-  const [a, b]: [RGB, RGB] = palette.dark ? [[0.2, 0.18, 0.16], [0.1, 0.09, 0.08]] : [[1, 0.988, 0.965], [0.905, 0.87, 0.8]];
+  const [a, b] = GROUND[palette.dark ? 1 : 0];
   ground.addColorStop(0, css(a)); ground.addColorStop(1, css(b));
   g.globalAlpha = 1;
   g.fillStyle = ground; g.fillRect(0, 0, w, h);
