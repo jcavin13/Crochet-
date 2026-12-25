@@ -195,10 +195,10 @@ export class GrowStage {
       if (!(x1 >= x0)) { x0 = x1 = y0 = y1 = z0 = z1 = 0; }
       const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
       let d = (4.2 * this.w) / (Math.min(tanH, tanV));
-      each((x, y, z) => { d = Math.max(d, z - mz + (Math.abs(x - mx) + this.w) / (0.9 * tanH), z - mz + (Math.abs(y - my) + this.w) / (0.8 * tanV)); });
+      each((x, y, z) => { d = Math.max(d, z - mz + (Math.abs(x - mx) + this.w) / (0.93 * tanH), z - mz + (Math.abs(y - my) + this.w) / (0.84 * tanV)); });
       if (t <= p.grow) { widest = Math.max(widest, d); d = widest; }
       c.set(0, 0, 0).addScaledVector(s, mx).addScaledVector(u, my).addScaledVector(b, mz);
-      c.addScaledVector(u, -0.09 * d * tanV);
+      c.addScaledVector(u, -0.07 * d * tanV);
       rows[0][j] = c.x; rows[1][j] = c.y; rows[2][j] = c.z; rows[3][j] = Math.log(d);
     }
     for (let r = 0; r < 4; r++) even(rows[r], 6);
@@ -274,7 +274,9 @@ export class GrowStage {
       const roll = 0.55 * TAU * Math.cbrt(p.made(Math.min(t, p.grow)));
       S.group.quaternion.setFromAxisAngle(b, -0.35 * roll).multiply(new THREE.Quaternion().setFromAxisAngle(s, roll));
     }
-    const k = Math.min(n - 1, Math.max(0, Math.ceil(p.made(Math.min(t, p.grow))) - 1)), rgb = this.rgb.subarray(3 * k, 3 * k + 3), dye = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
+    // (where two yarns take turns many times a second, the ball does not: it would flicker)
+    const quick = p.made(Math.min(p.grow, t + 0.2)) - p.made(Math.max(0, t - 0.2)) > 5, dyedAt = Math.min(p.grow, quick ? Math.floor(t / 0.45) * 0.45 : t);
+    const k = Math.min(n - 1, Math.max(0, Math.ceil(p.made(dyedAt)) - 1)), rgb = this.rgb.subarray(3 * k, 3 * k + 3), dye = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
     if (dye !== this.dyed) { this.dyed = dye; S.yarn.points.paint(Uint8Array.from(rgb)); (S.core.material as THREE.MeshLambertMaterial).color.setRGB((0.45 * rgb[0]) / 255, (0.45 * rgb[1]) / 255, (0.45 * rgb[2]) / 255); }
     if (there) {
       const N = undo ? 120 : 40, P = new Float32Array(4 * (N + 1)), rad = Math.max(r, 1.5 * px), from = home.clone().addScaledVector(u, 0.6 * R).addScaledVector(b, 0.5 * R), to = at.clone(), L = from.distanceTo(to);

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { paramsFor } from '@/core/params';
 import { useShape, type Shape } from '@/features/counter/along/shape';
 import { chartStepLabel } from '@/features/chart/stepLabel';
+import { roundProgressLabel } from '@/core/project';
 import { usePalette, webglAvailable } from '@/features/sim/SimView';
 import { TOUCH_BUDGET, TRIANGLE_BUDGET } from '@/features/sim/yarnScene';
 import { slugify } from '@/store';
@@ -121,8 +122,8 @@ function Player({ pattern, params, shape, title, onLost }: Required<Omit<GrowPro
   const turn = (x: number, y: number) => { const l = now.current.look; l.az -= x; l.el = Math.max(-1.6, Math.min(1.6, l.el + y)); now.current.dirty = true; };
 
   const made = stage ? stage.pace.made(Math.min(shown, stage.pace.grow)) : 0, at = Math.min(graph.nodes.length - 1, Math.max(0, Math.ceil(made) - 1));
-  const round = graph.nodes[at].round, part = stage?.parts?.find((p) => at >= p.first && at <= p.last);
-  const where = !stage || shown <= 0 ? 'Not begun' : shown >= stage.pace.grow ? (stage.parts && shown < stage.pace.grow + stage.pace.join ? 'Putting it together' : 'Finished') : `${part ? `${part.name}, ` : ''}${chartStepLabel(graph.rounds, round)}`;
+  const round = graph.nodes[at].round;
+  const where = !stage || shown <= 0 ? 'Not begun' : shown >= stage.pace.grow ? (stage.parts && shown < stage.pace.grow + stage.pace.join ? 'Putting it together' : 'Finished') : graph.pieces?.length ? roundProgressLabel(graph, round) : chartStepLabel(graph.rounds, round);
   const label = `The piece growing stitch by stitch. ${where}. Drag or use the arrow keys to turn it.`;
 
   return (
