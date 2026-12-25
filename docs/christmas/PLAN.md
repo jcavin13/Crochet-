@@ -15,3 +15,5 @@ There is also a private gift (an ornament). It stays out of the repository.
 
 Rules: every branch starts from the released app (main 1435b54). Nothing goes live before the owner has seen it. New parts are marked "New".
 Existing texts, presets and "Surprise me" results stay as they are. Matters of taste: decide, and note them in `docs/christmas/NOTES-<branch>.md`.
+
+Added by the owner, 2026-12-25: "Do a set of topologically interesting items" (part of idea 4, now its first job): Möbius band and what cutting it gives, Klein bottle, tori of genus 1 to 3 and the mug, knots, links with the Borromean rings, a Seifert surface.
