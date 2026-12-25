@@ -59,7 +59,7 @@ function sliced(o: Outline, c: P2, angle: number): Turned {
 }
 
 /** Works a drawing out. */
-export function planDrawing(drawn: readonly P2[], making: Making, want: Build = 'auto', names?: readonly string[]): DrawnPlan {
+export function planDrawing(drawn: readonly P2[], making: Making, want: Build = 'auto', o1: { names?: readonly string[]; /** a turned piece worked this much taller, for stuffing pulls the steps of its outline together */ taller?: number } = {}): DrawnPlan {
   const o = readOutline(drawn), base = hatYarn(making.yarnId)!, params = making.gauge ? paramsFromGauge(making.gauge, 'sc', base, making.hookMm) : base, sc = stitchParam(params, 'sc'), mm = (making.sizeCm * 10) / o.long, st = (1.08 * sc.width) / mm, row = (1.08 * sc.height) / mm;
   const perimeter = o.step * o.line.length;
   const { tree, dropped } = tidied(inSpace(middleOf(o, Math.max(0.045 * perimeter, 3 * st))), Math.max(1.6 * row, 0.02 * o.long));
@@ -74,12 +74,12 @@ export function planDrawing(drawn: readonly P2[], making: Making, want: Build = 
   let axis: Turned | null = null, best = 0, sym: { c: P2; angle: number } | null = null, even = 0.93;
   // upright first: another axis has to be plainly better
   for (let k = 0; k < 24; k++) { const angle = Math.PI / 2 + (k * Math.PI) / 24, v = mirrored(o, c, angle) - (k ? 0.02 : 0); if (v > even) { even = v; sym = { c, angle }; } if (v < 0.86 || v <= best) continue; const s = sliced(o, c, angle); if (s.filled < 0.07) { best = v; axis = s; } }
-  const build = want === 'turned' && axis ? 'turned' : want === 'parts' ? 'parts' : axis && stout(tree) ? 'turned' : 'parts';
+  const build = want === 'turned' && axis ? 'turned' : want === 'parts' ? 'parts' : axis && stout(tidied(inSpace(middleOf(o, 0.045 * perimeter)), 0.05 * o.long).tree, axis, c, 0.1 * o.long) ? 'turned' : 'parts';
 
   if (build === 'turned' && axis) {
     const lying = Math.abs(Math.cos(axis.angle)) > 0.75, flip = lying ? Math.cos(axis.angle) < 0 : Math.sin(axis.angle) < 0, half = flip ? [...axis.half].reverse() : axis.half, long = axis.long * mm;
     const line = half.map((r, k): { p: P3; r: number } => ({ p: [0, 0, same((k / (half.length - 1)) * long)], r: same(r * mm) }));
-    const N = line.length - 1, pts = line.map((b, k) => ({ r: k && k < N ? b.r : 0, z: same((k / N) * long) })), form: Form = { pts, s: pts.map((p) => p.z), long: same(long) };
+    const N = line.length - 1, up = o1.taller ?? 1, pts = line.map((b, k) => ({ r: k && k < N ? b.r : 0, z: same((k / N) * long * up) })), form: Form = { pts, s: pts.map((p) => p.z), long: same(long * up) };
     const plan = planTurned(line, form, { first: 'bottom', side: 'front' }, making, notes);
     const a = axis.angle + (flip ? Math.PI : 0), s: P2 = flip ? [axis.start[0] + axis.long * Math.cos(axis.angle), axis.start[1] + axis.long * Math.sin(axis.angle)] : axis.start, ca = Math.cos(a), sa = Math.sin(a);
     // along the axis, and across it to the left of it
@@ -96,8 +96,8 @@ export function planDrawing(drawn: readonly P2[], making: Making, want: Build = 
   const place = (p: P3): P3 => { const [x, y] = plane(p[0], p[2]); return lying ? [0, x, y] : [x, 0, y]; };
   const put = (k: Cut): Cut => ({ on: k.on, line: k.line.map((b) => ({ p: place(b.p), r: same(b.r * mm) })), ...(k.first ? { first: place(k.first) } : {}), ...(k.last ? { last: place(k.last) } : {}) });
   const held: Held = hub ? { first: 'front', side: 'top' } : lying ? { first: 'front', side: 'top' } : { first: 'bottom', side: 'front' };
-  const raw = cuts.map((c) => (c.on < 0 ? c.line : c.line.filter((b) => cuts[c.on].line.every((q) => len(sub(b.p, q.p)) > 0.8 * q.r))));
-  const plan = planParts(cuts.map(put), held, making, { names, notes, source: 'generated (from a drawing)', what: 'Worked out from a drawn outline: every part is as thick as it is wide.', plane: lying ? 0 : 1 });
+  const raw = cuts.map((c) => (c.on < 0 ? [...(c.first ? [{ p: c.first, r: 0.2 * c.line[0].r }] : []), ...c.line, ...(c.last ? [{ p: c.last, r: 0.2 * c.line[c.line.length - 1].r }] : [])] : [...c.line.filter((b) => cuts[c.on].line.every((q) => len(sub(b.p, q.p)) > 0.8 * q.r)), ...(c.last ? [{ p: c.last, r: 0.25 * c.line[c.line.length - 1].r }] : [])]));
+  const plan = planParts(cuts.map(put), held, making, { names: o1.names, notes, source: 'generated (from a drawing)', what: 'Worked out from a drawn outline: every part is as thick as it is wide.', plane: lying ? 0 : 1 });
   // (a bent trunk was turned once more, in the plane)
   const f = plan.turned, e = f?.(lying ? [0, 1, 0] : [1, 0, 0]), more = e ? (lying ? [e[1], e[2]] : [e[0], e[2]]) : [1, 0];
   const seen = plan.parts.map((p) => ({ kind: p.kind, line: raw[p.cut].map((b) => ({ x: b.p[0] / o.scale + o.x0, y: b.p[2] / o.scale + o.y0, r: b.r / o.scale })) }));
@@ -126,12 +126,19 @@ function planTurned(line: { p: P3; r: number }[], form: Form, held: Held, making
   return planParts([{ line, form, on: -1 }], held, making, { notes, source: 'generated (from a drawing)', what: 'Worked out from a drawn outline, in one piece, turned round its own axis.' });
 }
 
-/** Is everything that stands out from the middle line of the shape short and thick, like the cap of a mushroom? */
-function stout(t: Tree3): boolean {
+/** Is everything that stands out to the sides of the axis short and thick, like the cap of a mushroom? */
+function stout(t: Tree3, axis: { angle: number }, c: P2, near: number): boolean {
+  const off = (p: P3) => Math.abs(-Math.sin(axis.angle) * (p[0] - c[0]) + Math.cos(axis.angle) * (p[2] - c[1]));
   return t.limbs.every((l, k) => [l.a, l.b].every((n) => {
     const e = n === l.a ? l.b : l.a;
-    if (limbsAt(t, e).length !== 1 || limbsAt(t, n).length < 2) return true;
+    if (limbsAt(t, e).length !== 1 || limbsAt(t, n).length < 2 || off(t.nodes[e].p) < near) return true;
     const thick = [...l.line].sort((a, b) => a.r - b.r)[Math.floor(l.line.length / 2)].r;
     return sticksOut(t, k, n) < 2.3 * thick;
   }));
+}
+
+/** How much taller a turned piece should be worked, from how tall it came out: 1 when it is right already. `made`: its outline, `wish`: the drawing's, both in the picture. */
+export function tallerBy(wish: readonly P2[], made: readonly P2[]): number {
+  const high = (P: readonly P2[]) => { let a = Infinity, b = -Infinity; for (const p of P) { a = Math.min(a, p[1]); b = Math.max(b, p[1]); } return b - a; }, f = high(wish) / high(made);
+  return Math.abs(f - 1) < 0.045 ? 1 : same(Math.max(0.8, Math.min(1.35, 1 + 1.1 * (f - 1))));
 }

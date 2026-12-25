@@ -28,6 +28,13 @@ describe('the work', () => {
     expect(got).toHaveLength(2); const [a, b] = got as unknown as { made: { shape: unknown; key: string; likeness: { mean: number } }; done: boolean }[]; expect(a.done).toBe(false); expect(a.made.shape).toBeNull(); expect(b.done).toBe(true); expect(b.made.likeness.mean).toBeLessThan(0.025);
     expect(b.made.key).toBe(keyOf({ wish: { from: 'drawing', line: s.line, build: 'auto' }, making: { ...makingOf(s), title: 'Another name' } }));
   }, 30000);
+  it('one piece can be sent too, drawn or from a model', async () => {
+    const s = initialState();
+    for (const wish of [{ from: 'drawing' as const, line: picked(s, 'tree').line, build: 'auto' as const }, { from: 'model' as const, model: 'bend', stood: s.stood }]) {
+      const got: Reply[] = []; await make({ id: 1, wish, making: { ...makingOf(s), sizeCm: 11 } }, (r) => got.push(structuredClone(r)), async () => true);
+      const last = got[got.length - 1]; expect('error' in last ? last.error : '').toBe(''); expect('made' in last && last.done && last.made.shape !== null).toBe(true);
+    }
+  }, 60000);
   it('a drawing that cannot be made gives a sentence, and only the latest wish is answered', async () => {
     const s = initialState(), got: Reply[] = [], take = bench((r) => got.push(r)); const wish = { from: 'drawing' as const, line: s.line, build: 'auto' as const };
     take({ id: 1, wish, making: makingOf(s) }); take({ id: 2, wish: { ...wish, line: [[0, 0], [1, 1], [2, 2]] }, making: makingOf(s) }); await new Promise((r) => setTimeout(r, 400));

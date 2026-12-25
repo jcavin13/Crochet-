@@ -96,7 +96,7 @@ function Model({ state, set, shown, file, fileError, onFile }: { state: AnyState
 
 /** The crocheted piece. The last one stays until the next is there. */
 function Stage({ state, shown }: { state: AnyState; shown: Shown }) {
-  const { made, drawn: d, busy, error, say } = shown, [over, setOver] = useState(true), [seen, setSeen] = useState<string | null>(null), [reset, setReset] = useState(0), [spin, setSpin] = useState(0), l = shown.current && !busy ? made?.likeness : undefined, v = l && verdict(l), what = state.from === 'drawing' ? 'your drawing' : 'your model', large = shown.current && !!made && made.plan.stitches > TOO_MANY, bent = made?.plan.parts.some((p) => p.bent);
+  const { made, drawn: d, busy, error, say } = shown, [lay, setLay] = useState({ drawing: true, model: false }), over = lay[state.from], setOver = (v: boolean) => setLay({ ...lay, [state.from]: v }), [seen, setSeen] = useState<string | null>(null), [reset, setReset] = useState(0), [spin, setSpin] = useState(0), l = shown.current && !busy ? made?.likeness : undefined, v = l && verdict(l), what = state.from === 'drawing' ? 'your drawing' : 'your model', large = shown.current && !!made && made.plan.stitches > TOO_MANY, bent = made?.plan.parts.some((p) => p.bent);
   const colours = useMemo(() => state.colours.map((c) => c.hex), [state.colours]);
   return (
     <section className="ui-card" aria-label="Crocheted">
@@ -126,7 +126,7 @@ function Stage({ state, shown }: { state: AnyState; shown: Shown }) {
 
 function Choices({ state, set, made }: { state: AnyState; set: (s: AnyState) => void; made: Made | null }) {
   const yarns = hatYarns(), g = gaugeDraft(state), typical = gaugeFromParams(yarns.find((y) => y.id === state.yarnId) ?? yarns[0], 'sc'), st = useCopy()('sc'), gauge = (p: GaugeDraft) => set({ ...state, gauges: { ...state.gauges, [state.yarnId]: Object.fromEntries(Object.entries({ ...g, ...p }).filter(([, v]) => v)) } }), within = (v: number | undefined, lo: number, hi: number) => (v !== undefined && v >= lo && v <= hi ? v : undefined);
-  const uses = (k: number) => { if (!made) return k ? 'limbs' : 'body'; const n = Math.max(1, state.colours.length), names = [...new Set(made.plan.parts.filter((p) => p.kind % n === k).map((p) => p.name.replace(/ \d+$/, '').toLowerCase()))]; return names.length ? names.join(', ') : 'not used in this shape'; };
+  const uses = (k: number) => { if (!made) return k ? 'limbs' : 'body'; const n = Math.max(1, state.colours.length), names = [...new Set(made.plan.parts.filter((p) => p.kind % n === k).map((p) => p.def.replace(/ \d+$/, '').toLowerCase()))]; return names.length ? names.join(', ') : 'not used in this shape'; };
   const colour = (k: number, c: { name?: string; hex?: string }) => set({ ...state, colours: state.colours.map((x, i) => (i === k ? { ...x, ...c } : x)) });
   return (
     <section className="ui-card cx-choices" aria-label="Size, yarn and colours">

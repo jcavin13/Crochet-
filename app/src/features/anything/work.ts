@@ -2,7 +2,7 @@
  * The page's heavy work, in a Web Worker (anything.worker.ts): the drawing or model cut into parts, the pattern written and checked, then put
  * together in 3D from its text and compared with what was wished for. Always the latest wish: an earlier one is dropped.
  */
-import { compareOutline, compareSurface, layAsPlanned, modelOf, planDrawing, planModel, readBack, readModel, shadow, ShapeError, shaping, skin, stoodUp, type AnyPlan, type Build, type DrawnPlan, type Likeness, type Making, type ModelPlan, type P2, type Skin, type Soup, type Stood } from '@/core/anything';
+import { compareOutline, compareSurface, layAsPlanned, modelOf, planDrawing, planModel, readBack, readModel, shadow, ShapeError, tallerBy, shaping, skin, stoodUp, type AnyPlan, type Build, type DrawnPlan, type Likeness, type Making, type ModelPlan, type P2, type Skin, type Soup, type Stood } from '@/core/anything';
 import type { Pattern } from '@/core/graph';
 import type { ClosedSurface, Network, StuffReport } from '@/core/sim';
 
@@ -12,7 +12,7 @@ export type Order = { file: string; name: string; data: ArrayBuffer } | Ask;
 
 export interface Mesh { X: Float32Array; T: Uint32Array }
 /** (what is sent to the page: nothing that cannot be copied) */
-export type SentPlan = Omit<AnyPlan, 'parts' | 'turned'> & { parts: { name: string; kind: number; bent: boolean }[] };
+export type SentPlan = Omit<AnyPlan, 'parts' | 'turned'> & { parts: { name: string; def: string; kind: number; bent: boolean }[] };
 export interface Made {
   key: string;
   plan: SentPlan; pattern: Pattern; problems: string[];
@@ -47,10 +47,17 @@ export async function make(ask: Ask, tell: (r: Reply) => void, pause: () => Prom
       model = planModel(stoodUp(soup, wish.stood, making.sizeCm), making, (say) => tell({ id, say }), (s) => tell({ id, seen: meshOf(s) })); plan = model.plan;
     }
     if (!(await pause())) return;
+    if (drawn?.build === 'turned' && plan.stitches <= TOO_MANY) {
+      // stuffing pulls a stepped outline together: tried once, and worked taller where it comes out too low
+      const job = shaping(readBack(plan.text).pattern, plan.params); while (job.run(performance.now() + step) === 'running') if (!(await pause())) return;
+      const got = skin(job.result()), taller = tallerBy(drawn.outline.line.map(drawn.toView), shadow(got, 0, 2));
+      if (taller !== 1 && wish.from === 'drawing') { drawn = planDrawing(wish.line, making, wish.build, { taller }); plan = drawn.plan; }
+      if (!(await pause())) return;
+    }
     const { pattern, problems } = readBack(plan.text), { parts, turned: _t, ...rest } = plan;
     void _t;
     const made: Made = {
-      key, pattern, problems, plan: { ...rest, parts: parts.map((p) => ({ name: p.name, kind: p.kind, bent: !!p.at })) }, shape: null, rotation: model ? [...model.back[0], ...model.back[2], ...model.back[1].map((v) => -v)] : rolled(drawn!),
+      key, pattern, problems, plan: { ...rest, parts: parts.map((p) => ({ name: p.name, def: p.def.name, kind: p.kind, bent: !!p.at })) }, shape: null, rotation: model ? [...model.back[0], ...model.back[2], ...model.back[1].map((v) => -v)] : rolled(drawn!),
       ...(drawn ? { drawing: { build: drawn.build, both: drawn.both, seen: drawn.seen } } : {}),
     };
     tell({ id, made, done: plan.stitches > TOO_MANY });
@@ -60,7 +67,8 @@ export async function make(ask: Ask, tell: (r: Reply) => void, pause: () => Prom
     if (!(await pause())) return;
     const got = layAsPlanned(job.result(), parts.length === 1 ? parts[0].at : undefined), T = skin(got), positions = Float32Array.from(got.positions);
     // (the parts' own networks have done their work; with them it could not be sent to the page)
-    const network = (got.network.project ? { ...got.network, project: { ...got.network.project, nets: [] } } : got.network) as Network, shape = { network, surfaces: got.surfaces, positions, report: got.report };
+    const { course: _c, ...plain } = got.network, network = (got.network.project ? { ...plain, project: { ...got.network.project, nets: [] } } : plain) as Network, shape = { network, surfaces: got.surfaces, positions, report: got.report };
+    void _c;
     if (drawn) {
       const u = drawn.view === 'front' ? 0 : 1, { likeness, moved } = compareOutline(drawn.outline.line.map(drawn.toView), shadow(T, u, 2)), lines = new Float32Array(6 * moved.length);
       // in the middle of the piece, seen from the front
@@ -68,7 +76,7 @@ export async function make(ask: Ask, tell: (r: Reply) => void, pause: () => Prom
       moved.forEach((p, k) => { const q = moved[(k + 1) % moved.length]; lines.set(u ? [deep, p[0], p[1], deep, q[0], q[1]] : [p[0], deep, p[1], q[0], deep, q[1]], 6 * k); });
       tell({ id, made: { ...made, shape, likeness, lines }, done: true });
     } else { const { likeness, moved } = compareSurface(model!.wish, T); tell({ id, made: { ...made, shape, likeness, over: meshOf(moved) }, done: true }); }
-  } catch (e) { tell({ id, error: e instanceof ShapeError ? e.message : `This one did not work out (${e instanceof Error ? e.message : String(e)}). Try another size, or a simpler shape.` }); }
+  } catch (e) { if (!(e instanceof ShapeError)) console.error(e); tell({ id, error: e instanceof ShapeError ? e.message : 'This one did not work out. Try another size, or a simpler shape.' }); }
 }
 const middle = (T: Float64Array, d: number) => { let a = Infinity, b = -Infinity; for (let k = d; k < T.length; k += 3) { a = Math.min(a, T[k]); b = Math.max(b, T[k]); } return (a + b) / 2; };
 /** The held piece in the picture, turned to lie as it was drawn. */

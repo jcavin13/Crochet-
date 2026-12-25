@@ -8,7 +8,7 @@
  *   compareOutline, compareSurface     what came out against what was wished for
  */
 export { evenly, ShapeError, type P2 } from './outline';
-export { planDrawing, type Build, type DrawnPlan } from './drawing';
+export { planDrawing, tallerBy, type Build, type DrawnPlan } from './drawing';
 export { planModel, stoodUp, type ModelPlan, type Stood } from './model';
 export { MAX_BYTES, MAX_TRIANGLES, readModel, type Soup } from './readmesh';
 export { anyText, inTerms, roleOf, type AnyPlan, type Making, type Part } from './plan';

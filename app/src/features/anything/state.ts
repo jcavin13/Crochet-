@@ -46,7 +46,7 @@ export const mirrored = (half: readonly P2[]): P2[] => [...half, ...[...half].re
 
 export const initialState = (): AnyState => ({ v: 1, from: 'drawing', line: onSheet(shapeOf('gingerbread')!.line), shape: 'gingerbread', mirror: true, build: 'auto', stood: { up: 'z', turn: 0 }, title: 'Gingerbread man', sizeCm: 18, yarnId: 'dk-3_4.0mm', gauges: {}, colours: COLOURS.slice(0, 2), units: 'cm', terms: 'US' });
 
-export const picked = (s: AnyState, id: string): AnyState => { const f = shapeOf(id)!; return { ...s, from: 'drawing', line: onSheet(f.line), shape: id, build: 'auto', title: f.label }; };
+export const picked = (s: AnyState, id: string): AnyState => { const f = shapeOf(id)!; return { ...s, from: 'drawing', line: onSheet(f.line), shape: id, build: 'auto', title: f.label, sizeCm: f.size }; };
 export const drawn = (s: AnyState, line: P2[]): AnyState => { const { shape, ...rest } = s; return { ...rest, from: 'drawing', line, title: shape && s.title === shapeOf(shape)?.label ? 'My drawing' : s.title }; };
 export const tried = (s: AnyState, id: string): AnyState => ({ ...s, from: 'model', model: id, stood: { up: 'z', turn: 0 }, title: modelOf(id)!.label });
 

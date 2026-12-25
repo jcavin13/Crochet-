@@ -159,7 +159,7 @@ export function cutUp(t: Tree3): Cut[] {
   };
   const best = (W: Way[], root: number) => { let b = W[0], v = -Infinity; for (const w of W) { const s = worth(t, w, all, done, root); if (s > v + 1e-6) { v = s; b = w; } } return b; };
   // (every way once: from its lower to its higher node)
-  take(best(t.nodes.flatMap((_, n) => ways(t, n).filter((w) => w.nodes[0] <= w.nodes[w.nodes.length - 1])), -1), -1);
+  take(best(t.nodes.flatMap((_, n) => (t.limbs.length && !at(t, n).length ? [] : ways(t, n)).filter((w) => w.nodes[0] <= w.nodes[w.nodes.length - 1])), -1), -1);
   return out;
 }
 

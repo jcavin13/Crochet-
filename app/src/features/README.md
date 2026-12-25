@@ -21,6 +21,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 | Design | `#/shawls` | `shawls/` | Lace shawls (`core/shawl`): shape first, then "Surprise me", the designs (pictures by `scripts/shawl-cards.mjs`) and the choices beside the picture. The plan and its quick drawing come from `shawl.worker.ts` at once; the trial on the blocking board (`trial.ts`) is the 3D view's own solve, run once in `sim/sim.worker.ts`, and gives both the verdict with the measures and the 3D picture (`SimView` prop `solved`). Tabs: pattern, chart, pinning plan, yarn; `?design=<id>`, `?saved=<id>` as for the balls |
 | Design | `#/ornaments/:shape?` | `ornaments/` | The other lace ornaments, on a cone, a bell, an egg or a jar (`core/form`), one page with the lace balls: the choice of shape (`ShapeBar.tsx`) stands on both. Built as `balls/` is, whose styles, "Surprise me" and 3D layers it shares; the worker's room (`room.ts`) serves both. `FormSheets.tsx` prints the card of a cone at true size; `?design=<id>`, `?saved=<id>` as for the balls |
 | Design | `#/animals` | `animals/` | Stuffed animals (`core/animal`): plans, checks and shapes in a Web Worker (`work.ts`, `useAnimal.ts`), every part remembered by its rounds; one 3D picture for the whole visit (`AnimalView.tsx`, `Scene3D` `keepView`); `?animal=<name>` starts with one, `?saved=<id>` opens a saved one again. Pictures: `scripts/animal-cards.mjs` |
+| Design | `#/anything` | `anything/` | Patterns from a drawn outline or a 3D model (`core/anything`): the sheet to draw on (`Pad.tsx`), the model (`View.tsx`), all work in a Web Worker (`work.ts`, `useAnything.ts`), the piece put together from its text and compared with the wish; `?shape=<id>`, `?model=<id>` start with one of the app's own. An opened file is never stored |
 | Design | `#/hats` | `hats/` | Hats from the crown down (`core/hat`); its own side drawing (`drawing.ts`) shows folded ribs, rolled edges, stripes and textures |
 | Patterns | `#/editor/:id?` (`#/pattern/:id?` redirects) | `editor/` | Workspace view "Editor" |
 | Patterns | `#/chart/:id?` | `chart/` | Workspace view "Chart" |
@@ -39,7 +40,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
   the menu has the designers behind them in the same order (`find.test.ts`).
 - `src/app/find.ts` is the search on Home and the Design page: words people use, and where they lead. A new designer adds its own; the
   test asks for every designer, animal, hat, ornament and kind of lace. Links it uses: `#/hats?style=<id>`, `#/blanket?made=rect|round|motif`,
-  `#/pixel?shape=flat|round`, `#/animals?animal=<name>`, `#/help/notation?at=<word>`.
+  `#/pixel?shape=flat|round`, `#/animals?animal=<name>`, `#/anything?shape=<id>`, `#/anything?model=<id>`, `#/help/notation?at=<word>`.
 - A new part is marked with the word "New" in the menu, on the Design page and on its own page; on small tiles with a dot
   (`LabelWithNew … dot`), and one line beside them says what it means (`NEW_WORDS`).
 
