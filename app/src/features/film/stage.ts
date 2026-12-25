@@ -283,7 +283,7 @@ export class GrowStage {
     }
     // the ball stands at the lower left edge of the picture and gets smaller
     const n = this.pos.length / 3, left = 1 - p.made(Math.min(t, p.grow)) / n, R = (0.05 + 0.075 * Math.cbrt(left)) * tan * d * Math.min(1, aspect * 1.2) * (1 - gone);
-    const home = c.clone().addScaledVector(s, -0.8 * tan * d * aspect).addScaledVector(u, -0.8 * tan * d);
+    const home = c.clone().addScaledVector(s, -0.8 * tan * d * aspect).addScaledVector(u, -0.76 * tan * d);
     const S = this.skein;
     S.group.visible = R > 1e-3 && here;
     if (S.group.visible) {
