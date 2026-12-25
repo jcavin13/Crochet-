@@ -41,6 +41,8 @@ export default function Grow({ pattern, params: given, title, solved }: GrowProp
 
 /** From which moment the piece is pulled out again: shown whole for a moment first. */
 const LEAD = 1.1, EMPTY = 0.9;
+/** A film of growing begins with the finished piece for this long: it is the picture that messengers and photo albums show of it. */
+const COVER = 0.8;
 
 function Player({ pattern, params, shape, title, onLost }: Required<Pick<GrowProps, 'pattern' | 'params' | 'title'>> & { shape: Shape; onLost: () => void }) {
   const palette = usePalette(), graph = pattern.graph;
@@ -141,7 +143,7 @@ function Player({ pattern, params, shape, title, onLost }: Required<Pick<GrowPro
         <p className="film-where" aria-hidden="true"><b>{where}</b><span>{count(Math.ceil(made))} of {count(graph.nodes.length)} stitches</span></p>
       </div>
       {saving && stage && gl.current ? (
-        <Save stage={stage} gl={gl.current} palette={palette} title={title} way={way} seconds={way === 'grow' ? end : begin / 1.25 + EMPTY} moment={(t) => (way === 'grow' ? t : Math.max(0, begin - 1.25 * t))} onClose={() => { now.current.dirty = true; setSaving(false); }} />
+        <Save stage={stage} gl={gl.current} palette={palette} title={title} way={way} seconds={way === 'grow' ? COVER + end : begin / 1.25 + EMPTY} moment={(t) => (way === 'grow' ? (t < COVER ? end : t - COVER) : Math.max(0, begin - 1.25 * t))} onClose={() => { now.current.dirty = true; setSaving(false); }} />
       ) : (
         <>
           <Slider label="Moment" min={0} max={Math.max(0.1, end)} step={0.05} value={Math.min(shown, end)} onChange={goTo} disabled={!stage} format={() => `${Math.floor(shown)} of ${Math.round(end)} s`} />
@@ -175,7 +177,7 @@ function Save({ stage, gl, palette, title, way, seconds, moment, onClose }: { st
       const m = moment(t);
       stage.draw({ t: m, undo: way === 'undo', whole: true }, w, h);
       // the name comes up with the finished piece, or when nothing is left
-      const card = way === 'grow' ? (m - p.grow - p.join - 0.5) / 0.7 : (t - seconds + EMPTY) / 0.4;
+      const card = way === 'grow' ? t < COVER ? 0 : (m - p.grow - p.join - 0.5) / 0.7 : (t - seconds + EMPTY) / 0.4;
       paintPoster(g, gl.domElement, w, h, palette, { line, name: named ? title : null }, p.made(Math.min(m, p.grow)) / stage.yarn.model.n, Math.max(0, Math.min(1, card)));
     };
     return { sheet, paint, w, h };

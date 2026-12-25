@@ -141,7 +141,7 @@ export class GrowStage {
     const v = new THREE.Vector3(), a = new THREE.Vector3(), t1 = Math.min(t, this.pace.grow);
     let k = 0;
     to.set(0, 0, 0);
-    const middle = Math.floor(this.pace.made(t1) - 1e-4);
+    const middle = Math.max(0, Math.floor(this.pace.made(t1) - 1e-4));
     for (let j = -2; j <= 2; j++) {
       const m = clamp(this.pace.made(clamp(t1 + 0.018 * j, 0, this.pace.grow)) - 1e-4, 0, Infinity), i = Math.floor(m);
       if (this.partOf && this.partOf[Math.min(i, this.partOf.length - 1)] !== this.partOf[Math.min(middle, this.partOf.length - 1)]) continue;
