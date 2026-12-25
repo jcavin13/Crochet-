@@ -28,7 +28,42 @@ describe('who comes from whom', () => {
 describe('a litter of animals', () => {
   it('version 0: golden hashes (they may change until the release; then the generator gets its next number)', () => {
     expect(BREED_VERSION).toBe(0);
-    expect([['dragon', 'bunny', 3], ['octopus', 'bear', 1], ['whale', 'sheep', 2], ['turtle', 'elephant', 1]].map(([a, b, n]) => litter(a as Species, b as Species, n as number).map((x) => `${x.design.title} ${fnv1a(planAnimal(x.design).text)}`))).toMatchInlineSnapshot();
+    expect([['dragon', 'bunny', 3], ['octopus', 'bear', 1], ['whale', 'sheep', 2], ['turtle', 'elephant', 1]].map(([a, b, n]) => litter(a as Species, b as Species, n as number).map((x) => `${x.design.title} ${fnv1a(planAnimal(x.design).text)}`))).toMatchInlineSnapshot(`
+      [
+        [
+          "Whistle the Drabbit c29a711e",
+          "Crouton the Bungon d30422a7",
+          "Puddle the Bundragon a3996ab8",
+          "Snowdrop the Bungon 50c736d5",
+          "Pickle the Drabbit e5e39e31",
+          "Biscuit the Drabunny 59d0c40c",
+        ],
+        [
+          "Trinket the Bearopus 21b6cfd8",
+          "Chutney the Bearopus e1fb2fcd",
+          "Puddle the Octobear 08a9d5a9",
+          "Crumpet the Octocub ac54c1e3",
+          "Pebble the Bearopus 7d2bbcf7",
+          "Tassel the Octocub fb1dcffa",
+        ],
+        [
+          "Conker the Sheewhale 992bdd93",
+          "Nutmeg the Sheefin bf4cf44f",
+          "Tumble the Whaleep 2beaf6f3",
+          "Pretzel the Whalamb 52ca13f4",
+          "Ribbon the Whaleep 35b69b05",
+          "Thimble the Sheefin a1b48517",
+        ],
+        [
+          "Nutmeg the Turphant a45099ba",
+          "Pompom the Turlephant a2ed726a",
+          "Porridge the Eleturtle 149d8975",
+          "Pickle the Turlephant 3996ecce",
+          "Acorn the Eleturtle 57a0afcb",
+          "Mitten the Eletle ecffc44f",
+        ],
+      ]
+    `);
   });
   it('six, with six names, the same whichever parent is named first, and other ones in the next litter', () => {
     const a = litter('dragon', 'bunny', 4), b = litter('bunny', 'dragon', 4), c = litter('dragon', 'bunny', 5);
@@ -80,7 +115,26 @@ describe('a litter of animals', () => {
 
 describe('a litter of doilies', () => {
   const P = paramSetById(DOILY_THREAD)!, young = (a: string, b: string, n: number) => [...doilyLitter(firstDoily(a)!, firstDoily(b)!, n)];
-  it('version 0: golden hashes', () => { expect(([['irish-rose', 'spiderweb', 1], ['leaf-rosette', 'shell-fan', 1]] as [string, string, number][]).map(([a, b, n]) => young(a, b, n).map((x) => `${x.title} ${fnv1a(x.result.text)}`))).toMatchInlineSnapshot(); });
+  it('version 0: golden hashes', () => { expect(([['irish-rose', 'spiderweb', 1], ['leaf-rosette', 'shell-fan', 1]] as [string, string, number][]).map(([a, b, n]) => young(a, b, n).map((x) => `${x.title} ${fnv1a(x.result.text)}`))).toMatchInlineSnapshot(`
+    [
+      [
+        "Irish Web 11a5d55f",
+        "Spider Rose e23c05d2",
+        "Irish Tide d3924495",
+        "Honeycomb Web a561a1dd",
+        "Spider Sunburst 89241d7c",
+        "Harbour Rose d1a2644a",
+      ],
+      [
+        "Leaf Fan 39964f76",
+        "Shell Rosette 2fe3150a",
+        "Leaf Aster eb1c70cd",
+        "Garden Fan 92562434",
+        "Shell Clover 34cb2fc5",
+        "Feather Rosette b365243e",
+      ],
+    ]
+  `); });
   for (const [a, b, n] of [['irish-rose', 'spiderweb', 1], ['tiered-star', 'petal-flower', 1], ['trtr-wheel', 'victorian-fans', 2], ['coaster', 'ridged-rosette', 1]] as [string, string, number][])
     it(`${a} with ${b}: six, each flat round by round, clean, with rounds of both parents`, () => {
       const six = young(a, b, n); expect(six).toHaveLength(6); expect(new Set(six.map((x) => x.title)).size).toBe(6);
