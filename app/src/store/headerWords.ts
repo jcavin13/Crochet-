@@ -2,7 +2,8 @@
 // exactly as written; these only change how a screen shows them.
 
 const WEIGHTS: Record<string, string> = {
-  lace: 'Lace', thread: 'Crochet cotton', fingering: 'Fingering', sport: 'Sport', dk: 'DK', worsted: 'Worsted', aran: 'Aran', bulky: 'Bulky', 'super-bulky': 'Super bulky', jumbo: 'Jumbo',
+  // (the names on the ball band, which the designers write: light-3 is DK, medium-4 worsted)
+  'super-fine': 'Fingering', fine: 'Sport', light: 'DK', medium: 'Worsted', lace: 'Lace', thread: 'Crochet cotton', fingering: 'Fingering', sport: 'Sport', dk: 'DK', worsted: 'Worsted', aran: 'Aran', bulky: 'Bulky', 'super-bulky': 'Super bulky', jumbo: 'Jumbo',
 };
 
 const notStated = (s?: string) => !s || /^not stated\b/i.test(s.trim());

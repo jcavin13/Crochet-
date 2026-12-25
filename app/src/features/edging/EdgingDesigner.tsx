@@ -2,7 +2,7 @@
 // row — with the repeat solved so every row divides evenly and keeps the strip's length.
 import { WrittenText } from '@/app/WrittenText';
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, Button, Card, Icon, IconButton, Input, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane } from '@/ui';
+import { Badge, Button, Card, Icon, IconButton, Input, Page, SegmentedControl, ShapeBadge, Slider, SplitPane } from '@/ui';
 import { paramsFile, type ParamSet } from '@/core/params';
 import {
   BODY_ORDER, CROSS_BANDS, CROSS_SHAPES, DEFAULT_CROSSWISE, EDGE_ORDER, EDGING_PRESET_GALLERY, GEN_LATEST, HEADINGS, LAYERS, bandWidth, generateEdging, planRows, solveRepeat,
@@ -12,8 +12,11 @@ import { ChartView } from '@/features/chart/ChartView';
 import { useSaveOpen, copyText, Stat } from '@/features/designer/DoilyDesigner';
 import { useDesignYarn } from '@/features/designer/yarn';
 import { formatLength } from '@/core/yarn';
-import { initialState, paramsOf, surprise, type EdgingUiState, type Mode } from './state';
+import { DesignerHeader, START_WORDS } from '@/app/DesignerHeader';
+import { listOnly, useUndo } from '@/app/useUndo';
+import { initialState, paramsOf, surprise, type EdgingUiState } from './state';
 import { DesignError, guarded } from '@/features/designer/guard';
+import { MiniChart } from '@/features/designer/MiniChart';
 import { FrozenNote, SeedNote } from '@/features/designer/contract';
 import { useFrozenText } from '@/app/frozen/frozen';
 import edgingTexts from '@/app/frozen/texts/edging';
@@ -137,7 +140,8 @@ function LengthControls({ spec, result, setLength }: { spec: EdgingSpec; result:
   );
 }
 
-export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setState: (s: EdgingUiState) => void }) {
+export function EdgingDesigner({ state, setState: store }: { state: EdgingUiState; setState: (s: EdgingUiState) => void }) {
+  const { set: setState, undo, redo } = useUndo(state, store, listOnly);
   const copy = useCopy();
   const [pane, setPane] = useState('design');
   const [show3d, setShow3d] = useState(false);
@@ -199,18 +203,18 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
         <DesignError
           message={made.error}
           onNewSeed={state.mode === 'random' ? () => setState(surprise(state, state.seed + 1)) : undefined}
+          onUndo={undo}
           onStartOver={() => setState(initialState)}
         />
       )}
       <FrozenNote chosen={shown} />
-      <SegmentedControl<Mode>
-        label="How to design" className="dz-modes" value={state.mode}
-        onChange={(mode) => (mode === 'random' && state.mode !== 'random' ? setState(surprise(state, state.seed)) : setState({ ...state, mode }))}
-        options={[{ value: 'build', label: 'Build' }, { value: 'random', label: 'Surprise me' }, { value: 'presets', label: 'Presets' }]}
-      />
+      {state.mode !== 'build' && (
+        <Button size="sm" variant="ghost" icon="chevron-left" className="dz-back" onClick={() => setState({ ...state, mode: 'build' })}>Back to my rows</Button>
+      )}
 
       {state.mode === 'presets' && (
         <div className="dz-presets">
+          <h2 className="dz-presets__title">{START_WORDS}</h2>
           {EDGING_PRESET_GALLERY.map((p) => (
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
@@ -221,7 +225,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
               <span className="dz-preset__blurb">{copy(p.blurb)}</span>
             </button>
           ))}
-          <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link tap-text" onClick={() => setState({ ...state, mode: 'build' })}>Build</button>, where every row can be changed.</p>
+          <p className="small muted">Picking a design loads it into <button type="button" className="dz-link tap-text" onClick={() => setState({ ...state, mode: 'build' })}>Build</button>, where every row can be changed.</p>
         </div>
       )}
 
@@ -344,6 +348,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
       </Card>
 
       <div className="dz-jump">
+        <MiniChart text={swatch.text} />
         {summary}
         <Button variant="primary" onClick={() => { setPane('result'); window.scrollTo({ top: 0 }); }}>Chart <Icon name="chevron-right" size={18} /></Button>
       </div>
@@ -432,11 +437,15 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
 
   return (
     <Page wide className="dz-page eg-page">
-      <PageHeader
-        kicker="Generative designer"
-        title="Edging designer"
-        description="Design an edging or an insertion worked lengthwise: a heading row on the foundation chain, body rows, a finishing row. The repeat is solved so every row divides evenly and keeps the strip's length; the result is ordinary notation."
-        actions={actions}
+      <DesignerHeader
+        page="edging" kind={spec.kind === 'insertion' ? 'insertion' : undefined} actions={actions}
+        start={{ pressed: state.mode === 'presets', onClick: () => { setState({ ...state, mode: state.mode === 'presets' ? 'build' : 'presets' }); setPane('design'); } }}
+        surprise={{ pressed: state.mode === 'random', title: 'A new edging: a random variation', onClick: () => setState(surprise(state, Math.floor(Math.random() * 1_000_000)), true) }}
+        history={{ undo, redo }}
+        how={<>
+          <p>An edging or an insertion is worked lengthwise: a heading row on the foundation chain, body rows, and a finishing row. The repeat is worked out so that every row divides evenly and keeps the length of the strip.</p>
+          <p><strong>{START_WORDS}</strong> opens the premade ones; <strong>Surprise me</strong> draws a heading, one to three body rows and a finishing row. Either can then be changed row by row.</p>
+        </>}
       />
       <SplitPane
         label="Edging designer" className="dz-split" columns="minmax(340px, 460px) minmax(0, 1fr)" active={pane} onActiveChange={setPane}

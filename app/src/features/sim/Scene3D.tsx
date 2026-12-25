@@ -6,8 +6,10 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OrbitControls as OrbitControlsImpl } from 'three/examples/jsm/controls/OrbitControls.js';
 import { boundsOf, nodeColor, picotLoops, PICOT_SEGS, roundColor, mix, segmentColor, type ColorInputs, type Segments, type Topology } from './topology';
-import type { ClosedSurface, Network } from '@/core/sim';
+import type { ClosedSurface, Network, ShownDetail } from '@/core/sim';
 import { Balloon } from './Balloon';
+import { Details } from './Details';
+import { Forms, type ShownForms } from './Forms';
 import { Filling, type Inside } from './Filling';
 import { YarnPiece } from './YarnPiece';
 import type { Look } from './look';
@@ -28,6 +30,10 @@ export interface Scene3DProps {
   fitKey: string;
   /** Re-fit automatically while the piece grows until the user moves the camera. */
   autoFit: boolean;
+  /** When the piece changes under the same `fitKey`: it is seen from where it was, as large and as far round as the viewer has turned it. */
+  keepView?: boolean;
+  /** Degrees the piece has been turned by buttons, to its right: a change turns it by the difference, from wherever it is seen. */
+  spin?: number;
   /** Camera elevation above the piece's plane, degrees. */
   elevation?: number;
   /** Degrees round the piece from which it is first seen; default 0. */
@@ -43,8 +49,16 @@ export interface Scene3DProps {
   filling?: ClosedSurface[] | null;
   /** On a ball: the balloon (mm, a colour), round the origin. */
   balloon?: { radius: number; color: string } | null;
+  /** On a form: the forms the lace lies on. */
+  forms?: ShownForms | null;
+  /** The lace lies on a form with a tip, shown or not: from its middle to its edge. */
+  tip?: number;
   /** what the gaps show; default the stuffing */
   inside?: Inside;
+  /** A stuffed animal, worked too tightly for stuffing to show: its gaps are drawn in the yarn's own colour. */
+  tight?: boolean;
+  /** A stuffed animal: its eyes and embroidery, and the yarn of every colour key. */
+  details?: { list: ShownDetail[]; colours: ReadonlyMap<string, string> } | null;
 }
 
 function Overlay({ segs, rotation, color, opacity = 0.45, lift = -0.05, order = -1 }: { segs: Float32Array; rotation: number[]; color: [number, number, number]; opacity?: number; lift?: number; order?: number }) {
@@ -264,12 +278,35 @@ export function aim(camera: THREE.PerspectiveCamera, controls: OrbitControlsImpl
   if (controls) { controls.target.set(...target); controls.update(); } else camera.lookAt(...target);
 }
 
-function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation = 35, turn = 0, distance = 1 }: Pick<Scene3DProps, 'topology' | 'positions' | 'rotation' | 'fitKey' | 'autoFit' | 'elevation' | 'turn' | 'distance'>) {
+/**
+ * Another piece in place of the one before: the camera goes on looking from the same side, at the same place in it and as close, so
+ * that it stands as large in the picture. A drag that is going on is not disturbed. False when nothing has to move.
+ */
+export function follow(camera: THREE.PerspectiveCamera, controls: Pick<OrbitControlsImpl, 'target'> | null, was: { c: readonly [number, number, number]; r: number }, now: { c: readonly [number, number, number]; r: number }): boolean {
+  const k = now.r / was.r;
+  if (!controls || !Number.isFinite(k) || k <= 0 || (k === 1 && was.c.every((v, i) => v === now.c[i]))) return false;
+  const off = camera.position.clone().sub(controls.target).multiplyScalar(k);
+  controls.target.set(...([0, 1, 2].map((i) => now.c[i] + k * (controls.target.getComponent(i) - was.c[i])) as [number, number, number]));
+  camera.position.copy(controls.target).add(off);
+  camera.near *= k; camera.far *= k; camera.updateProjectionMatrix();
+  return true;
+}
+
+function CameraRig({ topology, positions, rotation, fitKey, autoFit, keepView, spin = 0, elevation = 35, turn = 0, distance = 1 }: Pick<Scene3DProps, 'topology' | 'positions' | 'rotation' | 'fitKey' | 'autoFit' | 'keepView' | 'spin' | 'elevation' | 'turn' | 'distance'>) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null;
   const invalidate = useThree((s) => s.invalidate);
   const touched = useRef(false);
-  const lastFit = useRef<{ key: string; r: number; controls: boolean } | null>(null);
+  const spun = useRef(spin);
+  useEffect(() => {
+    const by = spin - spun.current; spun.current = spin;
+    if (!by || !controls) return;
+    touched.current = true;
+    // (the piece turns to its right when the camera goes round it to the left)
+    camera.position.sub(controls.target).applyAxisAngle(UP, (-by * Math.PI) / 180).add(controls.target);
+    controls.update(); invalidate();
+  }, [spin, camera, controls, invalidate]);
+  const lastFit = useRef<{ key: string; r: number; controls: boolean } | null>(null), seen = useRef<{ c: [number, number, number]; r: number } | null>(null);
 
   useEffect(() => {
     if (!controls) return;
@@ -282,7 +319,9 @@ function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation =
     if (!positions) return;
     const b = boundsOf(positions, topology.nParticles, rotation);
     if (!b) return;
-    const fit = needsFit(lastFit.current, fitKey, b.r, !!controls, !!autoFit, touched.current);
+    const fit = needsFit(lastFit.current, fitKey, b.r, !!controls, !!autoFit, touched.current), was = seen.current;
+    seen.current = { c: [b.c[0], b.c[1], b.c[2]], r: b.r };
+    if (keepView && was && fit !== 'new') { if (follow(camera, controls, was, seen.current)) invalidate(); return; }
     if (fit === 'none') return;
     if (fit === 'new') touched.current = false;
     lastFit.current = { key: fitKey, r: b.r, controls: !!controls };
@@ -296,7 +335,7 @@ function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation =
     camera.updateProjectionMatrix();
     aim(camera, controls, cameraAt(b.c, dist, elev, (turn * Math.PI) / 180), b.c);
     invalidate();
-  }, [positions, rotation, fitKey, autoFit, elevation, turn, distance, topology, camera, controls, invalidate]);
+  }, [positions, rotation, fitKey, autoFit, keepView, elevation, turn, distance, topology, camera, controls, invalidate]);
   return null;
 }
 
@@ -343,18 +382,20 @@ export default function Scene3D(props: Scene3DProps) {
       style={{ touchAction: 'none' }}
     >
       {yarn ? (
-        <YarnPiece network={props.network!} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} settled={props.settled !== false} />
+        <YarnPiece network={props.network!} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} settled={props.settled !== false} tip={props.tip} />
       ) : (<>
       <hemisphereLight args={[palette.dark ? 0xc8ccd8 : 0xffffff, palette.dark ? 0x3a3128 : 0xb8a58a, palette.dark ? 1.5 : 1.7]} />
       <directionalLight position={[40, 80, 60]} intensity={palette.dark ? 1.4 : 1.6} />
       <directionalLight position={[-60, -20, -40]} intensity={0.35} />
       <Piece topology={props.topology} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} />
       </>)}
-      {props.filling && props.positions && <Filling surfaces={props.filling} positions={props.positions} rotation={props.rotation} inset={FILLING_INSET * props.topology.wbar} dark={palette.dark} inside={props.inside} />}
+      {props.filling && props.positions && <Filling surfaces={props.filling} positions={props.positions} rotation={props.rotation} inset={FILLING_INSET * props.topology.wbar} dark={palette.dark} inside={props.inside} yarn={props.tight ? props.colors.yarn : undefined} />}
+      {props.details && props.positions && <Details details={props.details.list} rotation={props.rotation} wbar={props.topology.wbar} colours={props.details.colours} />}
       {props.balloon && <Balloon radius={props.balloon.radius} color={props.balloon.color} />}
+      {props.forms && <Forms {...props.forms} rotation={props.rotation} />}
       {props.overlay && <Overlay segs={props.overlay} rotation={props.rotation} color={props.colors.palette.flat} />}
       {props.marks && <Overlay segs={props.marks} rotation={props.rotation} color={props.colors.palette.highlight} opacity={1} lift={0.3} order={2} />}
-      <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} elevation={props.elevation} turn={props.turn} distance={props.distance} />
+      <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} keepView={props.keepView} spin={props.spin} elevation={props.elevation} turn={props.turn} distance={props.distance} />
       <Controls damping={!reduced} />
     </Canvas>
   );

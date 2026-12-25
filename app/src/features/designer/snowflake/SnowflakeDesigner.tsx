@@ -21,7 +21,10 @@ import {
 } from '@/core/generate/snowflake';
 import { RoundGlyph } from '../Thumbs';
 import { Stat, copyText, useSaveOpen } from '../DoilyDesigner';
-import { DesignerHeader, QuickButton } from '../Header';
+import { DesignerHeader, START_WORDS } from '@/app/DesignerHeader';
+import { useUndo } from '@/app/useUndo';
+import { kindLine } from '../Header';
+import { MiniPic, useNarrow } from '../MiniChart';
 import { FrozenNote, SeedNote } from '../contract';
 import { useFrozenText } from '@/app/frozen/frozen';
 import snowflakeTexts from '@/app/frozen/texts/snowflake';
@@ -77,11 +80,13 @@ function useGallery(seed: number, count: number, base: SnowflakeSpec | undefined
   return st?.key === key ? st.items : null;
 }
 
-export default function SnowflakeDesigner({ state, setState, kindSwitch }: { state: SnowState; setState: (s: SnowState) => void; kindSwitch: ReactNode }) {
+export default function SnowflakeDesigner({ state, setState: store, kindSwitch }: { state: SnowState; setState: (s: SnowState) => void; kindSwitch: ReactNode }) {
   const copy = useCopy();
+  const { set: setState, undo, redo } = useUndo(state, store);
   const [search, setSearch] = useSearchParams();
   const view: View = VIEWS.includes(search.get('view') as View) ? (search.get('view') as View) : 'preview';
   const setView = (v: View) => { const n = new URLSearchParams(search); n.set('view', v); setSearch(n, { replace: true }); };
+  const narrow = useNarrow();
   const [pane, setPane] = useState(search.get('view') ? 'result' : 'design');
   const [blocked, setBlocked] = useState(true);
   const [onTable, setOnTable] = useState(true);
@@ -123,7 +128,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
     drawing.current?.stop();
     setWanted(seed);
     drawing.current = runJob(pool, { kind: 'snowflake', seed, wish: constraints, paramsId: state.paramsId }, {
-      done: (s) => { drawing.current = null; setWanted(null); patch({ seed, spec: s }); },
+      done: (s) => { drawing.current = null; setWanted(null); setState({ ...state, seed, spec: s }, true); },
       error: (m) => {
         console.error('[snowflake] surprise failed', m);
         drawing.current = null; setWanted(null);
@@ -243,6 +248,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
         <DesignError
           message={made.error}
           onNewSeed={() => surprise()}
+          onUndo={undo}
           onStartOver={() => setState(initialSnow)}
         />
       )}
@@ -312,7 +318,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
       </Card>
 
       <Card className="dz-card stack">
-        <div className="dz-card__head"><span className="dz-label">Surprise me</span><span className="small muted">style and size for new ideas and the gallery</span></div>
+        <div className="dz-card__head"><span className="dz-label">What “Surprise me” draws</span><span className="small muted">style and size, for the variations too</span></div>
         <Slider label="Delicate ↔ bold" min={0} max={1} step={0.05} value={state.bold} format={(v) => (v < 0.34 ? 'delicate' : v > 0.66 ? 'bold' : 'balanced')} onChange={(v) => patch({ bold: v })} />
         <Slider label="Rounded ↔ spiky" min={0} max={1} step={0.05} value={state.spiky} format={(v) => (v < 0.34 ? 'rounded' : v > 0.66 ? 'spiky' : 'balanced')} onChange={(v) => patch({ spiky: v })} />
         <Slider label="Plain ↔ ornate" min={0} max={1} step={0.05} value={state.ornate} format={(v) => (v < 0.34 ? 'plain' : v > 0.66 ? 'ornate' : 'balanced')} onChange={(v) => patch({ ornate: v })} />
@@ -323,10 +329,6 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
           <Button variant="primary" icon="sparkle" onClick={() => surprise()}>Surprise me</Button>
         </div>
         <SeedNote seed={state.seed} />
-        <div className="dz-label">Presets</div>
-        <div className="sf-chips">
-          {[...SNOWFLAKE_PRESETS, ...SNOWFLAKE_BRANCH_PRESETS].map((p) => <button key={p.id} type="button" className="dz-toggle" title={copy(p.blurb)} onClick={() => patch({ spec: p.spec })}>{p.label}</button>)}
-        </div>
       </Card>
 
       <Card className="dz-card stack">
@@ -345,6 +347,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
       </Card>
 
       <div className="dz-jump">
+        {narrow && <MiniPic><SnowPreview shape={sh} size="100%" /></MiniPic>}
         <span className="dz-summary">{checkOk ? <Badge tone="ok" title="Predicted from the pattern, not measured">should block crisply</Badge> : <Badge tone="warning">needs a look</Badge>}<span title="Estimated, not measured">≈ {cm(sh.acrossMm)} across</span></span>
         <Button variant="primary" onClick={() => { setPane('result'); window.scrollTo({ top: 0 }); }}>Snowflake <Icon name="chevron-right" size={18} /></Button>
       </div>
@@ -490,19 +493,17 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
   return (
     <Page wide className="dz-page sf-page">
       <DesignerHeader
-        title="Snowflake designer"
+        page="lace" kind="snowflake" line={kindLine('snowflake')} picker={kindSwitch}
         actions={actions}
-        kind={kindSwitch}
-        tools={<>
-          <QuickButton icon="grid" onClick={() => setPresetsOpen(true)}>Presets</QuickButton>
-          <QuickButton icon="sparkle" title="A new snowflake: a random variation, in the style set under Surprise me" onClick={() => { surprise(); setPane('design'); }}>Surprise me</QuickButton>
-        </>}
+        start={{ onClick: () => setPresetsOpen(true) }}
+        surprise={{ busy: isDrawing, title: 'A new snowflake: a random variation, in the style set under “What Surprise me draws”', onClick: () => surprise() }}
+        history={{ undo, redo }}
         how={<>
           <p>Small pointed lace motifs in crochet thread: a flat centre and body, then arms with picot, trefoil or bobble tips and side branches.</p>
           <p>The centre and body are sized so that they should lie flat. The arms are pointed, so they are judged instead by the shape they should take when pinned out to block, with a template to print and pin to. Sizes are estimated from typical stitch sizes, not measured.</p>
         </>}
       />
-      <Dialog open={presetsOpen} onClose={() => setPresetsOpen(false)} title="Snowflake presets" sheet>
+      <Dialog open={presetsOpen} onClose={() => setPresetsOpen(false)} title={START_WORDS} sheet>
         <div className="dz-presets">
           {[...SNOWFLAKE_PRESETS, ...SNOWFLAKE_BRANCH_PRESETS].map((p) => (
             <button key={p.id} type="button" className="dz-preset" onClick={() => { patch({ spec: p.spec }); setPresetsOpen(false); setPane('design'); }}>

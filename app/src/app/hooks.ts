@@ -49,6 +49,8 @@ export type CurrentPattern = {
   id: string | undefined;
   /** The id the route itself resolves to: `id`, unless `resolve` replaced it. */
   routeId: string | undefined;
+  /** false when neither the address nor an earlier visit names a pattern: `id` is then only an example (NoPatternYet). */
+  chosen: boolean;
   /** 'loading' while the user library hydrates, 'missing' for an unknown id. */
   status: 'ready' | 'loading' | 'missing';
   record: PatternRecord | BuiltinRecord | undefined;
@@ -100,6 +102,7 @@ export function useCurrentPattern(resolve?: (routeId: string | undefined) => str
   const param = params.id || undefined;
   const lastValid = lastId && (builtinById[lastId] || userRecords[lastId] || !hydrated) ? lastId : undefined;
   const routeId = param ?? lastValid ?? defaultPatternId;
+  const chosen = !!(param ?? lastValid);
   const id = resolve ? resolve(routeId) : routeId;
   const record = id ? builtinById[id] ?? userRecords[id] : undefined;
   const status: CurrentPattern['status'] = record ? 'ready' : !hydrated ? 'loading' : 'missing';
@@ -109,8 +112,8 @@ export function useCurrentPattern(resolve?: (routeId: string | undefined) => str
   const pattern = record?.graph ?? compiled.pattern;
 
   useEffect(() => {
-    if (record && id && id !== useSettings.getState().lastPatternId) useSettings.getState().set({ lastPatternId: id });
-  }, [id, record]);
+    if (chosen && record && id && id !== useSettings.getState().lastPatternId) useSettings.getState().set({ lastPatternId: id });
+  }, [id, record, chosen]);
 
   const readOnly = !!record?.readOnly;
   const setText = useCallback((t: string) => { if (id && !readOnly) useLibrary.getState().setText(id, t); }, [id, readOnly]);
@@ -123,7 +126,7 @@ export function useCurrentPattern(resolve?: (routeId: string | undefined) => str
   }, [record, navigate, base]);
 
   return {
-    id, routeId, status, record, text, pattern,
+    id, routeId, chosen, status, record, text, pattern,
     // an imported graph-only record has placeholder text; its diagnostics would be noise
     diagnostics: record?.graph ? [] : compiled.diagnostics,
     pending: compiled.pending, readOnly, setText, duplicate, select,
@@ -137,7 +140,7 @@ export type StitchParamSet = {
   id: string; label: string; yarn_weight?: string; hook_mm?: number; status?: string; provenance?: string;
   stitches: Record<string, StitchParam>;
 };
-export type StitchParamsFile = { version: string; units: string; default_set: string; sets: StitchParamSet[] };
+export type StitchParamsFile = { version: string; units: string; default_set: string; sets: StitchParamSet[]; open_sets: StitchParamSet[] };
 
 const paramsFile = stitchParams as unknown as StitchParamsFile;
 
@@ -151,7 +154,7 @@ export function useStitchParams(hint?: Pattern | string) {
   const fromHint = typeof hint === 'string'
     ? (hint.includes('\n') || hint.includes(':') ? readHeaders(hint).params : hint)
     : (hint?.meta?.params as string | undefined);
-  const byId = (id?: string) => paramsFile.sets.find((s) => s.id === id);
+  const byId = (id?: string) => paramsFile.sets.find((s) => s.id === id) ?? paramsFile.open_sets.find((s) => s.id === id);
   const selected = (setting !== 'auto' && byId(setting)) || byId(fromHint) || byId(paramsFile.default_set) || paramsFile.sets[0];
   const setSelectedId = useCallback((id: string) => useSettings.getState().set({ paramsSet: id }), []);
   return {

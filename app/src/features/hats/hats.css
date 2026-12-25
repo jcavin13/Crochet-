@@ -1,6 +1,6 @@
 /* Hat designer (prefix ht-) */
-.ht-page .dz-head__tools { gap: var(--s-2) var(--s-3); }
-.ht-seed { margin: 0 0 var(--s-2); }
+.ht-seed { margin: 0; }
+.ht-start { margin: 0 0 var(--s-2); }
 .ht-h2 { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 600; margin: 0; }
 .ht-card { display: flex; flex-direction: column; gap: var(--s-3); }
 .ht-note, .ht-why { margin: 0; font-size: var(--text-sm); color: var(--ink-2); line-height: 1.45; }

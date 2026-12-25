@@ -168,6 +168,8 @@ export interface YarnFrames {
   ok: Uint8Array;
   /** per particle that is a magic ring: its drawn radius */
   ringR: Float32Array;
+  /** magic rings that lie on the tip of a form: the way up from it (unit vector). Their stitches begin on the ring and go down from it. */
+  onTip: ReadonlyMap<number, readonly [number, number, number]>;
 }
 
 const len3 = (a: Float32Array, o: number) => Math.hypot(a[o], a[o + 1], a[o + 2]);
@@ -178,8 +180,8 @@ function unit(a: Float32Array, o: number): boolean {
   return true;
 }
 
-/** Place the frames. `positions` are the simulator's, `R` the view's row-major rotation. */
-export function placeFrames(m: YarnModel, positions: ArrayLike<number>, R: number[]): YarnFrames {
+/** Place the frames. `positions` are the simulator's, `R` the view's row-major rotation; `tip`: the piece lies on a form whose tip is this wide from its middle. */
+export function placeFrames(m: YarnModel, positions: ArrayLike<number>, R: number[], tipR = 0): YarnFrames {
   const { n, nParticles: P } = m;
   const pos = new Float32Array(3 * P);
   for (let p = 0; p < P; p++) {
@@ -310,5 +312,16 @@ export function placeFrames(m: YarnModel, positions: ArrayLike<number>, R: numbe
     const want = Math.max(1.5 * m.r, (ringR[p] * 2.7 * m.r) / (2 * Math.PI));
     ringR[p] = Number.isFinite(reach[p]) ? Math.max(0.8 * m.r, Math.min(m.ringPadded[p] ? reach[p] : Math.max(want, reach[p] > want * 1.4 ? reach[p] : 0), reach[p])) : want;
   }
-  return { model: m, pos, tip, C, U, N, rad, gapPrev, gapNext, ok, ringR };
+  // on a tip the ring is as wide as that, and does not float over stitches that go down all round it
+  const onTip = new Map<number, readonly [number, number, number]>();
+  if (tipR > 0) for (let p = 0; p < P; p++) if (m.ring[p] && has(p)) {
+    let x = 0, y = 0, z = 0, k = 0;
+    for (let i = 0; i < n; i++) for (let q = m.legStart[i]; q < m.legStart[i + 1]; q++) if (m.legAt[q] === p && ok[i]) {
+      const u = pos[3 * i] - pos[3 * p], v = pos[3 * i + 1] - pos[3 * p + 1], w = pos[3 * i + 2] - pos[3 * p + 2], d = Math.hypot(u, v, w) || 1;
+      x -= u / d; y -= v / d; z -= w / d; k++;
+    }
+    const all = Math.hypot(x, y, z);
+    if (k > 2 && all > 0.5 * k) { onTip.set(p, [x / all, y / all, z / all]); ringR[p] = tipR + 0.4 * m.r; }
+  }
+  return { model: m, pos, tip, C, U, N, rad, gapPrev, gapNext, ok, ringR, onTip };
 }

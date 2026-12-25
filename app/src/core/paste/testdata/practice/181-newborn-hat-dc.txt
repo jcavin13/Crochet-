@@ -1,0 +1,19 @@
+kind: hats
+---- pasted
+Baby hat, 0-3 months
+Hook 4 mm, DK yarn
+MR
+R1 11 dc into ring, join with sl st
+R2 ch 2 (not a stitch), 2 dc in each, join
+R3 ch 2, (dc 1, 2 dc in next) around, join
+R4 ch 2, (dc 2, 2 dc in next) around, join
+R5-R10 ch 2, dc in each, join
+R11 ch 1, sc in each, join, FO
+---- means
+notation: 2
+Rnd 1: mr, 11 dc in ring, join. (11)
+Rnd 2: ch 2 (does not count as st), 2 dc in each st around, join. (22)
+Rnd 3: ch 2 (does not count as st), *dc in next st, 2 dc in next st* x11, join. (33)
+Rnd 4: ch 2 (does not count as st), *dc in next 2 sts, 2 dc in next st* x11, join. (44)
+Rnds 5-10: ch 2 (does not count as st), dc in each st around, join. (44)
+Rnd 11: ch 1, sc in each st around, join. (44) Fasten off.

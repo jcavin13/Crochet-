@@ -1,9 +1,10 @@
 // Navigation model: five main destinations (the phone's bottom tabs, the desktop rail) and the
-// pages inside each. Every route of the app belongs to exactly one page here, so the shell can show
+// pages inside each. Home starts things, Design makes them, Patterns keeps them (one's own, the vintage ones, and the open one in
+// its three views), the Counter follows them. Every route of the app belongs to exactly one page here, so the shell can show
 // the right tab as active and the right title, including pages told apart by their query string
 // (#/designer?kind=snowflake is the snowflake designer, inside Design).
 import type { IconName } from '@/ui';
-import { BALLS_IS_NEW, HATS_IS_NEW, PIXEL_IS_NEW } from './newFeatures';
+import { ANIMALS_IS_NEW, BALLS_IS_NEW, HATS_IS_NEW, ORNAMENTS_ARE_NEW, PASTE_IS_NEW, PIXEL_IS_NEW, SHAWLS_ARE_NEW } from './newFeatures';
 
 export type TabKey = 'home' | 'design' | 'pattern' | 'counter' | 'settings';
 
@@ -11,14 +12,14 @@ export type MainTab = {
   key: TabKey;
   label: string;
   icon: IconName;
-  /** where the tab goes (the Pattern tab goes back to the last pattern page instead, see Layout) */
+  /** where the tab goes */
   path: string;
 };
 
 export const TABS: MainTab[] = [
   { key: 'home', label: 'Home', icon: 'home', path: '/' },
   { key: 'design', label: 'Design', icon: 'sparkle', path: '/design' },
-  { key: 'pattern', label: 'Pattern', icon: 'pattern', path: '/editor' },
+  { key: 'pattern', label: 'Patterns', icon: 'pattern', path: '/library' },
   { key: 'counter', label: 'Counter', icon: 'counter', path: '/counter' },
   { key: 'settings', label: 'Settings', icon: 'gear', path: '/settings' },
 ];
@@ -56,34 +57,58 @@ export const LACE_KINDS = [
 ] as const;
 export type LaceKind = (typeof LACE_KINDS)[number]['kind'];
 
+/**
+ * What the page of the amigurumi shapes (/amigurumi) is called in the menu, on its page, on the Design page and in the search. To call it
+ * "Amigurumi" again, write that here; the words beside the name follow by themselves.
+ */
+export const SHAPES_NAME: string = 'Amigurumi';
+/** What it makes, with the word "amigurumi" where the name does not say it. */
+export const SHAPES_SAY = /amigurumi/i.test(SHAPES_NAME) ? 'Balls, eggs, cones and bodies' : 'Amigurumi balls, eggs, cones and bodies';
+
 export const NAV: NavItem[] = [
   // Home
   { key: 'home', tab: 'home', path: '/', label: 'Home', icon: 'home', blurb: 'Your patterns, examples and the vintage collection', match: (p) => seg(p) === '' },
-  { key: 'library', tab: 'home', path: '/library', label: 'Library', icon: 'library', sub: true, blurb: 'All your patterns and every built-in pattern, with search', match: is('library') },
-  { key: 'vintage', tab: 'home', path: '/vintage', label: 'Vintage patterns', short: 'Vintage', icon: 'vintage', sub: true, blurb: 'Doilies, rosettes and stars from old pattern books, with their original text', match: is('vintage') },
-  { key: 'techniques', tab: 'home', path: '/techniques', label: 'Techniques', icon: 'hook', sub: true, blurb: 'The techniques found in the vintage patterns, and where each comes from', match: is('techniques') },
-  { key: 'help', tab: 'home', path: '/help/notation', label: 'How to write a pattern', short: 'Notation guide', icon: 'help', blurb: 'The way patterns are written in this app, with examples', match: is('help') },
-  // a shared pattern (a link that carries the text), under Home until it is saved
-  { key: 'shared', tab: 'home', path: '/shared', label: 'Shared pattern', short: 'Shared', icon: 'download', blurb: 'A pattern someone shared as a link', match: is('shared') },
   // Design
   { key: 'design', tab: 'design', path: '/design', label: 'Design', icon: 'sparkle', blurb: 'Make a new pattern from a few choices', match: is('design') },
-  { key: 'lace', tab: 'design', path: '/designer', label: 'Round lace', icon: 'doily', sub: true, blurb: 'Doilies, snowflakes and mandalas, worked in the round from the centre', match: is('designer') },
-  { key: 'balls', tab: 'design', path: '/balls', label: 'Lace balls', icon: 'ball', sub: true, isNew: BALLS_IS_NEW, blurb: 'Ornament balls in fine cotton, stiffened over a balloon: stars, scales, nets and spirals, sized to the ball', match: is('balls') },
-  { key: 'motifs', tab: 'design', path: '/motifs', label: 'Motifs', icon: 'grid', sub: true, blurb: 'Granny squares, hexagons and other motifs, then laid out into a blanket, scarf or bunting', match: is('motifs') },
-  { key: 'blanket', tab: 'design', path: '/blanket', label: 'Blankets', icon: 'blanket', sub: true, blurb: 'Blankets sized from your gauge: in rows with a border, in the round, or from motifs', match: is('blanket') },
-  { key: 'edging', tab: 'design', path: '/edging', label: 'Edgings', icon: 'edging', sub: true, blurb: 'Lace edgings and insertions worked lengthwise, with repeats that fit your length', match: is('edging') },
-  { key: 'amigurumi', tab: 'design', path: '/amigurumi', label: 'Amigurumi', icon: 'ami', sub: true, blurb: 'Draw a rounded shape — ball, egg, cone, body — and get its counts round by round', match: is('amigurumi') },
-  { key: 'hats', tab: 'design', path: '/hats', label: 'Hats', icon: 'hat', sub: true, isNew: HATS_IS_NEW, blurb: 'Hats worked from the crown down for any head: beanies, caps with a rib, bucket and sun hats', match: is('hats') },
-  { key: 'pixel', tab: 'design', path: '/pixel', label: 'Pixel grid', icon: 'pixel', sub: true, isNew: PIXEL_IS_NEW, blurb: 'Tapestry, corner-to-corner, filet lace and relief stitch pictures on rectangular or round grids', match: is('pixel') },
+  // (the order here is the order of the menu, of Home and of the Design page: by what people make, see makes.ts)
+  // Lace for the home
+  { key: 'lace', tab: 'design', path: '/designer', label: 'Round lace', icon: 'doily', sub: true, blurb: 'Doilies, snowflakes and mandalas, worked from the centre out.', match: is('designer') },
+  { key: 'edging', tab: 'design', path: '/edging', label: 'Edgings', icon: 'edging', sub: true, blurb: 'Lace edgings and insertions to sew on, in the length you need.', match: is('edging') },
+  // Blankets and squares
+  { key: 'motifs', tab: 'design', path: '/motifs', label: 'Squares and motifs', short: 'Squares', icon: 'grid', sub: true, blurb: 'Granny squares, hexagons and other shapes, to join into a blanket, scarf or bunting.', match: is('motifs') },
+  { key: 'blanket', tab: 'design', path: '/blanket', label: 'Blankets', icon: 'blanket', sub: true, blurb: 'In rows with a border, in the round, or from granny squares, in the size you need.', match: is('blanket') },
+  // Ornaments
+  // (the lace balls and the other shapes are one page with a choice of shape; the balls keep the address they had)
+  { key: 'balls', tab: 'design', path: '/ornaments', label: 'Lace ornaments', icon: 'ball', sub: true, isNew: BALLS_IS_NEW || ORNAMENTS_ARE_NEW, blurb: 'Balls, trees, bells, eggs, icicles, angels and lantern covers in stiffened lace.', match: is('balls', 'ornaments') },
+  // To wear
+  { key: 'hats', tab: 'design', path: '/hats', label: 'Hats', icon: 'hat', sub: true, isNew: HATS_IS_NEW, blurb: 'Beanies, caps, bucket and sun hats for any head, from the crown down.', match: is('hats') },
+  { key: 'shawls', tab: 'design', path: '/shawls', label: 'Lace shawls', icon: 'shawl', sub: true, isNew: SHAWLS_ARE_NEW, blurb: 'Triangles, half circles and crescents to wrap in, with a plan for pinning them out.', match: is('shawls') },
+  // Toys
+  { key: 'animals', tab: 'design', path: '/animals', label: 'Stuffed animals', short: 'Animals', icon: 'paw', sub: true, isNew: ANIMALS_IS_NEW, blurb: 'Bear, bunny, cat and thirteen more. Change ears, tail, size and colours.', match: is('animals') },
+  { key: 'amigurumi', tab: 'design', path: '/amigurumi', label: SHAPES_NAME, short: SHAPES_NAME.replace(/^Stuffed s/, 'S'), icon: 'ami', sub: true, blurb: `${SHAPES_SAY}: draw the outline, get the count of every round.`, match: is('amigurumi') },
+  // Pictures
+  { key: 'pixel', tab: 'design', path: '/pixel', label: 'Pixel pictures', short: 'Pixels', icon: 'pixel', sub: true, isNew: PIXEL_IS_NEW, blurb: 'Pictures square by square, flat or round: tapestry, corner-to-corner, mosaic, filet.', match: is('pixel') },
+  // Patterns: my own with the examples, the vintage collection, ways to bring one in
+  { key: 'library', tab: 'pattern', path: '/library', label: 'My patterns', icon: 'library', sub: true, blurb: 'What you have saved, and every example, with search', match: is('library') },
+  { key: 'vintage', tab: 'pattern', path: '/vintage', label: 'Vintage patterns', short: 'Vintage', icon: 'vintage', sub: true, blurb: 'Doilies, rosettes and stars from old pattern books, with their original text', match: is('vintage') },
+  // (not in the menu: the techniques belong to the vintage patterns and are reached from there; pasting is one of the ways of "New pattern")
+  { key: 'techniques', tab: 'pattern', path: '/techniques', label: 'Techniques', icon: 'hook', blurb: 'The techniques found in the vintage patterns, and where each comes from', match: is('techniques') },
+  { key: 'paste', tab: 'pattern', path: '/paste', label: 'Paste in', short: 'Paste in', icon: 'paste', isNew: PASTE_IS_NEW, blurb: 'Read a pattern the way it was written, from a web page, a PDF or your notes, then count, chart and see it in 3D', match: is('paste') },
+  // a shared pattern (a link that carries the text), until it is saved
+  { key: 'shared', tab: 'pattern', path: '/shared', label: 'Shared pattern', short: 'Shared', icon: 'download', blurb: 'A pattern someone shared as a link', match: is('shared') },
   // Pattern workspace: one place, three views of the current pattern
   { key: 'editor', tab: 'pattern', path: '/editor', label: 'Editor', icon: 'edit', takesPattern: true, sub: true, blurb: 'The written pattern, checked round by round as you type', match: is('editor', 'pattern') },
   { key: 'chart', tab: 'pattern', path: '/chart', label: 'Chart', icon: 'chart', takesPattern: true, sub: true, blurb: 'The pattern drawn as a round symbol chart', match: is('chart') },
   { key: 'sim', tab: 'pattern', path: '/sim', label: '3D', icon: 'cube', takesPattern: true, sub: true, blurb: 'A 3D preview of how the piece tends to settle: flat, cupped or ruffled', match: is('sim') },
   // Counter
   { key: 'counter', tab: 'counter', path: '/counter', label: 'Counter', icon: 'counter', takesPattern: true, blurb: 'A big-button counter that follows the pattern', match: is('counter') },
-  // Settings
+  // Settings, and help beside it
   { key: 'settings', tab: 'settings', path: '/settings', label: 'Settings', icon: 'gear', blurb: 'Appearance, stitch terms, your yarns and gauge, and about this app', match: is('settings', 'about') },
+  { key: 'help', tab: 'settings', path: '/help/notation', label: 'Help and words', short: 'Help', icon: 'help', sub: true, blurb: 'How patterns are written in this app, what the words mean and where things are', match: is('help') },
 ];
+
+/** Every designer, in the order of the menu. */
+export const DESIGNERS: readonly NavItem[] = NAV.filter((n) => n.tab === 'design' && n.sub);
 
 export const navByKey = Object.fromEntries(NAV.map((n) => [n.key, n])) as Record<string, NavItem>;
 
@@ -114,7 +139,7 @@ export function pageTitle(pathname: string, search: string | URLSearchParams = '
   if (!page) return '';
   if (page.key === 'lace') {
     const k = laceKind(search);
-    return k ? `${LACE_KINDS.find((x) => x.kind === k)!.label} designer` : 'Round lace';
+    return k ? `${page.label}: ${k}` : page.label;
   }
   if (page.key === 'home') return '';
   return page.short ?? page.label;

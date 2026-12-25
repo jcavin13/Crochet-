@@ -10,5 +10,6 @@ Runs in node (vitest) and in the browser. One directory per concern:
 | `sim/` | real-time spring sim + shape metric (spec/physics.md) |
 | `generate/` | generative doily designer |
 | `amigurumi/` | surfaces of revolution, gauge calculators |
+| `animal/` | stuffed animals: parts, sizes, where to sew each one |
 
 Public API of each directory is its `index.ts`. UI code lives in `src/features/*` and imports only from these indexes.

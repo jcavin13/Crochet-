@@ -7,11 +7,12 @@
  */
 import type { Diagnostic, DiagnosticCode, Severity, Terms } from '../graph/types';
 import type {
-  BorderAst, PieceDefAst, ProjectAst, ProjectSection,
-  BaseType, ChainItem, ColorItem, CountAnn, CountPart, CountUnit, CountsAs, Extent, GroupItem, HeaderAst, Item,
+  BorderAst, PieceDefAst, PieceNameAst, ProjectAst, ProjectSection,
+  BaseType, ChainItem, ColorItem, CountAnn, CountPart, CountUnit, CountsAs, Extent, GroupItem, Stop, HeaderAst, Item,
   LegItem, LoopModAst, PaletteEntry, PatternAst, Place, RepeatItem, RoundAst, RoundLabel, RoundRef, SkipItem, SkippedNote, Span, StitchItem, StitchSpec,
   Target, Times, Unit,
 } from './ast';
+import { parseForms } from '../form/shape';
 import { colorLabel, COLOR_KEY_RE, paletteKey, parsePalette, parseShape, parseShapeFrom } from './headers';
 import { matchHeader, matchLabel, stripComment, tokenize, type Token } from './lexer';
 import { baseFromWord, tchHeight, unknownStitchHint } from './vocab';
@@ -43,6 +44,9 @@ interface Chunk {
   fastenAfter?: Span;
 }
 
+/** How often, in words (`repeat Rows 3-6 four times`). */
+const TIMES_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+
 /** Is this label a range of rounds ("Rnds 2-3", "Rows 2-10 (even)")? */
 const isRangeLabel = (L: RoundLabel) => L.range && Math.max(L.from, L.to) > L.from;
 
@@ -59,10 +63,12 @@ export function parse(text: string): ParseResult {
   // projects (spec/project.md 3): sections in file order; rounds belong to the current piece / border
   const sections: ProjectSection[] = [];
   let owner: PieceDefAst | BorderAst | undefined;
-  type StepLine = { kind: 'make' | 'seam' | 'assembly'; tokens: Token[]; span: Span; at: number; text: string; color?: { key: string; span: Span } };
+  type StepLine = { kind: 'make' | 'seam' | 'assembly' | 'sew' | 'hold' | 'detail'; names?: PieceNameAst[]; what?: string; tokens: Token[]; span: Span; at: number; text: string; color?: { key: string; span: Span } };
   let step: StepLine | undefined;
   const steps: StepLine[] = [];
   let project = false;
+  /** lines whose text names pieces: one may be called `A` */
+  const named = (kind: StepLine['kind']) => kind === 'make' || kind === 'seam' || kind === 'assembly';
 
   lines.forEach((rawLine, li) => {
     const lineNo = li + 1;
@@ -87,9 +93,13 @@ export function parse(text: string): ParseResult {
         owner = b;
       } else {
         owner = undefined;
-        const st = { kind: pl.kind, tokens: tokenize(line.slice(pl.restStart), lineNo, pl.restStart + 1, { keepArticles: true }), span: lineSpan, at: sections.length, text: line.slice(pl.restStart) } as StepLine;
+        const st = { kind: pl.kind, tokens: tokenize(line.slice(pl.restStart), lineNo, pl.restStart + 1, { keepArticles: named(pl.kind) }), span: lineSpan, at: sections.length, text: line.slice(pl.restStart) } as StepLine;
         const pc = (pl as { color?: { key: string; start: number; end: number } }).color;
         if (pl.kind === 'seam' && pc) st.color = { key: pc.key, span: { line: lineNo, col: pc.start + 1, endLine: lineNo, endCol: pc.end + 1 } };
+        if (pl.kind === 'sew' || pl.kind === 'hold' || pl.kind === 'detail') {
+          st.names = pl.names.map((n) => ({ name: n.name, span: { line: lineNo, col: n.start + 1, endLine: lineNo, endCol: n.end + 1 } }));
+          st.what = pl.what;
+        }
         steps.push(st);
         step = st;
       }
@@ -140,7 +150,7 @@ export function parse(text: string): ParseResult {
       return;
     }
     if (step) {
-      step.tokens.push(...tokenize(line, lineNo, 1, { keepArticles: true }));
+      step.tokens.push(...tokenize(line, lineNo, 1, { keepArticles: named(step.kind) }));
       step.text += ' ' + line.trim();
       step.span = { ...step.span, endLine: lineNo, endCol: line.trimEnd().length + 1 };
       return;
@@ -209,6 +219,8 @@ export function parse(text: string): ParseResult {
     } else if (h.key === 'symmetry') {
       // the symmetry a design declares (notation.md 1): kept in meta.extra, read by the symmetry check
       if (!/^[CD]\d+\b/.test(h.value.trim())) add('warning', 'W_UNKNOWN_HEADER', `symmetry: must name a group, as in "symmetry: D8" (rotation and mirror) or "symmetry: C8 (rotation only)", but found "${h.value}" — kept in meta.extra.`, h.span);
+    } else if (h.key === 'form' && parseForms(h.value)) {
+      // the form that stiffened lace is dried on (notation.md 1): kept in meta.extra, read by the 3D view
     } else if (!KNOWN_HEADERS.has(h.key)) {
       add('warning', 'W_UNKNOWN_HEADER',
         `unknown header "${h.key}" — kept in meta.extra. Known headers: ${[...KNOWN_HEADERS].filter((k) => k !== 'notation').join(', ')}.`, h.span);
@@ -255,7 +267,8 @@ export function parse(text: string): ParseResult {
       else delete c.label.color;
     }
     const p = new RoundParser(c.tokens, terms, diags, colorKey);
-    const { items, count } = p.parseRound();
+    const like = p.parseLike(c.label);
+    const { items, count } = like ? { items: [] as Item[], count: like.count } : p.parseRound();
     const lastTok = c.tokens[c.tokens.length - 1];
     const r: RoundAst = {
       label: c.label,
@@ -268,6 +281,8 @@ export function parse(text: string): ParseResult {
       },
     };
     if (diags.slice(before).some((d) => d.severity === 'error')) r.broken = true;
+    if (like?.like) r.like = like.like;
+    if (like?.fasten && !c.fastenAfter) c.fastenAfter = like.fasten;
     if (c.fastenAfter) r.fastenAfter = c.fastenAfter;
     if (c.owner) c.owner.rounds.push(r);
     else if (project) {
@@ -297,6 +312,11 @@ export function parse(text: string): ParseResult {
           color = k ? { key: k, span: color.span } : undefined;
         }
         sec = sp.seam(st.span, color);
+      } else if (st.kind === 'sew') sec = sp.sew(st.span, st.names![0], st.names![1]);
+      else if (st.kind === 'hold') sec = sp.hold(st.span, st.names![0]);
+      else if (st.kind === 'detail') {
+        sec = sp.detail(st.span, st.what!, st.names![0]);
+        if (sec?.kind === 'detail' && sec.color) { const k = colorKey(sec.color.key, sec.color.span); if (k) sec.color.key = k; else delete sec.color; }
       } else sec = sp.assembly(st.span, st.text);
       if (sec) parsed.push({ at: st.at, sec });
     }
@@ -457,6 +477,33 @@ class RoundParser {
   }
 
   // ----- round ---------------------------------------------------------------------------------
+
+  /**
+   * `repeat Rows 3-6` as all a label has (notation.md 3.18), also `rep Row 4`, `repeat Rnds 3 and 4`, with an optional
+   * number of times, a count (of the last row) and `fasten off`. Undefined when the text is anything else.
+   */
+  parseLike(L: RoundLabel): { like?: RoundAst['like']; count?: CountAnn; fasten?: Span } | undefined {
+    if (!this.isWord(this.peek(), 'repeat', 'rep') || !this.isWord(this.peek(1), 'row', 'rows', 'rnd', 'rnds', 'round', 'rounds') || !this.isInt(this.peek(2))) return undefined;
+    const tail = this.cutFastenTail(), count = this.extractCountBody();
+    const start = this.i, from = this.peek(2)!.value!, row = this.peek(1)!.low.startsWith('row');
+    this.i += 3;
+    let to = from;
+    if ((this.isPunct(this.peek(), '-') || this.isWord(this.peek(), 'to', 'and')) && this.isInt(this.peek(1))) { to = this.peek(1)!.value!; this.i += 2; }
+    const like: NonNullable<RoundAst['like']> = { word: `${row ? 'Row' : 'Rnd'}${to > from ? 's' : ''}`, from, to, span: this.spanFrom(start) };
+    const said = this.peek(), n = said?.kind === 'int' ? said.value! : said?.kind === 'word' ? TIMES_WORDS.indexOf(said.low) : -1;
+    if (this.isWord(said, 'once', 'twice')) { like.times = { n: said!.low === 'once' ? 1 : 2 }; this.i++; }
+    else if (n > 0) {
+      const more = this.isWord(this.peek(1), 'more');
+      if (this.isWord(this.peek(more ? 2 : 1), 'times', 'time')) { like.times = more ? { n, more } : { n }; this.i += more ? 3 : 2; }
+    }
+    while (this.isSep(this.peek())) this.i++;
+    const kind = row ? 'row' : 'round', what = row ? 'Row' : 'Rnd';
+    const bad = this.i < this.toks.length ? `expected nothing more after "${this.tokText(start, this.i).replace(/[,;.]$/, '')}" but found ${this.found(this.peek())}; what the rows do beyond that needs lines of its own.`
+      : L.kind !== kind ? `"repeat ${what} ${from}" stands under "${L.word}": ${kind === 'row' ? 'rows repeat rows' : 'rounds repeat rounds'}.`
+        : L.parity ? `"repeat ${what} ${from}" cannot stand under an ${L.parity} range: write the rows in order.` : undefined;
+    if (bad) { this.err('E_SYNTAX', bad, this.i < this.toks.length ? this.tokSpan(this.peek()) : like.span); this.i = this.toks.length; return {}; }
+    return { like, count, ...(tail.length ? { fasten: this.spanOf(tail[0], tail[tail.length - 1]) } : {}) };
+  }
 
   parseRound(): { items: Item[]; count?: CountAnn } {
     const count = this.extractCount();
@@ -1741,6 +1788,7 @@ class RoundParser {
       if (place.kind === 'each' && !place.extent) {
         const ext = this.tryExtent();
         if (ext) place.extent = ext;
+        if (this.stop) place.stop = this.stop;
       }
       if (place.kind === 'nth' || (place.kind === 'last' && !this.lastHere(place))) this.fail(`"of it" (or "of Motif 1") — "${place.kind === 'last' ? 'last' : ordinal(place.n)} …" names a place along another piece's side`);
       if (ref.kind === 'of' && place.kind === 'last') this.fail(`"," — "last ${'…'}" names a picot or space made in this round; it takes no "of Rnd N"`);
@@ -2064,6 +2112,7 @@ class RoundParser {
       if (n !== undefined) place.n = n;
       const ext = this.tryExtent();
       if (ext) place.extent = ext;
+      if (this.stop) place.stop = this.stop;
       return place;
     }
     if (t!.kind === 'ordinal') {
@@ -2178,7 +2227,23 @@ class RoundParser {
   }
 
   /** around | across | to end | [across] to [next] corner (notation.md 3.9) */
+  private stop: Stop | undefined;
   private tryExtent(): Extent | undefined {
+    this.stop = undefined;
+    // "to next ch-2 sp", "across to last 2 sts" (notation.md 3.18)
+    const across = this.isWord(this.peek(), 'across') ? 1 : 0;
+    if (this.isWord(this.peek(across), 'to') && this.isWord(this.peek(across + 1), 'next', 'last') && !this.isWord(this.peek(across + 2), 'corner')) {
+      const save = this.i, last = this.isWord(this.peek(across + 1), 'last');
+      this.i += across + 2;
+      const n = last && this.isInt(this.peek()) ? this.peek()!.value! : 1;
+      if (last && this.isInt(this.peek())) this.i++;
+      const unit = this.tryUnit();
+      if (unit && n >= 1 && (last ? unit.kind === 'st' : unit.kind === 'space' || unit.kind === 'st' || unit.kind === 'stname' || unit.kind === 'picot')) {
+        this.stop = last ? { kind: 'last', n } : { kind: 'before', unit };
+        return 'stop';
+      }
+      this.i = save;
+    }
     if (this.isWord(this.peek(), 'around')) { this.i++; return 'around'; }
     if (this.isWord(this.peek(), 'across')) {
       this.i++;
@@ -2281,7 +2346,7 @@ class RoundParser {
       return { kind: 'n', n: t!.value! };
     }
     const ext = this.tryExtent();
-    if (ext) return { kind: ext };
+    if (ext) return this.stop ? { kind: ext, stop: this.stop } : { kind: ext };
     return undefined;
   }
 
@@ -2386,7 +2451,7 @@ class RoundParser {
       } else {
         const ext = this.tryExtent();
         if (!ext) this.fail('"N more times", "N times", "around", "across", "to end" or "to corner" after "rep from *"');
-        times = { kind: ext! };
+        times = this.stop ? { kind: ext!, stop: this.stop } : { kind: ext! };
       }
     } else {
       this.err('E_UNCLOSED_REPEAT',

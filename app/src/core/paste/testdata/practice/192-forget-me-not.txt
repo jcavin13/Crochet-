@@ -1,0 +1,13 @@
+kind: flowers
+---- pasted
+Forget-me-not
+Yarn: scraps of yellow and blue
+Yellow: magic ring, 1ch, 5dc into ring, pull tight and ss to first dc [5]
+Blue: join in any dc, *(2ch, 2tr, 2ch, ss) into the same st, ss into next st; rep from * 4 more times. Fasten off [5 petals]
+---- means
+notation: 2
+terms: UK
+colors: A yellow; B blue
+Rnd 1 (A): mr, ch 1, 5 dc in ring, join. (5)
+Rnd 2 (B): ss in next st, *(ch 2, 2 tr, ch 2, ss) in same st, ss in next st* x4, (ch 2, 2 tr, ch 2, ss) in same st, ss in same st as first ss.
+Fasten off.

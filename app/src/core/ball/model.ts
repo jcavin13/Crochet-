@@ -22,11 +22,11 @@ export interface Tier {
   crowd: number;
 }
 
-export interface Stage { R: number; order: number; params: ParamSet }
+export interface Stage { R: number; order: number; params: ParamSet; /** another body than a ball: how far it is round at s (core/form) */ round?: (s: number) => number }
 
 /** Round the ball at s from the pole, mm; what there is for one repeat. */
 export const around = (R: number, s: number) => 2 * Math.PI * R * Math.sin(Math.min(Math.PI, Math.max(0, s / R)));
-export const arcAt = (g: Stage, s: number) => around(g.R, s) / g.order;
+export const arcAt = (g: Stage, s: number) => (g.round ? g.round(s) : around(g.R, s)) / g.order;
 
 const typeOf = (s: Stitch) => (s.t === 'cl' ? s.base : s.t === 'pc' ? 'popcorn' : s.t);
 export const heightOf = (g: Stage, s: Stitch) => g.params.stitches[typeOf(s)].height;

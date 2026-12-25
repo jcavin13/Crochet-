@@ -1,0 +1,10 @@
+kind: edgings
+---- pasted
+PICOT TRIM
+Ch a multiple of 3 + 2 (sample: ch 20)
+Row 1 Sc in 2nd ch from hook and in each ch across, turn. 19 sc
+Row 2 Ch 1, sc in first 2 sc, *ch 3, sl st in last sc made (picot), sc in next 3 sc* to last 2 sc, picot, sc in last 2 sc. End off. 6 picots
+---- means
+notation: 2
+Row 1: ch 20, sc in 2nd ch from hook, sc in each ch across. (19)
+Row 2: ch 1, sc in next 2 sts, *picot, sc in next 3 sts* x5, picot, sc in next 2 sts. Fasten off.

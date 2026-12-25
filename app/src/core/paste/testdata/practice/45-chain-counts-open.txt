@@ -1,0 +1,10 @@
+kind: coaster
+answers: ch3=counts
+---- pasted
+Quick dc circle
+Rnd 1: magic ring, ch 3, 11 dc in ring, join
+Rnd 2: ch 3, dc in same st, 2 dc in each st around, join
+---- means
+notation: 2
+Rnd 1: mr, ch 3 (counts as dc), 11 dc in ring, join. (12)
+Rnd 2: ch 3 (counts as dc), dc in same st, 2 dc in each st around, join. (24)

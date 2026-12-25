@@ -1,0 +1,15 @@
+kind: scarves in rows
+---- pasted
+Wrist warmers (make 2)
+ch 31
+row 1 - sc in second ch from the hook, sc across, ch 1 turn
+row 2 - sc blo across, ch 1 turn
+row 3-24 - same as row 2
+whipstitch the short ends together, leaving a gap for the thumb
+---- means
+notation: 2
+piece Warmer:
+Row 1: ch 31, sc in 2nd ch from hook, sc in each ch across. (30)
+Rows 2-24: ch 1, sc in BLO of each st across. (30)
+
+make 2 Warmer: Warmer.

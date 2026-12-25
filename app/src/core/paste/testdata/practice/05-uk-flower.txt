@@ -1,0 +1,12 @@
+kind: UK terms
+---- pasted
+Flower (UK terms)
+Foundation ring: 6ch, join with a ss.
+1st round: 1ch, 12dc into ring, ss to first dc.
+2nd round: *5ch, miss 1 dc, 1dc into next dc, rep from * to end.
+---- means
+terms: UK
+notation: 2
+Foundation: ch 6, join to form ring.
+Rnd 1: ch 1, 12 dc in ring, join. (12)
+Rnd 2: *ch 5 (loop), miss next st, dc in next st* x6.

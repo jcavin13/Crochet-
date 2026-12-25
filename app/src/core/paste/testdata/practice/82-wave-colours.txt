@@ -1,0 +1,19 @@
+kind: scarf in rows
+---- pasted
+Striped sample
+
+MC: navy, CC: cream
+
+With MC, ch 16.
+Row 1: With MC, sc in 2nd ch from hook and in each ch across. (15 sc)
+Row 2: Ch 1, turn. Sc across. Change to CC. (15 sc)
+Rows 3-4: With CC, ch 1, turn, sc across. (15 sc)
+Row 5: With MC, ch 1, turn, sc across. (15 sc)
+---- means
+colors: MC navy; CC cream
+notation: 2
+Foundation (MC): ch 16.
+Row 1: sc in 2nd ch from hook, sc in each ch across. (15)
+Row 2: ch 1, sc in each st across. (15)
+Rows 3-4 (CC): ch 1, sc in each st across. (15)
+Row 5 (MC): ch 1, sc in each st across. (15)

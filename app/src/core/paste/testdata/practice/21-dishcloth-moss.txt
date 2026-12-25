@@ -1,0 +1,15 @@
+kind: scarf in rows
+---- pasted
+Sc/dc texture cloth (lemon peel)
+
+Chain 25.
+Row 1: sc in 2nd ch from hook, dc in next ch, *sc in next ch, dc in next ch; repeat from * across. (24 sts)
+Row 2: ch 1, turn, *sc in dc, dc in sc; repeat from * across. (24 sts)
+Rows 3-20: Repeat row 2.
+Fasten off, weave ends.
+---- means
+notation: 2
+Foundation: ch 25.
+Row 1: sc in 2nd ch from hook, dc in next ch, *sc in next ch, dc in next ch* x11. (24)
+Rows 2-20: ch 1, *sc in next st, dc in next st* x12. (24)
+Fasten off.

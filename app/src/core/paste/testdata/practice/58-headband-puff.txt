@@ -1,0 +1,14 @@
+kind: scarf in rows
+---- pasted
+Puff row headband
+
+Ch 62
+R1: hdc in 3rd ch from hook and in each ch across (60)
+R2: ch 2, turn, *puff st in next st, ch 1, sk 1 st* repeat to end
+R3: ch 2, turn, hdc in each st and ch-1 sp across (60)
+fasten off
+---- means
+notation: 2
+Row 1: ch 62, hdc in 3rd ch from hook, hdc in each ch across. (60)
+Row 2: ch 2, *puff in next st, ch 1, sk next st* x30.
+Row 3: ch 2, *hdc in next ch-1 sp, hdc in next st* x30. Fasten off.

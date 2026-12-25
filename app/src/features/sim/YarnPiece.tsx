@@ -12,8 +12,8 @@ const KEY = new THREE.Vector3(-0.58, 0.7, 0.42).normalize();
 /** Counts slow frames in a row (over 55 ms); a quick one takes the count back down. */
 export const nextSlow = (n: number, gap: number) => (gap > 55 ? Math.min(6, n + 1) : gap < 30 ? Math.max(0, n - 0.25) : n);
 
-export function YarnPiece({ network, positions, rotation, colors, highlightNode, settled }: {
-  network: Network; positions: Float32Array | null; rotation: number[]; colors: ColorInputs; highlightNode?: number; settled: boolean;
+export function YarnPiece({ network, positions, rotation, colors, highlightNode, settled, tip = 0 }: {
+  network: Network; positions: Float32Array | null; rotation: number[]; colors: ColorInputs; highlightNode?: number; settled: boolean; /** of the form it lies on, from its middle to its edge */ tip?: number;
 }) {
   const gl = useThree((s) => s.gl), invalidate = useThree((s) => s.invalidate), size = useThree((s) => s.size);
   const yarn = useMemo(() => new YarnScene(network, matchMedia('(pointer: coarse)').matches ? TOUCH_BUDGET : TRIANGLE_BUDGET), [network]);
@@ -39,6 +39,7 @@ export function YarnPiece({ network, positions, rotation, colors, highlightNode,
     clearTimeout(p.timer);
     const run = () => {
       const t = performance.now();
+      yarn.tip = tip;
       yarn.place(positions, rotation, settled);
       const L = key.current, F = floor.current;
       if (L && !yarn.box.isEmpty()) {
@@ -61,7 +62,7 @@ export function YarnPiece({ network, positions, rotation, colors, highlightNode,
     const wait = settled ? 0 : p.last + 3 * p.cost - performance.now();
     if (wait > 0) p.timer = setTimeout(run, wait); else run();
     return () => clearTimeout(p.timer);
-  }, [yarn, positions, rotation, settled, gl, invalidate]);
+  }, [yarn, positions, rotation, settled, tip, gl, invalidate]);
 
   useLayoutEffect(() => { yarn.paint(yarnColors(network.nNodes, colors, highlightNode)); invalidate(); }, [yarn, network, colors, highlightNode, invalidate]);
 

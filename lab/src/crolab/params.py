@@ -54,7 +54,7 @@ def select_set(pattern: Mapping | None = None, doc: Mapping | None = None, set_i
         set_id = pattern.get("meta", {}).get("params")
     if set_id is None:
         set_id = doc["default_set"]
-    for s in doc["sets"]:
+    for s in [*doc["sets"], *doc.get("open_sets", [])]:
         if s["id"] == set_id:
             return StitchParams(id=s["id"], stitches=s["stitches"], raw=s)
     raise KeyError(f"stitch parameter set {set_id!r} not found (have: {[s['id'] for s in doc['sets']]})")

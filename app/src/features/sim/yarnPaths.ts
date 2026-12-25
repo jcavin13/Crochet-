@@ -141,7 +141,10 @@ export class StitchPen {
           for (let j = m.legStart[i]; j < m.legStart[i + 1]; j++) { const a = m.legAt[j]; if (!Number.isFinite(pos[3 * a])) continue; for (let d = 0; d < 3; d++) B[d] += pos[3 * a + d]; k++; }
           for (let d = 0; d < 3; d++) B[d] /= k;
         } else if (m.ring[p]) {
-          const x = pos[o] - B[0], y = pos[o + 1] - B[1], z = pos[o + 2] - B[2], d = Math.hypot(x, y, z);
+          let x = pos[o] - B[0], y = pos[o + 1] - B[1], z = pos[o + 2] - B[2];
+          const up = this.f.onTip.get(p);
+          if (up) { const h = x * up[0] + y * up[1] + z * up[2]; x -= h * up[0]; y -= h * up[1]; z -= h * up[2]; }
+          const d = Math.hypot(x, y, z);
           if (d > 1e-6) { const s = ringR[p] / d; B[0] += x * s; B[1] += y * s; B[2] += z * s; }
         } else if (m.loop[i] >= 3 && p < m.n) {
           // front / back post: hooked round the post of the stitch below, half way down it
@@ -522,8 +525,8 @@ export class StitchPen {
   }
 }
 
-/** Magic rings, and cords or rings the stitches are worked over. */
-export function drawRings(f: YarnFrames, out: Strands) {
+/** Magic rings, and cords or rings the stitches are worked over. `only`: those whose first stitch it says yes to. */
+export function drawRings(f: YarnFrames, out: Strands, only?: (first: number) => boolean) {
   const m = f.model, { pos, C, N } = f;
   for (let p = m.n; p < m.nParticles; p++) {
     if (!m.ring[p] || !Number.isFinite(pos[3 * p]) || !(f.ringR[p] > 0)) continue;
@@ -534,7 +537,9 @@ export function drawRings(f: YarnFrames, out: Strands) {
       if (!f.ok[i]) continue;
       for (let q = m.legStart[i]; q < m.legStart[i + 1]; q++) if (m.legAt[q] === p) { if (first < 0) first = i; x += N[3 * i]; y += N[3 * i + 1]; z += N[3 * i + 2]; }
     }
-    if (first < 0) continue;
+    if (first < 0 || (only && !only(first))) continue;
+    const up = f.onTip.get(p);
+    if (up) [x, y, z] = up;
     const e = Math.hypot(x, y, z) || 1; x /= e; y /= e; z /= e;
     let ax = pos[3 * first] - pos[o], ay = pos[3 * first + 1] - pos[o + 1], az = pos[3 * first + 2] - pos[o + 2];
     const d = ax * x + ay * y + az * z; ax -= d * x; ay -= d * y; az -= d * z;
@@ -550,6 +555,7 @@ export function drawRings(f: YarnFrames, out: Strands) {
     out.end(first, m.ringPadded[p]);
   }
   for (const v of m.over) {
+    if (only && !only(v.nodes[0])) continue;
     const P: number[] = [];
     for (const i of v.nodes) {
       const q = m.legStart[i];

@@ -1,0 +1,14 @@
+kind: baskets
+---- pasted
+Coin pouch
+
+Foundation: ch 11
+Round 1: Inc in 2nd ch from hook, 8 sc, 4 sc in the last ch. Now work along the bottom of the chain: 8 sc, inc in the last one. (24)
+Round 2-10: Sc in each st around (24)
+Sl st in next st and fasten off.
+---- means
+notation: 2
+Foundation: ch 11.
+Rnd 1: 2 sc in 2nd ch from hook, sc in next 8 ch, 4 sc in next ch, working along the other side of the chain, sc in next 8 ch, 2 sc in next ch.
+Rnds 2-9: sc in each st around. (24)
+Rnd 10: sc in each st around, join. (24) Fasten off.

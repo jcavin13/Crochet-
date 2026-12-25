@@ -144,7 +144,10 @@ export function chartFaults(layout: ChartLayout, graph: Graph): ChartFault[] {
     for (const id of ids) if (!f.nodes.includes(id)) f.nodes.push(id);
   };
   const pieceOf = (round: number) => graph.rounds[round]?.piece ?? -1;
-  const schematic = schematicFrom(layout);
+  const schematicWhole = schematicFrom(layout);
+  // (parts that are sewn together: each closes by itself)
+  const parts = graph.sewing && layout.project?.pieces.map((P) => (P.local ? P.firstRound + schematicFrom(P.local) : Infinity));
+  const schematicAt = (k: number) => (parts ? parts[pieceOf(k)] ?? Infinity : schematicWhole);
   /** nodes that are where they can be drawn at all */
   const ok = new Uint8Array(graph.nodes.length);
   const inward = new Map<number, number[]>();
@@ -172,7 +175,7 @@ export function chartFaults(layout: ChartLayout, graph: Graph): ChartFault[] {
       count('round', k);
       if (Math.abs(dist(n, o) - n.r) > 0.6) fail('round', k, nd.id);
     }
-    if (k >= schematic || !nd.into.length) continue;
+    if (k >= schematicAt(k) || !nd.into.length) continue;
     // (worked onto another piece of the project: tied to it, not standing on it)
     if (nd.into.some((a) => pieceOf('node' in a ? graph.nodes[a.node]?.round : graph.spaces[a.space]?.round) !== pieceOf(k))) continue;
     count('foot', k);
@@ -186,13 +189,14 @@ export function chartFaults(layout: ChartLayout, graph: Graph): ChartFault[] {
       const span = Math.max(...at.map((p) => dist(p, m)));
       if (nd.into.length < 2 || dist(m, mq) > TOG_TOL || Math.max(...n.legs.map((q) => dist(q, mq))) > span + FOOT_TOL) fail('foot', k, nd.id);
     }
-    // pointing out from the centre / up from the row (a round, not a single stitch: some lean)
+    // pointing out from the centre / up from the row (a round, not a single stitch: some lean); the rows of a shawl (`lobed`) bend
+    // round the place it begins at, and point away from there
     const upright = layout.mode === 'radial' ? plainRound(R) && !n.arm
       : !layout.project && !layout.edging && !layout.mitre && !layout.c2c && R.kind === 'row' && !R.side && !R.frame;
     if (upright && !n.spike && !n.behind) {
       const q = mean(n.legs);
       if (!inward.has(k)) inward.set(k, []);
-      inward.get(k)!.push(layout.mode === 'radial' ? (Math.hypot(n.x, n.y) < Math.hypot(q.x, q.y) - 0.1 ? nd.id : -1) : (n.y > q.y + 0.1 ? nd.id : -1));
+      inward.get(k)!.push(layout.mode === 'radial' || R.lobed ? (Math.hypot(n.x, n.y) < Math.hypot(q.x, q.y) - 0.1 ? nd.id : -1) : (n.y > q.y + 0.1 ? nd.id : -1));
     }
   }
   for (const [k, l] of inward) { const w = l.filter((id) => id >= 0); if (w.length * 2 > l.length) fail('round', k, ...w); }
@@ -200,7 +204,7 @@ export function chartFaults(layout: ChartLayout, graph: Graph): ChartFault[] {
   // --- a row's stitches in the row
   if (layout.mode !== 'radial' && !layout.project && !layout.edging && !layout.mitre && !layout.c2c) {
     for (const R of layout.rounds) {
-      if (R.kind !== 'row' || R.first < 0 || R.border || R.side || R.frame) continue;
+      if (R.kind !== 'row' || R.first < 0 || R.border || R.side || R.frame || R.lobed) continue;
       const ns = N.slice(R.first, R.last + 1).filter((n) => n && ok[n.id] && n.kind === 'stitch');
       if (ns.length < 3) continue;
       const mid = ns.map((n) => n.y).sort((a, b) => a - b)[ns.length >> 1];

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Pattern } from '@/core/graph';
 import { simConfig, type ParamSet } from '@/core/params';
-import { ballOf, buildNetwork, closedParts, mayStand, setDown, standsFree, wayUp, type BallOptions, type BlockPin, type Network, type PinMode, type StuffOptions } from '@/core/sim';
+import { ballOf, buildNetwork, closedParts, formParts, mayStand, setDown, standsFree, wayUp, type BallOptions, type BlockPin, type FormOptions, type Network, type PinMode, type StuffOptions } from '@/core/sim';
 import { createDriver } from './driver';
 import type { FromWorker, SimFrame, ToWorker } from './protocol';
 
@@ -79,8 +79,12 @@ export interface SimulationOptions {
   stuff?: StuffOptions;
   /** Put ball lace on a balloon (viewer option, see core/sim/onBall.ts). Nothing runs for a piece that is no ball. */
   ball?: BallOptions;
+  /** Put stiffened lace on the forms its pattern names (viewer option, see core/sim/onForm.ts). */
+  form?: FormOptions;
   /** false: build and run nothing (a large piece waiting for "Run anyway"). Default true. */
   enabled?: boolean;
+  /** The whole piece solved elsewhere, by the same solver (features/shawls/trial.ts): it is shown as it is and nothing runs. */
+  solved?: SimFrame;
 }
 
 /** Run `fn` once the browser has painted (a frame, then a task), so a busy state shows first. */
@@ -133,14 +137,17 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
   latest.current = { upto, blocked };
   const table = !!opts.table && !asFree;
   const pinsKey = (opts.pins?.length ? JSON.stringify(opts.pins) : '') + (opts.pinMode && opts.pinMode !== 'auto' ? `|${opts.pinMode}` : '')
-    + (opts.stuff ? `|stuffed ${opts.stuff.stretch} ${!!opts.stuff.sewn} ${opts.stuff.brim ?? ''}` : '') + (opts.ball ? `|ball ${opts.ball.diameter ?? ''} ${opts.ball.thread ?? ''}` : '');
+    + (opts.stuff ? `|stuffed ${opts.stuff.stretch} ${!!opts.stuff.sewn} ${opts.stuff.brim ?? ''}` : '') + (opts.ball ? `|ball ${opts.ball.diameter ?? ''} ${opts.ball.thread ?? ''}` : '') + (opts.form ? `|form ${JSON.stringify(opts.form)}` : '');
   const extra = useRef(opts);
   extra.current = opts;
 
+  const given = opts.solved;
   useEffect(() => {
     if (!network) return;
+    if (given) { jobRef.current = -1; setError(null); setFrame(given); return; }
     if (extra.current.stuff && !closedParts(network, extra.current.stuff.sewn, simConfig, extra.current.stuff.brim).ok) { jobRef.current = -1; setFrame(null); return; }
     if (extra.current.ball && !ballOf(network).ok) { jobRef.current = -1; setFrame(null); return; }
+    if (extra.current.form && !formParts(network, extra.current.form.forms).ok) { jobRef.current = -1; setFrame(null); return; }
     const job = ++jobSeq;
     jobRef.current = job;
     const cache = solvedFrames.get(graph) ?? new Map<string, SimFrame>();
@@ -174,7 +181,7 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
     };
     const init = (): ToWorker => ({
       type: 'init', job, graph, params, config: simConfig, uptoRound: latest.current.upto, blocked: latest.current.blocked,
-      table, pins: extra.current.pins?.length ? extra.current.pins : undefined, pinMode: extra.current.pinMode, start: 'form', stuff: extra.current.stuff, ball: extra.current.ball,
+      table, pins: extra.current.pins?.length ? extra.current.pins : undefined, pinMode: extra.current.pinMode, start: 'form', stuff: extra.current.stuff, ball: extra.current.ball, form: extra.current.form,
     });
     let client: Client | null = null;
     const fallback = () => {
@@ -193,9 +200,10 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
       client?.dispose();
       clientRef.current = null;
     };
-  }, [network, graph, params, table, pinsKey]);
+  }, [network, graph, params, table, pinsKey, given]);
 
   const showCached = () => {
+    if (extra.current.solved) return;
     const hit = solvedFrames.get(graph)?.get(frameKey(table, pinsKey, latest.current.upto, latest.current.blocked));
     shownCached.current = !!hit;
     if (hit) setFrame(hit);

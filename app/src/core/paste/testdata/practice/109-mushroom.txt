@@ -1,0 +1,41 @@
+kind: amigurumi
+---- pasted
+Mushroom (US)
+**Cap, red**
+1. 6 sc into a magic ring
+2. 6 inc (12)
+3. (1 sc, 1 inc) repeat 6 times (18)
+4. (2 sc, 1 inc) repeat 6 times (24)
+5. (3 sc, 1 inc) repeat 6 times (30)
+6-8. sc all around (30)
+9. (3 sc, 1 dec) repeat 6 times (24)
+Fasten off and leave a tail for sewing.
+
+**Stem, white**
+1. 6 sc into a magic ring
+2. 6 inc (12)
+3. BLO sc all around (12)
+4-7. sc all around (12)
+8. (1 sc, 1 inc) repeat 6 times (18)
+Fasten off. Stuff the stem and sew the cap on top.
+---- means
+colors: A red; B white
+notation: 2
+piece Cap:
+Rnd 1 (A): mr, 6 sc in ring.
+Rnd 2: 6 inc.
+Rnd 3: *sc, inc* x6.
+Rnd 4: *2 sc, inc* x6.
+Rnd 5: *3 sc, inc* x6.
+Rnds 6-8: sc in each st around.
+Rnd 9: *3 sc, dec* x6. Fasten off.
+
+piece Stem:
+Rnd 1 (B): mr, 6 sc in ring.
+Rnd 2: 6 inc.
+Rnd 3: sc in blo of each st around.
+Rnds 4-7: sc in each st around.
+Rnd 8: *sc, inc* x6. Fasten off.
+
+make Cap: Cap.
+make Stem: Stem.

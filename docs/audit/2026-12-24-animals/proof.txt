@@ -1,0 +1,1 @@
+444 lines, 446 texts that compile, 23080 texts with a new line in them: 0 compiled with the old compiler (35 s)

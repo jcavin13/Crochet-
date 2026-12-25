@@ -4,9 +4,10 @@ import { WrittenText } from '@/app/WrittenText';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Badge, Button, Card, Icon, IconButton, Input, Menu, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, buttonClass, toast,
+  Badge, Button, Card, Dialog, Icon, IconButton, Input, Menu, Page, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, buttonClass, toast,
 } from '@/ui';
 import { patternHref } from '@/app';
+import { DesignerHeader, SaveOpen, START_WORDS } from '@/app/DesignerHeader';
 import { useLibrary, useCopy } from '@/store';
 import { toastWhenSaved } from '@/app/savedToast';
 import { ChartView } from '@/features/chart/ChartView';
@@ -23,6 +24,7 @@ import {
 } from './state';
 import { useDesign } from './useDesign';
 import { patternText } from './withProject';
+import { MiniPic, useNarrow } from '@/features/designer/MiniChart';
 import { FrozenNote, SeedNote, copyShareLink, savedDesign, seedWords } from '@/features/designer/contract';
 import { useFrozenText, type FrozenChoice } from '@/app/frozen/frozen';
 import blanketTexts from '@/app/frozen/texts/blanket';
@@ -50,9 +52,14 @@ const COUNTER_MAX = 50_000;
 /** What can still be done with a blanket too big for the stitch-by-stitch counter. */
 const TOO_BIG_TEXT = `Over ${COUNTER_MAX.toLocaleString('en')} stitches and chains, the stitch-by-stitch counter is not offered (it builds the whole pattern on this device). Size, counts, yarn and the written pattern stay exact; count rows and repeats with the tally counter, and use the swatch chart for the stitch pattern and the corners.`;
 
+/** The designs to start from: the examples made for people (one of them tests how an edge fits). */
+const STARTS = DEMOS.filter((d) => d.id !== 'edge-fit');
+const MADE_AS: Record<BlanketSpec['construction'], string> = { rect: 'In rows, with a border', round: 'In the round, from the centre', motif: 'From squares or hexagons' };
+
 export function Studio({ state, setState }: { state: BlanketState; setState: (s: BlanketState) => void }) {
   const spec = state.spec;
-  const [pane, setPane] = useState('design');
+  const narrow = useNarrow();
+  const [pane, setPane] = useState('design'), [starts, setStarts] = useState(false);
   const [hist, setHist] = useState<History<BlanketSpec>>(() => historyOf(spec));
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -94,7 +101,7 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
   );
 
   const steps: { title: string; sub: string; body: ReactNode }[] = [
-    { title: 'Shape & construction', sub: spec.construction === 'rect' ? 'Rectangle in rows + border' : spec.construction === 'round' ? `In the round: ${ROUND_STYLE_BY_ID[spec.round.style].name}` : 'Motif blanket (planner)', body: <ShapeStep spec={spec} edit={edit} load={commit} /> },
+    { title: 'Shape & construction', sub: spec.construction === 'rect' ? 'Rectangle in rows + border' : spec.construction === 'round' ? `In the round: ${ROUND_STYLE_BY_ID[spec.round.style].name}` : 'From squares or hexagons', body: <ShapeStep spec={spec} edit={edit} /> },
     { title: 'Size, yarn & gauge', sub: design ? `${fmtLen(design.size.achieved.widthCm, units)} × ${fmtLen(design.size.achieved.heightCm, units)} finished` : '', body: <SizeStep state={state} spec={spec} edit={edit} patch={patch} design={design} /> },
     spec.construction === 'rect'
       ? { title: 'Body stitch', sub: c2c ? `Corner-to-corner${design?.c2c ? ` · ${design.c2c.W} × ${design.c2c.H} tiles` : ''}` : STITCH_BY_ID[spec.body.pattern]?.name ?? '', body: <BodyStep spec={spec} edit={edit} design={design} /> }
@@ -107,14 +114,6 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
 
   const controls = (
     <div className="bk-controls">
-      <div className="bk-toolbar">
-        <Button size="sm" icon="sparkle" title={seedWords(state.seed + 1)} onClick={() => { const s = randomBlanket(state.seed + 1, { construction: spec.construction }); patch({ seed: state.seed + 1, spec: s }); setHist((h) => record(h, s)); }}>Surprise me</Button>
-        <span className="spacer" />
-        <div className="bk-undo" role="group" aria-label="History">
-          <IconButton icon="chevron-left" label="Undo" disabled={!hist.past.length} onClick={doUndo} />
-          <IconButton icon="chevron-right" label="Redo" disabled={!hist.future.length} onClick={doRedo} />
-        </div>
-      </div>
       {steps.map((s, i) => (
         <details key={s.title} className="bk-step ui-card" open={state.step === i || undefined} onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && state.step !== i) patch({ step: i }); }}>
           <summary className="bk-step__head">
@@ -126,6 +125,7 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
         </details>
       ))}
       <div className="bk-jump">
+        {narrow && design && <MiniPic><BlanketPreview design={design} spec={spec} /></MiniPic>}
         {summary}
         <Button variant="primary" onClick={() => { setPane('result'); window.scrollTo({ top: 0 }); }}>Blanket <Icon name="chevron-right" size={18} /></Button>
       </div>
@@ -140,12 +140,26 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
 
   return (
     <Page wide className="bk-page">
-      <PageHeader
-        kicker="Design studio"
-        title="Blankets"
-        description="Rectangles worked in rows with a fitted border, blankets worked in the round from the centre, and motif blankets: sized from your gauge, coloured stripe by stripe, with the whole pattern written out and checked."
-        actions={actions}
+      <DesignerHeader
+        page="blanket" actions={actions}
+        start={{ onClick: () => setStarts(true) }}
+        surprise={{ title: seedWords(state.seed + 1), onClick: () => { const next = randomBlanket(state.seed + 1, { construction: spec.construction }); patch({ seed: state.seed + 1, spec: next }); setHist((h) => record(h, next)); } }}
+        history={{ undo: hist.past.length ? doUndo : undefined, redo: hist.future.length ? doRedo : undefined }}
+        how={<>
+          <p>Rectangles worked in rows with a fitted border, blankets worked in the round from the centre, and blankets from granny squares or hexagons: sized from your gauge, coloured stripe by stripe, with the whole pattern written out and checked.</p>
+          <p>Go through the steps in any order. Surprise me keeps to the way of making it that you have chosen in step 1.</p>
+        </>}
       />
+      <Dialog open={starts} onClose={() => setStarts(false)} title={START_WORDS} sheet className="bk-starts">
+        <ul className="bk-starts__list">
+          {STARTS.map((d) => (
+            <li key={d.id}><button type="button" className="bk-start" onClick={() => { commit(d.spec); setStarts(false); }}>
+              <span className="bk-start__bands" aria-hidden="true">{d.spec.palette.map((c) => <i key={c.key} style={{ background: c.hex }} />)}</span>
+              <span><b>{d.name}</b><span className="small muted">{MADE_AS[d.spec.construction]}</span></span>
+            </button></li>
+          ))}
+        </ul>
+      </Dialog>
       <SplitPane
         label="Blanket studio" className="bk-split" columns="minmax(340px, 460px) minmax(0, 1fr)" active={pane} onActiveChange={setPane}
         panes={[{ id: 'design', label: 'Design', content: controls }, { id: 'result', label: 'Blanket', content: results }]}
@@ -183,21 +197,12 @@ function useSaveOpen(design: BlanketDesign | undefined, text: string, source?: {
     }
     navigate(patternHref('counter', ensureSaved()));
   };
-  const actions = (
-    <>
-      <Button variant="primary" icon="library" onClick={save} disabled={!design}>Save to my patterns</Button>
-      <Menu
-        label="Open in…"
-        trigger={<Button icon="more" disabled={!design}>Open in…</Button>}
-        items={[
-          { label: 'Editor', icon: 'edit', onSelect: () => design && navigate(patternHref('editor', ensureSaved())) },
-          { label: tooBig ? 'Counter (too big — tally instead)' : 'Counter', icon: 'counter', onSelect: openCounter },
-          'separator',
-          { label: 'Copy share link', icon: 'copy', onSelect: () => design && copyShareLink(text) },
-        ]}
-      />
-    </>
-  );
+  const actions = <SaveOpen onSave={save} disabled={!design} items={[
+    { label: 'Editor', icon: 'edit', onSelect: () => design && navigate(patternHref('editor', ensureSaved())) },
+    { label: tooBig ? 'Counter (too big — tally instead)' : 'Counter', icon: 'counter', onSelect: openCounter },
+    'separator',
+    { label: 'Copy share link', icon: 'copy', onSelect: () => design && copyShareLink(text) },
+  ]} />;
   return { actions, openCounter };
 }
 
@@ -213,13 +218,13 @@ function Chips<T extends string | number>({ value, options, onChange, label }: {
   );
 }
 
-function ShapeStep({ spec, edit, load }: { spec: BlanketSpec; edit: Edit; /** replace the whole spec (an example) */ load: (spec: BlanketSpec) => void }) {
+function ShapeStep({ spec, edit }: { spec: BlanketSpec; edit: Edit }) {
   const copy = useCopy();
   return (
     <div className="stack">
       <SegmentedControl<BlanketSpec['construction']>
         label="Construction" className="bk-seg" value={spec.construction} onChange={(construction) => edit({ construction })}
-        options={[{ value: 'rect', label: 'In rows' }, { value: 'round', label: 'In the round' }, { value: 'motif', label: 'Motifs' }]}
+        options={[{ value: 'rect', label: 'In rows' }, { value: 'round', label: 'In the round' }, { value: 'motif', label: 'From squares' }]}
       />
       {spec.construction === 'rect' && <p className="small muted bk-p">Worked in rows from a foundation chain, then a border in rounds: across the top, down the row ends, along the foundation chain and up the other side.</p>}
       {spec.construction === 'round' && (
@@ -235,12 +240,6 @@ function ShapeStep({ spec, edit, load }: { spec: BlanketSpec; edit: Edit; /** re
         </div>
       )}
       {spec.construction === 'motif' && <p className="small muted bk-p">A grid of squares or hexagons in several colourways, written as one project: every motif, its colourway and its joins (join as you go, sc seams or whip stitch) compiled and checked.</p>}
-      <details className="small">
-        <summary className="muted">Start from an example</summary>
-        <div className="bk-chips bk-examples">
-          {DEMOS.filter((d) => d.id !== 'edge-fit').map((d) => <button key={d.id} type="button" className="bk-toggle" onClick={() => load(d.spec)}>{d.name}</button>)}
-        </div>
-      </details>
     </div>
   );
 }

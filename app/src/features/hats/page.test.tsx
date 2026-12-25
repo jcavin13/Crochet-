@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { brimRound, HAT_STYLES, planHat, HEAD_SIZES } from '@/core/hat';
+import { BRIM_3D, EDGE_3D, FLAPS_3D } from '@/features/sim/hat';
 import { compilePattern } from '@/core/notation';
 import { simConfig } from '@/core/params';
 import { buildNetwork, closedParts, setupStuffing } from '@/core/sim';
@@ -127,7 +128,9 @@ describe('the hat page', () => {
     expect(src).toMatch(/bucket: BRIM_3D, sun: BRIM_3D/); expect(src).toContain('The brim is drawn even all round'); expect(src).toContain('which are not measured'); expect(src).toContain('brim={brimRound(plan)}');
     // the number goes all the way to the solver
     expect(readFileSync(fileURLToPath(new URL('FilledOut.tsx', import.meta.url)), 'utf8')).toContain('brim={brim}');
-    expect(readFileSync(fileURLToPath(new URL('../sim/SimView.tsx', import.meta.url)), 'utf8')).toMatch(/stuffOptions\(stuff\), \.\.\.\(props\.brim \? \{ brim: props\.brim \}/);
+    const view = readFileSync(fileURLToPath(new URL('../sim/SimView.tsx', import.meta.url)), 'utf8'); expect(view).toMatch(/const brim = props\.brim \?\? /); expect(view).toMatch(/stuffOptions\(stuff\), \.\.\.\(brim \? \{ brim \}/); expect(view).toContain('closedParts(network, stuff.sewn, simConfig, brim)');
+    // the 3D page says the same of a saved hat as this page does
+    for (const w of [BRIM_3D, ...Object.values(EDGE_3D), FLAPS_3D]) expect(src).toContain(w);
   });
   it('starts as the first style', () => {
     expect(designOf(S0).title).toBe('Two-stripe beanie');

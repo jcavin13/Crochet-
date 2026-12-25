@@ -1,0 +1,44 @@
+title: Basket egg
+terms: US
+notation: 2
+yarn: thread-10
+hook: 1.5mm
+params: thread-10_1.5mm
+colors: A Primrose #ecd98a
+form: Blunt half: egg, 60.5 mm wide, 80.6 mm high, blunt end, to Rnd 9; Pointed half: egg, 60.6 mm wide, 80.7 mm high, pointed end, to Rnd 11
+source: generated (stiffened lace designer)
+license: CC0-1.0
+notes: A stiffened lace egg, 8.1 cm long and 6 cm across. Two halves, a blunt one and a pointed one, each worked from its end to the middle and tied together with a ribbon. 7 repeats round. About 28 m of thread (an estimate). Stitch sizes are estimates too: what counts is that the lace lies taut on its form. Not a toy.
+
+# Right side facing you all the time; do not turn.
+piece Blunt half:
+Rnd 1 (A): mr, ch 3 (counts as dc), 13 dc in ring, join. (14)
+Rnd 2: ch 5 (counts as dtr), ch 2, *dtr in next st, ch 2* x13, join. (14 dtr, 14 ch-2 sps)
+Rnd 3: ch 1, sc in same st, 2 sc in next ch-2 sp, *sc in next st, 2 sc in next ch-2 sp* x13, join. (42)
+Rnd 4: ch 3 (counts as dc), ch 4, sk next 2 sts, *dc in next st, ch 4, sk next 2 sts* x13, join. (14 dc, 14 ch-4 sps)
+Rnd 5: ch 1, sc in same st, 3 sc in next ch-4 sp, *sc in next st, 3 sc in next ch-4 sp* x13, join. (56)
+Rnd 6: sl st in next st, ch 5 (counts as dtr), ch 2, *sk next st, dtr in next st, ch 2* x27, sk next st, join. (28 dtr, 28 ch-2 sps)
+Rnd 7: ch 1, sc in same st, 2 sc in next ch-2 sp, *sc in next st, 2 sc in next ch-2 sp* x27, join. (84)
+Rnd 8: ch 5 (counts as dtr), ch 3, sk next 2 sts, *dtr in next st, ch 3, sk next 2 sts* x27, join. (28 dtr, 28 ch-3 sps)
+Rnd 9: sl st in next ch-3 sp, ch 1, sc in same sp, ch 3, *sc in next ch-3 sp, ch 3* x27, join, fasten off. (28 sc, 28 ch-3 sps)
+
+piece Pointed half:
+Rnd 1 (A): mr, ch 3 (counts as dc), 13 dc in ring, join. (14)
+Rnd 2: ch 5 (counts as dtr), ch 2, *dtr in next st, ch 2* x13, join. (14 dtr, 14 ch-2 sps)
+Rnd 3: ch 1, sc in same st, 2 sc in next ch-2 sp, *sc in next st, 2 sc in next ch-2 sp* x13, join. (42)
+Rnd 4: ch 4 (counts as tr), ch 4, sk next 2 sts, *tr in next st, ch 4, sk next 2 sts* x13, join. (14 tr, 14 ch-4 sps)
+Rnd 5: ch 1, sc in same st, 3 sc in next ch-4 sp, *sc in next st, 3 sc in next ch-4 sp* x13, join. (56)
+Rnd 6: sl st in next st, ch 4 (counts as tr), ch 2, *sk next st, tr in next st, ch 2* x27, sk next st, join. (28 tr, 28 ch-2 sps)
+Rnd 7: ch 1, sc in same st, 2 sc in next ch-2 sp, *sc in next st, 2 sc in next ch-2 sp* x27, join. (84)
+Rnd 8: ch 4 (counts as tr), ch 3, sk next 2 sts, *tr in next st, ch 3, sk next 2 sts* x27, join. (28 tr, 28 ch-3 sps)
+Rnd 9: ch 1, sc in same st, 2 sc in next ch-3 sp, *sc in next st, 2 sc in next ch-3 sp* x27, join. (84)
+Rnd 10: ch 5 (counts as dtr), ch 3, sk next 2 sts, *dtr in next st, ch 3, sk next 2 sts* x27, join. (28 dtr, 28 ch-3 sps)
+Rnd 11: sl st in next ch-3 sp, ch 1, sc in same sp, ch 3, *sc in next ch-3 sp, ch 3* x27, join, fasten off. (28 sc, 28 ch-3 sps)
+
+make Blunt half: Blunt half.
+make Pointed half: Pointed half.
+
+# Weave the ends in. The two halves are not joined: closed for good round a hard egg, the lace could not come off again.
+# The form: a plastic or polystyrene egg 6 cm across and 8 cm long, in cling film. The thread takes up a few per cent more or less. Draw a line round it where it is widest.
+# Stiffening: 1. Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips. 2. Slip each half over its own end of the egg, one after the other or on two eggs, and pin its last loops along the line round the middle. 3. Let it dry for a day. 4. Take the pins out, loosen the lace with a blunt needle and draw each half off over its own end. 5. Hold the halves edge to edge and thread a narrow ribbon to and fro through the loops of both; tie it in a bow. Untied, the egg opens for something small to go in.
+# A small ornament, with parts that can come off: not a toy, and not within reach of children under 3.

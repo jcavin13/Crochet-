@@ -1,0 +1,12 @@
+kind: doilies
+---- pasted
+Tiny snowflake #3
+R1: ch 6, sl st in 6th ch from hook to form ring; ch 1, 12 sc in ring; sl st in first sc. (12 sc)
+R2: ch 6 (counts as dc and ch 3), sk next sc, *dc in next sc, ch 3, sk next sc; rep from * 4 times; sl st in 3rd ch of beg ch-6. (6 dc, 6 ch-3 sps)
+R3: *(sc, hdc, dc, ch 3, dc, hdc, sc) in next ch-3 sp; rep from * 5 times; sl st in first sc. Fasten off. (6 points)
+---- means
+notation: 2
+Foundation: ch 6, join to form ring.
+Rnd 1: ch 1, 12 sc in ring, join. (12 sc)
+Rnd 2: ch 6 (counts as dc, ch 3), sk next st, *dc in next st, ch 3, sk next st* x5, join. (6 dc)
+Rnd 3: *(sc, hdc, dc, ch 3, dc, hdc, sc) in next ch-3 sp* x6, join. Fasten off.

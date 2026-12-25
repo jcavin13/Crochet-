@@ -1,0 +1,18 @@
+kind: badly formatted
+rows: 60
+---- pasted
+Hi all!! someone asked for my ripple baby blanket so here it is, sorry its a bit rough lol
+
+ch 99 (thats 12 x 8, plus 3)
+
+row 1 - 2dc in 4th ch from hook, dc in next 3 ch, dc2tog twice, dc in next 3 ch, *2dc in next 2 ch, dc in next 3, dc2tog twice, dc in next 3 ch* rep from * to last ch, 2dc in last ch, turn
+row 2 - ch 3, dc in same st, dc in next 3, dc2tog twice, dc in next 3, *2dc in next 2 sts, dc in next 3, dc2tog twice, dc in next 3* rep to last st, 2dc in last st, turn
+
+rep row 2 till its big enough (mine was 60 rows) changing colour every 4 rows
+
+happy hooking xx
+---- means
+title: ripple baby blanket
+notation: 2
+Row 1: ch 99, 2 dc in 4th ch from hook, dc in next 3 ch, dc2tog in next 2 ch, dc2tog in next 2 ch, dc in next 3 ch, *2 dc in each of next 2 ch, dc in next 3 ch, dc2tog in next 2 ch, dc2tog in next 2 ch, dc in next 3 ch* x7, 2 dc in next ch.
+Rows 2-60: ch 3 (counts as dc), dc in same st, dc in next 3 sts, dc2tog x2, dc in next 3 sts, *2 dc in each of next 2 sts, dc in next 3 sts, dc2tog x2, dc in next 3 sts* x7, 2 dc in next st.

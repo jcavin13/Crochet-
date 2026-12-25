@@ -7,7 +7,7 @@ import { inkOn } from './ink';
 import { WrittenText } from '@/app/WrittenText';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Badge, Button, Card, Icon, IconButton, Input, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
+  Badge, Button, Card, Icon, IconButton, Input, Page, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
 } from '@/ui';
 import { ChartView } from '@/features/chart/ChartView';
 import { SymmetryPanel, groupWords } from '@/features/symmetry/SymmetryPanel';
@@ -20,16 +20,17 @@ import {
   type MandalaColor, type MandalaColorPlan, type MandalaSpec,
 } from '@/core/generate/mandala';
 import { paramsFile } from '@/core/params';
-import { historyOf, record, redo, sync, undo, type History } from '../history';
 import { LayerBuilder, RoundShapeBadge } from '../LayerBuilder';
 import { SuggestionsPanel } from '../Suggestions';
 import { FlatTable, OverallBadge, Stat, copyText, useSaveOpen } from '../DoilyDesigner';
-import { DesignerHeader, QuickButton } from '../Header';
+import { DesignerHeader, START_WORDS } from '@/app/DesignerHeader';
+import { listOnly, useUndo } from '@/app/useUndo';
+import { kindLine } from '../Header';
+import { MiniPic, useNarrow } from '../MiniChart';
 import { FrozenNote, SeedNote } from '../contract';
 import { useFrozenText } from '@/app/frozen/frozen';
 import mandalaTexts from '@/app/frozen/texts/mandala';
 import type { GeneratorCall } from '@/app/frozen/key';
-import { RedoIcon, UndoIcon } from '../icons';
 import { useDesignYarn } from '../yarn';
 import { resolveUnlocked } from '../state';
 import {
@@ -100,35 +101,23 @@ function useVariationThumbs(key: string, jobs: () => Extract<Job, { kind: 'thumb
   return st?.key === key ? st.items : null;
 }
 
-export default function MandalaDesigner({ state, setState, kindSwitch }: { state: MandalaState; setState: (s: MandalaState) => void; kindSwitch: ReactNode }) {
+export default function MandalaDesigner({ state, setState: store, kindSwitch }: { state: MandalaState; setState: (s: MandalaState) => void; kindSwitch: ReactNode }) {
+  // every change on the page is a step for Undo, "Surprise me" and a premade design too
+  const { set: setState, undo: doUndo, redo: doRedo } = useUndo(state, store, listOnly);
+  const narrow = useNarrow();
   const [pane, setPane] = useState('design');
   const [selected, setSelected] = useState<number | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [scrub, setScrub] = useState<number | null>(null);
   const [view, setView] = useState<'rings' | 'chart'>('rings');
-  const [hist, setHist] = useState<History<Design>>(() => historyOf(designOf(state)));
   const stateRef = useRef(state);
   stateRef.current = state;
 
   const patch = (p: Partial<MandalaState>) => setState({ ...state, ...p });
   const commit = useCallback((d: Partial<Design>, extra: Partial<MandalaState> = {}) => {
     const s = stateRef.current;
-    const next = { ...designOf(s), ...d };
-    setHist((h) => record(sync(h, designOf(s)), next));
-    setState({ ...s, ...extra, ...next });
+    setState({ ...s, ...extra, ...designOf(s), ...d });
   }, [setState]);
-  const doUndo = useCallback(() => setHist((h) => { const u = undo(h); if (u !== h) setState({ ...stateRef.current, ...u.present }); return u; }), [setState]);
-  const doRedo = useCallback(() => setHist((h) => { const u = redo(h); if (u !== h) setState({ ...stateRef.current, ...u.present }); return u; }), [setState]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) doRedo(); else doUndo(); }
-      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); doRedo(); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [doUndo, doRedo]);
 
   const deferred = useDeferredValue(state);
   const params = useMemo(() => mandalaParams(deferred), [deferred.paramsId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -223,8 +212,8 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
         <DesignError
           message={made.error}
           onNewSeed={state.mode === 'random' ? () => patch({ seed: state.seed + 1 }) : undefined}
-          onUndo={hist.past.length ? doUndo : undefined}
-          onStartOver={() => { setHist(historyOf(designOf(initialMandala))); setState(initialMandala); }}
+          onUndo={doUndo}
+          onStartOver={() => setState(initialMandala)}
         />
       )}
       <Working made={made} what="mandala" />
@@ -257,11 +246,6 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
           <div className="dz-card__head">
             <span className="dz-label">Rounds</span>
             <span className="small muted">centre out · tap a number for its colour</span>
-            <span className="spacer" />
-            <div className="dz-undo" role="group" aria-label="History">
-              <button type="button" className="dz-iconbtn" onClick={doUndo} disabled={!hist.past.length} aria-label="Undo" title="Undo (Ctrl+Z)"><UndoIcon /></button>
-              <button type="button" className="dz-iconbtn" onClick={doRedo} disabled={!hist.future.length} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><RedoIcon /></button>
-            </div>
           </div>
           <LayerBuilder
             layers={state.rounds} spec={eSpec} plan={plan} result={result} params={params} yarnPerRound={yarn.perRound} yarnUnits={yarn.units}
@@ -329,6 +313,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
       </Card>
 
       <div className="dz-jump">
+        {narrow && !made.standIn && <MiniPic><RingPreview rounds={rings} size={52} detail={false} /></MiniPic>}
         {summary}
         <Button variant="primary" onClick={() => { setPane('result'); window.scrollTo({ top: 0 }); }}>Preview <Icon name="chevron-right" size={18} /></Button>
       </div>
@@ -429,17 +414,14 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
   return (
     <Page wide className="dz-page mz-page">
       <DesignerHeader
-        title="Mandala designer"
+        page="lace" kind="mandala" line={kindLine('mandala')} picker={kindSwitch}
         actions={!made.standIn && actions}
-        kind={kindSwitch}
-        tools={<>
-          <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>
-          <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new mandala: a random variation"
-            onClick={() => { patch({ mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 6 }); setPane('design'); }}>Surprise me</QuickButton>
-        </>}
+        start={{ pressed: state.mode === 'presets', onClick: () => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); } }}
+        surprise={{ pressed: state.mode === 'random', title: 'A new mandala: a random variation', onClick: () => setState({ ...state, mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 6 }, true) }}
+        history={{ undo: doUndo, redo: doRedo }}
         how={<>
           <p>{MANDALA_INTRO}</p>
-          <p>Build it round by round, start from a preset, or let Surprise me make one. Colour changes are written into the pattern, so the chart, the counter and the yarn amounts follow them. Sizes and yarn amounts are estimated from typical stitch sizes, not measured.</p>
+          <p>Build it round by round, start from a premade design, or let Surprise me make one. Colour changes are written into the pattern, so the chart, the counter and the yarn amounts follow them. Sizes and yarn amounts are estimated from typical stitch sizes, not measured.</p>
           <p className="muted">{MANDALA_LIMITS}</p>
         </>}
       />
@@ -514,6 +496,7 @@ function PresetList({ state, params, onPick, toBuild }: { state: MandalaState; p
   const thumbs = usePresetThumbs(`presets:${params.id}`, () => all.map((p) => ({ id: p.id, spec: p.spec })), params);
   return (
     <div className="dz-presets mz-presets">
+      <h2 className="dz-presets__title">{START_WORDS}</h2>
       {all.map((p, i) => {
         const t = thumbs?.find((x) => x.id === p.id);
         const recipe = 'recipe' in p ? (p as (typeof MANDALA_RECIPES)[number]).recipe : undefined;
@@ -530,7 +513,7 @@ function PresetList({ state, params, onPick, toBuild }: { state: MandalaState; p
           </button>
         )];
       })}
-      <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link tap-text" onClick={toBuild}>Build</button>, where every round and colour can be changed.</p>
+      <p className="small muted">Picking a design loads it into <button type="button" className="dz-link tap-text" onClick={toBuild}>Build</button>, where every round and colour can be changed.</p>
     </div>
   );
 }
