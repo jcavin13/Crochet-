@@ -13,6 +13,7 @@ import { formOptions } from '@/features/sim/onForm';
 import { createDriver } from '@/features/sim/driver';
 import type { FromWorker, SimFrame, ToWorker } from '@/features/sim/protocol';
 import { STUFF0, stuffOptions } from '@/features/sim/stuffed';
+import { solvedBefore } from '@/features/sim/useSimulation';
 import { idbKV, memoryKV, type KV } from '@/store/kv';
 
 /** What the finished piece is shown as: pinned flat, filled, on its balloon, on the form it names, a hat filled out, or as it falls. */
@@ -50,11 +51,16 @@ async function keep(key: string, s: Stored) {
   } catch { /* no room or no storage: it is worked out again next time */ }
 }
 
+/** What the solver is told besides the piece itself. */
+const optionsOf = (pattern: Pattern, params: ParamSet, kind: ShapeKind) => ({
+  ...(kind === 'stuffed' ? { stuff: stuffOptions(STUFF0) } : {}), ...(kind === 'hat' ? { stuff: { ...stuffOptions(HAT_FILLED), brim: hatView(pattern, params)?.brim } } : {}), ...(kind === 'ball' ? { ball: ballOptions(params) } : {}), ...(kind === 'form' ? { form: { ...formOptions(pattern, params)!, quick: true } } : {}),
+});
+
 /** Solve the whole piece once, away from the page where the browser can; returns how to stop it. */
 function solve(pattern: Pattern, params: ParamSet, kind: ShapeKind, on: (f: SimFrame) => void, fail: () => void): () => void {
   const init: ToWorker = {
     type: 'init', job: 1, graph: pattern.graph, params, config: simConfig, uptoRound: pattern.graph.rounds.length - 1, blocked: kind === 'flat', start: 'form',
-    ...(kind === 'stuffed' ? { stuff: stuffOptions(STUFF0) } : {}), ...(kind === 'hat' ? { stuff: { ...stuffOptions(HAT_FILLED), brim: hatView(pattern, params)?.brim } } : {}), ...(kind === 'ball' ? { ball: ballOptions(params) } : {}), ...(kind === 'form' ? { form: { ...formOptions(pattern, params)!, quick: true } } : {}),
+    ...optionsOf(pattern, params, kind),
   };
   let stopped = false, stop = () => {};
   const got = (m: FromWorker) => { if (stopped) return; if (m.type === 'error') fail(); else on(m); };
@@ -74,13 +80,16 @@ function solve(pattern: Pattern, params: ParamSet, kind: ShapeKind, on: (f: SimF
   return () => { stopped = true; stop(); };
 }
 
+/** A page that has worked the piece out itself hands the result over here, and nothing is solved again. */
+export function haveShape(pattern: Pattern, shape: Shape): void { solved.set(pattern.graph, shape); }
+
 export function useShape(pattern: Pattern, params: ParamSet): ShapeState {
   const [s, setS] = useState<ShapeState>({ state: 'solving' });
   const [run, setRun] = useState(0);
   useEffect(() => {
     let off = false, stop = () => {};
     const had = solved.get(pattern.graph);
-    if (had) { setS({ state: 'ready', ...had }); return; }
+    if (had && (had.network.params === params || JSON.stringify(had.network.params) === JSON.stringify(params))) { setS({ state: 'ready', ...had }); return; }
     setS({ state: 'solving' });
     const ready = (shape: Shape) => { solved.set(pattern.graph, shape); if (!off) setS({ state: 'ready', ...shape }); };
     // after the words are on the screen
@@ -90,7 +99,10 @@ export function useShape(pattern: Pattern, params: ParamSet): ShapeState {
       try { old = await store().get<Stored>(key); } catch { /* none */ }
       if (off) return;
       const n = pattern.graph.nodes.length;
-      if (!old && n > SIM_AUTO_MAX_NODES && !asked.has(pattern.graph)) { setS({ state: 'held', stitches: n, run: () => { asked.add(pattern.graph); setRun((k) => k + 1); } }); return; }
+      // (a form is solved here without the search for its size: either will do)
+      const seen = (k: ShapeKind) => { const o = optionsOf(pattern, params, k); return solvedBefore(pattern.graph, params, k === 'flat', o) ?? (o.form ? solvedBefore(pattern.graph, params, false, { form: formOptions(pattern, params)! }) : undefined); };
+      const mayKnow = solvedBefore(pattern.graph, params, true) ?? solvedBefore(pattern.graph, params, false);
+      if (!old && !mayKnow && n > SIM_AUTO_MAX_NODES && !asked.has(pattern.graph)) { setS({ state: 'held', stitches: n, run: () => { asked.add(pattern.graph); setRun((k) => k + 1); } }); return; }
       let network: Network, kind: ShapeKind;
       try {
         network = buildNetwork(pattern.graph, params, simConfig);
@@ -98,15 +110,20 @@ export function useShape(pattern: Pattern, params: ParamSet): ShapeState {
         // (one kept from before in another view is worked out again)
         if (old?.v === 1 && old.kind === kind && old.positions.length === 3 * network.nParticles && (kind !== 'stuffed' || !pattern.graph.sewing?.details.length || old.details)) { ready({ network, kind: old.kind, axis: old.axis, positions: old.positions, details: old.details }); return; }
       } catch { setS({ state: 'error' }); return; }
+      const take = (f: SimFrame) => {
+        const axis: [number, number, number] = kind === 'flat' ? [0, 0, 1] : f.stuffed?.axis ?? f.metric?.axis ?? [0, 0, 1];
+        const details = f.stuffed?.toy?.details ?? (pattern.graph.sewing ? [] : undefined);
+        void keep(key, { v: 1, kind, axis, positions: f.positions, at: Date.now(), ...(details ? { details } : {}) });
+        ready({ network, kind, axis, positions: f.positions, details });
+      };
+      const known = seen(kind);
+      if (known && !!known.block === (kind === 'flat') && known.positions.length === 3 * network.nParticles) { take(known); return; }
       const rounds = Math.max(1, pattern.graph.rounds.length);
       stop = solve(pattern, params, kind, (f) => {
         if (off) return;
         if (!f.step.done) { setS({ state: 'solving', part: Math.min(0.99, f.step.progress ?? f.step.roundsGrown / rounds) }); return; }
-        const axis: [number, number, number] = kind === 'flat' ? [0, 0, 1] : f.stuffed?.axis ?? f.metric?.axis ?? [0, 0, 1];
-        const details = f.stuffed?.toy?.details ?? (pattern.graph.sewing ? [] : undefined);
-        void keep(key, { v: 1, kind, axis, positions: f.positions, at: Date.now(), ...(details ? { details } : {}) });
         stop();
-        ready({ network, kind, axis, positions: f.positions, details });
+        take(f);
       }, () => { if (!off) setS({ state: 'error' }); });
     }, 30);
     return () => { off = true; clearTimeout(t); stop(); };

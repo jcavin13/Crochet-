@@ -3,6 +3,7 @@
 import { Suspense, lazy, useState } from 'react';
 import type { Pattern } from '@/core/graph';
 import type { ParamSet } from '@/core/params';
+import type { Network, ShownDetail } from '@/core/sim';
 import { FILM_IS_NEW } from '@/app/newFeatures';
 import { NewBadge } from '@/app/NewBadge';
 import { Button, Dialog } from '@/ui';
@@ -10,7 +11,7 @@ import './film.css';
 
 const Grow = lazy(() => import('./Grow'));
 
-export interface GrowProps { pattern: Pattern; /** yarn and hook, where the page has its own */ params?: ParamSet; /** the name shown at the end of a film; default the pattern's own */ title?: string }
+export interface GrowProps { pattern: Pattern; /** yarn and hook, where the page has its own */ params?: ParamSet; /** the name shown at the end of a film; default the pattern's own */ title?: string; /** the finished shape, where the page has worked it out already: nothing is solved again */ solved?: { kind: 'flat' | 'stuffed'; positions: Float32Array; network?: Network; details?: ShownDetail[] } }
 
 export function GrowButton({ size, className, badge, opened, onClosed, ...p }: GrowProps & { size?: 'sm' | 'md'; className?: string; /** with the "New" mark */ badge?: boolean; /** opens by itself (a link to it) */ opened?: boolean; onClosed?: () => void }) {
   const [open, setOpen] = useState(!!opened);

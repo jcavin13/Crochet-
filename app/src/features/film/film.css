@@ -34,3 +34,7 @@
   .film-room { flex: 1 1 60dvh; height: auto; }
   .film-room[data-saving] { flex: 1 1 200px; height: auto; }
 }
+
+/* the button under a designer's picture */
+.film-done { align-self: center; margin: var(--s-2) auto; }
+.film-beside { align-self: flex-start; margin-top: var(--s-2); }

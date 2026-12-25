@@ -1,6 +1,7 @@
 // The counter for one pattern: a pointer into the stitch graph, driven by one big tap zone, with the
 // piece itself beside the words (crochet along, docs/crochet_along.md).
 import { yarnStatusWords } from '@/features/yarn/words';
+import { GrowButton } from '@/features/film/GrowButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCurrentPattern, patternHref, useStitchParams } from '@/app';
@@ -523,6 +524,9 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
             />
           ) : null}
         </div>
+
+        {/* (not inside the zone for taps and swipes: a drag that turns the piece would count) */}
+        {finished && <GrowButton className="film-done" pattern={pattern} title={title} badge />}
 
         <div className="al-go">
           <button type="button" className="al-back" onClick={goBack} disabled={!p || (nodeIndex === 0 && checkpoint === null)} aria-label="Back one step">

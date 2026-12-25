@@ -1,8 +1,9 @@
 // The time-lapse of a pattern: played on the page, and saved as a film.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { paramsFor } from '@/core/params';
-import { useShape, type Shape } from '@/features/counter/along/shape';
+import { paramsFor, simConfig } from '@/core/params';
+import { buildNetwork } from '@/core/sim';
+import { haveShape, useShape, type Shape } from '@/features/counter/along/shape';
 import { chartStepLabel } from '@/features/chart/stepLabel';
 import { roundProgressLabel } from '@/core/project';
 import { usePalette, webglAvailable } from '@/features/sim/SimView';
@@ -20,8 +21,9 @@ const SIZES: Record<Cut, [number, number]> = { square: [1080, 1080], upright: [1
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const count = (n: number) => n.toLocaleString('en-GB');
 
-export default function Grow({ pattern, params: given, title }: GrowProps) {
+export default function Grow({ pattern, params: given, title, solved }: GrowProps) {
   const params = useMemo(() => given ?? paramsFor(pattern), [given, pattern]);
+  useState(() => { if (solved) haveShape(pattern, { axis: [0, 0, 1], ...solved, network: solved.network ?? buildNetwork(pattern.graph, params, simConfig) }); });
   const s = useShape(pattern, params), [lost, setLost] = useState(false);
   if (lost || !webglAvailable()) return <p className="film-wait" role="note">This view needs WebGL, which this browser does not offer.</p>;
   if (s.state === 'error') return <p className="film-wait" role="alert">The shape of this piece could not be worked out.</p>;
@@ -40,7 +42,7 @@ export default function Grow({ pattern, params: given, title }: GrowProps) {
 /** From which moment the piece is pulled out again: shown whole for a moment first. */
 const LEAD = 1.1, EMPTY = 0.9;
 
-function Player({ pattern, params, shape, title, onLost }: Required<Omit<GrowProps, 'title'>> & { title: string; shape: Shape; onLost: () => void }) {
+function Player({ pattern, params, shape, title, onLost }: Required<Pick<GrowProps, 'pattern' | 'params' | 'title'>> & { shape: Shape; onLost: () => void }) {
   const palette = usePalette(), graph = pattern.graph;
   const room = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const [stage, setStage] = useState<GrowStage | null>(null), gl = useRef<THREE.WebGLRenderer | null>(null);
