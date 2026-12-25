@@ -92,7 +92,7 @@ function Player({ pattern, params, shape, title, onLost }: Required<Pick<GrowPro
         n.slow = gap > 45 ? n.slow + 1 : Math.max(0, n.slow - 0.2);
         if (n.slow > 5 && n.sharp > 0.6) { n.sharp *= 0.75; n.slow = 0; }
         n.gaps.push(gap); if (n.gaps.length > 90) n.gaps.shift();
-        const dt = Math.min(0.12, gap / 1000);
+        const dt = Math.min(0.35, gap / 1000);
         n.t = way === 'grow' ? n.t + dt : n.t - 1.25 * dt;
         const over = way === 'grow' ? n.t >= stage.pace.total : n.t <= 0;
         if (over) { n.t = way === 'grow' ? stage.pace.total : 0; setPlaying(false); }
