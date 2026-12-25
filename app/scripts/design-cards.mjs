@@ -27,6 +27,7 @@ const DRAWN = {
   'hat-baby': { at: 'hats?style=baby', el: '.ht-hat svg', ground: '#dfe6e2', pad: 0.14 },
   blanket: { at: 'blanket?demo=granny-stripe-baby', el: '.bk-hero__svg', ground: '#f4ecdd', pad: 0.03, wait: 6000 },
   squares: { at: 'blanket?demo=motifs', el: '.bk-hero__svg', ground: '#f4ecdd', pad: 0.03, wait: 6000 },
+  drawing: { at: 'anything?shape=star', el: '.cx-stage canvas', ground: '#e4d9c6', pad: 0, wait: 9000 },
   'pixel-flat': { at: 'pixel', start: ['Flat', 'Mountain and Sun Tapestry Panel'], el: 'canvas', ground: '#f8f5ea', pad: 0.04, wait: 3500 },
   'pixel-round': { at: 'pixel?shape=round', start: ['Round', 'Back-Loop Round Pinwheel Mat'], el: 'canvas', ground: '#f8f5ea', pad: 0.04, wait: 3500 },
 };
@@ -65,8 +66,10 @@ try {
     if (only.length && !only.includes(name)) continue;
     const page = await fresh(); await page.goto(`${url}#/${it.at}`); await page.waitForTimeout(2500);
     if (it.start) { await page.getByRole('button', { name: 'Start from a design' }).click(); await page.locator('.px-starts').getByRole('radio', { name: it.start[0], exact: true }).click(); await page.locator('.px-start', { hasText: it.start[1] }).click(); await page.waitForTimeout(800); }
+    // (the piece alone, without the outline over it)
+    if (it.at.startsWith('anything')) await page.getByText('Lay my drawing over it').click();
     // (the card the drawing stands on takes the colour of the ground)
-    await page.addStyleTag({ content: `.ht-hat, .bk-hero, .px-canvas-card, .px-yarnview__stage { background: ${it.ground} !important; box-shadow: none !important; }` });
+    await page.addStyleTag({ content: `.cx-made__head, .cx-stage button { visibility: hidden; } .cx-stage, .ht-hat, .bk-hero, .px-canvas-card, .px-yarnview__stage { background: ${it.ground} !important; box-shadow: none !important; }` });
     await page.waitForTimeout(it.wait ?? 1200);
     const el = it.at.startsWith('pixel') ? page.locator('.yp-canvas, [class*="yarn"] canvas').last() : page.locator(it.el).first();
     keep(name, await square(page, (await el.screenshot({ omitBackground: true })).toString('base64'), { ...it, whole: true })); await page.context().close();

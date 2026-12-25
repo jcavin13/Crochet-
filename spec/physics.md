@@ -991,6 +991,26 @@ by less than a tenth on average.
 arm rests on the body only because it is told to point down. The seam does not pull the two surfaces in, and parts do not push each other aside. The gaps between
 the stitches are drawn in the yarn's colour, not as stuffing: such pieces are worked tighter than the stitch sizes of the yarn sets say.
 
+### 7.7a Bent on purpose (viewer only, TypeScript only)
+
+Parts made by `core/anything` (from a drawing or a 3D model) may have uneven rounds, whose increases and decreases are placed so that the part comes out bent. The network of
+§7.1 takes every round for a circle and lengthens each wale and shear spring by how far its stitch would lean there; that works such a bend out of the fabric again. For
+these parts (`bent.ts`) the wales, shears and wale bends get the plain sizes of the stitches instead: height h, √(h² + w²), 2h. Everything else (stiffnesses, filling µ = 0, the asked
+stretch, the straight start) is as in §7.5. The start knows nothing of the wish.
+
+*Used only where the pattern's `source:` line says `generated (from a drawing)` or `generated (from a 3D model)`* (`StuffOptions.asWorked`), and there only for pieces that have uneven rounds. No
+other pattern changes. Two starts, the straight one and the wished-for form itself, end in the same bend (tubes of 15 to 28 mm radius, bends of 60 to 120°), so the
+result is the fabric's own.
+
+A tube worked for a bend θ comes out with about 0.8 θ (θ = 40°) to 0.55 θ (θ = 80°) between the directions of its two ends; with shear three times as stiff 0.7 θ. The planner therefore
+works a part for a bend 1.3 times as strong (`core/anything/bend.ts`), limited so that the inner side cannot meet itself. **Assumed, not measured**: that crocheted fabric bends as this network does. Nothing
+has been tried in yarn.
+
+For patterns of this page a part told to point somewhere leans at its seam only: it turns within 1.7·θ·ρ, however long it is, instead of 0.7 of its length (§7.7), so that no long part shows a curve
+that is not in its stitches. The turn itself stays assumed.
+
+A bent part sewn on by its open edge is set by the plane and the middle of that edge, not by the middle line of the part.
+
 ### 7.8 On a form (viewer only, TypeScript only)
 
 Stiffened lace on the cone, bell, egg or jar it is dried on (`onForm.ts`; the shapes: `core/form/shape.ts`; the header `form:`, notation.md 1). What 7.6 does

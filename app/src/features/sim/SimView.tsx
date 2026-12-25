@@ -272,7 +272,7 @@ export function SimView(props: SimViewProps) {
   const [runAnyway, setRunAnyway] = useState(() => allowedLarge.has(pattern.graph));
   const held = !props.solved && nStitches > SIM_AUTO_MAX_NODES && !runAnyway && !allowedLarge.has(pattern.graph);
   const allowLarge = () => { allowedLarge.add(pattern.graph); setRunAnyway(true); };
-  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, stuff: stuff && { ...stuffOptions(stuff), ...(brim ? { brim } : {}) }, ball: onBall ? ballOptions(params) : undefined, form: onForm ? { ...(forms ?? { forms: [] }), ...(props.formQuick ? { quick: true } : {}) } : undefined, enabled: !held, solved: props.solved });
+  const { network, error, frame, mode, standing, hollow } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, stuff: stuff && { ...stuffOptions(stuff, pattern.meta.source), ...(brim ? { brim } : {}) }, ball: onBall ? ballOptions(params) : undefined, form: onForm ? { ...(forms ?? { forms: [] }), ...(props.formQuick ? { quick: true } : {}) } : undefined, enabled: !held, solved: props.solved });
   const closed = useMemo(() => (stuff && network ? closedParts(network, stuff.sewn, simConfig, brim) : null), [!!stuff, stuff?.sewn, network, brim]); // eslint-disable-line react-hooks/exhaustive-deps
   const filling = useMemo(() => (closed?.ok ? closed.surfaces.map((c) => c.surface) : null), [closed]);
   const round = useMemo(() => (network ? ballOf(network) : null), [network]);

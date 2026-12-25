@@ -1,7 +1,7 @@
 // three.js scene of the simulated piece: instanced stitch posts (anchor → top), course yarn
 // segments through the tops (chain-space loops as thin arcs of chain segments), stitch-top beads.
 // Lazy-loaded by SimView so three.js stays in its own chunk.
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { OrbitControls as OrbitControlsImpl } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -59,6 +59,8 @@ export interface Scene3DProps {
   tight?: boolean;
   /** A stuffed animal: its eyes and embroidery, and the yarn of every colour key. */
   details?: { list: ShownDetail[]; colours: ReadonlyMap<string, string> } | null;
+  /** Anything else in the picture, in the view's own frame (the wish laid over a piece). */
+  children?: ReactNode;
 }
 
 function Overlay({ segs, rotation, color, opacity = 0.45, lift = -0.05, order = -1 }: { segs: Float32Array; rotation: number[]; color: [number, number, number]; opacity?: number; lift?: number; order?: number }) {
@@ -395,6 +397,7 @@ export default function Scene3D(props: Scene3DProps) {
       {props.forms && <Forms {...props.forms} rotation={props.rotation} />}
       {props.overlay && <Overlay segs={props.overlay} rotation={props.rotation} color={props.colors.palette.flat} />}
       {props.marks && <Overlay segs={props.marks} rotation={props.rotation} color={props.colors.palette.highlight} opacity={1} lift={0.3} order={2} />}
+      {props.children}
       <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} keepView={props.keepView} spin={props.spin} elevation={props.elevation} turn={props.turn} distance={props.distance} />
       <Controls damping={!reduced} />
     </Canvas>

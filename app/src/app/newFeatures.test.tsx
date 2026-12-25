@@ -20,7 +20,7 @@ describe('"New" labels for the pixel grid designer', () => {
     );
   });
 
-  it('marks only the pixel grid, hat, lace ball, lace shawl, name snowflake and stuffed animal entries as new in the navigation model', () => {
+  it('marks only the pixel grid, hat, lace ball, lace shawl, name snowflake, stuffed animal and drawing entries as new in the navigation model', () => {
     expect(navByKey.pixel.isNew).toBe(PIXEL_IS_NEW);
     expect(HATS_IS_NEW).toBe(true);
     expect(navByKey.hats.isNew).toBe(HATS_IS_NEW);
@@ -38,7 +38,7 @@ describe('"New" labels for the pixel grid designer', () => {
     expect(navByKey.names.isNew).toBe(NAMES_ARE_NEW);
     expect(VILLAGE_IS_NEW).toBe(true);
     expect(navByKey.village.isNew).toBe(VILLAGE_IS_NEW);
-    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['balls', 'names', 'village', 'hats', 'shawls', 'animals', 'breed', 'pixel', 'paste']);
+    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['balls', 'names', 'village', 'hats', 'shawls', 'animals', 'breed', 'anything', 'pixel', 'paste']);
   });
 
   it('puts the badge after a label only when asked', () => {
@@ -75,7 +75,7 @@ describe('"New" labels for the pixel grid designer', () => {
 describe('with the flags off', () => {
   it('drops every badge and the note', async () => {
     vi.resetModules();
-    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false, HATS_IS_NEW: false, BALLS_IS_NEW: false, ORNAMENTS_ARE_NEW: false, SHAWLS_ARE_NEW: false, NAMES_ARE_NEW: false, ANIMALS_IS_NEW: false, VILLAGE_IS_NEW: false, BREED_IS_NEW: false, PASTE_IS_NEW: false }));
+    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false, HATS_IS_NEW: false, BALLS_IS_NEW: false, ORNAMENTS_ARE_NEW: false, SHAWLS_ARE_NEW: false, NAMES_ARE_NEW: false, ANIMALS_IS_NEW: false, VILLAGE_IS_NEW: false, BREED_IS_NEW: false, ANYTHING_IS_NEW: false, PASTE_IS_NEW: false }));
     try {
       const nav = await import('./nav');
       expect(nav.NAV.some((n) => n.isNew)).toBe(false);
