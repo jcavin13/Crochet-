@@ -26,7 +26,7 @@ import { tautRoundRadii, type V2 } from './taut';
 import { grownBody, pullOut, type GrownBody, type PullStages } from './bodypull';
 import type { Graph } from '../../graph';
 import type {
-  ArmSpec, MinorSpec, SlotRole, SnowBodyMotif, SnowCentreStyle, SnowPlannedRound, SnowRound, SnowflakeResult, SnowflakeSpec,
+  ArmSpec, ArmTwig, MinorSpec, SlotRole, SnowBodyMotif, SnowCentreStyle, SnowPlannedRound, SnowRound, SnowflakeResult, SnowflakeSpec,
 } from './types';
 
 export const SNOW_POINTS = [5, 6, 8, 12];
@@ -226,8 +226,8 @@ function bodyCandidates(motif: SnowBodyMotif, prev: Iface, fixed: RoundParams, b
  * Items of one arm, worked inside the anchor group `(sc, <arm>, sc) in next ch-3 sp` so that the
  * closing sc goes back into the loop (after hook addressing, "same sp" would mean the last chain).
  */
-export function spineOps(arm: Pick<ArmSpec, 'length' | 'branches' | 'picot' | 'tip' | 'back' | 'graded' | 'branchForm' | 'branchLen'>, framed = false): Item[] {
-  const L = Math.max(2, Math.round(arm.length));
+export function spineOps(arm: Pick<ArmSpec, 'length' | 'branches' | 'picot' | 'tip' | 'back' | 'graded' | 'branchForm' | 'branchLen' | 'twigs'>, framed = false): Item[] {
+  const L = arm.twigs ? twigLength(arm.twigs) : Math.max(2, Math.round(arm.length));
   const P = Math.max(3, Math.round(arm.picot));
   if (arm.tip === 'loop') return [{ k: 'ch', n: L }, { k: 'picot', n: P }, { k: 'ch', n: L }];
   // #21: three picots together at the middle of the loop (the point of the loop when pinned)
@@ -259,6 +259,12 @@ export function spineOps(arm: Pick<ArmSpec, 'length' | 'branches' | 'picot' | 't
     case 'straight': ops.push({ k: 'ch', n: L + 1 }, { k: 'hook', s: back, nth: 2 }); break;
     case 'bobble': ops.push({ k: 'ch', n: L + 3 }, { k: 'hook', s: { t: 'cl', base: 'dc', legs: 4 }, nth: 4 }); break;
   }
+  if (arm.twigs) {
+    // worked from the tip down, so the last twig comes first
+    ops.push({ k: 'along', s: back, count: TIP_GAP - (realTip ? 1 : 0) });
+    for (const t of arm.twigs.slice().reverse()) ops.push(...twigOps(t), ...twigOps(t), { k: 'along', s: back, count: t.gap });
+    return ops;
+  }
   const B = branchPairs(arm);
   const segs = spread(realTip ? L - 2 : L - 1, B + 1);
   segs.forEach((s, i) => {
@@ -275,6 +281,24 @@ export function spineOps(arm: Pick<ArmSpec, 'length' | 'branches' | 'picot' | 't
   });
   return ops;
 }
+
+/** Bare stitches between the tip of a spelled-out arm and its outermost twig. */
+export const TIP_GAP = 3;
+/** Chains of the spine of an arm given by its twigs. */
+export const twigLength = (twigs: ArmTwig[]) => 1 + TIP_GAP + twigs.reduce((a, t) => a + t.gap, 0);
+function twigOps(t: ArmTwig): Item[] {
+  const slst = { t: 'slst' as const };
+  if (t.form === 'loop') return [{ k: 'ch', n: t.size }, { k: 'hook', s: slst, nth: t.size }];
+  return [
+    ...(t.form === 'leaf' ? [{ k: 'ch' as const, n: t.size + 3 }, { k: 'hook' as const, s: slst, nth: 4 }] : [{ k: 'ch' as const, n: t.size + 1 }, { k: 'hook' as const, s: slst, nth: 2 }]),
+    ...(t.size > 1 ? [{ k: 'along' as const, s: slst, count: t.size - 1 }] : []),
+  ];
+}
+
+/** A pair of twigs is two of the same: `[ch 5, sl st in 2nd ch from hook, sl st in next 3 ch] x2` reads better than both written out. */
+export const twigPairs = (round: string): string =>
+  round.replace(/(ch \d+, (?:sl st|ss) in \w+ ch from hook(?:, (?:sl st|ss) in next (?:\d+ )?ch)?), \1(?=,)/g, '[$1] x2')
+    .replace(/((?:ch-\d+ )?picot), \1(?=, (?:sl st|ss) in next)/g, '[$1] x2');
 
 export const branchPairs = (arm: Pick<ArmSpec, 'length' | 'branches' | 'tip'>) =>
   arm.tip === 'loop' || arm.tip === 'cluster' ? 0 : Math.max(0, Math.min(Math.round(arm.branches), Math.round(arm.length) - 2, 3));
@@ -422,7 +446,7 @@ function tautArmRound(spec: SnowflakeSpec, planned: SnowPlannedRound[], st: ArmS
   const text = [`params: ${params.id}`, ...rounds.map((r, i) => `Rnd ${i + 1}: ${writeRound({ sector: r.ops, repeats: n, terms: 'US', prevLead: r.prevLead, ring: r.ring, fastenOff: i === rounds.length - 1 })}.`)].join('\n') + '\n';
   const A = probe.anchors.length;
   const wch = stitchParam(params, 'ch').width;
-  const reaches = probe.anchors.map(({ kind: k }) => (k === 'point' ? spec.arm.length * wch : k === 'minor' ? Math.max(3, spec.minor.length) * wch : 1e3));
+  const reaches = probe.anchors.map(({ kind: k }) => (k === 'point' ? (spec.arm2 ? (spec.arm.length + spec.arm2.length) / 2 : spec.arm.length) * wch : k === 'minor' ? Math.max(3, spec.minor.length) * wch : 1e3));
   const reach = (q: number) => reaches[q % A] ?? 1e3;
   // the key is the very input of what follows (the probe's text, the kinds and reaches of its anchors,
   // the model): keyed on parts of the spec it once missed the arm lengths and the valley, and a seed's
@@ -533,14 +557,17 @@ function flatScore(p: { e: number; eMin: number; eMax: number; cls: 'flat' | 'cu
 /** Normalise a spec (clamp numbers; fill defaults). */
 export function normaliseSpec(spec: SnowflakeSpec): SnowflakeSpec {
   const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(x)));
+  const arm = (a: ArmSpec): ArmSpec => (a.twigs ? { ...a, length: twigLength(a.twigs), branches: 0, picot: clamp(a.picot, 3, 6) } : {
+    ...a, length: clamp(a.length, 3, 24), branches: clamp(a.branches, 0, 3), picot: clamp(a.picot, 3, 6),
+    ...(a.branchLen !== undefined ? { branchLen: clamp(a.branchLen, 2, 8) } : {}),
+  });
+  const points = clamp(spec.points, MIN_POINTS, MAX_POINTS), { arm2, ...rest } = spec;
   return {
-    ...spec,
-    points: clamp(spec.points, MIN_POINTS, MAX_POINTS),
+    ...rest,
+    points,
     body: spec.body.slice(0, 5),
-    arm: {
-      ...spec.arm, length: clamp(spec.arm.length, 3, 24), branches: clamp(spec.arm.branches, 0, 3), picot: clamp(spec.arm.picot, 3, 6),
-      ...(spec.arm.branchLen !== undefined ? { branchLen: clamp(spec.arm.branchLen, 2, 8) } : {}),
-    },
+    arm: arm(spec.arm),
+    ...(arm2 && points % 2 === 0 ? { arm2: arm(arm2) } : {}),
     minor: { ...spec.minor, length: clamp(spec.minor.length, 2, 12), picot: clamp(spec.minor.picot, 3, 6) },
   };
 }
@@ -645,13 +672,17 @@ export function planSnowflake(specIn: SnowflakeSpec, params: ParamSet, opts: { b
   const framed = isFramed(spec);
   if (spec.outer && !framed) warnings.push('Bobble tips have no picot to work into, so the outer round joining the tips was left out (use picot, trefoil, spike or loop tips).');
   const armsOps = armOps(struct, chainsFor, spineOps(spec.arm, framed), minorOps(spec.minor, spec.arm.back));
-  const arms = { ops: armsOps.ops, layout: { anchors: armsOps.anchors, bridges } as ArmLayout };
+  const arms = { ops: armsOps.ops, layout: { anchors: armsOps.anchors, bridges: bridges.slice() } as ArmLayout };
+  // two kinds of arm, turn about: one repeat of the round holds two points
+  if (spec.arm2) arms.ops = [...armsOps.ops, ...armOps(struct, chainsFor, spineOps(spec.arm2, framed), minorOps(spec.minor, spec.arm.back)).ops];
+  const repeats = spec.arm2 ? n / 2 : n;
   const entries = sectorEntries(arms.ops);
-  const p = predictRound(entries, n, { k: planned.length, r: body.r }, params);
+  const p = predictRound(entries, repeats, { k: planned.length, r: body.r }, params);
   planned.push({
     kind: 'arms', name: TIP_LABEL[spec.arm.tip] ?? 'Arms', params: armParams(spec), ops: arms.ops, entries, roles: rolesOf(arms.ops, entries),
     e: p.e, eMin: p.eMin, eMax: p.eMax, cls: p.cls, rho: p.rho, r: p.r,
     prevLead: body.entries.some((e) => e.kind === 'sp') ? spaceSlots(body.entries).leading : 0,
+    ...(spec.arm2 ? { repeats } : {}),
   });
   const plan: SnowPlan = { planned, layout: arms.layout, warnings, ringChains: planned[0].ringChains ?? 0, taut };
   if (framed) {
@@ -749,26 +780,28 @@ export function generateSnowflake(specIn: SnowflakeSpec, params: ParamSet): Snow
   const shape = blockedShape(spec, plan, params);
 
   const lines: string[] = [];
-  lines.push('# Generated by the snowflake designer. Edit freely: it is ordinary notation.');
+  const by = spec.by ?? 'the snowflake designer';
+  lines.push(`# Generated by ${by}. Edit freely: it is ordinary notation.`);
   lines.push(`title: ${title}`);
   lines.push(`terms: ${terms}`);
   lines.push(`yarn: ${params.yarn_weight}`);
   lines.push(`hook: ${params.hook_mm}mm`);
   lines.push(`params: ${params.id}`);
-  lines.push(`source: generated by the snowflake designer (${spec.seed !== undefined ? `seed ${spec.seed}` : 'guided'}, ${spec.points} points)`);
+  lines.push(`source: generated by ${by} (${spec.seed !== undefined ? `seed ${spec.seed}` : 'guided'}, ${spec.points} points)`);
   lines.push('license: CC0-1.0');
   const cm = (mm: number) => (mm / 10).toFixed(1);
   lines.push(`notes: ${spec.notes ? spec.notes + ' ' : ''}Stiffen and pin out over the blocking template: tips at ${cm(shape.tipR)} cm from the centre, valleys at ${cm(shape.valleyR)} cm (about ${cm(shape.acrossMm)} cm across the points). ${plan.frame ? 'The arm round and the round joining the tips are pinned out, judged by blocking, not by the flatness rule.' : 'The last round is a pointed round, judged by blocking, not by the flatness rule.'}`);
   lines.push('');
   const roundLines = planned.map((p, i) => {
     const body = writeRound({
-      sector: p.ops, repeats: spec.points, terms, prevLead: p.prevLead,
+      sector: p.ops, repeats: p.repeats ?? spec.points, terms, prevLead: p.prevLead,
       ring: i === 0 ? { chains: p.ringChains ?? 0 } : undefined, fastenOff: i === planned.length - 1,
     });
-    return `Rnd ${i + 1}: ${body}. ${countAnnotation(p.entries, spec.points, terms, picotCount(p.ops))}`;
+    return `Rnd ${i + 1}: ${spec.arm.twigs ? twigPairs(body) : body}. ${countAnnotation(p.entries, p.repeats ?? spec.points, terms, picotCount(p.ops))}`;
   });
   // notation 2 (notation.md 3.3): the same graph, `next st` after a join read as a crocheter reads it
-  const v2 = generatedNotation2([...lines, ...roundLines].join('\n') + '\n');
+  const remarks = (spec.remarks ?? []).map((r) => `# ${r}`);
+  const v2 = generatedNotation2([...lines, ...roundLines.flatMap((l, i) => (planned[i].kind === 'arms' ? [...remarks, l] : [l]))].join('\n') + '\n');
   const text = v2.text;
   for (let i = 0; i < roundLines.length; i++) roundLines[i] = v2.line(roundLines[i]);
 
@@ -790,7 +823,7 @@ export function generateSnowflake(specIn: SnowflakeSpec, params: ParamSet): Snow
         : arms
         ? `Rnd ${i + 1} is a pointed round — judged by blocking, not by the flatness rule (tips at ${cm(shape.tipR)} cm).`
         : f?.message ?? '',
-      stitches: gr?.stitchCount ?? p.entries.filter((e) => e.kind === 'st').length * spec.points,
+      stitches: gr?.stitchCount ?? p.entries.filter((e) => e.kind === 'st').length * (p.repeats ?? spec.points),
       text: roundLines[i],
       radiusMm: arms ? shape.tipR : f?.r ?? p.r,
     };
