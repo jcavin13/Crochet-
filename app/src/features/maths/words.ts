@@ -15,8 +15,8 @@ export const groupOf = (p: PieceId): Group => GROUPS.find((g) => g.pieces.includ
 
 /** height above the table, turn to the left, and distance (times the usual) of the first look */
 const LOOKS: Partial<Record<PieceId, [number, number, number]>> = {
-  mobius: [35, 0, 1.03], half: [45, 0, 1.03], third: [45, 0, 1.03], chain: [45, 0, 0.98], klein: [15, 0, 1.08], kleinhat: [15, 0, 1.08], torus: [45, 0, 1.03], double: [60, 0, 1.03], triple: [60, 0, 1.03], mug: [32, 200, 1.08], unknot: [70, 0, 1.03],
-  trefoil: [75, 0, 1.03], trefoilleft: [75, 0, 1.03], eight: [75, 0, 1.03], hopf: [50, 0, 1.03], solomon: [60, 0, 1.03], borromean: [35, 0, 1.03], hopfband: [42, 0, 1.03], trefoilband: [50, 0, 1.03], seifert: [55, 20, 1.08], trousers: [25, 20, 1.08], hyperbolic: [40, 0, 1.03], trumpet: [25, 0, 1.08], coral: [38, 0, 1.03], reef: [28, 0, 0.97],
+  mobius: [35, 0, 1.03], half: [45, 0, 1.03], third: [45, 0, 1.03], chain: [45, 0, 0.98], klein: [15, 0, 1.08], kleinhat: [15, 0, 1.08], torus: [45, 0, 1.03], double: [60, 0, 1.03], triple: [60, 0, 1.03], mug: [32, 215, 1.25], unknot: [70, 0, 1.03],
+  trefoil: [75, 0, 1.03], trefoilleft: [75, 0, 1.03], eight: [75, 90, 1.03], hopf: [50, 0, 1.03], solomon: [60, 0, 1.03], borromean: [35, 0, 1.03], hopfband: [42, 0, 1.03], trefoilband: [50, 0, 1.03], seifert: [55, 20, 1.08], trousers: [25, 20, 1.08], hyperbolic: [40, 0, 1.03], trumpet: [25, 0, 1.08], coral: [38, 0, 1.03], reef: [28, 0, 0.97],
 };
 export const lookOf = (p: PieceId): [number, number, number] => LOOKS[p] ?? [35, 0, 1.05];
 

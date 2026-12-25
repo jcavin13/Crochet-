@@ -49,7 +49,7 @@ export async function shapeOf(plan: MathPlan, o: { pattern?: Pattern; pause?: ()
     case 'klein': { const s = await kleinShape(net, simConfig, m.plan, go); if (!s) return null; ({ x, ok, fabric } = s); break; }
     case 'torus': { const s = await torusShape(net, simConfig, go); if (!s) return null; ({ x, ok, fabric } = s); break; }
     case 'handles': { const s = await handleShape(net, simConfig, m.plan, go); if (!s) return null; ({ x, ok, fabric } = s); break; }
-    case 'knot': { const s = await knotShape(net, simConfig, m.id, go); if (!s) return null; ({ x, ok, fabric } = s); if (s.axes.length > 1) { lines = s.axes; what = 'rings'; } knot = knotted(s.axes, 'tube'); break; }
+    case 'knot': { const s = await knotShape(net, simConfig, m.id, go); if (!s) return null; ({ x, ok, fabric } = s); if (s.axes.length > 1) { lines = s.axes; what = 'rings'; } knot = knotted(s.axes, 'tube'); if (s.axes.length === 1) up = flattest(s.axes[0]); break; }
     case 'seifert': { const s = await seifertShape(net, simConfig, m.plan, go); if (!s) return null; ({ x, ok, fabric } = s); if (s.rims.length > 1) { lines = s.rims; what = 'edges'; } knot = s.rims.length === 1 ? knotted(s.rims, 'edge') : null; break; }
     case 'free': {
       if (m.stuffed) { const s = await inflate(net, simConfig, 0.05, go); if (!s) return null; ({ x, ok, fabric } = s); up = [0, 0, -1]; }
@@ -69,6 +69,12 @@ export async function shapeOf(plan: MathPlan, o: { pattern?: Pattern; pause?: ()
     curve = { theory: -1 / (R * R), measured: curvature(fabric, x, fabric.course.filter((i) => g.nodes[i].round >= from && g.nodes[i].round < n - 1)).mean, radius: R };
   }
   return { network: portable(drawn(net, fabric)), positions: Float32Array.from(x), up, placed, settled: ok, numbers: { topology: { ...counts, edges: rims.length, edgeStitches: rims.map((r) => r.length) }, links, linkOf: what, knot, curvature: curve, size: sizeOf(x, net.nNodes, up), stitches: fabric.course.length, passes: cutsOf(fabric, x) } };
+}
+/** The direction a line is least deep in: seen from there, a knot shows most of itself. By powers of (trace − covariance). */
+function flattest(l: readonly P3[]): [number, number, number] {
+  const c = [0, 1, 2].map((d) => l.reduce((s, p) => s + p[d], 0) / l.length), C = [0, 1, 2].map((a) => [0, 1, 2].map((b) => l.reduce((s, p) => s + (p[a] - c[a]) * (p[b] - c[b]), 0))), t = C[0][0] + C[1][1] + C[2][2];
+  let v = [0.3, 0.2, 1]; for (let k = 0; k < 200; k++) { const w = [0, 1, 2].map((a) => t * v[a] - C[a][0] * v[0] - C[a][1] * v[1] - C[a][2] * v[2]), n = Math.hypot(...w) || 1; v = w.map((q) => q / n); }
+  return v[2] < 0 ? [-v[0], -v[1], -v[2]] : [v[0], v[1], v[2]];
 }
 /** From the first ring to the middle of the whole. */
 function standing(net: Network, x: Float64Array): [number, number, number] {
