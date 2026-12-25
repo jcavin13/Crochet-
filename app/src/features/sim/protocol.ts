@@ -2,7 +2,7 @@
 // on the main thread when Workers are unavailable (client.ts).
 import type { Graph } from '@/core/graph';
 import type { ParamSet, SimConfig } from '@/core/params';
-import type { BallOptions, BallReport, BlockPin, BlockSummary, PinMode, ProjectReport, RegionReport, StepResult, StuffOptions, StuffReport } from '@/core/sim';
+import type { BallOptions, BallReport, FormOptions, FormReport, BlockPin, BlockSummary, PinMode, ProjectReport, RegionReport, StepResult, StuffOptions, StuffReport } from '@/core/sim';
 
 export interface MetricSummary {
   class: 'flat' | 'cup' | 'ruffle';
@@ -12,7 +12,7 @@ export interface MetricSummary {
 }
 
 export type ToWorker =
-  | { type: 'init'; job: number; graph: Graph; params: ParamSet; config?: SimConfig; uptoRound: number; blocked: boolean; table?: boolean; pins?: BlockPin[]; pinMode?: PinMode; start?: 'grown' | 'form'; stuff?: StuffOptions; ball?: BallOptions }
+  | { type: 'init'; job: number; graph: Graph; params: ParamSet; config?: SimConfig; uptoRound: number; blocked: boolean; table?: boolean; pins?: BlockPin[]; pinMode?: PinMode; start?: 'grown' | 'form'; stuff?: StuffOptions; ball?: BallOptions; form?: FormOptions }
   | { type: 'upto'; job: number; round: number }
   | { type: 'blocked'; job: number; blocked: boolean }
   | { type: 'dispose'; job: number }
@@ -36,6 +36,8 @@ export interface SimFrame {
   stuffed?: StuffReport;
   /** The balloon and the pull on the lace (On a ball, sent when solved). */
   ball?: BallReport;
+  /** The forms and the pull on the lace (On a form, sent when solved). */
+  form?: FormReport;
   /** ms spent in step() for this frame. */
   ms: number;
   /** Did the shown state settle to the solver tolerance (sent when solved)? */

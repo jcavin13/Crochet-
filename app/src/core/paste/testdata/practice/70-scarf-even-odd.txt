@@ -1,0 +1,27 @@
+kind: scarf in rows
+---- pasted
+Two-Texture Runner
+
+Loosely ch 19 + 1 for turning.
+
+Row 1 (RS): sc in 2nd ch from hook and in each ch to end. (19 sts)
+Row 2 (and all even rows to Row 14): ch 1, turn, sc in each st. (19 sts)
+Rows 3, 7 and 11: ch 1, turn, *sc in next st, dc in next st* across to last st, sc in last st. (19 sts)
+Rows 5, 9 and 13: ch 1, turn, *dc in next st, sc in next st* across to last st, dc in last st. (19 sts)
+---- means
+notation: 2
+Foundation: ch 20.
+Row 1: sc in 2nd ch from hook, sc in each ch across. (19)
+Row 2: ch 1, sc in each st across. (19)
+Row 3: ch 1, *sc in next st, dc in next st* x9, sc in next st. (19)
+Row 4: ch 1, sc in each st across. (19)
+Row 5: ch 1, *dc in next st, sc in next st* x9, dc in next st. (19)
+Row 6: ch 1, sc in each st across. (19)
+Row 7: ch 1, *sc in next st, dc in next st* x9, sc in next st. (19)
+Row 8: ch 1, sc in each st across. (19)
+Row 9: ch 1, *dc in next st, sc in next st* x9, dc in next st. (19)
+Row 10: ch 1, sc in each st across. (19)
+Row 11: ch 1, *sc in next st, dc in next st* x9, sc in next st. (19)
+Row 12: ch 1, sc in each st across. (19)
+Row 13: ch 1, *dc in next st, sc in next st* x9, dc in next st. (19)
+Row 14: ch 1, sc in each st across. (19)

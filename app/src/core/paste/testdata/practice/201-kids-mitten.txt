@@ -1,0 +1,22 @@
+kind: hats
+---- pasted
+Toddler mitten, no thumb
+
+ch 24, join to a ring, do not twist
+rounds 1-4: hdc around, join
+round 5 to 14: sc around
+round 15: *sc 4, sc2tog* around
+round 16: *sc 3, sc2tog* around
+round 17: *sc 2, sc2tog* around
+round 18: *sc 1, sc2tog* around
+cut the yarn, pull it through the last stitches
+---- means
+notation: 2
+Foundation: ch 24, sl st in first ch.
+Rnd 1: hdc in each ch around, join. (24)
+Rnds 2-4: hdc in each st around, join. (24)
+Rnds 5-14: sc in each st around. (24)
+Rnd 15: *4 sc, sc2tog* x4. (20)
+Rnd 16: *3 sc, sc2tog* x4. (16)
+Rnd 17: *2 sc, sc2tog* x4. (12)
+Rnd 18: *sc, sc2tog* x4. (8)

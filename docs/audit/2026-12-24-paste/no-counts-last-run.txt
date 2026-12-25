@@ -1,0 +1,205 @@
+# without the numbers behind the rounds: practice, then the tally of the holdout
+right  01-coaster-sunny               3/3 rounds, 0 questions
+right  02-ami-ball                    8/8 rounds, 0 questions
+right  03-granny-first                2/2 rounds, 0 questions
+right  04-scarf-easy                  3/3 rounds, 0 questions
+right  05-uk-flower                   2/2 rounds, 0 questions
+right  06-doily-mesh                  2/2 rounds, 0 questions
+right  07-coaster-hdc-spiral          5/5 rounds, 0 questions
+right  08-coaster-words               4/4 rounds, 0 questions
+right  09-coaster-more-times          5/5 rounds, 0 questions
+right  10-coaster-wrong-count         4/4 rounds, 0 questions
+right  100-cowl-rounds                6/6 rounds, 0 questions
+right  101-doily-pine-start           5/5 rounds, 0 questions
+right  102-key-cozy                   5/5 rounds, 0 questions
+right  103-spiral-dc-inc              4/4 rounds, 1 question
+right  104-cactus-pot                 12/12 rounds, 0 questions
+right  105-shell-dishcloth            2/2 rounds, 0 questions
+right  106-cloud-cushion              10/10 rounds, 0 questions
+right  107-mitten-body                6/6 rounds, 0 questions
+right  108-uk-square-tr               3/3 rounds, 1 question
+right  109-mushroom                   12/12 rounds, 0 questions
+right  11-granny-noch1                2/2 rounds, 0 questions
+right  110-curtain-tie                3/3 rounds, 0 questions
+right  111-scallop-edge               2/2 rounds, 0 questions
+right  112-sun-catcher                3/3 rounds, 0 questions
+right  113-pouch-rounds-both-sides    3/3 rounds, 0 questions
+right  114-poncho-shell-round         6/6 rounds, 0 questions
+right  115-beanie-front-post-rib      6/6 rounds, 0 questions
+right  116-leaf-garland-uk            1/1 rounds, 0 questions
+right  117-star-ornament-ch           3/3 rounds, 0 questions
+said   118-potholder-spiral-square    1/5 rounds, 0 questions
+said   119-blanket-corner-chat        0/2 rounds, 1 question
+right  12-granny-uk                   3/3 rounds, 0 questions
+right  120-trim-picot-row             2/2 rounds, 1 question
+right  121-egg-warmer                 5/5 rounds, 0 questions
+said   122-placemat-hdc-rows          0/3 rounds, 0 questions (nothing compiles)
+right  123-turtle                     13/13 rounds, 0 questions
+right  124-lace-square-blocks         3/3 rounds, 0 questions
+right  125-wreath-ring                3/3 rounds, 0 questions
+right  126-cat-toy-fish               11/11 rounds, 0 questions
+right  127-bee                        8/8 rounds, 0 questions
+right  128-tablemat-uk-rounds         5/5 rounds, 0 questions
+right  129-headband-rib               3/3 rounds, 1 question
+right  13-granny-corner-words         3/3 rounds, 0 questions
+right  131-potholder-mitered          5/5 rounds, 0 questions
+right  133-hexie-solid                3/3 rounds, 0 questions
+asked  134-worry-worm                 1/1 rounds, 1 question
+right  136-lace-shawl-tri             5/5 rounds, 0 questions
+right  138-cup-sleeve                 6/6 rounds, 0 questions
+right  139-frog-face                  12/12 rounds, 0 questions
+right  14-sc-square                   4/4 rounds, 0 questions
+right  144-corsage                    2/2 rounds, 0 questions
+right  145-plant-hanger-ring          4/4 rounds, 0 questions
+right  146-row-counter-scarf          3/3 rounds, 0 questions
+right  147-mini-basket-uk             7/7 rounds, 0 questions
+right  148-strawberry                 10/10 rounds, 0 questions
+right  15-ami-bunny-multi             17/17 rounds, 0 questions
+right  150-square-uk-cluster          2/2 rounds, 0 questions
+asked  152-heart-applique             1/1 rounds, 2 questions
+said   153-uk-blanket-stripe          0/6 rounds, 0 questions (nothing compiles)
+right  154-doily-with-pineapple-start 5/5 rounds, 0 questions
+right  157-rag-basket                 9/9 rounds, 0 questions
+right  158-edging-shell-sc            3/3 rounds, 1 question
+right  159-star-uk-magic              4/4 rounds, 0 questions
+right  16-ami-oval-shoe               4/4 rounds, 0 questions
+right  161-potato-face-table          6/6 rounds, 0 questions
+right  162-cotton-round               4/4 rounds, 0 questions
+right  163-moss-uk-square             3/3 rounds, 0 questions
+right  164-whale                      13/13 rounds, 0 questions
+right  165-tea-cosy-square            2/2 rounds, 0 questions
+right  167-hat-ear-flap-simple        6/6 rounds, 0 questions
+right  169-coaster-hidden-counts      6/6 rounds, 0 questions
+right  17-ami-even                    9/9 rounds, 0 questions
+right  170-baby-bib                   4/4 rounds, 1 question
+right  171-snowflake-tiny             3/3 rounds, 0 questions
+right  174-pot-scrubber-dense         6/6 rounds, 0 questions
+right  175-lego-brick-words           3/3 rounds, 0 questions
+right  176-penguin-body               11/11 rounds, 0 questions
+right  177-quick-cowl-uk              3/3 rounds, 1 question
+right  178-scrubby-notes              4/4 rounds, 1 question
+right  179-wrist-warmers              3/3 rounds, 0 questions
+right  18-ami-colour-change           8/8 rounds, 0 questions
+right  180-granny-in-prose            3/3 rounds, 3 questions
+right  181-newborn-hat-dc             6/6 rounds, 0 questions
+right  182-star-coaster-points        3/3 rounds, 0 questions
+right  183-phone-sock                 3/3 rounds, 0 questions
+right  184-neck-scarf-uk              3/3 rounds, 0 questions
+right  185-mushroom                   12/12 rounds, 0 questions
+right  186-ripple-no-counts           3/3 rounds, 0 questions
+right  187-donut                      8/8 rounds, 0 questions
+right  188-openwork-runner            3/3 rounds, 0 questions
+right  189-egg-cosy-uk                7/7 rounds, 0 questions
+right  19-scarf-dc                    3/3 rounds, 0 questions
+right  190-picot-strip                2/2 rounds, 0 questions
+right  191-square-base-hdc            3/3 rounds, 0 questions
+right  192-forget-me-not              2/2 rounds, 1 question
+right  193-table-of-rounds            8/8 rounds, 0 questions
+right  194-net-panel                  3/3 rounds, 1 question
+right  195-acorn-prose                11/11 rounds, 0 questions
+right  196-bunny-tail                 6/6 rounds, 0 questions
+right  197-dish-mat-alternate         5/5 rounds, 0 questions
+right  198-headband-moss-uk           3/3 rounds, 0 questions
+right  199-cactus                     11/11 rounds, 0 questions
+right  20-scarf-vstitch               3/3 rounds, 0 questions
+right  200-tiny-heart-star            2/2 rounds, 0 questions
+right  201-kids-mitten                6/6 rounds, 0 questions
+right  202-corner-square-dc           4/4 rounds, 0 questions
+right  203-bookworm                   1/1 rounds, 1 question
+right  204-pin-cushion-blo            8/8 rounds, 0 questions
+right  205-lace-edging-rows           4/4 rounds, 0 questions
+right  206-cone-hat-elf               8/8 rounds, 0 questions
+right  207-triangle-increase-one-side 5/5 rounds, 2 questions
+right  21-dishcloth-moss              3/3 rounds, 0 questions
+right  22-blanket-rows-rep-block      6/6 rounds, 1 question
+right  23-hat-messy                   7/7 rounds, 0 questions
+right  24-hat-brim-post               3/3 rounds, 1 question
+right  25-doily-clusters              4/4 rounds, 0 questions
+right  26-doily-loops                 4/4 rounds, 0 questions
+right  27-flower-rose                 2/2 rounds, 0 questions
+right  28-flower-layers               3/3 rounds, 0 questions
+right  29-uk-coaster-hidden           3/3 rounds, 0 questions
+right  30-uk-wristwarmer              4/4 rounds, 0 questions
+right  31-uk-doily                    3/3 rounds, 1 question
+right  32-uk-ambiguous                3/3 rounds, 1 question
+right  33-edging-picot                2/2 rounds, 0 questions
+right  34-edging-vshell               3/3 rounds, 0 questions
+right  35-edging-on-square            3/3 rounds, 0 questions
+right  36-project-flower-leaf         3/3 rounds, 0 questions
+right  37-project-keyring             10/10 rounds, 0 questions
+right  38-junk-html                   3/3 rounds, 0 questions
+right  39-junk-oneline                6/6 rounds, 0 questions
+right  40-junk-smart-quotes           2/2 rounds, 0 questions
+right  41-shell-blanket               5/5 rounds, 0 questions
+right  42-triangle-rows               5/5 rounds, 1 question
+right  43-hexagon-uk-us               2/2 rounds, 0 questions
+right  44-popcorn-coaster             3/3 rounds, 0 questions
+right  45-chain-counts-open           2/2 rounds, 2 questions
+right  46-ami-flo-skirt               7/7 rounds, 0 questions
+right  47-ami-count-in-label          8/8 rounds, 0 questions
+said   48-ami-table                   0/7 rounds, 0 questions (nothing compiles)
+right  49-ami-evenly                  8/8 rounds, 0 questions
+right  50-granny-stripe               2/2 rounds, 1 question
+right  51-filet-rows                  3/3 rounds, 0 questions
+right  52-hat-topdown-us              8/8 rounds, 0 questions
+right  53-snowflake                   3/3 rounds, 0 questions
+asked  54-heart-keychain              1/1 rounds, 2 questions
+right  55-uk-vst-scarf                3/3 rounds, 0 questions
+right  56-potholder-border            4/4 rounds, 0 questions
+right  57-solid-square-corner-words   3/3 rounds, 0 questions
+asked  58-headband-puff               3/3 rounds, 2 questions
+right  59-basket                      8/8 rounds, 0 questions
+right  60-chat-lowercase              2/2 rounds, 0 questions
+right  61-mandala-shells              3/3 rounds, 0 questions
+right  62-triangle-shawl              2/2 rounds, 1 question
+right  63-two-per-line                3/3 rounds, 0 questions
+right  64-octopus-legs                6/6 rounds, 0 questions
+right  65-words-numbers               3/3 rounds, 0 questions
+right  66-stitch-sampler-rows         5/5 rounds, 0 questions
+right  67-ami-xva                     8/8 rounds, 0 questions
+right  68-coaster-markdown            4/4 rounds, 0 questions
+right  69-hat-sizes                   5/5 rounds, 1 question
+right  70-scarf-even-odd              4/4 rounds, 0 questions
+right  71-ami-next-round              5/5 rounds, 0 questions
+right  72-rib-cuff                    3/3 rounds, 0 questions
+right  73-star-flower                 2/2 rounds, 0 questions
+said   74-lace-strip                  3/3 rounds, 2 questions
+right  75-doily-uk-old                4/4 rounds, 0 questions
+said   76-square-3sc-corners          3/3 rounds, 1 question
+right  77-cat-ears-flat               6/6 rounds, 0 questions
+right  78-bobble-cloth                3/3 rounds, 0 questions
+right  79-ami-dec-every               8/8 rounds, 0 questions
+right  80-mesh-bag                    6/6 rounds, 0 questions
+right  81-baby-square-fpdc            1/3 rounds, 0 questions
+right  82-wave-colours                4/4 rounds, 0 questions
+right  83-bell-shell-edging           2/2 rounds, 0 questions
+said   84-snow-star                   1/3 rounds, 0 questions
+right  85-oval-bath-toy               4/4 rounds, 0 questions
+right  86-numbered-prose              3/3 rounds, 0 questions
+right  87-pumpkin                     11/11 rounds, 0 questions
+right  88-facecloth-uk                4/4 rounds, 0 questions
+right  89-sunburst-3colour            3/3 rounds, 0 questions
+right  90-bookmark-rows               5/5 rounds, 0 questions
+right  91-trinket-bowl                7/7 rounds, 0 questions
+right  92-daisy-us                    2/2 rounds, 0 questions
+right  93-ripple-uk                   3/3 rounds, 0 questions
+right  94-jar-cover                   8/8 rounds, 0 questions
+right  95-square-solid-gap            4/4 rounds, 0 questions
+said   96-snake                       0/2 rounds, 0 questions (nothing compiles)
+right  97-lace-edge-uk                3/3 rounds, 0 questions
+right  98-round-rug                   4/4 rounds, 0 questions
+right  99-star-stitchless             4/4 rounds, 0 questions
+those without a number to check against: {"right":170,"said":9,"asked":4}
+{"right":177,"said":9,"asked":4} rounds read 858/886
+{"right":15,"said":2,"wrong":3} rounds read 98/101
+
+# messer.mts 6 50000 --bare
+
+by set {"presets/amigurumi":{"right":45,"asked":6,"said":3,"wrong":0},"presets/ball":{"right":63,"asked":0,"said":3,"wrong":0},"presets/doily":{"right":548,"asked":3,"said":1,"wrong":0},"presets/edging":{"right":124,"asked":8,"said":0,"wrong":0},"presets/mandala":{"right":102,"asked":0,"said":0,"wrong":0},"presets/motif":{"right":207,"asked":1,"said":2,"wrong":0},"presets/snowflake":{"right":48,"asked":0,"said":0,"wrong":0},"corpus/bobble-flower-coaster-6.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/granny-square-motif.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/hexagon-motif-6.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/petal-doily-12.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/picot-coaster-24.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/popcorn-ridge-mat-8.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/puff-star-coaster-5.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/rep-from-star-rosette-8.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/solid-centre-lace-border-24.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/spiral-sc-mat-fan-edge.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/teaching-cup-basket.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/teaching-ruffle-shell-doily.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/uk-terms-wheel-16.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-beeton-doyley-fan-rosette-6.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-beeton-doyley-flower-4.cro":{"right":5,"asked":1,"said":0,"wrong":0},"corpus/vintage-beeton-doyley-petal-5.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-beeton-doyley-petal-rosette-6.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-beeton-doyley-picot-rosette-6.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-beeton-doyley-rosette-11.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-beeton-doyley-rosette-4.cro":{"right":5,"asked":1,"said":0,"wrong":0},"corpus/vintage-beeton-doyley-rosette-6.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-beeton-doyley-rosette-8.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-beeton-doyley-star-16.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-beeton-doyley-trefoil-3.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-beeton-doyley-wheel-10.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-beeton-doyley-wheel-24.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-clark-popcorn-belt.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-corticelli-1919-oval-cover.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-corticelli-1919-wedge-wheel-8.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-dillmont-cluster-stitch.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-dillmont-coloured-star-6.cro":{"right":4,"asked":2,"said":0,"wrong":0},"corpus/vintage-hnm-1916-rose-medallion-8.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-irish-rosette-6.cro":{"right":5,"asked":0,"said":1,"wrong":0},"corpus/vintage-kerzman-rosette-8.cro":{"right":5,"asked":1,"said":0,"wrong":0},"corpus/vintage-lambert-star-bottom-7.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-orr-1915-star-doily-10.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-priscilla-1914-fan-medallion-16.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-priscilla-pair-wheel-6.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-priscilla-plate-doily-15.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-priscilla-tatting-ball.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-priscilla-tatting-butterfly-body.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-priscilla-tatting-ornament.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-riego-vine-leaf-3.cro":{"right":6,"asked":0,"said":0,"wrong":0},"corpus/vintage-white-cosy-rosette-8.cro":{"right":5,"asked":1,"said":0,"wrong":0},"corpus/vintage-white-fringe-wheel-20.cro":{"right":6,"asked":0,"said":0,"wrong":0},"fixtures/chain_space_motif.cro":{"right":6,"asked":0,"said":0,"wrong":0},"fixtures/extra":{"right":196,"asked":12,"said":8,"wrong":0},"fixtures/flat_dc_circle.cro":{"right":6,"asked":0,"said":0,"wrong":0},"fixtures/flat_sc_circle.cro":{"right":6,"asked":0,"said":0,"wrong":0},"fixtures/hyperbolic_plane.cro":{"right":6,"asked":0,"said":0,"wrong":0},"fixtures/sc_cone.cro":{"right":6,"asked":0,"said":0,"wrong":0},"fixtures/sc_sphere.cro":{"right":5,"asked":1,"said":0,"wrong":0},"fixtures/simple_doily.cro":{"right":6,"asked":0,"said":0,"wrong":0}}
+left out of the measurement: {"a list of legs":18,"a project":23,"skipped chains that form a space":17,"more than 6000 stitches":12,"a place in another round":53,"the place “between”":9,"worked into a picot":5,"the place “last”":6,"a ring closed on itself":11,"odd and even rows":4,"leave":5,"the knot stitch":2,"the roll stitch":2,"a skip in another round":3,"post stitches in full words":1,"a padding ring":7,"a chain that counts as a leg":2,"does not compile, or notation 1":15,"same st as first sl st":1,"a dropped loop":1,"the place “picotOf”":1}
+false alarms (a correct reading with a warning): 0
+1692 texts read; right 1637 (1504 without a question), asked 37, said so 18, WRONG WITHOUT ASKING 0; rounds read 13519/13602
+
+# balls.mts 2000 77, and with --lines
+2000 shapes without a count: right 2000 (1391 without a question), asked 0, said so 0, WRONG WITHOUT ASKING 0
+2000 shapes without a count or a round number: right 2000 (1314 without a question), asked 0, said so 0, WRONG WITHOUT ASKING 0

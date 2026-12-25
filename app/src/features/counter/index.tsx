@@ -5,8 +5,11 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { PatternPicker, builtinById, patternHref, useAllPatterns, usePatternRecord } from '@/app';
 import { deletePersistent, usePersistentState } from '@/store';
 import { ConfirmDialog, Icon, IconButton, Page, PageHeader, Section, buttonClass } from '@/ui';
+import { ALONG_IS_NEW } from '@/app/newFeatures';
+import { NewBadge } from '@/app/NewBadge';
 import { CounterScreen } from './CounterScreen';
 import { TallyScreen } from './Tally';
+import { whereWords } from './where';
 import { CtrIcon } from './icons';
 import { INDEX_KEY, checkpointKey, progressKey, removeIndexEntry, type CounterIndex } from './persist';
 import './counter.css';
@@ -38,7 +41,7 @@ export function counterOffer(id: string, title: string, index: CounterIndex): { 
 }
 
 function Landing() {
-  const [index, , hydrated] = usePersistentState<CounterIndex>(INDEX_KEY, {});
+  const [index] = usePersistentState<CounterIndex>(INDEX_KEY, {});
   const { mine, hydrated: libHydrated } = useAllPatterns();
   const [forget, setForget] = useState<string | null>(null);
   const exists = (id: string) => !!builtinById[id] || !libHydrated || mine.some((r) => r.id === id);
@@ -55,7 +58,7 @@ function Landing() {
     <li key={e.id} className="ctr-cont">
       <Link to={patternHref('counter', e.id)} className="ctr-cont__link">
         <span className="ctr-cont__title">{e.title}</span>
-        <span className="ctr-cont__where">{e.where} · {ago(e.updatedAt)}</span>
+        <span className="ctr-cont__where">{whereWords(e.where)} · {ago(e.updatedAt)}</span>
         <span className="ctr-cont__bar" aria-hidden="true"><span style={{ width: `${Math.round(e.fraction * 100)}%` }} /></span>
       </Link>
       <span className="ctr-cont__pct">{Math.round(e.fraction * 100)}%</span>
@@ -66,25 +69,23 @@ function Landing() {
   return (
     <Page>
       <PageHeader
-        kicker="Counter"
-        title="Row & stitch counter"
+        title="Counter"
         description="Follows the pattern stitch by stitch: what to make next, what it goes into, and how many you should have at the end of each round. Saved on this device; works offline."
       />
       {offer && (
         <Section title="The pattern you were on">
           <Link to={patternHref('counter', offer.id)} className="ctr-offer" data-testid="ctr-offer">
             <span className="ctr-offer__icon"><Icon name="counter" size={24} /></span>
-            <span className="ctr-offer__text"><b>{offer.label}</b>{offer.where && <span className="ctr-muted"> · {offer.where}</span>}</span>
+            <span className="ctr-offer__text"><b>{offer.label}</b>{offer.where && <span className="ctr-muted"> · {whereWords(offer.where)}</span>}</span>
           </Link>
         </Section>
       )}
-      <Section title="Continue where you left off">
-        {!hydrated ? <p className="ctr-muted">Loading…</p> : inProgress.length ? (
-          <ul className="ctr-conts">{inProgress.map(row)}</ul>
-        ) : (
-          <p className="ctr-muted">Nothing in progress yet. Pick a pattern below to start counting.</p>
-        )}
-      </Section>
+      {/* what one is in the middle of comes first, and takes no room when there is nothing */}
+      {inProgress.length > 0 && <Section title="Go on where you stopped"><ul className="ctr-conts">{inProgress.map(row)}</ul></Section>}
+      <p className="al-intro" data-testid="along-intro">
+        <Icon name="hook" size={22} />
+        <span><b>Crochet along</b>{ALONG_IS_NEW && <> <NewBadge /></>} Beside the words you see your piece itself, as a chart or in 3D: what you have made, the stitch you are on, where the hook goes in, and what comes next.</span>
+      </p>
       <Section title="Start counting a pattern">
         <div className="ctr-start">
           <PatternPicker label="Pattern" feature="counter" />

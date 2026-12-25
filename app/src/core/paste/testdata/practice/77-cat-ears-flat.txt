@@ -1,0 +1,29 @@
+kind: project of several parts
+---- pasted
+CAT COASTER SET
+
+>> Face <<
+R1 6 sc in magic ring, join, ch 1 [6]
+R2 2 sc in each st, join, ch 1 [12]
+R3 (1 sc, 2 sc in next) x6, join, ch 1 [18]
+R4 (2 sc, 2 sc in next) x6, join [24]
+FO.
+
+>> Ears - make 2 <<
+Row 1: ch 2, 3 sc in 2nd ch from hook, ch 1, turn [3]
+Row 2: 2 sc in first st, sc in next st, 2 sc in last st [5]
+FO. Leave a tail to sew on.
+---- means
+notation: 2
+piece Face:
+Rnd 1: mr, 6 sc in ring, join. (6)
+Rnd 2: ch 1, 2 sc in each st around, join. (12)
+Rnd 3: ch 1, *sc, 2 sc in next st* x6, join. (18)
+Rnd 4: ch 1, *2 sc, 2 sc in next st* x6, join. Fasten off. (24)
+
+piece Ears:
+Row 1: ch 2, 3 sc in 2nd ch from hook. (3)
+Row 2: ch 1, 2 sc in next st, sc in next st, 2 sc in next st. Fasten off. (5)
+
+make Face: Face.
+make 2 Ears: Ears.

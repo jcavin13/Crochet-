@@ -1,0 +1,14 @@
+kind: granny squares
+---- pasted
+My granny square
+
+Start: chain 4 and slip stitch into the first chain to make a ring
+1st round: chain 3, 2 dc into the ring, chain 2, (3 dc into the ring, chain 2) three times, slip stitch to the top of the chain 3
+2nd round: slip stitch over to the chain 2 space. chain 3, 2 dc, chain 2, 3 dc all in that space (first corner made). chain 1. *3 dc, chain 2, 3 dc in the next space, chain 1* three times. slip stitch to top of chain 3
+3rd round: slip stitch over to the corner space, chain 3, 2 dc, chain 2, 3 dc in it, chain 1, 3 dc in the chain 1 space, chain 1, *3 dc, chain 2, 3 dc in the corner, chain 1, 3 dc in the chain 1 space, chain 1* three times, slip stitch to join
+---- means
+notation: 2
+Foundation: ch 4, join to form ring.
+Rnd 1: ch 3 (counts as dc), 2 dc in ring, ch 2, *3 dc in ring, ch 2* x3, join. (12)
+Rnd 2: sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1* x3, join. (24)
+Rnd 3: sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, 3 dc in next ch-1 sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1* x3, join. (36)

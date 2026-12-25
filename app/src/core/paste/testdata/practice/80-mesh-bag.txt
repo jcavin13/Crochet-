@@ -1,0 +1,17 @@
+kind: hat
+---- pasted
+Mesh bag base & body
+
+Rnd 1: Ch 4, sl st in first ch to form ring. Ch 3 (counts as dc), 11 dc in ring, sl st in top of ch 3. (12 dc)
+Rnd 2: Ch 3, dc in same st, *2 dc in next st; rep from * around, sl st in top of ch 3. (24 dc)
+Rnd 3: Ch 1, sc in same st, ch 4, sk 2 sts, *sc in next st, ch 4, sk 2 sts; rep from * around, sl st in first sc. (8 ch-4 loops)
+Rnd 4: Sl st in first 2 ch of ch-4 loop, ch 1, sc in same loop, ch 4, *sc in next loop, ch 4; rep from * around, sl st in first sc. (8 loops)
+Rnds 5-7: Rep Rnd 4.
+Rnd 8: Ch 1, 4 sc in each loop around, sl st in first sc. (32 sc)
+---- means
+notation: 2
+Rnd 1: ch 4, join to form ring, ch 3 (counts as dc), 11 dc in ring, join. (12)
+Rnd 2: ch 3 (counts as dc), dc in same st, *2 dc in next st* x11, join. (24)
+Rnd 3: ch 1, sc in same st, ch 4, sk next 2 sts, *sc in next st, ch 4, sk next 2 sts* x7, join. (8 sc, 8 ch-4 sps)
+Rnds 4-7: sl st in next 2 ch, ch 1, sc in same ch-4 sp, ch 4, *sc in next ch-4 sp, ch 4* x7, join. (8 sc, 8 ch-4 sps)
+Rnd 8: ch 1, 4 sc in each of next 8 ch-4 sps, join. (32)

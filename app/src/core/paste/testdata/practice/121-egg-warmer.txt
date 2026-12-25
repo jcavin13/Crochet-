@@ -1,0 +1,21 @@
+kind: hats
+---- pasted
+Egg hat 🥚
+hook 3.5, dk yarn (yellow + white)
+Start at the bottom: ch 24, sl st to first ch.
+rnd 1-2 - white - ch 1, sc in each around, sl st to first sc (24)
+rnd 3-6 - yellow - ch 1, sc in each around, sl st to first sc (24)
+rnd 7 - ch 1, (sc 2, dec) x 6, sl st (18)
+rnd 8 - ch 1, (sc 1, dec) x 6, sl st (12)
+rnd 9 - ch 1, dec x 6, sl st (6)
+Break yarn, pull through the last 6 sts and close.
+---- means
+colors: A white; B yellow
+notation: 2
+Foundation (A): ch 24, sl st in first ch.
+Rnd 1: ch 1, sc in each ch around, join. (24)
+Rnd 2: ch 1, sc in each st around, join. (24)
+Rnds 3-6 (B): ch 1, sc in each st around, join. (24)
+Rnd 7: ch 1, *2 sc, dec* x6, join. (18)
+Rnd 8: ch 1, *sc, dec* x6, join. (12)
+Rnd 9: ch 1, dec x6, join. (6) Fasten off.

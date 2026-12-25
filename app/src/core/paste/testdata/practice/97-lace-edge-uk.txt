@@ -1,0 +1,15 @@
+kind: edgings
+---- pasted
+Simple lace trim — British terms
+
+Multiple of 6 + 2.
+Make 38 ch.
+1st row (RS): 1 dc into 2nd ch from hook, *5 ch, miss 5 ch, 1 dc into next ch; rep from * to end, turn. (6 loops)
+2nd row: 1 ch, 1 dc into first dc, *(1 htr, 3 tr, 1 htr) into 5-ch loop, 1 dc into next dc; rep from * to end, turn.
+3rd row: 1 ch, 1 dc into first dc, *3 ch, miss 2 sts, (1 dc, 3 ch, 1 dc) into centre tr, 3 ch, miss 2 sts, 1 dc into next dc; rep from * to end. Fasten off.
+---- means
+terms: UK
+notation: 2
+Row 1: ch 38, dc in 2nd ch from hook, *ch 5, sk next 5 ch, dc in next ch* x6.
+Row 2: ch 1, dc in next st, *(htr, 3 tr, htr) in next ch-5 sp, dc in next st* x6.
+Row 3: ch 1, dc in next st, *ch 3, sk next 2 sts, (dc, ch 3, dc) in next st, ch 3, sk next 2 sts, dc in next st* x6. Fasten off.

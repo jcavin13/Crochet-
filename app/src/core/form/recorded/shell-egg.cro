@@ -1,0 +1,41 @@
+title: Shell egg
+terms: US
+notation: 2
+yarn: thread-10
+hook: 1.5mm
+params: thread-10_1.5mm
+colors: A Lilac #c3b1d8
+form: Blunt half: egg, 59.7 mm wide, 79.5 mm high, blunt end, to Rnd 8; Pointed half: egg, 59.9 mm wide, 79.9 mm high, pointed end, to Rnd 9
+source: generated (stiffened lace designer)
+license: CC0-1.0
+notes: A stiffened lace egg, 8 cm long and 6 cm across. Two halves, a blunt one and a pointed one, each worked from its end to the middle and tied together with a ribbon. 8 repeats round. About 23 m of thread (an estimate). Stitch sizes are estimates too: what counts is that the lace lies taut on its form. Not a toy.
+
+# Right side facing you all the time; do not turn.
+piece Blunt half:
+Rnd 1 (A): mr, ch 4 (counts as tr), ch 2, (tr, ch 2) in ring x7, join. (8 tr, 8 ch-2 sps)
+Rnd 2: sl st in next ch-2 sp, ch 3 (counts as dc), dc in same sp, ch 1, 2 dc in same sp, *(2 dc, ch 1, 2 dc) in next ch-2 sp* x7, join. (32 dc, 8 ch-1 sps)
+Rnd 3: sl st in next st, sl st in next ch-1 sp, ch 3 (counts as dc), ch 3, dc in same sp, ch 3, *(dc, ch 3, dc) in next ch-1 sp, ch 3* x7, join. (16 dc, 16 ch-3 sps)
+Rnd 4: sl st in next ch-3 sp, ch 3 (counts as dc), dc in same sp, ch 3, 2 dc in same sp, ch 2, sk next ch-3 sp, *(2 dc, ch 3, 2 dc) in next ch-3 sp, ch 2, sk next ch-3 sp* x7, join. (32 dc, 8 ch-2 sps, 8 ch-3 sps)
+Rnd 5: sl st in next st, sl st in next ch-3 sp, ch 3 (counts as dc), dc in same sp, ch 3, 2 dc in same sp, ch 5, sk next ch-2 sp, *(2 dc, ch 3, 2 dc) in next ch-3 sp, ch 5, sk next ch-2 sp* x7, join. (32 dc, 8 ch-3 sps, 8 ch-5 sps)
+Rnd 6: sl st in next st, sl st in next ch-3 sp, ch 3 (counts as dc), dc in same sp, ch 3, 2 dc in same sp, ch 5, sk next ch-5 sp, *(2 dc, ch 3, 2 dc) in next ch-3 sp, ch 5, sk next ch-5 sp* x7, join. (32 dc, 8 ch-3 sps, 8 ch-5 sps)
+Rnd 7: sl st in next st, sl st in next ch-3 sp, ch 3 (counts as dc), dc in same sp, ch 3, 2 dc in same sp, ch 3, sc in next ch-5 sp, ch 3, *(2 dc, ch 3, 2 dc) in next ch-3 sp, ch 3, sc in next ch-5 sp, ch 3* x7, join. (40 sts, 24 ch-3 sps)
+Rnd 8: sl st in next st, sl st in next ch-3 sp, ch 1, sc in same sp, ch 5, sc in next ch-3 sp, ch 5, sc in next ch-3 sp, ch 5, *[sc in next ch-3 sp, ch 5] x3* x7, join, fasten off. (24 sc, 24 ch-5 sps)
+
+piece Pointed half:
+Rnd 1 (A): mr, ch 4 (counts as tr), ch 2, (tr, ch 2) in ring x7, join. (8 tr, 8 ch-2 sps)
+Rnd 2: sl st in next ch-2 sp, ch 3 (counts as dc), dc in same sp, ch 1, 2 dc in same sp, *(2 dc, ch 1, 2 dc) in next ch-2 sp* x7, join. (32 dc, 8 ch-1 sps)
+Rnd 3: sl st in next st, sl st in next ch-1 sp, ch 3 (counts as dc), ch 3, dc in same sp, ch 3, *(dc, ch 3, dc) in next ch-1 sp, ch 3* x7, join. (16 dc, 16 ch-3 sps)
+Rnd 4: sl st in next ch-3 sp, ch 3 (counts as dc), dc in same sp, ch 3, 2 dc in same sp, ch 2, sk next ch-3 sp, *(2 dc, ch 3, 2 dc) in next ch-3 sp, ch 2, sk next ch-3 sp* x7, join. (32 dc, 8 ch-2 sps, 8 ch-3 sps)
+Rnd 5: sl st in next st, sl st in next ch-3 sp, ch 3 (counts as dc), dc in same sp, ch 3, 2 dc in same sp, ch 1, sc in next ch-2 sp, ch 1, *(2 dc, ch 3, 2 dc) in next ch-3 sp, ch 1, sc in next ch-2 sp, ch 1* x7, join. (40 sts, 16 ch-1 sps, 8 ch-3 sps)
+Rnd 6: sl st in next st, sl st in next ch-3 sp, ch 3 (counts as dc), dc in same sp, ch 3, 2 dc in same sp, ch 5, sk next 2 ch-1 sps, *(2 dc, ch 3, 2 dc) in next ch-3 sp, ch 5, sk next 2 ch-1 sps* x7, join. (32 dc, 8 ch-3 sps, 8 ch-5 sps)
+Rnd 7: sl st in next st, sl st in next ch-3 sp, ch 3 (counts as dc), dc in same sp, ch 3, 2 dc in same sp, ch 3, sc in next ch-5 sp, ch 3, *(2 dc, ch 3, 2 dc) in next ch-3 sp, ch 3, sc in next ch-5 sp, ch 3* x7, join. (40 sts, 24 ch-3 sps)
+Rnd 8: sl st in next st, sl st in next ch-3 sp, ch 3 (counts as dc), dc in same sp, ch 3, 2 dc in same sp, ch 7, sk next 2 ch-3 sps, *(2 dc, ch 3, 2 dc) in next ch-3 sp, ch 7, sk next 2 ch-3 sps* x7, join. (32 dc, 8 ch-3 sps, 8 ch-7 sps)
+Rnd 9: sl st in next st, sl st in next ch-3 sp, ch 1, sc in same sp, ch 7, sc in next ch-7 sp, ch 7, *sc in next ch-3 sp, ch 7, sc in next ch-7 sp, ch 7* x7, join, fasten off. (16 sc, 16 ch-7 sps)
+
+make Blunt half: Blunt half.
+make Pointed half: Pointed half.
+
+# Weave the ends in. The two halves are not joined: closed for good round a hard egg, the lace could not come off again.
+# The form: a plastic or polystyrene egg 6 cm across and 8 cm long, in cling film. The thread takes up a few per cent more or less. Draw a line round it where it is widest.
+# Stiffening: 1. Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips. 2. Slip each half over its own end of the egg, one after the other or on two eggs, and pin its last loops along the line round the middle. 3. Let it dry for a day. 4. Take the pins out, loosen the lace with a blunt needle and draw each half off over its own end. 5. Hold the halves edge to edge and thread a narrow ribbon to and fro through the loops of both; tie it in a bow. Untied, the egg opens for something small to go in.
+# A small ornament, with parts that can come off: not a toy, and not within reach of children under 3.

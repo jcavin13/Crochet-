@@ -8,7 +8,7 @@
  * the project sheet; &overlay=order,arrows,seams turns overlays on; &w=<cm>&h=<cm> sets the
  * finished size (the blanket studio links here with its size).
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { MotifDesign } from '@/core/motif/types';
 import { blanketParams } from '@/core/blanket';
@@ -19,6 +19,7 @@ import {
   COLORWAY_GENS, DEFAULT_SPEC, PROJECT_TEMPLATES, adoptDesignColors, applyTemplate, generateColorways, isSample, planLayout, keptProjectText, sampleMotifs, suggestLayouts,
   type LayoutSpec, type PlacementRule,
 } from '@/core/motif/layout';
+import type { MotifHeadButtons } from '..';
 import { useMotifs } from '../useMotifs';
 import { Badge, Button, Card, ConfirmDialog, Icon, IconButton, Input, Menu, SegmentedControl, Toggle, toast, useBackToClose } from '@/ui';
 import { usePersistentState } from '@/store';
@@ -36,6 +37,8 @@ import './layout.css';
 export type { MotifEditRequest } from './steps';
 
 export interface LayoutTabProps {
+  /** the page's header, with this tab's buttons on it */
+  head: (b: MotifHeadButtons) => ReactNode;
   /** The motif currently open in the Design tab, if any (offered first in the motif picker). */
   current?: MotifDesign;
   /**
@@ -50,7 +53,7 @@ export interface LayoutTabProps {
 
 const DEFAULT_PARAMS = 'worsted-4_5.0mm';
 
-export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, onUsed }: LayoutTabProps) {
+export function LayoutTab({ head, current, onEditMotif: onEditMotifRaw, useRequest, onUsed }: LayoutTabProps) {
   const planner = usePlanner();
   const saved = useMotifs();
   const [sp, setSp] = useSearchParams();
@@ -268,9 +271,9 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
     else if (sheetScroll.current) { const y = sheetScroll.current; sheetScroll.current = 0; requestAnimationFrame(() => window.scrollTo(0, y)); }
   }, [sheet]);
 
-  if (!planner.hydrated) return <div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div>;
+  if (!planner.hydrated) return <>{head({})}<div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div></>;
 
-  if (sheet) return <div className="ml ml--sheet"><ProjectSheet plan={plan} check={patternState.check} onClose={() => setSheet(false)} /></div>;
+  if (sheet) return <>{head({})}<div className="ml ml--sheet"><ProjectSheet plan={plan} check={patternState.check} onClose={() => setSheet(false)} /></div></>;
 
   const units = spec.units;
   const fmt = (mm: number, d = 0) => (units === 'cm' ? `${(mm / 10).toFixed(d)} cm` : `${(mm / 25.4).toFixed(d)} in`);
@@ -294,6 +297,8 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
   };
 
   return (
+    <>
+    {head({ surprise: { onClick: surprise }, history: { undo: planner.canUndo ? planner.undo : undefined, redo: planner.canRedo ? planner.redo : undefined } })}
     <div className="ml">
       <div className="ml-bar">
         <select className="ui-select ml-bar__proj" aria-label="Project" value={planner.project.id} onChange={(e) => planner.projects.select(e.target.value)}>
@@ -306,12 +311,6 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
           'separator',
           { label: 'Delete project', icon: 'trash', danger: true, onSelect: () => setConfirmDel(true) },
         ]} />
-        <Button size="sm" icon="sparkle" onClick={surprise}>Surprise me</Button>
-        <span className="spacer" />
-        <div className="ml-undo" role="group" aria-label="History">
-          <IconButton icon="chevron-left" label="Undo" disabled={!planner.canUndo} onClick={planner.undo} />
-          <IconButton icon="chevron-right" label="Redo" disabled={!planner.canRedo} onClick={planner.redo} />
-        </div>
       </div>
 
       {planner.isFresh && !welcomeDone && (
@@ -436,6 +435,7 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
       <ConfirmDialog open={confirmDel} title="Delete this project?" body={`"${spec.name}" and its checklist will be removed from this device.`} confirmLabel="Delete" danger
         onConfirm={() => planner.projects.remove(planner.project.id)} onClose={() => setConfirmDel(false)} />
     </div>
+    </>
   );
 }
 export default LayoutTab;

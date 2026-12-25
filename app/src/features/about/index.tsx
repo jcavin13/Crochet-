@@ -92,7 +92,7 @@ export default function SettingsPage() {
           <Section title="Help">
             <Link to="/help/notation" className="about-link">
               <Icon name="help" size={20} />
-              <span><strong>How to write a pattern</strong><span className="muted small">Rounds, stitches, repeats and chain spaces, the way this app reads them.</span></span>
+              <span><strong>Help and words</strong><span className="muted small">What “blocked” and other words mean, where things are, and how a pattern is written.</span></span>
               <Icon name="chevron-right" />
             </Link>
           </Section>
@@ -107,7 +107,7 @@ export default function SettingsPage() {
               <li><strong>Editor</strong>: checks the stitch counts as you type and points at the exact place a round goes wrong.</li>
               <li><strong>Chart</strong>: a round symbol chart, with a round-by-round check of whether each round should lie flat.</li>
               <li><strong>3D</strong>: a preview of the way the piece tends to settle, <ShapeBadge shape="flat" qualifier="tendency" />, <ShapeBadge shape="cup" qualifier="tendency" /> or <ShapeBadge shape="ruffle" qualifier="tendency" />. It is a second opinion from a simple spring model, not a verdict: when it and the stitch-count check disagree, trust your swatch.</li>
-              <li><strong>Design</strong>: doilies, snowflakes, mandalas, lace balls, motifs, blankets, edgings, amigurumi, hats and pixel grids from a few choices.</li>
+              <li><strong>Design</strong>: doilies, snowflakes, mandalas, lace balls, motifs, blankets, edgings, amigurumi, stuffed animals, hats and pixel grids from a few choices.</li>
               <li><strong>Counter</strong>: follow along round by round at the sofa.</li>
             </ul>
             <p className="muted small">

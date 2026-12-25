@@ -1,27 +1,51 @@
 // "How to write a pattern" (#/help/notation): the notation explained for crocheters, with examples.
-// A short, plain version of the full grammar (spec/notation.md in the source repository).
-import { Link } from 'react-router-dom';
+// A short, plain version of the full grammar (spec/notation.md in the source repository). ?at=<id> opens it at a heading or a word.
+import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, type ReactNode } from 'react';
+import { navByKey } from '@/app/nav';
 import { Page, PageHeader, buttonClass } from '@/ui';
 import './about.css';
 
 const TOC: [string, string][] = [
-  ['start', 'A first pattern'], ['top', 'The lines at the top'], ['rounds', 'Rounds and rows'], ['stitches', 'Stitch names'],
+  ['words', 'Words and where things are'], ['start', 'How to write a pattern'], ['top', 'The lines at the top'], ['rounds', 'Rounds and rows'], ['stitches', 'Stitch names'],
   ['places', 'Where a stitch goes'], ['repeats', 'Repeats'], ['spaces', 'Chain spaces and rings'], ['counts', 'Stitch counts'],
-  ['colours', 'Colours'], ['lace', 'Knots, cords and joins'], ['checks', 'What the checks mean'],
+  ['colours', 'Colours'], ['sewing', 'Sewing parts on'], ['lace', 'Knots, cords and joins'], ['checks', 'What the checks mean'],
+];
+
+/** Words of crochet and of this app that people ask about, and where a few buttons are. */
+const WORDS: [string, string, ReactNode][] = [
+  ['blocked', 'Blocked, blocking', <>The finished piece is wetted, pinned out to its shape and left to dry. Lace opens up, and edges that curled lie flat. In 3D, “Blocked” shows the piece pinned out like that; “On a table” shows it as it comes off the hook. Things that have to stand by themselves are stiffened as well: wetted with starch or fabric stiffener in place of water.</>],
+  ['gauge', 'Gauge (tension)', <>How many stitches and rows of yours make 10 cm. It decides the size of everything. The app uses usual stitch sizes until you enter your own from a swatch.</>],
+  ['flat', 'Flat, cups, ruffles', <>A round with too few stitches for its size draws the piece into a cup; one with too many makes it wave.</>],
+  ['fold', '8-fold, 16-fold', <>How often the pattern repeats round the centre. An 8-fold doily is the same eight times.</>],
+  ['motif', 'Motif', <>One small piece, such as a granny square or a hexagon, of which many are joined.</>],
+  ['filet', 'Filet', <>A net of open and filled squares; the filled ones make the picture.</>],
+  ['ways', 'Two halves, end to end, one spiral', <>Three ways to make a lace ball. Two halves: two equal bowls, joined round the middle in the last round. End to end: one piece, begun at one end and closed at the other. One spiral: the same, but round and round without a join.</>],
+  ['terms', 'US and UK stitch names', <>The same word means two stitches: a UK double crochet (dc) is a US single crochet (sc). The US / UK switch at the top of the <Link to="/editor">Editor</Link> rewrites a pattern; <Link to="/settings">Settings</Link> decides which names the app itself uses.</>],
+  ['print', 'Printing', <>Open the pattern. In the Editor, “Print the pattern” is in the menu with the three dots; in the Chart, “Print the chart” is at the top. Most designers have a Print button beside their pattern too.</>],
+  ['3d', '3D', <>Open the pattern and choose 3D at the top, beside Editor and Chart.</>],
+  ['new', 'New', <>A part of the app that has been checked by the app itself but not yet tried in yarn. Sizes there are estimates.</>],
 ];
 
 export default function NotationGuide() {
+  const [params] = useSearchParams(), at = params.get('at');
+  useEffect(() => { if (at) document.getElementById(at)?.scrollIntoView({ block: 'start' }); }, [at]);
   return (
     <Page>
       <PageHeader
-        title="How to write a pattern"
-        description="Patterns here are written the way printed patterns are, one round per line. The app reads every stitch, checks the counts, and draws the chart and the 3D preview from the same text."
+        title="Help and words"
+        description="What the words mean, where things are, and how patterns are written in this app."
         actions={<Link className={buttonClass('primary')} to="/editor">Open the Editor</Link>}
       />
       <div className="guide">
         <ul className="guide-toc">{TOC.map(([id, t]) => <li key={id}><a href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); }}>{t}</a></li>)}</ul>
 
-        <h2 id="start">A first pattern</h2>
+        <h2 id="words">Words and where things are</h2>
+        <dl className="guide-words">
+          {WORDS.map(([id, word, what]) => <div key={id} id={id} data-asked={at === id || undefined}><dt>{word}</dt><dd>{what}</dd></div>)}
+        </dl>
+        <h2 id="start">How to write a pattern</h2>
+        <p>Patterns here are written the way printed patterns are, one round per line. The app reads every stitch, checks the counts, and draws the chart and the 3D preview from the same text.</p>
         <pre>{`title: My flat circle
 terms: US
 yarn: worsted
@@ -100,6 +124,49 @@ Rnd 3: *sc, inc* x6. (18)`}</pre>
 
         <h2 id="colours">Colours</h2>
         <p>Name the colours at the top (<code>colors: A Cream; B Sage</code>), then write <code>Rnd 3 (B):</code> for a round worked in B, or <code>change to B</code> in the middle of a round. The chart, the counter and the yarn amounts follow the changes.</p>
+
+        <h2 id="sewing">Sewing parts on: stuffed animals</h2>
+        <p>A stuffed animal is several pieces worked in rounds and sewn together. After the pieces, one line for each part says where it goes, by the stitches of the piece it is sewn to. The 3D view puts the animal together from these lines, and the checks tell you when an edge does not fit its place or two parts meet. A line makes no stitch, so the counts stay as they are. The <Link to={navByKey.animals.path}>{navByKey.animals.label}</Link> page writes all of this for you.</p>
+        <ul>
+          <li><strong>Hold it.</strong> <code>hold Body: Rnd 1 at the bottom, st 19 of Rnd 9 at the front.</code> says how the piece stands that the others are sewn to.</li>
+          <li><strong>An open edge, stuffed.</strong> <code>sew Snout to Body: over Rnds 8-10, centred on st 19 of Rnd 9.</code></li>
+          <li><strong>Pressed flat, its edge sewn shut</strong> (ears, wings): <code>sew Left ear to Body: flat, from st 9 of Rnd 16 to st 22 of Rnd 13, pointing up.</code> For a stuffed part whose edge is sewn shut write <code>edge shut</code> in place of <code>flat</code>.</li>
+          <li><strong>Edge to edge</strong> (a head on a neck): <code>sew Head to Body: edge to edge.</code> <strong>Laid on flat</strong> (a patch): <code>sew Belly to Body: laid flat, centred on st 19 of Rnd 6.</code></li>
+          <li><strong>Which way it points:</strong> <code>pointing up</code>, <code>down</code>, <code>forwards</code>, <code>backwards</code> or <code>out</code>, or two of them with <code>and</code>.</li>
+          <li><strong>The face.</strong> <code>eyes on Body: 7 mm, between Rnds 11 and 12, either side of sts 16-22.</code> and <code>mouth on Snout: in K, from st 4 of Rnd 2 to st 6 of Rnd 2.</code> A colour letter names the thread; write <code>stitched in K</code> for eyes that are embroidered.</li>
+        </ul>
+        <pre>{`notation: 2
+colors: A Pink #f0b5b0; B Rose #df8b8a; K Black #2a2624
+piece Body:
+Rnd 1 (A): mr, 6 sc in ring. (6)
+Rnd 2: inc x6. (12)
+Rnd 3: *sc, inc* x6. (18)
+Rnd 4: *2 sc, inc* x6. (24)
+Rnd 5: *3 sc, inc* x6. (30)
+Rnd 6: *4 sc, inc* x6. (36)
+Rnds 7-12: sc in each st around. (36)
+Rnd 13: *4 sc, dec* x6. (30)
+Rnd 14: *3 sc, dec* x6. (24)
+Rnd 15: *2 sc, dec* x6. (18)
+Rnd 16: *sc, dec* x6. (12)
+Rnd 17: dec x6, fasten off. (6)
+piece Snout:
+Rnd 1 (B): mr, 6 sc in ring. (6)
+Rnd 2: inc x6. (12)
+Rnd 3: sc in each st around, fasten off. (12)
+piece Ear:
+Rnd 1 (A): mr, 4 sc in ring. (4)
+Rnd 2: *sc, inc* x2. (6)
+Rnd 3: *2 sc, inc* x2, fasten off. (8)
+make Body: Body.
+make Snout: Snout.
+make Left ear: Ear.
+make Right ear: Ear.
+hold Body: Rnd 1 at the bottom, st 19 of Rnd 9 at the front.
+sew Snout to Body: over Rnds 8-10, centred on st 19 of Rnd 9.
+eyes on Body: 7 mm, between Rnds 11 and 12, either side of sts 16-22.
+sew Left ear to Body: flat, from st 9 of Rnd 16 to st 22 of Rnd 13, pointing up.
+sew Right ear to Body: flat, from st 5 of Rnd 16 to st 10 of Rnd 13, pointing up.`}</pre>
 
         <h2 id="lace">Knots, cords and joins</h2>
         <p>A few things from Irish crochet and lace, each with an example you can paste into the Editor.</p>

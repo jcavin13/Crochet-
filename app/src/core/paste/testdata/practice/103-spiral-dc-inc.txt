@@ -1,0 +1,14 @@
+kind: coasters
+---- pasted
+Circle, dc, no seam to speak of
+
+Magic ring. R1: ch 3, 11 dc into ring, join = 12
+R2: ch 3 + 1 dc into same stitch, 2 dc into every stitch, join = 24
+R3: ch 3 + 1 dc into same, 1 dc into next, *2 dc into next, 1 dc into next*, repeat *-* round, join = 36
+R4: ch 3 + 1 dc into same, 1 dc into each of next 2, *2 dc into next, 1 dc into each of next 2*, repeat *-* round, join = 48
+---- means
+notation: 2
+Rnd 1: mr, ch 3 (counts as dc), 11 dc in ring, join. (12)
+Rnd 2: ch 3 (counts as dc), dc in same st, 2 dc in each st around, join. (24)
+Rnd 3: ch 3 (counts as dc), dc in same st, dc in next st, *2 dc in next st, dc in next st* x11, join. (36)
+Rnd 4: ch 3 (counts as dc), dc in same st, dc in next 2 sts, *2 dc in next st, dc in next 2 sts* x11, join. (48)

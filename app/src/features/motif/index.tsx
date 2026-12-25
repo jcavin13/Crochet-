@@ -3,7 +3,8 @@
 // motif back to the Design tab, with a request to re-solve its edge so it joins its neighbours.
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Page, PageHeader, Tabs, toast } from '@/ui';
+import { DesignerHeader, type DesignerHeaderProps } from '@/app/DesignerHeader';
+import { Page, Tabs, toast } from '@/ui';
 import { MY_MOTIFS_KEY, usePersistentState } from '@/store';
 import { toastWhenStateSaved } from '@/app/savedToast';
 import { paramSetById, paramsFile } from '@/core/params';
@@ -22,6 +23,7 @@ import '@/features/designer/designer.css';
 import './design/motif.css';
 
 type Tab = 'design' | 'layout';
+export type MotifHeadButtons = Pick<DesignerHeaderProps, 'start' | 'surprise' | 'history'>;
 
 export function useMotifDesign(state: MotifUiState): { design: DesignResult; stale: boolean; params: ReturnType<typeof paramSetById> & object; call: GeneratorCall } {
   const deferred = useDeferredValue(state);
@@ -119,18 +121,22 @@ export default function MotifPage() {
 
   if (sp.get('sheet') === 'textures') return <Page wide className="mo-page"><TextureSheet /></Page>;
 
+  /** The shared header and the two tabs, with what the open tab puts on the buttons. */
+  const head = (buttons: MotifHeadButtons) => (
+    <>
+      <DesignerHeader page="motifs" kind={tab === 'design' ? state.spec.shape : undefined} actions={tab === 'design' ? actions : undefined} {...buttons}
+        how={<>
+          <p>Design one motif — granny square, hexagon, triangle, octagon, circle — round by round, every round worked out to lie flat. Then lay copies out into a blanket, scarf or bunting: the Layout tab.</p>
+          <p>Sizes come from typical stitch sizes for the yarn you choose, so they are estimates, not measurements.</p>
+        </>} />
+      <Tabs<Tab> className="mo-tabs" label="Motifs" value={tab} onChange={setTab} tabs={[{ id: 'design', label: 'Design' }, { id: 'layout', label: 'Layout' }]} />
+    </>
+  );
   return (
     <Page wide className="dz-page mo-page">
-      <PageHeader
-        kicker="Motifs"
-        title="Motif designer"
-        description="Design one motif — granny square, hexagon, triangle, octagon, circle — round by round, every round solved to lie flat; then lay copies out into a blanket, scarf or bunting."
-        actions={tab === 'design' ? actions : undefined}
-      />
-      <Tabs<Tab> className="mo-tabs" label="Motif designer" value={tab} onChange={setTab} tabs={[{ id: 'design', label: 'Design' }, { id: 'layout', label: 'Layout' }]} />
       {tab === 'design'
-        ? <DesignTab state={state} setState={setState} hydrated={hydrated} design={design} call={call} frozen={shown} stale={stale} params={params} onUseInLayout={() => void onUseInLayout()} onBackToLayout={() => void onBackToLayout()} />
-        : <LayoutTab current={current} onEditMotif={onEditMotif} useRequest={useReq} onUsed={() => setUseReq(undefined)} />}
+        ? <DesignTab head={head} state={state} setState={setState} hydrated={hydrated} design={design} call={call} frozen={shown} stale={stale} params={params} onUseInLayout={() => void onUseInLayout()} onBackToLayout={() => void onBackToLayout()} />
+        : <LayoutTab head={head} current={current} onEditMotif={onEditMotif} useRequest={useReq} onUsed={() => setUseReq(undefined)} />}
     </Page>
   );
 }

@@ -1,0 +1,13 @@
+kind: scarves in rows
+---- pasted
+Moss stitch headband (UK)
+16ch
+Row 1: 1dc in 2nd ch from hook, *1ch, miss 1 ch, 1dc in next ch, rep from * to end. 1ch, turn
+Row 2: 1dc in first dc, *1dc in ch sp, 1ch, miss 1 dc, rep from * to last 2 sts, 1dc in ch sp, 1dc in last dc. 1ch, turn
+Row 3: 1dc in first dc, *1ch, miss 1 dc, 1dc in ch sp, rep from * to last 2 sts, 1ch, miss 1 dc, 1dc in last dc. 1ch, turn
+---- means
+notation: 2
+terms: UK
+Row 1: ch 16, dc in 2nd ch from hook, *ch 1, miss 1 ch, dc in next ch* x7. (8)
+Row 2: ch 1, dc in next st, *dc in next ch-1 sp, ch 1, miss next st* x6, dc in next ch-1 sp, dc in next st. (9)
+Row 3: ch 1, dc in next st, *ch 1, miss next st, dc in next ch-1 sp* x6, ch 1, miss next st, dc in next st. (8)

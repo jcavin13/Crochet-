@@ -1,0 +1,47 @@
+title: Twisted icicle
+terms: US
+notation: 2
+yarn: thread-10
+hook: 1.5mm
+params: thread-10_1.5mm
+colors: A White #f6f3ec
+form: cone, 26.2 mm wide, 125.9 mm high, 3 mm tip, tip down, to Rnd 27
+source: generated (stiffened lace designer)
+license: CC0-1.0
+notes: A stiffened lace icicle, 12.6 cm long and 2.6 cm wide at the top. Worked in one piece from the tip up. 3 repeats round. About 20 m of thread (an estimate). Stitch sizes are estimates too: what counts is that the lace lies taut on its form. Not a toy.
+
+# Right side facing you all the time; do not turn.
+Rnd 1 (A): mr, ch 3 (counts as dc), ch 1, *dc in ring, ch 1* x2, join. (3 dc, 3 ch-1 sps)
+Rnd 2: ch 3 (counts as dc), dc in next ch-1 sp, *dc in next st, dc in next ch-1 sp* x2, join. (6)
+Rnd 3: sl st in next st, ch 3 (counts as dc), ch 2, *sk next st, dc in next st, ch 2* x2, sk next st, join. (3 dc, 3 ch-2 sps)
+Rnd 4: ch 3 (counts as dc), dc in same st, dc in next ch-2 sp, *2 dc in next st, dc in next ch-2 sp* x2, join. (9)
+Rnd 5: sl st in next 2 sts, ch 3 (counts as dc), dc in same st, ch 2, *sk next 2 sts, 2 dc in next st, ch 2* x2, sk next st, join. (6 dc, 3 ch-2 sps)
+Rnd 6: sl st in next st, ch 3 (counts as dc), 2 dc in next ch-2 sp, ch 1, *sk next st, dc in next st, 2 dc in next ch-2 sp, ch 1* x2, join. (9 dc, 3 ch-1 sps)
+Rnd 7: sl st in next 2 sts, ch 3 (counts as dc), dc in next ch-1 sp, ch 3, *sk next 2 sts, dc in next st, dc in next ch-1 sp, ch 3* x2, join. (6 dc, 3 ch-3 sps)
+Rnd 8: ch 3 (counts as dc), dc in next st, 2 dc in next ch-3 sp, ch 1, *dc in next 2 sts, 2 dc in next ch-3 sp, ch 1* x2, join. (12 dc, 3 ch-1 sps)
+Rnd 9: sl st in next 2 sts, ch 3 (counts as dc), 2 dc in next st, ch 3, sk next ch-1 sp, *sk next 2 sts, dc in next st, 2 dc in next st, ch 3, sk next ch-1 sp* x2, sk next st, join. (9 dc, 3 ch-3 sps)
+Rnd 10: sl st in next st, ch 3 (counts as dc), dc in next st, 2 dc in next ch-3 sp, ch 2, *sk next st, dc in next 2 sts, 2 dc in next ch-3 sp, ch 2* x2, join. (12 dc, 3 ch-2 sps)
+Rnd 11: sl st in next st, ch 3 (counts as dc), dc in next 2 sts, 2 dc in next ch-2 sp, ch 1, *sk next st, dc in next 3 sts, 2 dc in next ch-2 sp, ch 1* x2, join. (15 dc, 3 ch-1 sps)
+Rnd 12: sl st in next 2 sts, ch 3 (counts as dc), dc in next 2 sts, dc in next ch-1 sp, ch 3, *sk next 2 sts, dc in next 3 sts, dc in next ch-1 sp, ch 3* x2, join. (12 dc, 3 ch-3 sps)
+Rnd 13: sl st in next st, ch 3 (counts as dc), dc in next 2 sts, 2 dc in next ch-3 sp, ch 2, *sk next st, dc in next 3 sts, 2 dc in next ch-3 sp, ch 2* x2, join. (15 dc, 3 ch-2 sps)
+Rnd 14: sl st in next st, ch 3 (counts as dc), dc in next 2 sts, 2 dc in next st, ch 3, sk next ch-2 sp, *sk next st, dc in next 3 sts, 2 dc in next st, ch 3, sk next ch-2 sp* x2, sk next st, join. (15 dc, 3 ch-3 sps)
+Rnd 15: sl st in next st, ch 3 (counts as dc), dc in next 3 sts, 2 dc in next ch-3 sp, ch 2, *sk next st, dc in next 4 sts, 2 dc in next ch-3 sp, ch 2* x2, join. (18 dc, 3 ch-2 sps)
+Rnd 16: sl st in next st, ch 3 (counts as dc), dc in next 4 sts, 2 dc in next ch-2 sp, ch 1, *sk next st, dc in next 5 sts, 2 dc in next ch-2 sp, ch 1* x2, join. (21 dc, 3 ch-1 sps)
+Rnd 17: sl st in next 2 sts, ch 3 (counts as dc), dc in next 4 sts, dc in next ch-1 sp, ch 3, *sk next 2 sts, dc in next 5 sts, dc in next ch-1 sp, ch 3* x2, join. (18 dc, 3 ch-3 sps)
+Rnd 18: sl st in next st, ch 3 (counts as dc), dc in next 4 sts, 2 dc in next ch-3 sp, ch 2, *sk next st, dc in next 5 sts, 2 dc in next ch-3 sp, ch 2* x2, join. (21 dc, 3 ch-2 sps)
+Rnd 19: sl st in next st, ch 3 (counts as dc), dc in next 5 sts, 2 dc in next ch-2 sp, ch 1, *sk next st, dc in next 6 sts, 2 dc in next ch-2 sp, ch 1* x2, join. (24 dc, 3 ch-1 sps)
+Rnd 20: sl st in next st, ch 3 (counts as dc), dc in next 5 sts, 2 dc in next st, ch 2, sk next ch-1 sp, *sk next st, dc in next 6 sts, 2 dc in next st, ch 2, sk next ch-1 sp* x2, sk next st, join. (24 dc, 3 ch-2 sps)
+Rnd 21: sl st in next st, ch 3 (counts as dc), dc in next 6 sts, 2 dc in next ch-2 sp, ch 1, *sk next st, dc in next 7 sts, 2 dc in next ch-2 sp, ch 1* x2, join. (27 dc, 3 ch-1 sps)
+Rnd 22: sl st in next 2 sts, ch 3 (counts as dc), dc in next 6 sts, dc in next ch-1 sp, ch 3, *sk next 2 sts, dc in next 7 sts, dc in next ch-1 sp, ch 3* x2, join. (24 dc, 3 ch-3 sps)
+Rnd 23: sl st in next st, ch 3 (counts as dc), dc in next 6 sts, 2 dc in next ch-3 sp, ch 2, *sk next st, dc in next 7 sts, 2 dc in next ch-3 sp, ch 2* x2, join. (27 dc, 3 ch-2 sps)
+Rnd 24: sl st in next st, ch 3 (counts as dc), dc in next 7 sts, 2 dc in next ch-2 sp, ch 1, *sk next st, dc in next 8 sts, 2 dc in next ch-2 sp, ch 1* x2, join. (30 dc, 3 ch-1 sps)
+Rnd 25: sl st in next st, ch 3 (counts as dc), dc in next 7 sts, 2 dc in next st, ch 2, sk next ch-1 sp, *sk next st, dc in next 8 sts, 2 dc in next st, ch 2, sk next ch-1 sp* x2, sk next st, join. (30 dc, 3 ch-2 sps)
+Rnd 26: sl st in next st, ch 3 (counts as dc), dc in next 8 sts, 2 dc in next ch-2 sp, ch 1, *sk next st, dc in next 9 sts, 2 dc in next ch-2 sp, ch 1* x2, join. (33 dc, 3 ch-1 sps)
+Rnd 27: ch 1, sc in same st, sc in next 10 sts, sc in next ch-1 sp, *sc in next 11 sts, sc in next ch-1 sp* x2, join. (36)
+Rnd 28: ch 1, sc in same st, ch 5, sk next 3 sts, *sc in next st, ch 5, sk next 3 sts* x8, join. (9 sc, 9 ch-5 sps)
+Rnd 29: sl st in next ch-5 sp, ch 1, (3 sc, picot, 3 sc) in same sp, *(3 sc, picot, 3 sc) in next ch-5 sp* x8, join, fasten off. (54 sc, 9 picot)
+
+# Weave the ends in. For hanging: join the thread to the edge, ch 30, sl st in the edge a third of the way round, ch 15, sl st in the middle of the chain, ch 15, sl st in the edge another third on, fasten off.
+# The form: a paper cone. Draw two arcs from one point on thin card, 16 and 153 mm from it, and cut out 33 degrees of the ring between them and 10 mm more along one side for the glue. The cone is then 10 mm longer than the lace, to hold it by: draw a line round it 10 mm above its foot. Glue it into a cone 2.6 cm wide at the line, with a small hole at the tip. A metal cream horn mould of about that size does as well. Cover it with cling film.
+# Stiffening: 1. Wet the lace with fabric stiffener, or with starch boiled thick, and press out what drips. 2. Slip the lace onto the form, its beginning on the tip. 3. Draw it down until it lies taut all round, its rounds level, and pin Rnd 27 to the line above the foot of the form. Leave the edge free. A rubber band does in place of the pins. 4. Stand the form tip up in a glass or on a board. Let it dry for a day. 5. Loosen the lace with a blunt needle and draw the form out at the wide end.
+# A small ornament, with parts that can come off: not a toy, and not within reach of children under 3.

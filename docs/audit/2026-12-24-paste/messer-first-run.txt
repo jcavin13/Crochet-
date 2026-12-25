@@ -1,0 +1,1 @@
+messer, first run (seed 1, one text per pattern, before any tuning to it): 283 texts read back; right 127 (117 without a question), asked 2, said so 138, WRONG WITHOUT ASKING 16

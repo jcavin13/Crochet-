@@ -1,0 +1,173 @@
+New patterns, written after the reader had learned from all the ones before, at first sight:
+
+## batch 1
+said   47-ami-count-in-label          8/8 rounds, 1 question
+said   48-ami-table                   0/1 rounds, 0 questions (nothing compiles)
+said   49-ami-evenly                  3/8 rounds, 0 questions
+right  50-granny-stripe               2/2 rounds, 1 question
+wrong  51-filet-rows                  3/3 rounds, 0 questions
+right  52-hat-topdown-us              8/8 rounds, 0 questions
+right  53-snowflake                   3/3 rounds, 0 questions
+wrong  54-heart-keychain              0/0 rounds, 2 questions
+said   55-uk-vst-scarf                0/3 rounds, 0 questions
+said   56-potholder-border            0/4 rounds, 0 questions (nothing compiles)
+said   57-solid-square-corner-words   3/3 rounds, 0 questions
+said   58-headband-puff               3/3 rounds, 1 question
+right  59-basket                      8/8 rounds, 0 questions
+said   60-chat-lowercase              0/2 rounds, 0 questions (nothing compiles)
+right  61-mandala-shells              3/3 rounds, 0 questions
+wrong  62-triangle-shawl              2/2 rounds, 1 question
+right  63-two-per-line                3/3 rounds, 0 questions
+right  64-octopus-legs                6/6 rounds, 0 questions
+said   65-words-numbers               0/3 rounds, 0 questions
+said   66-stitch-sampler-rows         0/4 rounds, 0 questions (nothing compiles)
+{"said":10,"right":7,"wrong":3} rounds read 55/77
+
+## batch 2
+said   67-ami-xva                     0/8 rounds, 0 questions (nothing compiles)
+said   68-coaster-markdown            0/4 rounds, 0 questions (nothing compiles)
+right  69-hat-sizes                   5/5 rounds, 0 questions
+said   70-scarf-even-odd              0/5 rounds, 0 questions (nothing compiles)
+said   71-ami-next-round              5/5 rounds, 0 questions
+right  72-rib-cuff                    3/3 rounds, 0 questions
+right  73-star-flower                 2/2 rounds, 0 questions
+said   74-lace-strip                  3/3 rounds, 2 questions
+said   75-doily-uk-old                0/5 rounds, 0 questions (nothing compiles)
+said   76-square-3sc-corners          2/3 rounds, 0 questions
+right  77-cat-ears-flat               6/6 rounds, 0 questions
+right  78-bobble-cloth                3/3 rounds, 0 questions
+right  79-ami-dec-every               8/8 rounds, 0 questions
+said   80-mesh-bag                    4/6 rounds, 0 questions
+right  81-baby-square-fpdc            1/3 rounds, 0 questions
+wrong  82-wave-colours                4/4 rounds, 0 questions
+right  83-bell-shell-edging           2/2 rounds, 0 questions
+said   84-snow-star                   3/3 rounds, 2 questions
+said   85-oval-bath-toy               0/4 rounds, 0 questions (nothing compiles)
+wrong  86-numbered-prose              0/0 rounds, 0 questions (nothing compiles)
+{"said":10,"right":8,"wrong":2} rounds read 51/82
+
+## batch 3
+wrong  100-cowl-rounds                6/6 rounds, 0 questions
+said   101-doily-pine-start           1/5 rounds, 0 questions
+said   102-key-cozy                   5/5 rounds, 0 questions
+right  103-spiral-dc-inc              4/4 rounds, 1 question
+right  104-cactus-pot                 11/11 rounds, 0 questions
+right  105-shell-dishcloth            2/2 rounds, 0 questions
+said   106-cloud-cushion              0/10 rounds, 0 questions (nothing compiles)
+right  87-pumpkin                     10/10 rounds, 0 questions
+said   88-facecloth-uk                2/4 rounds, 0 questions
+said   89-sunburst-3colour            1/3 rounds, 0 questions
+right  90-bookmark-rows               5/5 rounds, 0 questions
+said   91-trinket-bowl                6/6 rounds, 0 questions
+wrong  92-daisy-us                    2/2 rounds, 0 questions
+right  93-ripple-uk                   3/3 rounds, 0 questions
+said   94-jar-cover                   7/8 rounds, 0 questions
+right  95-square-solid-gap            4/4 rounds, 0 questions
+said   96-snake                       0/2 rounds, 0 questions (nothing compiles)
+right  97-lace-edge-uk                3/3 rounds, 0 questions
+said   98-round-rug                   0/5 rounds, 0 questions (nothing compiles)
+said   99-star-stitchless             3/4 rounds, 0 questions
+{"wrong":2,"said":10,"right":8} rounds read 75/102
+
+## batch 4
+said   107-mitten-body                0/5 rounds, 0 questions
+wrong  108-uk-square-tr               3/3 rounds, 3 questions
+said   109-mushroom                   8/8 rounds, 0 questions
+said   110-curtain-tie                2/3 rounds, 0 questions
+right  111-scallop-edge               2/2 rounds, 0 questions
+said   112-sun-catcher                0/4 rounds, 0 questions (nothing compiles)
+said   113-pouch-rounds-both-sides    0/2 rounds, 0 questions
+said   114-poncho-shell-round         5/5 rounds, 0 questions
+right  115-beanie-front-post-rib      6/6 rounds, 0 questions
+right  116-leaf-garland-uk            1/1 rounds, 0 questions
+said   117-star-ornament-ch           0/3 rounds, 0 questions (nothing compiles)
+said   118-potholder-spiral-square    4/5 rounds, 0 questions
+said   119-blanket-corner-chat        0/2 rounds, 1 question
+said   120-trim-picot-row             0/3 rounds, 0 questions (nothing compiles)
+wrong  121-egg-warmer                 5/5 rounds, 0 questions
+said   122-placemat-hdc-rows          0/2 rounds, 0 questions (nothing compiles)
+said   123-turtle                     5/12 rounds, 0 questions
+wrong  124-lace-square-blocks         3/3 rounds, 0 questions
+wrong  125-wreath-ring                3/3 rounds, 0 questions
+right  126-cat-toy-fish               11/11 rounds, 0 questions
+{"said":12,"wrong":4,"right":4} rounds read 58/88
+
+## batch 5
+said   127-bee                        7/9 rounds, 0 questions
+right  128-tablemat-uk-rounds         5/5 rounds, 0 questions
+right  129-headband-rib               3/3 rounds, 1 question
+right  131-potholder-mitered          5/5 rounds, 0 questions
+right  133-hexie-solid                3/3 rounds, 0 questions
+wrong  134-worry-worm                 1/1 rounds, 0 questions
+said   136-lace-shawl-tri             5/5 rounds, 0 questions
+said   138-cup-sleeve                 4/6 rounds, 0 questions
+said   139-frog-face                  10/12 rounds, 0 questions
+said   144-corsage                    0/2 rounds, 0 questions
+wrong  145-plant-hanger-ring          4/4 rounds, 1 question
+said   146-row-counter-scarf          3/3 rounds, 0 questions
+said   147-mini-basket-uk             3/7 rounds, 0 questions
+{"said":7,"right":4,"wrong":2} rounds read 53/65
+
+## batch 6
+wrong  148-strawberry                 10/10 rounds, 0 questions
+said   150-square-uk-cluster          2/2 rounds, 1 question
+asked  152-heart-applique             1/1 rounds, 2 questions
+said   153-uk-blanket-stripe          0/7 rounds, 0 questions (nothing compiles)
+said   154-doily-with-pineapple-start 6/6 rounds, 0 questions
+right  157-rag-basket                 9/9 rounds, 0 questions
+said   158-edging-shell-sc            0/3 rounds, 0 questions (nothing compiles)
+right  159-star-uk-magic              4/4 rounds, 0 questions
+right  161-potato-face-table          6/6 rounds, 0 questions
+right  162-cotton-round               4/4 rounds, 0 questions
+right  163-moss-uk-square             3/3 rounds, 0 questions
+{"wrong":1,"said":4,"asked":1,"right":5} rounds read 45/55
+
+## batch 7
+right  164-whale                      13/13 rounds, 0 questions
+said   165-tea-cosy-square            2/2 rounds, 0 questions
+right  167-hat-ear-flap-simple        6/6 rounds, 0 questions
+right  169-coaster-hidden-counts      6/6 rounds, 0 questions
+right  170-baby-bib                   4/4 rounds, 1 question
+right  171-snowflake-tiny             3/3 rounds, 1 question
+right  174-pot-scrubber-dense         6/6 rounds, 0 questions
+said   175-lego-brick-words           0/2 rounds, 0 questions (nothing compiles)
+{"right":6,"said":2} rounds read 40/42
+
+## batch 8 (20 patterns, 14 of them without any counts; two meanings corrected before this run: "make 2" and the colour of a part had been forgotten in them)
+right  176-penguin-body               11/11 rounds, 0 questions
+wrong  177-quick-cowl-uk              3/3 rounds, 0 questions
+said   178-scrubby-notes              0/1 rounds, 1 question (nothing compiles)
+right  179-wrist-warmers              3/3 rounds, 0 questions
+wrong  180-granny-in-prose            3/3 rounds, 3 questions
+right  181-newborn-hat-dc             6/6 rounds, 0 questions
+right  182-star-coaster-points        3/3 rounds, 0 questions
+right  183-phone-sock                 3/3 rounds, 0 questions
+right  184-neck-scarf-uk              3/3 rounds, 0 questions
+right  185-mushroom                   11/11 rounds, 1 question
+asked  186-ripple-no-counts           3/3 rounds, 1 question
+right  187-donut                      8/8 rounds, 0 questions
+said   188-openwork-runner            0/3 rounds, 0 questions
+right  189-egg-cosy-uk                7/7 rounds, 0 questions
+right  190-picot-strip                2/2 rounds, 0 questions
+right  191-square-base-hdc            3/3 rounds, 0 questions
+said   192-forget-me-not              1/2 rounds, 1 question
+right  193-table-of-rounds            8/8 rounds, 0 questions
+wrong  194-net-panel                  3/3 rounds, 0 questions
+said   195-acorn-prose                0/2 rounds, 0 questions (nothing compiles)
+{"right":12,"wrong":3,"said":4,"asked":1} rounds read 81/88
+
+## batch 9 (12 patterns, none with a number; 202 is right: the meaning written for it began its last round one stitch too early)
+said   196-bunny-tail                 1/4 rounds, 0 questions
+right  197-dish-mat-alternate         5/5 rounds, 0 questions
+said   198-headband-moss-uk           3/3 rounds, 0 questions
+right  199-cactus                     11/11 rounds, 0 questions
+right  200-tiny-heart-star            2/2 rounds, 0 questions
+right  201-kids-mitten                6/6 rounds, 0 questions
+wrong  202-corner-square-dc           4/4 rounds, 0 questions
+said   203-bookworm                   0/1 rounds, 0 questions (nothing compiles)
+right  204-pin-cushion-blo            8/8 rounds, 0 questions
+wrong  205-lace-edging-rows           4/4 rounds, 1 question
+wrong  206-cone-hat-elf               8/8 rounds, 0 questions
+right  207-triangle-increase-one-side 5/5 rounds, 2 questions
+those without a number to check against: {"said":3,"right":6,"wrong":3}
+{"said":3,"right":6,"wrong":3} rounds read 57/61

@@ -1,0 +1,12 @@
+kind: doily
+---- pasted
+Six Point Flake
+
+Rnd 1: Ch 6, join to form ring. Ch 1, 12 sc in ring, join.
+Rnd 2: Ch 1, sc in same st, (ch 5, skip next st, sc in next st) 5 times, ch 5, skip next st, join. 6 loops
+Rnd 3: Sl st in first loop, ch 1, (2 sc, hdc, dc, ch 3, sl st in 3rd ch from hook, dc, hdc, 2 sc) in same loop and in each loop around, join. Fasten off.
+---- means
+notation: 2
+Rnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)
+Rnd 2: ch 1, sc in same st, *ch 5, sk next st, sc in next st* x5, ch 5, sk next st, join. (6 ch-5 sps)
+Rnd 3: sl st in next ch-5 sp, ch 1, (2 sc, hdc, dc, picot, dc, hdc, 2 sc) in same sp, *(2 sc, hdc, dc, picot, dc, hdc, 2 sc) in next ch-5 sp* x5, join. Fasten off.

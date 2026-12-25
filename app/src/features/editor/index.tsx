@@ -5,6 +5,7 @@ import {
 } from '@/ui';
 import { compilerAvailable, type Diagnostic } from '@/app/coreApi';
 import { patternHref, useCurrentPattern } from '@/app/hooks';
+import { NoPatternYet } from '@/app/NoPatternYet';
 import { PatternPicker } from '@/app/PatternPicker';
 import { exportPattern } from '@/app/patternActions';
 import { regenerateAction, regenerateWithLatest } from '@/app/frozen/regenerate';
@@ -22,6 +23,7 @@ import { useStitchParams } from '@/app';
 import type { ParamSet } from '@/core/params';
 import { SymmetryPanel, useSymmetry } from '@/features/symmetry/SymmetryPanel';
 import { NewPatternDialog } from './NewPatternDialog';
+import { PatternPaper } from './PatternPaper';
 import { PiecesPanel, openPiece } from './PiecesPanel';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { NotationVersionNote, showsNotation1Note, updateToNotation2 } from './NotationVersionNote';
@@ -58,16 +60,17 @@ export default function EditorPage() {
 
   // Show the resolved id in the URL so the page is linkable.
   useEffect(() => {
-    if (!params.id && cur.id && cur.status === 'ready') navigate(patternHref('editor', cur.id), { replace: true });
-  }, [params.id, cur.id, cur.status, navigate]);
+    if (!params.id && cur.chosen && cur.id && cur.status === 'ready') navigate(patternHref('editor', cur.id), { replace: true });
+  }, [params.id, cur.id, cur.chosen, cur.status, navigate]);
 
+  if (!cur.chosen) return <NoPatternYet />;
   if (cur.status === 'loading') return <div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div>;
   if (cur.status === 'missing' || !cur.record) {
     return (
       <Page>
         <EmptyState
           title="Pattern not found"
-          actions={<><Link className={buttonClass()} to="/library">Open the library</Link><Button variant="primary" icon="plus" onClick={() => setNewOpen(true)}>New pattern</Button></>}
+          actions={<><Link className={buttonClass()} to="/library">My patterns</Link><Button variant="primary" icon="plus" onClick={() => setNewOpen(true)}>New pattern</Button></>}
         >
           It may have been deleted, or it lives in another browser. Patterns are stored on the device where you made them.
         </EmptyState>
@@ -83,6 +86,7 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
   const editor = useRef<NotationEditorHandle>(null);
   const [pane, setPane] = useState('notation');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [paper, setPaper] = useState(false), onPrinted = useCallback(() => setPaper(false), []);
   const saving = useLibrary((s) => (cur.id ? !!s.saving[cur.id] : false));
   const failed = useLibrary((s) => (cur.id ? !!s.failed[cur.id] : false));
   const rec = cur.record!;
@@ -191,6 +195,15 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
     onChange(joinHeader(fold.header, v));
   }, [folded, fold.header, onChange]);
 
+  // a pattern pasted here in ordinary words: the strict checker cannot read it, the paste page can
+  const [loose, setLoose] = useState<string | null>(null);
+  const onPaste = (e: React.ClipboardEvent) => {
+    const t = e.clipboardData.getData('text/plain');
+    if (t.trim().split('\n').length < 2 || t.length > 60_000) return;
+    // the reader is only loaded when somebody pastes something
+    void import('@/core/paste/offer').then((m) => { if (m.wantsReading(t)) setLoose(t); }, () => {});
+  };
+
   const jump = useCallback((d: Pick<Diagnostic, 'line' | 'col'> & Partial<Diagnostic>) => {
     setPane('notation');
     if (folded && d.line <= fold.offset) {
@@ -237,7 +250,6 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
     <Page wide className="ed-page">
       <header className="ed-head">
         <div className="ed-head__title">
-          <div className="ed-head__kicker">Editor</div>
           <h1>{rec.title}</h1>
           <div className="row ed-head__status">{status}{check}{rounds && (cur.pattern?.graph.pieces
             ? <span className="muted small">{cur.pattern.graph.pieces.length} pieces · {cur.pattern.graph.nodes.length} stitches and chains</span>
@@ -258,7 +270,9 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
           <Menu
             label="Pattern actions"
             items={[
+              { label: 'Print the pattern', icon: 'pattern', onSelect: () => setPaper(true) },
               { label: 'New pattern…', icon: 'plus', onSelect: onNew },
+              ...(rec.pasted ? [{ label: 'Show the words it was read from', icon: 'paste' as const, onSelect: () => navigate(`/paste?pattern=${encodeURIComponent(rec.id)}`) }] : []),
               { label: cur.readOnly ? 'Duplicate to My patterns' : 'Duplicate', icon: 'copy', onSelect: () => { const to = cur.duplicate(); if (to) void toastWhenSaved(to, 'Duplicated'); } },
               'separator',
               { label: 'Download notation (.cro)', icon: 'download', onSelect: () => exportPattern(rec, 'cro') },
@@ -294,8 +308,18 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
                 <div className="ed-toolbar">
                   <PatternPicker value={cur.id} label="Pattern" />
                 </div>
+                {loose !== null && (
+                  <div className="ed-banner ed-paste" role="note">
+                    <Icon name="paste" />
+                    <span>This looks like a pattern in ordinary words. The editor needs its own way of writing, but the app can read it for you.</span>
+                    <span className="row">
+                      <Button size="sm" variant="primary" onClick={() => navigate('/paste', { state: { pasted: loose } })}>Read it in</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setLoose(null)}>Not now</Button>
+                    </span>
+                  </div>
+                )}
                 {showV1 && <NotationVersionNote onUpdate={updateV2} onDismiss={hideV1} />}
-                <div className="ed-scroll">
+                <div className="ed-scroll" onPaste={onPaste}>
                   {folded && <PatternDetails header={fold.header} onEdit={() => setUnfolded(true)} />}
                   {!folded && unfolded && fold.offset > 0 && !headerHasProblems(cur.diagnostics, fold.offset) && <DetailsUnfolded onFold={() => setUnfolded(false)} />}
                   <NotationEditor ref={editor} value={shown} onChange={onEdit} diagnostics={shownDiags} stale={cur.pending} onSave={save} lineOffset={folded ? fold.offset : 0} />
@@ -377,6 +401,7 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
       </p>
 
       {newDialog}
+      {paper && <PatternPaper title={rec.title} text={cur.text} onDone={onPrinted} />}
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}

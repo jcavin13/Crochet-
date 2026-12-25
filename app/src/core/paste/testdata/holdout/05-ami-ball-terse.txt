@@ -1,0 +1,31 @@
+kind: amigurumi
+---- pasted
+Little Apple 🍎
+
+Yarn: red DK, hook 3 mm. Work in continuous rounds, do not join. Use a stitch marker!
+
+R1 6 sc in MR [6]
+R2 inc x6 [12]
+R3 (sc, inc) x6 [18]
+R4 (inc, 2 sc) x6 [24]
+R5 (3 sc, inc) x6 [30]
+R6–R9 sc in all 30 sts [30]
+R10 (3 sc, dec) x6 [24]
+R11 (dec, 2 sc) x6 [18]
+Stuff the apple firmly.
+R12 (sc, dec) x6 [12]
+R13 dec x6 [6]
+Cut the yarn, leaving a long tail. Weave it through the front loops of the last round and pull tight.
+---- means
+title: Little Apple
+notation: 2
+Rnd 1: mr, 6 sc in ring. (6)
+Rnd 2: inc x6. (12)
+Rnd 3: *sc, inc* x6. (18)
+Rnd 4: *inc, 2 sc* x6. (24)
+Rnd 5: *3 sc, inc* x6. (30)
+Rnds 6-9: sc in each st around. (30)
+Rnd 10: *3 sc, dec* x6. (24)
+Rnd 11: *dec, 2 sc* x6. (18)
+Rnd 12: *sc, dec* x6. (12)
+Rnd 13: dec x6. Fasten off. (6)

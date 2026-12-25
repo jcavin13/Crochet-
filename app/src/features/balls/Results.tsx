@@ -78,7 +78,7 @@ function Making({ plan, terms }: { plan: BallPlan; terms: 'US' | 'UK' }) {
 }
 
 /** Puts a sheet on the page alone, prints it, and takes it away again. */
-function Paper({ children, onDone }: { children: ReactNode; onDone: () => void }) {
+export function Paper({ children, onDone }: { children: ReactNode; onDone: () => void }) {
   useEffect(() => {
     document.body.classList.add('lb-printing');
     const done = () => onDone(); window.addEventListener('afterprint', done);

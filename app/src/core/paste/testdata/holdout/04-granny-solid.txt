@@ -1,0 +1,17 @@
+kind: granny square
+---- pasted
+Solid Square with no gaps
+
+R1: In a magic circle: ch 3, 2 dc, ch 2, (3 dc, ch 2) three times. Pull closed & sl st into the 3rd ch. {12 dc, 4 ch-2 sps}
+
+R2: ch 3, dc into the next 2 dc, (2 dc, ch 2, 2 dc) into the corner sp, *dc into the next 3 dc, (2 dc, ch 2, 2 dc) into the corner sp* 3 times, sl st into the 3rd ch. {28 dc, 4 ch-2 sps}
+
+R3: ch 3, dc into the next 4 dc, *(2 dc, ch 2, 2 dc) into the corner sp, dc into the next 7 dc* 3 times, (2 dc, ch 2, 2 dc) into the last corner sp, dc into the last 2 dc, sl st into the 3rd ch. {44 dc, 4 ch-2 sps}
+
+FO + weave in the tail
+---- means
+title: Solid Square with no gaps
+notation: 2
+Rnd 1: mr, ch 3 (counts as dc), 2 dc in ring, ch 2, *3 dc in ring, ch 2* x3, join. (12 dc, 4 ch-2 sps)
+Rnd 2: ch 3 (counts as dc), dc in next 2 sts, (2 dc, ch 2, 2 dc) in next ch-2 sp, *dc in next 3 sts, (2 dc, ch 2, 2 dc) in next ch-2 sp* x3, join. (28 dc, 4 ch-2 sps)
+Rnd 3: ch 3 (counts as dc), dc in next 4 sts, *(2 dc, ch 2, 2 dc) in next ch-2 sp, dc in next 7 sts* x3, (2 dc, ch 2, 2 dc) in next ch-2 sp, dc in next 2 sts, join. Fasten off. (44 dc, 4 ch-2 sps)

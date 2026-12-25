@@ -1,0 +1,11 @@
+kind: granny square
+---- pasted
+Raised Leaf Square — first rounds
+
+Round 1: 4 ch, join. 3 ch (count as 1 tr), 11 tr in ring, join with ss.  (12 tr)
+Round 2: 3 ch, 1 tr in same st, 1 raised tr front around next tr, 2 tr in next tr... I'll film this bit, it's easier to see!
+Round 3: 1 dc in each st.
+---- means
+terms: UK
+notation: 2
+Rnd 1: ch 4, join to form ring, ch 3 (counts as tr), 11 tr in ring, join. (12)

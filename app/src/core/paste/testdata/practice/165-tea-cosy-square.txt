@@ -1,0 +1,13 @@
+kind: granny squares
+---- pasted
+Bright granny (UK)
+With yellow, 4 ch, ss in first ch to make a ring.
+Round 1: 3 ch (this is your first tr), 11 tr in the ring, ss in the top of the 3 ch. Fasten off yellow. (12 tr)
+Round 2: Join pink between any 2 tr. 3 ch, 1 tr in the same gap, 2 tr in each gap all the way round, ss in top of 3 ch. Fasten off pink. (24 tr)
+---- means
+terms: UK
+colors: A yellow; B pink
+notation: 2
+Foundation (A): ch 4, join to form ring.
+Rnd 1: ch 3 (counts as tr), 11 tr in ring, join. (12 tr)
+Rnd 2 (B): sl st between same st and next st, ch 3 (counts as tr), tr in same st, *2 tr between next 2 sts* x11, join. (24 tr) Fasten off.

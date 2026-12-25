@@ -39,6 +39,9 @@ export function closedShapeNote(rounds: { closing?: boolean; class: RoundClass }
 }
 
 
+/** What the Stuffed view is called: a hat is worn, not stuffed. */
+export const stuffedWord = (k: PieceKind): string => (k.hat ? 'Filled out' : 'Stuffed');
+
 /** The words for a region's verdict ("waves", "puckers", "cups", "ruffles", "curls"). */
 const REGION_VERB: Record<string, string> = { waves: 'waves', puckers: 'puckers', cup: 'cups', ruffle: 'ruffles', curling: 'curls' };
 
@@ -62,7 +65,7 @@ export function regionsSentence(rep: { overall: string; body: { class: string };
 
 
 /** The three things the 3D view can show. */
-export type SimMode = 'blocked' | 'table' | 'free' | 'stuffed' | 'ball';
+export type SimMode = 'blocked' | 'table' | 'free' | 'stuffed' | 'ball' | 'form';
 
 /**
  * Is the piece meant to lie flat (so the viewer opens Blocked)? Not when any round closes the shape
@@ -70,7 +73,8 @@ export type SimMode = 'blocked' | 'table' | 'free' | 'stuffed' | 'ball';
  * rows, and anything the count rule calls flat in its last round.
  */
 export function flatIntended(graph: Graph, flat: { rounds: { closing?: boolean }[]; final: RoundClass }, paramsId?: string): boolean {
-  if (flat.rounds.some((r) => r.closing)) return false;
+  // pieces sewn together into one object
+  if (graph.sewing || flat.rounds.some((r) => r.closing)) return false;
   return graph.spaces.some((s) => s.kind === 'chsp') || !!paramsId?.startsWith('thread') || !!graph.pieces?.length
     || graph.rounds.some((r) => r.kind === 'row') || flat.final === 'flat';
 }
@@ -81,6 +85,7 @@ export const MODE_TEXT: Record<SimMode, string> = {
   table: 'On a table: laid out flat and let go under a light weight — loose loops relax, cups and ruffles lift.',
   free: 'Free: grown round by round and let go in space, with nothing to hold it — a tendency, not a verdict; lace crumples here because thread has almost no stiffness.',
   ball: 'On a ball: the finished lace on the balloon that fits it, as it is stiffened. Earlier rounds are shown as they lie on it.',
+  form: 'On a form: the finished lace on the cone, bell, egg or jar that it is stiffened on, in the size that fits it. Earlier rounds are shown as they lie on it.',
   stuffed: 'Stuffed: the finished piece filled until its stitches are stretched a little (light) or more (firm). Earlier rounds are shown as they sit in it.',
 };
 
@@ -91,7 +96,7 @@ export const MODE_TEXT: Record<SimMode, string> = {
  * in crochet cotton, where the free state's crumpling is the thread's lack of stiffness (a moss-stitch
  * throw in worsted has chain spaces but is not thread).
  */
-export interface PieceKind { rows: boolean; border: boolean; closed: boolean; lace: boolean; thread?: boolean }
+export interface PieceKind { rows: boolean; border: boolean; closed: boolean; lace: boolean; thread?: boolean; /** its pieces are sewn together into one object */ sewn?: boolean; /** a hat of the designer (hat.tsx) */ hat?: boolean }
 
 export function pieceKind(graph: Graph, flat: { rounds: { closing?: boolean }[] } | null, paramsId?: string): PieceKind {
   const kinds = graph.rounds.map((r) => r.kind);
@@ -99,9 +104,10 @@ export function pieceKind(graph: Graph, flat: { rounds: { closing?: boolean }[] 
   return {
     rows: nRows > 0 && nRows * 2 >= kinds.length,
     border: nRows > 0 && nRows < kinds.length,
-    closed: !!flat?.rounds.some((r) => r.closing),
+    closed: !!graph.sewing || !!flat?.rounds.some((r) => r.closing),
     lace: graph.spaces.some((s) => s.kind === 'chsp') || !!paramsId?.startsWith('thread'),
     thread: !!paramsId?.startsWith('thread'),
+    ...(graph.sewing ? { sewn: true } : {}),
   };
 }
 
@@ -116,6 +122,8 @@ const STANDING_TEXT = 'On a table: a hollow piece, drawn in the shape it has in 
  */
 export const turnedByRows = (k: PieceKind, filled: boolean) => k.rows && !filled;
 
+const SEWN_TEXT = 'Stuffed: every part filled and sewn on where the pattern says. Move the slider to see it put together, part by part.';
+const HAT_TEXT = 'Filled out: the hat the right way up, filled evenly from inside until its stitches are stretched a little. Move the slider to see it grow from the crown.';
 export function modeText(mode: SimMode, k: PieceKind, hollow = false): string {
   if (mode === 'blocked') {
     return k.closed
@@ -125,7 +133,9 @@ export function modeText(mode: SimMode, k: PieceKind, hollow = false): string {
         : MODE_TEXT.blocked;
   }
   if (mode === 'table') return hollow ? STANDING_TEXT : MODE_TEXT.table;
-  if (mode === 'stuffed' || mode === 'ball') return MODE_TEXT[mode];
+  if (mode === 'stuffed' && k.sewn) return SEWN_TEXT;
+  if (mode === 'stuffed' && k.hat) return HAT_TEXT;
+  if (mode === 'stuffed' || mode === 'ball' || mode === 'form') return MODE_TEXT[mode];
   const grown = k.rows ? (k.border ? 'grown row by row, then its border' : 'grown row by row') : 'grown round by round';
   const why = k.closed
     ? 'it has no stuffing, so a closed form relaxes like an empty bag'
@@ -134,8 +144,18 @@ export function modeText(mode: SimMode, k: PieceKind, hollow = false): string {
   return `Free: ${grown} and let go in space, with nothing to hold it — a tendency, not a verdict; ${why}.`;
 }
 
+/** The choice in a few words, always in view under it; the whole story (`modeText`) is below the picture. */
+export const MODE_SHORT: Readonly<Record<SimMode, string>> = {
+  blocked: 'Blocked: wetted, pinned out flat and dried.', table: 'On a table: as it comes off the hook, laid down.', free: 'Free: let go in the air, with nothing to hold it.',
+  stuffed: 'Stuffed: filled, as a toy.', ball: 'On a ball: stiffened over a balloon.', form: 'On a form: stiffened over a cone, an egg or a jar.',
+};
+/** The same for this piece: a hat is not a toy. */
+export const modeShort = (mode: SimMode, k: PieceKind): string => (mode === 'stuffed' && k.hat ? 'Filled out: as when it is worn.' : MODE_SHORT[mode]);
+
 /** Where the blocked piece is pinned, in the piece's words ("8 pins round the edge" for rows). */
-export function pinsSentence(f: Pick<FlatBlockSummary, 'pins' | 'repeats' | 'valleys' | 'symmetric'>, k: PieceKind): string {
+export function pinsSentence(f: Pick<FlatBlockSummary, 'pins' | 'repeats' | 'valleys' | 'symmetric' | 'wire'>, k: PieceKind): string {
+  // a shawl (physics.md 7.9)
+  if (f.wire) return `${f.pins.length - f.wire} pins along the lower edge, the wings alike, and a wire through the ${f.wire} row ends of the long edge.`;
   const sym = f.symmetric ? ', placed symmetrically' : '';
   if (k.rows) return `${f.pins.length} pins round the edge${sym}.`;
   const where = f.repeats
@@ -179,7 +199,7 @@ export type Unreliable = 'floor' | 'ceiling' | 'unjudged';
 /** The words shown in place of the verdict when it cannot be relied on. */
 export const CANT_JUDGE = 'can’t judge this piece';
 
-type ReliabilityInput = Pick<FlatBlockSummary, 'verdict' | 's' | 'shownS' | 'natural' | 'naturalBound' | 'notJudged' | 'rounds'>;
+type ReliabilityInput = Pick<FlatBlockSummary, 'verdict' | 's' | 'shownS' | 'natural' | 'naturalBound' | 'notJudged' | 'rounds'> & { byLength?: true };
 
 /**
  * (A2, 2026-12-10) Can the blocked verdict be relied on? Display only: the solver's verdict, its
@@ -198,7 +218,7 @@ type ReliabilityInput = Pick<FlatBlockSummary, 'verdict' | 's' | 'shownS' | 'nat
  * - **unjudged**: the verdict says the piece blocks and no round is fully judged: every round with
  *   stitches is not judged or only partly judged (`notJudged`: worked into a ring, loop length, taut
  *   chains, …). The verdict would rest on partial readings only. (The solver's own "not judged" is
- *   the limit case: no round judged at all.)
+ *   the limit case: no round judged at all.) Not for a shawl (`byLength`).
  */
 export function verdictReliability(f: ReliabilityInput, t2 = blockingConfig(simConfig).t2): { why: Unreliable; note: string } | null {
   const positive = f.verdict === 'blocks flat' || f.verdict === 'firm pinning';
@@ -209,7 +229,8 @@ export function verdictReliability(f: ReliabilityInput, t2 = blockingConfig(simC
   if (f.verdict === 'will not block flat' && f.s === null && f.shownS / f.natural - 1 <= t2 + 1e-12) {
     return { why: 'ceiling', note: `A round is still too full at the largest size the solver tries (${p(f.shownS)} of the chart size, ${p(f.shownS / f.natural - 1)} beyond its natural size), so it cannot tell whether firm pinning would take the fullness out.` };
   }
-  if (positive) {
+  // (a shawl's rows are judged by their length too, physics.md 7.9)
+  if (positive && !f.byLength) {
     const partly = new Set((f.notJudged ?? []).map((x) => x.round));
     if (!f.rounds.some((r) => r.judged && !partly.has(r.round))) {
       return { why: 'unjudged', note: 'No round of this piece can be fully judged blocked (see “Not judged” below), so the verdict would rest on partial readings only.' };

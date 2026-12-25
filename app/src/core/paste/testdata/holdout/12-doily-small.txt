@@ -1,0 +1,22 @@
+kind: doily
+---- pasted
+Lacy Little Doily
+size 10 crochet thread, 1.5 mm steel hook
+
+Ch 6, sl st in first ch to form ring.
+
+Rnd 1: Ch 3 (counts as dc), 15 dc in ring, sl st in 3rd ch of beg ch-3 — 16 dc.
+Rnd 2: Ch 5 (counts as dc, ch 2), *dc in next dc, ch 2; rep from * around, sl st in 3rd ch of beg ch-5 — 16 dc, 16 ch-2 sps.
+Rnd 3: Sl st in first ch-2 sp, ch 1, 3 sc in same sp, 3 sc in each ch-2 sp around, sl st in first sc — 48 sc.
+Rnd 4: Ch 1, sc in same st as joining, ch 5, sk next 2 sc, *sc in next sc, ch 5, sk next 2 sc; rep from * around, sl st in first sc — 16 ch-5 loops.
+Rnd 5: Sl st in first 2 chs of ch-5 loop, sc in same loop, ch 6, *sc in next ch-5 loop, ch 6; rep from * around, join in first sc — 16 ch-6 loops.
+Rnd 6: Ch 1, sc in same sc, 7 dc in next ch-6 loop, *sc in next sc, 7 dc in next ch-6 loop; rep from * around, join in first sc. Fasten off.
+---- means
+title: Lacy Little Doily
+notation: 2
+Rnd 1: ch 6, join to form ring, ch 3 (counts as dc), 15 dc in ring, join. (16 dc)
+Rnd 2: ch 5 (counts as dc, ch 2), *dc in next st, ch 2* x15, join. (16 dc, 16 ch-2 sps)
+Rnd 3: sl st in next ch-2 sp, ch 1, 3 sc in same sp, 3 sc in each of next 15 ch-2 sps, join. (48 sc)
+Rnd 4: ch 1, sc in same st, ch 5, sk next 2 sts, *sc in next st, ch 5, sk next 2 sts* x15, join. (16 sc, 16 ch-5 sps)
+Rnd 5: sl st in next ch, sl st in next ch, sc in same ch-5 sp, ch 6, *sc in next ch-5 sp, ch 6* x15, join. (16 sc, 16 ch-6 sps)
+Rnd 6: ch 1, sc in same st, 7 dc in next ch-6 sp, *sc in next st, 7 dc in next ch-6 sp* x15, join. Fasten off.

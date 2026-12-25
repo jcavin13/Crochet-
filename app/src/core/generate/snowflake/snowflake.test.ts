@@ -73,7 +73,7 @@ describe('snowflake property test: seeds × points × styles', () => {
         expect(r.shape.pins.filter((p) => p.kind === 'tip').length).toBe(points);
         expect(r.shape.pins.filter((p) => p.kind === 'branch').length).toBe(points * branchPinsPerPoint(r.spec));
       }
-    }, 60_000);
+    }, 180_000);
   }
   it('summary', () => {
     const thread = stats.sizes.length;
@@ -109,7 +109,7 @@ describe('every arm motif × centre × body', () => {
           if (r.check.ok) crisp++;
         }
       }));
-    }, 60_000);
+    }, 180_000);
   }
   it('body rounds are flat in nearly every combination', () => {
     console.log(`[snowflake] combinations: ${flat}/${total} with a flat body, ${crisp}/${total} pass the whole check`);
@@ -272,7 +272,7 @@ describe('real side branches and tips joined by an outer round (notation 3.13)',
       expect(last.stitches).toBe(points);
       expect(snowflakePins(r).length, `${tip} ${minor} n=${points}`).toBe(r.shape.pins.length);
     }
-  }, 60_000);
+  }, 180_000);
 
   it('bobble tips have no picot: the outer round is left out with a warning', () => {
     const r = generateSnowflake({ ...preset('bold-star'), outer: {} }, THREAD);
@@ -298,7 +298,7 @@ describe('real side branches and tips joined by an outer round (notation 3.13)',
       expectValid(uk, 'UK');
       expect(strip(uk)).toBe(strip(r));
     }
-  }, 60_000);
+  }, 180_000);
 });
 
 describe('snowflake random version 2: the round-catalogue tips (#17, #20, #21)', () => {

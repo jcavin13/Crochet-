@@ -1,0 +1,13 @@
+kind: flowers
+---- pasted
+Five petal flower, small
+
+Start: ch 4, join with sl st.
+Round 1: ch 1, 10 sc in ring, join.
+Round 2: *ch 2, 3 dc in next st, ch 2, sl st in next st; repeat from * around. Fasten off and weave in.
+---- means
+notation: 2
+Foundation: ch 4, join to form ring.
+Rnd 1: ch 1, 10 sc in ring, join. (10)
+Rnd 2: *ch 2 (loop), 3 dc in next st, ch 2, sl st in next st* x5.
+Fasten off.

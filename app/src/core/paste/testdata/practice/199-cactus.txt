@@ -1,0 +1,38 @@
+kind: project with parts
+---- pasted
+CACTUS
+
+BODY
+R1. 6sc in magic loop
+R2. 6 inc
+R3. (1sc, 1inc) rep around
+R4. (2sc, 1inc) rep around
+R5 - R14. sc around
+R15. (2sc, 1dec) rep around
+R16. (1sc, 1dec) rep around
+R17. 6 dec
+
+ARMS (make 2)
+R1. 5sc in magic loop
+R2. 5 inc
+R3 - R6. sc around
+Leave a tail to sew the arms on the body
+---- means
+notation: 2
+piece Body:
+Rnd 1: mr, 6 sc in ring. (6)
+Rnd 2: 6 inc. (12)
+Rnd 3: *sc, inc* x6. (18)
+Rnd 4: *2 sc, inc* x6. (24)
+Rnds 5-14: sc in each st around. (24)
+Rnd 15: *2 sc, dec* x6. (18)
+Rnd 16: *sc, dec* x6. (12)
+Rnd 17: 6 dec. (6)
+
+piece Arms:
+Rnd 1: mr, 5 sc in ring. (5)
+Rnd 2: 5 inc. (10)
+Rnds 3-6: sc in each st around. (10)
+
+make Body: Body.
+make 2 Arms: Arms.

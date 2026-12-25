@@ -82,6 +82,18 @@ export function graphProblem(data: unknown): string | null {
       if (p.joins !== undefined && !(Array.isArray(p.joins) && p.joins.every((j) => isObj(j) && piece(j.piece) && piece(j.to)))) return `piece ${i}: joins`;
     }
     for (let i = 0; i < rounds.length; i++) if (!piece((rounds[i] as Obj).piece)) return `round ${i}: piece`;
-  }
+    if (g.sewing !== undefined) {
+      const w = g.sewing, spot = (x: unknown) => isObj(x) && round(x.round) && Number.isFinite(x.st), opt = (x: unknown) => x === undefined || spot(x);
+      const turn = (x: unknown) => x === undefined || (isObj(x) && spot(x.spot) && typeof x.side === 'string');
+      if (!isObj(w) || !Array.isArray(w.parts) || !Array.isArray(w.details)) return 'sewing';
+      if (w.hold !== undefined && !(isObj(w.hold) && piece(w.hold.piece) && typeof w.hold.first === 'string' && turn(w.hold.turn))) return 'sewing: hold';
+      for (const p of w.parts as unknown[]) {
+        if (!isObj(p) || !piece(p.piece) || !piece(p.to) || p.piece === p.to || !opt(p.at) || !opt(p.from) || !opt(p.until) || !turn(p.turn)) return 'sewing: parts';
+        const need = p.how === 'open' ? spot(p.at) && Array.isArray(p.rounds) : p.how === 'flat' || p.how === 'shut' ? spot(p.from) && spot(p.until) : p.how === 'laid' ? spot(p.at) : p.how === 'round' && Array.isArray(p.rounds);
+        if (!need || (p.rounds !== undefined && !(p.rounds as unknown[]).every(round)) || (p.ways !== undefined && !(Array.isArray(p.ways) && p.ways.every((v) => typeof v === 'string')))) return 'sewing: parts';
+      }
+      for (const d of w.details as unknown[]) if (!isObj(d) || !piece(d.piece) || typeof d.kind !== 'string' || !Array.isArray(d.lines) || !d.lines.every((l) => Array.isArray(l) && l.length > 0 && l.every((x) => x === 'ring' || spot(x)))) return 'sewing: details';
+    }
+  } else if (g.sewing !== undefined) return 'sewing without pieces';
   return null;
 }

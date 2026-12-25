@@ -1,0 +1,19 @@
+kind: scarves in rows
+---- pasted
+Asymmetric kerchief
+ch 4
+row 1: 2 dc in 4th ch from hook, turn
+row 2: ch 3, dc in first st, dc across, turn
+row 3: ch 3, dc across to last st, 2 dc in last st, turn
+rows 4-9: repeat rows 2 and 3
+---- means
+notation: 2
+Row 1: ch 4, 2 dc in 4th ch from hook (skipped ch count as dc). (3)
+Row 2: ch 3 (counts as dc), dc in same st, dc in each st across. (4)
+Row 3: ch 3 (counts as dc), dc in next 2 sts, 2 dc in next st. (5)
+Row 4: ch 3 (counts as dc), dc in same st, dc in each st across. (6)
+Row 5: ch 3 (counts as dc), dc in next 4 sts, 2 dc in next st. (7)
+Row 6: ch 3 (counts as dc), dc in same st, dc in each st across. (8)
+Row 7: ch 3 (counts as dc), dc in next 6 sts, 2 dc in next st. (9)
+Row 8: ch 3 (counts as dc), dc in same st, dc in each st across. (10)
+Row 9: ch 3 (counts as dc), dc in next 8 sts, 2 dc in next st. (11)

@@ -1,0 +1,22 @@
+kind: UK terms
+---- pasted
+BUNTING TRIANGLE
+
+Row 1: Ch 4 (counts as 1 tr), 2 tr in the 4th chain from hook, turn. 3 sts
+Row 2: Ch 3 (counts as first tr now and throughout), 1 tr in the base of the ch, 1 tr in next st, 2 tr in last st, turn. 5 sts
+Row 3: Ch 3, 1 tr in base of ch, tr in each st to last st, 2 tr in last st, turn. 7 sts
+Rows 4 - 8: Rep Row 3. (Each row grows by 2 sts: 17 sts at the end of Row 8.)
+Edging: ch 1, dc along the top only. Fasten off.
+---- means
+title: BUNTING TRIANGLE
+terms: UK
+notation: 2
+Row 1: ch 4, 2 tr in 4th ch from hook (skipped ch count as tr). (3)
+Row 2: ch 3 (counts as tr), tr in same st, tr in next st, 2 tr in next st. (5)
+Row 3: ch 3 (counts as tr), tr in same st, tr in next 3 sts, 2 tr in next st. (7)
+Row 4: ch 3 (counts as tr), tr in same st, tr in next 5 sts, 2 tr in next st. (9)
+Row 5: ch 3 (counts as tr), tr in same st, tr in next 7 sts, 2 tr in next st. (11)
+Row 6: ch 3 (counts as tr), tr in same st, tr in next 9 sts, 2 tr in next st. (13)
+Row 7: ch 3 (counts as tr), tr in same st, tr in next 11 sts, 2 tr in next st. (15)
+Row 8: ch 3 (counts as tr), tr in same st, tr in next 13 sts, 2 tr in next st. (17)
+Row 9: ch 1, dc in each st across. Fasten off. (17)

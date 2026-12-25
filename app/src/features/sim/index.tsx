@@ -2,6 +2,7 @@
 // and compare the simulated shape with the analytic flatness check.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { NoPatternYet } from '@/app/NoPatternYet';
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
 import type { Pattern } from '@/core/graph';
 import { analyzeFlatness, plainFlatness, verdictLabel, type RoundClass } from '@/core/flatness';
@@ -14,7 +15,7 @@ import { SimView, usePalette, type ColorBy, type SimStatus } from './SimView';
 import { BlockExplain, BlockVerdict } from './BlockVerdict';
 import { ClosedAssembly } from './ClosedAssembly';
 import {
-  APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, BLOCKED_SHAPE_NOTE, checkAgrees, checkName, closedShapeNote, explainDisagreement, flatIntended, modeText, pieceKind,
+  APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, BLOCKED_SHAPE_NOTE, checkAgrees, checkName, closedShapeNote, explainDisagreement, flatIntended, modeShort, modeText, pieceKind, stuffedWord,
   joinCount, regionsSentence, shapeMeasures, shapeRowLabel, sizeWords, unitWord, verdictReliability, type PieceKind, type SimMode,
 } from './explain';
 import { chartStepLabel } from '@/features/chart/stepLabel';
@@ -22,6 +23,8 @@ import type { PinMode } from '@/core/sim';
 import { pieceColor, roundColor, toCss, type Palette } from './topology';
 import { LOOK_OPTIONS, useLook, type Look } from './look';
 import { BallCard } from './onBall';
+import { FormCard } from './onForm';
+import { HAT_FILLED, HAT_FREE, HatCard, hatView } from './hat';
 import { STUFF0, StuffedCard, type StuffChoice } from './stuffed';
 import './sim.css';
 
@@ -33,14 +36,15 @@ export default function SimPage() {
   const params = useParams();
   const navigate = useNavigate();
   useEffect(() => {
-    if (!params.id && cur.id && cur.status === 'ready') navigate(patternHref('sim', cur.id), { replace: true });
-  }, [params.id, cur.id, cur.status, navigate]);
+    if (!params.id && cur.chosen && cur.id && cur.status === 'ready') navigate(patternHref('sim', cur.id), { replace: true });
+  }, [params.id, cur.id, cur.chosen, cur.status, navigate]);
 
+  if (!cur.chosen) return <NoPatternYet />;
   if (cur.status === 'loading') return <div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div>;
   if (cur.status === 'missing' || !cur.record) {
     return (
       <Page>
-        <EmptyState title="Pattern not found" actions={<Link className={buttonClass()} to="/library">Open the library</Link>}>
+        <EmptyState title="Pattern not found" actions={<Link className={buttonClass()} to="/library">My patterns</Link>}>
           It may have been deleted, or it lives in another browser.
         </EmptyState>
       </Page>
@@ -49,7 +53,7 @@ export default function SimPage() {
   if (!cur.pattern) {
     return (
       <Page wide className="sim-page">
-        <PageHeader kicker="3D view" title={cur.record.title} actions={<PatternPicker value={cur.id} />} />
+        <PageHeader title={cur.record.title} actions={<PatternPicker value={cur.id} />} />
         <EmptyState
           title={cur.pending ? 'Checking the pattern…' : 'This pattern has errors'}
           actions={<Link className={buttonClass('primary')} to={patternHref('editor', cur.id!)}>Fix it in the Editor</Link>}
@@ -83,10 +87,12 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   // form opens Free. The verdict on each piece of an assembled project is taken resting on a table
   // in Free (core/sim rest.ts, lab/SPEC_NOTES.md P12)
   const flat = useMemo(() => analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }), [pattern.graph, params]);
-  const intended = useMemo(() => flatIntended(pattern.graph, flat, params.id), [pattern.graph, flat, params.id]);
+  // (a hat of the designer opens filled out, as on its own page)
+  const hat = useMemo(() => hatView(pattern, params), [pattern, params]);
+  const intended = useMemo(() => !hat && flatIntended(pattern.graph, flat, params.id), [hat, pattern.graph, flat, params.id]);
   // (A4, A6) rows or rounds, a 3D form or lace: the view's wording follows the piece
-  const kind = useMemo(() => pieceKind(pattern.graph, flat, params.id), [pattern.graph, flat, params.id]);
-  const [mode, setMode] = useState<SimMode>(intended ? 'blocked' : 'free');
+  const kind = useMemo(() => ({ ...pieceKind(pattern.graph, flat, params.id), ...(hat ? { hat: true } : {}) }), [hat, pattern.graph, flat, params.id]);
+  const [mode, setMode] = useState<SimMode>(intended ? 'blocked' : hat || pattern.graph.sewing ? 'stuffed' : 'free');
   const blocked = mode === 'blocked';
   const table = mode === 'table';
   const [stuff, setStuff] = useState<StuffChoice>(STUFF0);
@@ -94,8 +100,8 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const [resetKey, setResetKey] = useState(0);
   const [status, setStatus] = useState<SimStatus | null>(null);
   // ball lace opens on a ball, unless the person has chosen another view
-  const chosen = useRef(false), [balloon, setBalloon] = useState(true);
-  useEffect(() => { if (status?.isBall && !chosen.current) setMode('ball'); }, [status?.isBall]);
+  const chosen = useRef(false), [balloon, setBalloon] = useState(true), [form, setForm] = useState(true);
+  useEffect(() => { if (chosen.current) return; if (status?.hasForm) setMode('form'); else if (status?.isBall) setMode('ball'); }, [status?.isBall, status?.hasForm]);
   const onStatus = useCallback((s: SimStatus) => setStatus(s), []);
 
   const analyticRound = flat.rounds[round];
@@ -132,7 +138,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   // approximate: the solve stopped at its iteration cap, or used the looser fast tolerances
   const unsettled = !!m && status?.converged === false;
   const approximate = !!m && (unsettled || status?.accuracy === 'fast');
-  const closedNote = closedShapeNote(flat.rounds, round);
+  const closedNote = hat ? HAT_FREE : closedShapeNote(flat.rounds, round);
   const held = status?.phase === 'held';
   const reliability = blk?.flat ? verdictReliability(blk.flat) : null;
   const palette = usePalette();
@@ -142,19 +148,20 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
 
   return (
     <Page wide className="sim-page">
-      <PageHeader kicker="3D view" title={title} actions={<PatternPicker value={id} />} />
+      <PageHeader title={title} actions={<PatternPicker value={id} />} />
       <div className="sim-layout">
         <div className="sim-main">
           <div className="sim-toolbar">
             <SegmentedControl<SimMode> label="Show" value={mode}
               onChange={(v) => { setPlaying(false); chosen.current = true; setMode(v); }}
-              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, status?.hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: 'Stuffed', title: modeText('stuffed', kind) }]), ...(status?.isBall ? [{ value: 'ball' as const, label: 'On a ball', title: modeText('ball', kind) }] : [])]} />
+              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind, status?.hollow) }, { value: 'free', label: 'Free', title: modeText('free', kind) }, ...(intended ? [] : [{ value: 'stuffed' as const, label: stuffedWord(kind), title: modeText('stuffed', kind) }]), ...(status?.hasForm ? [{ value: 'form' as const, label: 'On a form', title: modeText('form', kind) }] : []), ...(status?.isBall ? [{ value: 'ball' as const, label: 'On a ball', title: modeText('ball', kind) }] : [])]} />
             {status?.renderer !== 'svg' && <SegmentedControl<Look> label="Style" value={look} onChange={setLook} options={LOOK_OPTIONS} />}
             <span className="spacer" />
             <IconButton icon="cube" label="Reset view" onClick={() => setResetKey((k) => k + 1)} />
           </div>
+          <p className="sim-mode-short small" data-testid="sim-mode-short">{modeShort(mode, kind)}{mode === 'blocked' && <> <Link to="/help/notation?at=blocked">More</Link></>}</p>
           <SimView pattern={pattern} params={params} uptoRound={round} blocked={blocked} colorBy={prefs.colorBy === 'piece' && !isProject ? 'round' : prefs.colorBy}
-            onStatus={onStatus} resetViewKey={resetKey} table={table} stuff={mode === 'stuffed' ? stuff : undefined} onStuff={setStuff} ball={mode === 'ball'} balloon={balloon ? undefined : false} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />
+            onStatus={onStatus} resetViewKey={resetKey} table={table} stuff={mode === 'stuffed' ? (hat ? HAT_FILLED : stuff) : undefined} onStuff={setStuff} ball={mode === 'ball'} balloon={balloon ? undefined : false} form={mode === 'form'} formColor={form ? undefined : false} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />
           <p className="sim-mode-note small muted" data-testid="sim-mode-note">{modeText(mode, kind, status?.hollow)}</p>
           <div className="sim-roundbar">
             <Button className="sim-play" variant={playing ? 'default' : 'primary'} onClick={play} aria-pressed={playing}
@@ -175,7 +182,8 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
         </div>
 
         <aside className="sim-side">
-          {isProject && (
+          {/* (stuffed, on a ball or on a form nothing is judged as an assembly) */}
+          {isProject && (proj || !(mode === 'stuffed' || mode === 'ball' || mode === 'form')) && (
             <Card className="sim-project">
               <h2 className="ui-card__title">Assembly</h2>
               {proj && kind.closed ? <ClosedAssembly proj={proj} focusJoin={focusJoin} setFocusJoin={setFocusJoin} /> : proj ? (
@@ -237,7 +245,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             <label className="sim-check small"><input type="checkbox" checked={prefs.showPins} onChange={(e) => setPrefs({ ...prefs, showPins: e.target.checked })} /> Show the pins</label>
           </Card>
 
-          {mode === 'stuffed' ? <StuffedCard choice={stuff} onChange={setStuff} report={status?.stuffed} /> : mode === 'ball' ? <BallCard report={status?.ball} graph={pattern.graph} shown={balloon} onShown={setBalloon} /> : <Card>
+          {mode === 'stuffed' && hat ? <HatCard hat={hat} report={status?.stuffed} /> : mode === 'stuffed' ? <StuffedCard choice={stuff} onChange={setStuff} report={status?.stuffed} /> : mode === 'ball' ? <BallCard report={status?.ball} graph={pattern.graph} shown={balloon} onShown={setBalloon} /> : mode === 'form' ? <FormCard report={status?.form} graph={pattern.graph} shown={form} onShown={setForm} /> : <Card>
             <h2 className="ui-card__title">Shape</h2>
             <dl className="sim-shape">
               <dt>{shapeRowLabel(mode, status?.hollow)}</dt>
@@ -316,17 +324,19 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               <li>Typical stitch sizes for the chosen yarn and hook (estimated, not measured); your tension will differ.</li>
               <li>{mode === 'ball'
                 ? 'No gravity and no self-collision. The balloon only holds the stitches out: they slide over it freely, and neither starch nor the rubber giving way is part of it.'
+                : mode === 'form'
+                ? 'No gravity and no self-collision. The lace slides over its form freely; only its last round there is held, at the foot, and on a jar not even that. Starch is not part of it. The edge past the foot is not held up by anything.'
                 : mode === 'stuffed'
                 ? 'No gravity and no self-collision. The filling pushes evenly, like air: it does not clump, and it cannot be packed tighter in one place.'
                 : 'No gravity, no stuffing, and no self-collision: strong ruffles may pass through themselves, and closed shapes relax like an empty bag.'}</li>
               {intended && <li>There is no Stuffed view: this piece is meant to lie flat, so it has no inside to stuff.</li>}
-              {mode !== 'stuffed' && mode !== 'ball' && <><li>It reacts to mismatches of a few percent; the stitch-count check allows ±{Math.round(simConfig.flatness.tol * 100)} %. When they differ, neither is the final word: the 3D shape is a tendency, not a verdict.</li>
+              {mode !== 'stuffed' && mode !== 'ball' && mode !== 'form' && <><li>It reacts to mismatches of a few percent; the stitch-count check allows ±{Math.round(simConfig.flatness.tol * 100)} %. When they differ, neither is the final word: the 3D shape is a tendency, not a verdict.</li>
               <li>Ruffled and closed shapes have several stable forms; the one shown is one of them.</li></>}
             </ul>
             {status && (
               <p className="small muted">
                 {status.nNodes} stitches · {status.renderer === 'webgl' ? '3D' : 'flat projection'}
-                {status.accuracy === 'fast' && mode !== 'stuffed' && mode !== 'ball' && ' · large piece: solved to a looser tolerance, so the shape measures are approximate'}
+                {status.accuracy === 'fast' && mode !== 'stuffed' && mode !== 'ball' && mode !== 'form' && ' · large piece: solved to a looser tolerance, so the shape measures are approximate'}
                 {status.converged === false && ' · did not fully settle'}
               </p>
             )}
