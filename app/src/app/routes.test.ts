@@ -68,6 +68,8 @@ const NEW_ROUTES: Row[] = [
   ['/animals?saved=p-1', 'animals', '/animals?saved=p-1', 'design'],
   ['/balls', 'balls', '/balls', 'design'],
   ['/shawls', 'shawls', '/shawls', 'design'],
+  ['/names', 'names', '/names', 'design'],
+  ['/names?saved=p-1', 'names', '/names?saved=p-1', 'design'],
   ['/shawls?saved=p-1', 'shawls', '/shawls?saved=p-1', 'design'],
   ['/shawls?design=bramble', 'shawls', '/shawls?design=bramble', 'design'],
   ['/balls?saved=p-1', 'balls', '/balls?saved=p-1', 'design'],
