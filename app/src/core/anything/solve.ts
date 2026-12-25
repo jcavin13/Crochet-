@@ -19,13 +19,13 @@ export function readBack(text: string): Read {
   if (!c.pattern) throw new Error(`The pattern does not come out: ${problems[0] ?? 'unknown reason'}`);
   return { pattern: c.pattern, problems };
 }
-export function shaping(pattern: Pattern, params: ParamSet): Shaping {
-  const g = pattern.graph, network = buildNetwork(g, params, simConfig), toy = !!g.sewing;
-  const job = toy ? setupToy(network, simConfig, STUFF, setupStuffing) : setupStuffing(network, simConfig, STUFF);
+export function shaping(pattern: Pattern, params: ParamSet, shear = simConfig.k_shear): Shaping {
+  const cfg = { ...simConfig, k_shear: shear }, g = pattern.graph, network = buildNetwork(g, params, cfg), toy = !!g.sewing;
+  const job = toy ? setupToy(network, cfg, STUFF, setupStuffing) : setupStuffing(network, cfg, STUFF);
   return {
     run: (d) => job.run(d),
     result: () => {
-      const parts = closedParts(network, true, simConfig), X = Float64Array.from(job.positions()), report = job.report();
+      const parts = closedParts(network, true, cfg), X = Float64Array.from(job.positions()), report = job.report();
       // a piece by itself is laid out round x or z: stand it on its first round
       if (!toy) stand(X, report.axis);
       return { network, surfaces: parts.ok ? parts.surfaces.map((s) => s.surface) : [], positions: X, report };
