@@ -31,12 +31,14 @@ class Model {
   readonly glow: THREE.Mesh | null = null;
   readonly paper: THREE.MeshLambertMaterial[] = [];
   readonly box = new THREE.Box3();
-  uses = 0;
+  /** some of its stitches, to know how large it looks */
+  readonly some: THREE.Vector3[] = [];
   constructor(readonly built: Built, inks: Inks, budget: number) {
     const b = built, y = this.yarn = new YarnScene(b.network, budget);
     y.place(b.positions, VIEW, true);
     this.paint(inks);
     this.box.copy(y.box);
+    const X = b.positions, step = Math.max(1, Math.floor(b.stitches / 160)); for (let i = 0; i < b.stitches; i += step) if (Number.isFinite(X[3 * i])) this.some.push(toView([X[3 * i], X[3 * i + 1], X[3 * i + 2]]));
     /* the card */
     const byPaper = new Map<string, number[]>();
     for (const f of b.plan.card) { const l = byPaper.get(f.paper ?? 'wall') ?? []; const q = f.at.map((p) => toView(p)); for (let k = 1; k + 1 < q.length; k++) for (const v of [q[0], q[k], q[k + 1]]) l.push(v.x, v.y, v.z); byPaper.set(f.paper ?? 'wall', l); }
@@ -121,17 +123,17 @@ class Copy {
 
 export interface StageOptions { touch: boolean; still: boolean; onTap?: (id: string | null) => void; onMove?: (id: string, x: number, z: number, done: boolean) => void }
 
-const SKY = { day: ['#bcd3e6', '#eef3f7'], evening: ['#0a1128', '#39456b'] } as const;
+const SKY = { day: ['#bcd3e6', '#eef3f7'], evening: ['#080e22', '#2c3761'] } as const;
 
 export class Stage {
   readonly gl: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(32, 1, 10, 6000);
+  readonly camera = new THREE.PerspectiveCamera(32, 1, 10, 9000);
   readonly controls: OrbitControls;
   private models = new Map<string, Model>();
   private copies = new Map<string, { copy: Copy; at: Standing }>();
   private hemi = new THREE.HemisphereLight(); private sun = new THREE.DirectionalLight(); private fill = new THREE.DirectionalLight();
-  private floor: THREE.Mesh; private ring: THREE.Mesh; private spot: THREE.MeshBasicMaterial;
+  private sky: THREE.Mesh; private floor: THREE.Mesh; private ring: THREE.Mesh; private spot: THREE.MeshBasicMaterial;
   private asked = 0; private evening = false; private gone = false;
   frames = 0;
   constructor(readonly canvas: HTMLCanvasElement, private o: StageOptions) {
@@ -139,8 +141,10 @@ export class Stage {
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.shadowMap.autoUpdate = false;
     this.scene.add(this.hemi, this.sun, this.sun.target, this.fill);
     this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(o.touch ? 2048 : 4096);
+    const air = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }); air.toneMapped = false;
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 24, 48), air); this.sky.renderOrder = -1; this.scene.add(this.sky);
     const f = new THREE.MeshLambertMaterial({ color: 0xffffff }); f.toneMapped = false;
-    this.floor = new THREE.Mesh(new THREE.CircleGeometry(2600, 64), f); this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; this.scene.add(this.floor);
+    this.floor = new THREE.Mesh(new THREE.CircleGeometry(4900, 64), f); this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true; this.scene.add(this.floor);
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!, r = g.createRadialGradient(64, 64, 6, 64, 64, 64);
     r.addColorStop(0, 'rgba(255,140,30,0.75)'); r.addColorStop(0.4, 'rgba(255,125,25,0.34)'); r.addColorStop(1, 'rgba(255,130,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
     this.spot = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -207,25 +211,32 @@ export class Stage {
     if (box.isEmpty()) box.set(new THREE.Vector3(-60, 0, -60), new THREE.Vector3(60, 60, 60));
     return box;
   }
-  /** Looks at everything, or at one piece. */
-  look(id?: string, turn = 24, up = 20, near = 1) {
-    const box = id && this.copies.has(id) ? (() => { const c = this.copies.get(id)!.copy; c.group.updateMatrixWorld(); return c.model.box.clone().applyMatrix4(c.group.matrixWorld); })() : this.bounds();
-    const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), t = Math.tan((this.camera.fov * Math.PI) / 360), a = (turn * Math.PI) / 180, e = (up * Math.PI) / 180;
-    const wide = Math.abs(s.x * Math.cos(a)) + Math.abs(s.z * Math.sin(a)), high = s.y * Math.cos(e) + (Math.abs(s.z * Math.cos(a)) + Math.abs(s.x * Math.sin(a))) * Math.sin(e), deep = Math.abs(s.z * Math.cos(a)) + Math.abs(s.x * Math.sin(a));
-    const d = (Math.max(high / 2 / t, wide / 2 / t / this.camera.aspect) * 1.08 + deep * 0.38 * Math.cos(e)) * near;
-    this.controls.target.copy(c); this.camera.position.set(c.x + d * Math.sin(a) * Math.cos(e), c.y + d * Math.sin(e), c.z + d * Math.cos(a) * Math.cos(e)); this.camera.near = Math.max(4, d / 50); this.camera.far = d * 12; this.camera.updateProjectionMatrix(); this.controls.update(); this.draw();
+  /** Looks at everything, or at one piece, from as near as it all fits in. */
+  look(id?: string, turn = 24, up = this.camera.aspect < 1.15 ? 27 : 20, near = 1) {
+    const some: THREE.Vector3[] = [...this.copies].flatMap(([k, { copy }]) => { if (id && this.copies.has(id) && k !== id) return []; copy.group.updateMatrixWorld(); return copy.model.some.map((p) => p.clone().applyMatrix4(copy.group.matrixWorld)); });
+    if (!some.length) { const q = this.bounds(); some.push(q.min, q.max); }
+    const all = new THREE.Box3().setFromPoints(some), c = all.getCenter(new THREE.Vector3()), t = Math.tan((this.camera.fov * Math.PI) / 360), a = (turn * Math.PI) / 180, e = (up * Math.PI) / 180;
+    const back = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)), right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)), high = back.clone().cross(right), pts = some.map((p) => p.clone().sub(c));
+    // the distance at which the outermost corner touches the edge of the picture; the middle is moved until both sides do
+    let d = 1, mx = 0, my = 0;
+    for (let k = 0; k < 6; k++) {
+      d = Math.max(...pts.map((p) => p.dot(back) + Math.max(Math.abs(p.dot(right) - mx) / t / this.camera.aspect, Math.abs(p.dot(high) - my) / t)));
+      const xs = pts.map((p) => (p.dot(right) - mx) / (d - p.dot(back))), ys = pts.map((p) => (p.dot(high) - my) / (d - p.dot(back))); mx += 0.5 * d * (Math.max(...xs) + Math.min(...xs)); my += 0.5 * d * (Math.max(...ys) + Math.min(...ys));
+    }
+    d *= 1.07 * near; c.addScaledVector(right, mx).addScaledVector(high, my);
+    this.controls.target.copy(c); this.camera.position.copy(c).addScaledVector(back, d); this.camera.near = Math.max(4, d / 60); this.camera.far = 9000; this.camera.updateProjectionMatrix(); this.controls.update(); this.draw();
   }
 
   /** Day or evening. */
   time(evening: boolean) {
     this.evening = evening;
-    const s = SKY[evening ? 'evening' : 'day'], c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d')!, l = g.createLinearGradient(0, 0, 0, 256);
-    l.addColorStop(0, s[0]); l.addColorStop(0.62, s[1]); l.addColorStop(1, s[1]); g.fillStyle = l; g.fillRect(0, 0, 4, 256);
-    (this.scene.background as THREE.Texture | null)?.dispose?.(); const bg = new THREE.CanvasTexture(c); bg.colorSpace = THREE.SRGBColorSpace; this.scene.background = bg;
+    const s = SKY[evening ? 'evening' : 'day'], low = new THREE.Color(s[1]), top = new THREE.Color(s[0]), g = this.sky.geometry, P = g.getAttribute('position'), col = new Float32Array(3 * P.count), c = new THREE.Color();
+    for (let k = 0; k < P.count; k++) { c.lerpColors(low, top, Math.min(1, Math.max(0, (P.getY(k) / 5000) * 2.6))); col.set([c.r, c.g, c.b], 3 * k); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     this.scene.fog = new THREE.Fog(new THREE.Color(s[1]), 900, 2600); this.haze();
     const [sky, ground, h, sun, k, fill] = evening ? [0xb9c4ee, 0x9a7350, 1.3, 0xb9c8ff, 0.85, 0.35] : [0xf4f8ff, 0xe6eaf0, 1.35, 0xfff6ea, 2.2, 0.8];
     this.hemi.color.set(sky); this.hemi.groundColor.set(ground); this.hemi.intensity = h; this.sun.color.set(sun); this.sun.intensity = k; this.fill.intensity = fill; this.fill.position.set(0.7, 0.4, 0.8);
-    (this.floor.material as THREE.MeshLambertMaterial).color.set(evening ? 0x59678f : 0xdfe8f2);
+    (this.floor.material as THREE.MeshLambertMaterial).color.set(evening ? 0x4c5a86 : 0xdfe8f2);
     for (const m of this.models.values()) m.light(evening ? 1 : 0);
     for (const x of this.copies.values()) if (x.copy.pool) x.copy.pool.visible = evening;
     this.draw();
@@ -288,5 +299,5 @@ export class Stage {
     this.ring.visible = mark; this.gl.setPixelRatio(was); this.gl.setSize(v.x, v.y, false); this.draw(); return c;
   }
 
-  dispose() { this.gone = true; cancelAnimationFrame(this.asked); this.controls.dispose(); for (const m of this.models.values()) m.dispose(); this.models.clear(); this.copies.clear(); this.spot.map?.dispose(); this.spot.dispose(); this.gl.dispose(); }
+  dispose() { this.gone = true; cancelAnimationFrame(this.asked); this.controls.dispose(); this.sky.geometry.dispose(); this.floor.geometry.dispose(); for (const m of this.models.values()) m.dispose(); this.models.clear(); this.copies.clear(); this.spot.map?.dispose(); this.spot.dispose(); this.gl.dispose(); }
 }

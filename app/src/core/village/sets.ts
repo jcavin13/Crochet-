@@ -14,10 +14,10 @@ export const HOUSE_SETS: readonly Set[] = [
   set('ginger', 'Gingerbread', 'Ginger', ink('Gingerbread', '#b97a4a'), ink('Icing', '#f7efe4'), ink('Pink icing', '#eec6cc'), ink('Candy red', '#c0392f'), ink('Cocoa', '#6b4327')),
   set('pine', 'Pale yellow and pine', 'Pine', ink('Butter', '#f2dd9f'), ink('Pine', '#2f5d46'), ink('Moss', '#5d8b62'), ink('Brick', '#a4452f')),
   set('sky', 'Sky blue', 'Harbour', ink('Sky', '#a9c7dc'), ink('Navy', '#2c3f63'), ink('Denim', '#5574a0'), ink('Mustard', '#d59f36')),
-  set('rose', 'Rose and slate', 'Rose', ink('Rose', '#e3a6a1'), ink('Slate', '#565d6d'), ink('Pigeon', '#828b9d'), ink('Cream', '#f6ecd9')),
+  set('rose', 'Rose and slate', 'Rose', ink('Pale rose', '#e3a6a1'), ink('Slate', '#565d6d'), ink('Pigeon', '#828b9d'), ink('Cream', '#f1e6d3')),
   set('falu', 'Red with grey', 'Lingonberry', ink('Barn red', '#a03b30'), ink('Charcoal', '#4a4b4f'), ink('Grey', '#7b7d82'), ink('White', '#f8f5ee')),
   set('mint', 'Mint and coral', 'Mint', ink('Mint', '#b5d8c6'), ink('Coral', '#d96f58'), ink('Peach', '#eda58c'), ink('Plum', '#6b3f61')),
-  set('lilac', 'Lilac and plum', 'Lilac', ink('Lilac', '#cdbfe0'), ink('Plum', '#5e3c63'), ink('Heather', '#8c6796'), ink('Butter', '#f2d98f')),
+  set('lilac', 'Lilac and plum', 'Lilac', ink('Lilac', '#cdbfe0'), ink('Plum', '#6b3f61'), ink('Heather', '#8c6796'), ink('Butter', '#f2dd9f')),
 ];
 export const houseSet = (id: string) => HOUSE_SETS.find((s) => s.id === id) ?? HOUSE_SETS[0];
 
@@ -60,15 +60,15 @@ export function tidy(d: HouseDesign): HouseDesign {
 
 const FIR = ink('Fir', '#2f6b4a'), BARK = ink('Bark', '#7a5534');
 export const TREE_COLOURS: readonly { id: string; label: string; colours: TreeDesign['colours'] }[] = [
-  { id: 'fir', label: 'Fir and moss', colours: { tree: FIR, edge: ink('Moss', '#5d9160'), trunk: BARK } },
+  { id: 'fir', label: 'Fir and moss', colours: { tree: FIR, edge: ink('Moss', '#5d8b62'), trunk: BARK } },
   { id: 'snow', label: 'Fir and snow', colours: { tree: FIR, edge: WHITE, trunk: BARK } },
   { id: 'spruce', label: 'Blue spruce', colours: { tree: ink('Spruce', '#3c7f78'), edge: ink('Frost', '#dcebea'), trunk: BARK } },
-  { id: 'berry', label: 'Fir and berries', colours: { tree: ink('Deep fir', '#24553c'), edge: ink('Berry', '#b23a3a'), trunk: BARK } },
+  { id: 'berry', label: 'Fir and berries', colours: { tree: ink('Deep fir', '#24553c'), edge: ink('Berry', '#a8323a'), trunk: BARK } },
   { id: 'winter', label: 'All white', colours: { tree: ink('Winter white', '#f4f3ee'), edge: ink('Silver', '#c9cfd6'), trunk: BARK } },
 ];
 export const tree = (kind: TreeKind = 'frilled', highCm = 11, set = kind === 'frilled' ? 'fir' : 'snow', yarnId: string = VILLAGE_YARN): TreeDesign => ({ what: 'tree', title: { frilled: 'Frilled fir', snowy: 'Snowy fir', slim: 'Slim fir' }[kind], kind, highCm: round1(highCm * scaleOf(yarnId)), colours: (TREE_COLOURS.find((c) => c.id === set) ?? TREE_COLOURS[0]).colours, yarnId });
 export const SNOWMAN_COLOURS: readonly { id: string; label: string; hat: Ink; scarf: Ink }[] = [
-  { id: 'red', label: 'Berry and pine', hat: ink('Berry', '#b23a3a'), scarf: ink('Pine', '#2f6b4a') }, { id: 'blue', label: 'Navy and mustard', hat: ink('Navy', '#2c3f63'), scarf: ink('Mustard', '#d59f36') }, { id: 'pink', label: 'Pink and plum', hat: ink('Pink', '#d9849b'), scarf: ink('Plum', '#6b3f61') },
+  { id: 'red', label: 'Berry and pine', hat: ink('Berry', '#a8323a'), scarf: ink('Pine', '#2f5d46') }, { id: 'blue', label: 'Navy and mustard', hat: ink('Navy', '#2c3f63'), scarf: ink('Mustard', '#d59f36') }, { id: 'pink', label: 'Pink and plum', hat: ink('Pink', '#d9849b'), scarf: ink('Plum', '#6b3f61') },
 ];
 export const snowman = (round = 24, set = 'red', yarnId: string = VILLAGE_YARN): SnowmanDesign => { const c = SNOWMAN_COLOURS.find((x) => x.id === set) ?? SNOWMAN_COLOURS[0]; return { what: 'snowman', title: 'Snowman', round, colours: { snow: WHITE, hat: c.hat, scarf: c.scarf, nose: ink('Carrot', '#e0792b') }, yarnId }; };
 export const lamp = (highCm = 9, yarnId: string = VILLAGE_YARN): LampDesign => ({ what: 'lamp', title: 'Street lamp', highCm: round1(highCm * scaleOf(yarnId)), colours: { post: ink('Iron', '#3a3d43'), snow: WHITE }, yarnId });

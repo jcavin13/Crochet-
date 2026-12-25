@@ -1,6 +1,6 @@
 // 3D page: the spring simulation of a pattern — watch it grow round by round, relaxed or blocked,
 // and compare the simulated shape with the analytic flatness check.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { NoPatternYet } from '@/app/NoPatternYet';
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
@@ -27,6 +27,9 @@ import { FormCard } from './onForm';
 import { HAT_FILLED, HAT_FREE, HatCard, hatView } from './hat';
 import { STUFF0, StuffedCard, type StuffChoice } from './stuffed';
 import './sim.css';
+
+/** A piece of the tiny village on its card form (features/village/Laid.tsx); known by its `source:` line and its stitches. */
+const Laid = lazy(() => import('@/features/village/Laid.tsx'));
 
 type Prefs = { colorBy: ColorBy; paramsId: string; pinMode: PinMode; showPins: boolean };
 const DEFAULT_PREFS: Prefs = { colorBy: 'round', paramsId: '', pinMode: 'auto', showPins: true };
@@ -63,7 +66,8 @@ export default function SimPage() {
       </Page>
     );
   }
-  return <SimScreen key={cur.id} id={cur.id!} pattern={cur.pattern} title={cur.record.title} />;
+  const screen = <SimScreen key={cur.id} id={cur.id!} pattern={cur.pattern} title={cur.record.title} />;
+  return /^generated \(tiny village: /.test(cur.pattern.meta.source ?? '') && !('sewing' in cur.pattern.graph) ? <Suspense fallback={<div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div>}><Laid key={cur.id} id={cur.id!} pattern={cur.pattern} title={cur.record.title}>{screen}</Laid></Suspense> : screen;
 }
 
 const CLASS_WORD: Record<'flat' | 'cup' | 'ruffle', string> = { flat: 'tends to lie flat', cup: 'tends to cup', ruffle: 'tends to ruffle' };

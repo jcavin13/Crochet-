@@ -14,6 +14,7 @@ import { createDriver } from '@/features/sim/driver';
 import type { FromWorker, SimFrame, ToWorker } from '@/features/sim/protocol';
 import { STUFF0, stuffOptions } from '@/features/sim/stuffed';
 import { idbKV, memoryKV, type KV } from '@/store/kv';
+import { laidOut } from '@/core/village';
 
 /** What the finished piece is shown as: pinned flat, filled, on its balloon, on the form it names, a hat filled out, or as it falls. */
 export type ShapeKind = 'flat' | 'stuffed' | 'ball' | 'form' | 'hat' | 'free';
@@ -85,6 +86,8 @@ export function useShape(pattern: Pattern, params: ParamSet): ShapeState {
     const ready = (shape: Shape) => { solved.set(pattern.graph, shape); if (!off) setS({ state: 'ready', ...shape }); };
     // after the words are on the screen
     const t = setTimeout(async () => {
+      // (a piece of the tiny village lies on its card form: known from the pattern, nothing to solve)
+      const laid = laidOut(pattern); if (laid) { if (!off) ready({ network: laid.network, kind: 'form', axis: [0, 0, 1], positions: laid.positions }); return; }
       const key = shapeKey(pattern, params);
       let old: Stored | undefined;
       try { old = await store().get<Stored>(key); } catch { /* none */ }

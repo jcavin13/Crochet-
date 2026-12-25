@@ -3,16 +3,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DesignerHeader } from '@/app/DesignerHeader';
 import { useUndo } from '@/app/useUndo';
 import { LOOKS } from '@/core/animal';
-import { added, fence, ground, house, HOUSE_SETS, HOUSES, LACE_TREES, lamp, moved, pond, randomVillage, READY, redesigned, removed, snowman, tree, villager, VILLAGE_YARNS, yarned, yarnOf, type PieceDesign, type Village } from '@/core/village';
+import { added, fence, ground, house, HOUSE_SETS, HOUSES, lamp, moved, pond, randomVillage, READY, redesigned, removed, snowman, tree, villager, VILLAGE_YARNS, yarned, yarnOf, type PieceDesign, type Village } from '@/core/village';
 import { paramSetById } from '@/core/params';
 import { newSeed } from '@/features/animals/useAnimal';
 import { SeedNote } from '@/features/designer/contract';
 import { cleanDesign } from '@/features/animals/state';
 import { useLibrary, usePersistentState } from '@/store';
 import { slugify } from '@/store/io';
-import { Button, Dialog, Icon, Menu, Page, Select, toast, type MenuItem } from '@/ui';
+import { Button, Dialog, Icon, Menu, Page, SegmentedControl, Select, toast, type MenuItem } from '@/ui';
 import { keyOf } from './build';
 import { PieceControls } from './Controls';
+import { LACE_TREES } from './lace';
 import { MakeList } from './MakeList';
 import { readyPicture } from './pictures';
 import { Scene, type SceneHandle } from './Scene';
@@ -75,7 +76,7 @@ export function VillagePage({ state, setState }: { state: VillageState; setState
         <div className="vi-show">
           <Scene ref={scene} village={v} bench={bench} evening={state.evening} snowing={state.snowing} chosen={chosen} onChoose={setChosen} onMove={(id, x, z) => { if (now.current.village.pieces[now.current.village.stands.find((s) => s.id === id)?.piece ?? -1]?.what !== 'ground') put(moved(now.current.village, id, { x, z })); }} onKey={onKey} />
           <div className="vi-bar">
-            <div className="vi-sky"><button type="button" className="an-chip" aria-pressed={state.evening} onClick={() => set({ ...state, evening: !state.evening })}>Evening</button><button type="button" className="an-chip" aria-pressed={state.snowing} onClick={() => set({ ...state, snowing: !state.snowing })}>Falling snow</button></div>
+            <div className="vi-sky"><SegmentedControl<'day' | 'evening'> label="Time of day" value={state.evening ? 'evening' : 'day'} onChange={(t) => set({ ...state, evening: t === 'evening' })} options={[{ value: 'day', label: 'Day' }, { value: 'evening', label: 'Evening' }]} /><button type="button" className="an-chip" aria-pressed={state.snowing} onClick={() => set({ ...state, snowing: !state.snowing })}>Falling snow</button></div>
             {stand && design ? (
               <div className="vi-tools" role="group" aria-label={`Move ${design.title}`}>
                 {design.what !== 'ground' && <><button type="button" className="vi-tool" aria-label="Turn it to the left" title="Turn it to the left" onClick={() => turn(-15)}><Icon name="turn-left" size={22} /></button><button type="button" className="vi-tool" aria-label="Turn it to the right" title="Turn it to the right" onClick={() => turn(15)}><Icon name="turn-right" size={22} /></button></>}

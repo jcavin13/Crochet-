@@ -2,6 +2,7 @@
 import { hookLabel } from '../amigurumi';
 import { paramSetById, stitchParam, type ParamSet } from '../params';
 import { H, pyramidCounts, pyramidLines, W } from './roof';
+import { sourceOf } from './code';
 import { textOf } from './text';
 import { VillageError, type FenceDesign, type GroundDesign, type Ink, type LampDesign, type PieceText, type Plan, type PondDesign, type Pose, type SnowmanDesign, type TreeDesign } from './types';
 import { lines, sts, type Line } from './words';
@@ -55,7 +56,7 @@ export function planTree(d: TreeDesign): Plan<TreeDesign> {
     { word: 'Rnd', text: 'mr, 6 sc in ring', count: 6, colour: 'C' }, { word: 'Rnd', text: '2 sc in each st around', count: 12 }, { word: 'Rnd', text: 'sc blo in each st around', count: 12 }, ...Array.from({ length: foot - 1 }, (): Line => ({ word: 'Rnd', text: 'sc in each st around', count: 12 })) ]).map((l, k, a) => (k === a.length - 1 ? l.replace(/\. \((\d+)\)$/, ', join, fasten off. ($1)') : l)) });
   poses.Trunk = { on: 'tube', at: [0, 0, 1], r: (12 * w) / TAU, flat: 2 };
   if (foot > 2) splitLast(pieces[pieces.length - 1]);
-  const text = textOf({ title: d.title, params: p, source: `generated (tiny village: tree ${d.kind})`, colours: palette(d.colours), pieces, before: [NOT_FOR_BABIES], notes: `A tree about ${cm(high)} cm tall and ${cm(2 * wide + (frills.length ? 14 : 0))} cm wide (${gauge(p)}). Stuff the cone lightly, or set it over a cone of card.` });
+  const text = textOf({ title: d.title, params: p, source: sourceOf(d), colours: palette(d.colours), pieces, before: [NOT_FOR_BABIES], notes: `A tree about ${cm(high)} cm tall and ${cm(2 * wide + (frills.length ? 14 : 0))} cm wide (${gauge(p)}). Stuff the cone lightly, or set it over a cone of card.` });
   const r = wide + (frills.length ? 8 : 0);
   return { design: d, params: p, text, poses, card: coneCard(high, tall, wide), size: [2 * r, 2 * r, high] };
 }
@@ -106,7 +107,7 @@ export function planSnowman(d: SnowmanDesign): Plan<SnowmanDesign> {
     `eyes on Head: ${small ? 4 : 6} mm, between Rnds ${faceRow - 1} and ${faceRow}, either side of sts ${hn[faceRow - 1] / 2 + 1 - eyes}-${hn[faceRow - 1] / 2 + eyes}.`,
     ...[0, 1].map((k) => `eye on Body: ${small ? 4 : 5} mm, at st ${bn[b0 - 1 + 2 * k] / 2} of Rnd ${b0 + 2 * k}.`),
   ];
-  const text = textOf({ title: d.title, params: p, source: 'generated (tiny village: snowman)', colours: palette(d.colours), pieces, before: ['# Safety eyes are not for children under 3: they can come off and be swallowed. Embroider the eyes and buttons for them.'],
+  const text = textOf({ title: d.title, params: p, source: sourceOf(d), colours: palette(d.colours), pieces, before: ['# Safety eyes are not for children under 3: they can come off and be swallowed. Embroider the eyes and buttons for them.'],
     notes: `A snowman about ${cm(tallOf(n, m, p))} cm tall with its cap (${gauge(p)}). Work tightly.`, after: ['# Sewing up. The rounds begin at the back. The eyes and the buttons are black beads or safety eyes.', ...sew] });
   const r = (n * w * 1.08) / TAU;
   return { design: d, params: p, text, card: [], size: [2 * r, 2 * r, tallOf(n, m, p)] };
@@ -129,7 +130,7 @@ export function planLamp(d: LampDesign): Plan<LampDesign> {
   const poses: Record<string, Pose> = { Foot: { on: 'disc', at: [0, 0, 1.5] }, Post: { on: 'tube', at: [0, 0, 2], r }, Lantern: { on: 'box', at: [0, 0, z], wide: side, deep: side, start: 0 }, 'Lamp roof': { on: 'pyramid', tip: [0, 0, z + room + roof], wide: side + 7, deep: side + 7, high: roof } };
   const q = side / 2 - 1.2, a = z + 0.5, b = z + room;
   const box: [number, number][] = [[-q, -q], [q, -q], [q, q], [-q, q]];
-  const text = textOf({ title: d.title, params: p, source: 'generated (tiny village: lamp)', colours: palette(d.colours), pieces, before: ['# Light: only a small LED, never a candle.', NOT_FOR_BABIES], notes: `A street lamp about ${cm(high)} cm tall (${gauge(p)}). Stiffen the lantern.`,
+  const text = textOf({ title: d.title, params: p, source: sourceOf(d), colours: palette(d.colours), pieces, before: ['# Light: only a small LED, never a candle.', NOT_FOR_BABIES], notes: `A street lamp about ${cm(high)} cm tall (${gauge(p)}). Stiffen the lantern.`,
     after: ['# Putting it together: the post stands on the foot, the lantern on the post, the roof on the lantern. Sew or glue them.'] });
   return { design: d, params: p, text, poses, size: [6 * h, 6 * h, z + room + roof], light: [[0, 0, z + room / 2]],
     card: [...box.map(([x, y], k) => { const [u, v] = box[(k + 1) % 4]; return { paper: 'light', at: [[x, y, a], [u, v, a], [u, v, b], [x, y, b]] } as Plan['card'][number]; })] };
@@ -144,7 +145,7 @@ export function planFence(d: FenceDesign): Plan<FenceDesign> {
     { word: 'Row', text: `ch 1, sc in next st, *sc in next ch-1 sp, sc in next st* x${d.posts}, turn`, count: n },
     { word: 'Row', text: `ch 1, sc in next st, picot, *sc in next 2 sts, picot* x${d.posts}, fasten off`, count: n, colour: 'B' },
   ];
-  const text = textOf({ title: d.title, params: p, source: 'generated (tiny village: fence)', colours: palette(d.colours), pieces: [{ name: 'Fence', before: ['Stiffen it, or draw a thin wire through the first row, so that it stands.'], lines: lines(list) }], before: [NOT_FOR_BABIES], notes: `A fence about ${cm(n * w)} cm long and ${cm(3 * h + hd + 4)} cm high (${gauge(p)}).` });
+  const text = textOf({ title: d.title, params: p, source: sourceOf(d), colours: palette(d.colours), pieces: [{ name: 'Fence', before: ['Stiffen it, or draw a thin wire through the first row, so that it stands.'], lines: lines(list) }], before: [NOT_FOR_BABIES], notes: `A fence about ${cm(n * w)} cm long and ${cm(3 * h + hd + 4)} cm high (${gauge(p)}).` });
   return { design: d, params: p, text, poses: { Fence: { on: 'plane', at: [0, 0, 1], u: [1, 0, 0], v: [0, 0, 1] } }, card: [], size: [n * w, 8, 3 * h + hd + 4] };
 }
 
@@ -162,7 +163,7 @@ export function planGround(d: GroundDesign): Plan<GroundDesign> {
   }
   const n = list[list.length - 1].count!;
   list.push({ word: 'Rnd', text: `ch 1, sc in same st, sc in next st, picot, *sc in next 2 sts, picot* x${n / 2 - 1}, join, fasten off`, count: n });
-  const L = S ? (S - 2) * w : 0, R = rounds * h + H(p, 'sc'), text = textOf({ title: d.title, params: p, source: 'generated (tiny village: snow)', colours: palette(d.colours), pieces: [{ name: 'Snow', before: ['Worked flat, in joined rounds.', ...(d.bobbles ? ['A bobble is 5 dc closed together in one stitch. Push them all to the same side: they are lumps in the snow.'] : [])], lines: lines(list) }], notes: `Snow to stand the village on, about ${cm(L + 2 * R)} x ${cm(2 * R)} cm (${gauge(p)}). Block it flat.` });
+  const L = S ? (S - 2) * w : 0, R = rounds * h + H(p, 'sc'), text = textOf({ title: d.title, params: p, source: sourceOf(d), colours: palette(d.colours), pieces: [{ name: 'Snow', before: ['Worked flat, in joined rounds.', ...(d.bobbles ? ['A bobble is 5 dc closed together in one stitch. Push them all to the same side: they are lumps in the snow.'] : [])], lines: lines(list) }], notes: `Snow to stand the village on, about ${cm(L + 2 * R)} x ${cm(2 * R)} cm (${gauge(p)}). Block it flat.` });
   return { design: d, params: p, text, poses: { Snow: { on: 'disc', at: [0, 0, 0], ...(L ? { long: L } : {}) } }, card: [], size: [L + 2 * R, 2 * R, 3] };
 }
 
@@ -172,6 +173,6 @@ export function planPond(d: PondDesign): Plan<PondDesign> {
   const list: Line[] = [];
   for (let k = 1; k <= rounds; k++) list.push({ word: 'Rnd', text: k === 1 ? 'mr, 6 sc in ring' : grow(6 * (k - 1), 6 * k), count: 6 * k, colour: 'A' });
   list.push({ word: 'Rnd', text: `*sc in next st, bobble in next st* x${3 * rounds}, join, fasten off`, count: 6 * rounds, colour: 'B' });
-  const R = (rounds + 1) * h, text = textOf({ title: d.title, params: p, source: 'generated (tiny village: pond)', colours: palette(d.colours), pieces: [{ name: 'Pond', before: ['Worked flat, in a spiral. Bobbles of snow lie round the ice.'], lines: lines(list) }], notes: `A frozen pond about ${cm(2 * R)} cm across (${gauge(p)}).` });
+  const R = (rounds + 1) * h, text = textOf({ title: d.title, params: p, source: sourceOf(d), colours: palette(d.colours), pieces: [{ name: 'Pond', before: ['Worked flat, in a spiral. Bobbles of snow lie round the ice.'], lines: lines(list) }], notes: `A frozen pond about ${cm(2 * R)} cm across (${gauge(p)}).` });
   return { design: d, params: p, text, poses: { Pond: { on: 'disc', at: [0, 0, 0.5] } }, card: [], size: [2 * R, 2 * R, 5] };
 }

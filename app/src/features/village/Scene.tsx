@@ -39,7 +39,7 @@ export const Scene = forwardRef<SceneHandle, { village: Village; bench: Workbenc
     let s: Stage;
     try { s = new Stage(canvas.current!, { touch: matchMedia('(pointer: coarse)').matches, still: still(), onTap: (id) => now.current.onChoose(id), onMove: (id, x, z, done) => { if (done) now.current.onMove(id, x, z); } }); } catch { setFailed(true); return; }
     stage.current = s; const cv = canvas.current!, lost = (e: Event) => { e.preventDefault(); setFailed(true); }; cv.addEventListener('webglcontextlost', lost);
-    const fit = () => { const r = box.current!.getBoundingClientRect(); s.size(r.width, r.height); const c = snow.current!; c.width = Math.round(r.width); c.height = Math.round(r.height); flakes(c.getContext('2d')!, c.width, c.height, clock.current, MANY); };
+    const fit = () => { if (!box.current || !snow.current) return; const r = box.current.getBoundingClientRect(); s.size(r.width, r.height); const c = snow.current!; c.width = Math.round(r.width); c.height = Math.round(r.height); flakes(c.getContext('2d')!, c.width, c.height, clock.current, MANY); };
     fit(); const o = new ResizeObserver(fit); o.observe(box.current!); setReady((n) => n + 1);
     return () => { o.disconnect(); cv.removeEventListener('webglcontextlost', lost); s.dispose(); stage.current = null; };
   }, []);
@@ -53,7 +53,7 @@ export const Scene = forwardRef<SceneHandle, { village: Village; bench: Workbenc
     const mat = village.pieces.some((d) => d.what === 'ground');
     s.stand(village.stands.map((p) => ({ id: p.id, model: keys[p.piece], x: p.x, z: p.z, turn: p.turn, up: mat && village.pieces[p.piece].what !== 'ground' ? 2.2 : 0 })));
     // another village: seen as a whole; while its pieces are still coming, the view is fitted again
-    if (first.current !== size) { s.look(undefined, 14, 24, 0.86); if (!bench.waiting) first.current = size; }
+    if (first.current !== size) { s.look(undefined, 14); if (!bench.waiting) first.current = size; }
   }, [village, keys, bench.made, bench.waiting, ready, size]);
   useEffect(() => { stage.current?.time(evening); }, [evening, ready]);
   useEffect(() => { stage.current?.mark(chosen); }, [chosen, ready, village, bench.waiting]);
@@ -72,7 +72,7 @@ export const Scene = forwardRef<SceneHandle, { village: Village; bench: Workbenc
 
   useImperativeHandle(ref, () => ({
     picture: () => stage.current?.picture((g, w, h) => { if (!snowing) return; const c = document.createElement('canvas'); c.width = w; c.height = h; flakes(c.getContext('2d')!, w, h, clock.current, MANY); g.drawImage(c, 0, 0); }) ?? null,
-    look: (id) => { if (id) stage.current?.look(id, 20, 14, 1.25); else stage.current?.look(undefined, 14, 24, 0.86); },
+    look: (id) => { if (id) stage.current?.look(id, 20, 14, 1.15); else stage.current?.look(undefined, 14); },
   }), [snowing]);
 
   if (failed) return <div className="vi-scene vi-scene--none" role="note"><p>This browser cannot draw in 3D. The patterns below are complete.</p></div>;
@@ -81,7 +81,7 @@ export const Scene = forwardRef<SceneHandle, { village: Village; bench: Workbenc
       <canvas ref={canvas} className="vi-scene__3d" />
       <canvas ref={snow} className="vi-scene__snow" aria-hidden="true" />
       {bench.waiting > 0 && <p className="an-stage__busy" role="status"><span className="sim-busy__spin" aria-hidden="true" /> {bench.waiting === 1 ? 'One piece still to come…' : `${bench.waiting} pieces still to come…`}</p>}
-      <button type="button" className="an-round an-reset" aria-label="See the whole village" title="See the whole village" onClick={() => stage.current?.look(undefined, 14, 24, 0.86)}><Icon name="cube" size={18} /></button>
+      <button type="button" className="an-round an-reset" aria-label="See the whole village" title="See the whole village" onClick={() => stage.current?.look(undefined, 14)}><Icon name="cube" size={18} /></button>
     </div>
   );
 });

@@ -10,6 +10,7 @@ import { aroundOf, LEAD, SIDES, spread, WINDOW, wallLines, type Side, type WallS
 import { gableLines, gableRise, H, pyramidCounts, pyramidLines, roofLines, steppedLines, tilePitch, tileWidth, W } from './roof';
 import { lines, sts, type Line } from './words';
 import { cutHouse, type CutSpec } from './cut';
+import { sourceOf } from './code';
 import { textOf } from './text';
 
 export const KEYS = { wall: 'A', base: 'B', roof: 'C', snow: 'D', door: 'E', green: 'F', tile: 'G' } as const;
@@ -42,6 +43,8 @@ export function windowsOf(d: HouseDesign): { windows: Window[]; door: number } {
   return { windows: out, door };
 }
 
+/** How high a pyramid stands on a house this wide: town houses have the steeper ones. */
+const hipHigh = (kind: HouseDesign['kind'], wide: number) => (kind === 'town' ? 0.95 : kind === 'shop' ? 0.62 : 0.72) * wide;
 const TOWER = { front: 9, side: 9 } as const;
 
 export function planHouse(d: HouseDesign): Plan<HouseDesign> {
@@ -61,7 +64,7 @@ export function planHouse(d: HouseDesign): Plan<HouseDesign> {
     `The round begins on the ${start === 'left' ? 'left side, close to the back' : 'back, close to the right'} corner, where the join hardly shows.`,
     ...(windows.length ? ['The chains leave the windows open. Pull them out square when you stiffen the walls.'] : [])],
     lines: [`Foundation (${K.base}): ch ${aroundOf(spec)}, join with sl st in first ch.`, ...lines(wallLines(spec).map((l) => ({ ...l, colour: l.colour })))] });
-  poses.Walls = { on: 'box', at: [0, 0, 0], wide: wide + 2 * OFF, deep: deep + 2 * OFF, start: corner(start === 'left' ? 'back' : 'right') - LEAD * w };
+  poses.Walls = { on: 'box', at: [0, 0, 0], wide: wide + 2 * OFF, deep: deep + 2 * OFF, card: { wide, deep }, start: corner(start === 'left' ? 'back' : 'right') - LEAD * w };
 
   /* gables */
   const span = d.roof === 'side' ? d.side : d.front, half = ((span + 1) * w) / 2;
@@ -96,9 +99,9 @@ export function planHouse(d: HouseDesign): Plan<HouseDesign> {
     const n = tileWidth(d.tiles, d.roof === 'stepped' ? Math.floor((long - 2) / w) : Math.round(long / w) + 2), rows = Math.max(3, Math.round((down + over - hs) / pitch));
     const r = roofLines(d.tiles, n, rows, d.snow, K.roof, K.tile, K.snow);
     pieces.push({ name: 'Roof', before: ['From the ridge down to the eaves, first one slope, then the other.'], lines: lines(r.lines) });
-    const c = half / down, s = rise / down, lift = 5.4 / c;
+    const c = half / down, s = rise / down, lift = 6.2 / c;
     poses.Roof = { on: 'slopes', at: [0, 0, walls + rise + lift], along: alongY ? [0, 1, 0] : [1, 0, 0], a: alongY ? [c, 0, -s] : [0, -c, -s], b: alongY ? [-c, 0, -s] : [0, c, -s], second: r.second };
-    roofLong = n * w - 3; const e = roofLong / 2, reach = (down + 3) / down, X = half * reach, top = walls + rise + 4 / c, Z = top - rise * reach;
+    roofLong = n * w - 3; const e = roofLong / 2, reach = (down + 3) / down, X = half * reach, top = walls + rise + 4.7 / c, Z = top - rise * reach;
     for (const g of [1, -1]) card.push({ paper: 'roof', at: alongY ? [[0, -e, top], [g * X, -e, Z], [g * X, e, Z], [0, e, top]] : [[-e, 0, top], [-e, g * X, Z], [e, g * X, Z], [e, 0, top]] });
     if (d.chimney) chimney(d, pieces, poses, { x: 0.42 * down, down, half, rise, top, alongY, long, params: { w, hs } });
   }
@@ -122,9 +125,9 @@ export function planHouse(d: HouseDesign): Plan<HouseDesign> {
   const size: V3 = [wide + (d.roof === 'side' ? 0 : 14), 2 * Math.max(b, -front) + 14, Math.max(...Object.values(poses).map(topOf), walls + rise)];
   const knob = poses.Door as { at: V3 } | undefined, knots = knob ? [{ at: [knob.at[0] + 1.5 * w, knob.at[1] - 2.6, 1.5 * hd] as V3, mm: 4.2, hex: '#E0B04A' }] : [];
   const plan: Plan<HouseDesign> = { design: d, params, text: '', poses, card, size, knots, light: [[0, 0, 0.35 * walls]] };
-  plan.cut = cutHouse(d, { wide, deep, walls, rise, half, gables, windows, roof: roofLong, tower: spire, hip: 0.95 * wide, w, hd });
+  plan.cut = cutHouse(d, { wide, deep, walls, rise, half, gables, windows, roof: roofLong, tower: spire, hip: hipHigh(d.kind, wide), w, hd });
   const cm = (mm: number) => String(+(mm / 10).toFixed(1));
-  plan.text = textOf({ title: d.title, params, source: `generated (tiny village: ${d.kind})`, colours: (Object.keys(K) as (keyof typeof K)[]).map((k) => ({ key: K[k], ink: d.colours[k] })), pieces,
+  plan.text = textOf({ title: d.title, params, source: sourceOf(d), colours: (Object.keys(K) as (keyof typeof K)[]).map((k) => ({ key: K[k], ink: d.colours[k] })), pieces,
     notes: `A house over a form of card. About ${cm(wide)} x ${cm(deep)} cm on the ground and ${cm(size[2])} cm tall (an estimate: check your gauge, ${+(100 / w).toFixed(1)} sts x ${+(100 / hs).toFixed(1)} rows = 10 cm in sc). Hook ${hookLabel(params.hook_mm)}. Cut the card after you have measured your walls.`,
     before: ['# Light: only an LED tea light, never a candle. Yarn, card and stiffener burn.', '# Not a toy for children under 3: small parts can come off.'],
     after: after(d) });
@@ -145,14 +148,14 @@ function after(d: HouseDesign): string[] {
 
 function hip(d: HouseDesign, pieces: PieceText[], poses: Record<string, Pose>, card: CardFace[], o: { at: V3; wide: number; deep: number; end: number; tall?: number }, name: string) {
   const params = paramSetById(d.yarnId)!, w = W(params), hs = H(params, 'sc'), K = KEYS;
-  const over = 6, a = o.wide / 2 + over, tall = o.tall ?? 0.95 * o.wide, down = Math.hypot(a, tall), rounds = Math.round(down / hs) - 1;
+  const over = 6, a = o.wide / 2 + over, tall = o.tall ?? hipHigh(d.kind, o.wide), down = Math.hypot(a, tall), rounds = Math.round(down / hs) - 1;
   const c = pyramidCounts(Math.round((2 * a) / w), rounds), top = d.snow === 'ridge' || d.snow === 'both' ? Math.max(2, Math.round(rounds * 0.25)) : 0, low = d.snow === 'eaves' || d.snow === 'both';
   pieces.push({ name, before: ['A pyramid from its tip down, in a spiral: do not join. Every increase lies on one of the four ridges, which run a little round the roof; pull them to the corners of the card.'],
     lines: lines(pyramidLines(c, (k) => (k < top || (low && k >= rounds - 1) ? K.snow : Math.floor(k / 2) % 2 ? K.tile : K.roof), true)) });
-  const z = o.at[2] + tall - (over * tall) / a + OFF, k = o.wide / 2 / a, foot = z - tall;
+  // (clear of the last round of the walls, which stands a little outside the card)
+  const z = o.at[2] + tall - ((over - 3) * tall) / a + OFF + 2.5, foot = z - tall;
   poses[name] = { on: 'pyramid', tip: [o.at[0], o.at[1], z], wide: 2 * a, deep: 2 * a * (o.deep / o.wide), high: tall };
   const A = a - 1.5, B = A * (o.deep / o.wide), zz = foot - OFF + 1, T: V3 = [o.at[0], o.at[1], z - OFF];
-  void k;
   const q: V3[] = [[-A, -B, zz], [A, -B, zz], [A, B, zz], [-A, B, zz]].map(([x, y, h]) => [x + o.at[0], y + o.at[1], h] as V3);
   q.forEach((p, i) => card.push({ paper: 'roof', at: [p, q[(i + 1) % 4], T] }));
 }
@@ -203,7 +206,7 @@ function tower(d: HouseDesign, pieces: PieceText[], poses: Record<string, Pose>,
   const spec: WallSpec = { count: { back: TOWER.front, front: TOWER.front, left: TOWER.side, right: TOWER.side }, start: 'left', rounds, colour: (r) => (r === 0 ? K.base : r === rounds - 1 && d.snow !== 'none' ? K.snow : K.wall),
     windows: sides.map((side): Window => ({ side, at: 2, from, rounds: 3, kind: 'tall' })) };
   pieces.push({ name: 'Tower', before: ['Like the walls, only narrower and taller. It stands in front of them.'], lines: [`Foundation (${K.base}): ch ${aroundOf(spec)}, join with sl st in first ch.`, ...lines(wallLines(spec))] });
-  poses.Tower = { on: 'box', at: [0, y, 0], wide: wide + 2 * OFF, deep: deep + 2 * OFF, start: -LEAD * w };
+  poses.Tower = { on: 'box', at: [0, y, 0], wide: wide + 2 * OFF, deep: deep + 2 * OFF, card: { wide, deep }, start: -LEAD * w };
   const a = wide / 2, b = deep / 2, z = rounds * hd;
   for (const [p, q] of [[[-a, -b], [a, -b]], [[a, b], [-a, b]], [[a, -b], [a, b]], [[-a, b], [-a, -b]]]) card.push({ paper: 'wall', at: [[p[0], p[1] + y, 1.5], [q[0], q[1] + y, 1.5], [q[0], q[1] + y, z], [p[0], p[1] + y, z]] });
   hip(d, pieces, poses, card, { at: [0, y, z], wide, deep, end: 0, tall: 1.75 * wide }, 'Spire');

@@ -107,11 +107,11 @@ function rowSign(at: Map<number, UV>, solid: number[], find: (p: number) => UV |
 function onForm(pose: Pose): (q: UV, i: number) => V3 {
   switch (pose.on) {
     case 'box': {
-      const { wide: W, deep: D, at, down, turn = 0 } = pose, P = 2 * (W + D);
+      const { wide: W, deep: D, at, down, turn = 0 } = pose, a = pose.card?.wide ?? W, b = pose.card?.deep ?? D, P = 2 * (a + b), p = W / a, q = D / b;
       return ({ u, v }) => {
         let s = (((u + pose.start) % P) + P) % P, x: number, y: number;
-        if (!down) { if (s < W) { x = -W / 2 + s; y = D / 2; } else if ((s -= W) < D) { x = W / 2; y = D / 2 - s; } else if ((s -= D) < W) { x = W / 2 - s; y = -D / 2; } else { s -= W; x = -W / 2; y = -D / 2 + s; } }
-        else if (s < D) { x = -W / 2; y = D / 2 - s; } else if ((s -= D) < W) { x = -W / 2 + s; y = -D / 2; } else if ((s -= W) < D) { x = W / 2; y = -D / 2 + s; } else { s -= D; x = W / 2 - s; y = D / 2; }
+        if (!down) { if (s < a) { x = -W / 2 + p * s; y = D / 2; } else if ((s -= a) < b) { x = W / 2; y = D / 2 - q * s; } else if ((s -= b) < a) { x = W / 2 - p * s; y = -D / 2; } else { s -= a; x = -W / 2; y = -D / 2 + q * s; } }
+        else if (s < b) { x = -W / 2; y = D / 2 - q * s; } else if ((s -= b) < a) { x = -W / 2 + p * s; y = -D / 2; } else if ((s -= a) < b) { x = W / 2; y = -D / 2 + q * s; } else { s -= b; x = W / 2 - p * s; y = D / 2; }
         // round the corners off a little, as yarn does
         const R = Math.min(3, W / 5), ex = Math.abs(x) - (W / 2 - R), ey = Math.abs(y) - (D / 2 - R);
         if (ex > 0 && ey > 0) { const l = Math.sqrt(ex * ex + ey * ey); x = Math.sign(x) * (W / 2 - R + (ex * R) / l); y = Math.sign(y) * (D / 2 - R + (ey * R) / l); }
@@ -187,7 +187,7 @@ export function raise(net: Network, poses: Record<string, Pose>): Float64Array {
     if (pose.on === 'box' && pose.grown) { const at = flow(net, rounds, { base: (p) => known.get(p) ?? null }); lay(at, place); continue; }
     if (pose.on === 'box') {
       // the first round has its places by number, all others stand on it
-      const P = 2 * (pose.wide + pose.deep), r1 = rounds.find((r) => g.rounds[r].kind === 'round')!, head = flow(net, rounds.slice(0, rounds.indexOf(r1) + 1), { ring: (k, n) => (k * P) / n, restart: P });
+      const P = 2 * ((pose.card?.wide ?? pose.wide) + (pose.card?.deep ?? pose.deep)), r1 = rounds.find((r) => g.rounds[r].kind === 'round')!, head = flow(net, rounds.slice(0, rounds.indexOf(r1) + 1), { ring: (k, n) => (k * P) / n, restart: P });
       const foot = new Map([...head].map(([i, q]) => [i, q] as const));
       const rest = flow(net, rounds.slice(rounds.indexOf(r1) + 1), { base: (p) => foot.get(p) ?? null });
       lay(foot, place); lay(rest, place);

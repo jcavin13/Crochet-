@@ -47,7 +47,7 @@ export function MakeList({ village, bench, terms, onTerms, onShow, picture }: { 
           </div>}
         </li>); })}</ul>
       <h3 className="ht-h2">Yarn for all of it</h3>
-      {done ? <ul className="vi-yarns">{yarn.map((y) => <li key={`${y.weight}${y.hex}`}><span className="an-ink"><i style={{ background: y.hex }} aria-hidden="true" /></span><span><b>{y.name}</b>, {y.label.toLowerCase()}, {y.hook} mm hook</span><span className="vi-yarns__much">{amount(y)}</span></li>)}</ul> : <p className="ht-note">Added up when every piece is there.</p>}
+      {done ? <div className="vi-yarns">{[...new Set(yarn.map((y) => y.weight))].map((w) => { const of = yarn.filter((y) => y.weight === w); return <div key={w}><p><b>{of[0].label}</b>, {of[0].hook} mm hook</p><ul>{of.map((y) => <li key={y.hex}><span className="an-ink"><i style={{ background: y.hex }} aria-hidden="true" /></span><span>{y.name}</span><span className="vi-yarns__much">{amount(y)}</span></li>)}</ul></div>; })}</div> : <p className="ht-note">Added up when every piece is there.</p>}
       <p className="ht-note">Also: stuffing for whatever is stuffed, thin card, fabric stiffener or sugar water, tracing paper for the windows, LED tea lights. {PLACED}</p>
       <p className="an-warn"><Icon name="alert" size={18} /> <span>{LED} Not toys for children under 3: beads, bobbles and small parts can come off.</span></p>
       <div className="ht-btns"><Button variant="primary" icon="pattern" disabled={!done} onClick={print}>Print it as a booklet</Button><Button icon="library" disabled={!done} onClick={all}>Save all patterns to My patterns</Button></div>

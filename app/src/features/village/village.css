@@ -1,14 +1,14 @@
 /* The tiny village (prefix vi-); chips, colours and cards are the animal page's (an-), notes the hat designer's (ht-) */
 .vi-main { display: flex; flex-direction: column; gap: var(--s-3); }
 .vi-show { position: sticky; top: calc(var(--topbar-h) + var(--safe-top, 0px)); z-index: 5; min-width: 0; margin-inline: calc(-1 * var(--s-2)); padding: var(--s-1) var(--s-2) var(--s-2); background: var(--bg); }
-.vi-scene { position: relative; height: clamp(250px, 46vh, 420px); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: #dfe8f2; touch-action: none; }
+.vi-scene { position: relative; height: clamp(230px, 40vh, 400px); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: #dfe8f2; touch-action: none; }
 .vi-scene[data-evening] { background: #1a2546; }
 .vi-scene:focus-visible { outline: none; box-shadow: var(--focus); }
 .vi-scene__3d, .vi-scene__snow { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .vi-scene__snow { pointer-events: none; }
 .vi-scene--none { display: grid; place-items: center; padding: var(--s-4); background: var(--surface-2); touch-action: auto; }
 .vi-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); margin-top: var(--s-2); min-height: 40px; }
-.vi-sky, .vi-tools { display: flex; gap: var(--s-1); }
+.vi-sky, .vi-tools { display: flex; align-items: center; gap: var(--s-1); }
 .vi-tool { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); cursor: pointer; }
 .vi-tool:hover:not(:disabled) { border-color: var(--accent); }
 .vi-tool:disabled { opacity: 0.45; }
@@ -20,7 +20,7 @@
 .vi-chips .an-chip { min-height: 34px; }
 .vi-house { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
 .vi-toggles { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
-.vi-scale ul, .vi-items, .vi-yarns, .vi-mine ul, .vi-own, .vi-cards { list-style: none; margin: 0; padding: 0; }
+.vi-scale ul, .vi-items, .vi-mine ul, .vi-own, .vi-cards { list-style: none; margin: 0; padding: 0; }
 .vi-scale li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); justify-content: space-between; font-size: var(--text-sm); line-height: 1.45; }
 .vi-scale li > span { flex: 1 1 200px; }
 
@@ -50,8 +50,10 @@
 .vi-cuts > summary { min-height: 36px; display: flex; align-items: center; cursor: pointer; font-size: var(--text-sm); font-weight: 600; color: var(--accent); }
 .vi-cuts__row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--s-3); margin-top: var(--s-2); }
 .vi-cut { width: 100%; height: auto; background: #fff; border: 1px solid var(--border); border-radius: var(--radius-sm); }
-.vi-yarns { display: grid; gap: var(--s-1); }
-.vi-yarns li { display: grid; grid-template-columns: 20px 1fr auto; gap: var(--s-2); align-items: baseline; font-size: var(--text-sm); }
+.vi-yarns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--s-3) var(--s-6); align-items: start; }
+.vi-yarns p { margin: 0 0 var(--s-1); font-size: var(--text-sm); }
+.vi-yarns ul { list-style: none; margin: 0; padding: 0; }
+.vi-yarns li { display: grid; grid-template-columns: 20px 1fr auto; gap: var(--s-2); align-items: baseline; padding: 3px 0; border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
 .vi-yarns__much { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 @media (min-width: 1000px) {
@@ -60,7 +62,7 @@
   .vi-scene { height: clamp(440px, calc(100vh - 210px), 720px); }
   .vi-side { max-height: calc(100vh - 130px); overflow-y: auto; padding-right: var(--s-1); position: sticky; top: var(--s-3); }
 }
-@media (max-width: 599px) { .vi-list { padding: var(--s-3); } .vi-hint { flex-basis: 100%; } .vi-yarns li { grid-template-columns: 20px 1fr; } .vi-yarns__much { grid-column: 2; } }
+@media (max-width: 599px) { .vi-list { padding: var(--s-3); } .vi-hint { flex-basis: 100%; } }
 @media (pointer: coarse) { .vi-tool { width: var(--tap); height: var(--tap); } .vi-chips .an-chip { min-height: 40px; } }
 
 @media print {
@@ -74,3 +76,6 @@
   .vi-book__cut { break-before: page; }
   .vi-book .vi-cut { width: 186mm; height: 254mm; border: 0; border-radius: 0; }
 }
+.vi-laid { display: grid; gap: var(--s-2); }
+.vi-laid .vi-scene { height: clamp(320px, 62vh, 680px); }
+.vi-laid p { margin: 0; max-width: 76ch; }

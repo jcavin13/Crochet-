@@ -10,4 +10,5 @@ export { openings, raise } from './raise';
 export { planPiece } from './plan';
 export * from './sets';
 export * from './village';
-export { LACE_TREES } from './lace';
+export { codeOf, designOf } from './code';
+export { laidOut } from './laid';

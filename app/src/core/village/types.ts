@@ -70,7 +70,7 @@ export type What = PieceDesign['what'];
  * sheet; tube and cone: rounds round a stick or a cone; disc: rounds lying flat.
  */
 export type Pose =
-  | { on: 'box'; at: V3; wide: number; deep: number; /** how far round, from the back left corner, the round begins (mm) */ start: number; /** worked from the top down */ down?: boolean; /** quarter turns about its own middle */ turn?: number; /** goes on from another piece on the same form */ grown?: boolean }
+  | { on: 'box'; at: V3; wide: number; deep: number; /** the card inside, by whose sides the stitches are shared out; the lace stands a little off it */ card?: { wide: number; deep: number }; /** how far round, from the back left corner, the round begins (mm) */ start: number; /** worked from the top down */ down?: boolean; /** quarter turns about its own middle */ turn?: number; /** goes on from another piece on the same form */ grown?: boolean }
   | { on: 'pyramid'; tip: V3; wide: number; deep: number; high: number; /** the ridge of an oblong one, along y */ start?: number }
   | { on: 'plane'; /** the middle of the first row */ at: V3; u: V3; v: V3; /** the first row's stitches lie on those of another piece */ grown?: boolean }
   | { on: 'slopes'; /** the middle of the ridge */ at: V3; along: V3; a: V3; b: V3; /** the round, counted in the piece, with which the second slope begins */ second: number }
