@@ -123,3 +123,50 @@ export function middleTree(s: Solid): Tree3 {
   }
   return t;
 }
+
+/** The upright plane in which the two sides of a solid mirror each other: across which axis (0 or 1), and where (mm); null for none. */
+export function mirrorOf(s: Solid): { d: 0 | 1; at: number } | null {
+  const { n, inside } = s, S = [1, n[0], n[0] * n[1]], c = [0, 0]; let all = 0;
+  for (let q = 0; q < inside.length; q++) if (inside[q]) { c[0] += q % n[0]; c[1] += Math.floor(q / n[0]) % n[1]; all++; }
+  let best = 0.86, out: { d: 0 | 1; at: number } | null = null;
+  for (const d of [0, 1] as const) for (const e of [-1, -0.5, 0, 0.5, 1]) {
+    const m = Math.round(2 * (c[d] / all + e)); let both = 0;
+    for (let q = 0; q < inside.length; q++) if (inside[q]) { const x = Math.floor(q / S[d]) % n[d], y = m - x; if (y >= 0 && y < n[d] && inside[q + (y - x) * S[d]]) both++; }
+    if (both / all > best + 0.01) { best = both / all; out = { d, at: s.o[d] + (s.h * m) / 2 }; }
+  }
+  return out;
+}
+/**
+ * The tree of a solid that is the same on both sides, made so: what lies in the plane is set on it, and of two limbs that mirror each
+ * other the plainer one is taken for both. A limb without its like is given one only where the solid has it.
+ */
+export function mirroredTree(t: Tree3, s: Solid, plane: { d: 0 | 1; at: number }): Tree3 {
+  const { d, at } = plane, off = (p: P3) => p[d] - at, flip = (p: P3): P3 => { const q: P3 = [...p]; q[d] = 2 * at - p[d]; return q; }, onto = (p: P3): P3 => { const q: P3 = [...p]; q[d] = at; return q; };
+  const flat = t.nodes.map((n) => Math.abs(off(n.p)) < Math.max(0.35 * n.r, 2.5 * s.h) && (!n.tip || Math.abs(off(n.tip)) < Math.max(0.5 * n.r, 3 * s.h)));
+  // a limb from a place in the plane to one beside it carries everything beyond it
+  interface Side { root: number; limbs: number[]; tip: P3; r: number; way: number }
+  const at2 = (n: number) => t.limbs.flatMap((l, k) => (l.a === n || l.b === n ? [k] : [])), sides: Side[] = [];
+  t.limbs.forEach((l, k) => {
+    for (const [a, b] of [[l.a, l.b], [l.b, l.a]]) {
+      if (!flat[a] || flat[b]) continue;
+      const S: Side = { root: a, limbs: [], tip: t.nodes[b].tip ?? t.nodes[b].p, r: t.nodes[b].r, way: 0 }, go = (q: number, from: number) => { S.limbs.push(q); const L = t.limbs[q], e = L.a === from ? L.b : L.a, N = t.nodes[e], p = N.tip ?? N.p; if (len(sub(p, t.nodes[a].p)) >= len(sub(S.tip, t.nodes[a].p))) { S.tip = p; S.r = N.r; } for (const m of at2(e)) if (m !== q) go(m, e); };
+      go(k, a); S.way = S.limbs.reduce((v, q) => v + t.limbs[q].line.filter((x) => len(sub(x.p, t.nodes[a].p)) > t.nodes[a].r).length, 0); sides.push(S);
+    }
+  });
+  if (!sides.length) return { nodes: t.nodes.map((n, k) => (flat[k] ? { ...n, p: onto(n.p), ...(n.tip ? { tip: onto(n.tip) } : {}) } : n)), limbs: t.limbs.map((l) => (flat[l.a] && flat[l.b] ? { ...l, line: l.line.map((b) => ({ ...b, p: Math.abs(off(b.p)) < 0.5 * b.r + 2 * s.h ? onto(b.p) : b.p })) } : l)) };
+  const has = (p: P3) => { const c = p.map((v, k) => Math.round((v - s.o[k]) / s.h)); for (let z = -2; z <= 2; z++) for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { const q = ((c[2] + z) * s.n[1] + c[1] + y) * s.n[0] + c[0] + x; if (s.inside[q]) return true; } return false; };
+  const out: Tree3 = { nodes: t.nodes.map((n, k) => (flat[k] ? { ...n, p: onto(n.p), ...(n.tip ? { tip: onto(n.tip) } : {}) } : n)), limbs: [] }, gone = new Set(sides.flatMap((x) => x.limbs)), done = new Set<Side>();
+  t.limbs.forEach((l, k) => { if (!gone.has(k)) out.limbs.push({ ...l, line: l.line.map((b) => ({ ...b, p: Math.abs(off(b.p)) < 0.5 * b.r + 2 * s.h ? onto(b.p) : b.p })) }); });
+  const put = (S: Side, f: (p: P3) => P3) => {
+    const to = new Map<number, number>([[S.root, S.root]]), node = (n: number) => { let v = to.get(n); if (v === undefined) { const N = t.nodes[n]; v = out.nodes.length; out.nodes.push({ p: f(N.p), r: N.r, ...(N.tip ? { tip: f(N.tip) } : {}) }); to.set(n, v); } return v; };
+    for (const q of S.limbs) { const L = t.limbs[q], line = L.line.map((b) => ({ p: f(b.p), r: b.r })); if (L.a === S.root) line[0] = { p: out.nodes[S.root].p, r: t.nodes[S.root].r }; if (L.b === S.root) line[line.length - 1] = { p: out.nodes[S.root].p, r: t.nodes[S.root].r }; out.limbs.push({ a: node(L.a), b: node(L.b), line }); }
+  };
+  for (const S of sides) {
+    if (done.has(S)) continue; done.add(S);
+    const m = flip(S.tip); let twin: Side | null = null, near = Math.max(2.2 * S.r, 6 * s.h);
+    for (const R of sides) if (!done.has(R)) { const e = len(sub(R.tip, m)); if (e < near) { near = e; twin = R; } }
+    if (twin) { done.add(twin); const one = twin.way < S.way ? twin : S; put(one, (p) => p); put(one, flip); }
+    else { put(S, (p) => p); if (Math.abs(off(S.tip)) > 1.2 * S.r && has(m)) put(S, flip); }
+  }
+  return out;
+}

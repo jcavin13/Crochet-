@@ -13,7 +13,7 @@ import { ShapeError } from './outline';
 import { planParts, type AnyPlan, type Held, type Making } from './plan';
 import type { Soup } from './readmesh';
 import { distancesFrom, linesAt, middleOfRing, nearestTo, pointAt, ringLength, skinFrom, skinOf, type Skin } from './skinmesh';
-import { middleTree, softened, solidOf, type Solid } from './solid';
+import { middleTree, mirroredTree, mirrorOf, softened, solidOf, type Solid } from './solid';
 
 /** How the model is stood up before it is cut: which way of the file is up, and quarter turns to its left. */
 export interface Stood { up: 'y' | 'z' | 'x'; flip?: boolean; turn: 0 | 1 | 2 | 3 }
@@ -51,7 +51,7 @@ export function planModel(T: Float64Array, making: Making, say: (what: string) =
   say('Finding what is inside…');
   const solid = solidOf(T, Math.max(56, Math.min(104, Math.round((making.sizeCm * 10) / (0.42 * w)))));
   say('Finding its body and limbs…');
-  const { tree, dropped } = tidied(middleTree(solid), Math.max(1.7 * h, 2 * solid.h)), cuts = cutUp(tree), notes = [...solid.notes];
+  const got = tidied(middleTree(solid), Math.max(1.7 * h, 2 * solid.h)), { dropped } = got, plane = mirrorOf(solid), cuts = cutUp(plane ? mirroredTree(got.tree, solid, plane) : got.tree), notes = [...solid.notes];
   const small = dropped.filter((d) => d.out > 0.05 * making.sizeCm * 10).length;
   if (small) notes.push(`${small === 1 ? 'A small part' : `${small} small parts`} of the model ${small === 1 ? 'is' : 'are'} smaller than two rounds and left out.`);
 
@@ -73,7 +73,7 @@ export function planModel(T: Float64Array, making: Making, say: (what: string) =
   cuts.forEach((c, i) => {
     const s = S[i]; if (!s) return;
     const tip = c.on < 0 ? c.first ?? (hub ? add(c.line[0].p, d, -c.line[0].r) : add(c.line[0].p, unit(sub(c.line[0].p, c.line[Math.min(c.line.length - 1, 3)].p)), c.line[0].r)) : c.last ?? c.line[c.line.length - 1].p;
-    const on = c.on < 0 ? null : cuts[c.on].line, form = turnedForm(s, nearestTo(s, tip), on, w, h);
+    const on = c.on < 0 ? null : cuts[c.on].line, form = turnedForm(s, nearestTo(s, tip), on, c.line, w, h);
     if (form) c.form = form; else c.skin = s;
   });
   const all = cuts.map((c): Cut => ({ ...c, line: c.line.map((x): Ball => ({ p: put(x.p), r: x.r })), ...(c.first ? { first: put(c.first) } : {}), ...(c.last ? { last: put(c.last) } : {}), ...(c.skin ? { skin: turnedSkin(c.skin, put) } : {}) }));
@@ -115,7 +115,7 @@ function largest(s: Skin): Skin {
  * The outline of a part that is round about a straight line, or null for one that is not. A round is as long as the way round the
  * part there, whatever its section: stuffing makes it a circle. `on`: what it is sewn to; it ends where it meets that, open.
  */
-function turnedForm(s: Skin, from: number, on: readonly Ball[] | null, w: number, h: number): Form | null {
+function turnedForm(s: Skin, from: number, on: readonly Ball[] | null, line: readonly Ball[], w: number, h: number): Form | null {
   const D = distancesFrom(s, from), end0 = Math.max(...D), step = h / 2; let end = end0;
   if (on) { let t = 0, n = 0; for (let i = 0; i < D.length; i++) { const p = pointAt(s, i), v = Math.min(...on.map((b) => len(sub(p, b.p)) - b.r)); if (Math.abs(v) < 0.6 * w) { t += D[i]; n++; } } if (n > 4) end = t / n; }
   const C: { c: P3; r: number }[] = [];
@@ -129,7 +129,9 @@ function turnedForm(s: Skin, from: number, on: readonly Ball[] | null, w: number
   if (same(off) > Math.max(0.42 * mean, 0.9 * w)) return null;
   // the way along the surface, as far out as it goes and the rest up
   const pts: { r: number; z: number }[] = [{ r: 0, z: 0 }];
-  let z = 0, last = 0; const smooth = C.map((c, k) => (k && k < C.length - 1 ? (C[k - 1].r + 2 * c.r + C[k + 1].r) / 4 : c.r));
+  let z = 0, last = 0; // (what lies between a limb and the body it is pressed against belongs to neither: a limb is not much thicker than the largest ball in it)
+  if (on) for (const c of C) { let near = line[0], v = Infinity; for (const b of line) { const e = len(sub(b.p, c.c)); if (e < v) { v = e; near = b; } } c.r = Math.min(c.r, 1.3 * near.r + 0.5 * w); }
+  const smooth = C.map((c, k) => (k && k < C.length - 1 ? (C[k - 1].r + 2 * c.r + C[k + 1].r) / 4 : c.r));
   for (const r of smooth) { z += Math.sqrt(Math.max(0, step * step - (r - last) ** 2)); last = r; pts.push({ r: same(r), z: same(z) }); }
   if (!on) { const rest = end0 - C.length * step; z += Math.sqrt(Math.max(0, rest * rest - last * last)); pts.push({ r: 0, z: same(Math.max(z, pts[pts.length - 1].z + 0.05)) }); }
   const long = pts[pts.length - 1].z;

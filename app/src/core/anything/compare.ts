@@ -3,7 +3,7 @@
  * from the same side. A model: surface against surface (`compareSurface`). The two are laid over each other as well as
  * they go, moved and turned but never stretched: a piece that comes out too large counts as wrong. Distances as shares of the longest side.
  */
-import { cross, dot, len, sub, unit, type P3 } from './cut';
+import { add, cross, dot, len, sub, unit, type P3 } from './cut';
 import { areaOf, contourOf, evenly, type P2 } from './outline';
 import { pointAt, skinFrom, type Skin } from './skinmesh';
 
@@ -102,23 +102,26 @@ const heart = (s: Skin): P3 => { let v = 0; const c: P3 = [0, 0, 0]; for (let t 
 /** every so-manyth corner of a surface that has triangles */
 const some = (s: Skin, n: number): P3[] => { const all: number[] = []; for (let i = 0; i < s.round.length; i++) if (s.round[i].length) all.push(i); const step = Math.max(1, all.length / n), out: P3[] = []; for (let k = 0; k < all.length; k += step) out.push(pointAt(s, all[Math.floor(k)])); return out; };
 
+/** The turn that brings the first of every pair nearest to the second (Horn 1987: the longest direction of a 4 × 4 table), and the two middles it turns about. */
+export function bestTurn(pairs: readonly (readonly [P3, P3])[]): { R: [P3, P3, P3]; a: P3; b: P3 } {
+  const n = pairs.length, a: P3 = [0, 0, 0], b: P3 = [0, 0, 0];
+  for (const [p, q] of pairs) for (let d = 0; d < 3; d++) { a[d] += p[d] / n; b[d] += q[d] / n; }
+  const S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (const [p, q] of pairs) for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) S[x][y] += (p[x] - a[x]) * (q[y] - b[y]);
+  const [[xx, xy, xz], [yx, yy, yz], [zx, zy, zz]] = S, N = [[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz], [zx - xz, xy + yx, yy - xx - zz, yz + zy], [xy - yx, zx + xz, yz + zy, zz - xx - yy]], shift = N.reduce((m, r) => Math.max(m, r.reduce((s, v) => s + Math.abs(v), 0)), 0) || 1;
+  // (squared a few times over: the longest direction stands out however near the next one is)
+  let M = N.map((r, i) => r.map((v, j) => v / shift + (i === j ? 1 : 0)));
+  for (let k = 0; k < 14; k++) { const Q = M.map((r) => M[0].map((_, j) => r.reduce((s, v, i) => s + v * M[i][j], 0))), l = Math.max(...Q.flat().map(Math.abs)) || 1; M = Q.map((r) => r.map((v) => v / l)); }
+  const c = [0, 1, 2, 3].reduce((x, y) => (M[y][y] > M[x][x] ? y : x)), l = Math.sqrt(M.reduce((s, r) => s + r[c] * r[c], 0)), [e, x, y, z] = M.map((r) => r[c] / l);
+  return { a, b, R: [[e * e + x * x - y * y - z * z, 2 * (x * y - e * z), 2 * (x * z + e * y)], [2 * (x * y + e * z), e * e - x * x + y * y - z * z, 2 * (y * z - e * x)], [2 * (x * z - e * y), 2 * (y * z + e * x), e * e - x * x - y * y + z * z]] };
+}
 /** Lays the wished-for surface over the made one. `moved`: the wish in the frame of the made piece. Parts that lie inside others count for nothing. */
 export function compareSurface(wish: Skin, made: Float64Array, inside: (p: P3) => boolean = () => false): { likeness: Likeness; moved: Skin } {
   const M = loose(made), { long } = boxOf(wish.X), near = new Near(M, long / 28), wn = new Near(wish, long / 28), cw = heart(wish), cm = heart(M);
   // turn R and shift: x → R(x − cw) + t
-  let R: P3[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: P3 = [...cm];
+  let R: [P3, P3, P3] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: P3 = [...cm];
   const go = (p: P3): P3 => { const v = sub(p, cw); return [dot(R[0], v) + t[0], dot(R[1], v) + t[1], dot(R[2], v) + t[2]]; }, un = (p: P3): P3 => { const v = sub(p, t); return [0, 1, 2].map((d) => R[0][d] * v[0] + R[1][d] * v[1] + R[2][d] * v[2] + cw[d]) as P3; };
   const A = some(wish, 350), B = some(M, 500).filter((p) => !inside(p));
-  for (let i = 0; i < 22; i++) {
-    const pairs = [...A.map((p) => [p, near.find(go(p)).q] as const), ...B.map((q) => [wn.find(un(q)).q, q] as const)], n = pairs.length, a: P3 = [0, 0, 0], b: P3 = [0, 0, 0];
-    for (const [p, q] of pairs) for (let d = 0; d < 3; d++) { a[d] += p[d] / n; b[d] += q[d] / n; }
-    // the turn that fits best (Horn 1987): the longest direction of a 4 × 4 table
-    const S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (const [p, q] of pairs) for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) S[x][y] += (p[x] - a[x]) * (q[y] - b[y]);
-    const [[xx, xy, xz], [yx, yy, yz], [zx, zy, zz]] = S, N = [[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz], [zx - xz, xy + yx, yy - xx - zz, yz + zy], [xy - yx, zx + xz, yz + zy, zz - xx - yy]], shift = N.reduce((m, r) => Math.max(m, r.reduce((s, v) => s + Math.abs(v), 0)), 0);
-    let q = [1, 0.01, 0.01, 0.01]; for (let k = 0; k < 200; k++) { const v = N.map((r, j) => r.reduce((s, x, c) => s + x * q[c], shift * q[j])), l = Math.sqrt(v.reduce((s, x) => s + x * x, 0)); q = v.map((x) => x / l); }
-    const [e, x, y, z] = q; R = [[e * e + x * x - y * y - z * z, 2 * (x * y - e * z), 2 * (x * z + e * y)], [2 * (x * y + e * z), e * e - x * x + y * y - z * z, 2 * (y * z - e * x)], [2 * (x * z - e * y), 2 * (y * z + e * x), e * e - x * x - y * y + z * z]];
-    const v = sub(a, cw); t = [b[0] - dot(R[0], v), b[1] - dot(R[1], v), b[2] - dot(R[2], v)];
-  }
+  for (let i = 0; i < 22; i++) { const f = bestTurn([...A.map((p) => [p, near.find(go(p)).q] as const), ...B.map((q) => [wn.find(un(q)).q, q] as const)]); R = f.R; t = add(f.b, [dot(R[0], sub(cw, f.a)), dot(R[1], sub(cw, f.a)), dot(R[2], sub(cw, f.a))]); }
   const d = [...some(wish, 1200).map((p) => near.find(go(p)).d), ...some(M, 1600).filter((p) => !inside(p)).map((q) => wn.find(un(q)).d)].sort((x, y) => x - y), X = new Float64Array(wish.X.length);
   for (let i = 0; i < X.length / 3; i++) X.set(go(pointAt(wish, i)), 3 * i);
   // (the size of the made piece as it lies over the wish)

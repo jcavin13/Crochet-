@@ -16,6 +16,7 @@ import { rewrite } from '../notation';
 import { paramSetById, type ParamSet } from '../params';
 import { same } from '../sim/detmath';
 import { add, cross, dot, formOf, isBent, len, smoothed, sub, turnTo, unit, type Ball, type Cut, type Form, type P3 } from './cut';
+import { bentMore } from './bend';
 import { distancesFrom, gridOf, nearestTo, pointAt, skinFrom, skinOf, type Skin } from './skinmesh';
 import { workedOver, type Worked } from './uneven';
 import { ShapeError } from './outline';
@@ -64,12 +65,13 @@ const COLOURS: readonly Role[] = ['main', 'light', 'accent', 'dark', 'blush'];
 export const roleOf = (kind: number, colours: number): Role => COLOURS[kind % Math.max(1, Math.min(COLOURS.length, colours))];
 
 const plural = (n: string) => (/s$/.test(n) ? n : `${n}s`);
-/** What a limb is called, by where it lies on the trunk (seen in the plane of the drawing, or in space). */
-function nameOf(dir: P3, base: P3, lying: boolean, hub: boolean): string {
-  if (hub) return 'Arm';
-  if (lying) return dir[2] < -0.5 ? 'Leg' : dir[2] > 0.5 ? 'Top part' : 'End part';
-  void base;
-  return dir[2] < -0.55 ? 'Leg' : dir[2] > 0.75 ? 'Top part' : 'Arm';
+/** What a limb is called, by the way it points from the trunk. Only two that are alike and lie on either side are arms. */
+function nameOf(dir: P3, lying: boolean): string {
+  if (dir[2] < -0.55) return 'Leg';
+  if (dir[2] > 0.7) return 'Top part';
+  if (dir[1] > (lying ? 0.8 : 0.7)) return lying ? 'End part' : 'Back part';
+  if (dir[1] < (lying ? -0.8 : -0.7)) return 'Front part';
+  return 'Side part';
 }
 
 /** The way a part must be told to point: nothing when it comes out right by itself. */
@@ -121,7 +123,9 @@ export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: 
     const T = cuts[0], skin = T.skin ?? (!T.form && T.line.length > 1 && isBent(T.line, w) ? skinOfLine(smoothed(T.line, 6), [T.first, T.last], w) : null);
     if (skin) {
       const from = nearestTo(skin, T.first ?? add(T.line[0].p, unit(sub(T.line[0].p, T.line[Math.min(T.line.length - 1, 3)].p)), T.line[0].r)), side = FACE[held.side];
-      bodyWork = workedOver(skin, from, params, { start: [-side[0], -side[1], -side[2]], ring: T.first && len(sub(T.first, T.line[0].p)) > 1.5 * T.line[0].r ? 5 : 6 });
+      const more = bentMore(skin, smoothed(T.line, 6));
+      bodyWork = workedOver(more.skin, from, params, { start: [-side[0], -side[1], -side[2]], ring: T.first && len(sub(T.first, T.line[0].p)) > 1.5 * T.line[0].r ? 5 : 6 });
+      bodyWork.at = bodyWork.at.map((r) => r.map(more.back));
       const a = axisOfRounds(bodyWork.at); if (o.plane !== undefined) a[o.plane] = 0;
       const F = FACE[held.first], f = turnTo(unit(a), [-F[0], -F[1], -F[2]]), all = (c: Cut): Cut => ({ ...c, line: c.line.map((b) => ({ p: f(b.p), r: b.r })), ...(c.first ? { first: f(c.first) } : {}), ...(c.last ? { last: f(c.last) } : {}), ...(c.skin ? { skin: moved(c.skin, f) } : {}) });
       turned = f; cuts = cuts.map(all); bodyWork.at = bodyWork.at.map((r) => r.map(f));
@@ -145,21 +149,23 @@ export function planParts(cuts0: readonly Cut[], held: Held, making: Making, o: 
     const dir = unit(sub(far, B.p));
     let work: Worked | undefined;
     if (c.skin || (!c.form && isBent(line, w))) {
-      const skin = c.skin ?? skinOfLine(line, [c.last, undefined], w), from = nearestTo(skin, far), D = distancesFrom(skin, from);
+      const skin = c.skin ?? skinOfLine(line, [c.last, undefined], w), from = nearestTo(skin, far), more = bentMore(skin, line), D = distancesFrom(more.skin, from);
       // as far as it goes before it meets what it is sewn to
       let s = 0, n = 0; for (let i = 0; i < D.length; i++) { const v = out(pointAt(skin, i)); if (Math.abs(v) < 0.6 * w) { s += D[i]; n++; } }
-      if (n > 5) { const got = workedOver(skin, from, params, { start: o.plane === 0 ? [-1, 0, 0] : [0, 1, 0], until: s / n, ring: 6 }); if (got.rounds.length > 2) work = got; }
+      if (n > 5) { const got = workedOver(more.skin, from, params, { start: o.plane === 0 ? [-1, 0, 0] : [0, 1, 0], until: s / n, ring: 6 }); if (got.rounds.length > 2) work = { ...got, at: got.at.map((r) => r.map(more.back)) }; }
     }
-    limbs.push({ cut: c, id, line, tip: c.last, form, base: B.p, dir, ...(work ? { work } : {}), name: o.names?.[id] ?? (c.on === 0 ? nameOf(dir, B.p, held.first === 'front' && !hub, hub) : 'Small part') });
+    limbs.push({ cut: c, id, line, tip: c.last, form, base: B.p, dir, ...(work ? { work } : {}), name: o.names?.[id] ?? (c.on === 0 ? nameOf(dir, held.first === 'front' && !hub) : 'Small part') });
   });
   if (lost.size) notes.push(`${lost.size === 1 ? 'One part is' : `${lost.size} parts are`} too thin or too short to stuff at this size and left out. A larger piece or a thinner yarn keeps ${lost.size === 1 ? 'it' : 'them'}.`);
 
   /* parts that are alike are made alike */
   const kinds: Limb[][] = [];
   for (const l of limbs) {
-    const like = kinds.find((k) => { const a = k[0]; return !a.work && !l.work && a.name === l.name && a.cut.on === l.cut.on && Math.abs(a.form.long - l.form.long) < 0.12 * Math.max(a.form.long, l.form.long) + 0.8 * h && a.form.pts.every((p, i) => Math.abs(p.r - l.form.pts[i].r) < 0.16 * p.r + 0.25 * w); });
+    const like = kinds.find((k) => { const a = k[0]; return !a.work && !l.work && (hub || a.name === l.name) && a.cut.on === l.cut.on && Math.abs(a.form.long - l.form.long) < 0.12 * Math.max(a.form.long, l.form.long) + 0.8 * h && a.form.pts.every((p, i) => Math.abs(p.r - l.form.pts[i].r) < 0.16 * p.r + 0.25 * w); });
     if (like) like.push(l); else kinds.push([l]);
   }
+  // two side parts that are alike are arms; so are the rays of a middle
+  for (const k of kinds) if (!o.names && ((k.length === 2 && k[0].name === 'Side part') || (hub && k.length > 2))) for (const l of k) l.name = 'Arm';
   const parts: Part[] = [], idOf = new Map<number, number>(), pick = (n: number) => roleOf(n, making.colours.length), used = new Set<string>();
   const fresh = (name: string) => { let n = name, k = 2; while (used.has(n)) n = `${name} ${k++}`; used.add(n); return n; };
   const stuffing = (widestStitches: number) => (widestStitches < 7.5 ? 'Too thin to stuff: leave it empty.' : widestStitches < 11 ? 'Stuff it lightly.' : 'Stuff it firmly, a little at a time.');
