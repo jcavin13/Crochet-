@@ -71,7 +71,7 @@ export function reefPlan(size: number, curl: number, seed: number, w: number, h:
   };
   const place = (d: string, form: CoralForm, colour: number, down: number, round: number) => { const k = parts.filter((p) => p.form === form).length + 1; parts.push({ name: `${NAMES[form]} no ${k}`, def: d, form, colour, down, round, seed: 1 + Math.floor(r() * 9999) }); };
   const top = one(['lettuce', 'brain', 'cup', 'lettuce'] as const), start = r(), hue = Math.floor(r() * CORAL_COLOURS), tint = (k: number) => 1 + ((hue + k) % CORAL_COLOURS);
-  place(def(top, Math.min(4, 2 + size), curl, tint(0)), top, tint(0), 0.08 * r(), r());
+  place(def(top, top === 'brain' ? size : Math.min(4, 2 + size), curl, tint(0)), top, tint(0), 0.08 * r(), r());
   // frills and clumps of fingers in turn, so that something tall stands between things that spread
   const ring = 3 + size, clumps = size > 2 ? 2 : Math.min(2, Math.floor(ring / 2)), bag: CoralForm[] = []; let open = 0;
   for (let k = 0; k < ring; k++) {
@@ -79,12 +79,12 @@ export function reefPlan(size: number, curl: number, seed: number, w: number, h:
     if (k % 2 === 0 && k / 2 < clumps && !(ring % 2 && k === ring - 1)) {
       const c = tint(1 + k), a = def('finger', 1, curl, c), b = def('finger', 3, curl, c), m1 = def('finger', 2, curl, c);
       // like organ pipes, one longer than the other
-      const way = r() < 0.5 ? 1 : -1; place(b, 'finger', c, down - 0.05, at + way * 0.05); place(m1, 'finger', c, down + 0.01, at - way * 0.012); place(a, 'finger', c, down + 0.05, at - way * 0.07);
-      if (size > 1 && r() < 0.6) place(m1, 'finger', c, down - 0.12, at - way * 0.06);
+      const way = r() < 0.5 ? 1 : -1; place(b, 'finger', c, down - 0.05, at + way * 0.06); place(m1, 'finger', c, down + 0.02, at - way * 0.025); place(a, 'finger', c, down + 0.07, at - way * 0.1);
+      if (size > 1 && r() < 0.6) place(m1, 'finger', c, down - 0.13, at - way * 0.07);
     } else {
       if (!bag.length) bag.push(...(top === 'brain' ? ['lettuce', 'cup', 'plate'] : top === 'cup' ? ['brain', 'lettuce', 'plate'] : ['brain', 'cup', 'plate']) as CoralForm[]);
       const form = bag.splice(Math.floor(r() * bag.length), 1)[0], c = tint(2 + 2 * open); open++;
-      place(def(form, 1 + Math.floor(r() * 2), curl, c), form, c, down + 0.02, at);
+      place(def(form, 1 + Math.floor(r() * 2), curl, c), form, c, down + 0.04, at);
     }
   }
   return { rock: { m, rounds: rock(m) }, defs, parts };

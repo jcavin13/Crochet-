@@ -8,10 +8,10 @@
 import type { SimConfig } from '../params';
 import type { Network } from '../sim/network';
 import type { AmiStitch } from '../amigurumi';
-import { fabricOf, type Fabric } from './fabric';
+import { cutsOf, fabricOf, type Fabric } from './fabric';
 import { Rounds, type Rnd } from './rounds';
 import { rest } from './tube';
-import { Apart, neighbourhood, settle, springsFor } from './solve';
+import { Apart, KEPT, neighbourhood, settle, springsFor } from './solve';
 
 export type KleinForm = 'bottle' | 'hat';
 export interface KleinPlan { form: KleinForm; bottle: Rnd[]; funnel: Rnd[]; neck: number; /** first round of the neck and rounds in all, 1-based */ neckFrom: number; /** the round with the slit, its stitches before and in it */ slit: { round: number; before: number; wide: number }; stitch: AmiStitch; line: Line }
@@ -46,7 +46,7 @@ export function kleinPlan(form: KleinForm, size: number, stitch: AmiStitch, w: n
   const over = mm(belly) + rn + (hat ? 1.2 : 1) * rn + 6, line: Line = { r, z, fr, fz, over, top: top + 0.6 * h, end: zz + 1.5 * h, rn, straight: 0 };
   // the slit sits where the neck's line goes through the wall
   const through = () => { const path = neckLine(line).at; return path.find((q, k) => k > path.length / 2 && q[0] < mm(belly))![1]; }, low = z[hat ? lastSide - 3 : firstSide + sides - 3];
-  while (line.straight < 0.55 && through() > low) line.straight += 0.02;
+  while (line.straight < (hat ? 0.55 : 0.4) && through() > low) line.straight += 0.02;
   const goes = through(), wide = Math.ceil(0.64 * n) + 2, before = Math.floor((belly - wide) / 2);
   let at = firstSide + 1; for (let k = firstSide + 1; k < lastSide; k++) if (Math.abs((z[k] + z[k + 1]) / 2 - goes) < Math.abs((z[at] + z[at + 1]) / 2 - goes)) at = k;
   const slitRound = at + 1;
@@ -64,7 +64,14 @@ export function kleinPlan(form: KleinForm, size: number, stitch: AmiStitch, w: n
 }
 
 export interface KleinShape { x: Float64Array; ok: boolean; fabric: Fabric }
-export async function kleinShape(net: Network, cfg: SimConfig, p: KleinPlan, o: { pause?: () => Promise<boolean>; told?: (s: number) => void } = {}): Promise<KleinShape | null> {
+type Go = { pause?: () => Promise<boolean>; told?: (s: number) => void };
+/** The neck has to go through the slit and through nothing else: the hole is laid open a little wider each time, until no face cuts another. */
+export async function kleinShape(net: Network, cfg: SimConfig, p: KleinPlan, o: Go = {}): Promise<KleinShape | null> {
+  let best: KleinShape | null = null, least = Infinity;
+  for (const room of [0.9, 1.4, 0.6, 1.9, 1.15, 2.4]) { const s = await laid(net, cfg, p, room, o); if (!s) return null; const n = cutsOf(s.fabric, s.x); if (n < least) { least = n; best = s; } if (!n) break; }
+  return best;
+}
+async function laid(net: Network, cfg: SimConfig, p: KleinPlan, room: number, o: Go): Promise<KleinShape | null> {
   const f = fabricOf(net), s = springsFor(net, f, cfg, { bend: 2 }), g = net.graph, x = new Float64Array(3 * net.nParticles), l = p.line, body = g.pieces!.find((q) => q.name === 'Bottle')!, fun = g.pieces!.find((q) => q.name === 'Funnel')!;
   const idsOf = (r: number) => { const R = g.rounds[r], out: number[] = []; for (let i = R.first; i <= R.last; i++) if (f.used[i] && !(g.nodes[i].type === 'ch' && r === body.firstRound)) out.push(i); return out; };
   const ang = new Float64Array(net.nParticles), w = net.width[f.course[0]], h = net.height[f.course[0]];
@@ -78,7 +85,9 @@ export async function kleinShape(net: Network, cfg: SimConfig, p: KleinPlan, o: 
     ids.forEach((i, m) => set(i, t0 + (2 * Math.PI * m) / ids.length, l.r[r], l.z[r]));
   }
   // the slit opened into a round hole for the neck: the plane outside a slit laid over the plane outside a circle (Zhukovsky's map, backwards)
-  const sr = p.slit.round - 1, Rw = l.r[sr], zs = (l.z[sr - 1] + l.z[sr]) / 2, line = neckLine(l), c0 = (p.slit.wide * w) / 2, tall = (2 * (l.rn + 0.5 * h)) / c0;
+  const sr = p.slit.round - 1, Rw = l.r[sr], zs = (l.z[sr - 1] + l.z[sr]) / 2, line = neckLine(l), c0 = (p.slit.wide * w) / 2, P = line.at, k0 = P.findIndex((q, k) => k > P.length / 2 && q[0] < Rw), dx = P[k0][0] - P[k0 - 1][0], dz = P[k0][1] - P[k0 - 1][1],
+    // as high as the slanting neck is there, and round its middle
+    tall = (2 * (Math.min(2.2, Math.hypot(dx, dz) / Math.abs(dx)) * l.rn + room * h)) / c0, broad = Math.max(1, (2 * (l.rn + room * h)) / c0), lift = P[k0][1] - zs;
   const first = g.rounds[body.firstRound + p.slit.round - 1].first + p.slit.before, lipA = ang[first] - (0.5 * w) / Rw, mid = lipA + c0 / Rw;
   for (let r = 0; r < p.neckFrom - 1; r++) for (const i of idsOf(body.firstRound + r)) {
     let a = ang[i] - mid; a = Math.atan2(Math.sin(a), Math.cos(a)); const R = Math.hypot(x[3 * i], x[3 * i + 1]), X = (a * Rw) / c0, Y = (x[3 * i + 2] - zs) / c0;
@@ -86,7 +95,7 @@ export async function kleinShape(net: Network, cfg: SimConfig, p: KleinPlan, o: 
     // sqrt(ζ² − 1), the branch that is large where ζ is
     const u = X * X - Y * Y - 1, v = 2 * X * Y, m = Math.hypot(u, v); let p1 = Math.sqrt(Math.max(0, (m + u) / 2)), q1 = Math.sqrt(Math.max(0, (m - u) / 2)); if (v < 0) q1 = -q1; if (p1 * X + q1 * Y < 0 || (Math.abs(X) < 1e-9 && q1 * Y < 0)) { p1 = -p1; q1 = -q1; }
     if (Math.abs(p1 * X + q1 * Y) < 1e-9 && Y !== 0 && q1 * Y < 0) { p1 = -p1; q1 = -q1; }
-    const fade = Math.max(0, 1 - Math.max(0, Math.abs(a) - 0.7) / 0.7), nx = ((X + p1) * c0) / 2, ny = ((Y + q1) * c0) / 2, na = mid + a + fade * (nx / Rw - a), nz = x[3 * i + 2] + fade * (zs + tall * ny - x[3 * i + 2]);
+    const fade = Math.max(0, 1 - Math.max(0, Math.abs(a) - 0.7) / 0.7), nx = ((X + p1) * c0) / 2, ny = ((Y + q1) * c0) / 2, far = Math.hypot(nx, ny) / c0, near1 = 1 / Math.max(1, (2 * far) ** 2), na = mid + a + fade * ((nx * (1 + (broad - 1) * near1)) / Rw - a), nz = x[3 * i + 2] + fade * (zs + (1 + (tall - 1) * near1) * ny + lift / (1 + far * far) - x[3 * i + 2]);
     set(i, na, R, nz);
   }
   // round the neck's line, which bends in the plane of x and z
@@ -104,12 +113,12 @@ export async function kleinShape(net: Network, cfg: SimConfig, p: KleinPlan, o: 
   for (const i of shut) for (let d = 0; d < 3; d++) x[3 * i + d] = (x[3 * f.legs[i][0] + d] + x[3 * f.legs[i][1] + d]) / 2;
   const lips = new Map<number, number>(), hole = [Rw * Math.cos(mid), Rw * Math.sin(mid), zs];
   for (let r = 0; r < p.neckFrom - 1; r++) for (const i of idsOf(body.firstRound + r)) { const d = Math.hypot(x[3 * i] - hole[0], x[3 * i + 1] - hole[1], x[3 * i + 2] - hole[2]) / c0; if (d < 1.8) lips.set(i, d < 1 ? 0.02 : (d - 1) / 0.8); }
-  const tie = new Float64Array(net.nParticles).fill(0.02), to = x.slice(), near = neighbourhood(f, 3);
+  const tie = new Float64Array(net.nParticles).fill(0.02), to = x.slice(), near = neighbourhood(f, 2);
   let y: Float64Array = x, ok = true;
-  for (const [D, k] of [[0.45, 0.05], [0.8, 0.02]]) {
+  for (const [D, k] of [[0.7, 0.05], [KEPT, 0.02]]) {
     // (the lips of the slit are free to close round the neck)
     tie.fill(k); for (const [q, e] of lips) tie[q] = k * e;
-    const r = await settle({ springs: s, apart: new Apart(D * Math.min(w, h), near, f.used, 0.5), tie: { to, k: tie } }, y, { gtol: 2e-3, maxIter: 2500, pause: o.pause }); if (!r) return null; y = r.x; ok = r.ok; o.told?.(D);
+    const r = await settle({ springs: s, apart: new Apart(D * Math.min(w, h), near, f.used, 1.5), tie: { to, k: tie } }, y, { gtol: 2e-3, maxIter: 2500, pause: o.pause }); if (!r) return null; y = r.x; ok = r.ok; o.told?.(D);
   }
   rest(net, f, y);
   return { x: y, ok, fabric: f };

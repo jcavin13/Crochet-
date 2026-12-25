@@ -87,7 +87,9 @@ export async function handleShape(net: Network, cfg: SimConfig, p: HandlePlan, o
   p.handles.forEach((q, b) => {
     const P = pieces[1 + b], rounds = Array.from({ length: P.lastRound - P.firstRound + 1 }, (_, r) => ids(P.firstRound + r)), rows = rounds.length, A = mid(rounds[0].map((i) => f.legs[i][0])), B = mid(rounds[rows - 1].map((i) => f.legs[i][1])), r = (rounds[0].length * w) / (2 * Math.PI);
     const line: V[] = [], tan: V[] = [], out: V = unit([A[0], A[1], 0]), far = p.kind === 'mug' ? 0.62 * Math.abs(A[2] - B[2]) + 4 : 0;
-    for (let i = 0; i < rows; i++) { const t = (i + 0.7) / (rows + 0.4), a = Math.PI * t; line.push(p.kind === 'mug' ? [A[0] + 1.25 * far * Math.sin(a) * out[0], A[1] + 1.25 * far * Math.sin(a) * out[1], (A[2] + B[2]) / 2 + ((A[2] - B[2]) / 2) * Math.cos(a) * (1 + 0.25 * Math.sin(a))] : [A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1]), A[2] + t * (B[2] - A[2])]); }
+    // a bar leaves the ring straight from its wall, and only then turns to the other side
+    const wide = 0.7 * Math.hypot(...sub(A, B)), oa = unit([-A[0], -A[1], 0]), ob = unit([-B[0], -B[1], 0]), bar = (t: number): V => { const u = 1 - t, q = [u * u * (1 + 2 * t), u * u * t * wide, t * t * (3 - 2 * t), t * t * u * wide]; return [0, 1, 2].map((d) => q[0] * A[d] + q[1] * oa[d] + q[2] * B[d] + q[3] * ob[d]) as V; };
+    for (let i = 0; i < rows; i++) { const t = (i + 0.7) / (rows + 0.4), a = Math.PI * t; line.push(p.kind === 'mug' ? [A[0] + 1.25 * far * Math.sin(a) * out[0], A[1] + 1.25 * far * Math.sin(a) * out[1], (A[2] + B[2]) / 2 + ((A[2] - B[2]) / 2) * Math.cos(a) * (1 + 0.25 * Math.sin(a))] : bar(t)); }
     for (let i = 0; i < rows; i++) tan.push(unit(sub(line[Math.min(rows - 1, i + 1)], line[Math.max(0, i - 1)])));
     let a = unit(cross(tan[0], Math.abs(tan[0][2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])); const F: V[] = tan.map((t) => { const c = dot(a, t); return (a = unit([a[0] - c * t[0], a[1] - c * t[1], a[2] - c * t[2]])); });
     // the turn that brings a round nearest to the lips it is worked into, and which way round it goes

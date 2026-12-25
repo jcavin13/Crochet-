@@ -1,11 +1,12 @@
 /** Stuffed tubes: laid along a closed line, their ends sewn to each other; and the shaped ring, worked round and round its hole. */
 import type { SimConfig } from '../params';
 import type { Network } from '../sim/network';
+import { same } from '../sim/detmath';
 import { fabricOf, type Fabric } from './fabric';
 import type { P3 } from './measure';
 import { Rounds, type Rnd } from './rounds';
 import { bodyOf } from './inflate';
-import { Apart, neighbourhood, settle, springsFor, stretchOf, type MathSprings } from './solve';
+import { Apart, neighbourhood, settle, KEPT, springsFor, stretchOf, type MathSprings } from './solve';
 import { ropeLine, type KnotId } from './curves';
 
 type V = [number, number, number];
@@ -39,6 +40,8 @@ function packed(net: Network, f: Fabric, s: MathSprings, stretch: number): MathS
     // closed on itself: the last round is worked into the chain the first stands on
     const last = run[m - 1].ids, shut = m > 6 && f.legs[last[0]].length === 2 && f.legs[run[0].ids[0]]?.[0] === f.legs[last[0]][1]; a = b + 1;
     run.forEach((q, r) => {
+      // (an open end is worked round a slit, and lies as flat as the slit does)
+      if (!shut && (r < FLAT || r >= m - FLAT)) return;
       for (let v = 0; v < n; v++) {
         if (v < n / 2) add(q.ids[v], q.ids[(v + (n >> 1)) % n], d, CHORD);
         const at = (s: number) => (r + s < m ? run[r + s] : shut ? run[(r + s) % m] : undefined)?.ids;
@@ -52,18 +55,18 @@ function packed(net: Network, f: Fabric, s: MathSprings, stretch: number): MathS
   return { ...s, m, I: Int32Array.from([...s.I, ...I]), J: Int32Array.from([...s.J, ...J]), L: grow(s.L, L), kL: grow(s.kL, L.map((l, q) => k[q] / l)), slack: new Uint8Array(m) };
 }
 /** rounds of up to so many stitches count as a tube; the chords' stiffness beside k_course = 1 */
-const TUBE = 16, CHORD = 0.25, STRUT = 0.08;
+const TUBE = 16, CHORD = 0.25, STRUT = 0.08, FLAT = 3;
 
 /** Fills whatever closes in the net, from a given start. */
 export async function fillFrom(net: Network, f: Fabric, cfg: SimConfig, start: Float64Array, stretch: number, o: { pause?: () => Promise<boolean>; told?: (s: number) => void; bend?: number; /** held weakly where it was laid */ held?: number } = {}): Promise<{ x: Float64Array; ok: boolean; stretch: number } | null> {
-  const s = packed(net, f, springsFor(net, f, cfg, { bend: o.bend }), stretch), w = f.course.reduce((v, i) => v + Math.min(net.width[i], net.height[i]), 0) / f.course.length, apart = new Apart(0.8 * w, neighbourhood(f, 3), f.used, 0.5), body = bodyOf(f, start);
+  const s = packed(net, f, springsFor(net, f, cfg, { bend: o.bend }), stretch), w = f.course.reduce((v, i) => v + Math.min(net.width[i], net.height[i]), 0) / f.course.length, apart = new Apart(KEPT * w, neighbourhood(f, 2), f.used, 1), body = bodyOf(f, start);
   let x = start, had: [number, number] | null = null, now = 0, ok = true; body.V0 *= 1.1;
   for (let k = 0; k < 6; k++) {
     const r = await settle({ springs: s, apart, filled: [body], ...(o.held ? { tie: { to: start, k: new Float64Array(net.nParticles).fill(o.held) } } : {}) }, x, { gtol: k > 2 ? 1e-3 : 4e-3, maxIter: 2500, pause: o.pause });
     if (!r) return null; x = r.x; ok = r.ok; now = stretchOf(s, x, s.yarn); o.told?.((k + 1) / 6);
     if (Math.abs(now - stretch) < 0.004 && k > 0) break;
     const u = Math.log(body.V0), slope = had && Math.abs(u - had[0]) > 1e-6 ? Math.max(0.05, Math.min(1, (now - had[1]) / (u - had[0]))) : 1 / 3;
-    had = [u, now]; body.V0 = Math.exp(u + Math.max(-0.4, Math.min(0.4, (stretch - now) / slope)));
+    had = [u, now]; body.V0 = same(Math.exp(u + Math.max(-0.4, Math.min(0.4, (stretch - now) / slope))));
   }
   return { x, ok, stretch: now };
 }
@@ -72,7 +75,7 @@ export async function fillFrom(net: Network, f: Fabric, cfg: SimConfig, start: F
 export async function knotShape(net: Network, cfg: SimConfig, id: KnotId, o: { pause?: () => Promise<boolean>; told?: (s: number) => void } = {}): Promise<TubeShape | null> {
   const f = fabricOf(net), g = net.graph, pieces = g.pieces?.length ? g.pieces : [{ firstRound: 0, lastRound: g.rounds.length - 1 }], x = new Float64Array(3 * net.nParticles);
   const all = pieces.map((p) => roundsOf(net, f, p.firstRound, p.lastRound)), n = all[0][0].length, rows = all[0].length, w = net.width[all[0][0][0]], h = net.height[all[0][0][0]], R = (n * w) / (2 * Math.PI);
-  const lines = await ropeLine(id, rows, rows * h, 2 * R + 0.8 * w, { pause: o.pause }); if (!lines) return null; o.told?.(0.25);
+  const lines = await ropeLine(id, rows, rows * h, 2 * R + KEPT * h, { pause: o.pause }); if (!lines) return null; o.told?.(0.25);
   lines.forEach((line, k) => {
     const T = line.map((_, i) => unit([0, 1, 2].map((d) => line[(i + 1) % rows][d] - line[(i + rows - 1) % rows][d]) as unknown as P3));
     // a frame carried along without turning; what is missing when it comes round is shared out over all rounds

@@ -1,4 +1,5 @@
 /** Closed lines in space for tubes to follow: a ring, torus knots, the figure of eight, and links of two and three rings. */
+import { same } from '../sim/detmath';
 import type { P3 } from './measure';
 import { Apart, settle } from './solve';
 
@@ -17,8 +18,8 @@ export const KNOTS: readonly Knot[] = [
   { id: 'ring', rings: 1, rope: PI, marks: [1, 1], line: (_, t) => [cos(2 * PI * t), sin(2 * PI * t), 0] },
   { id: 'trefoil', rings: 1, rope: 16.372, marks: [3, 3], line: torus(2, 3, 1) },
   { id: 'trefoilleft', rings: 1, rope: 16.372, marks: [3, 3], line: mirrored(torus(2, 3, 1)) },
-  // the trefoil's outline, but the cord always lies on top of what was laid before: such a tangle is no knot at all
-  { id: 'unknot', rings: 1, rope: 15, marks: [1, 1], line: (_, t) => { const a = 2 * PI * (t + 0.0833), up = t < 0.9 ? t / 0.9 : (1 - t) / 0.1; return [(sin(a) + 2 * sin(2 * a)) / 3, (cos(a) - 2 * cos(2 * a)) / 3, 1.1 * (up - 0.5)]; } },
+  // the trefoil's outline, but the cord always lies on top of what was laid before: such a tangle is no knot at all. It comes down again in one of the three lobes, where nothing crosses
+  { id: 'unknot', rings: 1, rope: 16, marks: [1, 1], line: (_, t) => { const a = 2 * PI * (t + 0.29), e = (t - 0.752) / 0.248, up = t < 0.752 ? t / 0.752 : 1 - e * e * (3 - 2 * e); return [(sin(a) + 2 * sin(2 * a)) / 3, (cos(a) - 2 * cos(2 * a)) / 3, 1.1 * (up - 0.5)]; } },
   { id: 'eight', rings: 1, rope: 21.045, marks: [5, 1], line: (_, t) => { const a = 2 * PI * t, r = (2 + cos(2 * a)) / 2.4; return [r * cos(3 * a), r * sin(3 * a), 0.4 * sin(4 * a)]; } },
   { id: 'cinquefoil', rings: 1, rope: 23.601, marks: [5, 11], line: torus(2, 5, 1) },
   { id: 'seven', rings: 1, rope: 30.704, marks: [7, 43], line: torus(2, 7, 1, 0.36) },
@@ -53,7 +54,7 @@ export async function ropeLine(id: KnotId, points: number, length: number, thick
   const on = new Uint8Array(n).fill(1), held = id === 'unknot' ? new Float64Array(n).fill(0.3) : null;
   for (;;) {
     s = Math.max(1, s * 0.93);
-    const l = Float64Array.from(L, (v) => v * s), r = await settle({ springs: { n, m: I.length, I: Int32Array.from(I), J: Int32Array.from(J), L: l, kL: Float64Array.from(k, (v, q) => v / l[q]), slack: new Uint8Array(I.length) }, apart: new Apart(thick, near, on, 2), ...(held ? { tie: { to: Float64Array.from(x, (v) => (v / big) * ((s * step * points) / mean) * 0.92), k: held } } : {}) }, y, { gtol: s > 1 ? 1e-2 : 1e-3, maxIter: s > 1 ? 200 : 3000, pause: o.pause });
+    const l = Float64Array.from(L, (v) => same(v * s)), r = await settle({ springs: { n, m: I.length, I: Int32Array.from(I), J: Int32Array.from(J), L: l, kL: Float64Array.from(k, (v, q) => v / l[q]), slack: new Uint8Array(I.length) }, apart: new Apart(thick, near, on, 2), ...(held ? { tie: { to: Float64Array.from(x, (v) => (v / big) * ((s * step * points) / mean) * 0.92), k: held } } : {}) }, y, { gtol: s > 1 ? 1e-2 : 1e-3, maxIter: s > 1 ? 200 : 3000, pause: o.pause });
     if (!r) return null; y = r.x; if (s === 1) break;
   }
   return Array.from({ length: K.rings }, (_, q) => Array.from({ length: points }, (_, i) => [y[3 * (q * points + i)], y[3 * (q * points + i) + 1], y[3 * (q * points + i) + 2]] as P3));

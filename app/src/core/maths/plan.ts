@@ -22,7 +22,7 @@ export interface MathPlan { design: MathDesign; title: string; text: string; mak
 
 export const MATHS_SOURCE = 'generated (mathematical pieces)';
 export const DEFAULTS: Omit<MathDesign, 'piece'> = { size: 2, every: 4, curl: 2, form: 'lettuce', seed: 1, yarnId: paramsFile.default_set, colours: 'lagoon' };
-export const mathDesign = (piece: PieceId, over: Partial<MathDesign> = {}): MathDesign => ({ ...DEFAULTS, ...(piece === 'trumpet' ? { size: 1, every: 6 } : piece === 'hyperbolic' ? { size: 3 } : {}), colours: piece === 'coral' || piece === 'reef' ? 'reef' : 'lagoon', ...over, piece });
+export const mathDesign = (piece: PieceId, over: Partial<MathDesign> = {}): MathDesign => ({ ...DEFAULTS, ...(piece === 'trumpet' ? { size: 1, every: 6 } : piece === 'hyperbolic' ? { size: 3 } : piece === 'reef' ? { seed: 7 } : {}), colours: piece === 'coral' || piece === 'reef' ? 'reef' : 'lagoon', ...over, piece });
 /** The largest size of each piece. */
 export const mostOf = (p: PieceId): number => (p === 'hyperbolic' || p === 'trumpet' || p === 'coral' ? 5 : 3);
 const KNOT: Partial<Record<PieceId, KnotId>> = { unknot: 'unknot', trefoil: 'trefoil', trefoilleft: 'trefoilleft', eight: 'eight', hopf: 'hopf', solomon: 'solomon', borromean: 'borromean' };

@@ -10,6 +10,7 @@
 import type { SimConfig } from '../params';
 import type { Network } from '../sim/network';
 import { Lbfgs, springEnergy, type SpringSet } from '../sim/lbfgs';
+import { same } from '../sim/detmath';
 import type { Fabric } from './fabric';
 
 export interface MathSprings extends SpringSet { /** the fabric proper: along the rounds and up the stitches */ yarn: number[] }
@@ -59,6 +60,11 @@ export function neighbourhood(f: Fabric, steps: number): Int32Array[] {
 }
 const holds = (a: Int32Array, v: number) => { let lo = 0, hi = a.length - 1; while (lo <= hi) { const m = (lo + hi) >> 1; if (a[m] === v) return true; if (a[m] < v) lo = m + 1; else hi = m - 1; } return false; };
 
+/**
+ * How far apart places are kept that are not neighbours, in stitches. A place opposite the middle of a cell of the mesh is 0.71 of a stitch from its
+ * corners when it touches the fabric; so 1.25 leaves about the thickness of the yarn between two layers.
+ */
+export const KEPT = 1.25;
 /** Keeps places of the fabric apart that are not neighbours. The pairs are looked up again whenever something has moved half the margin. */
 export class Apart {
   private pairs: Int32Array = new Int32Array(0);
@@ -148,8 +154,17 @@ export function objective(t: Terms) {
 }
 /** Runs a solve in steps of at most `ms`, so that a page or a worker can answer in between. */
 export async function settle(t: Terms, x: Float64Array, o: { gtol?: number; maxIter?: number; pause?: () => Promise<boolean>; ms?: number } = {}): Promise<{ x: Float64Array; iterations: number; ok: boolean } | null> {
-  const opt = new Lbfgs(objective(t), x, { gtol: o.gtol ?? 1e-3, maxIter: o.maxIter ?? 4000, m: 12, maxLs: 30, strict: true });
-  if (!o.pause) opt.run(); else while (opt.run(performance.now() + (o.ms ?? 40)) === 'running') if (!(await o.pause())) return null;
+  // Fabric that is pushed apart could still be carried through fabric in one long step. So no place may go further in a step than a third of the
+  // distance kept; a longer try counts as endless energy, and the solver shortens it.
+  const D = t.apart ? Math.min(...('length' in t.apart ? t.apart : [t.apart]).map((a) => a.D)) : Infinity, most = (D / 3) ** 2, from = new Float64Array(x.length), E = objective(t); let free = true;
+  const guarded = (y: Float64Array, g: Float64Array): number => { if (!free) for (let q = 0; q < y.length; q += 3) { const a = y[q] - from[q], b = y[q + 1] - from[q + 1], c = y[q + 2] - from[q + 2]; if (!(a * a + b * b + c * c <= most)) { g.fill(0); return Infinity; } } return E(y, g); };
+  // (the start is rounded, so that the last digit of a sine, which differs between browsers, does not decide where a piece comes to rest)
+  const opt = new Lbfgs(guarded, Float64Array.from(x, same), { gtol: o.gtol ?? 1e-3, maxIter: o.maxIter ?? 4000, m: 12, maxLs: 30, strict: true });
+  let due = performance.now() + (o.ms ?? 40);
+  while (opt.status === 'running') {
+    from.set(opt.x); free = D === Infinity; opt.iterate();
+    if (o.pause && performance.now() > due) { if (!(await o.pause())) return null; due = performance.now() + (o.ms ?? 40); }
+  }
   return { x: opt.x, iterations: opt.iter, ok: opt.status === 'converged' };
 }
 /** Mean stretch over the given springs. */

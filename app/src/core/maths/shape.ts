@@ -4,7 +4,7 @@ import { compilePattern } from '../notation';
 import { simConfig } from '../params';
 import { buildNetwork, type Network } from '../sim';
 import { bandShape } from './band';
-import { fabricOf, topologyOf, type Fabric, type Topology } from './fabric';
+import { cutsOf, fabricOf, topologyOf, type Fabric, type Topology } from './fabric';
 import { grow } from './grow';
 import { handleShape } from './handles';
 import { inflate } from './inflate';
@@ -28,6 +28,8 @@ export interface Numbers {
   /** size over all, mm: longest, middle, shortest */
   size: [number, number, number];
   stitches: number;
+  /** places where one face of the fabric passes through another that it does not touch: 0 when nothing goes through anything */
+  passes: number;
 }
 export interface Shaped { network: Network; positions: Float32Array; up: [number, number, number]; numbers: Numbers; placed: Placed[]; settled: boolean }
 
@@ -66,7 +68,7 @@ export async function shapeOf(plan: MathPlan, o: { pattern?: Pattern; pause?: ()
     const h = plan.params.stitches.sc.height, R = radiusOf(plan.design.every, h), n = g.rounds.length, from = plan.design.piece === 'trumpet' ? 3 : 1;
     curve = { theory: -1 / (R * R), measured: curvature(fabric, x, fabric.course.filter((i) => g.nodes[i].round >= from && g.nodes[i].round < n - 1)).mean, radius: R };
   }
-  return { network: portable(drawn(net, fabric)), positions: Float32Array.from(x), up, placed, settled: ok, numbers: { topology: { ...counts, edges: rims.length, edgeStitches: rims.map((r) => r.length) }, links, linkOf: what, knot, curvature: curve, size: sizeOf(x, net.nNodes, up), stitches: fabric.course.length } };
+  return { network: portable(drawn(net, fabric)), positions: Float32Array.from(x), up, placed, settled: ok, numbers: { topology: { ...counts, edges: rims.length, edgeStitches: rims.map((r) => r.length) }, links, linkOf: what, knot, curvature: curve, size: sizeOf(x, net.nNodes, up), stitches: fabric.course.length, passes: cutsOf(fabric, x) } };
 }
 /** From the first ring to the middle of the whole. */
 function standing(net: Network, x: Float64Array): [number, number, number] {

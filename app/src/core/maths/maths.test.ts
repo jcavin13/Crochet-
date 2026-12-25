@@ -100,6 +100,23 @@ describe('constant curvature', () => {
   });
 });
 
+describe('nothing passes through anything', () => {
+  /** knots, links and hands, read from the finished stitches: the middle of every round of a tube, the edge stitches of a band */
+  const KNOT: Partial<Record<PieceId, [number, number, string | null]>> = {
+    mobius: [1, 1, '1'], trefoilband: [3, 3, 't + t³ − t⁴'], seifert: [3, 3, 't + t³ − t⁴'], unknot: [1, 1, '1'], trefoil: [3, 3, 't + t³ − t⁴'], trefoilleft: [3, 3, '−t⁻⁴ + t⁻³ + t⁻¹'], eight: [5, 1, 't⁻² − t⁻¹ + 1 − t + t²'], borromean: [16, 1, '−t⁻³ + 3t⁻² − 2t⁻¹ + 4 − 2t + 3t² − t³'],
+  };
+  const LINKS: Partial<Record<PieceId, number[]>> = { half: [2], third: [1], hopfband: [1], hopf: [1], solomon: [2], borromean: [0, 0, 0], trousers: [0, 0, 0] };
+  it.each(PIECES.filter((p) => p !== 'reef'))('%s: no face of the solved fabric cuts another, in any size, and it is still what it was', async (piece) => {
+    for (let size = 1; size <= Math.min(3, mostOf(piece)); size++) {
+      const n = (await shapeOf(planMaths(mathDesign(piece, { size }))))!.numbers, k = KNOT[piece];
+      expect({ size, passes: n.passes }).toEqual({ size, passes: 0 });
+      if (k) expect({ size, knot: [n.knot!.determinant, n.knot!.at2, n.knot!.jones] }).toEqual({ size, knot: k });
+      if (LINKS[piece]) expect({ size, links: n.links.map((l) => Math.abs(l.times)) }).toEqual({ size, links: LINKS[piece] });
+    }
+  });
+  it('corals make room for each other; only where one is sewn on may a few faces touch the rock', async () => { for (const seed of [1, 7]) expect((await shapeOf(planMaths(mathDesign('reef', { seed }))))!.numbers.passes).toBeLessThanOrEqual(8); });
+});
+
 describe('the shapes keep what was worked', () => {
   const at = async (p: PieceId, size = 1) => (await shapeOf(planMaths(mathDesign(p, { size }))))!;
   it('Möbius: the edge goes once round the middle line, and is no knot; three half twists tie it into a trefoil', async () => {

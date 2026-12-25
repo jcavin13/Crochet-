@@ -10,6 +10,7 @@
  * Unlike core/sim/closedSurface.ts (one ball-like piece in rounds), this takes bands, rings, tubes closed on themselves and one-sided pieces.
  */
 import type { Graph } from '../graph';
+import { selfCrossings, type ClosedSurface } from '../sim/closedSurface';
 import type { Network } from '../sim/network';
 
 export type EdgeKind = 'course' | 'wale';
@@ -186,3 +187,6 @@ export function topologyOf(f: Fabric): Topology {
   const V = corners.size, E = sides.size, F = f.faces.length, euler = V - E + F;
   return { corners: V, edges: E, faces: F, euler, rims, pieces: o.pieces, twoSided: o.twoSided, faults, genus: o.twoSided ? (2 * o.pieces - euler - rims.length) / 2 : 2 * o.pieces - euler - rims.length };
 }
+
+/** Pairs of triangles of the finished fabric that go through each other without sharing a corner: 0 when nothing passes through anything. */
+export const cutsOf = (f: Pick<Fabric, 'tri'>, x: ArrayLike<number>): number => selfCrossings({ tri: f.tri, lids: [], rounds: [], spiral: [], end: 'sewn' } satisfies ClosedSurface, x);

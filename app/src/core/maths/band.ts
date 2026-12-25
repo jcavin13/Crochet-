@@ -55,7 +55,7 @@ export async function bandShape(net: Network, cfg: SimConfig, plan: readonly Ban
       const l = f.legs[i][0]; if (i < ring[0] || i >= end || !(inside.has(l) || side.has(l))) continue;
       const a = g.nodes[i].into[0]; side.set(i, side.get(l) ?? ('node' in a && a.part === 'base' ? -1 : 1)); u.set(i, u.get(l)!); v.set(i, v.get(l)! + side.get(i)! * h);
     }
-    const lo = Math.min(...v.values()), hi = Math.max(...v.values()), cut = p.turns === 2, R = (first.around * w) / (2 * Math.PI) * (cut || plan.length > 1 && p.link === undefined ? 1.06 : 1), k = cut ? 1 : p.halfTwists;
+    const lo = Math.min(...v.values()), hi = Math.max(...v.values()), cut = p.turns === 2, R = ((first.around / first.turns) * w) / (2 * Math.PI) * (cut || plan.length > 1 && p.link === undefined ? 1.06 : 1), k = cut ? 1 : p.halfTwists;
     for (const [i, t] of u) {
       const a = 2 * Math.PI * t * p.turns, q = cut ? p.from + v.get(i)! : v.get(i)! - (lo + hi) / 2, c = (hand * k * a) / 2 + 0.6, r = R + 0.98 * q * Math.cos(c), P = [r * Math.cos(a), r * Math.sin(a), q * Math.sin(c)];
       // the bands of a chain stand crosswise to each other, a little over a radius apart

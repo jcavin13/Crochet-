@@ -17,6 +17,7 @@ try {
   br = await chromium.launch(); mkdirSync(OUT, { recursive: true });
   const page = await (await br.newContext({ viewport: { width: 1130, height: 800 }, serviceWorkers: 'block', reducedMotion: 'reduce' })).newPage();
   await page.goto(`${url}#/maths`); await page.waitForSelector('.an-card', { timeout: 60000 });
+  await page.addStyleTag({ content: '.ms-stage .an-round, .ms-stage .an-stage__busy { display: none !important; }' });
   const names = await page.locator('.an-card').evaluateAll((els) => els.map((e) => e.dataset.id));
   for (const id of names) {
     if (only.length && !only.includes(id)) continue;
