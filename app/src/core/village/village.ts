@@ -8,8 +8,8 @@ import { SNOWS, TILES, type HouseDesign, type HouseKind, type PieceDesign } from
 export interface Stand { id: string; piece: number; x: number; z: number; turn: number }
 export interface Village { title: string; pieces: PieceDesign[]; stands: Stand[]; /** the number it was drawn from */ seed?: number }
 
-/** 0 until the release: the villages of "Surprise me" may still change. */
-export const VILLAGE_GENERATOR_VERSION = 0;
+/** Released 2026-12-25: a number gives the same house and the same village for good (release.test.ts). */
+export const VILLAGE_GENERATOR_VERSION = 1;
 
 type Put = [d: PieceDesign, x: number, z: number, turn?: number];
 /** Builds a village from what stands where; equal designs become one piece made several times. The snow lies in the middle. */

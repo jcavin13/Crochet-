@@ -26,8 +26,8 @@ describe('who comes from whom', () => {
 });
 
 describe('a litter of animals', () => {
-  it('version 0: golden hashes (they may change until the release; then the generator gets its next number)', () => {
-    expect(BREED_VERSION).toBe(0);
+  it('version 1: golden hashes (a change means that other babies are born: undo it, or give the generator its next number)', () => {
+    expect(BREED_VERSION).toBe(1);
     expect([['dragon', 'bunny', 3], ['octopus', 'bear', 1], ['whale', 'sheep', 2], ['turtle', 'elephant', 1]].map(([a, b, n]) => litter(a as Species, b as Species, n as number).map((x) => `${x.design.title} ${fnv1a(planAnimal(x.design).text)}`))).toMatchInlineSnapshot(`
       [
         [
@@ -115,7 +115,7 @@ describe('a litter of animals', () => {
 
 describe('a litter of doilies', () => {
   const P = paramSetById(DOILY_THREAD)!, young = (a: string, b: string, n: number) => [...doilyLitter(firstDoily(a)!, firstDoily(b)!, n)];
-  it('version 0: golden hashes', () => { expect(([['irish-rose', 'spiderweb', 1], ['leaf-rosette', 'shell-fan', 1]] as [string, string, number][]).map(([a, b, n]) => young(a, b, n).map((x) => `${x.title} ${fnv1a(x.result.text)}`))).toMatchInlineSnapshot(`
+  it('version 1: golden hashes', () => { expect(([['irish-rose', 'spiderweb', 1], ['leaf-rosette', 'shell-fan', 1]] as [string, string, number][]).map(([a, b, n]) => young(a, b, n).map((x) => `${x.title} ${fnv1a(x.result.text)}`))).toMatchInlineSnapshot(`
     [
       [
         "Irish Web 11a5d55f",

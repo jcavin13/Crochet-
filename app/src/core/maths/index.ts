@@ -12,5 +12,5 @@ export { CORAL_FORMS, type CoralForm } from './coral';
 export { DEFAULTS, MATHS_SOURCE, mathDesign, mostOf, planMaths, readSource, settled, type MathPlan } from './plan';
 export { shapeOf, type Numbers, type Shaped } from './shape';
 export { factsOf, type Fact } from './facts';
-/** A reef's number gives the same reef only within one version of the app until it is released (seed contract, decision 65). */
-export const MATHS_GENERATOR_VERSION = 0;
+/** A reef's number gives the same reef for good: released 2026-12-25 (seed contract, decision 65; release.test.ts). */
+export const MATHS_GENERATOR_VERSION = 1;

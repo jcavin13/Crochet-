@@ -4,7 +4,7 @@
  * `dragon.bunny.12-3.octopus.5-1` the first one that baby has with the octopus in litter 5. So a link of a few words is enough to have the same baby
  * again anywhere, and the family tree needs no list of its own.
  */
-export const BREED_VERSION = 0;
+export const BREED_VERSION = 1;
 export const LITTER = 6;
 /** Litters are numbered from 1 to this. */
 export const LAST_LITTER = 9999;

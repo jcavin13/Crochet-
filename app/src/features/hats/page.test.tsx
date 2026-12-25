@@ -128,7 +128,7 @@ describe('the hat page', () => {
     expect(src).toMatch(/bucket: BRIM_3D, sun: BRIM_3D/); expect(src).toContain('The brim is drawn even all round'); expect(src).toContain('which are not measured'); expect(src).toContain('brim={brimRound(plan)}');
     // the number goes all the way to the solver
     expect(readFileSync(fileURLToPath(new URL('FilledOut.tsx', import.meta.url)), 'utf8')).toContain('brim={brim}');
-    const view = readFileSync(fileURLToPath(new URL('../sim/SimView.tsx', import.meta.url)), 'utf8'); expect(view).toMatch(/const brim = props\.brim \?\? /); expect(view).toMatch(/stuffOptions\(stuff\), \.\.\.\(brim \? \{ brim \}/); expect(view).toContain('closedParts(network, stuff.sewn, simConfig, brim)');
+    const view = readFileSync(fileURLToPath(new URL('../sim/SimView.tsx', import.meta.url)), 'utf8'); expect(view).toMatch(/const brim = props\.brim \?\? /); expect(view).toMatch(/stuffOptions\(stuff, pattern\.meta\.source\), \.\.\.\(brim \? \{ brim \}/); expect(view).toContain('closedParts(network, stuff.sewn, simConfig, brim)');
     // the 3D page says the same of a saved hat as this page does
     for (const w of [BRIM_3D, ...Object.values(EDGE_3D), FLAPS_3D]) expect(src).toContain(w);
   });
