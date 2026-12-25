@@ -4,6 +4,8 @@ import type { Def, Site } from './maker';
 import { along, at, both, CLOSE, explain, FIRM, FLAT, LIGHT, moved, RAD, spanOf, whole, type Placed, type Stage, type Ways } from './stage';
 import { nearest, noRoom, Room, steps, upTo, type Thing } from './room';
 import { same } from '../sim/detmath';
+import { kindOf, plainFace } from './looks';
+import { spout } from './limbs';
 import type { Extra, Role } from './types';
 
 export const eyeSize = (mm: number) => Math.max(5, Math.min(24, Math.round(mm)));
@@ -47,6 +49,14 @@ export function face(on: Stage) {
   if (has('horns')) horns(g);
   if (has('tusks')) tusks(g);
   if (has('cheeks')) cheeks(g);
+  // (a whale's is put on when its tail is there)
+  if (d.cross && has('spout') && d.posture !== 'low') topSpout(g);
+}
+/** Water out of the top of any other head, where ears and horns leave it room. */
+function topSpout(g: Face) {
+  const { m, head, room } = g, it = room.disc('spout', room.at(head.down ? 1 : head.hi, Math.PI), 1.6 * m.w);
+  if (room.free(it) < CLEAR * m.w) { g.m.notes.push({ by: 'extras', what: 'spout', why: 'The ears or horns leave no room for a water spout, so it is left out.' }); return; }
+  spout({ ...g, body: head }, g.d.posture === 'arms' ? 0.8 : 0.46);
 }
 const leave = (g: Face, what: Extra, word: string, by: string[]) => { g.m.notes.push({ by: 'extras', what, why: noRoom(word, by) }); };
 
@@ -93,7 +103,7 @@ function patches(g: Face, mm: number) {
 
 /** … with even rounds added at its open end */
 const atLeast = (n: number, counts: number[]) => [...counts, ...Array(Math.max(0, n - counts.length)).fill(counts[counts.length - 1])];
-const noseKey = (g: Stage) => (['bunny', 'cat', 'mouse'].includes(g.d.species) ? 'D' : 'K');
+const noseKey = (g: Stage) => (['bunny', 'cat', 'mouse'].includes(kindOf(g.d, g.d.muzzle === 'none' ? 'head' : 'muzzle')) ? 'D' : 'K');
 
 /** The rounds of what is in the middle of the face, from its front. */
 function middleCounts(g: Stage): number[] {
@@ -113,7 +123,7 @@ type Dot = readonly [round: number, st: number];
 function ownFace(g: Face): { nose?: Dot[]; mouth: Dot[][] } {
   const { d, L, m, head } = g;
   if (d.extras.includes('eyebumps')) return { mouth: [smile(g, head, ...g.smile)] };
-  if (d.posture === 'low' || d.posture === 'arms') return { mouth: [d.species === 'whale' ? smile(g, head, L.eyeUp - 17, 24) : smile(g, head, L.eyeUp - 12, 11)] };
+  if (plainFace(d)) return { mouth: [kindOf(d, 'head') === 'whale' ? smile(g, head, L.eyeUp - 17, 24) : smile(g, head, L.eyeUp - 12, 11)] };
   const down = head.down ? 1 : -1, r = m.slope(head, L.eyeUp - 13), mid = (k: number): Dot => [r + k * down, m.mid(head, r + k * down)], [l, q] = m.pair(head, r, 7 * RAD), [a, b] = m.pair(head, r + 2 * down, 12 * RAD);
   return { nose: [[r, l], [r, q], mid(1)], mouth: [[mid(1), mid(3)], [[r + 2 * down, a], mid(3), [r + 2 * down, b]]] };
 }
@@ -138,12 +148,12 @@ function muzzle(g: Face) {
       return;
     }
     case 'round': case 'pointed': {
-      const pointed = d.muzzle === 'pointed', role: Role = d.species === 'mouse' || d.species === 'dragon' ? 'main' : 'light';
+      const pointed = d.muzzle === 'pointed', kind = kindOf(d, 'muzzle'), role: Role = kind === 'mouse' || kind === 'dragon' ? 'main' : 'light';
       const def = m.def('Muzzle', counts, role, { before: ['The muzzle, from its middle out.', `${LIGHT} Leave a long end for sewing.`] });
       m.make('Muzzle', def);
       const s = m.site('Muzzle', def, -1, Math.min(counts.length, 3)), where = front('Muzzle', def, at(s.spot, 'top'));
       explain(m, `Muzzle: pin its open edge ${where}, with the start of its rounds at the bottom. Sew it on all round, and stuff it before you close the last gap.`);
-      if (d.species === 'dragon') nostrils(g, s, 'Muzzle', 3, 30); else noseAndMouth(g, s, pointed);
+      if (kind === 'dragon') nostrils(g, s, 'Muzzle', 3, 30); else noseAndMouth(g, s, pointed);
       return;
     }
     case 'snout': {
@@ -272,7 +282,7 @@ function ears(g: Face) {
   const P = m.params, k = d.proportions.ears, long = L.earL * hw * k, wide = Math.min(L.earW * hw * k, 0.92 * m.tall(head));
   const make = (counts: number[], role: Parameters<typeof m.def>[2], what: string) => { const def = m.def('Ear', counts, role, { flat: true, before: [what, FLAT] }), [l, r] = both(m, 'ear', def); return { def, l, r, edge: (def.rings[counts.length - 1].count / 2) * m.w }; };
   if (d.ears === 'floppy') {
-    const e = make(flatCounts(long, (t) => wide * (t < 0.35 ? Math.sin((t / 0.35) * 0.5 * Math.PI) ** 0.6 : 1 - 0.42 * ((t - 0.35) / 0.65)), P), d.species === 'dog' || d.extras.includes('wool') ? 'dark' : 'main', 'An ear, from its rounded tip up.');
+    const e = make(flatCounts(long, (t) => wide * (t < 0.35 ? Math.sin((t / 0.35) * 0.5 * Math.PI) ** 0.6 : 1 - 0.42 * ((t - 0.35) / 0.65)), P), kindOf(d, 'ears') === 'dog' || d.extras.includes('wool') ? 'dark' : 'main', 'An ear, from its rounded tip up.');
     const r = m.slope(head, L.earUp), span = spanOf(m, head, e.def), own = d.extras.includes('eyebumps') || d.extras.includes('horns') ? 108 : 88;
     const { got: a } = nearest(upTo(28, 4).map((more) => ({ way: more, make: () => along(m, head, r, (own + more) * RAD, span) })), (t) => room.free(...hanging(g, e.def, r, t)), CLEAR * m.w);
     room.put(...hanging(g, e.def, r, a));
@@ -283,7 +293,7 @@ function ears(g: Face) {
   let e: ReturnType<typeof make>, cupped = true, deg = L.earUp, ways: Ways | undefined, angle = 92;
   switch (d.ears) {
     case 'round': e = make(flatCounts(long, discWidth(wide, long), P), 'main', 'An ear, from its top edge down.'); break;
-    case 'pointed': e = make(pointCounts(long, wide, P), d.species === 'fox' ? (i, n) => (i < n * 0.4 ? 'dark' : 'main') : 'main', 'An ear, from its point down.'); ways = d.species === 'pig' ? ['forwards', 'up'] : ['up']; break;
+    case 'pointed': e = make(pointCounts(long, wide, P), kindOf(d, 'ears') === 'fox' ? (i, n) => (i < n * 0.4 ? 'dark' : 'main') : 'main', 'An ear, from its point down.'); ways = kindOf(d, 'ears') === 'pig' ? ['forwards', 'up'] : ['up']; break;
     case 'long': e = make(flatCounts(long, (t) => wide * (t < 0.55 ? 0.2 + 0.8 * Math.sin((t / 0.55) * 0.5 * Math.PI) ** 0.8 : 1 - 0.35 * ((t - 0.55) / 0.45) ** 1.3), P), 'main', 'An ear, from its tip down.'); ways = ['up']; angle = 96; break;
     case 'big': e = make(flatCounts(long, discWidth(wide, long * 1.05), P), 'main', 'An ear, from its outer edge in.'); cupped = false; angle = 98; break;
     default: e = make(flatCounts(long, (t) => wide * Math.sin(Math.PI * (0.06 + 0.86 * t)) ** 0.7, P), d.extras.includes('wool') ? 'dark' : 'main', 'An ear, from its tip in.'); ways = ['out']; angle = 88;

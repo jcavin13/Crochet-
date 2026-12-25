@@ -22,9 +22,23 @@ export const EXTRAS = ['belly', 'cheeks', 'whiskers', 'innerears', 'horns', 'spi
 export type EarKind = (typeof EARS)[number];
 export type MuzzleKind = (typeof MUZZLES)[number];
 export type ArmKind = (typeof ARMS)[number];
-export type LegKind = (typeof LEGS)[number];
+/** `eight` and `shell` are not offered for an animal of one kind: only a baby of two kinds (`Cross`) has them where they do not belong. */
+export type LegKind = (typeof LEGS)[number] | 'eight';
 export type TailKind = (typeof TAILS)[number];
-export type Extra = (typeof EXTRAS)[number];
+export type Extra = (typeof EXTRAS)[number] | 'shell';
+
+/** The parts a baby can have from one parent or the other (core/breed). */
+export const PARTS = ['head', 'body', 'ears', 'muzzle', 'arms', 'legs', 'tail'] as const;
+export type Part = (typeof PARTS)[number];
+/**
+ * A baby of two kinds: whose each part is. It brings its measures and its markings along, and what only one kind has on its own (eight arms, a
+ * shell, a tail fin, a water spout, ears on an octopus) may be there. `species` is the kind the body comes from.
+ */
+export interface Cross {
+  parts: Record<Part, Species>;
+  /** parts worked in the colour `dark` (the other parent's) where they would be in the main one */
+  second?: Part[];
+}
 
 /** What each yarn is for. Only the ones a design uses are listed in the pattern. */
 export const ROLES = ['main', 'light', 'dark', 'accent', 'blush', 'thread'] as const;
@@ -37,6 +51,8 @@ export interface Proportions { head: number; body: number; ears: number; muzzle:
 export interface AnimalDesign {
   title: string;
   species: Species;
+  /** a baby of two kinds */
+  cross?: Cross;
   /** Height as it sits or stands, to the top of the head: ears, horns and a raised tail not counted. */
   sizeCm: number;
   yarnId: string;
