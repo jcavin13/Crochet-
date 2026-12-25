@@ -259,7 +259,8 @@ export class GrowStage {
     light(this.key, -0.55, 0.75, 0.62); light(this.fill, 0.7, -0.35, 0.7);
     this.tools(t, !!undo, { s, u, b, c, d, aspect, above: val(6) }, height);
     let more = this.yarn.update(cam, height);
-    for (let k = 0; whole && more && k < 60; k++) more = this.yarn.update(cam, height);
+    // (once more when the detail has changed: how much fits is known only when it is there)
+    for (let k = 0, had = -1; whole && k < 60 && (more || had !== this.yarn.stats.triangles); k++) { had = this.yarn.stats.triangles; more = this.yarn.update(cam, height); }
     this.gl.render(this.scene, cam);
     return more;
   }

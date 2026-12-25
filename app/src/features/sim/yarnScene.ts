@@ -93,6 +93,8 @@ class Points {
     range(this.occ, 4);
     for (const g of this.geo.values()) g.instanceCount = this.segments;
   }
+  /** the part of it that is drawn, 0…1 */
+  get share() { return this.tubes.points < 2 ? 1 : this.segments / (this.tubes.points - 1); }
   get segments() { return Math.max(0, Math.min(this.cut, this.tubes.points) - 1); }
 
   paint(rgb: Uint8Array) {
@@ -341,7 +343,7 @@ export class YarnScene {
     const ball = new THREE.Sphere(), eye = new THREE.Vector3();
     const px = this.groups.map((g) => (view.intersectsSphere(ball.set(eye.copy(g.sphere.center).add(g.mesh.position), g.sphere.radius))
       ? (this.model.r * scale) / Math.max(camera.near, g.box.distanceToPoint(eye.copy(camera.position).sub(g.mesh.position))) : 0));
-    const want = chooseDetail(px, this.groups.map((g) => g.simple.segments), (k) => this.groups[k].full?.segments ?? GUESS * this.groups[k].nodes.length, this.budget);
+    const want = chooseDetail(px, this.groups.map((g) => g.simple.segments), (k) => this.groups[k].full?.segments ?? GUESS * this.groups[k].nodes.length * this.groups[k].simple.share, this.budget);
     let spent = 0, more = false;
     this.groups.forEach((g, k) => {
       let l = want[k];
