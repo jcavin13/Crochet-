@@ -135,6 +135,8 @@ and shows sixteen pictures: the best start of a page in the app and the model fo
 
 ## The proposal (`design-moves`): what there is to decide
 
+**Decided on 2026-12-25 by the owner:** all of it, and "Amigurumi" keeps its name (decision 151). What follows is the proposal as it was put.
+
 | | Proposal | Recommendation |
 |---|---|---|
 | 1 | **Home** begins with what one was counting, then my patterns with pictures, then eight pictures of things to make with a search, then "Have a pattern already?" (paste, write, open a file), then short rows: examples, lace balls, vintage. For somebody new it begins with the question and the pictures. A saved pattern shows the piece: the picture of its design, that design's quick drawing, or a sketch from its stitch counts (a hat from the side, a blanket as its stripes); the disc of dots only where there is nothing else | Take it. The other way, a Home that is only the pictures, hides one's own work |

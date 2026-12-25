@@ -7,7 +7,7 @@
 export * from './types';
 export { animal, coloursOf, LOOKS, ROLE_KEY, type Look } from './looks';
 export { needsOf, type Needs } from './needs';
-export { randomAnimal, type AnimalKeep } from './random';
+export { ANIMAL_GENERATOR_VERSION, randomAnimal, type AnimalKeep } from './random';
 export { setsOf, type ColourSet } from './sets';
 export { planAnimal } from './plan';
 export { choose, offersOf, refusal, settled, type Choice, type LeftOut, type Offers } from './choices';

@@ -61,7 +61,7 @@ export type LaceKind = (typeof LACE_KINDS)[number]['kind'];
  * What the page of the amigurumi shapes (/amigurumi) is called in the menu, on its page, on the Design page and in the search. To call it
  * "Amigurumi" again, write that here; the words beside the name follow by themselves.
  */
-export const SHAPES_NAME: string = 'Stuffed shapes';
+export const SHAPES_NAME: string = 'Amigurumi';
 /** What it makes, with the word "amigurumi" where the name does not say it. */
 export const SHAPES_SAY = /amigurumi/i.test(SHAPES_NAME) ? 'Balls, eggs, cones and bodies' : 'Amigurumi balls, eggs, cones and bodies';
 
