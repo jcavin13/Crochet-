@@ -1,38 +1,27 @@
 /** The designer of lace shawls (#/shawls): a shape, a filling, a border and a yarn, drawn at once, pinned out in 3D, and written out. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DesignerHeader } from '@/app/DesignerHeader';
+import { DesignerShell, elsewhere, KeptFold, TAB_WORDS } from '@/app/DesignerShell';
+import { readText } from '@/app/PatternToRead';
 import type { GeneratorCall } from '@/app/frozen/key';
-import { inTerms, SHAWL_GENERATOR_VERSION, type ShawlDesign } from '@/core/shawl';
-import { SurpriseAgain, SurpriseStrip, useInSight, type Lucky, type LuckyWords } from '@/features/balls/Start';
+import { inTerms, SHAPES, SHAWL_GENERATOR_VERSION, type ShawlDesign } from '@/core/shawl';
+import { Paper } from '@/features/balls/Results';
+import { SeedNote } from '@/features/designer/contract';
 import { useSaveOpen } from '@/features/designer/DoilyDesigner';
 import { historyOf, record, redo, undo, type History } from '@/features/designer/history';
-import { Button, Page, toast } from '@/ui';
+import { toast } from '@/ui';
 import { Controls } from './Controls';
-import { Results, type ResultTab } from './Results';
-import { ShawlPicture } from './ShawlPicture';
-import { Facts, Notes, Stage } from './Stage';
-import { Cards, ShapeBar } from './Start';
-import { cleanTitle, designOf, GENERATOR, keepOf, SETTLED, settle, surprised, withStyle, type Settled, type ShawlsState } from './state';
+import { Chart, PlanPaper, PlanTab, PrintSheet, Written, Yarns, type ShawlTab } from './Results';
+import { Corner, Line, Notes, Stage, useStage } from './Stage';
+import { Designs, keptOf, ShapeBar, type Lucky } from './Start';
+import { cleanTitle, designOf, GENERATOR, keepOf, surprised, withStyle, type ShawlsState } from './state';
 import { useShawl, useSurprises, type Near, type Shown } from './useShawl';
-import { across, BORDER_WORDS, ideaWord, long, SHAPE_WORDS, SIZE_WORDS, YARN_WORDS } from './words';
+import { SHAPE_WORDS } from './words';
 
 /** Changes of one control within this time are one step for Undo (dragging a slider, typing a name). */
 const TOGETHER_MS = 900;
 
 /** What a saved pattern keeps beside its text: the design with its number, and the version of the designer that made it. */
 export const callOf = (s: ShawlsState): GeneratorCall => ({ generator: GENERATOR, input: { design: designOf(s), terms: s.terms, version: SHAWL_GENERATOR_VERSION } });
-
-const LUCK: LuckyWords = { fresh: 'A new shawl at every press.', stop: 'Stop drawing and keep this shawl', before: 'Back to the shawl before', looking: () => 'Drawing a shawl…' };
-const keptWord = ({ design: d, units }: ShawlsState, k: Settled): string => {
-  switch (k) {
-    case 'shape': return SHAPE_WORDS[d.shape].label;
-    case 'idea': return ideaWord(d.idea);
-    case 'border': return `border: ${BORDER_WORDS[d.border].toLowerCase()}`;
-    case 'size': return d.cm === undefined ? SIZE_WORDS[d.size].split(',')[0] : `${long(d.cm, units)} wide`;
-    case 'yarn': return YARN_WORDS[d.yarn].label;
-    default: return d.colors.map((c) => c.name).join(' and ');
-  }
-};
 
 export function ShawlDesigner({ state, setState, before }: { state: ShawlsState; setState: (s: ShawlsState) => void; /** the page before this design was opened, for Undo */ before?: ShawlsState }) {
   const [hist, setHist] = useState<History<ShawlsState>>(() => (before ? record(historyOf(before), state) : historyOf(state))), histRef = useRef(hist); histRef.current = hist;
@@ -58,67 +47,58 @@ export function ShawlDesigner({ state, setState, before }: { state: ShawlsState;
   }, [back, again]);
 
   const design = useMemo(() => designOf(state), [state]), it = useShawl(design), keep = useMemo(() => keepOf(state), [state]);
-  // (the next surprise is only counted and drawn, which is quick: it need not wait for the board)
-  const { next, stop, tried, calm } = useSurprises(keep, it.now);
-  const [trail, setTrail] = useState<ShawlsState[]>([]), [drawing, setDrawing] = useState(false), pressed = useRef(false), now = useRef(state); now.current = state;
+  // "Surprise me": one step for Undo, like any other change. (The next one is only counted and drawn, which is quick: it need not wait for the board.)
+  const { next, stop, calm } = useSurprises(keep, it.now);
+  const [drawing, setDrawing] = useState(false), pressed = useRef(false), now = useRef(state); now.current = state;
   const onNext = useCallback(async () => {
     if (pressed.current) return;
     pressed.current = true; setDrawing(true);
     const got = await next(); pressed.current = false; setDrawing(false);
     if (got === 'stopped') return;
     if (got === 'none') { toast('No shawl could be made with these choices. Let one of the kept ones go.', { tone: 'error' }); return; }
-    setTrail((t) => [...t.slice(-19), now.current]); commit(surprised(now.current, got.seed, got.plan.sheet.design));
+    commit(surprised(now.current, got.seed, got.plan.sheet.design));
   }, [next, commit]);
-  const onBack = trail.length ? () => { const p = trail[trail.length - 1]; setTrail(trail.slice(0, -1)); commit({ ...p, units: state.units, terms: state.terms }); } : undefined;
-
-  return <ShawlPage state={state} commit={commit} tell={tell} it={it} idle={it.now && calm} lucky={{ onNext: () => void onNext(), onBack, busy: drawing, tried, onStop: stop }}
+  return <ShawlPage state={state} commit={commit} tell={tell} it={it} idle={it.now && calm} lucky={{ onNext: () => void onNext(), busy: drawing, onStop: stop }}
     undo={hist.past.length ? back : undefined} redo={hist.future.length ? again : undefined} />;
 }
 
 export interface ShawlPageProps {
   state: ShawlsState; commit: (s: ShawlsState, key?: string) => void; tell: (p: Pick<ShawlsState, 'units'>) => void;
-  it: Shown & { near?: Near; stop: () => void; again: () => void; steps: readonly number[] }; idle: boolean; lucky: Lucky; undo?: () => void; redo?: () => void; /** the tab to begin with */ tab?: ResultTab;
+  it: Shown & { near?: Near; stop: () => void; again: () => void; steps: readonly number[] }; idle: boolean; lucky: Lucky; undo?: () => void; redo?: () => void; /** the tab to begin with */ tab?: ShawlTab;
 }
 /** The page for what is known so far. Without work of its own, so that it can be looked at in any state (page.test.tsx). */
-export function ShawlPage({ state, commit, tell, it, idle, lucky, undo: onUndo, redo: onRedo, tab: first = 'pattern' }: ShawlPageProps) {
-  const [tab, setTab] = useState<ResultTab>(first), design = useMemo(() => designOf(state), [state]), { one } = it, { units, terms } = state, sheet = it.now ? one?.sheet : undefined;
-  const text = useMemo(() => (one ? inTerms(one.sheet.text, terms) : ''), [one, terms]), call = useMemo(() => callOf(state), [state]), { actions, open } = useSaveOpen(text, { call });
-  const [bar, seen] = useInSight(), results = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null);
-  const show = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  const v = sheet?.verdict?.verdict;
+export function ShawlPage({ state, commit, tell, it, idle, lucky, undo: onUndo, redo: onRedo, tab: first = 'change' }: ShawlPageProps) {
+  const [tab, setTab] = useState<ShawlTab>(first), [charted, setCharted] = useState(first === 'chart'), [paper, setPaper] = useState<'all' | 'plan' | null>(null), design = useMemo(() => designOf(state), [state]), { one } = it, { units, terms } = state, at = useStage(it), done = useCallback(() => setPaper(null), []);
+  const text = useMemo(() => (one ? inTerms(one.sheet.text, terms) : ''), [one, terms]), call = useMemo(() => callOf(state), [state]), { save, open } = useSaveOpen(text, { call });
+  const pick = (t: ShawlTab) => { if (t === 'chart') setCharted(true); setTab(t); };
+  const wait = <p className="ds-small" role="status">Working it out…</p>;
   return (
-    <Page wide className="dz-page ht-page lb-page sh-page">
-      <DesignerHeader page="shawls" kind={SHAPE_WORDS[design.shape].label.toLowerCase()} picker={<ShapeBar state={state} commit={commit} />} toolsRef={bar}
-        surprise={{ onClick: lucky.onNext, busy: lucky.busy }} history={{ undo: onUndo, redo: onRedo }}
-        actions={<fieldset className="lb-actions" disabled={!it.now} aria-label="Save and open">{actions}</fieldset>}
-        how={<>
-          <p>Every shawl begins with a few stitches at the neck, in the middle of the long edge, and grows downwards in rows. Each row is a little longer than the last, so you can stop when the yarn runs out: work the border then.</p>
-          <p>A lace shawl comes off the hook small and crumpled. It is washed, drawn out on a mat and pinned while it dries. The picture shows it like that, held by a wire along the top edge and a pin in every point, and tells whether it lies flat.</p>
-          <p>Surprise me keeps what you have chosen yourself and draws the rest. Sizes and yarn come from usual stitch sizes, so they are estimates: make a swatch and pin it out.</p>
-        </>}>
-        <SurpriseStrip lucky={lucky} seed={state.seed} words={LUCK} kept={SETTLED.filter((k) => state.mine[k]).map((k) => ({ key: k, word: keptWord(state, k), let: () => commit(settle(state, k, false)) }))} />
-      </DesignerHeader>
-      <Cards state={state} onPick={(s) => commit(withStyle(state, s))} idle={idle} />
-      <div className="lb-main">
-        <div className="lb-show" ref={stage}>
-          <Stage shown={it} design={design} units={units} onStop={it.stop} onAgain={it.again} />
-          <div className="ui-card lb-about">
-            <p className="ht-hat__name">{design.title}</p>
-            <Facts shown={it} units={units}><SurpriseAgain lucky={lucky} words={LUCK} seen={seen} /></Facts>
-            <Notes shown={it} near={it.near} design={design} units={units} onTake={(d) => commit(takeNear(state, d))} onUndo={onUndo} />
-          </div>
-        </div>
-        <div className="lb-mini ui-card" aria-label="The shawl in short" role="group">
-          <span className="lb-mini__pic sh-mini">{one && <ShawlPicture sketch={one.sketch} colors={one.sheet.design.colors} />}</span>
-          <span className="lb-mini__text"><strong>{sheet ? across(sheet.size.span, sheet.size.depth, units, false) : '…'}</strong><span>{it.error ? 'Cannot be made' : !sheet ? 'Working…' : !v ? `${sheet.rows} rows` : v === 'blocks flat' ? 'Lies flat' : v === 'firm pinning' ? 'Firm pinning' : v === 'not judged' ? `${sheet.rows} rows` : 'Not flat'}</span></span>
-          <Button size="sm" onClick={() => show(stage.current)}>Picture</Button><Button size="sm" onClick={() => { setTab('pattern'); show(results.current); }}>Pattern</Button>
-        </div>
-        <div className="lb-controls"><Controls state={state} commit={commit} units={units} onUnits={(u) => tell({ units: u })} steps={it.steps} width={sheet?.size.span} /></div>
-        <div ref={results} className="lb-outcome">
-          {one && <Results one={one} text={text} now={it.now} title={state.design.title} onTitle={(t) => commit({ ...state, design: { ...state.design, title: cleanTitle(t) } }, 'title')} terms={terms} units={units} tab={tab} onTab={setTab} open={open} />}
-        </div>
-      </div>
-    </Page>
+    <DesignerShell<ShawlTab> page="shawls" kind={SHAPE_WORDS[design.shape].label.toLowerCase()} className="ht-page lb-page sh-page" kinds={<ShapeBar state={state} commit={commit} />} ready={it.now}
+      onCrochet={() => open('counter')} first={{ key: 'shawl', body: text && readText(text).before.map((t) => <p key={t}>{t}</p>) }}
+      print={[{ label: 'The pattern, with the pinning plan', onSelect: () => setPaper('all') }, { label: 'The pinning plan alone', onSelect: () => setPaper('plan') }]} onSave={save} more={elsewhere(open, text)}
+      piece={{ label: 'The shawl', name: design.title, line: <Line shown={it} units={units} at={at} onAgain={it.again} />,
+        picture: <Stage shown={it} design={design} units={units} at={at} />, corner: <Corner shown={it} design={design} at={at} />,
+        busy: lucky.busy ? { words: 'Drawing a shawl…', alone: true, stop: lucky.onStop, stopLabel: 'Stop drawing and keep this shawl' } : at.words ? { words: at.words, ...(at.pinning ? { stop: it.stop, stopLabel: 'Stop pinning it out' } : {}) } : undefined,
+        bad: it.error ? 'cannot be made' : it.now && it.near !== undefined ? 'does not lie flat' : undefined }}
+      surprise={{ onClick: lucky.onNext, busy: lucky.busy }} history={{ undo: onUndo, redo: onRedo }}
+      notes={<Notes shown={it} near={it.near} design={design} units={units} onTake={(d) => commit(takeNear(state, d))} onUndo={onUndo} />}
+      designs={<Designs state={state} onPick={(s) => commit(withStyle(state, s))} idle={idle} />}
+      tab={tab} onTab={pick} tabs={[
+        { id: 'change', label: TAB_WORDS.change, panel: <Controls state={state} commit={commit} units={units} onUnits={(u) => tell({ units: u })} steps={it.steps} width={it.now ? one?.sheet.size.span : undefined} onTitle={(t) => commit({ ...state, design: { ...state.design, title: cleanTitle(t) } }, 'title')}
+          surprise={<KeptFold kept={keptOf(state, commit)} seed={state.seed !== undefined && <SeedNote seed={state.seed} />} />} /> },
+        { id: 'pattern', label: TAB_WORDS.pattern, panel: one ? <Written one={one} shown={it} text={text} terms={terms} units={units} /> : wait },
+        { id: 'chart', label: TAB_WORDS.chart, panel: charted && (one ? <Chart one={one} /> : wait) },
+        { id: 'plan', label: 'Pinning plan', panel: tab === 'plan' && (one ? <PlanTab one={one} shown={it} onPrint={() => setPaper('plan')} /> : wait) },
+        { id: 'yarn', label: 'Yarn', panel: tab === 'yarn' && (one ? <Yarns one={one} /> : wait) },
+      ]}
+      how={<>
+        <p>{SHAPES.map((k) => `${SHAPE_WORDS[k].label}: ${SHAPE_WORDS[k].blurb.toLowerCase()}.`).join(' ')}</p>
+        <p>Every shawl begins with a few stitches at the neck, in the middle of the long edge, and grows downwards in rows. Each row is a little longer than the last, so you can stop when the yarn runs out: work the border then.</p>
+        <p>A lace shawl comes off the hook small and crumpled. It is washed, drawn out on a mat and pinned while it dries. The picture is a quick drawing at first. Then it shows the shawl pinned out, held by a wire along the top edge and a pin in every point, and tells whether it lies flat. Drag it to turn it.</p>
+        <p>Surprise me keeps what you have chosen yourself and draws the rest. Sizes and yarn come from usual stitch sizes, so they are estimates: make a swatch and pin it out.</p>
+      </>}>
+      {paper && one && <Paper onDone={done}>{paper === 'all' ? <PrintSheet one={one} text={text} units={units} terms={terms} /> : <PlanPaper sheet={one.sheet} />}</Paper>}
+    </DesignerShell>
   );
 }
 /** The design that was offered in place of this one: only what differs is taken, and none of it counts as the person's own choice. */
