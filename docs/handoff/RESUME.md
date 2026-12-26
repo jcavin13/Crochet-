@@ -239,3 +239,4 @@ The owner is not named here on purpose.
 - 2026-12-25, later: menu, search, text size, paste verdict (158), blanket sizes (159) and UK terms (160) are joined on `engine-merge`. The trial page (161) is on `designer-shell`, which holds all of these; backed up on `claude/pixel-expansion`. Waiting for the owner: do they like the lace ball page (then: shawls, hats, stuffed animals next), and may it all go live. Whole suite running on `designer-shell`.
 
 - 2026-12-25: the owner said yes to putting all four live when the checks pass (menu and search, blanket sizes, UK terms, the new lace ball and ornament page). The same layout for the other designers is not decided yet.
+- 2026-12-26: live (PR 75, merge daa765b): menu and search, blanket sizes, UK terms, the new lace ball and ornament page. Open with the owner: does the layout go to the other designers (shawls, hats and stuffed animals first)? How does the page do on a real phone?
