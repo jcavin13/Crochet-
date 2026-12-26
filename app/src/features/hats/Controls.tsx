@@ -1,7 +1,8 @@
 /** The choices of the hat designer: who it is for, yarn and stitch, shape, colours, stripes and textures. */
 import { useMemo, type ReactNode } from 'react';
+import { Fold, Folds } from '@/app/DesignerShell';
 import {
-  FLAP_DEEP, FLAP_WIDE, HEAD_SIZES, TEXTURE_ROWS, easeFor, flapsBarred, hatYarns, isSetOn, planHat, tiesAllowed, usualLength,
+  FLAP_DEEP, FLAP_WIDE, HEAD_SIZES, TEXTURE_ROWS, easeFor, flapsBarred, headSize, hatYarns, isSetOn, planHat, tiesAllowed, usualLength,
   type BrimKind, type CrownKind, type Fit, type FlapDesign, type HatDesign, type HatPlan, type HatStitch, type SizeId, type TextureBand, type TextureKind,
 } from '@/core/hat';
 import { gaugeFromParams } from '@/core/amigurumi';
@@ -9,6 +10,7 @@ import { NumField } from '@/features/yarn/fields';
 import { useCopy } from '@/store';
 import { Button, IconButton, SegmentedControl, Select, Slider, Toggle } from '@/ui';
 import { HatPicture } from './HatPicture';
+import { Planned } from './Results';
 import { Picks, Stepper, Swatches, whyNot } from './parts';
 import {
   LONG, MAX_BANDS, MAX_COLORS, MAX_STRIPES, addColor, addStripe, cleanName, edit, flapsWith, fromUnits, gaugeDraft, gaugeKey, length, refusal, removeColor, toUnits, type GaugeDraft, type HatsState,
@@ -33,21 +35,35 @@ export const TEXTURE_WORDS: Readonly<Record<TextureKind, string>> = { bobbles: '
 const place = (v: number) => (v < 0.04 ? 'under the crown' : v > 0.96 ? 'above the brim' : `${Math.round(100 * v)} % down`);
 const rounds = (n: number) => `${n} round${n === 1 ? '' : 's'}`;
 
-export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return <section className="ui-card ht-card" aria-labelledby={`ht-${id}`}><h2 id={`ht-${id}`} className="ht-h2">{title}</h2>{children}</section>;
+/** The groups in the order a hat is thought of; each shows its present answer when it is closed. */
+export function Controls({ onTitle, surprise, ...p }: ControlsProps & { onTitle: (t: string) => void; /** what "Surprise me" keeps, as its own group */ surprise?: ReactNode }) {
+  const { state, plan } = p, d = state.design, u = state.units, copy = useCopy(), size = headSize(d.size);
+  const flaps = flapsBarred(d.brim) ? 'not on this edge' : !d.flaps ? 'none' : `${plan.flaps ? `${length(plan.flaps.widthCm, u)} by ${length(plan.flaps.depthCm, u)}` : 'yes'}${d.flaps.ties ? ', with ties' : ''}`;
+  const stripes = d.repeat ? ', striped all over' : d.stripes?.length ? `, ${d.stripes.length} stripe${d.stripes.length > 1 ? 's' : ''}` : '';
+  return (
+    <Folds>
+      <Fold title="Size" now={d.headCm === undefined ? `${size.label}, ${length(size.headCm, u)}` : `${length(d.headCm, u)} head`} open><ForWhom {...p} /></Fold>
+      <Fold title="Fit and length" now={`${fitWord(d)}, ${state.long === 1 ? 'usual length' : length(usualLength(d) * state.long, u)}`}><FitLength {...p} /></Fold>
+      <Fold title="Yarn and stitch" now={`${(hatYarns().find((y) => y.id === d.yarnId) ?? hatYarns()[0]).label.replace(/ \(CYC \d\)/, '')}, ${copy(d.stitch)}, ${plan.measured ? 'your gauge' : 'usual gauge'}`}><YarnStitch {...p} /></Fold>
+      <Fold title="Shape" now={`${CROWNS.find((c) => c.value === d.crown)!.label} crown, ${BRIM_NOW[d.brim]}`}><Shape {...p} /></Fold>
+      <Fold title="Earflaps" now={flaps}><Flaps {...p} /></Fold>
+      <Fold title="Colours" now={`${d.colors.map((c) => c.name).join(', ')}${stripes}`}><Colours {...p} /></Fold>
+      <Fold title="Texture" now={d.textures?.length ? d.textures.map((t) => TEXTURE_WORDS[t.kind].toLowerCase()).join(' and ') : 'none'}><Textures {...p} /></Fold>
+      <Fold title="Name" now={d.title}><label className="ui-field"><span className="ui-field__label">Name of the hat</span><input className="ui-input" value={d.title} onChange={(e) => onTitle(e.target.value)} /></label></Fold>
+      {surprise}
+    </Folds>
+  );
 }
-
-export function Controls(props: ControlsProps) {
-  return <><ForWhom {...props} /><YarnStitch {...props} /><Shape {...props} /><Flaps {...props} /><Colours {...props} /><Textures {...props} /></>;
-}
+const BRIM_NOW: Readonly<Record<BrimKind, string>> = { plain: 'plain edge', rib: 'rib', folded: 'folded rib', rolled: 'rolled edge', bucket: 'bucket brim', sun: 'wide sun brim' };
+/** A hat with a brim is not slouchy but roomy. */
+const fitLabel = (fit: Fit, d: HatDesign) => (isSetOn(d.brim) && fit === 'slouchy' ? 'Roomy' : FIT_WORDS[fit]);
+const fitWord = (d: HatDesign) => (d.easePct === undefined ? fitLabel(d.fit, d) : `${d.easePct === 0 ? 'as large as the head' : `${Math.abs(d.easePct)} % ${d.easePct > 0 ? 'smaller' : 'larger'} than the head`}`);
 
 function ForWhom({ state, plan, commit }: ControlsProps) {
-  const d = state.design, u = state.units, own = d.headCm !== undefined, set = isSetOn(d.brim);
+  const d = state.design, u = state.units, own = d.headCm !== undefined, headCm = plan.headCm;
   const mine = (patch: Partial<HatDesign>, key?: string) => commit({ ...edit(state, patch), mine: { ...state.mine, size: true } }, key);
-  const ease = d.easePct ?? easeFor(d.fit, d.brim), headCm = plan.headCm, by = (Math.abs(ease) * headCm) / 100;
-  const usual = usualLength(d);
   return (
-    <Section id="who" title="Who is it for?">
+    <>
       <Select label="Size" value={own ? 'own' : d.size} onChange={(e) => (e.target.value === 'own' ? mine({ headCm }) : mine({ size: e.target.value as SizeId, headCm: undefined }))}>
         {HEAD_SIZES.map((s) => <option key={s.id} value={s.id}>{`${s.label}, ${length(s.headCm, u)}`}</option>)}
         <option value="own">My own measurement</option>
@@ -58,17 +74,26 @@ function ForWhom({ state, plan, commit }: ControlsProps) {
         <div className="ui-field"><span className="ui-field__label">Units</span>
           <SegmentedControl className="ht-left" label="Units" value={u} onChange={(units) => commit({ ...state, units })} options={[{ value: 'cm', label: 'cm' }, { value: 'in', label: 'inches' }]} /></div>
       </div>
+      {(headCm < 46.5) && <p className="ht-note">For a baby: no ties, cords, buttons or pompoms that can come off, and take the hat off for sleep.</p>}
+      <Planned plan={plan} units={u} />
+    </>
+  );
+}
+
+function FitLength({ state, plan, commit }: ControlsProps) {
+  const d = state.design, u = state.units, set = isSetOn(d.brim), ease = d.easePct ?? easeFor(d.fit, d.brim), by = (Math.abs(ease) * plan.headCm) / 100, usual = usualLength(d);
+  return (
+    <>
       <div className="ui-field"><span className="ui-field__label">Fit</span>
         <SegmentedControl<Fit> className="ht-seg" label="Fit" value={d.fit} onChange={(fit) => commit(edit(state, { fit, easePct: undefined }))}
-          options={(['snug', 'regular', 'slouchy'] as const).map((value) => ({ value, label: set && value === 'slouchy' ? 'Roomy' : FIT_WORDS[value] }))} /></div>
+          options={(['snug', 'regular', 'slouchy'] as const).map((value) => ({ value, label: fitLabel(value, d) }))} /></div>
       <Slider label="Ease" min={-10} max={20} value={ease} onChange={(v) => commit(edit(state, { easePct: v === easeFor(d.fit, d.brim) ? undefined : v }), 'ease')}
         format={(v) => (v === 0 ? 'the same' : `${Math.abs(v)} % ${v > 0 ? 'smaller' : 'larger'}, ${length(by, u)}`)}
         hint={set ? 'The hat against the head. A hat with a brim is set on the head, so it is about as large as the head.' : 'The hat against the head. A hat that is pulled on is made smaller and holds by its stretch.'} />
       <Slider label={set ? 'From crown to brim' : 'From crown to edge'} min={LONG.min} max={LONG.max} step={0.01} value={state.long} aria-valuetext={length(usual * state.long, u)}
         onChange={(long) => commit({ ...state, long, seed: undefined }, 'long')} format={(v) => length(usual * v, u)} hint={state.long === 1 ? 'The usual length for this size.' : undefined} />
       {state.long !== 1 && <Button size="sm" variant="ghost" className="ht-left" onClick={() => commit({ ...state, long: 1, seed: undefined })}>Back to the usual length</Button>}
-      {(headCm < 46.5) && <p className="ht-note">For a baby: no ties, cords, buttons or pompoms that can come off, and take the hat off for sleep.</p>}
-    </Section>
+    </>
   );
 }
 
@@ -81,7 +106,7 @@ function YarnStitch({ state, plan, commit }: ControlsProps) {
   };
   const half = !!g.stitches !== !!g.rows, st = copy(d.stitch);
   return (
-    <Section id="yarn" title="Yarn and stitch">
+    <>
       <Select label="Yarn and hook" value={d.yarnId} onChange={(e) => commit({ ...edit(state, { yarnId: e.target.value }), mine: { ...state.mine, yarn: true } })}>
         {yarns.map((y) => <option key={y.id} value={y.id}>{y.label}</option>)}
       </Select>
@@ -99,7 +124,7 @@ function YarnStitch({ state, plan, commit }: ControlsProps) {
           : half ? <>Enter both numbers to use your gauge. Until then the usual one is taken.</>
             : <><strong>Estimated. Make a swatch.</strong> The usual gauge for this yarn is {typical.stitches.toFixed(1)} stitches and {typical.rows.toFixed(1)} rounds. Yours may differ, and the hat with it.</>}</p>
       </fieldset>
-    </Section>
+    </>
   );
 }
 const inRange = (v: number | undefined, lo: number, hi: number) => (v !== undefined && v >= lo && v <= hi ? v : undefined);
@@ -114,7 +139,7 @@ function Shape({ state, plan, commit }: ControlsProps) {
   }), [shown, d.brim]);
   const depth = plan.finished.brimCm;
   return (
-    <Section id="shape" title="Shape">
+    <>
       <div className="ui-field"><span className="ui-field__label">Crown</span>
         <SegmentedControl<CrownKind> className="ht-seg" label="Crown" value={d.crown} onChange={(crown) => commit(edit(state, { crown }))} options={CROWNS} />
         <span className="ui-field__hint">{CROWNS.find((c) => c.value === d.crown)!.blurb}</span></div>
@@ -125,7 +150,7 @@ function Shape({ state, plan, commit }: ControlsProps) {
       {d.brim !== 'plain' && <Slider label={d.brim === 'folded' ? 'Depth once folded' : d.brim === 'rolled' ? 'Depth of the roll' : 'Depth of the brim'} min={0.5} max={1.7} step={0.05} value={d.brimDepth ?? 1} aria-valuetext={length(depth, state.units)}
         onChange={(v) => commit(edit(state, { brimDepth: v === 1 ? undefined : v }), 'depth')} format={() => length(depth, state.units)} />}
       {ribbed && <p className="ht-note">A rib draws in and stretches. How much is not measured here, so try the hat on as you go.</p>}
-    </Section>
+    </>
   );
 }
 
@@ -136,7 +161,7 @@ function Flaps({ state, plan, commit }: ControlsProps) {
   const set = (patch: Partial<FlapDesign>, key?: string) => commit(edit(state, { flaps: flapsWith(f!, patch) }), key);
   const size = (cm: number | undefined) => (cm === undefined ? '' : length(cm, u));
   return (
-    <Section id="flaps" title="Earflaps">
+    <>
       <Toggle label="Add earflaps" checked={!!f} disabled={!!barred} onChange={(on) => commit(edit(state, { flaps: on ? {} : undefined }))} />
       {barred && <p className="ht-note">{barred}</p>}
       {f && <>
@@ -150,7 +175,7 @@ function Flaps({ state, plan, commit }: ControlsProps) {
         </> : <p className="ht-note">No ties in this size: a cord at the neck can strangle a child.</p>}
         <p className="ht-note">{F && `The flaps are ${size(F.backCm)} apart at the back and ${size(F.frontCm)} at the front, so that they lie over the ears. `}The hat itself is a little shorter, because the flaps cover the ears.</p>
       </>}
-    </Section>
+    </>
   );
 }
 
@@ -167,7 +192,7 @@ function Colours({ state, commit }: ControlsProps) {
   const stripe = (k: number, patch: Partial<NonNullable<HatDesign['stripes']>[number]>, key?: string) => set({ stripes: d.stripes!.map((s, i) => (i === k ? { ...s, ...patch } : s)) }, key);
   const rep = d.repeat;
   return (
-    <Section id="colours" title="Colours">
+    <>
       <ul className="ht-colors">
         {d.colors.map((c, k) => (
           <li key={c.key}>
@@ -213,7 +238,7 @@ function Colours({ state, commit }: ControlsProps) {
           <Button size="sm" disabled={rep.colors.length <= 2} onClick={() => set({ repeat: { ...rep, colors: rep.colors.slice(0, -1), rounds: rep.rounds.slice(0, -1) } })}>Remove the last</Button>
         </div>
       </>}
-    </Section>
+    </>
   );
 }
 
@@ -233,7 +258,7 @@ function Textures({ state, plan, commit }: ControlsProps) {
     }));
   }, [shown]);
   return (
-    <Section id="texture" title="Texture">
+    <>
       {Array.from({ length: Math.min(MAX_BANDS, bands.length + 1) }, (_, k) => {
         const b = bands[k], change = (patch: Partial<TextureBand>, key?: string) => put(bands.map((x, i) => (i === k ? { ...x, ...patch } : x)), key);
         const barred = free[k].filter((x) => x.why);
@@ -260,6 +285,6 @@ function Textures({ state, plan, commit }: ControlsProps) {
           </div>
         );
       })}
-    </Section>
+    </>
   );
 }

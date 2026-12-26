@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HAT_STYLES, HEAD_SIZES, planHat } from '@/core/hat';
 import { compilePattern } from '@/core/notation';
 import {
-  addColor, addStripe, cleanHatsState, designOf, edit, flapsWith, gaugeKey, initialHatsState, keepOf, length, refusal, removeColor, surprise, withStyle, type HatsState,
+  addColor, addStripe, cleanHatsState, designOf, edit, flapsWith, gaugeKey, initialHatsState, keepOf, length, letGo, refusal, removeColor, styleShown, surprise, withStyle, type HatsState,
 } from './state';
 
 const ok = (s: HatsState) => { const c = compilePattern(planHat(designOf(s)).text); return c.diagnostics.filter((d) => d.severity !== 'info'); };
@@ -44,6 +44,15 @@ describe('the hat designer\'s state', () => {
     const s = { ...edit(withStyle(initialHatsState(), 'winter'), {}), long: 1.1 }, a = designOf(s), b = designOf(edit(s, { size: 'child' }));
     expect(b.textures).toEqual(a.textures); expect(b.colors).toEqual(a.colors);
     expect(b.lengthCm! / a.lengthCm!).toBeCloseTo(20 / 22.5, 2);
+  });
+  it('the design that is shown is known again: with the own size and yarn, under another name, after another visit; not once something else was changed', () => {
+    const s = initialHatsState(), mine: HatsState = { ...edit(s, { size: 'adult-xl', yarnId: 'dk-3_4.0mm' }), mine: { size: true, yarn: true } };
+    for (const st of HAT_STYLES) for (const from of [s, mine]) { const x = withStyle(from, st.id); expect(styleShown(x), st.id).toBe(st.id); expect(styleShown(cleanHatsState(structuredClone(x))), st.id).toBe(st.id); expect(styleShown(edit(x, { title: 'Mine' })), st.id).toBe(st.id); }
+    expect(styleShown(edit(s, { crown: 'star' }))).toBeUndefined(); expect(styleShown({ ...s, long: 1.1 })).toBeUndefined(); expect(styleShown(surprise(s, 3))).toBeUndefined();
+  });
+  it('what was chosen can be let go again: nothing else changes, and it is stored as if it had never been chosen', () => {
+    const s: HatsState = { ...edit(initialHatsState(), { size: 'adult-xl' }), mine: { size: true, yarn: true } };
+    expect(letGo(s, 'size')).toEqual({ ...s, mine: { yarn: true } }); expect(keepOf(letGo(letGo(s, 'size'), 'yarn'))).toEqual({}); expect(cleanHatsState(structuredClone(letGo(s, 'yarn')))).toEqual(letGo(s, 'yarn'));
   });
   it('a style and "Surprise me" leave the size and yarn that the person chose, and only those', () => {
     const s = initialHatsState(), mine: HatsState = { ...edit(s, { size: 'adult-xl', yarnId: 'dk-3_4.0mm' }), mine: { size: true, yarn: true } };

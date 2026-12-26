@@ -23,8 +23,8 @@ const IN_3D = {
 };
 /** A drawing on a designer's own page. */
 const DRAWN = {
-  hat: { at: 'hats?style=bucket', el: '.ht-hat svg', ground: '#f4ecdd', pad: 0.08 },
-  'hat-baby': { at: 'hats?style=baby', el: '.ht-hat svg', ground: '#dfe6e2', pad: 0.14 },
+  hat: { at: 'hats?style=bucket', el: '.ht-stage svg', ground: '#f4ecdd', pad: 0.08 },
+  'hat-baby': { at: 'hats?style=baby', el: '.ht-stage svg', ground: '#dfe6e2', pad: 0.14 },
   blanket: { at: 'blanket?demo=granny-stripe-baby', el: '.bk-hero__svg', ground: '#f4ecdd', pad: 0.03, wait: 6000 },
   squares: { at: 'blanket?demo=motifs', el: '.bk-hero__svg', ground: '#f4ecdd', pad: 0.03, wait: 6000 },
   drawing: { at: 'anything?shape=star', el: '.cx-stage canvas', ground: '#e4d9c6', pad: 0, wait: 9000 },
@@ -69,7 +69,7 @@ try {
     // (the piece alone, without the outline over it)
     if (it.at.startsWith('anything')) await page.getByText('Lay my drawing over it').click();
     // (the card the drawing stands on takes the colour of the ground)
-    await page.addStyleTag({ content: `.cx-made__head, .cx-stage button { visibility: hidden; } .cx-stage, .ht-hat, .bk-hero, .px-canvas-card, .px-yarnview__stage { background: ${it.ground} !important; box-shadow: none !important; }` });
+    await page.addStyleTag({ content: `.cx-made__head, .cx-stage button, .ds-tools, .ds-corner { visibility: hidden; } .cx-stage, .ht-stage, .bk-hero, .px-canvas-card, .px-yarnview__stage { background: ${it.ground} !important; box-shadow: none !important; }` });
     await page.waitForTimeout(it.wait ?? 1200);
     const el = it.at.startsWith('pixel') ? page.locator('.yp-canvas, [class*="yarn"] canvas').last() : page.locator(it.el).first();
     keep(name, await square(page, (await el.screenshot({ omitBackground: true })).toString('base64'), { ...it, whole: true })); await page.context().close();
