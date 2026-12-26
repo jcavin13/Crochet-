@@ -10,14 +10,14 @@ import { DESIGNERS } from './nav';
 const src = (f: string) => readFileSync(fileURLToPath(new URL(`../features/${f}`, import.meta.url)), 'utf8');
 /** Where each designer's header is. */
 const PAGES: Record<string, string[]> = {
-  lace: ['designer/DoilyDesigner.tsx', 'designer/snowflake/SnowflakeDesigner.tsx', 'designer/mandala/MandalaDesigner.tsx'], balls: ['balls/BallDesigner.tsx', 'ornaments/FormDesigner.tsx'],
+  lace: ['designer/DoilyDesigner.tsx'], mandala: ['designer/mandala/MandalaDesigner.tsx'], snowflake: ['designer/snowflake/SnowflakeDesigner.tsx'], balls: ['balls/BallDesigner.tsx', 'ornaments/FormDesigner.tsx'],
   edging: ['edging/EdgingDesigner.tsx'], motifs: ['motif/index.tsx'], blanket: ['blanket/Studio.tsx'], hats: ['hats/HatDesigner.tsx'], shawls: ['shawls/ShawlDesigner.tsx'], names: ['names/NamePage.tsx'], animals: ['animals/AnimalDesigner.tsx'], village: ['village/VillagePage.tsx'], breed: ['breed/index.tsx'], anything: ['anything/AnyDesigner.tsx'], maths: ['maths/MathsDesigner.tsx'], amigurumi: ['amigurumi/index.tsx'], pixel: ['pixel/PixelEditor.tsx'],
 };
 
 describe('the header of the designers', () => {
   it.each(DESIGNERS.map((d) => d.key))('%s uses it, with its name from the menu', (key) => {
-    expect(PAGES[key], 'a new designer: use DesignerHeader and name its file here').toBeDefined();
-    for (const f of PAGES[key]) { const s = src(f); expect(s, f).toContain("from '@/app/DesignerHeader'"); expect(s, f).toMatch(new RegExp(`<DesignerHeader\\s+page="${key}"`)); expect(s, f).not.toMatch(/PageHeader/); }
+    expect(PAGES[key], 'a new designer: use DesignerShell (or DesignerHeader) and name its file here').toBeDefined();
+    for (const f of PAGES[key]) { const s = src(f), shell = s.includes("from '@/app/DesignerShell'"); /* the shared page has the header of its own (designerShell.test.tsx) */ if (!shell) expect(s, f).toContain("from '@/app/DesignerHeader'"); expect(s, f).toMatch(new RegExp(shell ? `<DesignerShell(?:<\\w+>)?\\s+page="${key}"` : `<DesignerHeader\\s+page="${key}"`)); expect(s, f).not.toMatch(/PageHeader/); }
   });
   it('title, line, then: start from a design, surprise me, undo, redo', () => {
     const html = renderToStaticMarkup(<MemoryRouter><DesignerHeader page="pixel" kind="round" how={<p>So.</p>} start={{ onClick: () => {} }} surprise={{ onClick: () => {} }} history={{ undo: () => {} }} actions={<SaveOpen onSave={() => {}} items={[]} />} /></MemoryRouter>);

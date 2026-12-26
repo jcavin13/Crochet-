@@ -2,17 +2,18 @@
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DesignerHeader } from '@/app/DesignerHeader';
 import type { GeneratorCall } from '@/app/frozen/key';
+import { TermsSwitch } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 import { useUndo } from '@/app/useUndo';
 import { COLOUR_SETS, CORAL_FORMS, factsOf, MATHS_GENERATOR_VERSION, mostOf, NAMES, type Fact, type MathDesign, type PieceId } from '@/core/maths';
-import { rewrite } from '@/core/notation';
+import { designInTerms } from '@/core/notation';
 import { paramsFile } from '@/core/params';
 import { GrowButton } from '@/features/film/GrowButton';
 import { ChartView } from '@/features/chart/ChartView';
 import { copyText, useSaveOpen } from '@/features/designer/DoilyDesigner';
 import { Paper } from '@/features/designer/Paper';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
-import { Badge, Button, Icon, Input, Page, SegmentedControl, Select, Slider, Tabs } from '@/ui';
+import { Badge, Button, Icon, NumberField, Page, Select, Slider, Tabs } from '@/ui';
 import { pictureOf } from './pictures';
 import { ReadMaths } from './ReadMaths';
 import { Start } from './Start';
@@ -36,7 +37,7 @@ export function MathsDesigner({ state, setState: store }: { state: MathsState; s
 /** The page for what is known so far, without work of its own, so that it can be looked at in any state (page.test.tsx). */
 export function MathsPage({ state, commit, look, shown, undo, redo }: { state: MathsState; commit: (s: MathsState) => void; look: (v: MathsState['view']) => void; shown: Shown; undo?: () => void; redo?: () => void }) {
   const d = state.design, { made } = shown, top = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), view = useRef(state.view), living = d.piece === 'coral' || d.piece === 'reef';
-  const text = useMemo(() => (made ? (state.terms === 'UK' ? rewrite(made.plan.text, { terms: 'UK' }) : made.plan.text) : ''), [made, state.terms]), call = useMemo(() => callOf(state), [state]), { actions, open } = useSaveOpen(text, { call }), ready = shown.current && !!made;
+  const text = useMemo(() => (made ? designInTerms(made.plan.text, state.terms) : ''), [made, state.terms]), call = useMemo(() => callOf(state), [state]), { actions, open } = useSaveOpen(text, { call }), ready = shown.current && !!made;
   useEffect(() => { if (state.view !== view.current) { view.current = state.view; top.current?.scrollIntoView?.({ block: 'start' }); } }, [state.view]);
   const lucky = () => commit(state.view === 'start' || !living ? change(pick(state, 'reef'), { seed: newSeed() }) : change(state, { seed: newSeed() }));
   const how = <>
@@ -89,7 +90,7 @@ function Choices({ state, commit }: { state: MathsState; commit: (s: MathsState)
       <Slider label={d.piece === 'trumpet' ? 'How far' : d.piece === 'kleinhat' ? 'For whom' : 'Size'} min={1} max={most} value={d.size} aria-valuetext={sizeLabel(d)} onChange={(size) => set({ size })} format={(v) => sizeLabel({ ...d, size: v })} />
       {plane && <Slider label="An increase after every" min={1} max={9} value={d.every} aria-valuetext={`${d.every} stitches`} onChange={(every) => set({ every })} format={(v) => `${v} ${v === 1 ? 'stitch' : 'stitches'}`} hint="Fewer stitches: tighter curves and more ruffles." />}
       {living && !(d.piece === 'coral' && d.form === 'finger') && <Slider label="Ruffles" min={1} max={3} value={d.curl} aria-valuetext={CURL_WORDS[d.curl]} onChange={(curl) => set({ curl })} format={(v) => CURL_WORDS[v]} />}
-      {(living || d.piece === 'hyperbolic') && <div className="ms-seed"><label className="ui-field"><span className="ui-field__label">{d.piece === 'reef' ? 'Number of the reef' : 'Number of the drape'}</span><Input type="number" inputMode="numeric" min={1} max={9999} value={String(d.seed)} onChange={(e) => set({ seed: Math.max(1, Math.min(9999, Number(e.target.value) || 1)) })} /></label><Button onClick={() => set({ seed: newSeed() })} icon="sparkle">Another</Button></div>}
+      {(living || d.piece === 'hyperbolic') && <div className="ms-seed"><label className="ui-field"><span className="ui-field__label">{d.piece === 'reef' ? 'Number of the reef' : 'Number of the drape'}</span><NumberField type="number" integer min={1} max={9999} value={d.seed} onChange={(v) => v && set({ seed: v })} /></label><Button onClick={() => set({ seed: newSeed() })} icon="sparkle">Another</Button></div>}
       <div className="ui-field"><span className="ui-field__label">Colours</span><div className="ms-sets" role="radiogroup" aria-label="Colours">{COLOUR_SETS.map((c) => <button key={c.id} type="button" role="radio" aria-checked={d.colours === c.id} className="an-set" onClick={() => set({ colours: c.id })}><span className="an-set__dots" aria-hidden="true">{c.yarns.slice(0, 4).map(([n, hex]) => <i key={n} style={{ background: hex }} />)}</span>{c.label}</button>)}</div></div>
       <Select label="Yarn and hook" value={d.yarnId} onChange={(e) => set({ yarnId: e.target.value })}>{paramsFile.sets.filter((s) => !/thread/.test(s.yarn_weight)).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</Select>
     </div></section>
@@ -122,7 +123,7 @@ function Results({ made, text, ready, state, commit, open, picture }: { made: Ma
       {panel('pattern', 'Pattern', <>
         <div className="an-row an-row--end">
           <label className="ui-field an-name"><span className="ui-field__label">Name</span><input className="ui-input" value={d.title ?? a.name} onChange={(e) => setTitle(e.target.value)} /></label>
-          <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={state.terms} onChange={(terms) => commit({ ...state, terms })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+          <TermsSwitch page="maths" value={state.terms} />
         </div>
         <div className="ht-btns">
           <Button variant="primary" icon="counter" disabled={!ready} onClick={() => open('counter')}>Crochet it with the counter</Button>

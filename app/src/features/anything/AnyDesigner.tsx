@@ -1,6 +1,7 @@
 /** The page "From a drawing or a model" (#/anything): the wish on one side, what the crocheted piece comes to on the other, then the pattern. */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { DesignerHeader } from '@/app/DesignerHeader';
+import { TermsSwitch } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 import { useUndo } from '@/app/useUndo';
 import { gaugeFromParams } from '@/core/amigurumi';
@@ -164,7 +165,7 @@ function Results({ state, set, made, text, ready, open, picture }: { state: AnyS
       {panel('pattern', 'Pattern', <>
         <div className="an-row an-row--end">
           <label className="ui-field an-name"><span className="ui-field__label">Name</span><input className="ui-input" value={state.title} onChange={(e) => set({ ...state, title: cleanTitle(e.target.value) })} /></label>
-          <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={state.terms} onChange={(terms) => set({ ...state, terms })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+          <TermsSwitch page="anything" value={state.terms} />
         </div>
         <div className="ht-btns">
           <Button variant="primary" icon="counter" disabled={!ready} onClick={() => open('counter')}>Crochet it with the counter</Button>

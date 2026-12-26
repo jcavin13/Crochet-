@@ -27,7 +27,7 @@ const KEYS: Record<string, string[]> = {
 /** The saved-state keys of the designer at this address, or [] when the page is not a designer. */
 export function designerStateKeys(pathname: string, search = ''): string[] {
   const page = activePage(pathname, search)?.key;
-  if (page === 'lace') {
+  if (page === 'lace' || page === 'mandala' || page === 'snowflake') {
     const kind = laceKind(search);
     // without ?kind the page shows the kind saved in the doily state: reset all three
     return kind ? KEYS[kind] : [...KEYS.doily, ...KEYS.snowflake, ...KEYS.mandala];

@@ -1,6 +1,7 @@
 // Name snowflakes (#/names). ?saved=<id> opens one saved from here in My patterns again. A name is never put into the address.
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useInPageTerms } from '@/app/pageTerms';
 import '@/features/balls/balls.css';
 import '@/features/designer/designer.css';
 import '@/features/designer/snowflake/snowflake.css';
@@ -18,7 +19,7 @@ const INITIAL = initialNames();
 export default function NamesRoute() {
   const [raw, setRaw, hydrated] = usePersistentState<NamesState>(NAMES_KEY, INITIAL), [params] = useSearchParams(), navigate = useNavigate(), id = params.get('saved');
   const records = useLibrary((s) => s.records), library = useLibrary((s) => s.hydrated);
-  const ours = useRef(new WeakSet<NamesState>()), state = useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanNames(raw)), [raw]), latest = useRef(state); latest.current = state;
+  const ours = useRef(new WeakSet<NamesState>()), state = useInPageTerms('names', useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanNames(raw)), [raw])), latest = useRef(state); latest.current = state;
   const setState = useCallback((s: NamesState) => { ours.current.add(s); setRaw(s); }, [setRaw]);
   useEffect(() => {
     if (!hydrated || !library || !id) return;

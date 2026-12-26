@@ -22,6 +22,7 @@ import { useFrozenText } from '@/app/frozen/frozen';
 import edgingTexts from '@/app/frozen/texts/edging';
 import type { GeneratorCall } from '@/app/frozen/key';
 import { useCopy } from '@/store';
+import { TermsSwitch, useDesignText, usePageTerms } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 
 const SimView = lazy(() => import('@/features/sim/SimView').then((m) => ({ default: m.SimView })));
@@ -145,7 +146,9 @@ export function EdgingDesigner({ state, setState: store }: { state: EdgingUiStat
   const copy = useCopy();
   const [pane, setPane] = useState('design');
   const [show3d, setShow3d] = useState(false);
-  const deferred = useDeferredValue(state);
+  const late = useDeferredValue(state), terms = usePageTerms('edging', state.spec.terms);
+  // (the designer writes US terms, whatever the page shows: the same design, the same frozen text)
+  const deferred = useMemo<EdgingUiState>(() => (late.spec.terms === 'UK' ? { ...late, spec: { ...late.spec, terms: undefined } } : late), [late]);
   const params: ParamSet = useMemo(() => paramsOf(deferred.paramsId), [deferred.paramsId]);
   // a design the generator cannot make shows a notice and the last design that worked, instead of
   // crashing the page on every visit (the state is saved)
@@ -165,18 +168,18 @@ export function EdgingDesigner({ state, setState: store }: { state: EdgingUiStat
     : { mode: 'repeats', repeats: swatchReps };
   const swatchKey = JSON.stringify(swatchLength);
   const swatch = useMemo(() => generateEdging({ ...shownSpec, length: swatchLength }, params, { yarnPerRepeat: false }), [shownSpec, params, swatchKey]);
-  const stale = deferred !== state;
+  const stale = late !== state;
   const call = useMemo<GeneratorCall>(() => ({ generator: 'edging', input: { spec: shownSpec, params } }), [shownSpec, params]);
   // a preset opens from its frozen text (data/presets), anything else from the generator
-  const shown = useFrozenText(call, result.text, edgingTexts);
-  const { actions, open } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry });
+  const shown = useFrozenText(call, result.text, edgingTexts), text = useDesignText(shown.text, terms);
+  const { actions, open } = useSaveOpen(text, { call, entry: shown.latest ? undefined : shown.entry });
   const yarn = useDesignYarn(result.pattern, params);
   const spec = state.spec;
 
-  // an edit (anything but the terms or the title) is a new design: it is written by the latest
+  // an edit (anything but the title) is a new design: it is written by the latest
   // generator; a saved design opens as it was made (spec.gen) until it is changed
   const setSpec = (p: Partial<EdgingSpec>, extra: Partial<EdgingUiState> = {}) => setState({
-    ...state, ...extra, spec: { ...spec, ...p, ...(Object.keys(p).some((k) => k !== 'terms' && k !== 'title') ? { gen: GEN_LATEST } : {}) },
+    ...state, ...extra, spec: { ...spec, ...p, ...(Object.keys(p).some((k) => k !== 'title') ? { gen: GEN_LATEST } : {}) },
   });
   const build = (p: Partial<EdgingSpec>) => setSpec(p, { presetId: undefined });
   const setBody = (body: Layer[]) => build({ body });
@@ -340,7 +343,7 @@ export function EdgingDesigner({ state, setState: store }: { state: EdgingUiStat
             {paramsFile.sets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
-        <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={spec.terms ?? 'US'} onChange={(terms) => setSpec({ terms })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+        <TermsSwitch page="edging" value={terms} />
         <label className="ui-field">
           <span className="ui-field__label"><span>Title</span></span>
           <Input value={spec.title ?? ''} placeholder={result.text.match(/^title: (.*)$/m)?.[1] ?? ''} onChange={(e) => setSpec({ title: e.target.value })} />
@@ -378,8 +381,8 @@ export function EdgingDesigner({ state, setState: store }: { state: EdgingUiStat
 
       {(result.warnings.length > 0 || result.notes.length > 0) && (
         <Card className="dz-card">
-          {result.warnings.length > 0 && <ul className="dz-warn">{result.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{w}</span></li>)}</ul>}
-          {result.notes.map((n, i) => <p key={i} className="small muted">{n}</p>)}
+          {result.warnings.length > 0 && <ul className="dz-warn">{result.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{copy(w)}</span></li>)}</ul>}
+          {result.notes.map((n, i) => <p key={i} className="small muted">{copy(n)}</p>)}
         </Card>
       )}
 
@@ -406,10 +409,10 @@ export function EdgingDesigner({ state, setState: store }: { state: EdgingUiStat
           <span className="dz-label">Pattern</span>
           <span className="small muted">{result.diagnostics.length ? `${result.diagnostics.length} problems` : 'checked: 0 errors, 0 warnings'}</span>
           <span className="spacer" />
-          <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
+          <Button size="sm" icon="copy" onClick={() => copyText(text)}>Copy</Button>
         </div>
-        <TermsNote text={shown.text} />
-        <WrittenText className="dz-code" ariaLabel="Generated notation" text={shown.text} />
+        <TermsNote text={text} />
+        <WrittenText className="dz-code" ariaLabel="Generated notation" text={text} />
         <div className="row eg-handoff">
           <Button variant="primary" icon="counter" onClick={() => open('counter')}>Crochet it with the counter</Button>
           <Button icon="edit" onClick={() => open('editor')}>Open in the editor</Button>

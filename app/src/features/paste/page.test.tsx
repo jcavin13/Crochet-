@@ -42,9 +42,13 @@ describe('the paste page', () => {
     expect(t.indexOf('This pattern gives no stitch counts.')).toBeLessThan(t.indexOf('All 3 rounds read'));
     expect(html).not.toMatch(/is-done|is-same/);
   });
+  it('a round that does not add up: no all-clear above it', () => {
+    const html = render({ text: 'Rnd 1: 6 sc in magic ring (6)\nRnd 2: inc in each st around (12)\nRnd 3: *sc, inc* repeat around (19)', answers: {} }), t = text(html);
+    expect(t).toContain('1 does not add up'); expect(t).toContain('the pattern says 19'); expect(t).not.toContain('nothing left to ask'); expect(html).not.toContain('is-done');
+  });
   it('an answered question leaves the way free, and can be looked at again', () => {
     const t = text(render({ text: PASTE_EXAMPLES[2].text, answers: { 'rows:8': '40' } }));
-    expect(t).toContain('nothing left to ask');
+    expect(t).toContain('nothing left to ask'); expect(t).not.toContain('not add up');
     expect(t).toContain('1 question answered. Look at it again');
     expect(t).toContain('Rows 2-40');
   });

@@ -25,7 +25,7 @@ describe('the paste page: words and rows', () => {
     const R = 'Rnd 1: 6 sc in MR (6)\nRnd 2: inc around (12)\n';
     expect(checked(readPattern(R))).toMatchObject({ kind: 'all', lead: 'The pattern gives the same number for both rounds.', text: '' });
     expect(checked(readPattern(`${R}Rnd 3: sc around`))).toMatchObject({ kind: 'some', lead: '1 round has no number to check against.' });
-    expect(checked(readPattern(`${R}Rnd 3: sc around (14)`))).toMatchObject({ kind: 'all', text: 'In 1 round it gives another number; that is marked below.' });
+    expect(checked(readPattern(`${R}Rnd 3: sc around (14)`))).toMatchObject({ kind: 'all', text: 'In 1 round the pattern gives another number than its stitches make; that is marked below. A slip in the pattern or in the reading: look there first.' });
     expect(checked(readPattern(R.replace(/ \(\d+\)/g, '')))).toMatchObject({ kind: 'none', lead: 'This pattern gives no stitch counts.' });
     expect(checked(readPattern('Dear all, it rains today.'))).toBeUndefined();
   });

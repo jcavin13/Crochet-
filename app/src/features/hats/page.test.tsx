@@ -69,14 +69,16 @@ describe('the hat page', () => {
     expect(text(render(lucky))).toContain('Variation 12');
     expect(text(render(edit(lucky, { crown: 'star' })))).not.toContain('Variation 12');
   });
-  it('stitch names follow the setting, the pattern keeps its own', () => {
+  it('stitch names and the pattern follow the setting', () => {
     // server rendering reads the store's initial state, so the setting is put there and taken back after
     const initial = useSettings.getInitialState(), before = initial.terms;
     initial.terms = 'UK';
     let html = '';
     try { html = render(S0); } finally { initial.terms = before; }
     const t = text(html);
-    expect(t).toContain('Your gauge in htr'); expect(html).toContain('data-terms-note'); expect(t).toMatch(/\bhdc in\b/);
+    expect(t).toContain('Your gauge in htr'); expect(html).not.toContain('data-terms-note'); expect(t).toMatch(/\bhtr in\b/); expect(t).not.toMatch(/\bhdc\b/);
+    // (with US terms the switch is there, and the text as ever)
+    expect(render(S0)).toContain('Pattern written in'); expect(text(render(S0))).toMatch(/\bhdc in\b/);
   });
   it('earflaps: a switch, the hat from three sides, width and depth in centimetres; ties only for grown heads', () => {
     const off = render(S0), on = (patch: object) => render(edit(S0, { flaps: {}, ...patch }));

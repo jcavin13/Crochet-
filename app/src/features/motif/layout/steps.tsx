@@ -1,15 +1,18 @@
 // The planner's steps: Project (template / tiling / region), Motifs (designs per slot kind,
 // compatibility), Colours (palette, colourways, placement, paint), Joining, Border.
 import { useMemo, useState, type ReactNode } from 'react';
-import { BLANKET_SIZES, PALETTES } from '@/core/blanket';
+import { usePageWords } from '@/app/pageTerms';
+import { BLANKET_SIZES, NEAR, PALETTES } from '@/core/blanket';
 import { SIDES_OF, type MotifColor, type MotifDesign } from '@/core/motif/types';
 import {
-  BORDER_BY_KIND, BORDER_ROUNDS, COLORWAY_GENS, JOIN_METHODS, PROJECT_TEMPLATES, TILINGS, TILING_BY_ID, adoptDesignColors, applyTemplate,
+  acrossDown, BORDER_BY_KIND, BORDER_ROUNDS, COLORWAY_GENS, JOIN_METHODS, PROJECT_TEMPLATES, TILINGS, TILING_BY_ID, adoptDesignColors, applyTemplate,
   designKeys, generateColorways, isSample, nextKey, resolveColors, suggestLayouts,
   type BlockRule, type BorderRoundKind, type ColorwayGen, type ColorwayGenKind, type KindAssign, type LayoutPlan, type LayoutSpec,
   type PlacementRule, type ProjectColorway, type Region, type TilingId,
 } from '@/core/motif/layout';
-import { Badge, Button, Icon, IconButton, Input, SegmentedControl, Slider, Toggle } from '@/ui';
+import { Badge, Button, Icon, IconButton, Input, NumberField, SegmentedControl, Slider, Toggle } from '@/ui';
+import { inUnits, missWords } from '@/features/shared/sizeWords';
+import { betterMotifCm, planSentence, planSize } from './sizeWords';
 import { MotifGlyph } from './MotifGlyph';
 import type { CheckState } from './projectCheck';
 import { TilingIcon } from './TilingIcon';
@@ -71,10 +74,14 @@ export function ProjectStep({ spec, commit, plan, designs, tool, setTool }: { sp
   const t = plan.tiling;
   const edit = (p: Partial<LayoutSpec>) => commit((s) => ({ ...s, ...p }));
   const units = spec.units;
-  const toU = (cm: number) => (units === 'cm' ? Math.round(cm) : Math.round((cm / 2.54) * 10) / 10);
   const fromU = (v: number) => (units === 'cm' ? v : v * 2.54);
   const rk = spec.region.kind;
+  const sizeOf = spec.region as { kind: 'size'; widthCm: number; heightCm: number }; // read only where the region is a size
   const sug = useMemo(() => suggestLayouts(designs.filter((d) => d.part !== 'half' && d.part !== 'quarter'), spec.region.kind === 'size' ? { widthCm: spec.region.widthCm, heightCm: spec.region.heightCm } : {}).slice(0, 6), [designs, spec.region]);
+  const sized = planSize(plan), far = !!sized.wish && sized.off > NEAR;
+  const better = useMemo(() => (far ? betterMotifCm(plan, NEAR) : undefined), [plan, far]);
+  // the flat-top honeycomb is laid out turned a quarter: its `cols` lie one under another
+  const [acrossKey, downKey] = t.id === 'hex-flat' ? (['rows', 'cols'] as const) : (['cols', 'rows'] as const);
   const setRegionKind = (k: Region['kind']) => {
     if (k === rk) return;
     const r = plan.region;
@@ -113,8 +120,8 @@ export function ProjectStep({ spec, commit, plan, designs, tool, setTool }: { sp
       )}
       {spec.region.kind === 'rect' && (
         <div className="ml-two">
-          <Stepper label={t.id === 'bunting' ? 'Pennants' : 'Across'} min={1} max={t.id === 'bunting' ? 30 : 40} value={spec.region.cols} onChange={(cols) => edit({ region: { ...(spec.region as { kind: 'rect'; cols: number; rows: number }), cols } })} />
-          {t.id !== 'bunting' && t.id !== 'rows' && <Stepper label="Down" min={1} max={40} value={spec.region.rows} onChange={(rows) => edit({ region: { ...(spec.region as { kind: 'rect'; cols: number; rows: number }), rows } })} />}
+          <Stepper label={t.id === 'bunting' ? 'Pennants' : 'Across'} min={1} max={t.id === 'bunting' ? 30 : 40} value={spec.region[acrossKey]} onChange={(n) => edit({ region: { ...(spec.region as { kind: 'rect'; cols: number; rows: number }), [acrossKey]: n } })} />
+          {t.id !== 'bunting' && t.id !== 'rows' && <Stepper label="Down" min={1} max={40} value={spec.region[downKey]} onChange={(n) => edit({ region: { ...(spec.region as { kind: 'rect'; cols: number; rows: number }), [downKey]: n } })} />}
         </div>
       )}
       {(spec.region.kind === 'hex' || spec.region.kind === 'diamond') && (
@@ -132,12 +139,12 @@ export function ProjectStep({ spec, commit, plan, designs, tool, setTool }: { sp
             ))}
           </div>
           <div className="ml-dims">
-            <label className="ui-field"><FieldLabel>Width ({units})</FieldLabel>
-              <Input inputMode="decimal" value={String(toU(spec.region.widthCm))} onChange={(e) => { const v = parseFloat(e.target.value); if (v > 0) edit({ region: { ...(spec.region as { kind: 'size'; widthCm: number; heightCm: number }), widthCm: fromU(v) } }); }} />
-            </label>
-            <label className="ui-field"><FieldLabel>Length ({units})</FieldLabel>
-              <Input inputMode="decimal" value={String(toU(spec.region.heightCm))} onChange={(e) => { const v = parseFloat(e.target.value); if (v > 0) edit({ region: { ...(spec.region as { kind: 'size'; widthCm: number; heightCm: number }), heightCm: fromU(v) } }); }} />
-            </label>
+            {(['widthCm', 'heightCm'] as const).map((k) => (
+              <label key={k} className="ui-field"><FieldLabel>{k === 'widthCm' ? 'Width' : 'Length'} ({units})</FieldLabel>
+                <NumberField value={sizeOf[k] / (units === 'cm' ? 1 : 2.54)} unit={units} min={units === 'cm' ? 5 : 2} max={units === 'cm' ? 400 : 157}
+                  onChange={(v) => v && edit({ region: { ...sizeOf, [k]: fromU(v) } })} />
+              </label>
+            ))}
           </div>
         </>
       )}
@@ -145,10 +152,11 @@ export function ProjectStep({ spec, commit, plan, designs, tool, setTool }: { sp
         <span>Finished</span>
         <b>{fmt(plan.size.widthMm, units, 1)} × {fmt(plan.size.heightMm, units, 1)}</b>
         <span className="muted">
-          {plan.region.kind === 'rect' ? `${plan.region.cols} × ${plan.region.rows}` : `${plan.region.kind} of ${plan.region.n}`} · {plan.totals.pieces} pieces
-          {plan.size.targetMm ? ` · target ${fmt(plan.size.targetMm.w, units)} × ${fmt(plan.size.targetMm.h, units)}` : ''}
+          {plan.region.kind === 'rect' ? `${acrossDown(t.id, plan.region).join(' × ')}` : `${plan.region.kind} of ${plan.region.n}`} · {plan.totals.pieces} pieces
           {plan.size.borderMm ? ` · incl. ${fmt(plan.size.borderMm, units, 1)} border` : ''}
         </span>
+        <span>{planSentence(plan, units)}</span>
+        {far && <span>That is {missWords(sized.now, sized.wish!, units, NEAR)} than you asked for: whole motifs of this size come no nearer.{better ? ` Motifs of about ${inUnits(better.cm, units, 1)} ${units} would, ${better.across} across and ${better.down} down: set the size in the Design tab.` : ''}</span>}
       </div>
       {t.straighten && <Toggle label={t.straighten} checked={!!(spec.options.straighten ?? t.straightenDefault)} onChange={(straighten) => edit({ options: { ...spec.options, straighten }, mask: [] })} />}
       {t.fillersOption && <Toggle label={t.fillersOption} checked={!!spec.options.fillers} onChange={(fillers) => edit({ options: { ...spec.options, fillers } })} />}
@@ -195,8 +203,8 @@ function RowsEditor({ spec, edit }: { spec: LayoutSpec; edit: (p: Partial<Layout
         {rows.map((r, i) => (
           <li key={i}>
             <span className="ml-rows__n">{i + 1}</span>
-            <Input type="number" min={1} max={40} aria-label={`Motifs in row ${i + 1}`} value={r.count} onChange={(e) => set(rows.map((x, j) => (j === i ? { ...x, count: Math.max(1, Math.min(40, +e.target.value || 1)) } : x)))} />
-            <Input type="number" min={0} max={20} aria-label={`Shift of row ${i + 1}`} value={r.offset} onChange={(e) => set(rows.map((x, j) => (j === i ? { ...x, offset: Math.max(0, Math.min(40, +e.target.value || 0)) } : x)))} />
+            <NumberField type="number" integer min={1} max={40} aria-label={`Motifs in row ${i + 1}`} value={r.count} onChange={(v) => v && set(rows.map((x, j) => (j === i ? { ...x, count: v } : x)))} />
+            <NumberField type="number" integer min={0} max={20} aria-label={`Shift of row ${i + 1}`} value={r.offset} onChange={(v) => v !== undefined && set(rows.map((x, j) => (j === i ? { ...x, offset: v } : x)))} />
             {rows.length > 1 && <IconButton icon="close" label={`Remove row ${i + 1}`} onClick={() => set(rows.filter((_, j) => j !== i))} />}
           </li>
         ))}
@@ -443,7 +451,7 @@ export function ColoursStep({ spec, commit, plan, brush, setBrush, tool, setTool
         <FieldLabel aside={<Button size="sm" variant="ghost" icon="sparkle" onClick={() => edit({ placement: { ...spec.placement, seed: spec.placement.seed + 1 } })}>Shuffle</Button>}>Placement of the colourways</FieldLabel>
         <Chips<PlacementRule> label="Placement" value={spec.placement.rule} onChange={(rule) => edit({ placement: { ...spec.placement, rule } })}
           options={[
-            { value: 'no-adjacent', label: 'Random, no two alike', title: 'Seeded random, never the same colourway on both sides of a seam' },
+            { value: 'no-adjacent', label: 'Random, no two alike', title: 'By chance, never the same colourway on both sides of a seam' },
             { value: 'random', label: 'Random' }, { value: 'checkerboard', label: 'Checkerboard' }, { value: 'diagonal', label: 'Diagonal stripes' },
             { value: 'rings', label: 'Concentric rings' }, { value: 'rows', label: 'Rows' }, { value: 'columns', label: 'Columns' },
             { value: 'gradient-lr', label: 'Gradient →' }, { value: 'gradient-centre', label: 'Gradient from centre' }, { value: 'mirror', label: 'Mirror' },
@@ -563,15 +571,15 @@ export function JoiningStep({ spec, commit, plan, overlay, setOverlay }: { spec:
   const j = plan.joining;
   const edit = (p: Partial<LayoutSpec>) => commit((s) => ({ ...s, ...p }));
   const methods = JOIN_METHODS.filter((m) => (plan.tiling.id === 'bunting' ? m.kind === 'cord' || m.kind === 'none' : m.kind !== 'cord'));
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(false), words = usePageWords('motifs');
   const steps = j.assembly.steps;
   const summary = compressSteps(j.assembly.summary ?? steps);
   const compressed = summary.length < steps.length;
   return (
     <div className="stack">
-      <Chips label="Join method" value={spec.join.method} onChange={(method) => edit({ join: { ...spec.join, method } })} options={methods.map((m) => ({ value: m.id, label: m.name, title: m.blurb }))} />
+      <Chips label="Join method" value={spec.join.method} onChange={(method) => edit({ join: { ...spec.join, method } })} options={methods.map((m) => ({ value: m.id, label: words(m.name), title: words(m.blurb) }))} />
       <div className="ml-joinhead">
-        <p className="small ml-p"><b>{j.method.name}.</b> {j.method.blurb} <span className="muted">Look: {j.method.look}.</span></p>
+        <p className="small ml-p"><b>{words(j.method.name)}.</b> {words(j.method.blurb)} <span className="muted">Look: {j.method.look}.</span></p>
         <label className="ui-field ml-joincol"><FieldLabel>Joining colour</FieldLabel><ColorSelect palette={spec.palette} value={spec.join.color} label="Joining colour" onChange={(color) => edit({ join: { ...spec.join, color } })} /></label>
       </div>
       {j.method.kind !== 'none' && (
@@ -589,7 +597,7 @@ export function JoiningStep({ spec, commit, plan, overlay, setOverlay }: { spec:
       {j.perSeam.map((s) => (
         <div key={s.label} className="ml-instr">
           <span className="ml-label">{s.label} <span className="muted">× {s.count}</span></span>
-          <p className="small ml-p">{s.text}</p>
+          <p className="small ml-p">{words(s.text)}</p>
         </div>
       ))}
       <div className="ml-instr">
@@ -604,10 +612,10 @@ export function JoiningStep({ spec, commit, plan, overlay, setOverlay }: { spec:
       {j.jaygRounds.length > 0 && (
         <div className="ml-instr">
           <span className="ml-label">The last round, rewritten</span>
-          {j.jaygRounds.map((r) => <p key={r.design + r.sides} className="small ml-p"><b>{r.title} — {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {r.text}</p>)}
+          {j.jaygRounds.map((r) => <p key={r.design + r.sides} className="small ml-p"><b>{r.title} — {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {words(r.text)}</p>)}
         </div>
       )}
-      <ul className="ml-notes small muted">{j.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+      <ul className="ml-notes small muted">{j.notes.map((n, i) => <li key={i}>{words(n)}</li>)}</ul>
     </div>
   );
 }
@@ -615,7 +623,7 @@ export function JoiningStep({ spec, commit, plan, overlay, setOverlay }: { spec:
 /* ------------------------------------------------------------------ 5. border */
 
 export function BorderStep({ spec, commit, plan }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan }) {
-  const b = spec.border;
+  const b = spec.border, words = usePageWords('motifs');
   const set = (p: Partial<LayoutSpec['border']>) => commit((s) => ({ ...s, border: { ...s.border, ...p } }));
   const rounds = b.rounds;
   return (
@@ -628,7 +636,7 @@ export function BorderStep({ spec, commit, plan }: { spec: LayoutSpec; commit: C
               <li key={i} className="ml-layer">
                 <span className="ml-layer__num">{i + 1}</span>
                 <select className="ui-select" aria-label={`Stitch of border round ${i + 1}`} value={r.kind} onChange={(e) => set({ rounds: rounds.map((x, j) => (j === i ? { ...x, kind: e.target.value as BorderRoundKind } : x)) })}>
-                  {BORDER_ROUNDS.map((d) => <option key={d.kind} value={d.kind}>{d.name}</option>)}
+                  {BORDER_ROUNDS.map((d) => <option key={d.kind} value={d.kind}>{words(d.name)}</option>)}
                 </select>
                 <ColorSelect palette={spec.palette} value={r.color} label={`Colour of border round ${i + 1}`} onChange={(color) => set({ rounds: rounds.map((x, j) => (j === i ? { ...x, color } : x)) })} />
                 <span className="small muted ml-layer__n">{plan.border.rounds[i]?.stitches ?? ''} sts</span>
@@ -637,11 +645,11 @@ export function BorderStep({ spec, commit, plan }: { spec: LayoutSpec; commit: C
             ))}
           </ol>
           <div className="ml-chips">
-            {BORDER_ROUNDS.map((d) => <button key={d.kind} type="button" className="ml-chip ml-chip--add" onClick={() => set({ rounds: [...rounds, { kind: d.kind, color: rounds.at(-1)?.color ?? spec.join.color }] })}>{d.name}</button>)}
+            {BORDER_ROUNDS.map((d) => <button key={d.kind} type="button" className="ml-chip ml-chip--add" onClick={() => set({ rounds: [...rounds, { kind: d.kind, color: rounds.at(-1)?.color ?? spec.join.color }] })}>{words(d.name)}</button>)}
           </div>
           <div className="ml-instr">
             <span className="ml-label">Border (estimate) · {plan.border.rounds.length} round{plan.border.rounds.length === 1 ? '' : 's'}, {(plan.border.widthMm / 10).toFixed(1)} cm wide, ≈ {Math.round(plan.border.meters * spec.copies)} m</span>
-            {plan.border.text.map((t, i) => <p key={i} className="small ml-p">{t}</p>)}
+            {plan.border.text.map((t, i) => <p key={i} className="small ml-p">{words(t)}</p>)}
             {plan.border.corners.length > 0 && (
               <p className="small muted ml-p">Corner rule: a corner that turns by θ gains 2·h·tan(θ/2) of edge per round of height h — {plan.border.corners.map((g) => `${g.count} × ${Math.abs(g.turn)}° ${g.turn > 0 ? 'outer (+' : 'inner ('}${g.perRound.join(', ')} per round)`).join('; ')}.</p>
             )}

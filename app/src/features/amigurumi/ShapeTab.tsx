@@ -17,6 +17,7 @@ import { KIND_COLOR, ProfileEditor } from './ProfileEditor';
 import { LathePreview } from './LathePreview';
 import { PatternOutput } from './PatternOutput';
 import { FrozenNote } from '@/features/designer/contract';
+import { useDesignText, usePageTerms, usePageWords } from '@/app/pageTerms';
 import { useFrozenText } from '@/app/frozen/frozen';
 import amigurumiTexts from '@/app/frozen/texts/amigurumi';
 import type { GeneratorCall } from '@/app/frozen/key';
@@ -111,7 +112,8 @@ export function ShapeTab({ head }: { /** the page's header, with this tab's butt
     setSel(i + 1);
   };
 
-  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry });
+  const text = useDesignText(shown.text, usePageTerms('amigurumi'));
+  const { actions } = useSaveOpen(text, { call, entry: shown.latest ? undefined : shown.entry });
   const startFrom = (id: string) => { set({ ...fromPreset(id), loops: undefined }); setSel(null); setStarts(false); };
 
   const shapePane = (
@@ -329,6 +331,7 @@ function CountStrip({ result, onHover }: { result: RevolveResult; onHover: (n: n
 }
 
 function RoundTable({ result, onHover }: { result: RevolveResult; onHover: (n: number | null) => void }) {
+  const words = usePageWords('amigurumi');
   return (
     <Card flush>
       <details className="ami-table">
@@ -344,7 +347,7 @@ function RoundTable({ result, onHover }: { result: RevolveResult; onHover: (n: n
                   <td style={{ color: KIND_COLOR[r.kind] }}>{r.n === 1 ? '—' : r.change > 0 ? `+${r.change}` : r.change}</td>
                   <td>{r.exact.toFixed(1)}{r.clamped ? ' ⚠' : ''}</td>
                   <td>{(r.distance).toFixed(1)} mm</td>
-                  <td className="mono">{r.text}</td>
+                  <td className="mono">{words(r.text)}</td>
                 </tr>
               ))}
             </tbody>
@@ -358,6 +361,7 @@ function RoundTable({ result, onHover }: { result: RevolveResult; onHover: (n: n
 const TEXTBOOK = [6, 12, 18, 24, 30, 30, 30, 30, 30, 30, 24, 18, 12, 6];
 
 export function SphereNote({ result }: { result: RevolveResult }) {
+  const copy = useCopy();
   const counts = result.rounds.map((r) => r.count);
   const max = Math.max(...counts);
   const words = (secs: ReturnType<typeof classifyRounds>) => secs.slice(1).map((s) => `${s.title} (Rnds ${s.from}–${s.to})`).join(' → ');
@@ -368,8 +372,8 @@ export function SphereNote({ result }: { result: RevolveResult }) {
     <Card className="ami-note">
       <h2 className="ui-card__title">Compared with the textbook ball</h2>
       <p className="small">
-        Textbook ball (the Sc sphere example): <span className="mono">6, 12, 18, 24, 30 ×6, 24, 18, 12, 6</span> — 14 rounds of sc, 300 sts, 30 at the equator.<br />
-        This sphere: <span className="mono">{counts.join(', ')}</span> — {counts.length} rounds of {result.stitch}, {result.totalStitches} sts, {max} at the equator.
+        Textbook ball (the {copy('Sc')} sphere example): <span className="mono">6, 12, 18, 24, 30 ×6, 24, 18, 12, 6</span> — 14 rounds of {copy('sc')}, 300 sts, 30 at the equator.<br />
+        This sphere: <span className="mono">{counts.join(', ')}</span> — {counts.length} rounds of {copy(result.stitch)}, {result.totalStitches} sts, {max} at the equator.
       </p>
       <p className="small">
         In shape words — textbook: {words(tb)}. This sphere: {words(result.sections)}.
@@ -380,7 +384,7 @@ export function SphereNote({ result }: { result: RevolveResult }) {
         fast at the poles, slowing towards the equator — so its counts creep up to the equator instead.{' '}
         {same
           ? 'This one reaches the same 30: same size, about the same stitches; the true one needs less stuffing pressure to look round.'
-          : `This one reaches ${max} ${result.stitch}, not 30 sc, so it is a different size${result.stitch === 'sc' ? '' : ' and stitch'} from the textbook ball; compare the shape words, not the numbers.`}
+          : `This one reaches ${max} ${copy(result.stitch)}, not 30 ${copy('sc')}, so it is a different size${result.stitch === 'sc' ? '' : ' and stitch'} from the textbook ball; compare the shape words, not the numbers.`}
         {' '}Turn on symmetric repeats and turn off staggering to get counts in{' '}{result.stitch === 'sc' ? 'sixes' : 'multiples of the start count'} and textbook-style rounds.
       </p>
     </Card>

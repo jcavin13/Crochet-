@@ -179,10 +179,14 @@
   box-sizing: border-box;
 }
 
+/* The size of the type is the reader's: what the browser is set to, times the choice in Settings. Every size below is in rem. */
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  font-size: 100%;
 }
+html[data-text="large"] { font-size: 115%; }
+html[data-text="larger"] { font-size: 130%; }
 
 html,
 body {
@@ -190,11 +194,11 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-body);
-  font-size: 16px;
   line-height: 1.5;
 }
 
 body {
+  font-size: 1rem;
   min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;

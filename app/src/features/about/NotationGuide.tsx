@@ -21,7 +21,7 @@ const WORDS: [string, string, ReactNode][] = [
   ['motif', 'Motif', <>One small piece, such as a granny square or a hexagon, of which many are joined.</>],
   ['filet', 'Filet', <>A net of open and filled squares; the filled ones make the picture.</>],
   ['ways', 'Two halves, end to end, one spiral', <>Three ways to make a lace ball. Two halves: two equal bowls, joined round the middle in the last round. End to end: one piece, begun at one end and closed at the other. One spiral: the same, but round and round without a join.</>],
-  ['terms', 'US and UK stitch names', <>The same word means two stitches: a UK double crochet (dc) is a US single crochet (sc). The US / UK switch at the top of the <Link to="/editor">Editor</Link> rewrites a pattern; <Link to="/settings">Settings</Link> decides which names the app itself uses.</>],
+  ['terms', 'US and UK stitch names', <>The same word means two stitches: a UK double crochet (dc) is a US single crochet (sc). The US / UK switch at the top of the <Link to="/editor">Editor</Link> rewrites a pattern; <Link to="/settings">Settings</Link> decides which names the app itself uses, and which the designers write.</>],
   ['print', 'Printing', <>Open the pattern. In the Editor, “Print the pattern” is in the menu with the three dots; in the Chart, “Print the chart” is at the top. Most designers have a Print button beside their pattern too.</>],
   ['3d', '3D', <>Open the pattern and choose 3D at the top, beside Editor and Chart.</>],
   ['new', 'New', <>A part of the app that has been checked by the app itself but not yet tried in yarn. Sizes there are estimates.</>],

@@ -1,12 +1,14 @@
 /** What the hat comes to: its drawing and size, the written pattern, chart, 3D, yarn, and the heads it fits. */
 import { lazy, Suspense, useState, type ReactNode, type RefObject } from 'react';
 import { WrittenText } from '@/app/WrittenText';
+import { TermsSwitch } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 import type { useCompiled } from '@/app';
 import { brimRound, onHeads, type BrimKind, type HatPlan } from '@/core/hat';
 import { paramSetById } from '@/core/params';
 import { ChartView } from '@/features/chart/ChartView';
 import { copyText } from '@/features/designer/DoilyDesigner';
+import type { Terms } from '@/store';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { Badge, Button, Icon, Tabs } from '@/ui';
 import { HatPicture } from './HatPicture';
@@ -65,8 +67,8 @@ export function SizeNotes({ plan, units, at }: { plan: HatPlan; units: Units; at
   );
 }
 
-export function Results({ plan, units, tab, onTab, compiled, title, onTitle, open }: {
-  plan: HatPlan; units: Units; tab: ResultTab; onTab: (t: ResultTab) => void; compiled: ReturnType<typeof useCompiled>;
+export function Results({ plan, text, terms, units, tab, onTab, compiled, title, onTitle, open }: {
+  plan: HatPlan; /** in the terms chosen */ text: string; terms: Terms; units: Units; tab: ResultTab; onTab: (t: ResultTab) => void; compiled: ReturnType<typeof useCompiled>;
   title: string; onTitle: (t: string) => void; open: (feature: string) => void;
 }) {
   const [seen3d, setSeen3d] = useState(false);
@@ -83,10 +85,11 @@ export function Results({ plan, units, tab, onTab, compiled, title, onTitle, ope
         <div className="ht-btns">
           {pending ? <Badge tone="outline">Checking…</Badge> : problems ? <Badge tone="error" dot>{problems} problem{problems > 1 ? 's' : ''}</Badge> : <Badge tone="ok" dot>Checked: every round counts out</Badge>}
           <span className="spacer" />
-          <Button size="sm" icon="copy" onClick={() => copyText(plan.text)}>Copy</Button>
+          <TermsSwitch page="hats" value={terms} />
+          <Button size="sm" icon="copy" onClick={() => copyText(text)}>Copy</Button>
         </div>
-        <TermsNote text={plan.text} />
-        <WrittenText className="dz-code ht-code" ariaLabel="The written pattern" text={plan.text} />
+        <TermsNote text={text} />
+        <WrittenText className="dz-code ht-code" ariaLabel="The written pattern" text={text} />
         <div className="ht-btns">
           <Button variant="primary" icon="counter" onClick={() => open('counter')}>Crochet it with the counter</Button>
           <Button icon="edit" onClick={() => open('editor')}>Open in the editor</Button>

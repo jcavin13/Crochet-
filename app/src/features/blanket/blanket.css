@@ -56,10 +56,20 @@
 .bk-size__name { font-weight: 600; font-size: var(--text-sm); }
 .bk-size__dim { font-size: var(--text-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .bk-dims, .bk-gauge { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--s-2); align-items: end; }
+.bk-dims > [role="status"] { grid-column: 1 / -1; }
 .bk-gauge { grid-template-columns: 1fr 1fr; }
 .bk-gauge > p { grid-column: 1 / -1; }
 .bk-achieved { display: flex; flex-direction: column; gap: 2px; padding: var(--s-2) var(--s-3); border-radius: var(--radius); background: var(--surface-2); font-size: var(--text-sm); }
 .bk-achieved b { font-family: var(--font-display); font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+.bk-miss { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; }
+.bk-miss svg { flex: none; margin-top: 2px; color: var(--warning); }
+.bk-better { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); margin-top: var(--s-2); padding-top: var(--s-2); border-top: 1px solid var(--border); }
+.bk-better b { font: inherit; font-weight: 700; }
+.bk-better .ui-btn { flex: none; }
+.bk-count { display: flex; align-items: flex-end; gap: var(--s-2); }
+.bk-count > .ui-field { flex: 1; }
+.bk-count__one { display: flex; gap: var(--s-1); }
+.bk-count__one .ui-btn { min-width: var(--tap); padding: 0; }
 
 /* stitch patterns */
 .bk-patterns { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: var(--s-2); }
@@ -67,7 +77,7 @@
 .bk-pat[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
 .bk-pat .bk-thumb { color: var(--ink-2); background: var(--surface-2); border-radius: var(--radius-sm); }
 .bk-pat__name { font-size: var(--text-xs); font-weight: 600; text-align: center; line-height: 1.2; }
-.bk-pat__meta { font-size: 10px; color: var(--ink-3); }
+.bk-pat__meta { font-size: 0.75rem; color: var(--ink-3); }
 .bk-patinfo { display: flex; flex-direction: column; gap: var(--s-2); }
 .bk-dl { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--s-3); margin: 0; font-size: var(--text-sm); }
 .bk-dl dt { color: var(--ink-3); }

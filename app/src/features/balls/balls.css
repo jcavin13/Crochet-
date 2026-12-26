@@ -14,8 +14,8 @@
 .lb-kept { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .lb-kept__word { align-self: center; font-size: var(--text-sm); }
 
-/* chips: filters, ideas, variants, repeats */
-.lb-filter, .lb-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+/* chips: ideas, variants, repeats */
+.lb-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .lb-chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 var(--s-3); border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm); cursor: pointer; }
 .lb-chips:has(> .lb-chip--n) { gap: 5px; }
 .lb-chip--n { min-width: 38px; padding: 0 var(--s-1); font-variant-numeric: tabular-nums; }
@@ -23,7 +23,6 @@
 .lb-chip[aria-checked="true"], .lb-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 650; }
 .lb-chip:disabled { opacity: 0.5; cursor: not-allowed; text-decoration: line-through; }
 .lb-chip .lb-way__pic { margin-left: -4px; color: var(--accent); }
-.lb-filter__say { margin: 0; font-size: var(--text-sm); color: var(--ink-2); }
 /* the three ways to make a ball: a drawing, the name and what it means */
 .lb-ways { display: grid; gap: var(--s-2); }
 .lb-way { display: flex; align-items: center; gap: var(--s-3); min-height: var(--tap); padding: var(--s-2) var(--s-3); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
@@ -32,7 +31,6 @@
 .lb-way > span { display: flex; flex-direction: column; line-height: 1.35; }
 .lb-way > span > span { color: var(--ink-2); }
 .lb-way__pic { flex: none; color: var(--accent); }
-.lb-chip__n { color: var(--ink-2); font-size: var(--text-xs); }
 
 /* designs to start from: one row that scrolls sideways, or all of them */
 .lb-start { margin: 0 0 var(--s-3); }
@@ -123,6 +121,19 @@
   .lb-reset { width: var(--tap); height: var(--tap); }
 }
 
+/* in the shared shell (app/DesignerShell.tsx) the stage fills the place it is given */
+.ds-pic .lb-stage { height: 100%; }
+.ds-pic .lb-reset { width: var(--tap); height: var(--tap); }
+/* while the next one is worked out its quick drawing stands small in the corner; in the little picture there is room for it alone */
+@media (max-width: 999px) and (min-height: 501px), (max-width: 759px) { .ds-main[data-tab="change"] .ds-piece[data-small] .lb-stage__next { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; } }
+/* "Watch it grow" on the picture: the sign alone on a phone, its name for whoever has it read out */
+.ds-corner .ui-btn { min-height: var(--tap); }
+@media (max-width: 759px), (max-height: 500px) { .ds-corner .ds-grow { width: var(--tap); padding: 0; gap: 0; justify-content: center; font-size: 0; } }
+.ptr .lb-making { font-size: inherit; line-height: inherit; gap: var(--s-2); }
+.ptr .lb-making h3 { margin-bottom: 0; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+.ptr .lb-making h4 { margin-top: var(--s-2); font-size: var(--text-md); }
+.ptr .lb-making ol { max-width: 76ch; gap: var(--s-1); }
+
 /* on paper: the sheet alone, set as a leaflet */
 .lb-sheet { display: none; }
 @media print {
@@ -140,4 +151,6 @@
   .lb-sheet .lb-warning { display: flex; border: 1.5pt solid #000; background: #fff; color: #000; margin: 0 0 8pt; font-size: 10pt; break-inside: avoid; }
   .lb-sheet .lb-warning svg { color: #000; }
   .lb-sheet .lb-making { display: block; }
+  .chart-sheet svg { display: block; width: 100%; height: auto; max-height: 225mm; }
+  .lb-sheet > div + div { break-before: page; }
 }

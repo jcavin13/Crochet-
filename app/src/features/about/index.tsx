@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Card, Icon, Page, PageHeader, Section, SegmentedControl, Select, ShapeBadge } from '@/ui';
 import { compilerAvailable } from '@/app/coreApi';
 import { useAllPatterns, useStitchParams } from '@/app/hooks';
-import { useSettings, type ThemePref, type Terms } from '@/store/settings';
+import { useSettings, type ThemePref, type Terms, type TextSize } from '@/store/settings';
 import { MyYarnsManager } from '@/features/yarn/MyYarns';
 import type { ParamSet } from '@/core/params';
 import { DamagedItems } from '@/app/DamagedItems';
@@ -34,6 +34,16 @@ export default function SettingsPage() {
             />
           </div>
           <div className="about-setting">
+            <span className="about-setting__label">Text size</span>
+            <SegmentedControl<TextSize>
+              label="Text size"
+              value={s.textSize ?? 'normal'}
+              onChange={(textSize) => s.set({ textSize })}
+              options={[{ value: 'normal', label: 'Normal' }, { value: 'large', label: 'Large' }, { value: 'larger', label: 'Larger' }]}
+            />
+            <span className="muted small">On top of the size your browser is set to. The counter has a text size of its own beside the steps.</span>
+          </div>
+          <div className="about-setting">
             <span className="about-setting__label">Stitch terms</span>
             <SegmentedControl<Terms>
               label="Stitch terms"
@@ -41,7 +51,7 @@ export default function SettingsPage() {
               onChange={(terms) => s.set({ terms })}
               options={[{ value: 'US', label: 'US' }, { value: 'UK', label: 'UK' }]}
             />
-            <span className="muted small">The app’s own words use these terms: chart legends and stitch tips, counter steps and counts, designer summaries. A pattern’s text is always shown as written, in the terms of its own “terms:” line, and is labelled when that differs from this choice (the Editor can rewrite a pattern in the other terms).</span>
+            <span className="muted small">Every new pattern a designer makes is written in these terms, and the app’s own words use them. A switch beside the pattern changes that for one designer. Patterns you already have stay as they were written, with a label when that differs; the counter shows them in these terms beside the steps, and the Editor can rewrite one.</span>
           </div>
         </Card>
 

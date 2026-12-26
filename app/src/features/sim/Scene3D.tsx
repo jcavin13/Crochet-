@@ -382,6 +382,8 @@ export default function Scene3D(props: Scene3DProps) {
         gl.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (gl.domElement.isConnected) props.onContextLost?.(); });
       }}
       style={{ touchAction: 'none' }}
+      // (its own size, not the size on the screen: a page may show the finished picture scaled down, app/DesignerShell.tsx)
+      resize={{ offsetSize: true }}
     >
       {yarn ? (
         <YarnPiece network={props.network!} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} settled={props.settled !== false} tip={props.tip} />

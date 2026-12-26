@@ -43,7 +43,8 @@ export function migrateState(saved: unknown): BlanketState {
     terms: s.terms === 'UK' ? 'UK' : 'US',
     size: isObj(s.size) ? { preset: typeof s.size.preset === 'string' ? s.size.preset : undefined, widthCm: Math.max(10, num(s.size.widthCm, d.size.widthCm)), heightCm: Math.max(10, num(s.size.heightCm, d.size.heightCm)) } : d.size,
     paramsId: typeof s.paramsId === 'string' && sets.includes(s.paramsId) ? s.paramsId : d.paramsId,
-    gauge: isObj(s.gauge) && num(s.gauge.sts, 0) > 0 && num(s.gauge.rows, 0) > 0 ? { sts: num(s.gauge.sts, 0), rows: num(s.gauge.rows, 0) } : undefined,
+    // one half typed so far is kept (the designs use a gauge only when both are there)
+    gauge: isObj(s.gauge) && (num(s.gauge.sts, 0) > 0 || num(s.gauge.rows, 0) > 0) ? { sts: num(s.gauge.sts, 0), rows: num(s.gauge.rows, 0) } : undefined,
     palette,
     stripes: isObj(s.stripes) && typeof s.stripes.kind === 'string' ? (s.stripes as StripePlan) : d.stripes,
     body: { pattern: s.body && (STITCH_BY_ID[s.body.pattern] || s.body.pattern === C2C_ID) ? s.body.pattern : d.body.pattern },

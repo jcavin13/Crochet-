@@ -13,7 +13,7 @@ import type { ParamSet } from '@/core/params';
 import type { SymmetryReport } from '@/core/symmetry';
 import { cornerAdvice, fixAll, isCornered, needsFix, suggestCountsForRound, suggestRoundFixes, type FixSuggestion } from '@/core/assist';
 import type { BaseType } from '@/core/notation';
-import { Badge, Button, Icon, ShapeBadge, toast } from '@/ui';
+import { Badge, Button, Icon, NumberField, ShapeBadge, toast } from '@/ui';
 
 const SHAPE_WORD: Record<number, string> = { 3: 'triangle', 4: 'square', 5: 'pentagon', 6: 'hexagon', 8: 'octagon' };
 
@@ -202,7 +202,7 @@ function Calculator({ pattern, round, params, symmetry }: { pattern: Pattern; ro
         </label>
         <label>
           <span>Repeats</span>
-          <input type="number" inputMode="numeric" min={1} max={48} value={order ?? base.order} onChange={(e) => setOrder(Math.max(1, Math.min(48, Number(e.target.value) || 1)))} />
+          <NumberField type="number" live integer min={1} max={48} value={order ?? base.order} onChange={(v) => v && setOrder(v)} />
         </label>
         <span className="muted small">radius ≈ {(s.rho / 10).toFixed(1)} cm · now {R.stitchCount} sts</span>
       </div>

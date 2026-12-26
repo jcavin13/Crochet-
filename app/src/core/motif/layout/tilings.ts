@@ -460,7 +460,8 @@ export function extentOf(id: TilingId, s: number, shape: MotifShapeKind, cols: n
     case 'square-diamond': return { w: cols * s * SQ2, h: rows * s * SQ2 };
     case 'square-brick': return { w: (cols + (straight || rows < 2 ? 0 : 0.5)) * s, h: rows * s };
     case 'hex-pointy': return { w: (cols + (straight || rows < 2 ? 0 : 0.5)) * s * SQ3, h: (1.5 * rows + 0.5) * s };
-    case 'hex-flat': return { w: (1.5 * cols + 0.5) * s, h: (rows + (straight || cols < 2 ? 0 : 0.5)) * s * SQ3 };
+    // the honeycomb turned a quarter (`hexes`): `cols` runs down the piece and `rows` across it
+    case 'hex-flat': return { w: (1.5 * rows + 0.5) * s, h: (cols + (straight || rows < 2 ? 0 : 0.5)) * s * SQ3 };
     case 'triangle-grid': return { w: cols * s, h: (rows * s * SQ3) / 2 };
     case 'oct-square': return { w: cols * s * (1 + SQ2), h: rows * s * (1 + SQ2) };
     case 'trihex': return { w: 2 * s * cols + (rows > 1 ? s : 0), h: rows * SQ3 * s };
@@ -477,8 +478,12 @@ export function extentOf(id: TilingId, s: number, shape: MotifShapeKind, cols: n
   }
 }
 
+/** A rectangle region's motifs across and down as the piece lies (a flat-top honeycomb is laid out turned a quarter). */
+export const acrossDown = (id: TilingId, r: { cols: number; rows: number }): [number, number] => (id === 'hex-flat' ? [r.rows, r.cols] : [r.cols, r.rows]);
+
 /** Counts that come closest to a target size (mm). */
 export function fitCounts(id: TilingId, s: number, shape: MotifShapeKind, widthMm: number, heightMm: number, opts: TilingOptions = {}): { cols: number; rows: number } {
+  if (id === 'hex-flat') return fitCounts('hex-pointy', s, shape, heightMm, widthMm, { ...opts, straighten: opts.straighten ?? TILING_BY_ID[id].straightenDefault });
   const best = (f: (n: number) => number, target: number) => {
     let bn = 1, be = Infinity;
     for (let n = 1; n <= 400; n++) {

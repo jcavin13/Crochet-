@@ -1,6 +1,7 @@
 // The animal page (#/animals). #/animals?animal=<name> starts with that animal, #/animals?saved=<id> opens one saved from it in My patterns again.
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useInPageTerms } from '@/app/pageTerms';
 import { SPECIES, type Species } from '@/core/animal';
 import { useLibrary, usePersistentState } from '@/store';
 import { toast } from '@/ui';
@@ -18,7 +19,7 @@ export default function AnimalsPage() {
   const records = useLibrary((s) => s.records), library = useLibrary((s) => s.hydrated);
   // what comes from storage is read with care; what this page made itself is taken as it is (a name half typed)
   const ours = useRef(new WeakSet<AnimalsState>());
-  const state = useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanAnimalsState(raw)), [raw]);
+  const state = useInPageTerms('animals', useMemo(() => (raw === INITIAL || ours.current.has(raw) ? raw : cleanAnimalsState(raw)), [raw]));
   const setState = useCallback((s: AnimalsState) => { ours.current.add(s); setRaw(s); }, [setRaw]);
   // (once for each link: the state changes before the address does, and this runs again)
   const done = useRef<string | null>(null);

@@ -43,8 +43,8 @@ export function ShawlDesigner({ state, setState, before }: { state: ShawlsState;
     last.current = { key, at: now };
     go(same && h.past.length ? { ...h, present: next, future: [] } : record(h, next));
   }, [go]);
-  // (units and terms are how it is told, not what it is: Undo leaves them alone)
-  const tell = useCallback((p: Partial<Pick<ShawlsState, 'units' | 'terms'>>) => { const h = histRef.current, all = (s: ShawlsState) => ({ ...s, ...p }); go({ past: h.past.map(all), present: all(h.present), future: h.future.map(all) }); }, [go]);
+  // (units are how it is told, not what it is: Undo leaves them alone)
+  const tell = useCallback((p: Pick<ShawlsState, 'units'>) => { const h = histRef.current, all = (s: ShawlsState) => ({ ...s, ...p }); go({ past: h.past.map(all), present: all(h.present), future: h.future.map(all) }); }, [go]);
   const back = useCallback(() => { last.current = { at: 0 }; go(undo(histRef.current)); }, [go]), again = useCallback(() => { last.current = { at: 0 }; go(redo(histRef.current)); }, [go]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -76,7 +76,7 @@ export function ShawlDesigner({ state, setState, before }: { state: ShawlsState;
 }
 
 export interface ShawlPageProps {
-  state: ShawlsState; commit: (s: ShawlsState, key?: string) => void; tell: (p: Partial<Pick<ShawlsState, 'units' | 'terms'>>) => void;
+  state: ShawlsState; commit: (s: ShawlsState, key?: string) => void; tell: (p: Pick<ShawlsState, 'units'>) => void;
   it: Shown & { near?: Near; stop: () => void; again: () => void; steps: readonly number[] }; idle: boolean; lucky: Lucky; undo?: () => void; redo?: () => void; /** the tab to begin with */ tab?: ResultTab;
 }
 /** The page for what is known so far. Without work of its own, so that it can be looked at in any state (page.test.tsx). */
@@ -115,7 +115,7 @@ export function ShawlPage({ state, commit, tell, it, idle, lucky, undo: onUndo, 
         </div>
         <div className="lb-controls"><Controls state={state} commit={commit} units={units} onUnits={(u) => tell({ units: u })} steps={it.steps} width={sheet?.size.span} /></div>
         <div ref={results} className="lb-outcome">
-          {one && <Results one={one} text={text} now={it.now} title={state.design.title} onTitle={(t) => commit({ ...state, design: { ...state.design, title: cleanTitle(t) } }, 'title')} terms={terms} onTerms={(t) => tell({ terms: t })} units={units} tab={tab} onTab={setTab} open={open} />}
+          {one && <Results one={one} text={text} now={it.now} title={state.design.title} onTitle={(t) => commit({ ...state, design: { ...state.design, title: cleanTitle(t) } }, 'title')} terms={terms} units={units} tab={tab} onTab={setTab} open={open} />}
         </div>
       </div>
     </Page>

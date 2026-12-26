@@ -1,13 +1,10 @@
-/** The ball itself: the picture, how large a balloon it takes, what to know about it, and "Surprise me" beside it. */
-import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+/** The ball itself: the picture, how large a balloon it takes, and what to know about it. */
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { BALLOON_WARNING, formsOf, type BallDesign, type BallPlan } from '@/core/ball';
 import { hash64 } from '@/app/frozen/key';
 import { compilePattern } from '@/core/notation';
 import { Button, Icon } from '@/ui';
-import { inked } from '@/features/film/inked';
 import { BallPicture } from './BallPicture';
-import { BALL_LABEL } from '@/features/sim/onBall';
-import { GrowButton } from '@/features/film/GrowButton';
 import type { Laid } from './OnBall';
 import type { Units } from './state';
 import { eachColor, inksOf } from './threads';
@@ -22,40 +19,46 @@ export const laidOf = (p: BallPlan): Laid | null => { const c = compilePattern(d
 /** Tells one ball from another by its rounds, for the pictures of the designs (scripts/ball-cards.mjs). */
 export const markOf = (p: BallPlan): string => hash64(p.text.split('\n').filter((l) => l.startsWith('Rnd ')).join('\n'));
 
-export function Stage({ shown, tried, design, balloon, units }: { shown: Shown; /** the last ball that has been on its balloon */ tried: BallPlan | null; design: BallDesign; balloon: string; units: Units }) {
+/** What the picture shows: the last ball that has been on its balloon, and whether another one is on its way. */
+export function useStage(shown: Shown, tried: BallPlan | null, design: BallDesign) {
   const laid = useMemo(() => (tried ? laidOf(tried) : null), [tried?.rounds, tried?.finishedCm]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [drawn, setDrawn] = useState<string | null>(null), plan = shown.plan;
+  const [drawn, setDrawn] = useState<string | null>(null), behind = !laid || drawn !== keyOf(design);
+  // while something is worked on: what it is
+  const words = !behind || shown.error ? undefined : !shown.plan || shown.stage === 'last' ? 'Working it out…' : shown.busy ? 'Trying it on its balloon…' : 'Drawing the ball…';
+  return { laid, behind, first: drawn === null, words, setDrawn };
+}
+
+/** The picture. It fills the place it is given. */
+export function Stage({ shown, tried, design, balloon, units, at }: { shown: Shown; /** the last ball that has been on its balloon */ tried: BallPlan | null; design: BallDesign; balloon: string; units: Units; at: ReturnType<typeof useStage> }) {
+  const { laid, behind, first, setDrawn } = at, plan = shown.plan, words = plan ? `${design.title}: ${oneUnit(plan.finishedCm, units)} across, drawn quickly` : undefined;
   // the quick drawing: over the whole stage until there is a first ball, small in the corner while the next is on its way
-  const behind = !laid || drawn !== keyOf(design), first = drawn === null, words = plan ? `${design.title}: ${oneUnit(plan.finishedCm, units)} across, drawn quickly` : undefined;
-  return (<figure className="lb-figure">
-    <div className="lb-stage" data-ball={tried ? markOf(tried) : undefined} data-state={shown.error ? 'error' : behind ? 'busy' : 'ready'} role="group" aria-label="The ball">
+  return (
+    <div className="lb-stage" data-ball={tried ? markOf(tried) : undefined} data-state={shown.error ? 'error' : behind ? 'busy' : 'ready'} role="group" aria-label="The ball. Drag to turn it.">
       {laid && <Suspense fallback={null}><OnBall laid={laid} balloon={balloon} inks={inksOf(design)} onSettled={setDrawn} /></Suspense>}
       {first && <div className="lb-stage__sketch">{plan && <BallPicture plan={plan} balloon={balloon} label={words} />}</div>}
       {!first && behind && plan && shown.stage !== 'last' && <div className="lb-stage__next"><BallPicture plan={plan} balloon={balloon} label={words} /></div>}
-      {behind && !shown.error && <p className="lb-stage__busy" role="status"><span className="sim-busy__spin" aria-hidden="true" /> {!plan || shown.stage === 'last' ? 'Working it out…' : shown.busy ? 'Trying it on its balloon…' : 'Drawing the ball…'}</p>}
     </div>
-    <figcaption className="ht-note">{BALL_LABEL} Drag to turn it.</figcaption>
-    {laid && !behind && <GrowButton size="sm" className="film-beside" pattern={inked(laid.pattern, inksOf(design))} params={laid.params} title={design.title} />}
-  </figure>);
+  );
 }
 
 /** "About 53 m (58 yd) of thread, 25 m (28 yd) of it Holly red": the same on the page and on paper. */
 export const thread = (p: BallPlan): string => { const len = (m: number) => `${Math.ceil(m)}\u00a0m (${Math.ceil(m * 1.0936)}\u00a0yd)`; return `About ${len(p.threadM)} of thread${p.secondM && p.design.second ? `, ${len(p.secondM)} of it ${p.design.second.name}` : ''}`; };
 
-/** "Blow the balloon up to 8 cm (3.1 in)", and what it may be. */
-export function Facts({ shown, units, children }: { shown: Shown; units: Units; children?: ReactNode }) {
-  const p = shown.plan, on = shown.stage === 'tried', b = p?.balloon;
-  return (
-    <div className="lb-facts" aria-busy={shown.busy || undefined}>
-      <p className="lb-facts__size"><strong>{p ? <>{on ? '' : 'About '}{across(p.finishedCm, units)}</> : 'Working it out…'}</strong> <span>across</span></p>
-      <p className="lb-facts__line" aria-live="polite">{p && b && on
-        ? <>Blow the balloon up to that size.{b.toCm ? <> The lace is taut from {oneUnit(b.fromCm, units)}; do not go beyond {oneUnit(b.toCm, units)}.</> : <> The lace is taut from {oneUnit(b.fromCm, units)}.</>}</>
-        : p ? 'Being tried on its balloon. The size may still change a little.' : ' '}</p>
-      <p className="lb-facts__line">{p ? <>{WAY_WORDS[p.design.construction].label}. {p.stitches} stitches. {thread(p)}, some to spare.</> : ' '}</p>
-      <p className="lb-facts__est"><strong>Estimated.</strong> The stitch sizes are usual ones, and how far your thread stretches is not measured. Go by the lace: it should be taut all round.</p>
-      {children}
-    </div>
-  );
+/** Name and size of the ball in one line, for under the picture: "9.1 cm across · 53 m of thread". */
+export const inShort = (p: BallPlan | null, tried: boolean, units: Units): string => (p ? `${tried ? '' : 'About '}${oneUnit(p.finishedCm, units)} across${tried ? ` · ${Math.ceil(p.threadM)}\u00a0m of thread` : ''}` : '');
+
+/** What it takes: "Blow the balloon up to 8 cm (3.1 in)", and what it may be. */
+export function Facts({ shown, units }: { shown: Shown; units: Units }) {
+  const p = shown.plan, on = shown.stage === 'tried', b = p?.balloon; if (!p) return null;
+  return (<>
+    <dl className="ds-facts">
+      <dt>Size</dt><dd><strong>{on ? '' : 'About '}{across(p.finishedCm, units)}</strong> across</dd>
+      <dt>Balloon</dt><dd>{b && on ? <>Blow the balloon up to that size. The lace is taut from {oneUnit(b.fromCm, units)}{b.toCm ? <>; do not go beyond {oneUnit(b.toCm, units)}</> : null}.</> : 'Being tried on its balloon. The size may still change a little.'}</dd>
+      <dt>Thread</dt><dd>{thread(p)}, some to spare. {p.params.label}.</dd>
+      <dt>Work</dt><dd>{WAY_WORDS[p.design.construction].label}. {p.stitches} stitches.</dd>
+    </dl>
+    <p className="ds-small"><strong>Estimated.</strong> The stitch sizes are usual ones, and how far your thread stretches is not measured. Go by the lace: it should be taut all round.</p>
+  </>);
 }
 
 /** What is not as it should be, in plain words, with a way to the nearest ball that lies well. */
@@ -79,3 +82,5 @@ export function difference(a: BallDesign, b: BallDesign, units: Units): string {
 }
 
 export const Warning = () => <p className="lb-warning"><Icon name="alert" size={18} /> <span>{BALLOON_WARNING}</span></p>;
+/** The same in a few words, for under the picture. */
+export const WARNING_SHORT = 'Balloons: not for children under 8.';

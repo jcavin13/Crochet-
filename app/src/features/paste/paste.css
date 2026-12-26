@@ -90,7 +90,7 @@
 .pa-ask svg { flex: none; }
 .pa-row.is-left-out .pa-was__text, .pa-row.is-note .pa-was__text { color: var(--ink-3); }
 .pa-row.is-left-out .pa-mark, .pa-row.is-note .pa-mark { color: var(--ink-3); background: var(--bg-sunk); }
-.pa-row.is-question .pa-mark, .pa-row.is-waiting .pa-mark { color: var(--warning); background: var(--warning-soft); }
+.pa-row.is-question .pa-mark, .pa-row.is-waiting .pa-mark, .pa-row.is-off .pa-mark { color: var(--warning); background: var(--warning-soft); }
 .pa-row.is-not-understood { background: color-mix(in srgb, var(--error-soft) 45%, var(--surface)); }
 .pa-row.is-not-understood .pa-mark { color: var(--error); background: var(--error-soft); }
 .pa-row.is-active { background: color-mix(in srgb, var(--warning-soft) 55%, var(--surface)); }

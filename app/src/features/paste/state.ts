@@ -38,7 +38,7 @@ export function checked(r: PasteResult): { kind: 'none' | 'some' | 'all'; lead: 
   if (!n) return undefined;
   const rows = /^Rows? /m.test(r.text), rounds = /^Rnds? /m.test(r.text);
   const [one, many] = rows && !rounds ? ['row', 'rows'] : rows ? ['line', 'lines'] : ['round', 'rounds'];
-  const other = no ? ` In ${plural(no, one, many)} it gives another number; that is marked below.` : '';
+  const other = no ? ` In ${plural(no, one, many)} the pattern gives another number than its stitches make; that is marked below. A slip in the pattern or in the reading: look there first.` : '';
   if (yes + no === 0) return { kind: 'none', lead: 'This pattern gives no stitch counts.', text: `So nothing confirms the reading: the numbers below are what the app makes of the words. Compare ${n === 1 ? `the ${one}` : `each ${one}`} with the paper before you start.` };
   if (open > 0) return { kind: 'some', lead: `${open === 1 ? `1 ${one} has` : `${open} ${many} have`} no number to check against.`, text: `Compare ${open === 1 ? 'it' : 'those'} with the paper. The ones with a tick have the same number in the pattern.${other}` };
   return { kind: 'all', lead: no ? '' : n === 1 ? `The pattern gives the same number.` : `The pattern gives the same number for ${n === 2 ? 'both' : `all ${n}`} ${many}.`, text: other.trim() };

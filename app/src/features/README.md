@@ -19,7 +19,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 | Design | `#/motifs`, `#/blanket`, `#/edging`, `#/amigurumi` | `motif/`, `blanket/`, `edging/`, `amigurumi/` | Other designers |
 | Design | `#/balls` | `balls/` | Lace balls (`core/ball`): works in Web Workers (`work.ts`, `useBall.ts`; the next surprise ahead of time: `ahead.ts`), shows the quick drawing (`drawing.ts`) at once and then the "On a ball" view; `?design=<id>` opens a design, `?saved=<id>` a saved ball |
 | Design | `#/shawls` | `shawls/` | Lace shawls (`core/shawl`): shape first, then "Surprise me", the designs (pictures by `scripts/shawl-cards.mjs`) and the choices beside the picture. The plan and its quick drawing come from `shawl.worker.ts` at once; the trial on the blocking board (`trial.ts`) is the 3D view's own solve, run once in `sim/sim.worker.ts`, and gives both the verdict with the measures and the 3D picture (`SimView` prop `solved`). Tabs: pattern, chart, pinning plan, yarn; `?design=<id>`, `?saved=<id>` as for the balls |
-| Design | `#/ornaments/:shape?` | `ornaments/` | The other lace ornaments, on a cone, a bell, an egg or a jar (`core/form`), one page with the lace balls: the choice of shape (`ShapeBar.tsx`) stands on both. Built as `balls/` is, whose styles, "Surprise me" and 3D layers it shares; the worker's room (`room.ts`) serves both. `FormSheets.tsx` prints the card of a cone at true size; `?design=<id>`, `?saved=<id>` as for the balls |
+| Design | `#/ornaments/:shape?` | `ornaments/` | The other lace ornaments, on a cone, a bell, an egg or a jar (`core/form`), one page with the lace balls: the choice of shape (`ShapeBar.tsx`) stands on both, in the shared `DesignerShell`. Built as `balls/` is, whose styles and 3D layers it shares; the worker's room (`room.ts`) serves both. `FormSheets.tsx` prints the card of a cone at true size; `?design=<id>`, `?saved=<id>` as for the balls |
 | Design | `#/names` | `names/` | Name snowflakes (`core/name`, docs/christmas/NOTES-name-snowflakes.md): one field, the snowflake that spells the name, what each letter did, the pattern, a family sheet and a card to fold. Design and picture come from `names.worker.ts`; `yarn2d.ts` draws the pinned piece with the 3D view's own pen on a canvas. The name is never put into an address; `?saved=<id>` as for the balls |
 | Design | `#/animals` | `animals/` | Stuffed animals (`core/animal`): plans, checks and shapes in a Web Worker (`work.ts`, `useAnimal.ts`), every part remembered by its rounds; one 3D picture for the whole visit (`AnimalView.tsx`, `Scene3D` `keepView`); `?animal=<name>` starts with one, `?saved=<id>` opens a saved one again. Pictures: `scripts/animal-cards.mjs` |
 | Design | `#/village` | `village/` | A tiny village (`core/village`): ready villages, "Surprise me", pieces to add and move in one 3D scene (`stage.ts`, plain three.js; one drawing per different piece, shared budget), the list of everything to make, a booklet. Pieces are worked out in a Web Worker (`build.ts`, `useBuilt.ts`); `?ready=<id>`, `?number=<n>`, `&at=day`. Pictures: `scripts/village-cards.mjs`. `Laid.tsx` is the 3D page of its patterns. Notes: `docs/christmas/NOTES-tiny-village.md` |
@@ -39,6 +39,13 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
   `nav.ts`) with the kind after it, one line and "How this works", the choice of what to make (`picker`), then always in this order
   Start from a design, Surprise me, Undo, Redo; Save and Open in (`SaveOpen`) stand beside the title. `designerHeader.test.tsx` checks that a new
   designer uses it. Premade designs are called "Start from a design" everywhere (`START_WORDS`).
+- The page after that is `DesignerShell` (`src/app/DesignerShell.tsx`; so far lace balls and the other ornaments, as a trial): title with one bar
+  (Crochet it, Print, Save; "…" for the rest), the choice of what to make (`KindRow`), the piece with Surprise me, Undo and Redo on it, its name, size and
+  thread in one line, what it is not for, the premade designs (`DesignRow`, the filters behind "All"), then the tabs Change it, Pattern, Chart and a
+  page's own. It keeps the piece in sight by CSS alone (`designerShell.css`), so whatever is put into `piece.picture` must fill the place it is given and
+  never measure itself on the screen. Settings stand in `Folds` / `Fold`, closed ones show their answer (`now`). The written pattern is set by
+  `PatternPanel` / `PatternToRead` (`src/app/PatternToRead.tsx`): short words, part names, bold round numbers, notes; Copy still gives the notation.
+  A page that takes it over passes `page` (its key in `nav.ts`); it needs no `DesignerHeader`. `designerShell.test.tsx` holds the order.
 - `useUndo(state, setState)` (`src/app/useUndo.ts`) gives a page whose design is one value undo and redo, buttons and keys.
 - `app/makes.ts` is the one list of things to make, by what people call them: the Design page shows all of it, Home the first eight, and
   the menu has the designers behind them in the same order (`find.test.ts`).
@@ -100,13 +107,24 @@ Selection: the user's setting (About & settings) unless it is `'auto'`; then the
 
 ## Stitch terms (the rule, issue A3)
 
-- **Pattern text is shown as written**, in the terms of its own `terms:` line (US when there is
-  none). The app never rewrites stored text to match the setting. The Editor's "Written in" switch
-  is the one place that rewrites a pattern in the other terms, on request, through the printer
+- **Every new pattern a designer makes is in the terms chosen in Settings** (F1): shown, copied, printed,
+  saved, handed to the counter. The designers write US terms; the page puts the text into its own terms
+  with `useDesignText(text, terms)` (`designInTerms` in `core/notation`: through the printer, notes too, the
+  same stitches; some older designers have an `inTerms` of their own that also keeps their lines), so a
+  design, its frozen text and its generator call are the same in both. `usePageTerms(page)` says which terms
+  a page uses and `<TermsSwitch page=… value=… />` is the one switch, beside the written pattern
+  (in round lace and edgings with the title and the yarn; `app/pageTerms.tsx`). A switch that was moved holds for that page until the choice in Settings changes
+  (`Settings.pageTerms`); it is no step for Undo. A new designer uses these three; do not keep terms in a page's
+  own state.
+- **A pattern that exists is shown as written** (saved, pasted, examples, vintage), in the terms of its own
+  `terms:` line (US when there is none), and is never rewritten in storage. The Editor's "Written in" switch
+  is the one place that rewrites it, on request, through the printer
   (lossless: refused when the stitches would change; comments stay where they are, word for word,
   `core/notation/rewrite.ts`), and it does not change the setting.
 - **The counter speaks the pattern's own terms**, since it is read beside the pattern; Settings → UK, or
-  the switch in the counter's menu, changes that.
+  the switch in the counter's menu, changes that. The written line beside the steps then changes with
+  them ("shown in UK terms, written in US", `counter/along/written.ts`), with "Show as written" one tap away. If a text
+  could not be rewritten with the same stitches it would stay as written, and say so.
 - **Everything else the app writes itself follows Settings → Stitch terms**: chart legend and stitch
   tips (and the SVG/PNG export), round lines and counts, designer summaries and
   preset descriptions, stitch names in labels and tooltips. App copy is written in US terms and
@@ -115,10 +133,8 @@ Selection: the user's setting (About & settings) unless it is `'auto'`; then the
 - **A check about the text quotes the text in its own terms** (the Editor's Check tab): the word a
   message suggests is the word to type into that text.
 - **Where both appear on one screen and they differ, the screen says which terms each uses**
-  (`TermsNote` in `app/TermsNote.tsx`; the counter's "As written, in US terms · steps below in UK
-  terms"; the chart legend's "Stitch names in UK terms · the pattern is written in US terms").
-- A designer's "Pattern written in" switch chooses the terms of the pattern it writes; its
-  summaries still follow the setting.
+  (`TermsNote` in `app/TermsNote.tsx`; the chart legend's "Stitch names in UK terms · the pattern is written in US terms").
+- A designer's own switch chooses the terms of the pattern it writes; its summaries still follow the setting.
 - The pixel grid's row-by-row guide and grid-chart legend are read stitch by stitch against the
   pattern beside them, so they use the pattern's own terms (its "Pattern written in" switch), and
   each carries a line saying so ("Stitch names in UK terms, as the pattern is written · the app's
@@ -128,7 +144,7 @@ Selection: the user's setting (About & settings) unless it is `'auto'`; then the
 
 ```ts
 import { useSettings, usePersistentState } from '@/store';
-const terms = useSettings((s) => s.terms);              // 'US' | 'UK' — the app's own stitch names (see below)
+const terms = useSettings((s) => s.terms);              // 'US' | 'UK' — new patterns and the app's own stitch names (see above)
 const copy = useCopy();                                  // app copy written in US terms → the setting's terms
 const theme = useSettings((s) => s.theme);              // 'system' | 'light' | 'dark'
 const [progress, setProgress, hydrated] = usePersistentState(`counter:${id}`, { round: 0, stitch: 0 });
@@ -154,7 +170,7 @@ optional controlled `active`/`onActiveChange`, `columns`).
 Controls: `Button` (`variant` default|primary|ghost|danger, `size` md|sm, `icon`), `buttonClass()`
 for styling a `<Link>` as a button, `IconButton` (`icon`, `label` required), `SegmentedControl`
 (`options=[{value,label}]`, e.g. relaxed/blocked), `Slider` (`label`, `value`, `min`, `max`, `step`,
-`format`), `Select` (`label`, native `<option>` children), `Input`, `Toggle`, `Tabs`, `Menu`
+`format`), `Select` (`label`, native `<option>` children), `Input`, `NumberField` (typed numbers: can be emptied, settle on leaving or Enter), `Toggle`, `Tabs`, `Menu`
 (`items=[{label, icon, onSelect, danger} | 'separator']`). `SegmentedControl` and `Menu` follow
 the WAI-ARIA radio-group and menu-button keyboard patterns (arrow keys, Home/End, Escape).
 

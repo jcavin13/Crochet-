@@ -1,5 +1,6 @@
 /** What the animal comes to: the written pattern, the list of what is needed, its chart, and the page to print. */
 import { memo, useMemo, useState, type ReactNode, type RefObject } from 'react';
+import { TermsSwitch } from '@/app/pageTerms';
 import { TermsNote } from '@/app/TermsNote';
 import { needsOf, ROLE_KEY, ROLES, type Needs } from '@/core/animal';
 import { paramSetById } from '@/core/params';
@@ -8,7 +9,7 @@ import { ChartView } from '@/features/chart/ChartView';
 import { copyText } from '@/features/designer/DoilyDesigner';
 import { Paper } from '@/features/designer/Paper';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
-import { Badge, Button, Icon, SegmentedControl, Tabs } from '@/ui';
+import { Badge, Button, Icon, Tabs } from '@/ui';
 import { ReadPattern } from './ReadPattern';
 import { length, type Units } from './state';
 import type { Made } from './work';
@@ -19,8 +20,8 @@ const TAB_WORDS: Readonly<Record<ResultTab, string>> = { pattern: 'Pattern', nee
 export const inksOf = (made: Made) => new Map(ROLES.map((r) => [ROLE_KEY[r], made.plan.design.colours[r]]));
 
 /** (Not drawn anew while only the choices above it change.) */
-export const Results = memo(function Results({ made, text, ready, title, onTitle, terms, onTerms, units, tab, onTab, open, picture }: {
-  made: Made; /** in the terms chosen */ text: string; /** this is the animal chosen, checked */ ready: boolean; title: string; onTitle: (t: string) => void; terms: 'US' | 'UK'; onTerms: (t: 'US' | 'UK') => void;
+export const Results = memo(function Results({ made, text, ready, title, onTitle, terms, units, tab, onTab, open, picture }: {
+  made: Made; /** in the terms chosen */ text: string; /** this is the animal chosen, checked */ ready: boolean; title: string; onTitle: (t: string) => void; terms: 'US' | 'UK';
   units: Units; tab: ResultTab; onTab: (t: ResultTab) => void; open: (feature: string) => void; /** the 3D view, for the picture on paper; null while it shows the animal before */ picture: RefObject<HTMLElement | null> | null;
 }) {
   const [chart, setChart] = useState(false), [paper, setPaper] = useState<string | null>(null), { plan } = made, inks = useMemo(() => inksOf(made), [made]), needs = useMemo(() => needsOf(plan), [plan]);
@@ -32,7 +33,7 @@ export const Results = memo(function Results({ made, text, ready, title, onTitle
       {panel('pattern', <>
         <div className="an-row an-row--end">
           <label className="ui-field an-name"><span className="ui-field__label">Name</span><input className="ui-input" value={title} onChange={(e) => onTitle(e.target.value)} /></label>
-          <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={terms} onChange={onTerms} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+          <TermsSwitch page="animals" value={terms} />
         </div>
         <div className="ht-btns">
           <Button variant="primary" icon="counter" disabled={!ready} onClick={() => open('counter')}>Crochet it with the counter</Button>
