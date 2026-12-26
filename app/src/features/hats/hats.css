@@ -32,6 +32,9 @@
 .ht-before p { margin: 0; max-width: 76ch; }
 .ds-how .ht-care { margin-bottom: var(--s-3); }
 
+/* (the name of a piece on other pages: animals, shawls, maths) */
+.ht-hat__name { font-family: var(--font-display); font-size: var(--text-md); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* gauge */
 .ht-gauge { margin: 0; padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
 .ht-gauge legend { font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); padding: 0 var(--s-1); }

@@ -69,7 +69,7 @@ const before = html.slice(0, html.indexOf(tag)), wrapped = before.lastIndexOf('<
     const s = edit(S0, { size: 'preemie', stitch: 'dc', brim: 'rib', rib: 2 });
     const t = text(render({ ...s, gauges: { [gaugeKey(s.design)]: { stitches: 4, rows: 3 } } }));
     expect(t).toContain('This hat cannot be made.'); expect(t).toContain('Start over'); expect(t).toContain('Rnd 1');
-    expect(t).toContain('The picture and the pattern are of the last hat that could.'); expect(t).toMatch(/cm long · cannot be made/);
+    expect(t).toContain('The picture and the pattern are of the last hat that could.'); expect(t).toContain('New settings · cannot be made');
     // what is shown is not what was asked for: not to be crocheted, printed or saved by mistake
     const html = render({ ...s, gauges: { [gaugeKey(s.design)]: { stitches: 4, rows: 3 } } }); for (const b of ['Crochet it', 'Print', 'Save', 'Copy']) { expect(button(html, b), b).toHaveLength(1); expect(button(html, b)[0][1], b).toContain('disabled=""'); expect(button(render(S0), b)[0][1], b).not.toContain('disabled=""'); }
   });

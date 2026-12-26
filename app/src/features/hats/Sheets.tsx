@@ -19,7 +19,7 @@ export function Paper({ children, onDone }: { children: ReactNode; onDone: () =>
     const t = setTimeout(() => window.print(), 60);
     return () => { clearTimeout(t); window.removeEventListener('afterprint', done); document.body.classList.remove('ht-printing'); };
   }, [onDone]);
-  return createPortal(<div className="ht-sheet">{children}</div>, document.body);
+  return createPortal(<div className="ht-sheet"><style>{'@page { margin: 14mm; }'}</style>{children}</div>, document.body);
 }
 
 export function PrintSheet({ plan, text, units, terms }: { plan: HatPlan; /** in the terms chosen */ text: string; units: Units; terms: Terms }) {

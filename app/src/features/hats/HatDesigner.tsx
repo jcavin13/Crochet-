@@ -72,7 +72,7 @@ export function HatDesigner({ state, setState, start, onStarted, tab: first = 'c
     <DesignerShell<HatTab> page="hats" className="ht-page" ready={!bad && !problems}
       onCrochet={() => open('counter')} first={{ key: `hat-${care?.key ?? 'any'}`, body: <BeforeYouStart plan={plan} terms={terms} /> }}
       print={[{ label: 'The pattern', onSelect: () => setPaper('pattern') }, ...(pattern && !pending ? [{ label: 'The chart', onSelect: () => setPaper('chart') }] : [])]} onSave={save} more={elsewhere(open, text)}
-      piece={{ label: 'The hat', name: plan.design.title, /* (where there are notes to lead to, and beside the little picture, there is room for the size alone) */ line: <>{inShort(plan, state.units)}{!bad && !notes && <span className="ht-forhead">{forHead(plan, state.units)}</span>}</>,
+      piece={{ label: 'The hat', name: plan.design.title, /* (where there are notes to lead to, or beside the little picture, there is room for the size alone) */ line: bad ? 'New settings' : <>{inShort(plan, state.units)}{!notes && <span className="ht-forhead">{forHead(plan, state.units)}</span>}</>,
         picture: <div className="ht-stage"><HatPicture plan={plan} label={`Side drawing of ${plan.design.title}`} /></div>,
         corner: <><Button size="sm" icon="cube" aria-label="Show in 3D" onClick={show3d}>3D</Button>{pattern && <GrowButton size="sm" className="ds-grow" pattern={pattern} params={plan.params} title={plan.design.title} />}</>,
         bad: bad ? 'cannot be made' : notes ? `${notes} note${notes > 1 ? 's' : ''}` : undefined }}
@@ -85,7 +85,7 @@ export function HatDesigner({ state, setState, start, onStarted, tab: first = 'c
           <p>The picture and the pattern are of the last hat that could. Your settings are kept, so you can change them.</p>
           <div className="ht-btns">{hist.past.length > 0 && <Button size="sm" onClick={back}>Undo the last change</Button>}<Button size="sm" onClick={() => commit(initialHatsState())}>Start over</Button></div>
         </div>}
-        <SizeNotes plan={plan} />
+        {!bad && <SizeNotes plan={plan} />}
       </>}
       designs={<Designs now={styleShown(state)} onPick={pick} />}
       tab={tab} onTab={setTab} tabs={[
