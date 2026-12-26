@@ -39,6 +39,12 @@
 @media (min-width: 760px) and (max-height: 500px) { .sh-page { --sh-foot: 0px; --ds-pic: clamp(170px, calc(100vh - 166px), 320px); } }
 /* a very narrow one: the point of a triangle would reach between the buttons */
 @media (max-width: 359px) { .sh-page { --sh-foot: 48px; } }
+/* on a phone with large type, or a very narrow one: the little picture is wider than a ball's, so "Surprise me" is its sign alone beside it; and how far the work is comes before the size */
+@media (max-width: 480px) {
+  :root:is([data-text="large"], [data-text="larger"]) .sh-page .ds-main[data-tab="change"] .ds-piece[data-small] .ds-lucky span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :root:is([data-text="large"], [data-text="larger"]) .sh-page .ds-line__what[data-busy] .ds-line__size { display: none; }
+}
+@media (max-width: 359px) { .sh-page .ds-line__what[data-busy] .ds-line__size { display: none; } }
 /* "Pin it out" stands where "Stop" was */
 .sh-page .ds-line, .sh-page .ds-line__text { position: relative; }
 .sh-page .ds-line__text:has(.sh-go) p { padding-right: 8.5em; }

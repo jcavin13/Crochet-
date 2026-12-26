@@ -74,8 +74,8 @@ export function ShawlPage({ state, commit, tell, it, idle, lucky, undo: onUndo, 
   const wait = <p className="ds-small" role="status">Working it out…</p>;
   return (
     <DesignerShell<ShawlTab> page="shawls" kind={SHAPE_WORDS[design.shape].label.toLowerCase()} className="ht-page lb-page sh-page" kinds={<ShapeBar state={state} commit={commit} />} ready={it.now}
-      onCrochet={() => open('counter')} first={{ key: 'shawl', body: text && readText(text).before.map((t) => <p key={t}>{t}</p>) }}
-      print={[{ label: 'The pattern, with the pinning plan', onSelect: () => setPaper('all') }, { label: 'The pinning plan alone', onSelect: () => setPaper('plan') }]} onSave={save} more={elsewhere(open, text)}
+      onCrochet={() => open('counter')} first={{ key: 'shawl', title: 'Before the first row', body: text && readText(text).before.map((t) => <p key={t}>{t}</p>) }}
+      print={[{ label: 'The whole pattern', onSelect: () => setPaper('all') }, { label: 'The pinning plan', onSelect: () => setPaper('plan') }]} onSave={save} more={elsewhere(open, text)}
       piece={{ label: 'The shawl', name: design.title, line: <Line shown={it} units={units} at={at} onAgain={it.again} />,
         picture: <Stage shown={it} design={design} units={units} at={at} />, corner: <Corner shown={it} design={design} at={at} />,
         busy: lucky.busy ? { words: 'Drawing a shawl…', alone: true, stop: lucky.onStop, stopLabel: 'Stop drawing and keep this shawl' } : at.words ? { words: at.words, ...(at.pinning ? { stop: it.stop, stopLabel: 'Stop pinning it out' } : {}) } : undefined,

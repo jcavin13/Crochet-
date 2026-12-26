@@ -53,10 +53,10 @@ export function Corner({ shown, design, at }: { shown: Shown; design: ShawlDesig
 export function Line({ shown, units, at, onAgain }: { shown: Shown; units: Units; at: At; onAgain: () => void }) {
   const s = shown.now ? shown.one?.sheet : undefined; if (!s) return shown.error ? <>This shawl</> : null;
   const v = s.verdict && IN_LINE[s.verdict.verdict], go = at.state === 'waits' ? { label: 'Draw it in 3D', onClick: at.draw } : at.state === 'untried' ? { label: shown.untried === 'stopped' ? 'Pin it out' : 'Try again', onClick: onAgain } : undefined;
-  return <>{across(s.size.span, s.size.depth, units, false)}{at.state !== 'busy' && <>{v && ` · ${v}`}{` · ${units === 'in' ? `${yards(meters(s))}\u00a0yd` : `${meters(s)}\u00a0m`} of yarn`}</>}{go && <Button size="sm" className="sh-go" onClick={go.onClick}>{go.label}</Button>}</>;
+  return <>{across(s.size.span, s.size.depth, units, false)}{at.state !== 'busy' && v && ` · ${v}`}{at.state !== 'busy' && !go && v !== '' && ` · ${units === 'in' ? `${yards(meters(s))}\u00a0yd` : `${meters(s)}\u00a0m`} of yarn`}{go && <Button size="sm" className="sh-go" onClick={go.onClick}>{go.label}</Button>}</>;
 }
-/** (one that does not lie flat is said by the line itself, with the way to the notes) */
-const IN_LINE = { 'blocks flat': 'lies flat', 'firm pinning': 'needs firm pinning', 'will not block flat': '', 'not judged': '' } as const;
+/** (that it does not lie flat is said by the page's own link to the notes, and has to have room) */
+const IN_LINE = { 'blocks flat': 'lies flat', 'firm pinning': 'needs firm pinning', 'will not block flat': '', 'not judged': undefined } as const;
 
 const meters = (s: ShawlSheet): number => Math.ceil(s.yarn.total.meters / 10) * 10;
 /** "51 rows and a border. About 780 m (860 yd) of DK, 295 g." */
