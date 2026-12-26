@@ -240,3 +240,4 @@ The owner is not named here on purpose.
 
 - 2026-12-25: the owner said yes to putting all four live when the checks pass (menu and search, blanket sizes, UK terms, the new lace ball and ornament page). The same layout for the other designers is not decided yet.
 - 2026-12-26: live (PR 75, merge daa765b): menu and search, blanket sizes, UK terms, the new lace ball and ornament page. Open with the owner: does the layout go to the other designers (shawls, hats and stuffed animals first)? How does the page do on a real phone?
+- 2026-12-26: the owner said yes to the new layout for shawls, hats and stuffed animals. Before and after pictures to the owner first; ask before it goes live.
