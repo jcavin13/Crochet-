@@ -48,6 +48,7 @@ export function shortWords(text: string): [string, string][] {
     ...stitches.map((s): [string, string, boolean] => [s, fullName(s, terms), has(new RegExp(`\\b${s}\\b`))]),
     ['inc', `increase: 2 ${sc} in the same stitch`, has(/\binc\b/)], ['dec', `decrease: 2 ${sc} worked together`, has(/\bdec\b/)],
     ...tog.map((t): [string, string, boolean] => { const m = /^([a-z]+)(\d)tog$/.exec(t)!; return [t, `${m[2]} ${m[1]} closed together as one`, true]; }),
+    ['bobble', `5 ${terms === 'UK' ? 'tr' : 'dc'} closed together in one stitch`, has(/\bbobble\b/)],
     ['puff', '3 loops drawn up in the same place and closed together', has(/\bpuff\b/)], ['picot', 'a tiny loop of 3 chains, closed to a point', has(/\bpicot\b/)],
     ['blo', 'into the back loop only', has(/\bblo\b/)], ['flo', 'into the front loop only', has(/\bflo\b/)],
     ['st, sts', 'stitch, stitches', has(/\bsts?\b/)], ['ch-3 sp', 'the space under 3 chains', has(/\bch-\d+ sps?\b/)], [skip, 'skip', skip === 'sk' ? has(/\bsk\b/) : true], ['join', 'slip stitch into the first stitch of the round', has(/\bjoin\b/)],
@@ -65,9 +66,11 @@ export interface PatternToReadProps {
   threads?: readonly { mark: string; name: string; hex: string }[];
   /** the finishing as the page sets it, in place of the notes after the last round, which say the same */
   finishing?: ReactNode;
+  /** the text as the page takes it apart itself, where its notes stand otherwise: after a part, not before the next */
+  read?: ReadText;
 }
-export function PatternToRead({ text, threads = [], finishing }: PatternToReadProps) {
-  const r = useMemo(() => readText(text), [text]), words = useMemo(() => shortWords(text), [text]), many = threads.length > 1;
+export function PatternToRead({ text, threads = [], finishing, read }: PatternToReadProps) {
+  const r = useMemo(() => read ?? readText(text), [read, text]), words = useMemo(() => shortWords(text), [text]), many = threads.length > 1;
   // (with its letter: the notes, and the changes within a round, speak of A and B)
   const ink = (mark: string) => { const t = threads.find((x) => x.mark === mark); return <span className="ptr-ink">{t && <i style={{ background: t.hex }} aria-hidden="true" />}({mark}){t && ` ${t.name}`}</span>; };
   const step = (s: ReadStep, k: number) => (s.kind === 'round'
