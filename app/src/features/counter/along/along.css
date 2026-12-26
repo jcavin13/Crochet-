@@ -190,6 +190,49 @@
   .ctr-tap.al-tap { flex-basis: 116px; }
   .al-words__now.is-1 { font-size: 1.7rem; } .al-words__now.is-2 { font-size: 1.45rem; } .al-words__now.is-3 { font-size: 1.2rem; }
 }
+/* a change of colour is one line more: the words get it from the picture, and the buttons stay where they are */
+@media (max-width: 899px) {
+  .ctr-tap.al-tap:has(.ctr-change) { flex: 0 0 auto; min-height: 156px; }
+  .al-pic:has(~ .al-tap .ctr-change) { min-height: 88px; }
+}
+/* a small phone: the counter has its own line at the top, with the way back */
+@media (max-width: 759px) and (max-height: 720px) {
+  .shell:has(.ctr-screen.al) .shell-top { display: none; }
+  .ctr-screen.al { --topbar-h: 0px; min-height: 0; margin-top: var(--safe-top); }
+  .al .ctr-roundbtn { min-height: 34px; }
+  .al .ctr-piecehead { padding-block: 1px; }
+  .al-pic, .al-pic:has(~ .al-tap[data-state="checkpoint"]) { min-height: 88px; }
+  .ctr-tap.al-tap { flex-basis: 128px; padding-block: var(--s-1); }
+  .ctr-tap.al-tap:has(.ctr-change) { min-height: 128px; }
+  .al-tap .ctr-change { margin-bottom: 0; padding-block: 2px; }
+}
+/* the smallest: the step in words and what comes next; its short form is in "Words" */
+@media (max-width: 759px) and (max-height: 600px) {
+  .al:not([data-view="words"]) .al-words__short:not(:has(.al-left)) { display: none; }
+  .al-pic, .al-pic:has(~ .al-tap[data-state="checkpoint"]) { min-height: 64px; }
+  .al .al-go button { min-height: 52px; }
+}
+@media (max-width: 340px) { .al-end__row { gap: var(--s-1); } .al-differ { flex: 0 1 auto; padding-inline: var(--s-2); max-width: 7em; } }
+/* "Done, next" has room beside "All 68 done" */
+@media (min-width: 900px) { .ctr-main { flex-basis: clamp(380px, 42%, 480px); } }
+/* a phone on its side (LYING in CounterScreen.tsx): words and buttons on the left, the picture and the rest on the right */
+@media (min-width: 560px) and (max-height: 500px) {
+  .ctr-screen.al { min-height: 0; padding: var(--s-1) var(--s-3) var(--s-2); gap: var(--s-3); }
+  .ctr-screen.al .ctr-main { flex: 1 1 0; gap: 6px; }
+  .ctr-screen.al .ctr-side { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; min-height: 0; gap: 6px; }
+  .al .ctr-side .al-head { max-width: none; }
+  .al .ctr-side .al-pic { flex: 1 1 0; min-height: 0; }
+  .al .ctr-side > .ctr-card { flex: 1 1 0; min-height: 0; overflow: auto; }
+  .al .ctr-side .ctr-src--block { max-height: none; }
+  .al .al-key, .al .al-where__piece, .al .al-chip[aria-pressed] span { display: none; }
+  .ctr-screen.al .ctr-tap.al-tap { flex: 1 1 0; min-height: 0; max-height: none; padding: var(--s-1) var(--s-3); gap: 2px; }
+  .al .al-tap .ctr-change { margin-bottom: 0; padding-block: 0; }
+  .al .al-words__now.is-1 { font-size: 1.7rem; } .al .al-words__now.is-2 { font-size: 1.45rem; } .al .al-words__now.is-3 { font-size: 1.2rem; } .al .al-words__now.is-4 { font-size: 1.05rem; } .al .al-words__now.is-5 { font-size: 0.95rem; }
+  .al .al-go button { min-height: 56px; }
+  .al .al-back { flex-basis: 64px; } .al .al-all { flex-basis: 76px; }
+  /* while one looks for a stitch the picture has the whole screen here too */
+  .al[data-searching] .ctr-main { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .al-bar span { transition: none; } }
 
 /* the counter's first page */

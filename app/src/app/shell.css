@@ -64,6 +64,15 @@
 .shell-side__open svg { flex: none; color: var(--accent); }
 .shell-side__open span { overflow: hidden; text-overflow: ellipsis; }
 
+/* a phone on its side: a slim strip of the five places and the help; the pages of the open one stand on the Design page */
+@media (min-width: 760px) and (max-height: 500px) {
+  .shell { --sidebar-w: calc(76px + var(--safe-left)); }
+  .shell-side { padding: calc(var(--s-1) + var(--safe-top)) 4px calc(var(--s-1) + var(--safe-bottom)) calc(4px + var(--safe-left)); gap: 0; }
+  .shell-side .shell-brand, .shell-side__sub { display: none; }
+  .shell-side__nav { flex: 1; justify-content: space-between; }
+  .shell-side__link { flex: 0 1 60px; flex-direction: column; justify-content: center; gap: 2px; min-height: var(--tap); padding: 0; font-size: 0.75rem; text-align: center; line-height: 1.1; }
+}
+
 /* ---- Pattern workspace: Editor | Chart | 3D ---- */
 .shell-views { display: flex; gap: 2px; padding: 3px; border-radius: var(--radius); background: var(--bg-sunk); border: 1px solid var(--border); }
 .shell-views__tab {
