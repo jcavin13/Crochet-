@@ -41,7 +41,7 @@ export function readText(text: string): ReadText {
 
 /** The short words that occur in the rounds of a text, in the order a beginner meets them, each with what it means in the text's own terms. */
 export function shortWords(text: string): [string, string][] {
-  const terms = textTermsOf(text), rounds = readText(text).parts.flatMap((p) => p.steps).filter((s) => s.kind !== 'note').map((s) => `${s.text} ${s.count ?? ''}`).join(' '), has = (r: RegExp) => r.test(rounds);
+  const terms = textTermsOf(text), rounds = readText(text).parts.flatMap((p) => p.steps).filter((s) => s.kind !== 'note').map((s) => `${s.text} ${s.count ?? ''}`).join(' '), has = (r: RegExp) => r.test(rounds), /* a piece worked to and fro */ rows = /^Rows? /m.test(text);
   const stitches = terms === 'UK' ? ['dc', 'htr', 'tr', 'dtr', 'trtr'] : ['sc', 'hdc', 'dc', 'tr', 'dtr', 'trtr'], sc = stitches[0], tog = [...new Set(rounds.match(/\b[a-z]+\dtog\b/g) ?? [])], skip = /\bmiss\b/.test(rounds) ? 'miss' : 'sk';
   // "hdc inc" is two of that stitch, "inc" alone two of the smallest; and stitches round the post of the one below, in front or behind
   const incOf = new RegExp(`\\b(?:${stitches.join('|')}) inc\\b`, 'g'), incs = [...new Set(rounds.match(incOf) ?? [])], bare = rounds.replace(incOf, ''), posts = [...new Set(rounds.match(/\b[fb]p(?:sc|hdc|dc|htr|tr)\b/g) ?? [])], five = terms === 'UK' ? 'tr' : 'dc';
@@ -52,9 +52,10 @@ export function shortWords(text: string): [string, string][] {
     ...tog.map((t): [string, string, boolean] => { const m = /^([a-z]+)(\d)tog$/.exec(t)!; return [t, `${m[2]} ${m[1]} closed together as one`, true]; }),
     ...posts.map((t): [string, string, boolean] => [t, `${fullName(t.slice(2), terms)} round the post of the stitch below, from the ${t[0] === 'f' ? 'front' : 'back'}`, true]), ['bobble', `5 ${five} closed together in one stitch`, has(/\bbobble\b/)],
     ['puff', '3 loops drawn up in the same place and closed together', has(/\bpuff\b/)], ['picot', 'a tiny loop of 3 chains, closed to a point', has(/\bpicot\b/)],
+    ['cl', 'cluster: 3 stitches in the same place, closed together', rows && has(/\bcl\b/)], ['tch', 'turning chain: the chains at the start of a row that stand for a stitch', rows && has(/\btch\b/)],
     ['blo', 'into the back loop only', has(/\bblo\b/)], ['flo', 'into the front loop only', has(/\bflo\b/)],
     ['st, sts', 'stitch, stitches', has(/\bsts?\b/)], ['ch-3 sp', 'the space under 3 chains', has(/\bch-\d+ sps?\b/)], [skip, 'skip', skip === 'sk' ? has(/\bsk\b/) : true], ['join', 'slip stitch into the first stitch of the round', has(/\bjoin\b/)],
-    ['*…* x5', 'work what stands between the stars 5 times', has(/\*/)], ['[…] x3', 'the same, inside a repeat', has(/\]/)], ['(42 sts)', 'what the round comes to when it is done', has(/\(\d+[^()]*\)/)],
+    ['*…* x5', 'work what stands between the stars 5 times', has(/\*/)], ['[…] x3', 'the same, inside a repeat', has(/\]/)], ['(42 sts)', `what the ${rows ? 'row' : 'round'} comes to when it is done`, has(/\(\d+[^()]*\)/)],
   ];
   return all.filter(([, , there]) => there).map(([a, b]) => [a, b]);
 }

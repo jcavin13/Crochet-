@@ -44,7 +44,8 @@ export function across(span: number, deep: number, units: Units, other = true): 
   const one = (u: Units) => { const f = (x: number) => Math.round(u === 'cm' ? x : inches(x)); return `${f(span)} by ${f(deep)}\u00a0${u}`; };
   return other ? `${one(units)} (${one(units === 'cm' ? 'in' : 'cm')})` : one(units);
 }
-export const metres = (m: number): string => `${m}\u00a0m (${Math.ceil((m * 1.0936) / 10) * 10}\u00a0yd)`;
+export const yards = (m: number): number => Math.ceil((m * 1.0936) / 10) * 10;
+export const metres = (m: number): string => `${m}\u00a0m (${yards(m)}\u00a0yd)`;
 
 /** Yarns to choose from besides one's own. Any can be chosen; "Surprise me" draws from those that stand out from the page. */
 export const COLORS: readonly ShawlColor[] = [

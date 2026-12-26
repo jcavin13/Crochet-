@@ -17,14 +17,14 @@ try {
   for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 200)); }
   br = await chromium.launch(); mkdirSync(OUT, { recursive: true });
   const page = await (await br.newContext({ viewport: { width: 1500, height: 1100 }, serviceWorkers: 'block', reducedMotion: 'reduce' })).newPage();
-  await page.goto(`${url}#/shawls`); await page.waitForSelector('.lb-card');
+  await page.goto(`${url}#/shawls`); await page.waitForSelector('.ds-card');
   // (nothing but the yarn: no frame, no round corners)
-  await page.addStyleTag({ content: '.sh-stage *:not(canvas), .sh-stage { background: var(--behind, transparent) !important; border: 0 !important; border-radius: 0 !important; } .lb-reset, .sh-going { display: none !important; }' });
-  for (const id of await page.locator('.lb-card').evaluateAll((els) => els.map((e) => e.dataset.id))) {
+  await page.addStyleTag({ content: '.sh-stage *:not(canvas), .sh-stage { background: var(--behind, transparent) !important; border: 0 !important; border-radius: 0 !important; } .lb-reset, .ds-tools, .sh-bar { display: none !important; }' });
+  for (const id of await page.locator('.ds-card').evaluateAll((els) => els.map((e) => e.dataset.id))) {
     if (only.length && !only.includes(id)) continue;
-    await page.locator(`.lb-card[data-id="${id}"]`).click();
-    await page.waitForFunction((x) => document.querySelector('.sh-stage')?.dataset.state === 'ready' && document.querySelector(`.lb-card[data-id="${x}"]`)?.getAttribute('aria-pressed') === 'true', id, { timeout: 400000 });
-    const pins = page.locator('.sh-caption input'); if (await pins.isChecked()) await page.locator('.sh-caption label').click();
+    await page.locator(`.ds-card[data-id="${id}"]`).click();
+    await page.waitForFunction((x) => document.querySelector('.sh-stage')?.dataset.state === 'ready' && document.querySelector(`.ds-card[data-id="${x}"]`)?.getAttribute('aria-pressed') === 'true', id, { timeout: 400000 });
+    const pins = page.locator('.ds-corner input'); if (await pins.isChecked()) await page.locator('.ds-corner label').click();
     await page.waitForTimeout(2500);
     // on white and on black: what is between the two is how much shows through
     const canvas = page.locator('.sh-stage canvas').first(), on = async (c) => { await page.evaluate((x) => document.querySelector('.sh-stage').style.setProperty('--behind', x), c); await page.waitForTimeout(150); return (await canvas.screenshot()).toString('base64'); };
