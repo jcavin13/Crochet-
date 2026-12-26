@@ -427,7 +427,7 @@ Cycle 1: 130 varied pieces and a control set of 35.
 - **BREED-two**: of 720 babies solved in full, `dog.dragon.4-3` would tip over and in `frog.pig.4-1` an eye bump overlaps an ear by 0.7 mm; the quick check before showing does not see it (2026-12-25).
 - **SIM-triangles**: the standing 3D view draws 2.6 M triangles at 25,000 stitches, over the limit of 0.9 M for phones; the flat band used by "Watch it grow" would help, but changes existing pictures (2026-12-25).
 - **FILM-devices**: "Watch it grow" and saving films were tried in Chromium only, without a graphics card; speed and memory on real phones, iPhone, Safari and Firefox are untested (2026-12-25).
-- **COUNTER-done-clip**: in the counter at about 1000 px, "Done, next" is cut off when "All 68 done" stands beside it (seen 2026-12-25).
+- **COUNTER-done-clip**: in the counter at about 1000 px, "Done, next" is cut off when "All 68 done" stands beside it (seen 2026-12-25). Mended 2026-12-26 with the small screens (decision 162), not yet live: the counter's column is at least 380 px wide. Left over: at 667 x 375 the note at the end of a round scrolls in its box, and at 320 x 568 the row "Stitch, Group, Round" is partly behind the tab bar then.
 - **MATHS-chart**: the counter's chart of tubes, bands and houses is of little use (it says so for a Möbius band); it could open with 3D for these (2026-12-25).
 - **SIZE-in-text** (2026-12-25): the finished size of a blanket from squares is printed above the pattern but is not in the copied or saved text, because those texts are frozen. A header line in a new text version would carry it.
 - **HEX-lovey** (2026-12-25): a lovey of hexagons cannot come nearer than about 10 % to 30 × 30 cm; the page says so.
