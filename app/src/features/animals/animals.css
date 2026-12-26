@@ -143,6 +143,8 @@
 .an-trouble svg { flex: none; margin-top: 2px; }
 .an-page .ds-fold__body .ui-field { gap: var(--s-2); }
 .an-page .ds-fold__body .an-said { margin-top: 0; }
+/* a phone on its side: the four tabs beside the picture */
+@media (min-width: 760px) and (max-height: 500px) { .an-page .ds-tabs .ui-tabs__tab { padding-inline: 5px; } }
 /* an animal has up to two hundred rounds: their bars share the width there is */
 .an-page .yn-strip { gap: min(1px, 0.15%); }
 .an-page .yn-strip__col { min-width: 0; }

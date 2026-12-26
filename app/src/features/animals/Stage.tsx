@@ -1,5 +1,5 @@
 /** The animal in 3D, and what is said about the picture. One scene for as long as the page is open. */
-import { lazy, Suspense, useEffect, useState, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { Icon } from '@/ui';
 import { pictureOf } from './pictures';
 import type { AnimalsState } from './state';
@@ -27,11 +27,20 @@ export function useStage(shown: Shown) {
   };
 }
 
+/** Where a finger that moves up or down scrolls the page (designerShell.css), the animal does not tilt with its first few pixels: it moves only once the finger goes sideways. */
+function useSideways() {
+  const from = useRef<{ x: number; y: number } | null>(null);
+  return {
+    onPointerDownCapture: (e: PointerEvent) => { from.current = e.pointerType === 'touch' && e.isPrimary && getComputedStyle(e.target as Element).touchAction === 'pan-y' ? { x: e.clientX, y: e.clientY } : null; },
+    onPointerMoveCapture: (e: PointerEvent) => { const a = from.current; if (!a || !e.isPrimary) return; if (Math.abs(e.clientX - a.x) > Math.max(4, Math.abs(e.clientY - a.y))) from.current = null; else e.stopPropagation(); },
+  };
+}
+
 /** The picture. It fills the place it is given. The last animal stays until the next is there. */
 export function Stage({ state, shown, at, frame }: { state: AnimalsState; shown: Shown; at: ReturnType<typeof useStage>; /** for the picture on paper */ frame?: RefObject<HTMLDivElement | null> }) {
-  const { drawn, error } = shown, { seen, setSeen, large, behind } = at, [reset, setReset] = useState(0), [spin, setSpin] = useState(0), d = state.design, pic = pictureOf(d.species);
+  const { drawn, error } = shown, { seen, setSeen, large, behind } = at, [reset, setReset] = useState(0), [spin, setSpin] = useState(0), d = state.design, pic = pictureOf(d.species), finger = useSideways();
   return (
-    <div ref={frame} className="an-stage" data-state={error ? 'error' : large ? 'large' : behind ? 'busy' : 'ready'} data-mark={drawn && seen === drawn.key ? markOf(drawn) : undefined} role="group" aria-label={`Your ${d.title.trim().toLowerCase() || 'animal'} in 3D. Drag to turn it.`}>
+    <div ref={frame} {...finger} className="an-stage" data-state={error ? 'error' : large ? 'large' : behind ? 'busy' : 'ready'} data-mark={drawn && seen === drawn.key ? markOf(drawn) : undefined} role="group" aria-label={`Your ${d.title.trim().toLowerCase() || 'animal'} in 3D. Drag to turn it.`}>
       {/* until the first one is there: the animal as it comes */}
       {!seen && pic && <img src={pic} alt="" className="an-stage__first" />}
       {drawn && <Suspense fallback={null}><AnimalView made={drawn} colours={d.colours} reset={reset} spin={spin} onDrawn={setSeen} /></Suspense>}
