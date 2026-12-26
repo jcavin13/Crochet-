@@ -39,7 +39,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
   `nav.ts`) with the kind after it, one line and "How this works", the choice of what to make (`picker`), then always in this order
   Start from a design, Surprise me, Undo, Redo; Save and Open in (`SaveOpen`) stand beside the title. `designerHeader.test.tsx` checks that a new
   designer uses it. Premade designs are called "Start from a design" everywhere (`START_WORDS`).
-- The page after that is `DesignerShell` (`src/app/DesignerShell.tsx`; so far lace balls, the other ornaments and hats): title with one bar
+- The page after that is `DesignerShell` (`src/app/DesignerShell.tsx`; so far lace balls, the other ornaments, hats and stuffed animals): title with one bar
   (Crochet it, Print, Save; "…" for the rest), the choice of what to make (`KindRow`), the piece with Surprise me, Undo and Redo on it, its name, size and
   thread in one line, what it is not for, the premade designs (`DesignRow`, the filters behind "All"), then the tabs Change it, Pattern, Chart and a
   page's own. It keeps the piece in sight by CSS alone (`designerShell.css`), so whatever is put into `piece.picture` must fill the place it is given and

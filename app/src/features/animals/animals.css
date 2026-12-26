@@ -18,10 +18,6 @@
 .an-card__pic img { display: block; width: 100%; height: 100%; }
 .an-card__name { padding-top: var(--s-2); font-family: var(--font-display); font-size: var(--text-lg); font-weight: 600; }
 
-/* surprise me, and what it keeps */
-.an-lucky { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
-.an-lucky__keep { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); font-size: var(--text-sm); color: var(--ink-2); }
-
 /* chips */
 .an-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .an-chip { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 var(--s-3); border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm); cursor: pointer; }
@@ -46,8 +42,6 @@
 .an-round { position: absolute; z-index: 3; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); cursor: pointer; }
 
 .an-controls { padding: 0 var(--s-3) var(--s-4); min-width: 0; scroll-margin-top: var(--an-under); }
-.an-tabs { position: sticky; top: var(--an-under); z-index: 4; gap: 0; margin-inline: calc(-1 * var(--s-3)); padding: var(--s-2) var(--s-3) 0; background: var(--surface); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
-.an-tabs .ui-tabs__tab { flex: 1 1 auto; padding-inline: var(--s-2); white-space: nowrap; }
 .an-panel { display: flex; flex-direction: column; gap: var(--s-4); padding-top: var(--s-4); min-width: 0; }
 .an-panel .ui-field { gap: var(--s-2); }
 .an-why, .an-said ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); font-size: var(--text-sm); line-height: 1.45; }
@@ -83,7 +77,6 @@
 .an-error { display: grid; gap: var(--s-2); justify-items: start; }
 .an-error p { display: flex; gap: var(--s-2); }
 .an-error svg { flex: none; margin-top: 3px; color: var(--error); }
-.an-seed { margin: 0; }
 .an-outcome { margin-top: var(--s-4); scroll-margin-top: calc(var(--topbar-h) + var(--s-2)); min-width: 0; }
 
 /* the pattern to read */
@@ -123,20 +116,42 @@
   .an-show { grid-area: show; top: var(--s-3); margin: 0; padding: 0; background: none; }
   .an-about-place { grid-area: about; }
   .an-main { --an-stage-h: clamp(420px, calc(100vh - 380px), 620px); --an-under: 0px; }
-  .an-tabs { position: static; }
   .an-outcome { scroll-margin-top: var(--s-4); }
 }
 @media (max-width: 599px) {
   .an-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
   .an-card__name { font-size: var(--text-md); }
-  .an-lucky__keep { flex-basis: 100%; }
-  .an-lucky[data-fresh] { display: none; }
-  .an-tabs .ui-tabs__tab { padding-inline: 6px; font-size: var(--text-sm); }
 }
 @media (pointer: coarse) {
   .an-chip, .an-gauge > summary, .an-page .ui-btn, .an-page .ui-seg__opt { min-height: var(--tap); }
   .an-round { width: var(--tap); height: var(--tap); }
 }
+
+/* in the shared shell (app/DesignerShell.tsx) the picture fills the place it is given; Surprise me, Undo and Redo stand along its lower
+   edge, so the turning buttons stand halfway up, on the side they turn it to */
+.an-page .ds-pic .an-stage { height: 100%; }
+.an-page .ds-pic .an-round { width: var(--tap); height: var(--tap); }
+.an-page .ds-pic .an-turn { bottom: auto; top: calc(50% - var(--tap) / 2); }
+.an-stage__large { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; margin: 0; padding: var(--s-8); background: color-mix(in srgb, var(--surface-2) 82%, transparent); text-align: center; line-height: 1.45; }
+.an-page .ds-corner .ui-btn { min-height: var(--tap); }
+@media (max-width: 759px), (max-height: 500px) { .an-page .ds-corner .ds-grow { width: var(--tap); padding: 0; gap: 0; justify-content: center; font-size: 0; } }
+.an-safety { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding-bottom: var(--s-2); }
+.an-safety p { margin: 0; }
+.an-page .ds-notes .an-said { margin-top: 0; }
+.an-trouble { display: grid; gap: var(--s-2); justify-items: start; padding: var(--s-2) var(--s-3); border: 1px solid var(--warning); border-radius: var(--radius); background: var(--warning-soft); font-size: var(--text-sm); line-height: 1.45; }
+.an-trouble p { display: flex; gap: var(--s-2); margin: 0; }
+.an-trouble svg { flex: none; margin-top: 2px; }
+.an-page .ds-fold__body .ui-field { gap: var(--s-2); }
+.an-page .ds-fold__body .an-said { margin-top: 0; }
+/* a phone on its side: the four tabs beside the picture */
+@media (min-width: 760px) and (max-height: 500px) { .an-page .ds-tabs .ui-tabs__tab { padding-inline: 5px; } }
+/* an animal has up to two hundred rounds: their bars share the width there is */
+.an-page .yn-strip { gap: min(1px, 0.15%); }
+.an-page .yn-strip__col { min-width: 0; }
+/* all sixteen at once: with one filter there is nothing to choose between */
+.an-page .ds-filter:not(:has(> :nth-child(2))) { display: none; }
+.ptr .an-read__say { margin-top: var(--s-3); }
+.ptr .an-read__place { margin-top: 2px; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-3); overflow-wrap: anywhere; }
 
 /* on paper: the sheet alone, set as a leaflet */
 .an-sheet { display: none; }

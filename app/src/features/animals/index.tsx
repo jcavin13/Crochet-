@@ -23,15 +23,17 @@ export default function AnimalsPage() {
   const setState = useCallback((s: AnimalsState) => { ours.current.add(s); setRaw(s); }, [setRaw]);
   // (once for each link: the state changes before the address does, and this runs again)
   const done = useRef<string | null>(null);
+  // the animal that was being made before a link opened another one: Undo goes back to it
+  const before = useRef<AnimalsState | undefined>(undefined);
   useEffect(() => {
     const link = id ? `saved ${id}` : wanted ? `animal ${wanted}` : null;
     if (!link) done.current = null;
     if (!hydrated || !link || done.current === link || (id && !library)) return;
     done.current = link;
     const s = id ? savedAnimal(records[id]?.design, state) : SPECIES.includes(wanted as Species) ? pick(state, wanted as Species) : null;
-    if (s) setState(s); else toast(id ? 'This saved pattern was not made with the animal designer.' : 'There is no animal of that name here.', { tone: 'error' });
+    if (s) { before.current = state.begun ? state : undefined; setState(s); } else toast(id ? 'This saved pattern was not made with the animal designer.' : 'There is no animal of that name here.', { tone: 'error' });
     const next = new URLSearchParams(params); next.delete('saved'); next.delete('animal'); setParams(next, { replace: true });
   }, [hydrated, library, id, wanted, records, params, setParams, setState, state]);
   if (!hydrated || id || wanted) return <div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div>;
-  return <AnimalDesigner state={state} setState={setState} />;
+  return <AnimalDesigner state={state} setState={setState} before={before.current} />;
 }

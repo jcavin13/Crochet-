@@ -68,9 +68,11 @@ export interface PatternToReadProps {
   threads?: readonly { mark: string; name: string; hex: string }[];
   /** the finishing as the page sets it, in place of the notes after the last round, which say the same */
   finishing?: ReactNode;
+  /** the text as the page takes it apart itself, where its notes stand otherwise: after a part, not before the next */
+  read?: ReadText;
 }
-export function PatternToRead({ text, threads = [], finishing }: PatternToReadProps) {
-  const r = useMemo(() => readText(text), [text]), words = useMemo(() => shortWords(text), [text]), many = threads.length > 1;
+export function PatternToRead({ text, threads = [], finishing, read }: PatternToReadProps) {
+  const r = useMemo(() => read ?? readText(text), [read, text]), words = useMemo(() => shortWords(text), [text]), many = threads.length > 1;
   // (with its letter: the notes, and the changes within a round, speak of A and B)
   const ink = (mark: string) => { const t = threads.find((x) => x.mark === mark); return <span className="ptr-ink">{t && <i style={{ background: t.hex }} aria-hidden="true" />}({mark}){t && ` ${t.name}`}</span>; };
   const step = (s: ReadStep, k: number) => (s.kind === 'round'

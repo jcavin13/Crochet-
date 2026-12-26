@@ -1,14 +1,15 @@
-/** The choices of the animal page, a few at a time. Only what this animal can have is offered; what a choice leaves out is said beside it. */
-import { useId, useRef, useState } from 'react';
+/** The choices of the animal page, in groups. Only what this animal can have is offered; what a choice leaves out is said beside it. */
+import type { ReactNode } from 'react';
+import { Fold, Folds } from '@/app/DesignerShell';
 import { gaugeFromParams } from '@/core/amigurumi';
 import { offersOf, refusal, ROLE_KEY, setsOf, settled, type AnimalDesign, type AnimalPlan, type Choice, type Extra, type Proportions, type Role } from '@/core/animal';
-import { hatYarns } from '@/core/hat';
+import { hatYarn, hatYarns } from '@/core/hat';
 import { Picks } from '@/features/hats/parts';
 import { NumField } from '@/features/yarn/fields';
 import { useCopy } from '@/store';
-import { Button, Icon, SegmentedControl, Select, Slider, Tabs, Toggle } from '@/ui';
-import { change, cleanName, gaugeDraft, gauged, heightsOf, length, PART, resize, setShown, type AnimalsState, type GaugeDraft } from './state';
-import { ARM_WORDS, EAR_WORDS, EXTRA_WORDS, LEG_WORDS, MUZZLE_WORDS, partWord, POSTURE_WORDS, SAFETY, share, STITCHED, TAIL_WORDS, usesOf } from './words';
+import { Button, Icon, SegmentedControl, Select, Slider, Toggle } from '@/ui';
+import { change, cleanName, designOf, gaugeDraft, gauged, heightsOf, length, PART, resize, setShown, type AnimalsState, type GaugeDraft } from './state';
+import { ARM_WORDS, EAR_WORDS, EXTRA_WORDS, isLong, LEG_WORDS, limbsWord, MUZZLE_WORDS, nowOf, partWord, POSTURE_WORDS, SAFETY, share, STITCHED, TAIL_WORDS, usesOf } from './words';
 import { keyOf } from './work';
 
 export interface ControlsProps {
@@ -18,20 +19,22 @@ export interface ControlsProps {
   /** `key`: changes under one key that follow one another quickly are undone together. */
   commit: (next: AnimalsState, key?: string) => void;
 }
-export const TABS = ['body', 'face', 'limbs', 'extras', 'colours', 'size'] as const;
-export type Tab = (typeof TABS)[number];
-const TAB_WORDS: Readonly<Record<Tab, string>> = { body: 'Body', face: 'Face', limbs: 'Limbs', extras: 'Extras', colours: 'Colours', size: 'Size' };
 
-export function Controls(p: ControlsProps) {
-  const [tab, setTab] = useState<Tab>('body'), id = useId(), card = useRef<HTMLElement>(null);
-  // on a phone the choices scroll under the picture: another tab begins at its top
-  const turn = (t: Tab) => { setTab(t); const el = card.current; if (el && el.getBoundingClientRect().top < parseFloat(getComputedStyle(el).scrollMarginTop) - 1) el.scrollIntoView({ block: 'start' }); };
-  const Panel = { body: BodyTab, face: Face, limbs: Limbs, extras: Extras, colours: Colours, size: Size }[tab];
+/** The groups; each shows its present answer when it is closed. Only what this animal can have is offered. */
+export function Controls({ onTitle, surprise, ...p }: ControlsProps & { onTitle: (t: string) => void; /** what "Surprise me" keeps, as its own group */ surprise?: ReactNode }) {
+  const d = p.state.design, limbs = limbsWord(d);
   return (
-    <section ref={card} className="ui-card an-controls" aria-label="Change the animal">
-      <Tabs<Tab> label="What to change" className="an-tabs" value={tab} onChange={turn} tabs={TABS.map((x) => ({ id: x, label: TAB_WORDS[x] }))} />
-      <div role="tabpanel" aria-label={TAB_WORDS[tab]} id={`${id}-${tab}`} className="an-panel" data-tab={tab}><Panel {...p} /></div>
-    </section>
+    <Folds>
+      <Fold title="Size" now={length(d.sizeCm, p.state.units)} open><Size {...p} /></Fold>
+      <Fold title="Body" now={nowOf(d, 'body')}><Body {...p} /></Fold>
+      <Fold title="Face" now={nowOf(d, 'face')}><Face {...p} /></Fold>
+      {limbs && <Fold title={limbs} now={nowOf(d, 'limbs')}><Limbs {...p} /></Fold>}
+      <Fold title="Extras" now={nowOf(d, 'extras')}><Extras {...p} /></Fold>
+      <Fold title="Colours" now={setsOf(d.species).find((s) => s.id === setShown(d))?.label ?? (['main', 'light'] as const).map((r) => d.colours[r].name.trim() || 'My colour').join(', ')}><Colours {...p} /></Fold>
+      <Fold title="Yarn and hook" now={`${hatYarn(d.yarnId)?.label ?? ''}${designOf(p.state).gauge ? ', your gauge' : ''}`}><Yarn {...p} /></Fold>
+      <Fold title="Name" now={d.title}><label className="ui-field"><span className="ui-field__label">Name of the animal</span><input className="ui-input" value={d.title} onChange={(e) => onTitle(e.target.value)} /></label></Fold>
+      {surprise}
+    </Folds>
   );
 }
 
@@ -54,12 +57,12 @@ function Kinds<T extends string>({ label, by, words, values, d, onChange }: { la
 function PartSize({ part, state, commit }: { part: keyof Proportions } & Pick<ControlsProps, 'state' | 'commit'>) {
   const d = state.design;
   if (!offersOf(d).sizes.includes(part)) return null;
-  const long = part === 'arms' || part === 'tail' || (part === 'legs' && (d.legs !== 'feet' || d.posture === 'fours')), say = (v: number) => share(v, long);
+  const long = isLong(d, part), say = (v: number) => share(v, long);
   return <Slider label={`${partWord(d, part)}: how ${long ? 'long' : 'large'}`} min={PART.min} max={PART.max} step={PART.step} value={d.proportions[part]} aria-valuetext={say(d.proportions[part])} onChange={(v) => commit(resize(state, part, v), `p-${part}`)} format={say} />;
 }
 const set = (p: Pick<ControlsProps, 'state' | 'commit'>, patch: Partial<AnimalDesign>, key?: string) => p.commit(change(p.state, patch), key);
 
-function BodyTab(p: ControlsProps) {
+function Body(p: ControlsProps) {
   const d = p.state.design, o = offersOf(d);
   return <>
     <Kinds label="How it holds itself" by="posture" words={POSTURE_WORDS} values={o.postures} d={d} onChange={(posture) => set(p, { posture })} />
@@ -67,7 +70,6 @@ function BodyTab(p: ControlsProps) {
     <PartSize part="head" {...p} /><PartSize part="body" {...p} />
     {o.onePiece && <div><Toggle label="Head and body in one piece" checked={!!d.onePiece && !refusal(d, 'onePiece', true)} disabled={!d.onePiece && !!refusal(d, 'onePiece', true)} onChange={(on) => set(p, { onePiece: on || undefined })} />
       <p className="ht-note">{(!d.onePiece && refusal(d, 'onePiece', true)) || (d.onePiece ? 'No seam at the neck, so the head cannot nod.' : 'The head is made by itself and sewn on: easier to stuff, and you can turn it a little.')}</p></div>}
-    {d.species === 'whale' && <p className="ht-note">Its flippers and tail are under Limbs, the water spout under Extras.</p>}
   </>;
 }
 
@@ -88,7 +90,7 @@ function Face(p: ControlsProps) {
 }
 
 function Limbs(p: ControlsProps) {
-  const d = p.state.design, o = offersOf(d), nothing = !o.arms.length && !o.legs.length && !o.tails.length && !o.sizes.includes('legs');
+  const d = p.state.design, o = offersOf(d);
   return <>
     <Kinds label={d.species === 'whale' ? 'Flippers' : 'Arms'} by="arms" words={d.species === 'whale' ? { ...ARM_WORDS, flippers: 'Two' } : ARM_WORDS} values={o.arms} d={d} onChange={(arms) => set(p, { arms })} />
     <PartSize part="arms" {...p} />
@@ -98,13 +100,12 @@ function Limbs(p: ControlsProps) {
     <PartSize part="legs" {...p} />
     <Kinds label="Tail" by="tail" words={TAIL_WORDS} values={o.tails} d={d} onChange={(tail) => set(p, { tail })} />
     <PartSize part="tail" {...p} />
-    {nothing && <p className="ht-note">There is nothing to choose here for this animal.</p>}
   </>;
 }
 
 function Extras(p: ControlsProps) {
   const d = p.state.design, o = offersOf(d), flip = (x: Extra, on: boolean) => set(p, { extras: on ? [...d.extras, x] : d.extras.filter((y) => y !== x) });
-  if (!o.extras.length) return <p className="ht-note">A turtle needs no extras. Its shell, head and legs can be changed under Body and Limbs.</p>;
+  if (!o.extras.length) return <p className="ht-note">A turtle needs no extras. Its shell, head and legs can be changed under Body and under {limbsWord(d)}.</p>;
   const barred = o.extras.flatMap((x) => { const why = refusal(d, 'extras', x); return why ? [{ x, why }] : []; }), why = new Map(barred.map((b) => [b.x, b.why])), reasons = [...new Set(barred.map((b) => b.why))];
   return <>
     <div className="an-chips" role="group" aria-label="Extras">
@@ -136,14 +137,20 @@ function Colours(p: ControlsProps) {
   </>;
 }
 
-function Size(p: ControlsProps) {
-  const { state, plan, commit } = p, d = state.design, u = state.units, { min, max } = heightsOf(d.species), yarns = hatYarns(), g = gaugeDraft(state), typical = gaugeFromParams(yarns.find((y) => y.id === d.yarnId) ?? yarns[0], 'sc'), st = useCopy()('sc'), half = !!g.stitches !== !!g.rows;
-  const gauge = (patch: GaugeDraft, key: string) => commit(gauged(state, patch), key), within = (v: number | undefined, lo: number, hi: number) => (v !== undefined && v >= lo && v <= hi ? v : undefined);
+function Size({ state, plan, commit }: ControlsProps) {
+  const d = state.design, u = state.units, { min, max } = heightsOf(d.species);
   return <>
-    <Slider label="Height" min={min} max={max} step={0.5} value={d.sizeCm} aria-valuetext={length(d.sizeCm, u)} onChange={(sizeCm) => set(p, { sizeCm }, 'size')} format={(v) => length(v, u)} hint="To the top of the head. Ears, horns and a raised tail come on top." />
+    <Slider label="Height" min={min} max={max} step={0.5} value={d.sizeCm} aria-valuetext={length(d.sizeCm, u)} onChange={(sizeCm) => set({ state, commit }, { sizeCm }, 'size')} format={(v) => length(v, u)} hint="To the top of the head. Ears, horns and a raised tail come on top." />
     <Said plan={plan} design={d} by="size" />
     <SegmentedControl className="ht-left" label="Units" value={u} onChange={(units) => commit({ ...state, units })} options={[{ value: 'cm', label: 'cm' }, { value: 'in', label: 'inches' }]} />
-    <Select label="Yarn and hook" value={d.yarnId} onChange={(e) => set(p, { yarnId: e.target.value })}>{yarns.map((y) => <option key={y.id} value={y.id}>{y.label}</option>)}</Select>
+  </>;
+}
+
+function Yarn({ state, commit }: ControlsProps) {
+  const d = state.design, yarns = hatYarns(), g = gaugeDraft(state), typical = gaugeFromParams(yarns.find((y) => y.id === d.yarnId) ?? yarns[0], 'sc'), st = useCopy()('sc'), half = !!g.stitches !== !!g.rows;
+  const gauge = (patch: GaugeDraft, key: string) => commit(gauged(state, patch), key), within = (v: number | undefined, lo: number, hi: number) => (v !== undefined && v >= lo && v <= hi ? v : undefined);
+  return <>
+    <Select label="Yarn and hook" value={d.yarnId} onChange={(e) => set({ state, commit }, { yarnId: e.target.value })}>{yarns.map((y) => <option key={y.id} value={y.id}>{y.label}</option>)}</Select>
     <p className="ht-note">Thicker yarn at the same height means fewer stitches: quicker, but a coarser face. Thinner yarn shows more. A toy is worked tightly, so take a smaller hook if the stuffing shows.</p>
     <details className="an-gauge" open={!!g.stitches || !!g.rows || undefined}>
       <summary>Use your own gauge</summary>
