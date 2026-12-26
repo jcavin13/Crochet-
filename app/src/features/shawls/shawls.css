@@ -1,7 +1,7 @@
 /* Lace shawls (prefix sh-) in the shared page (ds-, app/designerShell.css); stage and chips are the lace balls' (lb-), fields the hats' (ht-) */
 /* the shapes: all three in sight, a wide picture for each */
 .sh-page .ds-kinds ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-inline: 0; padding-inline: 0; }
-.sh-page .ds-kind { width: 100%; flex-direction: column; justify-content: center; gap: 0; padding: 3px 2px; border-radius: var(--radius); line-height: 1.3; }
+.sh-page .ds-kind { width: 100%; flex-direction: column; justify-content: center; gap: 0; padding: 7px 2px 3px; border-radius: var(--radius); line-height: 1.3; }
 .sh-page .ds-kind img { width: 46px; height: 26px; border-radius: 0; background: none; object-fit: contain; }
 @media (min-width: 760px) { .sh-page .ds-kinds ul { grid-template-columns: repeat(3, max-content); } .sh-page .ds-kind { flex-direction: row; gap: var(--s-2); padding-inline: var(--s-3) var(--s-4); } .sh-page .ds-kind img { width: 60px; height: 34px; } }
 
