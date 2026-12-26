@@ -50,7 +50,7 @@ export function shortWords(text: string): [string, string][] {
     ...stitches.map((s): [string, string, boolean] => [s, fullName(s, terms), has(new RegExp(`\\b${s}\\b`))]),
     ...incs.map((t): [string, string, boolean] => [t, `increase: 2 ${t.slice(0, -4)} in the same stitch`, true]), ['inc', `increase: 2 ${sc} in the same stitch`, /\binc\b/.test(bare)], ['dec', `decrease: 2 ${sc} worked together`, has(/\bdec\b/)],
     ...tog.map((t): [string, string, boolean] => { const m = /^([a-z]+)(\d)tog$/.exec(t)!; return [t, `${m[2]} ${m[1]} closed together as one`, true]; }),
-    ...posts.map((t): [string, string, boolean] => [t, `${fullName(t.slice(2), terms)} round the post of the stitch below, from the ${t[0] === 'f' ? 'front' : 'back'}`, true]), ['bobble', `5 ${five} closed together in the same stitch`, has(/\bbobble\b/)],
+    ...posts.map((t): [string, string, boolean] => [t, `${fullName(t.slice(2), terms)} round the post of the stitch below, from the ${t[0] === 'f' ? 'front' : 'back'}`, true]), ['bobble', `5 ${five} closed together in one stitch`, has(/\bbobble\b/)],
     ['puff', '3 loops drawn up in the same place and closed together', has(/\bpuff\b/)], ['picot', 'a tiny loop of 3 chains, closed to a point', has(/\bpicot\b/)],
     ['blo', 'into the back loop only', has(/\bblo\b/)], ['flo', 'into the front loop only', has(/\bflo\b/)],
     ['st, sts', 'stitch, stitches', has(/\bsts?\b/)], ['ch-3 sp', 'the space under 3 chains', has(/\bch-\d+ sps?\b/)], [skip, 'skip', skip === 'sk' ? has(/\bsk\b/) : true], ['join', 'slip stitch into the first stitch of the round', has(/\bjoin\b/)],
