@@ -3,6 +3,7 @@
  * sewing up, step by step. The words stand first; the exact places, as the app reads them, small below.
  */
 import { Fragment, useMemo } from 'react';
+import type { ReadStep, ReadText } from '@/app/PatternToRead';
 
 export interface Step { kind: 'note' | 'round' | 'place'; text: string; label?: string; colour?: string }
 export interface Part { name: string; make: number; steps: Step[] }
@@ -22,6 +23,16 @@ export function readPattern(text: string): Read {
   }
   for (const p of out.parts) p.make = count.get(p.name) ?? 1;
   return out;
+}
+
+/** The same for the shared page of the designers (app/PatternToRead.tsx): a note after the last round of a part stays with that part. */
+export function readParts(text: string): ReadText {
+  const { before, parts } = readPattern(text);
+  return { before, after: [], parts: parts.map((p) => ({ name: p.name, make: p.make, lead: [], steps: p.steps.map((s): ReadStep => {
+    if (s.kind !== 'round') return { kind: 'note', text: s.text };
+    const count = /^(.*\S) (\([^()]*\))$/.exec(s.text);
+    return { kind: 'round', label: s.label, text: count ? count[1] : s.text, ...(count ? { count: count[2] } : {}), ...(s.colour ? { thread: s.colour } : {}) };
+  }) })) };
 }
 
 /** The short words of these patterns, those that occur in this one. */
@@ -49,12 +60,16 @@ export function ReadPattern({ text, inks }: { text: string; inks: ReadonlyMap<st
             : <p key={k} className="an-read__note">{s.text}</p>))}
         </section>
       ))}</div>
-      <section className="an-read__part an-read__sew" aria-label="Sewing up">
-        <h3>Sewing up</h3>
-        {r.sewing.map((s, k) => <Fragment key={k}>{s.kind === 'note' ? <p className="an-read__say">{lead(s.text)}</p> : <p className="an-read__place">{s.text}</p>}</Fragment>)}
-      </section>
+      <Sewing steps={r.sewing} />
     </div>
   );
 }
+/** The sewing up, step by step. */
+export const Sewing = ({ steps }: { steps: readonly Step[] }) => (
+  <section className="an-read__part an-read__sew" aria-label="Sewing up">
+    <h3>Sewing up</h3>
+    {steps.map((s, k) => <Fragment key={k}>{s.kind === 'note' ? <p className="an-read__say">{lead(s.text)}</p> : <p className="an-read__place">{s.text}</p>}</Fragment>)}
+  </section>
+);
 /** "Ears: sew …" with its first word in bold. */
 function lead(t: string) { const m = /^([A-Z][^:.]{2,28}): (.*)$/.exec(t.replace(/^Sewing up\. /, '')); return m ? <><b>{m[1]}:</b> {m[2]}</> : t.replace(/^Sewing up\. /, ''); }

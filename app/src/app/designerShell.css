@@ -39,6 +39,8 @@
 .ds-piece { container: ds-piece / inline-size; position: relative; z-index: 6; overflow-x: clip; background: var(--bg); }
 .ds-pic { position: relative; height: var(--ds-pic); }
 .ds-pic__it { position: relative; z-index: 1; height: 100%; transform-origin: 0 100%; }
+/* (a 3D picture is as high as its place, also on a phone on its side: with its usual least height it was cut off below) */
+.ds-pic__it .sim-stage { min-height: 0; }
 .ds-tools { position: absolute; z-index: 3; inset: auto var(--s-2) var(--s-2); display: flex; gap: var(--s-1); }
 .ds-tools > :first-child { margin-right: auto; }
 .ds-lucky { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-3); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--accent-soft)); border-radius: var(--radius); background: var(--accent-soft); color: var(--ink); font: inherit; font-size: var(--text-sm); font-weight: 600; white-space: nowrap; cursor: pointer; }

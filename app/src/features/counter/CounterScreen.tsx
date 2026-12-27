@@ -101,9 +101,11 @@ export function CounterScreen() {
   return <Counter key={id} id={id} pattern={pattern} title={pattern.meta.title || record?.title || 'Pattern'} />;
 }
 
-/** True on a screen wide enough for the picture beside the counter. */
-function useWide(): boolean {
-  const q = '(min-width: 900px)';
+/** A phone on its side: hardly any height, so the picture stands beside the words, and only what is needed at every stitch (along.css has the same line). */
+const LYING = '(min-width: 560px) and (max-height: 500px)';
+/** A screen with room for the picture, the pattern, yarn and notes beside the counter. */
+const WIDE = '(min-width: 900px) and (min-height: 501px)';
+function useScreen(q: string): boolean {
   const [v, setV] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches);
   useEffect(() => {
     const m = window.matchMedia?.(q);
@@ -112,7 +114,7 @@ function useWide(): boolean {
     on();
     m.addEventListener('change', on);
     return () => m.removeEventListener('change', on);
-  }, []);
+  }, [q]);
   return v;
 }
 
@@ -125,7 +127,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const hash = useMemo(() => patternHash(pattern), [pattern]);
   const ast = useMemo(() => patternAst(pattern), [pattern]);
   const reduced = useReducedMotion();
-  const wide = useWide();
+  const wide = useScreen(WIDE), lying = useScreen(LYING), beside = wide || lying;
   const navigate = useNavigate();
   const P = { ...DEFAULT_PREFS, ...prefs };
   const setPref = (x: Partial<CounterPrefs>) => setPrefs((cur) => ({ ...DEFAULT_PREFS, ...cur, ...x }));
@@ -417,6 +419,13 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const run = place.run;
   const doneLabel = finished ? 'Finished' : checkpoint !== null ? (nextRound !== undefined ? `Start ${roundName(graph, nextRound).replace(/^(Round|Row|Foundation)/, (w) => w.toLowerCase())}` : 'Go on') : colorStep ? 'Yarn changed' : 'Done, next';
 
+  const foot = (
+    <footer className="al-foot">
+      <SegmentedControl label="Count by" options={countBy(isRow(graph, shownRound))} value={granularity} onChange={setGran} className="ctr-gran" />
+      <button type="button" className="al-lostbtn" onClick={() => setLostOpen(true)}><Icon name="help" size={18} /><span>Lost?</span></button>
+    </footer>
+  );
+
   return (
     <div className="ctr-screen al" data-reduced={reduced || undefined} data-view={pictureView ?? 'words'} data-searching={searching || undefined} data-ready={(p && prefsRead) || undefined}>
       <div className="ctr-main">
@@ -464,10 +473,10 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
           </p>
         </section>
 
-        {!wide && <div className="al-head">{viewSwitch}{ALONG_IS_NEW && <NewBadge />}</div>}
-        {!wide && picture}
+        {!beside && <div className="al-head">{viewSwitch}{ALONG_IS_NEW && <NewBadge />}</div>}
+        {!beside && picture}
 
-        {!wide && !pictureView && notationText && lines && (
+        {!beside && !pictureView && notationText && lines && (
           <div className="ctr-src-wrap">
             {mixedTerms && <p className="ctr-terms" data-terms-note><span>{lineSays[0].toUpperCase() + lineSays.slice(1)}</span>{otherWay}</p>}
             <NotationLine strip text={notationText} lines={[{ ...lines, key: curRound }]} hl={here?.src} rep={here?.repeatSrc} label={`Round, ${lineSays}`} />
@@ -548,17 +557,14 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
           )}
         </div>
 
-        <footer className="al-foot">
-          <SegmentedControl label="Count by" options={countBy(isRow(graph, shownRound))} value={granularity} onChange={setGran} className="ctr-gran" />
-          <button type="button" className="al-lostbtn" onClick={() => setLostOpen(true)}><Icon name="help" size={18} /><span>Lost?</span></button>
-        </footer>
+        {!lying && foot}
       </div>
 
-      {wide && (
+      {beside && (
         <aside className="ctr-side" aria-label="Chart and pattern">
           <div className="al-head">{viewSwitch}{ALONG_IS_NEW && <NewBadge />}</div>
           {picture}
-          {notationText && (
+          {notationText && (wide || !pictureView) && (
             <div className="ctr-card">
               <h2 className="ctr-card__title">Pattern <small data-terms-note>{lineSays}</small>{otherWay && <> {otherWay}</>}</h2>
               <NotationLine
@@ -570,7 +576,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
               />
             </div>
           )}
-          <div className="al-sidefoot">
+          {lying ? foot : <div className="al-sidefoot">
             <div className="ctr-card">
               <YarnPanel pattern={pattern} params={yParams} compact title="Yarn" />
             </div>
@@ -578,7 +584,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
               <h2 className="ctr-card__title">Note for {graph.rounds[curRound]?.label}</h2>
               <NoteEditor key={curRound} value={p?.notes[curRound] ?? ''} rows={2} onSave={(t) => update((s) => setNote(s, curRound, t, Date.now()))} />
             </div>
-          </div>
+          </div>}
         </aside>
       )}
 

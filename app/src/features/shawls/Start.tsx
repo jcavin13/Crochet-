@@ -1,43 +1,46 @@
-/** The choice of shape at the top of the page, and the designs to start from, as cards. */
+/** The choice of shape at the top of the page, the designs to start from, and what "Surprise me" keeps. */
 import { useEffect, useRef, useState } from 'react';
+import { DesignRow, KindRow, type DesignFilter } from '@/app/DesignerShell';
 import { SHAPES, STYLES, type Shape, type ShawlDesign } from '@/core/shawl';
-import { Picks } from '@/features/hats/parts';
 import { ShawlPicture } from './ShawlPicture';
 import { pictureOf } from './pictures';
-import { change, styleShown, type ShawlsState } from './state';
-import { ideaWord, SHAPE_WORDS } from './words';
+import { change, SETTLED, settle, styleShown, type Settled, type ShawlsState } from './state';
+import { BORDER_WORDS, ideaWord, long, SHAPE_WORDS, SIZE_WORDS, YARN_WORDS } from './words';
 import { room, type Quick, type Room } from './work';
 
-/** The design that stands for its shape. */
-export const FACE: Readonly<Record<Shape, string>> = { triangle: 'bramble', 'half circle': 'tree-rings', crescent: 'dune-grass' };
-/** The shapes in outline: the same drawing at any size, in the colours of the page. */
-const OUTLINE: Readonly<Record<Shape, string>> = { triangle: 'M3 8H93L48 46Z', 'half circle': 'M6 6H90A42 42 0 0 1 6 6Z', crescent: 'M3 4C18 20 34 25 48 22C62 25 78 20 93 4C88 32 70 47 48 47C26 47 8 32 3 4Z' };
+/** The design that stands for its shape: in colours that can be seen on a light and on a dark page. */
+export const FACE: Readonly<Record<Shape, string>> = { triangle: 'low-tide', 'half circle': 'tree-rings', crescent: 'dune-grass' };
 
-export function ShapeBar({ state, commit }: { state: ShawlsState; commit: (s: ShawlsState) => void }) {
-  return (
-    <section className="sh-shapes" aria-label="Shape">
-      <Picks<Shape> label="Shape of the shawl" className="sh-shapes__row" value={state.design.shape} onChange={(shape) => commit(change(state, { shape }))}
-        options={SHAPES.map((value) => ({ value, name: `${SHAPE_WORDS[value].label}: ${SHAPE_WORDS[value].blurb.toLowerCase()}`, className: 'sh-shape', label: <><svg viewBox="0 0 96 52" aria-hidden="true"><path d={OUTLINE[value]} /></svg><strong>{SHAPE_WORDS[value].label}</strong><span>{SHAPE_WORDS[value].blurb}</span></> }))} />
-    </section>
-  );
+export const ShapeBar = ({ state, commit }: { state: ShawlsState; commit: (s: ShawlsState) => void }) => (
+  <KindRow label="Shape of the shawl" now={state.design.shape} onPick={(k) => commit(change(state, { shape: k as Shape }))} items={SHAPES.map((key) => ({ key, label: SHAPE_WORDS[key].label, pic: pictureOf(FACE[key]) }))} />
+);
+
+/** Which of the designs, by shape, each with what the shape is like. */
+export const FILTERS: readonly DesignFilter[] = [
+  { value: 'all', label: 'All', say: 'Size, yarn and colours that you have chosen stay as they are.', has: () => true },
+  ...SHAPES.map((shape) => ({ value: shape, label: SHAPE_WORDS[shape].label, say: `${SHAPE_WORDS[shape].blurb}.`, has: (id: string) => STYLES.find((s) => s.id === id)?.shape === shape })),
+];
+const NO_PICTURE = STYLES.filter((s) => !pictureOf(s.id!));
+export function Designs({ state, onPick, idle }: { state: ShawlsState; onPick: (s: ShawlDesign) => void; idle: boolean }) {
+  const drawn = useSketches(NO_PICTURE, idle), now = state.seed === undefined ? styleShown(state.design) : undefined;
+  return <DesignRow now={now} filters={FILTERS} onPick={(id) => onPick(STYLES.find((s) => s.id === id)!)} designs={STYLES.map((s) => { const pic = pictureOf(s.id!), sketch = drawn.get(s.id!), sub = `${SHAPE_WORDS[s.shape].label}, ${ideaWord(s.idea).toLowerCase()}`; return {
+    id: s.id!, label: s.title, sub, title: sub, picture: pic ? <img src={pic} alt="" width={320} height={180} loading="lazy" decoding="async" /> : sketch ? <ShawlPicture sketch={sketch.sketch} colors={s.colors} /> : null }; })} />;
 }
 
-export function Cards({ state, onPick, idle }: { state: ShawlsState; onPick: (s: ShawlDesign) => void; idle: boolean }) {
-  const drawn = useSketches(STYLES.filter((s) => !pictureOf(s.id!)), idle), now = state.seed === undefined ? styleShown(state.design) : undefined, [all, setAll] = useState(false);
-  return (
-    <section className="lb-start" aria-labelledby="sh-start">
-      <div className="lb-start__head"><h2 id="sh-start" className="ht-h2">Start from a design</h2></div>
-      <ul className="lb-cards sh-cards" data-all={all || undefined}>
-        {STYLES.map((s) => { const pic = pictureOf(s.id!), sketch = drawn.get(s.id!); return (
-          <li key={s.id}><button type="button" className="lb-card" data-id={s.id} aria-pressed={now === s.id} onClick={() => onPick(s)}>
-            <span className="lb-card__pic">{pic ? <img src={pic} alt="" width={320} height={180} loading="lazy" decoding="async" /> : sketch ? <ShawlPicture sketch={sketch.sketch} colors={s.colors} /> : null}</span>
-            <span className="lb-card__name">{s.title}</span><span className="lb-card__way">{SHAPE_WORDS[s.shape].label}, {ideaWord(s.idea).toLowerCase()}</span>
-          </button></li>); })}
-      </ul>
-      <button type="button" className="lb-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show them in one row' : `Show all ${STYLES.length} at once`}</button>
-    </section>
-  );
-}
+export interface Lucky { onNext: () => void; /** one is being drawn */ busy: boolean; onStop?: () => void }
+const keptWord = ({ design: d, units }: ShawlsState, k: Settled): string => {
+  switch (k) {
+    case 'shape': return SHAPE_WORDS[d.shape].label;
+    case 'idea': return ideaWord(d.idea);
+    case 'border': return `border: ${BORDER_WORDS[d.border].toLowerCase()}`;
+    case 'size': return d.cm === undefined ? SIZE_WORDS[d.size].split(',')[0] : `${long(d.cm, units)} wide`;
+    case 'yarn': return YARN_WORDS[d.yarn].label;
+    default: return d.colors.map((c) => c.name).join(' and ');
+  }
+};
+/** What "Surprise me" keeps, each with a way to let it go. */
+export const keptOf = (s: ShawlsState, onState: (s: ShawlsState) => void) => SETTLED.filter((k) => s.mine[k]).map((k) => ({ key: k, word: keptWord(s, k), let: () => onState(settle(s, k, false)) }));
+
 /** Quick drawings of designs that have no picture yet, one after the other, once the page is idle. */
 function useSketches(designs: readonly ShawlDesign[], idle: boolean): ReadonlyMap<string, Quick> {
   const work = useRef<Room | null>(null), [made, setMade] = useState<ReadonlyMap<string, Quick>>(new Map()), have = useRef(made), ids = designs.map((d) => d.id).join(' ');

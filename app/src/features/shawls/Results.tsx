@@ -1,90 +1,51 @@
 /** The written pattern, its chart, the pinning plan with the steps of blocking, the yarn, and the pages to print. */
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { splitHeader } from '@/app/PatternAbout';
-import { TermsSwitch } from '@/app/pageTerms';
-import { TermsNote } from '@/app/TermsNote';
-import { WrittenText } from '@/app/WrittenText';
+import { Fragment, useMemo } from 'react';
+import { PatternPanel, readText } from '@/app/PatternToRead';
 import { chartToSvg, layoutChart } from '@/core/chart';
 import { blockingSteps, type ShawlSheet } from '@/core/shawl';
-import { Paper } from '@/features/balls/Results';
 import { ChartView } from '@/features/chart/ChartView';
 import { ChartLegend } from '@/features/chart/Legend';
 import { copyText } from '@/features/designer/DoilyDesigner';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
-import { Badge, Button, Tabs } from '@/ui';
+import { Button } from '@/ui';
 import { ShawlPicture } from './ShawlPicture';
-import { Plan, PlanOnPage, rowWords, yarnWords } from './Stage';
+import { Facts, Plan, PlanOnPage, rowWords, Verdict, yarnWords } from './Stage';
 import type { Terms, Units } from './state';
-import type { Known } from './useShawl';
+import type { Known, Shown } from './useShawl';
 import { across, colorRoles, SHAPE_WORDS, yarnLine } from './words';
 
-export type ResultTab = 'pattern' | 'chart' | 'plan' | 'yarn';
-const WORDS: Readonly<Record<ResultTab, string>> = { pattern: 'Pattern', chart: 'Chart', plan: 'Pinning plan', yarn: 'Yarn' };
+export type ShawlTab = 'change' | 'pattern' | 'chart' | 'plan' | 'yarn';
 /** The colours by their letters in the pattern, as the yarn panel takes them. */
 const labels = (s: ShawlSheet) => Object.fromEntries(s.design.colors.map((c, k) => ['ABC'[k], { label: c.name, css: c.hex }]));
 
-export function Results({ one, text, now, title, onTitle, terms, units, tab, onTab, open }: {
-  one: Known; /** in the terms chosen */ text: string; /** it is the shawl asked for */ now: boolean;
-  title: string; onTitle: (t: string) => void; terms: Terms; units: Units; tab: ResultTab; onTab: (t: ResultTab) => void; open: (feature: string) => void;
-}) {
-  const s = one.sheet, [chart, setChart] = useState(tab === 'chart'), [paper, setPaper] = useState<'all' | 'plan' | null>(null);
-  const panel = (id: ResultTab, content: ReactNode) => <div role="tabpanel" aria-label={WORDS[id]} hidden={tab !== id} className="ht-panel">{content}</div>;
-  return (
-    <section className="ui-card ht-results" aria-label="Pattern, chart, pinning plan and yarn">
-      <Tabs<ResultTab> label="Pattern, chart, pinning plan and yarn" value={tab} onChange={(t) => { if (t === 'chart') setChart(true); onTab(t); }} tabs={(Object.keys(WORDS) as ResultTab[]).map((id) => ({ id, label: WORDS[id] }))} />
-      {panel('pattern', <>
-        <label className="ui-field"><span className="ui-field__label">Name of the shawl</span><input className="ui-input" value={title} onChange={(e) => onTitle(e.target.value)} /></label>
-        <div className="ht-btns">
-          {now ? <Badge tone="ok" dot>Checked: every row counts out</Badge> : <Badge tone="outline">Counting the rows…</Badge>}
-          <span className="spacer" />
-          <TermsSwitch page="shawls" value={terms} />
-        </div>
-        <TermsNote text={text} />
-        <Written text={text} colors={s.design.colors.length} />
-        <Steps sheet={s} />
-        <div className="ht-btns">
-          <Button variant="primary" icon="counter" disabled={!now} onClick={() => open('counter')}>Crochet it with the counter</Button>
-          <Button icon="pattern" disabled={!now} onClick={() => setPaper('all')}>Print</Button>
-          <Button icon="copy" disabled={!now} onClick={() => copyText(text)}>Copy</Button>
-          <Button icon="edit" disabled={!now} onClick={() => open('editor')}>Open in the editor</Button>
-        </div>
-      </>)}
-      {panel('chart', chart && <>
-        <div className="ht-chart"><ChartView pattern={one.pattern} params={one.params} /></div>
-        <p className="ht-note">Begin in the middle at the top. Rows run to and fro below one another: rows with an odd number are the right side.</p>
-      </>)}
-      {panel('plan', tab === 'plan' && <>
-        <PlanOnPage sheet={s} />
-        <div className="ht-btns"><Button variant="primary" icon="pattern" disabled={!now} onClick={() => setPaper('plan')}>Print the pinning plan</Button></div>
-        <Steps sheet={s} />
-      </>)}
-      {panel('yarn', tab === 'yarn' && <YarnPanel pattern={one.pattern} params={one.params} defaultOpen title={null} colorLabels={labels(s)} />)}
-      {paper === 'all' && <Paper onDone={() => setPaper(null)}><PrintSheet one={one} text={text} units={units} terms={terms} /></Paper>}
-      {paper === 'plan' && <Paper onDone={() => setPaper(null)}><div className="lb-sheet"><style>{'@page { margin: 14mm; }'}</style><h1>{s.design.title}: pinning plan</h1><Plan sheet={s} className="sh-paper__plan" /><Steps sheet={s} /></div></Paper>}
-    </section>
-  );
+/** The text with its two parts named, for the page: the shawl, and "# Border" as the head of the last rows. Copy, Save and print take it as it is written. */
+export const inParts = (text: string): string => text.replace(/^Row 1\b/m, 'piece The shawl:\nRow 1').replace(/^# Border$/m, 'piece The border:');
+/** The written pattern, with what it takes above it and the steps of blocking below. */
+export function Written({ one, shown, text, terms, units }: { one: Known; shown: Shown; /** in the terms chosen */ text: string; terms: Terms; units: Units }) {
+  const s = one.sheet, parts = useMemo(() => inParts(text), [text]);
+  return <PatternPanel text={parts} ready={shown.now} checked="Checked: every row counts out" draft={{ badge: 'Counting the rows…', note: 'This is still the shawl before. The new one is being worked out.' }} terms={terms} termsPage="shawls" onCopy={() => copyText(text)}
+    needs={{ now: yarnWords(s), body: <Facts shown={shown} units={units} /> }} threads={s.design.colors.map((c, k) => ({ mark: 'ABC'[k], ...c }))}
+    finishing={<Steps sheet={s} before={readText(text).after.map((x) => x.text).filter((t, k, all) => k < all.indexOf('Blocking'))} />} />;
 }
+export const Chart = ({ one }: { one: Known }) => <><div className="ht-chart"><ChartView pattern={one.pattern} params={one.params} /></div><p className="ds-small">Begin in the middle at the top. Rows run to and fro below one another: rows with an odd number are the right side.</p></>;
+export const PlanTab = ({ one, shown, onPrint }: { one: Known; shown: Shown; onPrint: () => void }) => (<>
+  <p className="ds-small"><Verdict shown={shown} /></p>
+  <PlanOnPage sheet={one.sheet} />
+  <Button icon="pattern" className="ht-left" disabled={!shown.now} onClick={onPrint}>Print the pinning plan</Button>
+  <Steps sheet={one.sheet} />
+</>);
+export const Yarns = ({ one }: { one: Known }) => <YarnPanel pattern={one.pattern} params={one.params} defaultOpen title={null} colorLabels={labels(one.sheet)} />;
+export const PlanPaper = ({ sheet: s }: { sheet: ShawlSheet }) => <div className="lb-sheet"><style>{'@page { margin: 14mm; }'}</style><h1>{s.design.title}: pinning plan</h1><Plan sheet={s} className="sh-paper__plan" /><Steps sheet={s} /></div>;
 
 /** "Rows 25-48 (B)" and what is done in them; with one yarn its letter says nothing. */
 export function rowOf(line: string, colors = 2): { name: string; words: string } | null { const m = /^(Rows? [\d-]+)( \([A-Z]\))?: (.*)$/.exec(line); return m && { name: `${m[1]}${colors > 1 ? m[2] ?? '' : ''}`, words: m[3] }; }
 
-/** The pattern the way a leaflet has it: what to know first, then a line for every row. Copy and Save take the text as it is written. */
-function Written({ text, colors }: { text: string; colors: number }) {
-  const { header, body } = splitHeader(text), notes = header.split('\n').filter((l) => l.startsWith('# ')).map((l) => l.slice(2)), rows = body.split('\n'), end = rows.indexOf('# Blocking');
-  return (<>
-    <WrittenText className="dz-code ht-code" ariaLabel="The written pattern" text={header.split('\n').filter((l) => !l.startsWith('#')).join('\n')} headerOnly />
-    <section className="lb-making"><h3 className="ht-h2">Before you begin</h3>{notes.map((n) => <p key={n}>{n}</p>)}</section>
-    <div className="sh-rows" role="group" aria-label="The written pattern" tabIndex={0}>
-      {rows.slice(0, end < 0 ? undefined : end).filter((l) => l.trim()).map((l, k) => { const row = rowOf(l, colors); return row ? <p key={k}><strong>{row.name}</strong> {row.words}</p> : l === '# Border' ? <h3 key={k} className="ht-h2">Border</h3> : <p key={k} className="sh-rows__note">{l.replace(/^# /, '')}</p>; })}
-    </div>
-  </>);
-}
-
 /** Washing and pinning out, as steps; the same words stand at the end of the written pattern. */
-function Steps({ sheet }: { sheet: ShawlSheet }) {
+function Steps({ sheet, before = [] }: { sheet: ShawlSheet; /** what is said after the last row */ before?: readonly string[] }) {
   return (
     <section className="lb-making">
-      <h3 className="ht-h2">Blocking</h3>
+      {before.map((t) => <p key={t}>{t}</p>)}
+      <h3>Blocking</h3>
       <ol>{blockingSteps(sheet).map((t) => <li key={t}>{t}</li>)}</ol>
       <p>The measures are estimates. If the shawl wants to be a little larger or smaller, let it, and keep its shape: both wings alike.</p>
     </section>

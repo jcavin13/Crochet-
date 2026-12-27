@@ -3,7 +3,7 @@
  * What is stored is read through `cleanHatsState`, so a file from another version, or a broken one, still opens.
  */
 import {
-  FLAP_DEEP, FLAP_WIDE, HEAD_SIZES, SIZE_IDS, TEXTURE_KINDS, TEXTURE_ROWS, colorGap, hatStyle, hatYarn, planHat, randomHat, tiesAllowed, usualLength,
+  FLAP_DEEP, FLAP_WIDE, HAT_STYLES, HEAD_SIZES, SIZE_IDS, TEXTURE_KINDS, TEXTURE_ROWS, colorGap, hatStyle, hatYarn, planHat, randomHat, tiesAllowed, usualLength,
   type FlapDesign, type HatColor, type HatDesign, type HatKeep, type SizeId, type Stripe, type StyleId, type TextureBand,
 } from '@/core/hat';
 
@@ -65,6 +65,19 @@ export function keepOf(s: HatsState): HatKeep {
 export function surprise(s: HatsState, seed: number): HatsState {
   const { gauge: _g, hookMm: _h, ...design } = randomHat(seed, keepOf(s));
   return { ...s, design, long: 1, seed };
+}
+
+/** The design this hat still is, whatever its name: with the person's size and yarn, but nothing else changed. */
+export function styleShown(s: HatsState): StyleId | undefined {
+  if (s.seed !== undefined || s.long !== 1) return undefined;
+  const mark = (d: HatDesign) => JSON.stringify(Object.entries({ ...d, title: '' }).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)));
+  return HAT_STYLES.find((x) => mark(withStyle(s, x.id).design) === mark(s.design))?.id;
+}
+
+/** What the person has chosen is given up again: "Surprise me" and a design may change it. */
+export function letGo(s: HatsState, what: keyof HatsState['mine']): HatsState {
+  const { [what]: _, ...mine } = s.mine;
+  return { ...s, mine };
 }
 
 /** An edit: the design is no longer the variation it came from. A smaller head loses its ties for good. */

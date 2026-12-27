@@ -77,6 +77,7 @@
   gap: var(--s-1);
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  overflow-y: hidden; /* (the tabs are a line taller than the row: a finger that began here moved that line and not the page) */
   scrollbar-width: none;
 }
 .ui-tabs__tab {
