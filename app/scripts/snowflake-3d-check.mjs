@@ -1,6 +1,6 @@
 // Check of the snowflake designer's 3D tab at phone size (not part of vitest; user report 2026-11-27):
 // it renders (WebGL canvas), settles, shows the pinned (blocked) star by default and the
-// "Before blocking" view one tap away, with no page errors; the sticky top bar is opaque and the
+// "As it comes off the hook" view one tap away, with no page errors; the sticky top bar is opaque and the
 // tab row does not show through it when scrolled.
 //
 //   npm run build && node scripts/snowflake-3d-check.mjs
@@ -53,22 +53,22 @@ async function main() {
       await page.goto(`${url}#/designer?kind=snowflake&view=3d`, { waitUntil: 'networkidle' });
       await page.waitForSelector('.sf-sim .sim-stage[data-state="ready"]', { timeout: 90_000 });
       if (!(await page.$('.sf-sim .sim-stage[data-renderer="webgl"] canvas'))) fail(`${scheme}: no WebGL canvas in the 3D tab`);
-      const sel = await page.getByRole('radio', { name: 'Blocked (pinned)' }).getAttribute('aria-checked');
+      const sel = await page.getByRole('radio', { name: 'Pinned out' }).getAttribute('aria-checked');
       if (sel !== 'true') fail(`${scheme}: the 3D tab does not open on the blocked (pinned) view`);
       const cap = await page.locator('[data-testid="sf-sim-caption"]').textContent();
       if (!/pin marks/.test(cap ?? '')) fail(`${scheme}: blocked caption missing: ${cap}`);
       if (!(await page.locator('.sf-check__items li', { hasText: '3D check' }).count())) fail(`${scheme}: the snowflake check shows no 3D second opinion`);
-      await page.getByRole('radio', { name: 'Before blocking' }).click();
+      await page.getByRole('radio', { name: 'As it comes off the hook' }).click();
       await page.waitForSelector('.sf-sim .sim-stage[data-state="ready"]', { timeout: 90_000 });
       const cap2 = await page.locator('[data-testid="sf-sim-caption"]').textContent();
       if (!/resting on a table/.test(cap2 ?? '')) fail(`${scheme}: before-blocking caption missing: ${cap2}`);
       // scrolled: the top bar is opaque and paints above the tab row
-      await page.locator('.sf-tabs').evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 20));
+      await page.locator('.ds-tabs').evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 20));
       await page.waitForTimeout(200);
       const top = await page.evaluate(() => {
         const bar = document.querySelector('.shell-top');
         const cs = getComputedStyle(bar);
-        const tabs = document.querySelector('.sf-tabs').getBoundingClientRect();
+        const tabs = document.querySelector('.ds-tabs').getBoundingClientRect();
         const r = bar.getBoundingClientRect();
         const hit = document.elementFromPoint(tabs.left + 10, Math.max(r.top + 2, Math.min(r.bottom - 2, tabs.top + 4)));
         return { bg: cs.backgroundColor, under: tabs.top < r.bottom, onTop: !!hit && bar.contains(hit) };
