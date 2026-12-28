@@ -18,7 +18,7 @@ import { Paper } from '../Paper';
 import { useMade } from '../useMade';
 import { useDesignYarn } from '../yarn';
 import { Controls } from './Controls';
-import { designById, type MandalaDesign } from './designs';
+import { designById, nameForDraw, type MandalaDesign } from './designs';
 import { colouredNow, stitchKey } from './live';
 import { BeforeYouStart, Chart, ChartPaper, Flat, Notes, Picture, PrintSheet, Wait, Written, Yarn, type MandalaTab, type View } from './Results';
 import { Designs, LuckyFold } from './Start';
@@ -59,7 +59,7 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch, ta
   const colours = useMemo(() => painted, [dress]); // eslint-disable-line react-hooks/exhaustive-deps
   const rings = useMemo(() => ringsOf(result.rounds, colours.hexes), [result, colours]);
   const random = state.mode === 'random', bowl = made.value.state.target.shape === 'bowl', lies = liesHow(result, bowl), sameStitches = stitchKey(state) === stitchKey(made.value.state);
-  const secs = useSeconds(made.pending);
+  const secs = useSeconds(made.pending), [short, rounds] = inShort(result, bowl);
 
   const chosen = !random && selected !== null ? result.rounds.filter((r) => r.source === selected && !r.auto) : [], last = result.rounds.length - 1;
   const at = Math.max(0, Math.min(last, upTo ?? (chosen.length ? chosen[0].number - 1 : last)));
@@ -78,7 +78,7 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch, ta
   };
 
   const onPick = useCallback((d: MandalaDesign) => { setSelected(null); setUpTo(null); setAdding(false); patch({ ...mandalaPresetPick(d.preset), mode: 'guided' }); }, [patch]);
-  const onNext = () => { setSelected(null); setUpTo(null); setAdding(false); setState({ ...now.current, mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 6 }, true); };
+  const onNext = () => { setSelected(null); setUpTo(null); setAdding(false); setState({ ...now.current, mode: 'random', title: nameForDraw(now.current.title), seed: Math.floor(Math.random() * 1_000_000), surprise: 6 }, true); };
   const onEdit = () => {
     patch({ symmetry: spec.symmetry, rounds: toMandalaLayers(spec), mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}), engine: spec.engine });
     toast('Now every round can be changed.');
@@ -89,7 +89,7 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch, ta
     <DesignerShell<MandalaTab> page="mandala" className="mz-page" kinds={kindSwitch} ready={ready}
       onCrochet={() => open('counter')} first={{ key: 'mandala', body: <BeforeYouStart result={result} params={params} /> }}
       print={[{ label: 'The pattern', onSelect: () => setPaper('pattern') }, { label: 'The chart', onSelect: () => setPaper('chart') }]} onSave={save} more={elsewhere(open, text)}
-      piece={{ label: 'The mandala', name: title, line: made.error ? 'New settings' : made.stopped ? 'An earlier design' : inShort(result, bowl),
+      piece={{ label: 'The mandala', name: title, line: made.error ? 'New settings' : made.stopped ? 'An earlier design' : <>{short}<span className="mz-rounds">{rounds}</span></>,
         picture: wait ? <div className="mz-stage"><span className="mz-wait" /></div> : <Picture view={view} rings={rings} mark={mark} pattern={pattern} params={params} colours={colours} name={title} />,
         corner: <SegmentedControl<View> label="Picture" value={view} onChange={setView} options={[{ value: 'rings', label: 'Rings' }, { value: 'chart', label: 'Chart' }]} />,
         busy: made.pending ? { words: sameStitches && !wait ? 'Writing the pattern…' : secs >= 1 || wait ? 'Making your mandala…' : 'Working it out…', alone: wait, ...(secs >= 1 ? { stop: made.stop, stopLabel: 'Stop making this mandala' } : {}) } : undefined,
@@ -116,7 +116,7 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch, ta
           selected={selected} onSelect={select} adding={adding} onAdding={setAdding} roundsRef={roundsRef} onEdit={onEdit} title={title} surprise={<LuckyFold state={state} patch={patch} onNext={onNext} />} /> },
         { id: 'pattern', label: TAB_WORDS.pattern, panel: wait ? <Wait /> : <Written result={result} text={text} terms={terms} params={params} yarn={yarn} colours={colours} design={random ? undefined : designById(made.value.state.presetId)} now={ready} problems={problems} bowl={bowl} /> },
         { id: 'chart', label: TAB_WORDS.chart, panel: tab === 'chart' && (wait ? <Wait /> : <Chart result={result} pattern={pattern} params={params} rings={rings} colours={colours} at={at} onAt={(i) => setUpTo(i >= last ? Infinity : i)}
-          highlight={chosen.length && upTo === null ? pattern?.graph.rounds[chosen[0].number - 1]?.first : undefined} onRound={(i) => { const r = result.rounds[i]; if (!random && r && !r.auto) { setSelected(r.source); setUpTo(null); } else setUpTo(i); }} onChange={random || result.rounds[at]?.auto ? undefined : () => toRound(at)} />) },
+          highlight={chosen.length && upTo === null ? pattern?.graph.rounds[chosen[0].number - 1]?.first : undefined} onRound={(i) => { const r = result.rounds[i]; if (!random && r && !r.auto) { setSelected(r.source); setUpTo(null); } else setUpTo(i); }} onChange={random || result.rounds[at]?.auto || (at === last && !chosen.length) ? undefined : () => toRound(at)} />) },
         { id: 'yarn', label: 'Yarn', panel: tab === 'yarn' && (wait ? <Wait /> : <Yarn result={result} pattern={pattern} params={params} yarn={yarn} colours={colours} />) },
         { id: 'flat', label: 'Flatness', panel: tab === 'flat' && (wait ? <Wait /> : <Flat result={result} pattern={pattern} colours={colours} mode={state.mode} onRound={toRound} onBuildUp={(i) => { setUpTo(i); setTab('chart'); }} />) },
       ]}

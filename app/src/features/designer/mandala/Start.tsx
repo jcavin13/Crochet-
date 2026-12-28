@@ -7,7 +7,7 @@ import { SeedNote } from '../contract';
 import { perform, ringThumb, type Job, type RingThumb } from '../make';
 import { canWork, usePool } from '../useMade';
 import { GrowthPicker } from '../ZoneControls';
-import { MANDALA_DESIGNS, designById, type DesignGroup, type MandalaDesign } from './designs';
+import { MANDALA_DESIGNS, designById, nameForOwn, type DesignGroup, type MandalaDesign } from './designs';
 import { pictureOf } from './pictures';
 import { RingPreview } from './RingPreview';
 import { SURPRISE_ORDERS, mandalaParams, surpriseCm, surpriseConstraints, variationHolds, variationSeeds, type MandalaState } from './state';
@@ -108,7 +108,7 @@ export function LuckyFold({ state, patch, onNext }: { state: MandalaState; patch
         <GrowthPicker value={state.growth} onChange={(growth) => patch({ growth })} />
         <Toggle label={`Let it choose the repeats too (${SURPRISE_ORDERS.join(', ').replace(/, (\d+)$/, ' or $1')})`} checked={state.anySymmetry} onChange={(v) => patch({ anySymmetry: v })} />
         <details className="mz-more"><summary>What it draws</summary><p className="ds-small">Zones after traditional round ornament: a centre, then one or two rings of petals, then open and solid zones taking turns (rays, wedges, trellis; plain, patterned and station bands), the open ones finer towards the edge, the repeats doubling (or growing by half) once, then an edge. One colour has its accent on one band or the hub, unless you pick another way of colouring. It adds rounds until it reaches the size you asked for.</p></details>
-        {random && <Button className="mz-left" icon="chevron-left" onClick={() => patch({ mode: 'guided' })}>Back to my own rounds</Button>}
+        {random && <Button className="mz-left" icon="chevron-left" onClick={() => patch({ mode: 'guided', title: nameForOwn(state.title, state.presetId) })}>Back to my own rounds</Button>}
       </div>
     </Fold>
   );

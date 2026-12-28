@@ -63,7 +63,7 @@ export function Written({ result, text, terms, params, yarn, colours, design, no
       threads={result.used.map((c) => ({ mark: c.key, name: c.name, hex: c.hex }))}
       needs={{ now: `${yarn.value}, ${cm(result.stats.diameterMm)}`, body: (
         <dl className="ds-facts">
-          <dt>Size</dt><dd><strong>{inShort(result, bowl)}</strong>. Estimated, not measured.</dd>
+          <dt>Size</dt><dd><strong>{inShort(result, bowl).join('')}</strong>. Estimated, not measured.</dd>
           <dt>Yarn</dt><dd>{params.label}. {yarn.value} ({yarn.hint}), without spare yarn. How much of each colour is under “Yarn”.</dd>
           <dt>Work</dt><dd>{many(result.stats.rounds, 'round')}, {result.stats.stitches.toLocaleString()} stitches</dd>
           {design && <><dt>Design</dt><dd>{copy(design.preset.blurb)}{design.recipe && ` (${design.recipe})`}</dd></>}
@@ -86,7 +86,7 @@ export function Chart({ result, pattern, params, rings, colours, at, onAt, highl
   return (<>
     <SegmentedControl<View> label="What to build up" className="mz-left" value={view} onChange={setView} options={[{ value: 'chart', label: 'Chart' }, { value: 'rings', label: 'Colour rings' }]} />
     <Slider label="Build-up" min={1} max={Math.max(1, total)} value={at + 1} onChange={(v) => onAt(v - 1)}
-      format={(v) => { const x = result.rounds[v - 1]; return `round ${v} of ${total}${x ? `, ${copy(MOTIFS[x.motif].label)}, ${cm(2 * x.r)}` : ''}`; }} />
+      format={(v) => `round ${v} of ${total}`} hint={r && `${copy(MOTIFS[r.motif].label)}, ${cm(2 * r.r)} across`} />
     {view === 'rings' ? <div className="mz-stage mz-stage--tall"><RingPreview rounds={rings} upto={at} label={`The rings up to round ${at + 1}`} /></div>
       : pattern ? <div className="mz-chart"><ChartView pattern={pattern} params={params} showFlatness={false} yarn={yarn} uptoRound={at} highlightNode={highlight} onRoundClick={onRound} /></div>
         : <p className="ds-small">{NOT_WRITTEN}</p>}
@@ -123,7 +123,6 @@ export function Flat({ result, pattern, colours, mode, onRound, onBuildUp }: { r
   const copy = useCopy(), { trouble, know } = notesOf(result, mode), all = [...trouble, ...know];
   return (<>
     {all.length > 0 && <ul className="dz-warn">{all.map((w, i) => <li key={i}><Icon name={i < trouble.length ? 'alert' : 'info'} size={16} /> <span>{copy(w)}</span></li>)}</ul>}
-    {result.looseLoops > 0 && <p className="ds-small">{many(result.looseLoops, 'round lies', 'rounds lie')} flat only with loose loops (chain slack).</p>}
     <div className="mz-table"><FlatTable result={result} colors={colours.hexes} onPick={onRound} /></div>
     {pattern && <SymmetryPanel pattern={pattern} compact onSelectRound={onBuildUp} />}
   </>);
@@ -135,7 +134,7 @@ export function Notes({ result, mode, onMore }: { result: MandalaResult; mode: M
   if (!trouble.length && !know.length) return null;
   return (<>
     {trouble.length > 0 && <ul className="dz-warn" role="status">{trouble.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{copy(w)}</span></li>)}</ul>}
-    {know.length > 0 && <p className="mz-know"><Icon name="info" size={16} /> <span>{care ? `${care}.` : `${many(know.length, 'note')} on its rounds.`} <button type="button" className="ds-link" onClick={onMore}>See which</button></span></p>}
+    {know.length > 0 && <p className="mz-know"><Icon name="info" size={16} /> <span>{care ? `${care}.` : `${many(know.length, 'note')} on its rounds.`} <button type="button" className="ds-link tap-text" onClick={onMore}>See which</button></span></p>}
   </>);
 }
 
@@ -157,7 +156,7 @@ export function PrintSheet({ result, text, terms, params, yarn, colours, rings, 
     <div className="mz-sheet"><style>{'@page { margin: 14mm; }'}</style>
       <div className="mz-sheet__top"><LetteredRings rings={rings} colours={colours} className="mz-sheet__pic" />
         <div><h1>{title}</h1>
-          <p><strong>{inShort(result, bowl)}.</strong> {params.label}. {yarn.value}, without spare yarn.</p>
+          <p><strong>{inShort(result, bowl).join('')}.</strong> {params.label}. {yarn.value}, without spare yarn.</p>
           <p><strong>Estimated.</strong> Size and yarn are worked out from usual stitch sizes.{care && ` ${care}.`}</p>
           <table><thead><tr><th>Colour</th><th>Rounds</th><th>Yarn</th></tr></thead><tbody>
             {result.byColor.slice().sort((a, b) => a.key.localeCompare(b.key)).map((c) => <tr key={c.key}><td>{several && <b>{c.key}</b>} {c.name}</td><td>{roundsIn(colours.keys, c.key)}</td><td>{formatLength(c.meters, yarn.units)}, {formatMass(c.grams, yarn.units)}</td></tr>)}

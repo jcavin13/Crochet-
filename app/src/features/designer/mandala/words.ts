@@ -16,7 +16,8 @@ export function liesHow(r: MandalaResult, bowl: boolean): { words?: string; bad?
   if (r.rounds.some((x) => x.class === 'flat' && x.slackOnly)) return { words: 'Flat with loose loops' };
   return { words: 'Lies flat' };
 }
-export const inShort = (r: MandalaResult, bowl: boolean): string => [liesHow(r, bowl).words, many(r.stats.rounds, 'round'), cm(r.stats.diameterMm)].filter(Boolean).join(', ');
+/** "Lies flat, 21.6 cm" and ", 13 rounds": the second part is left out where there is no room for it. */
+export const inShort = (r: MandalaResult, bowl: boolean): [string, string] => [[liesHow(r, bowl).words, cm(r.stats.diameterMm)].filter(Boolean).join(', '), `, ${many(r.stats.rounds, 'round')}`];
 
 /** The notes of the generator: what is wrong, or what a chosen round did not do; and what is only good to know. */
 export function notesOf(r: MandalaResult, mode: MandalaState['mode']): { trouble: string[]; know: string[] } {

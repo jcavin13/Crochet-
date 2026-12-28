@@ -49,6 +49,9 @@
 .mz-ready__bar i { flex: 1; }
 .mz-ready__name { font-weight: 600; }
 
+/* (a mouse does not scroll sideways) */
+@media (pointer: fine) and (min-width: 760px) { .mz-ready { flex-wrap: wrap; overflow: visible; } }
+
 /* plans */
 .mz-plans { display: flex; flex-direction: column; gap: var(--s-2); }
 .mz-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -82,7 +85,7 @@
 @media (pointer: coarse) { .mz-swatch__name { min-height: var(--tap); } }
 
 /* ---- the piece ---- */
-.mz-stage { height: 100%; display: grid; place-items: center; padding: var(--s-2) var(--s-2) calc(var(--tap) - 4px); border: 1px solid var(--border); border-radius: var(--radius-lg); background: radial-gradient(circle at 50% 45%, var(--surface) 0%, var(--surface-2) 100%); }
+.mz-stage { height: 100%; display: grid; place-items: center; padding: var(--s-1) var(--s-2) 40px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: radial-gradient(circle at 50% 45%, var(--surface) 0%, var(--surface-2) 100%); }
 .mz-stage > * { display: block; width: 100%; height: 100%; min-height: 0; }
 .mz-stage > .ds-small { height: auto; padding: 0 var(--s-6); text-align: center; }
 .mz-stage .mz-rings { filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.18)); }
@@ -100,6 +103,9 @@
   .mz-page .ds-corner .ui-seg { flex-direction: column; }
   .mz-page .ds-corner .ui-seg__opt { padding-inline: 10px; }
 }
+
+/* (in the strip there is no room for the rounds) */
+@media (max-width: 999px) and (min-height: 501px), (max-width: 759px) { .mz-page .ds-main[data-tab="change"] .ds-piece[data-small] .mz-rounds { display: none; } }
 
 /* ---- under it ---- */
 .mz-know, .mz-stopped { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-size: var(--text-sm); line-height: 1.4; color: var(--ink-2); }
