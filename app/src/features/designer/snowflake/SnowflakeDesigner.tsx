@@ -89,7 +89,7 @@ export default function SnowflakeDesigner({ state, setState: store, kindSwitch }
       onCrochet={() => open('counter')} onSave={save} more={elsewhere(open, text)}
       print={[{ label: 'The pinning template, true size', onSelect: () => printSvg(templateOf(res, title), title) }, { label: 'The pattern', onSelect: () => setPaper('pattern') }, { label: 'The chart', onSelect: () => setPaper('chart') }]}
       piece={{ label: 'The snowflake', name: title, line: `${res.stats.rounds} rounds, about ${cm(res.stats.diameterMm)} across`,
-        picture: <div className="sf-stage" data-stale={stale || undefined}><SnowPreview shape={res.shape} size="100%" pins outline label={`${title}, as it should look when pinned out`} /></div>,
+        picture: <div className="sf-stage" data-stale={stale || undefined} data-low={[5, 7, 9, 10, 11, 12].includes(res.spec.points) || undefined}><SnowPreview shape={res.shape} size="100%" pins outline label={`${title}, as it should look when pinned out`} /></div>,
         busy: isDrawing ? { words: 'Drawing a snowflake…', alone: true, stop: stopDrawing, stopLabel: 'Stop drawing and keep this snowflake' } : undefined,
         bad: bad ? 'cannot be made' : fine ? undefined : 'needs a look' }}
       surprise={{ onClick: () => surprise(), busy: isDrawing }} history={{ undo, redo }}

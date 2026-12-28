@@ -60,16 +60,16 @@ export function Written({ res, params, text, terms, thread, bad, onTemplate }: {
   return (
     <PatternPanel text={text} ready={!bad && !n} checked="Checked: no problems" draft={bad ? { badge: 'The snowflake before', note: 'These settings cannot be made. This is the pattern of the last snowflake that could.' } : { badge: `${n} problem${n > 1 ? 's' : ''}`, note: 'The pattern has a problem. It is told under the picture.' }}
       terms={terms} termsPage="snowflake" onCopy={() => copyText(text)}
-      needs={{ now: `${thread} of thread, ${cm(res.stats.diameterMm)} across`, body: <>
+      needs={{ now: `${thread}, ${cm(res.stats.diameterMm)} across`, body: <>
         <dl className="ds-facts">
           <dt>Size</dt><dd><strong>{cm(res.stats.diameterMm)}</strong> from point to point, pinned out. Estimated, not measured.</dd>
           <dt>Thread</dt><dd>{params.label}</dd>
           <dt>Work</dt><dd>{res.stats.rounds} rounds, {res.stats.stitches.toLocaleString()} stitches</dd>
         </dl>
-        {res.pattern && <YarnPanel pattern={res.pattern} params={params} compact title="How much thread" />}
+        {res.pattern && <YarnPanel pattern={res.pattern} params={params} compact title={null} />}
       </> }}
       finishing={<section aria-label="When the crochet is done" className="sf-done"><h3>When the crochet is done</h3><Finishing text={text} /><Button size="sm" onClick={onTemplate}>To the pinning template</Button></section>}>
-      <details className="ptr-fold"><summary><b>Round by round</b> <span>stitches, size and what each is judged by</span></summary><div className="ptr-fold__body"><Table res={res} /></div></details>
+      <details className="ptr-fold"><summary><b>Round by round</b> <span>stitches, size and what each is judged by</span></summary><div className="ptr-fold__body sf-table"><Table res={res} /></div></details>
     </PatternPanel>
   );
 }
