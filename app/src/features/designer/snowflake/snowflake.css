@@ -80,7 +80,6 @@
 
 /* pattern, chart, 3D */
 /* (the arm round comes to a long list: in one line it made the page wider than a phone) */
-.sf-page .ptr-count { white-space: normal; }
 .sf-table { overflow-x: auto; }
 .sf-done { display: grid; gap: var(--s-2); justify-items: start; }
 .sf-done h3 { justify-self: stretch; }
@@ -111,3 +110,5 @@
   .sf-sheet .sf-sheet__note { font-style: italic; }
   .sf-sheet .chart-sheet svg { display: block; width: 100%; height: auto; max-height: 225mm; }
 }
+/* the cards are line drawings: in dark mode they read best on the dark ground */
+.sf-page { --ds-card-ground: var(--surface-2); }
