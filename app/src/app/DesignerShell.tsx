@@ -38,7 +38,7 @@ export interface DesignerShellProps<T extends string> {
   ready: boolean;
   onCrochet: () => void;
   /** what the counter does not say: shown once on the way to it, for each `key` */
-  first?: { key: string; body: ReactNode };
+  first?: { key: string; body: ReactNode; /** default 'Before the first round' */ title?: string };
   /** what there is to print; with more than one thing the button asks which */
   print: { label: string; onSelect: () => void }[];
   onSave: () => void;
@@ -126,7 +126,7 @@ export function DesignerShell<T extends string>({ page, kind, how, kinds, ready,
         </section>
       </div>
       <Dialog open={open === 'how'} onClose={() => setOpen(null)} sheet title="How this works"><div className="ds-how"><p>{nav.blurb}</p>{how}{nav.isNew && <p>{NEW_WORDS}</p>}</div></Dialog>
-      {first && <Dialog open={open === 'first'} onClose={() => setOpen(null)} sheet title="Before the first round"
+      {first && <Dialog open={open === 'first'} onClose={() => setOpen(null)} sheet title={first.title ?? 'Before the first round'}
         footer={<Button variant="primary" icon="counter" onClick={() => { told.add(first.key); onCrochet(); }}>Crochet it</Button>}><div className="ds-how">{first.body}<p>It is kept in My patterns, so that the counter knows your place.</p></div></Dialog>}
       {children}
     </Page>

@@ -1,5 +1,5 @@
 // The shared page of the designers: its order, its names, and that no line of a pattern is lost when it is set to be read.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
@@ -67,5 +67,15 @@ describe('a pattern to read', () => {
       const used = new Set(readText(x).parts.flatMap((p) => p.steps).filter((s) => s.kind === 'round').flatMap((s) => s.text.match(/\b[a-z][a-z0-9]*\b/g) ?? [])); for (const w of used) if (!known.has(w) && !/^x\d+$/.test(w)) open.add(w);
     }
     expect([...open].sort()).toEqual(['corresponding', 'half', 'leg']);
+  });
+});
+
+describe('the styles of one designer', () => {
+  // hats once stacked the buttons on their picture under a class that shawls and balls carry as well, and the shawl's buttons lay on the shawl
+  it('change the shared page only under a name of their own, not under one that several pages carry', () => {
+    const dir = fileURLToPath(new URL('../features/', import.meta.url));
+    const sheets = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith('.css'));
+    expect(sheets.length).toBeGreaterThan(20);
+    for (const f of sheets) expect(readFileSync(dir + f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').match(/\.(?:ht|lb|dz)-page[^{},]*\.ds-[^{},]*/g), f).toBeNull();
   });
 });

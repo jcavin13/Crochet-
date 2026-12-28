@@ -1,17 +1,16 @@
-/** What the hat comes to: its drawing and size, the written pattern, chart, 3D, yarn, and the heads it fits. */
-import { lazy, Suspense, useState, type ReactNode, type RefObject } from 'react';
-import { WrittenText } from '@/app/WrittenText';
-import { TermsSwitch } from '@/app/pageTerms';
-import { TermsNote } from '@/app/TermsNote';
-import type { useCompiled } from '@/app';
+/** What the hat comes to: its size, the written pattern, chart, 3D, yarn, and the heads it fits. */
+import { lazy, Suspense, useRef } from 'react';
+import { PatternPanel, type ReadStep } from '@/app/PatternToRead';
+import type { Pattern } from '@/core/graph';
 import { brimRound, onHeads, type BrimKind, type HatPlan } from '@/core/hat';
+import { copyIn } from '@/core/notation';
 import { paramSetById } from '@/core/params';
 import { ChartView } from '@/features/chart/ChartView';
 import { copyText } from '@/features/designer/DoilyDesigner';
 import type { Terms } from '@/store';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
-import { Badge, Button, Icon, Tabs } from '@/ui';
-import { HatPicture } from './HatPicture';
+import { Icon } from '@/ui';
+import { CareBox, careOf } from './Care';
 import { length, type Units } from './state';
 
 /** What the 3D view does not show of an edge, or takes for granted. Every round of a brim is kept round there: whether it
@@ -27,95 +26,111 @@ const FLAPS_3D = 'The earflaps are shown hanging straight down. In life their si
 const FLAPS_TURN = 60;
 const FilledOut = lazy(() => import('./FilledOut'));
 
-export type ResultTab = 'pattern' | 'chart' | '3d' | 'yarn' | 'heads';
+export type HatTab = 'change' | 'pattern' | 'chart' | '3d' | 'yarn' | 'heads';
 
+/* ---- size ---- */
 /** "1.2 % smaller", or null within half a percent */
 export const offWords = (pct: number, less: string, more: string) => (Math.abs(pct) < 0.5 ? null : `${Math.abs(pct).toFixed(1).replace(/\.0$/, '')} % ${pct < 0 ? less : more}`);
+const off = (p: HatPlan) => [offWords(p.off.circumferencePct, 'smaller', 'bigger'), offWords(p.off.lengthPct, 'shorter', 'longer')] as const;
+/** The same in short, for right under the picture and on paper. */
+export function comesOut(p: HatPlan): string {
+  const by = off(p).filter(Boolean).join(' and ');
+  return `Measured flat, before it stretches${by ? `: ${by} than planned` : ''}.`;
+}
+/** "52 cm around, 22.4 cm long, for a 56 cm head": under the picture. */
+export const inShort = (p: HatPlan, units: Units) => `${length(p.finished.circumferenceCm, units)} around, ${length(p.finished.lengthCm, units)} long`;
+export const forHead = (p: HatPlan, units: Units) => `, for a ${length(p.headCm, units)} head`;
 
-export function HatCard({ plan, units, onShow, onNotes }: { plan: HatPlan; units: Units; onShow: (tab: ResultTab) => void; onNotes: () => void }) {
-  const f = plan.finished, n = plan.warnings.length;
+/** What is more than a little off, in yellow; and always how the size is to be read. */
+export const SizeNotes = ({ plan }: { plan: HatPlan }) => (<>
+  {plan.warnings.length > 0 && <ul className="dz-warn" role="status">{plan.warnings.map((w) => <li key={w}><Icon name="alert" size={16} /> <span>{w}</span></li>)}</ul>}
+  <p className="ds-small">{comesOut(plan)}</p>
+</>);
+
+/** What the stitches do to the size: always the figures. */
+export function Planned({ plan, units }: { plan: HatPlan; units: Units }) {
+  const t = plan.target, [round, long] = off(plan);
   return (
-    <section className="ui-card ht-hat" aria-label="The hat">
-      <HatPicture plan={plan} className="ht-hat__pic" label={`Side drawing of ${plan.design.title}`} />
-      <div className="ht-hat__text">
-        <p className="ht-hat__name">{plan.design.title}</p>
-        <p className="ht-hat__size" aria-live="polite"><strong><span>{length(f.circumferenceCm, units)} around,</span> <span>{length(f.lengthCm, units)} long</span></strong></p>
-        <p className="ht-hat__for">For a {length(plan.headCm, units)} head. {plan.stitches} stitches.{plan.flaps && ` Flaps ${length(plan.flaps.widthCm, units)} by ${length(plan.flaps.depthCm, units)}.`}</p>
-        <div className="ht-btns">
-          <Button size="sm" onClick={() => onShow('pattern')}>Pattern</Button>
-          <Button size="sm" icon="cube" aria-label="Show in 3D" onClick={() => onShow('3d')}>3D</Button>
-          {n > 0 && <button type="button" className="ht-check" onClick={onNotes}><Icon name="alert" size={16} /> {n === 1 ? '1 note' : `${n} notes`}</button>}
-        </div>
-      </div>
-    </section>
+    <p className="ht-note">
+      Planned: {length(t.circumferenceCm, units)} around, {length(t.lengthCm, units)} long. {round || long
+        ? <>The hat comes out {[round, long].filter(Boolean).join(' and ')} than planned, because {round && long ? 'it has whole rounds and a stitch count that comes out even' : round ? 'its stitch count has to come out even' : 'it has whole rounds'}.</>
+        : <>The hat comes out within half a percent of that.</>} Sizes are measured flat, before the hat stretches.
+    </p>
   );
 }
 
-/** What the stitches do to the size: always the figures, in yellow what is more than a little off. */
-export function SizeNotes({ plan, units, at }: { plan: HatPlan; units: Units; at?: RefObject<HTMLDivElement | null> }) {
-  const f = plan.finished, t = plan.target;
-  const round = offWords(plan.off.circumferencePct, 'smaller', 'bigger'), long = offWords(plan.off.lengthPct, 'shorter', 'longer');
+/* ---- the pattern ---- */
+/** The pattern as it is read. (`shape:` under the name of a piece is a sign for the app, like the lines at the top.) */
+export const toRead = (text: string) => text.replace(/^(piece .+:\n)shape: \w+\n/gm, '$1');
+export const ReadLine = ({ step: s, many }: { step: ReadStep; many: boolean }) => (s.kind === 'round' ? <p className="ht-sheet__rnd"><strong>{s.label}{many && s.thread ? ` (${s.thread})` : ''}:</strong> {s.text}{s.count && ` ${s.count}`}</p> : <p className="ht-sheet__note">{s.text}</p>);
+
+const r1 = (n: number) => String(Math.round(n * 10) / 10);
+/** "15.4 stitches and 11.8 rounds in 10 cm (4 in) of hdc" */
+export const gaugeLine = (p: HatPlan, terms: Terms) => `${r1(p.gauge.stitches)} stitches and ${r1(p.gauge.rows)} rounds in 10 cm (4 in) of ${copyIn(p.design.stitch, terms)}`;
+
+/** What has to be known before the first round: what the hat is not for, that its size is an estimate, and how the rounds go. The last stands in the `notes:` line of the text too. */
+export const howRounds = (p: HatPlan) => (p.joined ? 'Joined rounds, right side facing you; the chain at the start of a round is not a stitch.' : 'Worked in a spiral, right side facing you; mark the first stitch of each round.');
+export function BeforeYouStart({ plan, terms }: { plan: HatPlan; terms: Terms }) {
+  const care = careOf(plan);
+  return (<>
+    {care && <CareBox care={care} />}
+    {plan.measured ? <p><strong>Your gauge:</strong> {gaugeLine(plan, terms)}.</p> : <p><strong>Estimated. Make a swatch.</strong> The usual gauge for this yarn is {gaugeLine(plan, terms)}. Yours may differ, and the hat with it.</p>}
+    <p>{howRounds(plan)}</p>
+  </>);
+}
+
+function Facts({ plan, terms, units }: { plan: HatPlan; terms: Terms; units: Units }) {
+  const d = plan.design, f = plan.finished;
+  return (<>
+    <dl className="ds-facts">
+      <dt>Size</dt><dd><strong>{length(f.circumferenceCm, units)} around, {length(f.lengthCm, units)} long</strong>, for a {length(plan.headCm, units)} head</dd>
+      {plan.flaps && <><dt>Flaps</dt><dd>{length(plan.flaps.widthCm, units)} by {length(plan.flaps.depthCm, units)}</dd></>}
+      <dt>Yarn</dt><dd>{plan.params.label}. {d.colors.map((c) => c.name).join(', ')}. How much of it is under “Yarn”.</dd>
+      <dt>Gauge</dt><dd>{gaugeLine(plan, terms)}</dd>
+      <dt>Work</dt><dd>{plan.stitches} stitches round the band</dd>
+    </dl>
+    <Planned plan={plan} units={units} />
+  </>);
+}
+
+export function Written({ plan, text, terms, units, problems, pending, bad }: { plan: HatPlan; /** in the terms chosen */ text: string; terms: Terms; units: Units; problems: number; pending: boolean; /** these settings cannot be made: this is the hat before them */ bad: boolean }) {
+  const d = plan.design;
   return (
-    <div ref={at} className="ht-notes">
-      {plan.warnings.length > 0 && <ul className="dz-warn" role="status">{plan.warnings.map((w) => <li key={w}><Icon name="alert" size={16} /> <span>{w}</span></li>)}</ul>}
-      <p className="ht-note">
-        Planned: {length(t.circumferenceCm, units)} around, {length(t.lengthCm, units)} long. {round || long
-          ? <>The hat comes out {[round, long].filter(Boolean).join(' and ')} than planned, because {round && long ? 'it has whole rounds and a stitch count that comes out even' : round ? 'its stitch count has to come out even' : 'it has whole rounds'}.</>
-          : <>The hat comes out within half a percent of that.</>} Sizes are measured flat, before the hat stretches.
-      </p>
-    </div>
+    <PatternPanel text={toRead(text)} ready={!problems && !bad} checked={pending ? 'Checking…' : 'Checked: every round counts out'}
+      draft={bad ? { badge: 'The hat before', note: 'These settings cannot be made. This is the pattern of the last hat that could.' } : { badge: `${problems} problem${problems > 1 ? 's' : ''}`, note: 'The pattern has a problem: its rounds do not add up. Another size or stitch may do better.' }}
+      terms={terms} termsPage="hats" onCopy={() => copyText(text)} threads={d.colors.map((c) => ({ mark: c.key, name: c.name, hex: c.hex }))}
+      needs={{ now: inShort(plan, units), body: <Facts plan={plan} terms={terms} units={units} /> }}
+      safety={<div className="ht-before"><BeforeYouStart plan={plan} terms={terms} /></div>}>
+      {!paramSetById(plan.params.id) && <p className="ds-small">Opened elsewhere in the app, this pattern is drawn and measured with the usual worsted sizes, not with {plan.measured ? 'your gauge' : 'those of this yarn'}. The stitches stay the same; the sizes and yarn shown here are the right ones.</p>}
+    </PatternPanel>
   );
 }
 
-export function Results({ plan, text, terms, units, tab, onTab, compiled, title, onTitle, open }: {
-  plan: HatPlan; /** in the terms chosen */ text: string; terms: Terms; units: Units; tab: ResultTab; onTab: (t: ResultTab) => void; compiled: ReturnType<typeof useCompiled>;
-  title: string; onTitle: (t: string) => void; open: (feature: string) => void;
-}) {
-  const [seen3d, setSeen3d] = useState(false);
-  const { pattern, pending } = compiled, problems = compiled.diagnostics.filter((d) => d.severity !== 'info').length;
-  const d = plan.design, wait = <p className="ht-wait small muted" role="status">{problems ? 'The pattern has a problem, so there is nothing to draw.' : 'Working it out…'}</p>;
-  const show3d = tab === '3d' || seen3d;
-  const panel = (id: ResultTab, content: ReactNode) => <div role="tabpanel" aria-label={TAB_WORDS[id]} hidden={tab !== id} className="ht-panel">{content}</div>;
+/* ---- chart, 3D, yarn, heads ---- */
+export const Wait = ({ problems }: { problems: number }) => <p className="ds-small" role="status">{problems ? 'The pattern has a problem, so there is nothing to draw.' : 'Working it out…'}</p>;
+export const chartNote = (p: HatPlan) => `Seen from the top, laid flat: the sides stand up in the real hat, so their rounds are drawn too wide.${p.flaps ? ' The flaps are pieces of their own, beside it.' : ''}`;
+export const Chart = ({ plan, pattern }: { plan: HatPlan; pattern: Pattern }) => <><div className="ht-chart"><ChartView pattern={pattern} params={plan.params} /></div><p className="ds-small">{chartNote(plan)}{plan.flaps && ' Choose one to see its stitches.'}</p></>;
+
+/**
+ * The hat filled out. It is worked out only while it is looked at: behind another tab the last one stays as it is, so that it takes no time from a
+ * setting that is changed, and is there at once if nothing was.
+ */
+export function In3D({ plan, pattern, pending, seen, problems }: { plan: HatPlan; pattern: Pattern | undefined; pending: boolean; /** its tab is open */ seen: boolean; problems: number }) {
+  const last = useRef<{ plan: HatPlan; pattern: Pattern } | null>(null);
+  if (seen && !pending) last.current = pattern ? { plan, pattern } : null;
+  const at = last.current; if (!at) return seen ? <Wait problems={problems} /> : null;
+  const { flaps, design } = at.plan;
   return (
-    <section className="ui-card ht-results" aria-label="Pattern and yarn">
-      <Tabs<ResultTab> label="Pattern and yarn" value={tab} onChange={(t) => { if (t === '3d') setSeen3d(true); onTab(t); }} tabs={(Object.keys(TAB_WORDS) as ResultTab[]).map((id) => ({ id, label: TAB_WORDS[id] }))} />
-      {panel('pattern', <>
-        <label className="ui-field"><span className="ui-field__label">Name of the hat</span>
-          <input className="ui-input" value={title} onChange={(e) => onTitle(e.target.value)} /></label>
-        <div className="ht-btns">
-          {pending ? <Badge tone="outline">Checking…</Badge> : problems ? <Badge tone="error" dot>{problems} problem{problems > 1 ? 's' : ''}</Badge> : <Badge tone="ok" dot>Checked: every round counts out</Badge>}
-          <span className="spacer" />
-          <TermsSwitch page="hats" value={terms} />
-          <Button size="sm" icon="copy" onClick={() => copyText(text)}>Copy</Button>
-        </div>
-        <TermsNote text={text} />
-        <WrittenText className="dz-code ht-code" ariaLabel="The written pattern" text={text} />
-        <div className="ht-btns">
-          <Button variant="primary" icon="counter" onClick={() => open('counter')}>Crochet it with the counter</Button>
-          <Button icon="edit" onClick={() => open('editor')}>Open in the editor</Button>
-        </div>
-        {!paramSetById(plan.params.id) && <p className="ht-note">Opened elsewhere in the app, this pattern is drawn and measured with the usual worsted sizes, not with {plan.measured ? 'your gauge' : 'those of this yarn'}. The stitches stay the same; the sizes and yarn shown here are the right ones.</p>}
-      </>)}
-      {panel('chart', tab === 'chart' && (pattern ? <>
-        <div className="ht-chart"><ChartView pattern={pattern} params={plan.params} /></div>
-        <p className="ht-note">Seen from the top, laid flat: the sides stand up in the real hat, so their rounds are drawn too wide.{plan.flaps && ' The flaps are pieces of their own, beside it: choose one to see its stitches.'}</p>
-      </> : wait))}
-      {panel('3d', show3d && (pattern
-        ? <Suspense fallback={<p className="ht-wait small muted" role="status">Loading the 3D view…</p>}>
-            <FilledOut key={plan.text} pattern={pattern} params={plan.params} brim={brimRound(plan)} turn={plan.flaps ? FLAPS_TURN : undefined} note={plan.flaps ? `${FLAPS_3D}${plan.flaps.ties ? ` ${TIES_3D}` : ''}` : EDGE_3D[d.brim]} />
-          </Suspense>
-        : wait))}
-      {panel('yarn', tab === 'yarn' && (pattern
-        ? <YarnPanel pattern={pattern} params={plan.params} defaultOpen title={null} colorLabels={Object.fromEntries(d.colors.map((c) => [c.key, { label: c.name, css: c.hex }]))} />
-        : wait))}
-      {panel('heads', tab === 'heads' && <Heads plan={plan} units={units} />)}
-    </section>
+    <Suspense fallback={/* (as high as the view, so that it can be scrolled to at once) */ <div className="ht-3d__stage"><p className="ds-small" role="status">Loading the 3D view…</p></div>}>
+      <FilledOut key={at.plan.text} pattern={at.pattern} params={at.plan.params} brim={brimRound(at.plan)} turn={flaps ? FLAPS_TURN : undefined} note={flaps ? `${FLAPS_3D}${flaps.ties ? ` ${TIES_3D}` : ''}` : EDGE_3D[design.brim]} />
+    </Suspense>
   );
 }
-const TAB_WORDS: Readonly<Record<ResultTab, string>> = { pattern: 'Pattern', chart: 'Chart', '3d': '3D', yarn: 'Yarn', heads: 'Heads' };
+
+export const Yarn = ({ plan, pattern }: { plan: HatPlan; pattern: Pattern }) => <YarnPanel pattern={pattern} params={plan.params} defaultOpen title={null} colorLabels={Object.fromEntries(plan.design.colors.map((c) => [c.key, { label: c.name, css: c.hex }]))} />;
 
 /** How this hat, at the size it comes out, sits on each named head. */
-function Heads({ plan, units }: { plan: HatPlan; units: Units }) {
+export function Heads({ plan, units }: { plan: HatPlan; units: Units }) {
   const d = plan.design;
   return <>
     <p className="ht-note">This hat is {length(plan.finished.circumferenceCm, units)} around. On other heads:</p>

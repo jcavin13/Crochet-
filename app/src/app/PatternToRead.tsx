@@ -41,17 +41,21 @@ export function readText(text: string): ReadText {
 
 /** The short words that occur in the rounds of a text, in the order a beginner meets them, each with what it means in the text's own terms. */
 export function shortWords(text: string): [string, string][] {
-  const terms = textTermsOf(text), rounds = readText(text).parts.flatMap((p) => p.steps).filter((s) => s.kind !== 'note').map((s) => `${s.text} ${s.count ?? ''}`).join(' '), has = (r: RegExp) => r.test(rounds);
+  const terms = textTermsOf(text), rounds = readText(text).parts.flatMap((p) => p.steps).filter((s) => s.kind !== 'note').map((s) => `${s.text} ${s.count ?? ''}`).join(' '), has = (r: RegExp) => r.test(rounds), /* a piece worked to and fro */ rows = /^Rows? /m.test(text);
   const stitches = terms === 'UK' ? ['dc', 'htr', 'tr', 'dtr', 'trtr'] : ['sc', 'hdc', 'dc', 'tr', 'dtr', 'trtr'], sc = stitches[0], tog = [...new Set(rounds.match(/\b[a-z]+\dtog\b/g) ?? [])], skip = /\bmiss\b/.test(rounds) ? 'miss' : 'sk';
+  // "hdc inc" is two of that stitch, "inc" alone two of the smallest; and stitches round the post of the one below, in front or behind
+  const incOf = new RegExp(`\\b(?:${stitches.join('|')}) inc\\b`, 'g'), incs = [...new Set(rounds.match(incOf) ?? [])], bare = rounds.replace(incOf, ''), posts = [...new Set(rounds.match(/\b[fb]p(?:sc|hdc|dc|htr|tr)\b/g) ?? [])], five = terms === 'UK' ? 'tr' : 'dc';
   const all: [string, string, boolean][] = [
     ['mr', 'magic ring: a loop you can pull shut', has(/\bmr\b/)], ['ch', 'chain', has(/\bch\b/)], ['sl st', 'slip stitch', has(/\bsl st\b/)], ['ss', 'slip stitch', has(/\bss\b/)],
     ...stitches.map((s): [string, string, boolean] => [s, fullName(s, terms), has(new RegExp(`\\b${s}\\b`))]),
-    ['inc', `increase: 2 ${sc} in the same stitch`, has(/\binc\b/)], ['dec', `decrease: 2 ${sc} worked together`, has(/\bdec\b/)],
+    ...incs.map((t): [string, string, boolean] => [t, `increase: 2 ${t.slice(0, -4)} in the same stitch`, true]), ['inc', `increase: 2 ${sc} in the same stitch`, /\binc\b/.test(bare)], ['dec', `decrease: 2 ${sc} worked together`, has(/\bdec\b/)],
     ...tog.map((t): [string, string, boolean] => { const m = /^([a-z]+)(\d)tog$/.exec(t)!; return [t, `${m[2]} ${m[1]} closed together as one`, true]; }),
+    ...posts.map((t): [string, string, boolean] => [t, `${fullName(t.slice(2), terms)} round the post of the stitch below, from the ${t[0] === 'f' ? 'front' : 'back'}`, true]), ['bobble', `5 ${five} closed together in one stitch`, has(/\bbobble\b/)],
     ['puff', '3 loops drawn up in the same place and closed together', has(/\bpuff\b/)], ['picot', 'a tiny loop of 3 chains, closed to a point', has(/\bpicot\b/)],
+    ['cl', 'cluster: 3 stitches in the same place, closed together', rows && has(/\bcl\b/)], ['tch', 'turning chain: the chains at the start of a row that stand for a stitch', rows && has(/\btch\b/)],
     ['blo', 'into the back loop only', has(/\bblo\b/)], ['flo', 'into the front loop only', has(/\bflo\b/)],
     ['st, sts', 'stitch, stitches', has(/\bsts?\b/)], ['ch-3 sp', 'the space under 3 chains', has(/\bch-\d+ sps?\b/)], [skip, 'skip', skip === 'sk' ? has(/\bsk\b/) : true], ['join', 'slip stitch into the first stitch of the round', has(/\bjoin\b/)],
-    ['*…* x5', 'work what stands between the stars 5 times', has(/\*/)], ['[…] x3', 'the same, inside a repeat', has(/\]/)], ['(42 sts)', 'what the round comes to when it is done', has(/\(\d+[^()]*\)/)],
+    ['*…* x5', 'work what stands between the stars 5 times', has(/\*/)], ['[…] x3', 'the same, inside a repeat', has(/\]/)], ['(42 sts)', `what the ${rows ? 'row' : 'round'} comes to when it is done`, has(/\(\d+[^()]*\)/)],
   ];
   return all.filter(([, , there]) => there).map(([a, b]) => [a, b]);
 }
@@ -65,9 +69,11 @@ export interface PatternToReadProps {
   threads?: readonly { mark: string; name: string; hex: string }[];
   /** the finishing as the page sets it, in place of the notes after the last round, which say the same */
   finishing?: ReactNode;
+  /** the text as the page takes it apart itself, where its notes stand otherwise: after a part, not before the next */
+  read?: ReadText;
 }
-export function PatternToRead({ text, threads = [], finishing }: PatternToReadProps) {
-  const r = useMemo(() => readText(text), [text]), words = useMemo(() => shortWords(text), [text]), many = threads.length > 1;
+export function PatternToRead({ text, threads = [], finishing, read }: PatternToReadProps) {
+  const r = useMemo(() => read ?? readText(text), [read, text]), words = useMemo(() => shortWords(text), [text]), many = threads.length > 1;
   // (with its letter: the notes, and the changes within a round, speak of A and B)
   const ink = (mark: string) => { const t = threads.find((x) => x.mark === mark); return <span className="ptr-ink">{t && <i style={{ background: t.hex }} aria-hidden="true" />}({mark}){t && ` ${t.name}`}</span>; };
   const step = (s: ReadStep, k: number) => (s.kind === 'round'

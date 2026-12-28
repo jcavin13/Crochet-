@@ -1,4 +1,4 @@
-// Pictures of the sixteen animals for the start of the animal page (src/features/animals/pictures/<name>.webp), taken from the page's own
+// Pictures of the sixteen animals for the row on the animal page (src/features/animals/pictures/<name>.webp), taken from the page's own
 // 3D view. Needs a build and Playwright with a browser. From app/: npm run build && node scripts/animal-cards.mjs [name …]
 // It also records which pattern each picture shows (pictures/shown.json), so that a test notices an animal that has changed since.
 import { spawn } from 'node:child_process';
@@ -16,13 +16,15 @@ try {
   for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 200)); }
   br = await chromium.launch(); mkdirSync(OUT, { recursive: true });
   const fresh = async () => (await br.newContext({ viewport: { width: 1500, height: 1100 }, serviceWorkers: 'block', reducedMotion: 'reduce' })).newPage();
-  const first = await fresh(); await first.goto(`${url}#/animals`); await first.waitForSelector('.an-card');
-  const names = await first.locator('.an-card').evaluateAll((els) => els.map((e) => e.dataset.id));
+  const first = await fresh(); await first.goto(`${url}#/animals`); await first.waitForSelector('.ds-card');
+  const names = await first.locator('.ds-designs .ds-card').evaluateAll((els) => els.map((e) => e.dataset.id));
   for (const id of names) {
     if (only.length && !only.includes(id)) continue;
     // (each in a browser of its own, so that nothing is left of the one before)
     const page = await fresh(); await page.goto(`${url}#/animals?animal=${id}`);
     await page.waitForSelector('.an-stage[data-state="ready"][data-mark]', { timeout: 120000 }); await page.waitForTimeout(1500);
+    // (the picture alone, without the buttons that stand on it)
+    await page.addStyleTag({ content: '.an-round, .ds-tools, .ds-corner { visibility: hidden !important; }' });
     const png = (await page.locator('.an-stage canvas').first().screenshot()).toString('base64');
     const webp = await page.evaluate(async ([data, size]) => {
       const img = new Image(); img.src = `data:image/png;base64,${data}`; await img.decode();

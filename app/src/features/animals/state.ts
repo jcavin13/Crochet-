@@ -17,9 +17,9 @@ export type Keep = (typeof KEEPS)[number];
 
 export interface AnimalsState {
   v: 1;
-  /** 'make': the animal chosen; 'start': the sixteen to choose from */
+  /** The page has one view now, with the sixteen in a row. This is still kept as it was, for a copy of the app from before that: 'start' was the sixteen alone, 'make' the animal chosen. */
   view: 'start' | 'make';
-  /** an animal has been chosen before, so there is one to go back to */
+  /** an animal has been chosen or changed before, so there is one to go back to */
   begun: boolean;
   /** Without gauge and hook: those are worked out by `designOf`. */
   design: AnimalDesign;

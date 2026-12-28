@@ -1,67 +1,62 @@
 /** What the animal comes to: the written pattern, the list of what is needed, its chart, and the page to print. */
-import { memo, useMemo, useState, type ReactNode, type RefObject } from 'react';
-import { TermsSwitch } from '@/app/pageTerms';
-import { TermsNote } from '@/app/TermsNote';
+import { memo, useMemo } from 'react';
+import { PatternPanel } from '@/app/PatternToRead';
 import { needsOf, ROLE_KEY, ROLES, type Needs } from '@/core/animal';
 import { paramSetById } from '@/core/params';
 import { estimateYarn } from '@/core/yarn';
 import { ChartView } from '@/features/chart/ChartView';
 import { copyText } from '@/features/designer/DoilyDesigner';
-import { Paper } from '@/features/designer/Paper';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
-import { Badge, Button, Icon, Tabs } from '@/ui';
-import { ReadPattern } from './ReadPattern';
+import { Icon } from '@/ui';
+import { readParts, readPattern, ReadPattern, Sewing } from './ReadPattern';
 import { length, type Units } from './state';
 import type { Made } from './work';
 import { SAFETY, stands, STITCHED } from './words';
 
-export type ResultTab = 'pattern' | 'needs' | 'chart';
-const TAB_WORDS: Readonly<Record<ResultTab, string>> = { pattern: 'Pattern', needs: 'What you need', chart: 'Chart' };
+export type AnimalTab = 'change' | 'pattern' | 'chart' | 'needs';
 export const inksOf = (made: Made) => new Map(ROLES.map((r) => [ROLE_KEY[r], made.plan.design.colours[r]]));
 
-/** (Not drawn anew while only the choices above it change.) */
-export const Results = memo(function Results({ made, text, ready, title, onTitle, terms, units, tab, onTab, open, picture }: {
-  made: Made; /** in the terms chosen */ text: string; /** this is the animal chosen, checked */ ready: boolean; title: string; onTitle: (t: string) => void; terms: 'US' | 'UK';
-  units: Units; tab: ResultTab; onTab: (t: ResultTab) => void; open: (feature: string) => void; /** the 3D view, for the picture on paper; null while it shows the animal before */ picture: RefObject<HTMLElement | null> | null;
-}) {
-  const [chart, setChart] = useState(false), [paper, setPaper] = useState<string | null>(null), { plan } = made, inks = useMemo(() => inksOf(made), [made]), needs = useMemo(() => needsOf(plan), [plan]);
-  const panel = (id: ResultTab, content: ReactNode) => <div role="tabpanel" aria-label={TAB_WORDS[id]} hidden={tab !== id} className="ht-panel">{content}</div>;
-  const print = () => setPaper(picture?.current?.querySelector('canvas')?.toDataURL('image/png') ?? '');
+/** The written pattern. (Not drawn anew while only the choices change.) */
+export const Written = memo(function Written({ made, text, ready, failed, terms, units }: { made: Made; /** in the terms chosen */ text: string; /** this is the animal chosen, checked */ ready: boolean; /** the animal chosen cannot be made */ failed?: boolean; terms: 'US' | 'UK'; units: Units }) {
+  const { plan } = made, needs = useMemo(() => needsOf(plan), [plan]), read = useMemo(() => readParts(text), [text]), sewing = useMemo(() => readPattern(text).sewing, [text]), threads = useMemo(() => [...inksOf(made)].map(([mark, c]) => ({ mark, ...c })), [made]), wrong = made.problems[0];
   return (
-    <section className="ui-card ht-results an-results" aria-label="Pattern" aria-busy={!ready || undefined}>
-      <Tabs<ResultTab> label="Pattern" value={tab} onChange={(t) => { if (t === 'chart') setChart(true); onTab(t); }} tabs={(Object.keys(TAB_WORDS) as ResultTab[]).map((id) => ({ id, label: TAB_WORDS[id] }))} />
-      {panel('pattern', <>
-        <div className="an-row an-row--end">
-          <label className="ui-field an-name"><span className="ui-field__label">Name</span><input className="ui-input" value={title} onChange={(e) => onTitle(e.target.value)} /></label>
-          <TermsSwitch page="animals" value={terms} />
-        </div>
-        <div className="ht-btns">
-          <Button variant="primary" icon="counter" disabled={!ready} onClick={() => open('counter')}>Crochet it with the counter</Button>
-          <Button icon="pattern" disabled={!ready} onClick={print}>Print</Button>
-          <Button icon="copy" disabled={!ready} onClick={() => copyText(text)}>Copy</Button>
-          <Button icon="edit" disabled={!ready} onClick={() => open('editor')}>Open in the editor</Button>
-          <Button icon="cube" disabled={!ready} onClick={() => open('sim')}>Open in 3D</Button>
-        </div>
-        <p className="ht-btns">{!ready ? <Badge tone="outline">Working it out…</Badge> : made.problems.length ? <Badge tone="error" dot>{made.problems[0]}</Badge> : <Badge tone="ok" dot>Checked: rounds count out, parts fit</Badge>}</p>
-        <TermsNote text={text} />
-        <EyesWarning needs={needs} />
-        <ReadPattern text={text} inks={inks} />
-        {!paramSetById(plan.params.id) && <p className="ht-note">Opened elsewhere in the app, this pattern is drawn and measured with the usual worsted sizes, not with {plan.measured ? 'your gauge' : 'those of this yarn'}. The stitches stay the same; the sizes and yarn shown here are the right ones.</p>}
-      </>)}
-      {panel('needs', tab === 'needs' && <>
-        <NeedsList made={made} needs={needs} />
-        <EyesWarning needs={needs} />
-        <h3 className="ht-h2">Yarn, colour by colour</h3>
-        <YarnPanel pattern={made.pattern} params={plan.params} defaultOpen title={null} colorLabels={Object.fromEntries([...inks].map(([k, c]) => [k, { label: c.name, css: c.hex }]))} />
-      </>)}
-      {panel('chart', chart && tab === 'chart' && <>
-        <div className="ht-chart"><ChartView pattern={made.pattern} params={plan.params} /></div>
-        <p className="ht-note">Every part laid out flat, side by side. Where a part gets narrower again, those rounds are drawn next to it. Choose one part to see its stitches.</p>
-      </>)}
-      {paper !== null && <Paper mark="an-printing" onDone={() => setPaper(null)}><PrintSheet made={made} text={text} needs={needs} units={units} terms={terms} picture={paper} /></Paper>}
-    </section>
+    <PatternPanel text={text} read={read} ready={ready && !wrong} checked="Checked: rounds count out, parts fit" terms={terms} termsPage="animals" onCopy={() => copyText(text)}
+      draft={wrong ? { badge: wrong, note: 'The check of the written pattern found this. Change the animal a little.' } : failed ? { badge: 'The animal before', note: 'The one you chose cannot be made, so this is still the pattern of the animal before.' } : { badge: 'Working it out…', note: 'What you see here is the animal before. The new one follows in a moment.' }}
+      needs={{ now: `${needs.hookMm} mm hook, about ${needs.stuffingG}\u00a0g of stuffing`, body: <><Facts made={made} units={units} /><NeedsList made={made} needs={needs} /></> }} safety={<EyesWarning needs={needs} />} threads={threads} finishing={<Sewing steps={sewing} />}>
+      {!paramSetById(plan.params.id) && <p className="ds-small">Opened elsewhere in the app, this pattern is drawn and measured with the usual worsted sizes, not with {plan.measured ? 'your gauge' : 'those of this yarn'}. The stitches stay the same; the sizes and yarn shown here are the right ones.</p>}
+    </PatternPanel>
   );
 });
+
+/** What it takes: the list, and the yarn colour by colour. */
+export function NeedsTab({ made, units }: { made: Made; units: Units }) {
+  const needs = useMemo(() => needsOf(made.plan), [made.plan]);
+  return <>
+    <h3 className="ds-h2">What you need</h3>
+    <Facts made={made} units={units} />
+    <NeedsList made={made} needs={needs} />
+    <EyesWarning needs={needs} />
+    <h3 className="ds-h2">Yarn, colour by colour</h3>
+    <YarnPanel pattern={made.pattern} params={made.plan.params} defaultOpen title={null} colorLabels={Object.fromEntries([...inksOf(made)].map(([k, c]) => [k, { label: c.name, css: c.hex }]))} />
+  </>;
+}
+/** Every part, laid out flat. */
+export const Chart = ({ made }: { made: Made }) => <>
+  <div className="ht-chart"><ChartView pattern={made.pattern} params={made.plan.params} /></div>
+  <p className="ds-small">Every part laid out flat, side by side. Where a part gets narrower again, those rounds are drawn next to it. Choose one part to see its stitches.</p>
+</>;
+
+/** Size, parts and stitches, and what the numbers rest on. */
+function Facts({ made, units }: { made: Made; units: Units }) {
+  const { plan } = made, how = stands(plan.design);
+  return <div>
+    <dl className="ds-facts">
+      <dt>Size</dt><dd><strong>About {length(plan.heightCm, units)} tall</strong>{how && `, ${how}`}, to the top of the head</dd>
+      <dt>Work</dt><dd>{plan.makes.length} parts, {plan.stitches.toLocaleString('en')} stitches</dd>
+    </dl>
+    <p className="ds-small"><strong>Estimated</strong> from {plan.measured ? 'your gauge' : 'usual stitch sizes. Enter your own gauge under Yarn and hook'}.</p>
+  </div>;
+}
 
 export function EyesWarning({ needs }: { needs: Needs }) {
   if (!needs.eyes) return null;

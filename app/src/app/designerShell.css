@@ -39,6 +39,8 @@
 .ds-piece { container: ds-piece / inline-size; position: relative; z-index: 6; overflow-x: clip; background: var(--bg); }
 .ds-pic { position: relative; height: var(--ds-pic); }
 .ds-pic__it { position: relative; z-index: 1; height: 100%; transform-origin: 0 100%; }
+/* (a 3D picture is as high as its place, also on a phone on its side: with its usual least height it was cut off below) */
+.ds-pic__it .sim-stage { min-height: 0; }
 .ds-tools { position: absolute; z-index: 3; inset: auto var(--s-2) var(--s-2); display: flex; gap: var(--s-1); }
 .ds-tools > :first-child { margin-right: auto; }
 .ds-lucky { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-3); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--accent-soft)); border-radius: var(--radius); background: var(--accent-soft); color: var(--ink); font: inherit; font-size: var(--text-sm); font-weight: 600; white-space: nowrap; cursor: pointer; }
@@ -125,7 +127,7 @@
 .ptr-make { margin-left: var(--s-2); font-family: var(--font-body); font-size: var(--text-sm); color: var(--accent); }
 .ptr-rnd { padding: 4px 0; }
 .ptr-rnd b { margin-right: 2px; }
-.ptr-count { color: var(--ink-2); white-space: nowrap; }
+.ptr-count { color: var(--ink-2); } /* (a long count, "(18 sc, 18 picot, 6 ch-5 sps)", breaks: held in one line it made the page wider than a phone) */
 .ptr .ptr-note { font-style: italic; color: var(--ink-2); padding: 4px 0; }
 .ptr-lead { margin-bottom: var(--s-2) !important; }
 .ptr-ink { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-sm); color: var(--ink-2); white-space: nowrap; }
@@ -234,3 +236,15 @@
   .ds-chip, .ds-link, .ds-safety > summary, .ds-page .ui-btn, .ds-page .ui-seg__opt { min-height: var(--tap); }
 }
 @media (max-width: 380px) { .ds-tabs .ui-tabs__tab { padding-inline: 5px; } }
+
+/* ---- dark: the piece stands on a ground of middle tone, on which dark yarn is seen as well as white (a page whose cards are drawn in lines sets --ds-card-ground) ---- */
+:root[data-theme="dark"] .ds-page .ds-pic :is(.lb-stage, .an-stage, .ht-stage) { background: radial-gradient(circle at 50% 40%, #837a6c, #71685b 65%, #5d554a); }
+:root[data-theme="dark"] .ds-page .ds-pic :is(.sim-stage, .lb-stage__sketch) { background: none; }
+:root[data-theme="dark"] .ds-page .ds-corner .ui-toggle { color: var(--ink); }
+:root[data-theme="dark"] .ds-page .ds-card__pic { background: var(--ds-card-ground, #635b4f); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ds-page .ds-pic :is(.lb-stage, .an-stage, .ht-stage) { background: radial-gradient(circle at 50% 40%, #837a6c, #71685b 65%, #5d554a); }
+  :root:not([data-theme="light"]) .ds-page .ds-pic :is(.sim-stage, .lb-stage__sketch) { background: none; }
+  :root:not([data-theme="light"]) .ds-page .ds-corner .ui-toggle { color: var(--ink); }
+  :root:not([data-theme="light"]) .ds-page .ds-card__pic { background: var(--ds-card-ground, #635b4f); }
+}
