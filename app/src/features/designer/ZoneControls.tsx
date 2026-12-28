@@ -14,7 +14,7 @@ export function OrderPicker({ usual, value, onPick, label = 'Usual:' }: { usual:
       <span className="small muted zc-unusual">unusual:</span>
       {UNUSUAL_ORDERS.map((o) => (
         <button key={o} type="button" className="dz-toggle zc-unusual-btn" data-unusual="true" aria-pressed={o === value} onClick={() => onPick(o)}
-          title={`${o}-fold is unusual in traditional round ornament`} aria-label={`${o} (unusual)`}>{o}</button>
+          title={`${o} repeats are unusual in traditional round ornament`} aria-label={`${o} (unusual)`}>{o}</button>
       ))}
     </div>
   );
@@ -32,8 +32,8 @@ export function MirrorToggle({ mirror, n, onChange }: { mirror: boolean | undefi
       <Toggle label="Mirror symmetry" checked={on} onChange={onChange} />
       <span className="small muted">
         {on
-          ? 'Every zone reads the same both ways. Turn off for leaning wings, one-way flames, ramps and a whorl.'
-          : `Rotation only, by design: leaning zones are offered, and the symmetry check reports the ${n}-fold turn as intended.`}
+          ? 'Every round looks the same in a mirror. Turn it off for wings, flames and swirls that lean one way.'
+          : `The ${n} repeats turn round the middle without mirroring: rounds that lean one way are offered, and the pattern says that it is meant so.`}
       </span>
     </div>
   );

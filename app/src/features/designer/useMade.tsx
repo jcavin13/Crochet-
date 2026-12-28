@@ -62,6 +62,8 @@ export interface Made<T> {
   value: T;
   /** Nothing has been made since the page opened: `value` only stands in, and is not to be shown as the design. */
   standIn: boolean;
+  /** No design has worked since the page opened, also when one was stopped or could not be made: `value` is not to be shown. */
+  spare: boolean;
   /** Why the design asked for could not be made. */
   error?: string;
   /** The design asked for is being made. */
@@ -72,6 +74,9 @@ export interface Made<T> {
   stop: () => void;
   again: () => void;
 }
+
+/** Designs kept for going back to them: a large one takes most of a minute to make. */
+const KEPT = 4;
 
 /** `job` made on the page (`quick`) or in the worker. `key`: what the design depends on. */
 export function useMade<J extends Job>(job: J, key: string, quick: boolean, fallback: () => Done<J>): Made<Done<J>> {
@@ -90,7 +95,9 @@ export function useMade<J extends Job>(job: J, key: string, quick: boolean, fall
   const pool = usePool();
   const running = useRef<Running | null>(null);
   const good = useRef<Done<J> | null>(null);
-  const got = here ?? (away?.key === key ? away : null);
+  // Undo, or the setting put back: the design is still there
+  const kept = useRef(new Map<string, Done<J>>());
+  const got = here ?? (away?.key === key ? away : kept.current.has(key) ? { value: kept.current.get(key)! } : null);
 
   useEffect(() => {
     if (inline || got) { running.current?.stop(); return undefined; }
@@ -98,7 +105,7 @@ export function useMade<J extends Job>(job: J, key: string, quick: boolean, fall
     // a slider being dragged asks once, when it rests
     const t = setTimeout(() => {
       running.current = pool().start(job, {
-        done: (value) => setAway({ key, value }),
+        done: (value) => { const k = kept.current; k.set(key, value); if (k.size > KEPT) k.delete(k.keys().next().value!); setAway({ key, value }); },
         error: (error) => { console.error('[designer] the generator failed', error); setAway({ key, error }); },
         work: setWork,
         broken: () => setBroken(true),
@@ -114,6 +121,7 @@ export function useMade<J extends Job>(job: J, key: string, quick: boolean, fall
   return {
     value,
     standIn: !real && !got,
+    spare: !real,
     error: got?.error,
     pending: !got,
     stopped: !!(got && 'stopped' in got && got.stopped),
@@ -121,6 +129,18 @@ export function useMade<J extends Job>(job: J, key: string, quick: boolean, fall
     stop: () => { running.current?.stop(); setAway({ key, stopped: true }); },
     again: () => { setAway(null); again(); },
   };
+}
+
+/** Seconds a design has been in the making; undefined while nothing is made, and at first (most are there before a word could be read). */
+export function useWaiting(pending: boolean): number | undefined {
+  const [secs, setSecs] = useState<number | undefined>();
+  useEffect(() => {
+    if (!pending) { setSecs(undefined); return undefined; }
+    const from = Date.now(), at = () => Math.floor((Date.now() - from) / 1000);
+    const first = setTimeout(() => setSecs(at()), 400), t = setInterval(() => setSecs(at()), 1000);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, [pending]);
+  return pending ? secs : undefined;
 }
 
 /** What the designer is doing, with a way to stop it; or that it was stopped. */

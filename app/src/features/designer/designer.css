@@ -230,7 +230,6 @@
 /* vintage: credit line, "after …" source card, vintage presets */
 .dz-credit { margin: 0 0 var(--s-2); color: var(--ink-2); }
 .dz-credit a { font-weight: 600; }
-.dz-presets--after { margin-top: var(--s-4); }
 .dz-after__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-3); align-items: start; }
 .dz-after__cmp { grid-column: 1 / -1; }
 @media (max-width: 759px) { .dz-after__grid { grid-template-columns: 1fr; } }
@@ -257,8 +256,6 @@
 /* what to make: Doily | Snowflake | Mandala (the header itself is app/designerHeader.css) */
 .dz-presets__title { margin: 0; font-size: var(--text-lg); }
 .dz-back { align-self: flex-start; }
-@media (max-width: 759px) {
-}
 @media (pointer: coarse) { .dz-chip, .dz-toggle { min-height: var(--tap); } }
 .dz-view-pick { display: inline-flex; align-items: center; gap: var(--s-2); }
 .dz-view-pick .ui-select { width: auto; }
