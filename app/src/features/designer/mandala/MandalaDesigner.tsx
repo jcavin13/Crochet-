@@ -1,524 +1,144 @@
-// Mandala designer: the doily engine in mandala mode — dense textured rounds, a colour per round,
-// heavier yarn, larger sizes. Layer builder (with each round's colour on its number disc),
-// suggestions, automatic sizing, undo/redo, palette + colour planners + recolour, bigger /
-// smaller, seeded "surprise me" with variations, presets, colour-ring preview, chart in colour,
-// yarn per colour, symmetry, save / open.
-import { inkOn } from './ink';
-import { WrittenText } from '@/app/WrittenText';
+/**
+ * The mandala designer (#/designer?kind=mandala): the doily engine worked dense, textured rounds with a colour for every round, in heavier
+ * yarn and larger sizes. The piece is its rings in their colours, or its chart; a colour that is chosen shows on it at once.
+ */
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-  Badge, Button, Card, Icon, IconButton, Input, Page, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
-} from '@/ui';
-import { ChartView } from '@/features/chart/ChartView';
-import { SymmetryPanel, groupWords } from '@/features/symmetry/SymmetryPanel';
-import { YarnPanel } from '@/features/yarn/YarnPanel';
-import { yarnColorsOf } from '@/core/chart';
-import { formatLength, formatMass } from '@/core/yarn';
-import { MOTIFS, type GeneratedRound } from '@/core/generate';
-import {
-  MANDALA_ORDER, MANDALA_PRESETS, biggerMandala, engineSpec, recolourPlan, smallerMandala,
-  type MandalaColor, type MandalaColorPlan, type MandalaSpec,
-} from '@/core/generate/mandala';
-import { paramsFile } from '@/core/params';
-import { LayerBuilder, RoundShapeBadge } from '../LayerBuilder';
-import { SuggestionsPanel } from '../Suggestions';
-import { FlatTable, OverallBadge, Stat, copyText, useSaveOpen } from '../DoilyDesigner';
-import { DesignerHeader, START_WORDS } from '@/app/DesignerHeader';
-import { listOnly, useUndo } from '@/app/useUndo';
-import { kindLine } from '../Header';
-import { MiniPic, useNarrow } from '../MiniChart';
-import { FrozenNote, SeedNote } from '../contract';
+import { DesignerShell, elsewhere, TAB_WORDS } from '@/app/DesignerShell';
 import { useFrozenText } from '@/app/frozen/frozen';
-import mandalaTexts from '@/app/frozen/texts/mandala';
 import type { GeneratorCall } from '@/app/frozen/key';
-import { useDesignYarn } from '../yarn';
-import { resolveUnlocked } from '../state';
-import {
-  MANDALA_USUAL, SURPRISE_ORDERS, initialMandala, mandalaPresetPick, mandalaSettings, minMandalaCm, surpriseCm, surpriseConstraints, layersSpec, mandalaParams, toMandalaLayers, variationHolds, variationSeeds, type MandalaLayer, type MandalaState,
-} from './state';
-import { MANDALA_RECIPES } from '@/core/generate/mandala/recipes';
-import { OFFERED_MANDALA_RECIPES } from '@/core/generate/mandala/recipes4';
-import { GrowthPicker, MirrorToggle, OrderPicker } from '../ZoneControls';
-import { DesignError } from '../guard';
-import { isQuick, makeMandala, perform, sizeMiss, ringThumb, ringsOf, type Job, type RingThumb } from '../make';
-import { Working, canWork, useMade, usePool } from '../useMade';
-import { ColorStrip, RingPreview } from './RingPreview';
-import { PaletteEditor, PlanPicker, SwatchPicker } from './Colours';
-import './mandala.css';
+import mandalaTexts from '@/app/frozen/texts/mandala';
+import { useDesignText, usePageTerms } from '@/app/pageTerms';
+import { useUndo } from '@/app/useUndo';
 import { useCopy } from '@/store';
-import { TermsSwitch, useDesignText, usePageTerms } from '@/app/pageTerms';
-import { TermsNote } from '@/app/TermsNote';
-
-type Design = Pick<MandalaState, 'symmetry' | 'rounds' | 'palette' | 'colorPlan' | 'paletteId'>;
-const designOf = (s: MandalaState): Design => ({ symmetry: s.symmetry, rounds: s.rounds, palette: s.palette, colorPlan: s.colorPlan, paletteId: s.paletteId });
-const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
-const INK = inkOn;
+import { Button, Icon, SegmentedControl, toast } from '@/ui';
+import { FrozenNote } from '../contract';
+import { useSaveOpen } from '../DoilyDesigner';
+import { isQuick, makeMandala, ringsOf } from '../make';
+import { Paper } from '../Paper';
+import { useMade } from '../useMade';
+import { useDesignYarn } from '../yarn';
+import { Controls } from './Controls';
+import { designById, type MandalaDesign } from './designs';
+import { colouredNow, stitchKey } from './live';
+import { BeforeYouStart, Chart, ChartPaper, Flat, Notes, Picture, PrintSheet, Wait, Written, Yarn, type MandalaTab, type View } from './Results';
+import { Designs, LuckyFold } from './Start';
+import { initialMandala, mandalaParams, mandalaPresetPick, mandalaSettings, toMandalaLayers, type MandalaState } from './state';
+import { inShort, liesHow } from './words';
+import './mandala.css';
 
 export const MANDALA_INTRO = 'A mandala here is a doily worked dense: textured rounds (ridges, crunch, moss, popcorns, front-post ribs, one-round petals) with a colour per round, in DK or worsted cotton, 20–60 cm across. Every round is sized so that it should lie flat.';
 export const MANDALA_LIMITS = 'Not offered here yet: overlay and spike stitches and layered petals, which are worked down into earlier rounds. Patterns can be written with them (in the Editor); this designer does not make them yet.';
 
-type Thumbs = { key: string; items: RingThumb[] };
-/** Ring previews of the presets, computed off the click path (planning only, no compile). */
-function usePresetThumbs(key: string, list: () => { id: string; spec: MandalaSpec }[], params: ReturnType<typeof mandalaParams>) {
-  const [st, setSt] = useState<Thumbs | null>(null);
-  useEffect(() => {
-    if (st?.key === key) return undefined;
-    let cancelled = false;
-    const items: RingThumb[] = [];
-    const todo = list();
-    const step = () => {
-      if (cancelled) return;
-      const next = todo.shift();
-      if (next) try { items.push(ringThumb(next.id, next.spec, params)); } catch { /* skip */ }
-      setSt({ key: next ? `${key}:partial` : key, items: items.slice() });
-      if (next) setTimeout(step, 0);
-    };
-    const t = setTimeout(step, 40);
-    return () => { cancelled = true; clearTimeout(t); };
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return st?.key.startsWith(key) ? st.items : null;
-}
-
-/** Previews of the variations, one after another in a worker of their own: at a large size each is seconds of work. */
-function useVariationThumbs(key: string, jobs: () => Extract<Job, { kind: 'thumb' }>[]) {
-  const [st, setSt] = useState<Thumbs | null>(null);
-  const pool = usePool();
-  useEffect(() => {
-    let cancelled = false, stop: (() => void) | undefined;
-    const items: RingThumb[] = [];
-    const todo = jobs();
-    let onPage = !canWork();
-    const step = () => {
-      const job = cancelled ? undefined : todo.shift();
-      if (!job) return;
-      const got = (t?: RingThumb) => { if (cancelled) return; if (t) { items.push(t); setSt({ key, items: items.slice() }); } setTimeout(step, 0); };
-      const here = () => { try { got(perform(job)); } catch { got(); } };
-      if (onPage) here();
-      else stop = pool().start(job, { done: got, error: () => got(), broken: () => { onPage = true; here(); } }).stop;
-    };
-    const t = setTimeout(step, 200);
-    return () => { cancelled = true; clearTimeout(t); stop?.(); };
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return st?.key === key ? st.items : null;
-}
-
-export default function MandalaDesigner({ state, setState: store, kindSwitch }: { state: MandalaState; setState: (s: MandalaState) => void; kindSwitch: ReactNode }) {
+export default function MandalaDesigner({ state, setState: store, kindSwitch, tab: first = 'change' }: { state: MandalaState; setState: (s: MandalaState) => void; kindSwitch: ReactNode; /** the tab to begin with */ tab?: MandalaTab }) {
   // every change on the page is a step for Undo, "Surprise me" and a premade design too
-  const { set: setState, undo: doUndo, redo: doRedo } = useUndo(state, store, listOnly), copy = useCopy();
-  const narrow = useNarrow();
-  const [pane, setPane] = useState('design');
-  const [selected, setSelected] = useState<number | null>(null);
-  const [addOpen, setAddOpen] = useState(false);
-  const [scrub, setScrub] = useState<number | null>(null);
-  const [view, setView] = useState<'rings' | 'chart'>('rings');
-  const stateRef = useRef(state);
-  stateRef.current = state;
-
-  const patch = (p: Partial<MandalaState>) => setState({ ...state, ...p });
-  const commit = useCallback((d: Partial<Design>, extra: Partial<MandalaState> = {}) => {
-    const s = stateRef.current;
-    setState({ ...s, ...extra, ...designOf(s), ...d });
-  }, [setState]);
+  const { set: setState, undo, redo } = useUndo(state, store), copy = useCopy();
+  const [tab, setTab] = useState<MandalaTab>(first), [view, setView] = useState<View>('rings'), [paper, setPaper] = useState<'pattern' | 'chart' | null>(null), noPaper = useCallback(() => setPaper(null), []);
+  const [selected, setSelected] = useState<number | null>(null), [adding, setAdding] = useState(false), roundsRef = useRef<HTMLDivElement>(null);
+  /** how far the chart is built up, from 0; Infinity: whole, also when rounds are added */
+  const [upTo, setUpTo] = useState<number | null>(null);
+  const now = useRef(state); now.current = state;
+  const patch = useCallback((p: Partial<MandalaState>) => setState({ ...now.current, ...p }), [setState]);
 
   const late = useDeferredValue(state), terms = usePageTerms('mandala', state.terms);
   // (the designer writes US terms, whatever the page shows: the same design, the same frozen text)
   const deferred = useMemo<MandalaState>(() => (late.terms === 'US' ? late : { ...late, terms: 'US' }), [late]);
-  const params = useMemo(() => mandalaParams(deferred), [deferred.paramsId]); // eslint-disable-line react-hooks/exhaustive-deps
-  // small designs are made during render, the rest in a worker; one the generator cannot make shows a
-  // notice and the last design that worked, instead of crashing the page on every visit (the state is saved)
   const made = useMade({ kind: 'mandala', state: deferred }, JSON.stringify(deferred), isQuick(deferred), () => makeMandala(initialMandala));
-  const { spec, result, plan } = made.value;
-  const eSpec = useMemo(() => engineSpec(spec), [spec]);
-  const stale = late !== state || made.pending;
+  const { spec, result } = made.value, { pattern } = result, params = useMemo(() => mandalaParams(made.value.state), [made.value.state.paramsId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const problems = result.diagnostics.filter((d) => d.severity !== 'info').length, shows = !made.standIn && !made.stopped && !made.error;
+  // the design of the settings, and nothing else, is crocheted, printed and saved
+  const ready = shows && late === state && !made.pending && !!pattern && !problems, settled = shows && !made.pending && late === state;
+
   const call = useMemo<GeneratorCall>(() => ({ generator: 'mandala', input: { spec, params } }), [spec, params]);
   // a preset opens from its frozen text (data/presets), anything else from the generator
-  const shown = useFrozenText(call, result.text, mandalaTexts), text = useDesignText(shown.text, terms);
+  const shown = useFrozenText(call, result.text, mandalaTexts), text = useDesignText(shown.text, terms), title = /^title: (.*)$/m.exec(text)?.[1] ?? 'Mandala';
   // a "surprise me" draw keeps the settings that drew it (only when the shown spec is that draw)
-  const { actions } = useSaveOpen(text, { call, entry: shown.latest ? undefined : shown.entry, settings: made.standIn ? undefined : mandalaSettings(made.value.state) });
-  const yarn = useDesignYarn(result.pattern, params);
-  const yarnColors = useMemo(() => (result.pattern ? yarnColorsOf(result.pattern) : undefined), [result.pattern]);
+  const { save, open } = useSaveOpen(text, { call, entry: shown.latest ? undefined : shown.entry, settings: made.standIn ? undefined : mandalaSettings(made.value.state) });
+  const yarn = useDesignYarn(pattern, params);
 
-  const hexOf = (key: string) => spec.palette.find((c) => c.key === key)?.hex ?? '#999999';
-  const hexes = result.colors.map(hexOf);
-  const rings = useMemo(() => ringsOf(result.rounds, hexes), [result, hexes.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const colorLabels = useMemo(() => Object.fromEntries(spec.palette.map((c) => [c.key, { label: `${c.key} · ${c.name}`, css: c.hex }])), [spec.palette]);
+  const painted = colouredNow(state, made.value), dress = JSON.stringify([painted.keys, painted.palette]);
+  const colours = useMemo(() => painted, [dress]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rings = useMemo(() => ringsOf(result.rounds, colours.hexes), [result, colours]);
+  const random = state.mode === 'random', bowl = made.value.state.target.shape === 'bowl', lies = liesHow(result, bowl), sameStitches = stitchKey(state) === stitchKey(made.value.state);
+  const secs = useSeconds(made.pending);
 
-  const setLayers = (rounds: MandalaLayer[]) => commit({ rounds }, { presetId: undefined });
-  const selRound = selected !== null ? result.rounds.find((r) => r.source === selected && !r.auto) : undefined;
-  const upto = scrub ?? (selRound ? selRound.number - 1 : undefined);
-  const highlight = selRound && result.pattern ? result.pattern.graph.rounds[selRound.number - 1]?.first : undefined;
-
-  const toGuided = () => {
-    commit({ symmetry: spec.symmetry, rounds: toMandalaLayers(spec) }, { mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}), engine: spec.engine });
-    toast('Opened in the layer builder — every round can be changed.');
-  };
-  const recolour = () => {
-    const seed = Math.floor(Math.random() * 1_000_000);
-    const { plan: cp, rotate } = recolourPlan(seed, state.palette.length);
-    const pal = state.palette.map((c, i, all) => ({ ...all[(i + rotate) % all.length], key: c.key }));
-    commit({ colorPlan: cp, palette: pal, rounds: state.rounds.map(({ color: _c, ...r }) => r) });
-    toast('Recoloured: same stitches, a new colour plan. Undo to go back.');
-  };
-  const resize = (dir: 1 | -1) => {
-    const base = layersSpec(state);
-    const next = dir > 0 ? biggerMandala(base, state.rounds.length * 31 + state.symmetry) : smallerMandala(base);
-    if (next.rounds.length === state.rounds.length) { toast('Nothing left to take off: the centre, one round and the edging stay.'); return; }
-    setLayers(next.rounds as MandalaLayer[]);
+  const chosen = !random && selected !== null ? result.rounds.filter((r) => r.source === selected && !r.auto) : [], last = result.rounds.length - 1;
+  const at = Math.max(0, Math.min(last, upTo ?? (chosen.length ? chosen[0].number - 1 : last)));
+  const mark = chosen.length && tab === 'change' ? ([chosen[0].number - 1, chosen[chosen.length - 1].number - 1] as const) : undefined;
+  const select = (i: number | null) => { setSelected(i); setUpTo(null); };
+  /** To the settings of a round, wherever on the page it was tapped; a draw has none, so it is shown on the chart. */
+  const toRound = (i: number) => {
+    const r = result.rounds[i]; if (!r) return;
+    if (random || r.auto) { setUpTo(i); setTab('chart'); return; }
+    select(r.source); setTab('change');
+    requestAnimationFrame(() => {
+      const box = roundsRef.current, fold = box?.closest('details'); if (!box || !fold) return;
+      fold.open = true; const line = box.querySelectorAll<HTMLElement>('.dz-round')[r.source];
+      line?.scrollIntoView({ block: 'center' }); line?.querySelector<HTMLElement>('.dz-round__main')?.focus({ preventScroll: true });
+    });
   };
 
-  const summary = (
-    <div className="dz-summary" aria-live="polite">
-      {!made.standIn && (
-        <>
-          <OverallBadge result={result} />
-          <span>{result.stats.rounds} rnds</span>
-          <span title="Estimated from typical stitch sizes, not measured">≈ {cm(result.stats.diameterMm)}{state.targetCm && !stale && !made.stopped ? ` of ${state.mode === 'random' ? surpriseCm(state) : state.targetCm} cm` : ''}</span>
-          <span>{result.used.length} colour{result.used.length === 1 ? '' : 's'}</span>
-        </>
-      )}
-      {stale && <Badge>designing…</Badge>}
-    </div>
-  );
-
-  const n = state.symmetry;
-  const lockedCount = state.rounds.filter((r) => r.locked).length;
-  const colourOfRound = (r: GeneratedRound) => {
-    const key = result.colors[r.number - 1];
-    const c = spec.palette.find((p) => p.key === key);
-    return c ? { hex: c.hex, ink: INK(c.hex), name: `${c.key} · ${c.name}` } : undefined;
+  const onPick = useCallback((d: MandalaDesign) => { setSelected(null); setUpTo(null); setAdding(false); patch({ ...mandalaPresetPick(d.preset), mode: 'guided' }); }, [patch]);
+  const onNext = () => { setSelected(null); setUpTo(null); setAdding(false); setState({ ...now.current, mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 6 }, true); };
+  const onEdit = () => {
+    patch({ symmetry: spec.symmetry, rounds: toMandalaLayers(spec), mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}), engine: spec.engine });
+    toast('Now every round can be changed.');
   };
-
-  const colourCard = (
-    <Card className="dz-card stack mz-colours">
-      <div className="dz-card__head">
-        <span className="dz-label">Colours</span>
-        <span className="small muted">a colour per round</span>
-        <span className="spacer" />
-        <Button size="sm" icon="sparkle" onClick={recolour}>Recolour</Button>
-      </div>
-      <ColorStrip hexes={hexes} names={result.colors.map((k) => spec.palette.find((c) => c.key === k)?.name ?? k)} />
-      <div className="dz-label mz-sub">Colour plan</div>
-      <PlanPicker plan={state.colorPlan} keys={state.palette.length} onChange={(colorPlan: MandalaColorPlan) => commit({ colorPlan })} />
-      <div className="dz-label mz-sub">Palette</div>
-      <PaletteEditor palette={state.palette} paletteId={state.paletteId}
-        onChange={(palette: MandalaColor[], paletteId?: string) => {
-          const keys = new Set(palette.map((c) => c.key));
-          commit({ palette, paletteId, rounds: state.rounds.map((r) => (r.color && !keys.has(r.color) ? (({ color: _c, ...x }) => x)(r) : r)) });
-        }} />
-      <p className="small muted mz-p">Tap a round's number in the layer list to give that round its own colour. Colour changes are written into the pattern (<code>Rnd 3 (B):</code>), so the chart, the counter and the yarn estimate follow them.</p>
-    </Card>
-  );
-
-  const controls = (
-    <div className="dz-controls">
-      {made.error && (
-        <DesignError
-          message={made.error}
-          onNewSeed={state.mode === 'random' ? () => patch({ seed: state.seed + 1 }) : undefined}
-          onUndo={doUndo}
-          onStartOver={() => setState(initialMandala)}
-        />
-      )}
-      <Working made={made} what="mandala" />
-      {!made.standIn && <FrozenNote chosen={shown} />}
-      {state.mode !== 'guided' && (
-        <Button size="sm" variant="ghost" icon="chevron-left" className="dz-back" onClick={() => patch({ mode: 'guided' })}>
-          {state.mode === 'random' ? 'Back to my rounds' : 'Back to building'}
-        </Button>
-      )}
-
-      <Card className="dz-card">
-        <div className="dz-sym">
-          <div>
-            <div className="dz-label">Repeats around</div>
-            <div className="small muted">{state.mode === 'random' && state.anySymmetry ? 'chosen by the variation' : `${n}-fold: every round is ${n} identical repeats`}</div>
-          </div>
-          <div className="dz-stepper" role="group" aria-label="Symmetry order">
-            <IconButton icon="chevron-left" label="Fewer repeats" disabled={n <= 3} onClick={() => commit({ symmetry: Math.max(3, n - 1) })} />
-            <output className="dz-stepper__val" aria-live="polite">{n}</output>
-            <IconButton icon="chevron-right" label="More repeats" disabled={n >= 24} onClick={() => commit({ symmetry: Math.min(24, n + 1) })} />
-          </div>
-        </div>
-        <OrderPicker usual={MANDALA_USUAL} value={n} label="Usual for mandalas:" onPick={(o) => commit({ symmetry: o })} />
-        <p className="small muted dz-orders__note">To go from {n} to {2 * n}{n === 8 || n === 10 ? ` (or ${1.5 * n})` : ''} part-way out, open a plain round and change the repeats from there.</p>
-        <MirrorToggle mirror={state.mode === 'random' ? spec.mirror : state.mirror} n={n} onChange={(v) => patch({ mirror: v })} />
-      </Card>
-
-      {state.mode === 'guided' && (
-        <Card className="dz-card">
-          <div className="dz-card__head">
-            <span className="dz-label">Rounds</span>
-            <span className="small muted">centre out · tap a number for its colour</span>
-          </div>
-          <LayerBuilder
-            layers={state.rounds} spec={eSpec} plan={plan} result={result} params={params} yarnPerRound={yarn.perRound} yarnUnits={yarn.units}
-            selected={selected} onSelect={(i) => { setSelected(i); setScrub(null); }}
-            onChange={(rounds) => setLayers(rounds as MandalaLayer[])} onAdd={() => setAddOpen(true)}
-            order={MANDALA_ORDER} insertMotif="solid" roundColor={colourOfRound}
-            swatchPicker={(i, close) => (
-              <SwatchPicker palette={state.palette} value={state.rounds[i]?.color} onClose={close}
-                onPick={(key) => setLayers(state.rounds.map((r, j) => (j === i ? (key ? { ...r, color: key } : (({ color: _c, ...x }) => x)(r)) : r)))} />
-            )}
-          />
-          <div className="dz-resolve">
-            <Button size="sm" icon="plus" onClick={() => resize(1)}>Make it bigger</Button>
-            <Button size="sm" onClick={() => resize(-1)}>Make it smaller</Button>
-            <Button size="sm" icon="sparkle" onClick={recolour}>Recolour</Button>
-            <Button size="sm" icon="auto" onClick={() => setLayers(resolveUnlocked(state.rounds) as MandalaLayer[])} disabled={!state.rounds.some((r) => !r.locked && Object.keys(r.params ?? {}).length > 0)}>
-              Work out the unlocked layers again
-            </Button>
-            <span className="small muted">{lockedCount ? `${lockedCount} locked` : 'Bigger / smaller add or take off a band and keep the edging.'}</span>
-          </div>
-          <SuggestionsPanel
-            spec={eSpec} params={params} targetCm={state.targetCm} open={addOpen}
-            onAdd={(layers) => { setLayers([...state.rounds, ...layers]); setSelected(state.rounds.length + layers.length - 1); }}
-            onClose={() => setAddOpen(false)}
-          />
-        </Card>
-      )}
-
-      {state.mode === 'random' && <SurpriseCard state={state} patch={patch} result={result} params={params} toGuided={toGuided} stale={stale} standIn={made.standIn} stopped={made.stopped} />}
-
-      {state.mode === 'presets' && (
-        <PresetList state={state} params={params} onPick={(p) => {
-          const { symmetry, rounds, palette, colorPlan, paletteId, ...extra } = mandalaPresetPick(p);
-          commit({ symmetry, rounds, palette, colorPlan, paletteId }, extra);
-        }} toBuild={() => patch({ mode: 'guided' })} />
-      )}
-
-      {colourCard}
-
-      <Card className="dz-card stack">
-        <div className="dz-label">Size &amp; yarn</div>
-        <Slider
-          label="Target size" min={state.mode === 'random' ? minMandalaCm(mandalaParams(state)) : 10} max={60} step={1} value={state.mode === 'random' ? surpriseCm(state) : state.targetCm || 30}
-          format={(v) => `about ${v} cm across`}
-          hint={state.mode === 'random' ? `${sizeMiss(stale || made.stopped ? undefined : result.stats.diameterMm / 10, surpriseCm(state))}Surprise me adds rounds until it reaches this size. In this yarn it starts at ${minMandalaCm(mandalaParams(state))} cm: a centre, petals and an edge need that much.` : `Now ${cm(result.stats.diameterMm)}. Use “Make it bigger / smaller” to get there.`}
-          onChange={(v) => patch({ targetCm: v })}
-        />
-        <label className="ui-field">
-          <span className="ui-field__label"><span>Yarn and hook</span></span>
-          <select className="ui-select" value={state.paramsId} onChange={(e) => patch({ paramsId: e.target.value })}>
-            {paramsFile.sets.map((p) => <option key={p.id} value={p.id}>{p.label}{/worsted|dk/i.test(p.id) ? '' : ' (finer than usual for a mandala)'}</option>)}
-          </select>
-        </label>
-        <SegmentedControl<'flat' | 'bowl'>
-          label="Shape" value={state.target.shape === 'bowl' ? 'bowl' : 'flat'}
-          onChange={(s) => patch({ target: s === 'bowl' ? { shape: 'bowl', rounds: 3, amount: 0.25 } : { shape: 'flat' } })}
-          options={[{ value: 'flat', label: 'Flat mandala' }, { value: 'bowl', label: 'Bowl / basket' }]}
-        />
-        {state.target.shape === 'bowl' && <p className="small muted mz-p">A flat base whose last three rounds stop increasing, so the sides rise into a bowl (the same target shape as the doily designer's bowl).</p>}
-        <TermsSwitch page="mandala" value={terms} />
-        <label className="ui-field">
-          <span className="ui-field__label"><span>Title</span></span>
-          <Input value={state.title} placeholder={result.text.match(/^title: (.*)$/m)?.[1] ?? ''} onChange={(e) => patch({ title: e.target.value })} />
-        </label>
-      </Card>
-
-      <div className="dz-jump">
-        {narrow && !made.standIn && <MiniPic><RingPreview rounds={rings} size={52} detail={false} /></MiniPic>}
-        {summary}
-        <Button variant="primary" onClick={() => { setPane('result'); window.scrollTo({ top: 0 }); }}>Preview <Icon name="chevron-right" size={18} /></Button>
-      </div>
-    </div>
-  );
-
-  const total = result.rounds.length;
-  const shownUpto = upto ?? total - 1;
-  const results = made.standIn ? <div className="dz-results"><Working made={made} what="mandala" /></div> : (
-    <div className="dz-results" data-stale={stale}>
-      <Working made={made} what="mandala" />
-      <div className="dz-stats" aria-label="Pattern statistics">
-        <Stat k="Rounds" v={String(result.stats.rounds)} />
-        <Stat k="Stitches" v={result.stats.stitches.toLocaleString()} />
-        <Stat k="Across (est.)" v={cm(result.stats.diameterMm)} hint={`estimated, not measured · target ${state.mode === 'random' ? surpriseCm(state) : state.targetCm || 30} cm · ${params.label}`} />
-        <Stat k="Yarn" v={yarn.value} hint={yarn.hint} />
-      </div>
-
-      <Card flush className="mz-hero">
-        <div className="mz-hero__bar">
-          <SegmentedControl<'rings' | 'chart'> label="Preview" value={view} onChange={setView}
-            options={[{ value: 'rings', label: 'Colour rings' }, { value: 'chart', label: 'Chart' }]} />
-          <span className="small muted">{result.symmetry ? `${groupWords(result.symmetry.group)} · ` : ''}{result.used.length} colours</span>
-        </div>
-        {view === 'rings' ? (
-          <div className="mz-hero__rings">
-            <RingPreview rounds={rings} size={360} upto={upto} label={`Colour preview of ${result.text.match(/^title: (.*)$/m)?.[1] ?? 'the mandala'}`} />
-          </div>
-        ) : result.pattern ? (
-          <div className="mz-hero__chart">
-            <ChartView pattern={result.pattern} params={params} showFlatness={false} yarn={yarnColors} uptoRound={upto} highlightNode={highlight}
-              onRoundClick={(r) => { const g = result.rounds[r]; if (g && !g.auto) setSelected(g.source); setScrub(null); }} />
-          </div>
-        ) : <p className="dz-pad">This design could not be written out as a pattern; see the warnings below.</p>}
-        <div className="dz-scrub">
-          <Slider
-            label="Build-up" min={1} max={Math.max(1, total)} value={shownUpto + 1}
-            format={(v) => `round ${v} of ${total}${result.rounds[v - 1] ? ` · ${copy(MOTIFS[result.rounds[v - 1].motif].label)} · ${cm(2 * result.rounds[v - 1].r)}` : ''}`}
-            onChange={(v) => setScrub(v - 1 >= total - 1 ? null : v - 1)}
-          />
-        </div>
-      </Card>
-
-      <Card className="dz-card">
-        <div className="dz-card__head"><span className="dz-label">Yarn per colour</span><span className="small muted">estimated, not measured, without spare yarn; the panel below adds the allowance and balls</span></div>
-        <ul className="mz-bycolor">
-          {result.byColor.map((c) => (
-            <li key={c.key}>
-              <i style={{ background: c.hex }} aria-hidden="true" />
-              <span className="mz-bycolor__name">{c.key} · {c.name}</span>
-              <span className="mz-bycolor__rnds small muted">{c.rounds.length} rnd{c.rounds.length === 1 ? '' : 's'}</span>
-              <span className="mz-bycolor__m">{formatLength(c.meters, yarn.units)}</span>
-              <span className="mz-bycolor__g small muted">{formatMass(c.grams, yarn.units)}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
-
-      {result.pattern && (
-        <Card className="dz-card dz-yarn">
-          <YarnPanel pattern={result.pattern} params={params} compact colorLabels={colorLabels} />
-        </Card>
-      )}
-
-      {result.pattern && (
-        <Card className="dz-card">
-          <SymmetryPanel pattern={result.pattern} compact onSelectRound={(r) => setScrub(r)} />
-        </Card>
-      )}
-
-      <Card className="dz-card">
-        <div className="dz-card__head">
-          <span className="dz-label">Flatness</span>
-          {summary}
-        </div>
-        {result.warnings.length > 0 && (
-          <ul className="dz-warn">
-            {result.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{copy(w)}</span></li>)}
-          </ul>
-        )}
-        <FlatTable result={result} colors={hexes} onPick={(i) => { const g = result.rounds[i]; if (!g.auto) setSelected(g.source); setScrub(null); }} />
-        {result.looseLoops > 0 && <p className="small muted">{result.looseLoops} round{result.looseLoops > 1 ? 's lie' : ' lies'} flat only with loose loops (chain slack).</p>}
-      </Card>
-
-      <Card className="dz-card">
-        <div className="dz-card__head">
-          <span className="dz-label">Written pattern</span>
-          <span className="small muted">read-only here · {result.diagnostics.length ? `${result.diagnostics.length} problems` : 'checked: no problems'}</span>
-          <span className="spacer" />
-          <Button size="sm" icon="copy" onClick={() => copyText(text)}>Copy</Button>
-        </div>
-        <TermsNote text={text} />
-        <WrittenText className="dz-code" ariaLabel="The written pattern" text={text} />
-      </Card>
-    </div>
-  );
+  const wait = made.standIn && !made.stopped;
 
   return (
-    <Page wide className="dz-page mz-page">
-      <DesignerHeader
-        page="mandala" line={kindLine('mandala')} picker={kindSwitch}
-        actions={!made.standIn && actions}
-        start={{ pressed: state.mode === 'presets', onClick: () => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); } }}
-        surprise={{ pressed: state.mode === 'random', title: 'A new mandala: a random variation', onClick: () => setState({ ...state, mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 6 }, true) }}
-        history={{ undo: doUndo, redo: doRedo }}
-        how={<>
-          <p>{MANDALA_INTRO}</p>
-          <p>Build it round by round, start from a premade design, or let Surprise me make one. Colour changes are written into the pattern, so the chart, the counter and the yarn amounts follow them. Sizes and yarn amounts are estimated from typical stitch sizes, not measured.</p>
-          <p className="muted">{MANDALA_LIMITS}</p>
-        </>}
-      />
-      <SplitPane
-        label="Designer" className="dz-split" columns="minmax(340px, 460px) minmax(0, 1fr)" active={pane} onActiveChange={setPane}
-        panes={[
-          { id: 'design', label: 'Rounds & colours', content: controls },
-          { id: 'result', label: 'Preview & pattern', content: results },
-        ]}
-      />
-    </Page>
+    <DesignerShell<MandalaTab> page="mandala" className="mz-page" kinds={kindSwitch} ready={ready}
+      onCrochet={() => open('counter')} first={{ key: 'mandala', body: <BeforeYouStart result={result} params={params} /> }}
+      print={[{ label: 'The pattern', onSelect: () => setPaper('pattern') }, { label: 'The chart', onSelect: () => setPaper('chart') }]} onSave={save} more={elsewhere(open, text)}
+      piece={{ label: 'The mandala', name: title, line: made.error ? 'New settings' : made.stopped ? 'An earlier design' : inShort(result, bowl),
+        picture: wait ? <div className="mz-stage"><span className="mz-wait" /></div> : <Picture view={view} rings={rings} mark={mark} pattern={pattern} params={params} colours={colours} name={title} />,
+        corner: <SegmentedControl<View> label="Picture" value={view} onChange={setView} options={[{ value: 'rings', label: 'Rings' }, { value: 'chart', label: 'Chart' }]} />,
+        busy: made.pending ? { words: sameStitches && !wait ? 'Writing the pattern…' : secs >= 1 || wait ? 'Making your mandala…' : 'Working it out…', alone: wait, ...(secs >= 1 ? { stop: made.stop, stopLabel: 'Stop making this mandala' } : {}) } : undefined,
+        bad: made.error ? 'cannot be made' : made.stopped ? 'stopped' : problems ? 'has a problem' : lies.bad }}
+      surprise={{ onClick: onNext, busy: random && made.pending && !sameStitches }} history={{ undo, redo }}
+      notes={<>
+        {made.error && <div className="dz-error" role="alert">
+          <p><Icon name="alert" size={16} /> <strong>This design could not be made. Try another variation.</strong></p>
+          <p className="ds-small">The picture and the pattern are of the last design that worked. Your settings are kept, so you can change them.</p>
+          <p className="small muted dz-error__msg">{made.error}</p>
+          <div className="dz-error__actions">
+            {random && <Button size="sm" variant="primary" onClick={() => patch({ seed: state.seed + 1 })}>Another variation</Button>}
+            {undo && <Button size="sm" onClick={undo}>Undo the last change</Button>}
+            <Button size="sm" onClick={() => setState(initialMandala)}>Start over</Button>
+          </div>
+        </div>}
+        {made.stopped && <div className="mz-stopped" role="status"><p><strong>Stopped.</strong> Your settings are kept. What you see is an earlier design.</p><Button size="sm" onClick={made.again}>Make it now</Button></div>}
+        {made.pending && secs >= 4 && <p className="mz-know"><Icon name="info" size={16} /> <span>A large one can take a minute or more. You can keep using the page. {[made.work?.draw ? `${made.work.draw} tried` : '', made.work?.plans ? `${made.work.plans} worked out` : '', `${secs} s`].filter(Boolean).join(', ')}.</span></p>}
+        {settled && <><FrozenNote chosen={shown} /><Notes result={result} mode={state.mode} onMore={() => setTab('flat')} /></>}
+      </>}
+      designs={<Designs now={random ? undefined : state.presetId} onPick={onPick} />}
+      tab={tab} onTab={setTab} tabs={[
+        { id: 'change', label: TAB_WORDS.change, panel: <Controls state={state} patch={patch} made={made.value} standIn={made.standIn} now={settled} colours={colours} params={params} yarn={yarn}
+          selected={selected} onSelect={select} adding={adding} onAdding={setAdding} roundsRef={roundsRef} onEdit={onEdit} title={title} surprise={<LuckyFold state={state} patch={patch} onNext={onNext} />} /> },
+        { id: 'pattern', label: TAB_WORDS.pattern, panel: wait ? <Wait /> : <Written result={result} text={text} terms={terms} params={params} yarn={yarn} colours={colours} design={random ? undefined : designById(made.value.state.presetId)} now={ready} problems={problems} bowl={bowl} /> },
+        { id: 'chart', label: TAB_WORDS.chart, panel: tab === 'chart' && (wait ? <Wait /> : <Chart result={result} pattern={pattern} params={params} rings={rings} colours={colours} at={at} onAt={(i) => setUpTo(i >= last ? Infinity : i)}
+          highlight={chosen.length && upTo === null ? pattern?.graph.rounds[chosen[0].number - 1]?.first : undefined} onRound={(i) => { const r = result.rounds[i]; if (!random && r && !r.auto) { setSelected(r.source); setUpTo(null); } else setUpTo(i); }} onChange={random || result.rounds[at]?.auto ? undefined : () => toRound(at)} />) },
+        { id: 'yarn', label: 'Yarn', panel: tab === 'yarn' && (wait ? <Wait /> : <Yarn result={result} pattern={pattern} params={params} yarn={yarn} colours={colours} />) },
+        { id: 'flat', label: 'Flatness', panel: tab === 'flat' && (wait ? <Wait /> : <Flat result={result} pattern={pattern} colours={colours} mode={state.mode} onRound={toRound} onBuildUp={(i) => { setUpTo(i); setTab('chart'); }} />) },
+      ]}
+      how={<>
+        <p>{copy(MANDALA_INTRO)}</p>
+        <p>Start from a design, let Surprise me draw one, or build it round by round. The letters of the colours are written into the pattern, so the chart, the counter and the yarn amounts follow them.</p>
+        <p>Sizes and yarn amounts are estimated from typical stitch sizes, not measured. The chart draws every stitch as its sign; the rings show the colours and the texture.</p>
+        <p>{MANDALA_LIMITS}</p>
+      </>}>
+      {paper && <Paper mark="mz-printing" onDone={noPaper}>{paper === 'pattern' ? <PrintSheet result={result} text={text} terms={terms} params={params} yarn={yarn} colours={colours} rings={rings} bowl={bowl} />
+        : pattern && <ChartPaper result={result} pattern={pattern} params={params} terms={terms} colours={colours} title={title} />}</Paper>}
+    </DesignerShell>
   );
 }
 
-function SurpriseCard({ state, patch, result, params, toGuided, stale, standIn, stopped }: {
-  state: MandalaState; patch: (p: Partial<MandalaState>) => void; result: ReturnType<typeof makeMandala>['result'];
-  params: ReturnType<typeof mandalaParams>; toGuided: () => void; stale: boolean; standIn: boolean; stopped: boolean;
-}) {
-  const copy = useCopy();
-  // The six variations hang off a base seed that stays put while one of them is picked, so tapping a
-  // variation does not swap the whole row for six new ones. A seed from anywhere else starts a new row.
-  const [base, setBase] = useState(state.seed);
-  if (!variationHolds(base, state.seed)) setBase(state.seed);
-  const seeds = variationSeeds(variationHolds(base, state.seed) ? base : state.seed);
-  const key = JSON.stringify([seeds, state.anySymmetry ? 0 : state.symmetry, state.targetCm, state.paramsId, state.palette, state.colorPlan, state.mirror, state.growth ?? '']);
-  const thumbs = useVariationThumbs(key, () => seeds.map((seed) => (
-    { kind: 'thumb', seed, constraints: { ...surpriseConstraints(state), sizeCm: surpriseCm(state), params }, dress: { palette: state.palette, colorPlan: state.colorPlan } }
-  )));
-  return (
-    <Card className="dz-card stack">
-      <div className="dz-seed">
-        <label className="dz-label" htmlFor="mz-seed">Variation</label>
-        <Input id="mz-seed" inputMode="numeric" value={String(state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patch({ seed: Number.isFinite(v) ? v : 0 }); }} />
-        <Button variant="primary" icon="sparkle" aria-busy={stale} onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000), surprise: 6 })}>Another one</Button>
-      </div>
-      <SeedNote seed={state.seed} />
-      <GrowthPicker value={state.growth} onChange={(growth) => patch({ growth })} />
-      <Toggle label={`Let the variation choose the symmetry (${SURPRISE_ORDERS.join(', ').replace(/, (\d+)$/, ' or $1')})`} checked={state.anySymmetry} onChange={(v) => patch({ anySymmetry: v })} />
-      <p className="small muted mz-p">Zones after traditional round ornament: a centre → one or two rings of petals → open and solid zones taking turns (rays, wedges, trellis; plain, patterned and station bands), the open ones finer towards the edge, the repeats doubling (or growing by half) once → an edge. One colour with the accent on one band or the hub, unless you pick a colour plan. Sized to the diameter asked.</p>
-      <div className="dz-label">Variations</div>
-      <ul className="mz-vars" aria-label="Variations: tap one to use it">
-        {seeds.map((seed) => {
-          const t = thumbs?.find((x) => x.id === String(seed));
-          return (
-            <li key={seed}>
-              <button type="button" className={`mz-var${seed === state.seed ? ' mz-var--on' : ''}`} aria-pressed={seed === state.seed} onClick={() => patch({ seed })} aria-label={`Use variation ${seed}`}>
-                {t ? <RingPreview rounds={t.rings} size={96} detail={false} /> : <span className="mz-var__wait" />}
-                <span className="small muted">{t ? `${t.cm.toFixed(0)} cm · ${t.rounds} rnds` : `variation ${seed}`}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {state.seed !== base && variationHolds(base, state.seed) && (
-        <Button variant="ghost" onClick={() => patch({ seed: base })}>Back to variation {base}</Button>
-      )}
-      {!standIn && <div className="dz-picked" data-stale={stale}>
-        <div className="dz-label">{stale || stopped ? 'The design before' : `This design (variation ${state.seed}, this version of the app)`}</div>
-        <ol className="dz-mini mz-mini">
-          {result.rounds.map((r) => (
-            <li key={r.number}><i className="dz-dot" style={{ background: result.used.find((c) => c.key === result.colors[r.number - 1])?.hex }} aria-hidden="true" /><span>{copy(MOTIFS[r.motif].label)}</span>{r.class !== 'flat' && <RoundShapeBadge r={r} />}</li>
-          ))}
-        </ol>
-        <Button variant="primary" icon="edit" disabled={stale || stopped} onClick={toGuided}>Edit round by round</Button>
-      </div>}
-    </Card>
-  );
+/** Whole seconds since `on` began. */
+function useSeconds(on: boolean): number {
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    if (!on) return undefined;
+    setSecs(0); const from = Date.now(), t = setInterval(() => setSecs(Math.round((Date.now() - from) / 1000)), 1000);
+    return () => { clearInterval(t); setSecs(0); };
+  }, [on]);
+  return on ? secs : 0;
 }
-
-function PresetList({ state, params, onPick, toBuild }: { state: MandalaState; params: ReturnType<typeof mandalaParams>; onPick: (p: (typeof MANDALA_PRESETS)[number]) => void; toBuild: () => void }) {
-  const copy = useCopy();
-  const all = [...MANDALA_PRESETS, ...MANDALA_RECIPES, ...OFFERED_MANDALA_RECIPES];
-  const thumbs = usePresetThumbs(`presets:${params.id}`, () => all.map((p) => ({ id: p.id, spec: p.spec })), params);
-  return (
-    <div className="dz-presets mz-presets">
-      <h2 className="dz-presets__title">{START_WORDS}</h2>
-      {all.map((p, i) => {
-        const t = thumbs?.find((x) => x.id === p.id);
-        const recipe = 'recipe' in p ? (p as (typeof MANDALA_RECIPES)[number]).recipe : undefined;
-        const head = i === MANDALA_PRESETS.length ? <p key="recipes" className="dz-presets__group">Recipes after traditional round ornament</p>
-          : i === MANDALA_PRESETS.length + MANDALA_RECIPES.length ? <p key="checked" className="dz-presets__group">The same recipes, symmetry checked: every round placed about the mirror lines, or declared rotation only where the stitches turn one way</p> : null;
-        return [head, (
-          <button key={p.id} type="button" className="dz-preset mz-preset" aria-pressed={state.presetId === p.id} onClick={() => onPick(p)}>
-            <span className="mz-preset__thumb">{t ? <RingPreview rounds={t.rings} size={84} detail={false} /> : <span className="mz-var__wait" />}</span>
-            <span className="mz-preset__text">
-              <span className="dz-preset__name">{p.label}</span>
-              <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ''} · {p.spec.rounds.length} {recipe ? 'layers' : 'rounds'} · about {p.sizeCm} cm · {/dk/.test(p.paramsId) ? 'DK' : 'worsted'}{recipe ? ` · recipe ${recipe.n}${recipe.fit === 'adapted' ? ', adapted' : ''}` : ''}</span>
-              <span className="dz-preset__blurb">{copy(p.blurb)}</span>
-            </span>
-          </button>
-        )];
-      })}
-      <p className="small muted">Picking a design loads it into <button type="button" className="dz-link tap-text" onClick={toBuild}>Build</button>, where every round and colour can be changed.</p>
-    </div>
-  );
-}
-

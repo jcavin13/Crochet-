@@ -3,7 +3,7 @@
 // scallops bulge, popcorns bump, chain spaces dip), with its texture drawn on top in a shade of
 // the same colour: stitch columns, back-loop ridge lines, raised front-post ribs, bobbles, holes.
 // Self-contained: it reads only the planned rounds (entries, repeats, radii) and the colours.
-import { memo, useMemo } from 'react';
+import { memo, useMemo, type ReactNode } from 'react';
 import type { Entry } from '@/core/generate';
 import { isLight } from '@/core/generate/mandala';
 
@@ -91,11 +91,13 @@ function drawRound(rd: RingRound, r0: number, tPrev: number, k: number, detail: 
   return { fill: d, outline: d, cols, ridge, posts, bumps, holes, hex: rd.hex, ink, hi, w: Math.max(0.25, Math.min(1.4, k * t * 0.09)) };
 }
 
-/** Concentric textured rings in the round colours. `upto` draws rounds 0..upto (scale kept). */
-export const RingPreview = memo(function RingPreview({ rounds, size = 280, upto, label, detail = true }: { rounds: RingRound[]; size?: number; upto?: number; label?: string; detail?: boolean }) {
+/** Units of the drawing (100 wide) for a millimetre. */
+export const ringScale = (rounds: readonly RingRound[]): number => 48 / Math.max(1e-6, ...rounds.map((x, i) => Math.max(x.r, x.rho * 1.15, i ? 0 : x.rho)));
+
+/** Concentric textured rings in the round colours. `upto` draws rounds 0..upto (scale kept); `mark`: first and last of the rounds to outline (those being changed). */
+export const RingPreview = memo(function RingPreview({ rounds, size = 280, upto, label, detail = true, mark, children }: { rounds: RingRound[]; size?: number; upto?: number; label?: string; detail?: boolean; mark?: readonly [number, number]; /** drawn over it */ children?: ReactNode }) {
   const drawn = useMemo(() => {
-    const R = Math.max(1e-6, ...rounds.map((x, i) => Math.max(x.r, x.rho * 1.15, i ? 0 : x.rho)));
-    const k = 48 / R;
+    const k = ringScale(rounds);
     const out: Drawn[] = [];
     let r0 = 0, tPrev = 0;
     rounds.forEach((rd) => {
@@ -120,6 +122,8 @@ export const RingPreview = memo(function RingPreview({ rounds, size = 280, upto,
           {d.posts && <path d={d.posts} stroke={d.hi} strokeWidth={Math.max(0.6, d.w * 2)} strokeLinecap="round" fill="none" />}
         </g>
       ))}
+      {mark && [mark[0] - 1, mark[1]].map((i) => shown[i] && <g key={`m${i}`} fill="none"><path d={shown[i].outline} stroke="#fffaf2" strokeWidth={1.5} /><path d={shown[i].outline} stroke="#1d1a16" strokeWidth={0.75} strokeDasharray="2 1.4" /></g>)}
+      {children}
     </svg>
   );
 });

@@ -1,8 +1,5 @@
-/* Mandala mode (prefix mz-; shares the doily designer's dz- classes) */
-.mz-intro { margin: 0; font-size: var(--text-sm); color: var(--ink-2); line-height: 1.5; }
-.mz-limits { display: block; margin-top: var(--s-1); color: var(--ink-3); }
+/* The mandala page (prefix mz-; in the shared shell, app/designerShell.css; shares the doily designer's dz- classes) */
 .mz-p { margin: 0; }
-.mz-sub { margin-top: var(--s-1); }
 
 /* round number discs in the round's colour */
 .dz-num[data-colored="true"], .dz-num--swatch { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18); font-size: var(--text-sm); }
@@ -25,7 +22,7 @@
 @media (pointer: coarse) { .mz-pick__sw { width: var(--tap); height: var(--tap); } }
 
 /* colour strip */
-.mz-strip { list-style: none; margin: 0; padding: 0; display: flex; height: 22px; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+.mz-strip { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; height: 22px; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
 .mz-strip li { flex: 1 1 0; min-width: 3px; }
 
 /* palette editor */
@@ -39,11 +36,14 @@
 .mz-swatch__chip input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
 .mz-swatch__chip:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mz-swatch__name { min-height: 36px; }
-.mz-ready { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--s-2); }
+.mz-ready { list-style: none; margin: 0 calc(-1 * var(--s-4)); padding: 2px var(--s-4); display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; scroll-padding-inline: var(--s-4); }
+.mz-ready::-webkit-scrollbar { display: none; }
+.mz-ready li { flex: none; }
 .mz-ready__btn {
-  display: flex; flex-direction: column; gap: 4px; padding: var(--s-2); border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-xs); cursor: pointer; text-align: left; min-height: var(--tap);
+  display: flex; flex-direction: column; justify-content: center; gap: 4px; width: 112px; min-height: var(--tap); padding: var(--s-2); border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-xs); cursor: pointer; text-align: left;
 }
+.mz-ready__btn:hover { border-color: var(--accent); }
 .mz-ready__btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .mz-ready__bar { display: flex; height: 14px; border-radius: 4px; overflow: hidden; }
 .mz-ready__bar i { flex: 1; }
@@ -53,15 +53,6 @@
 .mz-plans { display: flex; flex-direction: column; gap: var(--s-2); }
 .mz-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .mz-chips .dz-toggle[aria-checked="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
-
-/* hero: colour rings / chart */
-.mz-hero { display: flex; flex-direction: column; background: var(--surface); min-width: 0; }
-.mz-hero__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; padding: var(--s-3) var(--s-4) 0; }
-.mz-hero__rings { display: grid; place-items: center; padding: var(--s-4); background: radial-gradient(circle at 50% 45%, var(--surface) 0%, var(--surface-2) 100%); }
-.mz-rings { display: block; max-width: 100%; height: auto; }
-.mz-hero__rings .mz-rings { width: min(100%, 440px); filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.18)); }
-.mz-hero__chart { min-height: 340px; display: grid; }
-.mz-hero__chart > * { min-width: 0; }
 
 /* yarn per colour */
 .mz-bycolor { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
@@ -81,23 +72,88 @@
 .mz-var--on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .mz-var .mz-rings { width: 100%; max-width: 96px; }
 .mz-var__wait { display: block; width: 84px; height: 84px; border-radius: 50%; background: var(--border); opacity: 0.4; }
-.mz-mini li { display: flex; align-items: center; gap: 4px; }
-
-/* presets with thumbnails */
-.mz-preset { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s-3); }
-.mz-preset__thumb { display: grid; place-items: center; width: 84px; height: 84px; }
-.mz-preset__text { display: grid; gap: 2px; min-width: 0; }
-
-
 /* phones: the colour disc is the round's picture; the side figures go under the text */
 @media (max-width: 520px) {
   .mz-page .dz-round__main .dz-glyph { display: none; }
   .mz-page .dz-round__main { flex-wrap: wrap; }
   .mz-page .dz-round__side { flex-direction: row; gap: var(--s-2); width: 100%; justify-content: flex-start; }
 }
-.mz-limits-d { margin-top: var(--s-1); font-size: var(--text-sm); color: var(--ink-3); }
-.mz-limits-d > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
-.mz-hero__chart { display: flex; flex-direction: column; overflow: hidden; min-height: 360px; position: relative; }
-
 /* touch: the colour name fields reach 44 px (a11y pass 2026-12-11) */
 @media (pointer: coarse) { .mz-swatch__name { min-height: var(--tap); } }
+
+/* ---- the piece ---- */
+.mz-stage { height: 100%; display: grid; place-items: center; padding: var(--s-2) var(--s-2) calc(var(--tap) - 4px); border: 1px solid var(--border); border-radius: var(--radius-lg); background: radial-gradient(circle at 50% 45%, var(--surface) 0%, var(--surface-2) 100%); }
+.mz-stage > * { display: block; width: 100%; height: 100%; min-height: 0; }
+.mz-stage > .ds-small { height: auto; padding: 0 var(--s-6); text-align: center; }
+.mz-stage .mz-rings { filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.18)); }
+/* (a chart is drawn in black, so it lies on paper in dark mode too) */
+.mz-stage[data-view="chart"] { background: #fffcf5; }
+.mz-stage[data-view="chart"] > .ds-small { color: #2a241d; }
+.mz-still { object-fit: contain; }
+.mz-stage--tall { height: min(520px, 70vh); padding: var(--s-3); }
+.mz-wait { width: auto !important; aspect-ratio: 1; border-radius: 50%; background: var(--border); opacity: 0.4; }
+.mz-page .ds-corner .ui-seg { box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+/* a design that is there at once does not make the buttons blink on the way */
+.mz-page .ds-bar .ui-btn { transition: opacity 0.1s 0.15s; }
+.mz-page .ds-bar .ui-btn:not(:disabled) { transition: none; }
+@media (max-width: 759px), (max-height: 500px) {
+  .mz-page .ds-corner .ui-seg { flex-direction: column; }
+  .mz-page .ds-corner .ui-seg__opt { padding-inline: 10px; }
+}
+
+/* ---- under it ---- */
+.mz-know, .mz-stopped { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-size: var(--text-sm); line-height: 1.4; color: var(--ink-2); }
+.mz-know svg { flex: none; }
+.mz-know .ds-link { min-height: 0; text-decoration: underline; }
+.mz-page .ds-notes .dz-warn { margin-bottom: var(--s-2); }
+.mz-stopped { padding: var(--s-2) var(--s-3); border: 1px solid var(--warning); border-radius: var(--radius); background: var(--warning-soft); color: var(--ink); }
+.mz-stopped p { flex: 1; margin: 0; }
+.mz-page .dz-error svg { vertical-align: -2px; color: var(--warning); }
+
+/* ---- the settings ---- */
+.mz-left { align-self: flex-start; }
+.mz-stack { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+.mz-btns { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.mz-strips { display: flex; align-items: center; gap: var(--s-3); }
+.mz-strips > .ui-btn { flex: none; }
+.mz-number { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-2); }
+.mz-more > summary { min-height: var(--tap); display: flex; align-items: center; color: var(--accent); font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
+.mz-page .ds-fold .dz-orders, .mz-page .ds-fold .zc-mirror { margin-top: 0; }
+/* a round is one line; its words, its yarn and that it lies flat (which is said once, under the picture) are there when it is open */
+.mz-page .dz-round__main { min-height: var(--tap); padding: 0; }
+.mz-page .dz-round[data-open="false"] :is(.dz-round__sum, .dz-round__yarn) { display: none; }
+.mz-page .dz-round[data-open="false"] .dz-round__side { width: auto; margin-left: auto; }
+.mz-page :is(.dz-rounds, .mz-list) .ui-badge--flat:not(.ui-badge--hedged) { display: none; }
+.mz-page .dz-round[data-open="true"] .ui-badge--flat { display: inline-flex; }
+.mz-page .dz-glyph { height: 36px; width: auto; }
+.mz-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-1); }
+.mz-list li { display: flex; align-items: center; gap: var(--s-2); min-height: 38px; }
+.mz-list .dz-num { font-style: normal; font-size: var(--text-sm); }
+.mz-list__name { flex: 1; min-width: 0; font-weight: 600; }
+.mz-list__cm { font-size: var(--text-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+/* ---- the other tabs ---- */
+.mz-chart { height: min(560px, 75vh); min-height: 320px; display: flex; flex-direction: column; min-width: 0; }
+.mz-chart > * { flex: 1; min-width: 0; min-height: 0; }
+.mz-table { overflow-x: auto; }
+.mz-page .ds-panel > .dz-warn { margin: 0; }
+
+/* ---- on paper: the sheet alone, set as a leaflet ---- */
+.mz-sheet { display: none; }
+@media print {
+  html:has(body.mz-printing), body.mz-printing { background: #fff; }
+  body.mz-printing > *:not(.mz-sheet) { display: none !important; }
+  body.mz-printing > .mz-sheet { display: block; color: #000; font: 10pt/1.45 var(--font-body); }
+  .mz-sheet__top { display: flex; gap: 16pt; align-items: center; margin-bottom: 8pt; }
+  .mz-sheet__top > div:last-child { flex: 1; }
+  .mz-sheet__pic { flex: none; width: 220pt; height: 220pt; }
+  .mz-sheet__pic svg { width: 100%; height: 100%; }
+  .mz-sheet h1 { font: 600 20pt var(--font-display); margin: 0 0 6pt; }
+  .mz-sheet h2 { font: 600 13pt var(--font-display); margin: 10pt 0 4pt; break-after: avoid; }
+  .mz-sheet p { margin: 0 0 4pt; }
+  .mz-sheet table { margin: 6pt 0; border-collapse: collapse; }
+  .mz-sheet :is(th, td) { padding: 1.5pt 8pt 1.5pt 0; border-bottom: 0.5pt solid #999; text-align: left; font-size: 9pt; vertical-align: top; }
+  .mz-sheet__rnd { break-inside: avoid; }
+  .mz-sheet__note { font-style: italic; }
+  .mz-sheet .chart-sheet svg { display: block; width: 100%; height: auto; max-height: 225mm; }
+}
