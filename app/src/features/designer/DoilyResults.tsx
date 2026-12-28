@@ -141,4 +141,4 @@ export function PatternSheet({ picture, ...s }: Shown & { picture: string }) {
   );
 }
 export const ChartPaper = ({ result, pattern, params, text, terms }: Pick<Shown, 'result' | 'params' | 'text' | 'terms'> & { pattern?: Pattern }) => (pattern
-  ? <ChartSheet className="dl-sheet" pattern={pattern} params={params} terms={terms} title={titleOf(text)} note={`Begin in the middle. ${result.stats.rounds} rounds, about ${cm(result.stats.diameterMm)} across.`} /> : null);
+  ? <div className="dl-sheet"><style>{'@page { margin: 14mm; }'}</style><ChartSheet pattern={pattern} params={params} terms={terms} title={titleOf(text)} note={`Begin in the middle. ${result.stats.rounds} rounds, about ${cm(result.stats.diameterMm)} across.`} /></div> : null);

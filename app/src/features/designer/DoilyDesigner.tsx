@@ -26,7 +26,7 @@ import { ChartPaper, ChartTab, cm, graveOf, LieNotes, lying, NoteList, PatternSh
 import { DesignError } from './guard';
 import { isQuick, makeDoily, sizeMiss } from './make';
 import { Paper } from './Paper';
-import { doilySettings, initialState, sizeCmOf, sizeSetsRounds, toLayers, type DesignerState, type Layer } from './state';
+import { doilySettings, initialState, madeOwn, sizeCmOf, sizeSetsRounds, type DesignerState, type Layer } from './state';
 import { printSvg, TemplateCard } from './TemplateCard';
 import { useMade, useWaiting } from './useMade';
 import { AFTER, AfterSource, notifyLater, useCatalogue, useVintageEntry } from './vintage';
@@ -128,9 +128,7 @@ export function DoilyDesigner({ state, setState: store, kindSwitch, tab: first =
 
   // the rounds that can be changed: the person's own, or those of the variation, which become the person's own with the first change
   const layers = random ? (spec.rounds as Layer[]) : state.rounds;
-  const setLayers = (rounds: Layer[]) => patch(random
-    ? { symmetry: spec.symmetry, rounds: toLayers({ ...spec, rounds }), mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}), engine: spec.engine, oval: undefined, drawHeights: spec.style?.heights }
-    : { rounds, presetId: undefined });
+  const setLayers = (rounds: Layer[]) => patch(random ? madeOwn(spec, rounds) : { rounds, presetId: undefined });
   const opened = selected !== null ? result.rounds.find((r) => r.source === selected && !r.auto) : undefined;
   const highlight = opened && scrub === opened.number - 1 ? pattern?.graph.rounds[opened.number - 1]?.first : undefined;
   /** A round chosen in the chart or its table: the doily up to it; it is open among the settings too, unless it was only added in between. */

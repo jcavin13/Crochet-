@@ -324,6 +324,14 @@ export function toLayers(spec: DoilySpec): Layer[] {
   return spec.rounds.map(({ prefer, params, ...rest }) => ({ ...rest, params: { ...(prefer ?? {}), ...(params ?? {}) } }));
 }
 
+/** The first change to a round of a variation: its rounds, with that change, are the person's own from then on, and the rest of the page goes with them. */
+export function madeOwn(spec: DoilySpec, rounds: RoundSpec[]): Partial<DesignerState> {
+  return {
+    symmetry: spec.symmetry, rounds: toLayers({ ...spec, rounds }), mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}),
+    engine: spec.engine, oval: undefined, drawHeights: spec.style?.heights,
+  };
+}
+
 /* ------------------------------------------------------------------ layer operations (pure) */
 
 export function lockLayer(rounds: Layer[], i: number, chosen: RoundSpec['params']): Layer[] {
