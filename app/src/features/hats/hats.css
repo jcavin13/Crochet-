@@ -13,15 +13,15 @@
 .ht-stage { height: 100%; padding: var(--s-3) var(--s-3) calc(var(--tap) + var(--s-3)); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); }
 .ht-stage svg { display: block; width: 100%; height: 100%; }
 .ds-card__pic .ht-mini { padding: 8px; }
-.ht-page .ds-corner .ui-btn { min-height: var(--tap); }
-@media (max-width: 999px) and (min-height: 501px), (max-width: 759px) { .ht-page .ds-main[data-tab="change"] .ds-piece[data-small] .ht-forhead { display: none; } }
+.hat-page .ds-corner .ui-btn { min-height: var(--tap); }
+@media (max-width: 999px) and (min-height: 501px), (max-width: 759px) { .hat-page .ds-main[data-tab="change"] .ds-piece[data-small] .ht-forhead { display: none; } }
 /* the buttons stay clear of the crown: one below the other, or above it where there is height for that */
-@media (max-width: 759px), (max-height: 500px) { .ht-page .ds-corner { flex-direction: column; } }
+@media (max-width: 759px), (max-height: 500px) { .hat-page .ds-corner { flex-direction: column; } }
 @media (min-width: 760px) and (min-height: 501px) { .ht-stage { padding-top: calc(var(--tap) + var(--s-3)); } }
-@media (max-width: 340px) { .ht-page .ds-tabs .ui-tabs__tab { padding-inline: 3px; } .ht-heads :is(td, th[scope="row"]) { padding-inline: var(--s-1); } }
+@media (max-width: 340px) { .hat-page .ds-tabs .ui-tabs__tab { padding-inline: 3px; } .ht-heads :is(td, th[scope="row"]) { padding-inline: var(--s-1); } }
 /* the film: its sign alone on a phone, its name for whoever has it read out */
-@media (max-width: 759px), (max-height: 500px) { .ht-page .ds-corner .ds-grow { width: var(--tap); padding: 0; gap: 0; justify-content: center; font-size: 0; } }
-.ht-page .ds-notes .dz-warn { margin-bottom: var(--s-2); }
+@media (max-width: 759px), (max-height: 500px) { .hat-page .ds-corner .ds-grow { width: var(--tap); padding: 0; gap: 0; justify-content: center; font-size: 0; } }
+.hat-page .ds-notes .dz-warn { margin-bottom: var(--s-2); }
 .ht-bad { display: flex; flex-direction: column; gap: var(--s-2); margin-bottom: var(--s-2); padding: var(--s-2) var(--s-3); border: 1px solid var(--warning); border-radius: var(--radius); background: var(--warning-soft); color: var(--ink); font-size: var(--text-sm); line-height: 1.45; }
 .ht-bad p { margin: 0; }
 .ht-bad p:has(> svg), .ht-care { display: flex; gap: var(--s-2); }
@@ -113,3 +113,6 @@
   .ht-sheet .ht-care svg { color: #000; }
   .ht-sheet .chart-sheet svg { display: block; width: 100%; height: auto; max-height: 225mm; }
 }
+/* on a phone the settings begin below the first screen: the size, the first thing to choose, stands under the picture too */
+.ht-quick { display: none; }
+@media (max-width: 759px) { .hat-page .ds-notes > .ds-small { display: none; /* (it stands in the group Size as well) */ } .ht-quick { display: block; margin: var(--s-1) 0 var(--s-2); } .ht-quick .ui-field { display: flex; flex-direction: row; align-items: center; gap: var(--s-3); } .ht-quick .ui-select { flex: 1; min-width: 0; } }

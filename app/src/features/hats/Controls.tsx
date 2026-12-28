@@ -59,15 +59,23 @@ const BRIM_NOW: Readonly<Record<BrimKind, string>> = { plain: 'plain edge', rib:
 const fitLabel = (fit: Fit, d: HatDesign) => (isSetOn(d.brim) && fit === 'slouchy' ? 'Roomy' : FIT_WORDS[fit]);
 const fitWord = (d: HatDesign) => (d.easePct === undefined ? fitLabel(d.fit, d) : `${d.easePct === 0 ? 'as large as the head' : `${Math.abs(d.easePct)} % ${d.easePct > 0 ? 'smaller' : 'larger'} than the head`}`);
 
+/** Whose head: among the settings, and on a phone under the picture as well. */
+export function HeadSize({ state, plan, commit }: ControlsProps) {
+  const d = state.design, u = state.units, own = d.headCm !== undefined, headCm = plan.headCm;
+  const mine = (patch: Partial<HatDesign>) => commit({ ...edit(state, patch), mine: { ...state.mine, size: true } });
+  return (
+    <Select label="Size" value={own ? 'own' : d.size} onChange={(e) => (e.target.value === 'own' ? mine({ headCm }) : mine({ size: e.target.value as SizeId, headCm: undefined }))}>
+      {HEAD_SIZES.map((s) => <option key={s.id} value={s.id}>{`${s.label}, ${length(s.headCm, u)}`}</option>)}
+      <option value="own">My own measurement</option>
+    </Select>
+  );
+}
 function ForWhom({ state, plan, commit }: ControlsProps) {
   const d = state.design, u = state.units, own = d.headCm !== undefined, headCm = plan.headCm;
   const mine = (patch: Partial<HatDesign>, key?: string) => commit({ ...edit(state, patch), mine: { ...state.mine, size: true } }, key);
   return (
     <>
-      <Select label="Size" value={own ? 'own' : d.size} onChange={(e) => (e.target.value === 'own' ? mine({ headCm }) : mine({ size: e.target.value as SizeId, headCm: undefined }))}>
-        {HEAD_SIZES.map((s) => <option key={s.id} value={s.id}>{`${s.label}, ${length(s.headCm, u)}`}</option>)}
-        <option value="own">My own measurement</option>
-      </Select>
+      <HeadSize state={state} plan={plan} commit={commit} />
       <div className="ht-two">
         {own && <NumField label="Head, measured above the ears" unit={u} step={0.5} value={toUnits(d.headCm!, u)}
           onChange={(v) => { if (v !== undefined && fromUnits(v, u) >= 15 && fromUnits(v, u) <= 80) mine({ headCm: Math.round(fromUnits(v, u) * 100) / 100 }, 'head'); }} hint={`Between ${length(15, u)} and ${length(80, u)}`} />}

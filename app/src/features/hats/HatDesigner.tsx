@@ -10,7 +10,7 @@ import { historyOf, record, redo, undo, type History } from '@/features/designer
 import { GrowButton } from '@/features/film/GrowButton';
 import { Button, Icon } from '@/ui';
 import { careOf } from './Care';
-import { Controls } from './Controls';
+import { Controls, HeadSize } from './Controls';
 import { HatPicture } from './HatPicture';
 import { BeforeYouStart, Chart, forHead, Heads, In3D, inShort, SizeNotes, Wait, Written, Yarn, type HatTab } from './Results';
 import { ChartPaper, Paper, PrintSheet } from './Sheets';
@@ -69,7 +69,7 @@ export function HatDesigner({ state, setState, start, onStarted, tab: first = 'c
   };
 
   return (
-    <DesignerShell<HatTab> page="hats" className="ht-page" ready={!bad && !problems}
+    <DesignerShell<HatTab> page="hats" className="ht-page hat-page" ready={!bad && !problems}
       onCrochet={() => open('counter')} first={{ key: `hat-${care?.key ?? 'any'}`, body: <BeforeYouStart plan={plan} terms={terms} /> }}
       print={[{ label: 'The pattern', onSelect: () => setPaper('pattern') }, ...(pattern && !pending ? [{ label: 'The chart', onSelect: () => setPaper('chart') }] : [])]} onSave={save} more={elsewhere(open, text)}
       piece={{ label: 'The hat', name: plan.design.title, /* (where there are notes to lead to, or beside the little picture, there is room for the size alone) */ line: bad ? 'New settings' : <>{inShort(plan, state.units)}{!notes && <span className="ht-forhead">{forHead(plan, state.units)}</span>}</>,
@@ -85,6 +85,7 @@ export function HatDesigner({ state, setState, start, onStarted, tab: first = 'c
           <p>The picture and the pattern are of the last hat that could. Your settings are kept, so you can change them.</p>
           <div className="ht-btns">{hist.past.length > 0 && <Button size="sm" onClick={back}>Undo the last change</Button>}<Button size="sm" onClick={() => commit(initialHatsState())}>Start over</Button></div>
         </div>}
+        {!bad && <div className="ht-quick"><HeadSize state={state} plan={plan} commit={commit} /></div>}
         {!bad && <SizeNotes plan={plan} />}
       </>}
       designs={<Designs now={styleShown(state)} onPick={pick} />}

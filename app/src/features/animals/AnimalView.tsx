@@ -15,10 +15,12 @@ import type { Made, Shape } from './work';
 const UPRIGHT = rotationToY([0, 0, 1]);
 /** Seen from a little to its left and a little above, so that ears, tail and belly all show. */
 export const FIRST_LOOK = { turn: 24, elevation: 13 } as const;
+/** On a phone the buttons take the lower edge of the picture: there it stands a little higher and smaller, so that no foot is covered. */
+const onPhone = () => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 759px)').matches;
 
 /** `made`: one that has been put together (its `shape` is there). */
 export default memo(function AnimalView({ made, colours, reset, spin, onDrawn }: { made: Made; colours: AnimalDesign['colours']; /** change it to look from the front again */ reset: number; /** degrees it has been turned by the buttons */ spin: number; /** this animal is in the picture now */ onDrawn?: (key: string) => void }) {
-  const { pattern } = made, shape: Shape = made.shape!, palette = usePalette(), [failed, setFailed] = useState(false), graph = pattern.graph;
+  const { pattern } = made, shape: Shape = made.shape!, palette = usePalette(), [failed, setFailed] = useState(false), [small] = useState(onPhone), graph = pattern.graph;
   const topology = useMemo(() => buildTopology(shape.network), [shape.network]);
   const inks = ROLES.map((r) => colours[r].hex).join(' '), hexes = useMemo(() => new Map(ROLES.map((r, k) => [ROLE_KEY[r], inks.split(' ')[k]])), [inks]);
   const colors = useMemo<ColorInputs>(() => {
@@ -30,6 +32,6 @@ export default memo(function AnimalView({ made, colours, reset, spin, onDrawn }:
   if (failed || !webglAvailable()) return <SvgView topology={topology} positions={shape.positions} rotation={UPRIGHT} colors={colors} elevation={FIRST_LOOK.elevation} />;
   return (
     <Scene3D topology={topology} look="yarn" network={shape.network} settled positions={shape.positions} rotation={UPRIGHT} colors={colors} fitKey={`animal ${reset}`} autoFit={false} keepView spin={spin}
-      elevation={FIRST_LOOK.elevation} turn={FIRST_LOOK.turn} distance={1.05} filling={shape.surfaces} tight details={details} onContextLost={() => setFailed(true)} />
+      elevation={FIRST_LOOK.elevation} turn={FIRST_LOOK.turn} distance={small ? 1.2 : 1.05} lift={small ? 0.17 : 0} filling={shape.surfaces} tight details={details} onContextLost={() => setFailed(true)} />
   );
 });

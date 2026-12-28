@@ -1,5 +1,5 @@
-// Vintage style in the doily designer: "after …" presets rebuilt from the vintage pieces (with the
-// source's chart beside them and what differs), the vintage Surprise-me controls, and the URL
+// Vintage style in the doily designer: what goes with a design rebuilt from a vintage piece (the
+// source's chart beside it and what differs; the cards are in DoilyDesigns.tsx), the vintage Surprise-me controls, and the URL
 // entry points from the Vintage collection and the Techniques view (?after=, ?like=, ?add=, ?start=,
 // ?vintage=1). The data is the mined catalogue (core/mine, `npm run mine:corpus`).
 import { useEffect, useMemo, useState } from 'react';
@@ -13,7 +13,7 @@ import { builtinById } from '@/app/builtins';
 import { compilePattern } from '@/app/coreApi';
 import { ChartView } from '@/features/chart/ChartView';
 import type { Pattern } from '@/core/graph';
-import { afterPin, latestPin, pinIsLive, pinsOf, type AfterPin } from '@/app/frozen/after';
+import { afterPin, latestPin, pinIsLive, pinsOf } from '@/app/frozen/after';
 import type { DesignerState, Layer } from './state';
 
 export function useCatalogue(): Catalogue | null {
@@ -23,32 +23,11 @@ export function useCatalogue(): Catalogue | null {
 }
 
 export const AFTER = 'after:';
-const shortBook = (b?: string) => (!b ? '' : /beeton/i.test(b) ? 'Beeton' : /priscilla/i.test(b) ? 'Priscilla' : b.split(/[,(]/)[0].trim());
+export const shortBook = (b?: string) => (!b ? '' : /beeton/i.test(b) ? 'Beeton' : /priscilla/i.test(b) ? 'Priscilla' : b.split(/[,(]/)[0].trim());
 
 /** The vintage pieces the designer can rebuild (those with a pinned reconstruction), oldest first. */
 export function afterPieces(cat: Catalogue | null): CatPattern[] {
   return (cat?.patterns ?? []).filter((p) => p.vintage && pinsOf(p.slug).length).sort((a, b) => (a.year ?? 0) - (b.year ?? 0) || a.short.localeCompare(b.short));
-}
-
-/** The "After …" presets: every pinned reconstruction of each piece (app/frozen/after.ts), newest last. */
-export function VintagePresets({ cat, presetId, onPick }: { cat: Catalogue | null; presetId?: string; onPick: (p: AfterPin) => void }) {
-  const list = afterPieces(cat);
-  if (!cat) return <p className="small muted">Loading the vintage pieces…</p>;
-  return (
-    <div className="dz-presets dz-presets--after">
-      <div className="dz-label">After vintage pieces <span className="small muted">— reconstructions from the designer's layers, not the originals</span></div>
-      {list.flatMap((p) => {
-        const pins = pinsOf(p.slug);
-        return pins.map((pin, i) => (
-          <button key={pin.id} type="button" className="dz-preset" aria-pressed={presetId === pin.id} onClick={() => onPick(pin)}>
-            <span className="dz-preset__name">{pin.label}</span>
-            <span className="dz-preset__meta">{shortBook(p.book)} {p.year} · {pin.recon.spec.symmetry}-fold · {pin.recon.exact} of {pin.recon.total} rounds exact, {pin.recon.technique} same technique{i < pins.length - 1 ? ' · an earlier reconstruction' : ''}</span>
-            <span className="dz-preset__blurb">{p.short.includes(':') ? p.short.split(':').slice(1).join(':').trim() : p.note}</span>
-          </button>
-        ));
-      })}
-    </div>
-  );
 }
 
 /** Beside an "after …" design: the source's own chart, the round-by-round comparison, and what differs. */

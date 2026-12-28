@@ -86,7 +86,7 @@ describe('touch targets (44 px on a touch screen)', () => {
     expect(css).toMatch(/\.tap-text::after \{[^}]*min-width: var\(--tap\);[^}]*min-height: var\(--tap\);/);
     expect(src('app/shell.css')).toMatch(/\.shell-skip \{[^}]*min-height: var\(--tap\)/);
     for (const [file, label] of [['features/editor/index.tsx', 'duplicate it'],
-      ['features/edging/EdgingDesigner.tsx', 'Build'], ['features/designer/DoilyDesigner.tsx', 'Build'], ['features/designer/mandala/MandalaDesigner.tsx', 'Build']]) {
+      ['features/edging/EdgingDesigner.tsx', 'Build'], ['features/designer/OvalCard.tsx', 'Back to a round design'], ['features/designer/mandala/Results.tsx', 'See which']]) {
       expect(src(file), file).toMatch(new RegExp(`<button type="button" className="[\\w-]+ tap-text"[^\\n]*>${label}</button>`));
     }
   });

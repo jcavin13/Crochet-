@@ -206,6 +206,6 @@ const before = html.slice(0, html.indexOf(tag)), wrapped = before.lastIndexOf('<
     const css = readFileSync(fileURLToPath(new URL('hats.css', import.meta.url)), 'utf8'), coarse = css.slice(css.indexOf('@media (pointer: coarse)'));
     expect(coarse).toMatch(/\.ht-swatch \{ width: var\(--tap\); height: var\(--tap\)/);
     expect(coarse).toMatch(/\.ht-stepper__box button \{ width: var\(--tap\); min-height: var\(--tap\)/);
-    expect(css).toMatch(/\.ht-page \.ds-corner \.ui-btn \{ min-height: var\(--tap\)/); expect(css).toMatch(/\.ht-stage \{ height: 100%;/);
+    expect(css).toMatch(/\.hat-page \.ds-corner \.ui-btn \{ min-height: var\(--tap\)/); expect(css).toMatch(/\.ht-stage \{ height: 100%;/);
   });
 });
