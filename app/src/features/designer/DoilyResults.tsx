@@ -26,7 +26,8 @@ function lies(result: Pick<GenerateResult, 'rounds'>): { words: string; bad: boo
   if (result.rounds.some((r) => r.class === 'flat' && r.slackOnly)) return { words: 'Lies flat, with loose loops', bad: false };
   return { words: 'Lies flat', bad: false };
 }
-export const sizeLine = (r: GenerateResult) => `${r.stats.rounds} rounds · about ${cm(r.stats.diameterMm)}`;
+export const roundsOf = (n: number) => `${n} round${n === 1 ? '' : 's'}`;
+export const sizeLine = (r: GenerateResult) => `${roundsOf(r.stats.rounds)} · about ${cm(r.stats.diameterMm)}`;
 
 interface Shown { result: GenerateResult; params: ParamSet; text: string; terms: Terms; yarn: DesignYarn; repeats?: number }
 
@@ -127,7 +128,7 @@ export function PatternSheet({ picture, ...s }: Shown & { picture: string }) {
     <div className="dl-sheet"><style>{'@page { margin: 14mm; }'}</style>
       <div className="dl-sheet__top">{picture && <img src={picture} alt="" />}
         <div><h1>{title}</h1>
-          <p><strong>About {cm(s.result.stats.diameterMm)} across, {s.result.stats.rounds} rounds.</strong> {how.bad ? `It ${how.words}: see the notes.` : `${how.words}.`}</p>
+          <p><strong>About {cm(s.result.stats.diameterMm)} across, {roundsOf(s.result.stats.rounds)}.</strong> {how.bad ? `It ${how.words}: see the notes.` : `${how.words}.`}</p>
           <p>{s.params.label}. Yarn: {s.yarn.value}.</p>
           <p>Size and yarn are estimates from usual stitch sizes: make a swatch. Written in {s.terms} terms.</p></div></div>
       {r.before.map((t) => <p key={t} className="dl-sheet__note">{t}</p>)}
@@ -141,4 +142,4 @@ export function PatternSheet({ picture, ...s }: Shown & { picture: string }) {
   );
 }
 export const ChartPaper = ({ result, pattern, params, text, terms }: Pick<Shown, 'result' | 'params' | 'text' | 'terms'> & { pattern?: Pattern }) => (pattern
-  ? <div className="dl-sheet"><style>{'@page { margin: 14mm; }'}</style><ChartSheet pattern={pattern} params={params} terms={terms} title={titleOf(text)} note={`Begin in the middle. ${result.stats.rounds} rounds, about ${cm(result.stats.diameterMm)} across.`} /></div> : null);
+  ? <div className="dl-sheet"><style>{'@page { margin: 14mm; }'}</style><ChartSheet pattern={pattern} params={params} terms={terms} title={titleOf(text)} note={`Begin in the middle. ${roundsOf(result.stats.rounds)}, about ${cm(result.stats.diameterMm)} across.`} /></div> : null);

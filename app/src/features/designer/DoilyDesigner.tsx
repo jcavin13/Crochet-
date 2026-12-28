@@ -22,7 +22,7 @@ import './doily.css';
 import { DoilyControls } from './DoilyControls';
 import { Designs, ownTitle, usePremade } from './DoilyDesigns';
 import { DoilyPicture, printPicture } from './DoilyPicture';
-import { ChartPaper, ChartTab, cm, graveOf, LieNotes, lying, NoteList, PatternSheet, sizeLine, titleOf, Written } from './DoilyResults';
+import { ChartPaper, ChartTab, cm, graveOf, LieNotes, lying, NoteList, PatternSheet, roundsOf, sizeLine, titleOf, Written } from './DoilyResults';
 import { DesignError } from './guard';
 import { isQuick, makeDoily, sizeMiss } from './make';
 import { Paper } from './Paper';
@@ -148,8 +148,8 @@ export function DoilyDesigner({ state, setState: store, kindSwitch, tab: first =
         {result.warnings.length > 0 && <NoteList list={result.warnings} />}</> }}
       print={[{ label: 'The pattern', onSelect: () => setPaper('pattern') }, { label: 'The chart', onSelect: () => setPaper('chart') }, { label: 'The blocking template, true size', onSelect: () => printSvg(template(), title) }]}
       onSave={save} more={elsewhere(open, text)}
-      piece={{ label: 'The doily', name: made.spare ? 'Your doily' : title, line: made.spare ? 'Nothing to show yet' : how.bad ? sizeLine(result) : `${how.words} · ${sizeLine(result)}`,
-        picture: <div className="dl-stage" data-old={behind || undefined}>{made.spare ? nothing : pattern ? <DoilyPicture pattern={pattern} params={params} label={`Chart of ${title}, ${result.stats.rounds} rounds`} round={now === 'change' ? opened && opened.number - 1 : undefined} /> : null}</div>,
+      piece={{ label: 'The doily', name: made.spare ? 'Your doily' : title, line: made.spare ? 'Nothing to show yet' : made.error || made.stopped ? 'The doily before' : how.bad ? sizeLine(result) : `${how.words} · ${sizeLine(result)}`,
+        picture: <div className="dl-stage" data-old={behind || undefined}>{made.spare ? nothing : pattern ? <DoilyPicture pattern={pattern} params={params} label={`Chart of ${title}, ${roundsOf(result.stats.rounds)}`} round={now === 'change' ? opened && opened.number - 1 : undefined} /> : null}</div>,
         busy: made.pending && (waiting !== undefined || made.spare) ? { alone: true, words: waitWords(waiting ?? 0), stop: made.stop, stopLabel: made.spare ? 'Stop making the doily' : 'Stop, and keep the doily before' } : undefined,
         bad: made.error ? 'cannot be made' : made.stopped ? 'stopped' : how.bad ? how.words : undefined }}
       surprise={{ busy: random && made.pending && waiting !== undefined, onClick: () => load({ mode: 'random', title: ownTitle(stateRef.current), random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 9 } }, true) }}
