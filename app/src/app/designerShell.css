@@ -236,3 +236,15 @@
   .ds-chip, .ds-link, .ds-safety > summary, .ds-page .ui-btn, .ds-page .ui-seg__opt { min-height: var(--tap); }
 }
 @media (max-width: 380px) { .ds-tabs .ui-tabs__tab { padding-inline: 5px; } }
+
+/* ---- dark: the piece stands on a ground of middle tone, on which dark yarn is seen as well as white ---- */
+:root[data-theme="dark"] .ds-page .ds-pic :is(.lb-stage, .an-stage, .ht-stage) { background: radial-gradient(circle at 50% 40%, #837a6c, #71685b 65%, #5d554a); }
+:root[data-theme="dark"] .ds-page .ds-pic :is(.sim-stage, .lb-stage__sketch) { background: none; }
+:root[data-theme="dark"] .ds-page .ds-corner .ui-toggle { color: var(--ink); }
+:root[data-theme="dark"] .ds-page .ds-card__pic { background: #635b4f; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ds-page .ds-pic :is(.lb-stage, .an-stage, .ht-stage) { background: radial-gradient(circle at 50% 40%, #837a6c, #71685b 65%, #5d554a); }
+  :root:not([data-theme="light"]) .ds-page .ds-pic :is(.sim-stage, .lb-stage__sketch) { background: none; }
+  :root:not([data-theme="light"]) .ds-page .ds-corner .ui-toggle { color: var(--ink); }
+  :root:not([data-theme="light"]) .ds-page .ds-card__pic { background: #635b4f; }
+}

@@ -40,6 +40,8 @@ export interface Scene3DProps {
   turn?: number;
   /** Camera distance, times the usual one (a piece as tall as it is wide needs more room). Default 1. */
   distance?: number;
+  /** The piece stands this much above the middle of the picture, in parts of its radius: room for buttons below it. Default 0. */
+  lift?: number;
   onContextLost?: () => void;
   /** Faint line segments (piece coordinates, 6 numbers each), e.g. the blocking template. */
   overlay?: Float32Array | null;
@@ -294,7 +296,7 @@ export function follow(camera: THREE.PerspectiveCamera, controls: Pick<OrbitCont
   return true;
 }
 
-function CameraRig({ topology, positions, rotation, fitKey, autoFit, keepView, spin = 0, elevation = 35, turn = 0, distance = 1 }: Pick<Scene3DProps, 'topology' | 'positions' | 'rotation' | 'fitKey' | 'autoFit' | 'keepView' | 'spin' | 'elevation' | 'turn' | 'distance'>) {
+function CameraRig({ topology, positions, rotation, fitKey, autoFit, keepView, spin = 0, elevation = 35, turn = 0, distance = 1, lift = 0 }: Pick<Scene3DProps, 'lift' | 'topology' | 'positions' | 'rotation' | 'fitKey' | 'autoFit' | 'keepView' | 'spin' | 'elevation' | 'turn' | 'distance'>) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null;
   const invalidate = useThree((s) => s.invalidate);
@@ -335,9 +337,10 @@ function CameraRig({ topology, positions, rotation, fitKey, autoFit, keepView, s
     camera.near = Math.max(0.01, dist / 200);
     camera.far = dist * 20;
     camera.updateProjectionMatrix();
-    aim(camera, controls, cameraAt(b.c, dist, elev, (turn * Math.PI) / 180), b.c);
+    const at: [number, number, number] = [b.c[0] - UP.x * lift * b.r, b.c[1] - UP.y * lift * b.r, b.c[2] - UP.z * lift * b.r];
+    aim(camera, controls, cameraAt(at, dist, elev, (turn * Math.PI) / 180), at);
     invalidate();
-  }, [positions, rotation, fitKey, autoFit, keepView, elevation, turn, distance, topology, camera, controls, invalidate]);
+  }, [positions, rotation, fitKey, autoFit, keepView, elevation, turn, distance, lift, topology, camera, controls, invalidate]);
   return null;
 }
 
@@ -400,7 +403,7 @@ export default function Scene3D(props: Scene3DProps) {
       {props.overlay && <Overlay segs={props.overlay} rotation={props.rotation} color={props.colors.palette.flat} />}
       {props.marks && <Overlay segs={props.marks} rotation={props.rotation} color={props.colors.palette.highlight} opacity={1} lift={0.3} order={2} />}
       {props.children}
-      <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} keepView={props.keepView} spin={props.spin} elevation={props.elevation} turn={props.turn} distance={props.distance} />
+      <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} keepView={props.keepView} spin={props.spin} elevation={props.elevation} turn={props.turn} distance={props.distance} lift={props.lift} />
       <Controls damping={!reduced} />
     </Canvas>
   );
