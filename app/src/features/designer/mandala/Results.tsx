@@ -55,11 +55,11 @@ export const BeforeYouStart = ({ result, params }: { result: MandalaResult; para
   {careWords(result) && <p>{careWords(result)}. The tab “Flatness” says which.</p>}
 </>);
 
-export function Written({ result, text, terms, params, yarn, colours, design, now, problems, bowl }: { result: MandalaResult; /** in the terms chosen */ text: string; terms: Terms; params: ParamSet; yarn: DesignYarn; colours: Coloured; design?: MandalaDesign; now: boolean; problems: number; bowl: boolean }) {
+export function Written({ result, text, terms, params, yarn, colours, design, now, earlier, problems, bowl }: { result: MandalaResult; /** in the terms chosen */ text: string; terms: Terms; params: ParamSet; yarn: DesignYarn; colours: Coloured; design?: MandalaDesign; now: boolean; /** stopped, or cannot be made: this is one from before */ earlier: boolean; problems: number; bowl: boolean }) {
   const copy = useCopy();
   return (
     <PatternPanel text={text} ready={now} checked="Checked: every round counts out" terms={terms} termsPage="mandala" onCopy={() => copyText(text)}
-      draft={problems ? { badge: many(problems, 'problem'), note: 'The pattern has a problem: its rounds do not add up. Another number of repeats, or another round, may do better.' } : { badge: 'Working it out…', note: 'This is not yet the pattern of your settings: the new one is being worked out.' }}
+      draft={problems ? { badge: many(problems, 'problem'), note: 'The pattern has a problem: its rounds do not add up. Another number of repeats, or another round, may do better.' } : earlier ? { badge: 'An earlier design', note: 'This is not the pattern of your settings: that one has not been made.' } : { badge: 'Working it out…', note: 'This is not yet the pattern of your settings: the new one is being worked out.' }}
       threads={result.used.map((c) => ({ mark: c.key, name: c.name, hex: c.hex }))}
       needs={{ now: `${yarn.value}, ${cm(result.stats.diameterMm)}`, body: (
         <dl className="ds-facts">
@@ -170,5 +170,5 @@ export function PrintSheet({ result, text, terms, params, yarn, colours, rings, 
   );
 }
 export const ChartPaper = ({ result, pattern, params, terms, colours, title }: { result: MandalaResult; pattern: Pattern; params: ParamSet; terms: Terms; colours: Coloured; title: string }) => (
-  <ChartSheet className="mz-sheet" pattern={pattern} params={params} terms={terms} title={title} colours={result.used.length > 1} note={result.used.length > 1 ? `${byRound(colours.keys, colours.palette)}.` : `All in ${result.used[0]?.name ?? 'one colour'}.`} />
+  <><style>{'@page { margin: 14mm; }'}</style><ChartSheet className="mz-sheet" pattern={pattern} params={params} terms={terms} title={title} colours={result.used.length > 1} note={result.used.length > 1 ? `${byRound(colours.keys, colours.palette)}.` : `All in ${result.used[0]?.name ?? 'one colour'}.`} /></>
 );

@@ -94,7 +94,7 @@
 .mz-stage[data-view="chart"] > .ds-small { color: #2a241d; }
 .mz-still { object-fit: contain; }
 .mz-stage--tall { height: min(520px, 70vh); padding: var(--s-3); }
-.mz-wait { width: auto !important; aspect-ratio: 1; border-radius: 50%; background: var(--border); opacity: 0.4; }
+.mz-stage > .mz-wait { width: auto; height: 82%; aspect-ratio: 1; border-radius: 50%; background: var(--border); opacity: 0.4; }
 .mz-page .ds-corner .ui-seg { box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
 /* a design that is there at once does not make the buttons blink on the way */
 .mz-page .ds-bar .ui-btn { transition: opacity 0.1s 0.15s; }
@@ -104,7 +104,8 @@
   .mz-page .ds-corner .ui-seg__opt { padding-inline: 10px; }
 }
 
-/* (in the strip there is no room for the rounds) */
+/* (in the strip, and beside what is going on, there is no room for the rounds) */
+.mz-page .ds-line__what[data-busy] .mz-rounds { display: none; }
 @media (max-width: 999px) and (min-height: 501px), (max-width: 759px) { .mz-page .ds-main[data-tab="change"] .ds-piece[data-small] .mz-rounds { display: none; } }
 
 /* ---- under it ---- */
@@ -126,7 +127,7 @@
 .mz-more > summary { min-height: var(--tap); display: flex; align-items: center; color: var(--accent); font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
 .mz-page .ds-fold .dz-orders, .mz-page .ds-fold .zc-mirror { margin-top: 0; }
 /* a round is one line; its words, its yarn and that it lies flat (which is said once, under the picture) are there when it is open */
-.mz-page .dz-round__main { min-height: var(--tap); padding: 0; }
+.mz-page .dz-round__main { min-height: var(--tap); padding: 0; scroll-margin-top: calc(var(--ds-top) + 60px); }
 .mz-page .dz-round[data-open="false"] :is(.dz-round__sum, .dz-round__yarn) { display: none; }
 .mz-page .dz-round[data-open="false"] .dz-round__side { width: auto; margin-left: auto; }
 .mz-page :is(.dz-rounds, .mz-list) .ui-badge--flat:not(.ui-badge--hedged) { display: none; }

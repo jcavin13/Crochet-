@@ -23,7 +23,7 @@ import { colouredNow, stitchKey } from './live';
 import { BeforeYouStart, Chart, ChartPaper, Flat, Notes, Picture, PrintSheet, Wait, Written, Yarn, type MandalaTab, type View } from './Results';
 import { Designs, LuckyFold } from './Start';
 import { initialMandala, mandalaParams, mandalaPresetPick, mandalaSettings, toMandalaLayers, type MandalaState } from './state';
-import { inShort, liesHow } from './words';
+import { inShort, liesHow, many } from './words';
 import './mandala.css';
 
 export const MANDALA_INTRO = 'A mandala here is a doily worked dense: textured rounds (ridges, crunch, moss, popcorns, front-post ribs, one-round petals) with a colour per round, in DK or worsted cotton, 20–60 cm across. Every round is sized so that it should lie flat.';
@@ -73,7 +73,7 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch, ta
     requestAnimationFrame(() => {
       const box = roundsRef.current, fold = box?.closest('details'); if (!box || !fold) return;
       fold.open = true; const line = box.querySelectorAll<HTMLElement>('.dz-round')[r.source];
-      line?.scrollIntoView({ block: 'center' }); line?.querySelector<HTMLElement>('.dz-round__main')?.focus({ preventScroll: true });
+      const name = line?.querySelector<HTMLElement>('.dz-round__main'); name?.scrollIntoView({ block: 'start' }); name?.focus({ preventScroll: true });
     });
   };
 
@@ -89,7 +89,7 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch, ta
     <DesignerShell<MandalaTab> page="mandala" className="mz-page" kinds={kindSwitch} ready={ready}
       onCrochet={() => open('counter')} first={{ key: 'mandala', body: <BeforeYouStart result={result} params={params} /> }}
       print={[{ label: 'The pattern', onSelect: () => setPaper('pattern') }, { label: 'The chart', onSelect: () => setPaper('chart') }]} onSave={save} more={elsewhere(open, text)}
-      piece={{ label: 'The mandala', name: title, line: made.error ? 'New settings' : made.stopped ? 'An earlier design' : <>{short}<span className="mz-rounds">{rounds}</span></>,
+      piece={{ label: 'The mandala', name: title, line: made.error ? 'New settings' : made.stopped ? 'An earlier design' : /* (the size of the one before says nothing by now) */ made.pending && secs >= 1 ? '' : <>{short}<span className="mz-rounds">{rounds}</span></>,
         picture: wait ? <div className="mz-stage"><span className="mz-wait" /></div> : <Picture view={view} rings={rings} mark={mark} pattern={pattern} params={params} colours={colours} name={title} />,
         corner: <SegmentedControl<View> label="Picture" value={view} onChange={setView} options={[{ value: 'rings', label: 'Rings' }, { value: 'chart', label: 'Chart' }]} />,
         busy: made.pending ? { words: sameStitches && !wait ? 'Writing the pattern…' : secs >= 1 || wait ? 'Making your mandala…' : 'Working it out…', alone: wait, ...(secs >= 1 ? { stop: made.stop, stopLabel: 'Stop making this mandala' } : {}) } : undefined,
@@ -107,14 +107,14 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch, ta
           </div>
         </div>}
         {made.stopped && <div className="mz-stopped" role="status"><p><strong>Stopped.</strong> Your settings are kept. What you see is an earlier design.</p><Button size="sm" onClick={made.again}>Make it now</Button></div>}
-        {made.pending && secs >= 4 && <p className="mz-know"><Icon name="info" size={16} /> <span>A large one can take a minute or more. You can keep using the page. {[made.work?.draw ? `${made.work.draw} tried` : '', made.work?.plans ? `${made.work.plans} worked out` : '', `${secs} s`].filter(Boolean).join(', ')}.</span></p>}
+        {made.pending && secs >= 4 && <p className="mz-know"><Icon name="info" size={16} /> <span>A large one can take a minute or more. You can keep using the page. {[made.work?.draw ? many(made.work.draw, 'design tried', 'designs tried') : '', made.work?.plans ? many(made.work.plans, 'layout worked out', 'layouts worked out') : '', `${secs} s`].filter(Boolean).join(', ')}.</span></p>}
         {settled && <><FrozenNote chosen={shown} /><Notes result={result} mode={state.mode} onMore={() => setTab('flat')} /></>}
       </>}
       designs={<Designs now={random ? undefined : state.presetId} onPick={onPick} />}
       tab={tab} onTab={setTab} tabs={[
         { id: 'change', label: TAB_WORDS.change, panel: <Controls state={state} patch={patch} made={made.value} standIn={made.standIn} now={settled} colours={colours} params={params} yarn={yarn}
           selected={selected} onSelect={select} adding={adding} onAdding={setAdding} roundsRef={roundsRef} onEdit={onEdit} title={title} surprise={<LuckyFold state={state} patch={patch} onNext={onNext} />} /> },
-        { id: 'pattern', label: TAB_WORDS.pattern, panel: wait ? <Wait /> : <Written result={result} text={text} terms={terms} params={params} yarn={yarn} colours={colours} design={random ? undefined : designById(made.value.state.presetId)} now={ready} problems={problems} bowl={bowl} /> },
+        { id: 'pattern', label: TAB_WORDS.pattern, panel: wait ? <Wait /> : <Written result={result} text={text} terms={terms} params={params} yarn={yarn} colours={colours} design={random ? undefined : designById(made.value.state.presetId)} now={ready} earlier={made.stopped || !!made.error} problems={problems} bowl={bowl} /> },
         { id: 'chart', label: TAB_WORDS.chart, panel: tab === 'chart' && (wait ? <Wait /> : <Chart result={result} pattern={pattern} params={params} rings={rings} colours={colours} at={at} onAt={(i) => setUpTo(i >= last ? Infinity : i)}
           highlight={chosen.length && upTo === null ? pattern?.graph.rounds[chosen[0].number - 1]?.first : undefined} onRound={(i) => { const r = result.rounds[i]; if (!random && r && !r.auto) { setSelected(r.source); setUpTo(null); } else setUpTo(i); }} onChange={random || result.rounds[at]?.auto || (at === last && !chosen.length) ? undefined : () => toRound(at)} />) },
         { id: 'yarn', label: 'Yarn', panel: tab === 'yarn' && (wait ? <Wait /> : <Yarn result={result} pattern={pattern} params={params} yarn={yarn} colours={colours} />) },

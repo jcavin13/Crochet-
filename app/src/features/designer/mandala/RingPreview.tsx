@@ -122,7 +122,7 @@ export const RingPreview = memo(function RingPreview({ rounds, size = 280, upto,
           {d.posts && <path d={d.posts} stroke={d.hi} strokeWidth={Math.max(0.6, d.w * 2)} strokeLinecap="round" fill="none" />}
         </g>
       ))}
-      {mark && [mark[0] - 1, mark[1]].map((i) => shown[i] && <g key={`m${i}`} fill="none"><path d={shown[i].outline} stroke="#fffaf2" strokeWidth={1.5} /><path d={shown[i].outline} stroke="#1d1a16" strokeWidth={0.75} strokeDasharray="2 1.4" /></g>)}
+      {mark && [mark[0] - 1, mark[1]].map((i) => shown[i] && <g key={`m${i}`} fill="none"><path d={shown[i].outline} stroke="#fffaf2" strokeWidth={0.95} /><path d={shown[i].outline} stroke="#1d1a16" strokeWidth={0.5} strokeDasharray="1.8 1.2" /></g>)}
       {children}
     </svg>
   );
