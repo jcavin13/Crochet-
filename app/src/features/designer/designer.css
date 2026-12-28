@@ -257,8 +257,6 @@
 /* what to make: Doily | Snowflake | Mandala (the header itself is app/designerHeader.css) */
 .dz-presets__title { margin: 0; font-size: var(--text-lg); }
 .dz-back { align-self: flex-start; }
-@media (max-width: 759px) {
-}
 @media (pointer: coarse) { .dz-chip, .dz-toggle { min-height: var(--tap); } }
 .dz-view-pick { display: inline-flex; align-items: center; gap: var(--s-2); }
 .dz-view-pick .ui-select { width: auto; }

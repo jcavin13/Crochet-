@@ -60,6 +60,8 @@ export function shortWords(text: string): [string, string][] {
   return all.filter(([, , there]) => there).map(([a, b]) => [a, b]);
 }
 
+const ownWords = (r: ReadText, own: readonly [string, string][]) => { const used = new Set(r.parts.flatMap((p) => p.steps).filter((s) => s.kind !== 'note').flatMap((s) => s.text.split(/[^\w-]+/))); return own.filter(([w]) => used.has(w)); };
+
 /** Rounds of a further part that are shown without being asked for; a longer part is folded, with its name and length to be seen. */
 const SHORT_PART = 8;
 
@@ -71,9 +73,11 @@ export interface PatternToReadProps {
   finishing?: ReactNode;
   /** the text as the page takes it apart itself, where its notes stand otherwise: after a part, not before the next */
   read?: ReadText;
+  /** short words of this page that the shared list does not have, each with what it means: shown if they occur in the rounds */
+  words?: readonly [string, string][];
 }
-export function PatternToRead({ text, threads = [], finishing, read }: PatternToReadProps) {
-  const r = useMemo(() => read ?? readText(text), [read, text]), words = useMemo(() => shortWords(text), [text]), many = threads.length > 1;
+export function PatternToRead({ text, threads = [], finishing, read, words: own }: PatternToReadProps) {
+  const r = useMemo(() => read ?? readText(text), [read, text]), words = useMemo(() => [...shortWords(text), ...(own ? ownWords(r, own) : [])], [text, r, own]), many = threads.length > 1;
   // (with its letter: the notes, and the changes within a round, speak of A and B)
   const ink = (mark: string) => { const t = threads.find((x) => x.mark === mark); return <span className="ptr-ink">{t && <i style={{ background: t.hex }} aria-hidden="true" />}({mark}){t && ` ${t.name}`}</span>; };
   const step = (s: ReadStep, k: number) => (s.kind === 'round'
