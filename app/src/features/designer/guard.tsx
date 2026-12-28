@@ -22,8 +22,10 @@ export function guarded<T>(run: () => T, fallback: () => T): Guarded<T> {
 }
 
 /** The notice shown inside a designer when the current settings could not be made. */
-export function DesignError({ message, onNewSeed, onUndo, onStartOver, children }: {
+export function DesignError({ message, says, onNewSeed, onUndo, onStartOver, children }: {
   message: string;
+  /** what is shown in its place, where the page is laid out otherwise */
+  says?: string;
   onNewSeed?: () => void;
   onUndo?: () => void;
   onStartOver?: () => void;
@@ -32,7 +34,7 @@ export function DesignError({ message, onNewSeed, onUndo, onStartOver, children 
   return (
     <div className="dz-error" role="alert">
       <p className="dz-error__title"><strong>This design could not be made. Try another variation.</strong></p>
-      <p className="small">The preview below is the last design that worked; the settings above are kept so you can change them.</p>
+      <p className="small">{says ?? 'The preview below is the last design that worked; the settings above are kept so you can change them.'}</p>
       <p className="small muted dz-error__msg">{message}</p>
       <div className="dz-error__actions">
         {onNewSeed && <Button size="sm" variant="primary" onClick={onNewSeed}>Another variation</Button>}

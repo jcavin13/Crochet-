@@ -1,0 +1,95 @@
+/* The page of the doily designer in the shared shell (prefix dl-). What the three designers of round lace share is in designer.css. */
+
+/* the chart fills the place it is given, clear of the buttons on it */
+.dl-stage { position: relative; height: 100%; padding: var(--s-2) var(--s-2) calc(var(--tap) - 2px); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.dl-stage > :is(img, svg) { display: block; width: 100%; height: 100%; object-fit: contain; transition: opacity var(--dur) var(--ease); }
+.dl-stage[data-old] > :is(img, svg) { opacity: 0.45; }
+.dl-stage > .dl-stage__round { position: absolute; inset: var(--s-2) var(--s-2) calc(var(--tap) - 2px); width: calc(100% - 2 * var(--s-2)); height: calc(100% - var(--s-2) - var(--tap) + 2px); pointer-events: none; }
+.dl-stage__round path { fill: var(--accent); fill-opacity: 0.2; stroke: none; }
+.dl-stage > p { display: grid; place-items: center; height: 100%; padding: 0 var(--s-5); text-align: center; }
+/* (charts on cards lie on paper in dark mode too) */
+.dl-card { display: block; width: 100%; height: 100%; padding: 4px; background: #fffcf5; }
+.dl-card img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* (in the row a long name does not make the row higher; whole, it stands behind "All") */
+.dl-page .ds-cards:not(.ds-cards--all) .ds-card__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* six tabs on a phone */
+@media (max-width: 420px) { .dl-page--six .ds-tabs .ui-tabs__tab { padding-inline: 4px; font-size: var(--text-sm); } }
+
+@media (min-width: 760px) and (max-height: 500px) { .dl-page .ds-tabs .ui-tabs__tab { padding-inline: 7px; } }
+/* larger letters: beside the little picture there is room for the sign of Surprise me alone */
+@media (max-width: 430px) { :root[data-text="larger"] .dl-page .ds-main[data-tab="change"] .ds-piece[data-small] .ds-lucky span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+/* ---- under the picture ---- */
+.dl-page .ds-notes { display: flex; flex-direction: column; gap: var(--s-2); }
+.dl-page .ds-notes > .dz-warn { margin: 0; }
+.dl-lie, .dl-about { font-size: var(--text-sm); line-height: 1.45; color: var(--ink-2); }
+.dl-lie > summary, .dl-about > summary { display: flex; align-items: center; gap: 7px; min-height: 32px; list-style: none; cursor: pointer; }
+.dl-lie > summary::-webkit-details-marker, .dl-about > summary::-webkit-details-marker { display: none; }
+.dl-lie > summary > svg { flex: none; color: var(--warning); }
+.dl-lie[open] .ds-more, .dl-about[open] .ds-more { visibility: hidden; }
+.dl-lie > .dz-warn { margin: 0; }
+.dl-about > summary > span:first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-about > summary > .ds-more { flex: none; }
+.dl-about[open] > summary { display: none; }
+.dl-about > p { margin: 0 0 var(--s-1); }
+.dl-page :is(.dl-lie, .dl-about) > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* beside the little picture there is less room for the words, and none under the button */
+
+/* ---- change it ---- */
+.dl-repeats { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.dl-page .ds-fold__body > :is(.dz-orders, .zc-mirror, .zc-growth, .dz-vintage) { margin-top: 0; }
+.dl-page .dz-regroup { flex-direction: column; align-items: stretch; }
+.dl-rounds { min-width: 0; margin: 0; padding: 0; border: 0; }
+.dl-rounds:disabled { opacity: 0.6; }
+.dl-code { overflow-wrap: anywhere; }
+/* a round is one line; what it is made of opens with it (LayerBuilder `lines`) */
+.dz-stack[data-lines] .dz-rounds { gap: 0; border-block: 1px solid var(--border); }
+.dz-stack[data-lines] .dz-round { border: 0; border-radius: 0; background: none; box-shadow: none; }
+.dz-stack[data-lines] .dz-round + .dz-round { border-top: 1px solid var(--border); }
+.dz-stack[data-lines] .dz-round__row { padding: 0; }
+.dz-stack[data-lines] .dz-round__main { min-height: var(--tap); padding: 0; }
+.dz-stack[data-lines] .dz-round__main::after { content: ''; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 2px; border: solid var(--ink-3); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.dz-stack[data-lines] .dz-round__main[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
+.dz-stack[data-lines] .dz-round__name { flex: 1; min-width: 0; font-weight: 500; line-height: 1.25; }
+.dz-stack[data-lines] .dz-round[data-open="true"] .dz-round__name { font-weight: 700; }
+.dz-stack[data-lines] .dz-round__dia { font-size: var(--text-sm); color: var(--ink-2); }
+.dz-round__lock { flex: none; color: var(--ink-2); }
+.dz-stack[data-lines] .dz-num { width: 1.9em; height: 1.9em; }
+.dz-stack[data-lines] .dz-auto { padding: var(--s-1) 0; border-radius: 0; background: none; }
+.dz-stack[data-lines] .dz-params { padding: var(--s-1) 0 var(--s-4); border-top: 0; }
+.dz-round__about { display: flex; align-items: center; gap: var(--s-3); }
+.dz-round__about p { margin: 0; font-size: var(--text-sm); line-height: 1.45; }
+.dz-round__about .dz-round__top { margin-top: 4px; }
+/* the rounds of an oval */
+.dl-oval { list-style: none; margin: 0; padding: 0; border-block: 1px solid var(--border); font-size: var(--text-sm); }
+.dl-oval li { display: flex; align-items: center; gap: var(--s-3); min-height: 40px; }
+.dl-oval li + li { border-top: 1px solid var(--border); }
+.dl-oval li > span { flex: 1; min-width: 0; }
+
+/* ---- chart ---- */
+.dl-chart { display: flex; height: min(560px, 75vh, 100vw + 30px); min-height: 300px; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
+.dl-chart > * { flex: 1; min-width: 0; min-height: 0; }
+.dl-btns { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.dl-part { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; margin-top: var(--s-3); }
+.dl-part h3 { margin: 0; font-family: var(--font-display); font-size: var(--text-lg); font-weight: 600; }
+.dl-table { min-width: 0; overflow-x: auto; }
+
+/* ---- on paper: the sheet alone ---- */
+.dl-sheet { display: none; }
+@media print {
+  html:has(body.dl-printing), body.dl-printing { background: #fff; }
+  body.dl-printing > *:not(.dl-sheet) { display: none !important; }
+  body.dl-printing > .dl-sheet { display: block; color: #000; font: 10pt/1.45 var(--font-body); }
+  .dl-sheet__top { display: flex; gap: 18pt; align-items: center; margin-bottom: 8pt; }
+  .dl-sheet__top img { flex: none; width: 150pt; height: 150pt; object-fit: contain; }
+  .dl-sheet h1 { font: 600 20pt var(--font-display); margin: 0 0 6pt; }
+  .dl-sheet h2 { font: 600 13pt var(--font-display); margin: 10pt 0 4pt; break-after: avoid; }
+  .dl-sheet p { margin: 0 0 4pt; }
+  .dl-sheet__rnd { break-inside: avoid; }
+  .dl-sheet__note { font-style: italic; break-after: avoid; }
+  .dl-sheet ul { margin: 0; padding-left: 14pt; }
+  .dl-sheet .chart-sheet svg { display: block; width: 100%; height: auto; max-height: 225mm; }
+}

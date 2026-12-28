@@ -7,7 +7,7 @@ import type { Made } from '../useMade';
 const now = vi.hoisted(() => ({ as: {} as Record<string, unknown> }));
 vi.mock('../useMade', async (orig) => {
   const real = await orig<typeof import('../useMade')>();
-  return { ...real, useMade: (...a: Parameters<typeof real.useMade>): Made<unknown> => ({ value: a[3](), standIn: false, pending: false, stopped: false, stop: () => {}, again: () => {}, ...now.as }) };
+  return { ...real, useMade: (...a: Parameters<typeof real.useMade>): Made<unknown> => ({ value: a[3](), standIn: false, pending: false, spare: false, stopped: false, stop: () => {}, again: () => {}, ...now.as }) };
 });
 import MandalaDesigner from './MandalaDesigner';
 import { initialMandala, type MandalaState } from './state';

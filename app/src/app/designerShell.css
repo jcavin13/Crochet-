@@ -237,6 +237,10 @@
 }
 @media (max-width: 380px) { .ds-tabs .ui-tabs__tab { padding-inline: 5px; } }
 
+/* "Stop" stands at the end of the line, and in the small strip the words leave it room */
+.ds-line > .ui-btn { margin-left: auto; }
+@media (max-width: 999px) and (min-height: 501px), (max-width: 759px) { .ds-main[data-tab="change"] .ds-piece[data-small] .ds-line:has(> .ui-btn) .ds-line__text { max-width: calc(100% - var(--ds-beside) - 4.8rem); } }
+
 /* ---- dark: the piece stands on a ground of middle tone, on which dark yarn is seen as well as white (a page whose cards are drawn in lines sets --ds-card-ground) ---- */
 :root[data-theme="dark"] .ds-page .ds-pic :is(.lb-stage, .an-stage, .ht-stage) { background: radial-gradient(circle at 50% 40%, #837a6c, #71685b 65%, #5d554a); }
 :root[data-theme="dark"] .ds-page .ds-pic :is(.sim-stage, .lb-stage__sketch) { background: none; }
