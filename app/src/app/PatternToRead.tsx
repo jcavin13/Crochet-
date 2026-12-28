@@ -53,6 +53,7 @@ export function shortWords(text: string): [string, string][] {
     ...posts.map((t): [string, string, boolean] => [t, `${fullName(t.slice(2), terms)} round the post of the stitch below, from the ${t[0] === 'f' ? 'front' : 'back'}`, true]), ['bobble', `5 ${five} closed together in one stitch`, has(/\bbobble\b/)],
     ['puff', '3 loops drawn up in the same place and closed together', has(/\bpuff\b/)], ['picot', 'a tiny loop of 3 chains, closed to a point', has(/\bpicot\b/)],
     ['cl', 'cluster: 3 stitches in the same place, closed together', rows && has(/\bcl\b/)], ['tch', 'turning chain: the chains at the start of a row that stand for a stitch', rows && has(/\btch\b/)],
+    ['pc', `popcorn: 5 ${five} (or as many as it says) in the same place, drawn together at the top`, has(/\bpc\b/)], ['2-dc cl', 'cluster: so many of that stitch in the same place, closed together', !rows && has(/-[a-z]+ cl\b/)],
     ['blo', 'into the back loop only', has(/\bblo\b/)], ['flo', 'into the front loop only', has(/\bflo\b/)],
     ['st, sts', 'stitch, stitches', has(/\bsts?\b/)], ['ch-3 sp', 'the space under 3 chains', has(/\bch-\d+ sps?\b/)], [skip, 'skip', skip === 'sk' ? has(/\bsk\b/) : true], ['join', 'slip stitch into the first stitch of the round', has(/\bjoin\b/)],
     ['*…* x5', 'work what stands between the stars 5 times', has(/\*/)], ['[…] x3', 'the same, inside a repeat', has(/\]/)], ['(42 sts)', `what the ${rows ? 'row' : 'round'} comes to when it is done`, has(/\(\d+[^()]*\)/)],

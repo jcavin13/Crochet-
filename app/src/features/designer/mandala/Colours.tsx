@@ -11,13 +11,13 @@ export const MAX_COLOURS = 8;
 
 const NEW_COLOURS = ['#7a5c99', '#d9822b', '#3f8f6b', '#c94f6d', '#e8c547', '#36689c', '#9b6b4a', '#5b5b5b'];
 
-export function PaletteEditor({ palette, paletteId, onChange }: { palette: MandalaColor[]; paletteId?: string; onChange: (p: MandalaColor[], paletteId?: string) => void }) {
+export function PaletteEditor({ palette, onChange }: { palette: MandalaColor[]; onChange: (p: MandalaColor[]) => void }) {
   const set = (i: number, c: Partial<MandalaColor>) => onChange(palette.map((x, j) => (j === i ? { ...x, ...c } : x)));
   const remove = (i: number) => onChange(palette.filter((_, j) => j !== i).map((c, j) => ({ ...c, key: KEYS[j] })));
   const add = () => onChange([...palette, { key: KEYS[palette.length], name: `Colour ${KEYS[palette.length]}`, hex: NEW_COLOURS[palette.length % NEW_COLOURS.length] }]);
   return (
     <div className="mz-palette">
-      <ul className="mz-swatches" aria-label="Palette">
+      <ul className="mz-swatches" aria-label="Your colours">
         {palette.map((c, i) => (
           <li key={c.key} className="mz-swatch">
             <label className="mz-swatch__chip" style={{ background: c.hex, color: inkOn(c.hex) }} title={`Change ${c.name}`}>
@@ -29,17 +29,22 @@ export function PaletteEditor({ palette, paletteId, onChange }: { palette: Manda
           </li>
         ))}
       </ul>
-      {palette.length < MAX_COLOURS && <Button size="sm" icon="plus" onClick={add}>Add a colour</Button>}
-      <div className="dz-label mz-sub">Ready palettes</div>
-      <div className="mz-ready" role="list">
-        {MANDALA_PALETTES.map((p) => (
-          <button key={p.id} type="button" role="listitem" className="mz-ready__btn" aria-pressed={paletteId === p.id} onClick={() => onChange(paletteOf(p.colors), p.id)}>
-            <span className="mz-ready__bar" aria-hidden="true">{p.colors.map((c) => <i key={c.hex} style={{ background: c.hex }} />)}</span>
-            <span className="mz-ready__name">{p.name}</span>
-          </button>
-        ))}
-      </div>
+      {palette.length < MAX_COLOURS && <Button size="sm" icon="plus" className="mz-left" onClick={add}>Add a colour</Button>}
     </div>
+  );
+}
+
+/** Whole sets of colours, in one row. */
+export function ReadyPalettes({ now, onPick }: { now?: string; onPick: (p: MandalaColor[], id: string) => void }) {
+  return (
+    <ul className="mz-ready" aria-label="Ready palettes">
+      {MANDALA_PALETTES.map((p) => (
+        <li key={p.id}><button type="button" className="mz-ready__btn" aria-pressed={now === p.id} onClick={() => onPick(paletteOf(p.colors), p.id)}>
+          <span className="mz-ready__bar" aria-hidden="true">{p.colors.map((c) => <i key={c.hex} style={{ background: c.hex }} />)}</span>
+          <span className="mz-ready__name">{p.name}</span>
+        </button></li>
+      ))}
+    </ul>
   );
 }
 
