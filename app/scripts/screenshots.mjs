@@ -208,11 +208,11 @@ export const ROUTES = [
   })(),
   // colour changes and the declared shape (notation.md 3.10, 3.11)
   ...COLOUR_ROUTES,
-  { name: 'designer', path: '/designer', wait: '.dz-controls' },
+  { name: 'designer', path: '/designer', wait: '.dl-stage img' },
   {
     name: 'designer-random',
     path: '/designer',
-    wait: '.dz-controls',
+    wait: '.dl-stage img',
     prepare: async (page) => {
       await page.getByRole('button', { name: 'Surprise me', exact: true }).first().click();
       await page.waitForTimeout(600);
@@ -221,14 +221,14 @@ export const ROUTES = [
   {
     name: 'designer-pattern',
     path: '/designer',
-    wait: '.dz-controls',
+    wait: '.dl-stage img',
     only: 'phone',
     prepare: async (page) => {
       await page.getByRole('tab', { name: 'Pattern' }).click();
       await page.waitForTimeout(400);
     },
   },
-  { name: 'designer-dark', path: '/designer', wait: '.dz-controls', scheme: 'dark', only: 'desktop' },
+  { name: 'designer-dark', path: '/designer', wait: '.dl-stage img', scheme: 'dark', only: 'desktop' },
   // vintage: the collection, a pattern with its original text, the mined techniques, new layers,
   // "after …" reconstructions beside their sources, a vintage surprise
   ...(() => {
@@ -246,9 +246,9 @@ export const ROUTES = [
       await page.waitForTimeout(4200); // let the toasts go
     };
     const toResults = async (page) => {
-      const tab = page.getByRole('tab', { name: /Chart/ });
-      if (await tab.isVisible().catch(() => false)) { await tab.click(); await page.waitForTimeout(400); }
-      await page.waitForSelector('.dz-chart .ch-svg', { timeout: 30_000 });
+      const old = page.getByRole('tab', { name: 'Original' });
+      await (await old.isVisible().catch(() => false) ? old : page.getByRole('tab', { name: 'Chart' })).click();
+      await page.waitForSelector('.ds-panel .ch-svg', { timeout: 30_000 });
       await page.waitForTimeout(4200); // let the toast go
     };
     return [
@@ -260,9 +260,9 @@ export const ROUTES = [
       { name: 'vintage-detail', path: '/vintage/vintage-beeton-doyley-rosette-6', wait: '.vin-source', only: 'desktop', prepare: settle(800) },
       { name: 'techniques', path: '/techniques', wait: '.vin-techs .vin-tech', prepare: settle(600) },
       { name: 'designer-vintage-layers', path: '/designer?kind=doily', wait: '.dz-rounds', only: 'desktop', prepare: addLayers },
-      { name: 'designer-after-beeton', path: '/designer?kind=doily&after=vintage-beeton-doyley-rosette-8', wait: '.dz-after .ch-svg', only: 'desktop', prepare: toResults },
-      { name: 'designer-after-priscilla', path: '/designer?kind=doily&after=vintage-priscilla-star-medallion-8', wait: '.dz-after .ch-svg', only: 'desktop', prepare: toResults },
-      { name: 'designer-vintage-surprise', path: '/designer?kind=doily&vintage=1&seed=18', wait: '.dz-controls', prepare: toResults },
+      { name: 'designer-after-beeton', path: '/designer?kind=doily&after=vintage-beeton-doyley-rosette-8', wait: '.dl-stage img', only: 'desktop', prepare: toResults },
+      { name: 'designer-after-priscilla', path: '/designer?kind=doily&after=vintage-priscilla-star-medallion-8', wait: '.dl-stage img', only: 'desktop', prepare: toResults },
+      { name: 'designer-vintage-surprise', path: '/designer?kind=doily&vintage=1&seed=18', wait: '.dl-stage img', prepare: toResults },
     ];
   })(),
   // layer builder: a layer opened with its automatic-sizing explanation; the "add a round" suggestions
@@ -271,7 +271,6 @@ export const ROUTES = [
     prepare: async (page) => {
       await page.locator('.dz-round__main').nth(3).click();
       await page.waitForSelector('.dz-sizing .dz-alt');
-      // desktop: scroll the layers pane only; phone: scroll the page to the layer list, below the sticky header
       await page.locator('.dz-round[data-open="true"]').evaluate(scrollToInPane);
       await page.waitForTimeout(400);
     },

@@ -55,6 +55,9 @@ export function RoundShapeBadge({ r }: { r: Pick<GeneratedRound, 'class' | 'afte
   return <ShapeBadge shape={r.class} />;
 }
 
+/** A round that cups or ruffles although it was not meant to. */
+const offFlat = (r?: Pick<GeneratedRound, 'class' | 'aim'>): boolean => !!r && (r.class === 'cup' || r.class === 'ruffle') && r.aim !== r.class;
+
 export interface LayerBuilderProps {
   layers: Layer[];
   spec: DoilySpec;
@@ -79,6 +82,10 @@ export interface LayerBuilderProps {
    */
   roundColor?: (round: GeneratedRound) => { hex: string; ink: string; name: string } | undefined;
   swatchPicker?: (layer: number, close: () => void) => ReactNode;
+  /** Every round is one line (name, trouble if there is any, width); what it is made of opens with its numbers. */
+  lines?: boolean;
+  /** The design asked for is still being made: a round that is not in `result` yet is on its way. */
+  waiting?: boolean;
 }
 
 function NumDisc({ r, color, onClick, open, label }: { r?: GeneratedRound; color?: { hex: string; ink: string; name: string }; onClick?: () => void; open?: boolean; label?: string }) {
@@ -94,7 +101,7 @@ function NumDisc({ r, color, onClick, open, label }: { r?: GeneratedRound; color
   return <span className="dz-num" data-colored={!!color} style={style} aria-hidden="true" title={color?.name}>{r?.number ?? '–'}</span>;
 }
 
-export function LayerBuilder({ layers, spec, plan, result, params, selected, onSelect, onChange, onAdd, yarnPerRound, yarnUnits = 'metric', order, insertMotif, roundColor, swatchPicker }: LayerBuilderProps) {
+export function LayerBuilder({ layers, spec, plan, result, params, selected, onSelect, onChange, onAdd, yarnPerRound, yarnUnits = 'metric', order, insertMotif, roundColor, swatchPicker, lines, waiting }: LayerBuilderProps) {
   const copy = useCopy();
   const [picking, setPicking] = useState<number | null>(null);
   const made = (i: number) => result.rounds.filter((r) => r.source === i);
@@ -106,7 +113,7 @@ export function LayerBuilder({ layers, spec, plan, result, params, selected, onS
     return m > 0 ? m : undefined;
   };
   return (
-    <div className="dz-stack">
+    <div className="dz-stack" data-lines={lines || undefined}>
       <ol className="dz-rounds" aria-label="Rounds, from the centre out">
         {layers.map((ly, i) => {
           const outs = made(i);
@@ -114,47 +121,76 @@ export function LayerBuilder({ layers, spec, plan, result, params, selected, onS
           const autos = outs.filter((r) => r.auto);
           const isOpen = selected === i;
           const anyAuto = main ? MOTIFS[ly.motif].params.some((d) => d.key in main.params && !(d.key in (ly.params ?? {}))) : false;
+          const flags = main && (
+            <>
+              {ly.locked && !lines && <Badge tone="outline"><LockIcon size={12} /> locked</Badge>}
+              {main.doubled && <Badge tone="info">×2 repeats</Badge>}
+              {main.span && main.span > 1 && <Badge tone="info">{outs.filter((r) => !r.auto).length} rounds</Badge>}
+              {MOTIFS[ly.motif].credit && <Badge tone="outline" title={`After ${MOTIFS[ly.motif].credit!.book}, ${MOTIFS[ly.motif].credit!.year}`}>{MOTIFS[ly.motif].credit!.year}</Badge>}
+              {MOTIFS[ly.motif].zone && <Badge tone="outline" title={MOTIFS[ly.motif].after}>{MOTIFS[ly.motif].zone}</Badge>}
+              {main.regroupedFrom && <Badge tone="info">{main.regroupedFrom} → {main.repeats} repeats</Badge>}
+            </>
+          );
+          const sum = main ? <>{copy(plainSentence(main.motif, main.params, main.repeats))}{anyAuto ? <span className="dz-why"> — chosen to lie flat</span> : <span className="dz-why"> — your numbers</span>}</> : waiting ? 'being worked out…' : 'could not be placed';
+          const yarn = layerYarn(outs), off = outs.find((r) => !r.auto && offFlat(r));
+          const name = `Round ${main?.number ?? i + 1}: ${MOTIFS[ly.motif].label}`;
           return (
             <li key={i} className="dz-round" data-open={isOpen} data-locked={!!ly.locked}>
               {autos.map((a) => (
                 <div key={a.number} className="dz-auto" title="Added automatically so the next motif has something to work into">
                   <NumDisc r={a} color={roundColor?.(a)} />
-                  <RoundGlyph entries={a.entries} repeats={a.repeats} tone={a.class === 'flat' ? 'flat' : 'off'} size={44} />
+                  {!lines && <RoundGlyph entries={a.entries} repeats={a.repeats} tone={a.class === 'flat' ? 'flat' : 'off'} size={44} />}
                   <span>{MOTIFS[a.motif].label} <span className="muted">— added: {MOTIFS[ly.motif].label.toLowerCase()} {REASON[a.autoReason ?? 'spaces']}</span></span>
-                  <RoundShapeBadge r={a} />
+                  {!lines ? <RoundShapeBadge r={a} /> : offFlat(a) && <RoundShapeBadge r={a} />}
                 </div>
               ))}
               <div className="dz-round__row">
                 <NumDisc r={main} color={main ? roundColor?.(main) : undefined} open={picking === i} label={`Round ${main?.number ?? i + 1}`}
                   onClick={swatchPicker ? () => setPicking(picking === i ? null : i) : undefined} />
-                <button type="button" className="dz-round__main" onClick={() => onSelect(isOpen ? null : i)} aria-expanded={isOpen} aria-label={`Round ${main?.number ?? i + 1}: ${MOTIFS[ly.motif].label}`}>
-                  {main && <RoundGlyph entries={(outs.filter((r) => !r.auto).pop() ?? main).entries} repeats={main.repeats} tone={main.class === 'flat' && !main.slackOnly ? 'flat' : 'off'} />}
-                  <span className="dz-round__text">
-                    <span className="dz-round__top">
+                <button type="button" className="dz-round__main" onClick={() => onSelect(isOpen ? null : i)} aria-expanded={isOpen} aria-label={!lines ? name : `${name}, ${main ? `${cm(2 * main.r)} across` : waiting ? 'being worked out' : 'could not be placed'}${off ? `, ${off.class === 'cup' ? 'cups' : 'ruffles'}` : ''}${ly.locked ? ', locked' : ''}`}>
+                  {lines ? (
+                    <>
                       <span className="dz-round__name">{copy(MOTIFS[ly.motif].label)}</span>
-                      {main && <RoundShapeBadge r={main} />}
-                      {ly.locked && <Badge tone="outline"><LockIcon size={12} /> locked</Badge>}
-                      {main?.doubled && <Badge tone="info">×2 repeats</Badge>}
-                      {main?.span && main.span > 1 && <Badge tone="info">{outs.filter((r) => !r.auto).length} rounds</Badge>}
-                      {MOTIFS[ly.motif].credit && <Badge tone="outline" title={`After ${MOTIFS[ly.motif].credit!.book}, ${MOTIFS[ly.motif].credit!.year}`}>{MOTIFS[ly.motif].credit!.year}</Badge>}
-                      {MOTIFS[ly.motif].zone && <Badge tone="outline" title={MOTIFS[ly.motif].after}>{MOTIFS[ly.motif].zone}</Badge>}
-                      {main?.regroupedFrom && <Badge tone="info">{main.regroupedFrom} → {main.repeats} repeats</Badge>}
-                    </span>
-                    <span className="dz-round__sum">
-                      {main ? <>{copy(plainSentence(main.motif, main.params, main.repeats))}{anyAuto ? <span className="dz-why"> — chosen to lie flat</span> : <span className="dz-why"> — your numbers</span>}</> : 'could not be placed'}
-                    </span>
-                  </span>
-                  {main && (
-                    <span className="dz-round__side">
-                      <span className="dz-round__dia" title="Running diameter after this round">{cm(2 * main.r)}</span>
-                      {layerYarn(outs) !== undefined && <span className="dz-round__yarn small muted" title="Yarn for this round (and any round added for it), your yarn">this round ≈ {formatLength(layerYarn(outs)!, yarnUnits)}</span>}
-                    </span>
+                      {ly.locked && <span className="dz-round__lock"><LockIcon size={14} /></span>}
+                      {off && <RoundShapeBadge r={off} />}
+                      <span className="dz-round__dia">{main ? cm(2 * main.r) : sum}</span>
+                    </>
+                  ) : (
+                    <>
+                      {main && <RoundGlyph entries={(outs.filter((r) => !r.auto).pop() ?? main).entries} repeats={main.repeats} tone={main.class === 'flat' && !main.slackOnly ? 'flat' : 'off'} />}
+                      <span className="dz-round__text">
+                        <span className="dz-round__top">
+                          <span className="dz-round__name">{copy(MOTIFS[ly.motif].label)}</span>
+                          {main && <RoundShapeBadge r={main} />}
+                          {flags}
+                        </span>
+                        <span className="dz-round__sum">{sum}</span>
+                      </span>
+                      {main && (
+                        <span className="dz-round__side">
+                          <span className="dz-round__dia" title="Running diameter after this round">{cm(2 * main.r)}</span>
+                          {yarn !== undefined && <span className="dz-round__yarn small muted" title="Yarn for this round (and any round added for it), your yarn">this round ≈ {formatLength(yarn, yarnUnits)}</span>}
+                        </span>
+                      )}
+                    </>
                   )}
                 </button>
               </div>
               {picking === i && swatchPicker && <div className="dz-swatchpick">{swatchPicker(i, () => setPicking(null))}</div>}
+              {lines && isOpen && !main && !waiting && (
+                <div className="dz-params">
+                  <p className="dz-blurb">There is no way to work this round here, so the pattern leaves it out. Another round before it, or other repeats, may make room for it.</p>
+                  <Button size="sm" icon="trash" className="dz-addbtn" onClick={() => { onChange(removeLayer(layers, i), 'remove round'); onSelect(null); }}>Remove this round</Button>
+                </div>
+              )}
               {isOpen && main && (
                 <LayerDetail
+                  head={lines && (
+                    <div className="dz-round__about">
+                      <RoundGlyph entries={(outs.filter((r) => !r.auto).pop() ?? main).entries} repeats={main.repeats} tone={main.class === 'flat' && !main.slackOnly ? 'flat' : 'off'} />
+                      <div><p>{sum}</p><p className="dz-round__top"><RoundShapeBadge r={main} />{flags}{yarn !== undefined && <span className="dz-round__yarn small muted">this round ≈ {formatLength(yarn, yarnUnits)}</span>}</p></div>
+                    </div>
+                  )}
                   i={i} layers={layers} spec={spec} plan={plan} result={result} main={main} params={params} onChange={onChange} onSelect={onSelect}
                   order={order} insertMotif={insertMotif}
                 />
@@ -175,8 +211,8 @@ const keepColor = (ly: Layer): { color?: string } => {
 };
 
 function LayerDetail({
-  i, layers, spec, plan, result, main, params, onChange, onSelect, order = MOTIF_ORDER, insertMotif = 'mesh',
-}: { i: number; layers: Layer[]; spec: DoilySpec; plan: Plan; result: GenerateResult; main: GeneratedRound; params: ParamSet; onChange: LayerBuilderProps['onChange']; onSelect: LayerBuilderProps['onSelect']; order?: MotifId[]; insertMotif?: MotifId }) {
+  head, i, layers, spec, plan, result, main, params, onChange, onSelect, order = MOTIF_ORDER, insertMotif = 'mesh',
+}: { /** what the closed line does not say */ head?: ReactNode; i: number; layers: Layer[]; spec: DoilySpec; plan: Plan; result: GenerateResult; main: GeneratedRound; params: ParamSet; onChange: LayerBuilderProps['onChange']; onSelect: LayerBuilderProps['onSelect']; order?: MotifId[]; insertMotif?: MotifId }) {
   const copy = useCopy();
   const ly = layers[i];
   const m = MOTIFS[ly.motif];
@@ -200,7 +236,8 @@ function LayerDetail({
   };
   return (
     <div className="dz-params">
-      <p className="dz-blurb">{copy(layerBlurb(ly.motif, main.params))}</p>
+      {head}
+      <p className="dz-blurb">{copy(layerBlurb(ly.motif, main.params).replace(/`/g, ''))}</p>
       {creditLine(ly.motif)}
       {m.zone && <p className="dz-zone">Zone: {m.zone.toLowerCase()} — {m.after}{m.leans && spec.mirror !== false ? ' · leans one way: turn mirror symmetry off to use it as designed' : ''}</p>}
       <div className="dz-detail__tools" role="group" aria-label={`Round ${main.number} tools`}>
@@ -225,10 +262,10 @@ function LayerDetail({
         </Select>
       )}
       {i > 0 && (
-        <Select label={order === MOTIF_ORDER ? 'Motif' : 'Round'} value={ly.motif} onChange={(e) => set({ ...keepColor(ly), motif: e.target.value as MotifId, locked: false, ...(ly.regroup ? { regroup: ly.regroup } : {}) }, 'change motif')}>
+        <Select label={order === MOTIF_ORDER ? 'Kind of round' : 'Round'} value={ly.motif} onChange={(e) => set({ ...keepColor(ly), motif: e.target.value as MotifId, locked: false, ...(ly.regroup ? { regroup: ly.regroup } : {}) }, 'change motif')}>
           {order === MOTIF_ORDER ? (
             <>
-              <optgroup label="Doily motifs">{order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{copy(MOTIFS[id].label)}</option>)}</optgroup>
+              <optgroup label="Kinds of round">{order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{copy(MOTIFS[id].label)}</option>)}</optgroup>
               <optgroup label="Vintage techniques (from old pattern books)">{[...VINTAGE_ORDER, ...CATALOGUE_ORDER, ...CATALOGUE3_LAYERS].map((id) => <option key={id} value={id}>{copy(MOTIFS[id].label)} — after {MOTIFS[id].credit!.book.replace(/^The /, '').split(/[:(]/)[0].trim()}</option>)}</optgroup>
             </>
           ) : <optgroup label="Mandala rounds">{order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{copy(MOTIFS[id].label)}</option>)}</optgroup>}
@@ -247,7 +284,7 @@ function LayerDetail({
       <div className="dz-sizing" aria-label="Automatic sizing">
         <div className="dz-sizing__head">
           <span className="dz-label">Numbers</span>
-          <span className="small muted">Auto = the solver picks the value that lies flattest. Tap an alternative to use it.</span>
+          <span className="small muted">Auto: the app picks the number that lies flattest. Tap another one to use it.</span>
         </div>
         {ex?.params.map((p) => {
           const def = m.params.find((d) => d.key === p.key)!;
@@ -303,9 +340,9 @@ function LayerDetail({
           <select className="ui-select" value={String(ly.regroup ?? '')} disabled={ly.locked}
             onChange={(e) => { const v = Number(e.target.value); const { regroup: _r, ...rest } = ly; set(v ? { ...rest, regroup: v } : rest, 'regroup repeats'); }}>
             <option value="">keep {below}</option>
-            {regroupTo.map((t) => <option key={t} value={t}>{below} → {t} ({t === below * 1.5 ? '×1.5' : t === below * 2 ? '×2' : 'a coarser count returns'})</option>)}
+            {regroupTo.map((t) => <option key={t} value={t}>{below} → {t} ({t === below * 1.5 ? '×1.5' : t === below * 2 ? '×2' : 'fewer again'})</option>)}
           </select>
-          <span className="small muted">The zone grammar's order rules: counts rise outward by ×2 or ×1.5, and a coarse count may return. Offered where the round below re-cuts into that many identical repeats.</span>
+          <span className="small muted">From a round on there may be twice as many repeats, or one and a half times as many, or fewer again. Offered where the round below can be divided that way.</span>
         </label>
       )}
       {i > 0 && (
