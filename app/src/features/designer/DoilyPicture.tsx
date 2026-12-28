@@ -47,14 +47,15 @@ export function printPicture(pattern: Pattern, params: ParamSet): string {
 }
 
 /* ---- on the cards ---- */
-const drawn = new Map<string, string | null>(), queue: (() => void)[] = [];
+interface Wish { wanted: () => boolean; draw: () => void }
+const drawn = new Map<string, string | null>(), queue: Wish[] = [];
 let busy = false;
-/** One after the other, each when the page has nothing else to do: a hundred of them take a few seconds together. */
+/** One after the other, the last that came into sight first, each when the page has nothing else to do: a hundred of them take a few seconds together. */
 function next() {
-  const f = queue.shift(); if (!f) { busy = false; return; }
-  busy = true;
-  const run = () => { f(); next(); }, idle = (window as unknown as { requestIdleCallback?: (f: () => void) => number }).requestIdleCallback;
-  if (idle) idle(run); else setTimeout(run, 0);
+  let w = queue.pop(); while (w && !w.wanted()) w = queue.pop();
+  busy = !!w; if (!w) return;
+  const run = () => { if (w.wanted()) w.draw(); next(); }, idle = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(run, { timeout: 400 }); else setTimeout(run, 0);
 }
 /** The small chart of a premade design, drawn from its own text once its card is in sight. */
 export function CardChart({ id, text }: { id: string; text: string | undefined }) {
@@ -63,7 +64,6 @@ export function CardChart({ id, text }: { id: string; text: string | undefined }
     if (src !== undefined || !text || !at.current || typeof IntersectionObserver === 'undefined') return undefined;
     let on = true;
     const draw = () => {
-      if (!on) return;
       if (!drawn.has(id)) {
         let s: string | null = null;
         // (always on paper, like the charts on the other cards of the app)
@@ -72,7 +72,7 @@ export function CardChart({ id, text }: { id: string; text: string | undefined }
       }
       setSrc(drawn.get(id));
     };
-    const seen = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { seen.disconnect(); queue.push(draw); if (!busy) next(); } }, { rootMargin: '120px' });
+    const seen = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { seen.disconnect(); queue.push({ wanted: () => on, draw }); if (!busy) next(); } }, { rootMargin: '120px' });
     seen.observe(at.current);
     return () => { on = false; seen.disconnect(); };
   }, [id, text, src]);

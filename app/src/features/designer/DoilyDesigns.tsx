@@ -47,10 +47,10 @@ const FIRST: readonly Premade[] = [
 /** A rebuild of a vintage piece; what the catalogue knows of the piece is added when it has loaded. */
 function rebuilt(pin: AfterPin, cat: Catalogue | null): Premade {
   const p = cat?.patterns.find((x) => x.slug === pin.slug), r = pin.recon, later = AFTER_PINS.filter((x) => x.slug === pin.slug).at(-1)?.id !== pin.id;
-  const say = p && (p.short.includes(':') ? p.short.split(':').slice(1).join(':').trim() : p.note);
+  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1), say = p && (p.short.includes(':') ? p.short.split(':').slice(1).join(':').trim() : p.note);
   return {
     id: pin.id, label: pin.label, group: 'after', sub: p ? `${shortBook(p.book)} ${p.year ?? ''}`.trim() : inShort(pin.id, r.spec.symmetry),
-    blurb: `${say ? `${say.replace(/\.?$/, '.')} ` : ''}Rebuilt from the app's own rounds, not the original: ${r.exact} of ${r.total} rounds exactly as written, ${r.technique} in the same technique.${later ? ' An earlier rebuild.' : ''}`,
+    blurb: `${say ? `${cap(say).replace(/\.?$/, '.')} ` : ''}Rebuilt from the app's own rounds, not the original: ${r.exact === r.total ? `all ${r.total} rounds exactly as written` : `${r.exact} of ${r.total} rounds exactly as written, ${r.technique} in the same technique`}.${later ? ' An earlier rebuild.' : ''}`,
     take: () => afterPick(pin.id, r),
   };
 }
@@ -59,6 +59,9 @@ export function premade(cat: Catalogue | null): Premade[] {
   const pins = cat ? afterPieces(cat).flatMap((p) => AFTER_PINS.filter((x) => x.slug === p.slug)) : AFTER_PINS;
   return [...FIRST, ...pins.map((p) => rebuilt(p, cat))];
 }
+const NAMES = new Set([...FIRST.map((p) => p.take({ lacy: 0 } as DesignerState).title), ...AFTER_PINS.map((p) => p.recon.spec.title)].filter(Boolean));
+/** The name the person gave; none, if the name came with a premade design. */
+export const ownTitle = (s: Pick<DesignerState, 'title'>): string => (NAMES.has(s.title) ? '' : s.title);
 export const usePremade = (cat: Catalogue | null): Premade[] => useMemo(() => premade(cat), [cat]);
 
 const GROUPS: readonly { value: Group; label: string; say: string }[] = [

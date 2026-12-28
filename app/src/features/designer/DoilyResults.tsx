@@ -1,6 +1,7 @@
 /** What the doily comes to: how it lies, the written pattern, the chart with its table of rounds, and the sheets to print. */
 import { PatternPanel, readText } from '@/app/PatternToRead';
 import { MOTIFS, type GenerateResult } from '@/core/generate';
+import type { Pattern } from '@/core/graph';
 import type { ParamSet } from '@/core/params';
 import { ChartSheet } from '@/features/chart/ChartSheet';
 import { ChartView } from '@/features/chart/ChartView';
@@ -13,8 +14,11 @@ import type { DesignYarn } from './yarn';
 export const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
 export const titleOf = (text: string): string => /^title: (.*)$/m.exec(text)?.[1] ?? 'Doily';
 
-/** How the whole doily lies, as sure as its least sure round. `bad`: some round cups or ruffles that was not meant to. */
-export function lying(result: Pick<GenerateResult, 'rounds'>): { words: string; bad: boolean } {
+/** How the whole doily lies, as sure as its least sure round. `bad`: some round cups or ruffles that was not meant to; `missed`: none does, although it was asked for. */
+export function lying(result: Pick<GenerateResult, 'rounds'>): { words: string; bad: boolean; missed: boolean } {
+  return { ...lies(result), missed: result.rounds.some((r) => r.aim !== 'flat') && !result.rounds.some((r) => r.class === 'cup' || r.class === 'ruffle') };
+}
+function lies(result: Pick<GenerateResult, 'rounds'>): { words: string; bad: boolean } {
   const off = result.rounds.filter((r) => r.class === 'cup' || r.class === 'ruffle'), stray = off.filter((r) => r.aim !== r.class);
   if (stray.length) return { words: stray[stray.length - 1].class === 'cup' ? 'cups' : 'ruffles', bad: true };
   if (off.length) return { words: off[off.length - 1].class === 'cup' ? 'Stands up as a bowl' : 'Flat, with a ruffled edge', bad: false };
@@ -47,11 +51,11 @@ function Facts({ result, params, yarn, repeats }: Shown) {
   </>);
 }
 
-export function Written({ ready, waiting, ...s }: Shown & { ready: boolean; waiting: boolean }) {
+export function Written({ ready, waiting, tried = 0, ...s }: Shown & { ready: boolean; waiting: boolean; /** designs tried so far for the next one */ tried?: number }) {
   const problems = s.result.diagnostics.length;
   return (
     <PatternPanel text={s.text} ready={ready} checked="Checked: every round counts out" words={words(s.terms)}
-      draft={waiting ? { badge: 'Working it out…', note: 'This is still the doily before. The new one is being worked out: a large one can take a minute or more.' }
+      draft={waiting ? { badge: 'Working it out…', note: `This is still the doily before. The new one is being worked out: a large one can take a minute or more.${tried > 1 ? ` ${tried} designs were tried so far.` : ''}` }
         : problems ? { badge: `${problems} problem${problems > 1 ? 's' : ''}`, note: 'The pattern has a problem: its rounds do not add up. Try another number for one of them.' }
           : { badge: 'The doily before', note: 'This is an earlier doily, not the one with your present settings.' }}
       terms={s.terms} termsPage="doily" onCopy={() => copyText(s.text)}
@@ -60,18 +64,20 @@ export function Written({ ready, waiting, ...s }: Shown & { ready: boolean; wait
 }
 
 export interface ChartTabProps {
-  result: GenerateResult; params: ParamSet;
+  result: GenerateResult; params: ParamSet; /** what is drawn */ pattern?: Pattern;
+  /** rounds of the pattern before the first of the design: the chain in the middle of an oval */ shift: number;
   /** the last round that is drawn, from 0 */ upto?: number; onUpto: (round: number) => void;
   /** the stitch that is marked */ highlight?: number;
   /** a round is chosen, from 0 */ onPick: (round: number) => void;
   /** leads to the round among the settings */ change?: { round: number; go: () => void };
 }
-export function ChartTab({ result, params, upto, onUpto, highlight, onPick, change }: ChartTabProps) {
+export function ChartTab({ result, params, pattern, shift, upto, onUpto, highlight, onPick, change }: ChartTabProps) {
   const copy = useCopy(), total = result.rounds.length, last = Math.min(upto ?? total - 1, total - 1), at = result.rounds[last];
-  if (!result.pattern) return <p className="ds-small">This design could not be written out as a pattern; see the notes under the picture.</p>;
+  const pick = (then: (round: number) => void) => (r: number) => then(Math.max(0, r - shift));
+  if (!pattern) return <p className="ds-small">This design could not be written out as a pattern; see the notes under the picture.</p>;
   return (<>
     <div className="dl-chart">
-      <ChartView pattern={result.pattern} params={params} showFlatness uptoRound={last < total - 1 ? last : undefined} highlightNode={highlight} onRoundClick={onPick} />
+      <ChartView pattern={pattern} params={params} showFlatness uptoRound={last < total - 1 ? last + shift : undefined} highlightNode={highlight} onRoundClick={pick(onPick)} />
     </div>
     {total > 0 && <Slider label="Build it up" min={1} max={total} value={last + 1} onChange={(v) => onUpto(v - 1)}
       format={(v) => `round ${v} of ${total}${at ? ` · ${copy(MOTIFS[at.motif].label)} · ${cm(2 * at.r)}` : ''}`} />}
@@ -86,21 +92,32 @@ export function ChartTab({ result, params, upto, onUpto, highlight, onPick, chan
     </section>
     <section className="dl-part" aria-label="Repeats and mirror lines">
       <h3>Repeats and mirror lines</h3>
-      <SymmetryPanel pattern={result.pattern} compact onSelectRound={onUpto} />
+      <SymmetryPanel pattern={pattern} compact onSelectRound={pick(onUpto)} />
     </section>
   </>);
 }
 
-/** What there is to know about how it lies: the first in sight, the others on request. */
-export function LieNotes({ list, bad }: { list: readonly string[]; bad: boolean }) {
+/** The notes on rounds that cup or ruffle and were not meant to, or were meant to and do not. */
+export function graveOf(result: Pick<GenerateResult, 'rounds' | 'warnings'>): string[] {
+  const { missed } = lying(result), stray = new Set(result.rounds.filter((r) => (r.class === 'cup' || r.class === 'ruffle' ? r.aim !== r.class : missed && r.aim !== 'flat')).map((r) => `Rnd ${r.number} `));
+  return result.warnings.filter((w) => stray.has(/^Rnd \d+ /.exec(w)?.[0] ?? ''));
+}
+/** So many of them stand under the picture without being asked for. */
+const IN_SIGHT = 2;
+/** What there is to know about how it lies: the grave ones in sight, the others on request. */
+export function LieNotes({ list, grave }: { list: readonly string[]; grave: readonly string[] }) {
+  const seen = grave.slice(0, IN_SIGHT), rest = list.filter((w) => !seen.includes(w));
+  return (<>
+    {seen.length > 0 && <NoteList list={seen} />}
+    {rest.length > 0 && <details className="dl-lie">
+      <summary><Icon name="alert" size={17} /> <span>{rest.length === 1 ? (seen.length ? 'One more note' : 'A note') : `${rest.length} ${seen.length ? 'more ' : ''}notes`} on how it lies <span className="ds-more">Read</span></span></summary>
+      <NoteList list={rest} />
+    </details>}
+  </>);
+}
+export function NoteList({ list }: { list: readonly string[] }) {
   const copy = useCopy();
-  if (!list.length) return null;
-  return (
-    <details className="dl-lie" open={bad || undefined}>
-      <summary><Icon name="alert" size={17} /> <span>{list.length === 1 ? 'A note' : `${list.length} notes`} on how it lies <span className="ds-more">Read</span></span></summary>
-      <ul className="dz-warn">{list.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{copy(w)}</span></li>)}</ul>
-    </details>
-  );
+  return <ul className="dz-warn">{list.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{copy(w)}</span></li>)}</ul>;
 }
 
 /* ---- on paper ---- */
@@ -123,5 +140,5 @@ export function PatternSheet({ picture, ...s }: Shown & { picture: string }) {
     </div>
   );
 }
-export const ChartPaper = ({ result, params, text, terms }: Pick<Shown, 'result' | 'params' | 'text' | 'terms'>) => (result.pattern
-  ? <ChartSheet className="dl-sheet" pattern={result.pattern} params={params} terms={terms} title={titleOf(text)} note={`Begin in the middle. ${result.stats.rounds} rounds, about ${cm(result.stats.diameterMm)} across.`} /> : null);
+export const ChartPaper = ({ result, pattern, params, text, terms }: Pick<Shown, 'result' | 'params' | 'text' | 'terms'> & { pattern?: Pattern }) => (pattern
+  ? <ChartSheet className="dl-sheet" pattern={pattern} params={params} terms={terms} title={titleOf(text)} note={`Begin in the middle. ${result.stats.rounds} rounds, about ${cm(result.stats.diameterMm)} across.`} /> : null);

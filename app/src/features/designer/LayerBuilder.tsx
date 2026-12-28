@@ -237,7 +237,7 @@ function LayerDetail({
   return (
     <div className="dz-params">
       {head}
-      <p className="dz-blurb">{copy(layerBlurb(ly.motif, main.params))}</p>
+      <p className="dz-blurb">{copy(layerBlurb(ly.motif, main.params).replace(/`/g, ''))}</p>
       {creditLine(ly.motif)}
       {m.zone && <p className="dz-zone">Zone: {m.zone.toLowerCase()} — {m.after}{m.leans && spec.mirror !== false ? ' · leans one way: turn mirror symmetry off to use it as designed' : ''}</p>}
       <div className="dz-detail__tools" role="group" aria-label={`Round ${main.number} tools`}>
