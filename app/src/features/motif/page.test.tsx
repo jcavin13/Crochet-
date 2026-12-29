@@ -26,6 +26,7 @@ import { checkInputKey, runCheck, type CheckState } from './layout/projectCheck'
 import { readMotifs, SIM_MAX, troubleOf } from './layout/ProjectResults';
 import { Sheet } from './layout/Results';
 import { FILTERS as LAYOUT_FILTERS } from './layout/Start';
+import { inItsColours } from './layout/steps';
 import type { Planner } from './layout/usePlanner';
 import { plainly } from './layout/words';
 import { pictured, pictureOf } from './pictures';
@@ -144,6 +145,10 @@ describe('squares laid out', () => {
     const make = text(laidOut(demo('granny-3x3'), 'make')); expect(make).toContain('0 of 9 made'); expect(make).toContain('My speed'); expect(make).toContain('Look at the project sheet');
     expect(text(laidOut(demo('granny-3x3'), 'yarn'))).toContain('Where it goes'); const saved = laidOut(demo('granny-3x3'), 'saved'); expect(text(saved)).toContain('My layouts'); expect(button(saved, 'Duplicate this one')).toHaveLength(1); expect(button(saved, 'Delete Granny 3 × 3 (join as you go)')).toHaveLength(1);
     const spec = demo('granny-3x3'), sheet = text(renderToStaticMarkup(<Sheet plan={planLayout(spec, samples, P)} check={checkOf(spec).check} />)); for (const w of ['Project sheet', 'Make', 'Yarn', 'Motif pattern', 'Joining: Join as you go', 'Border (checked)']) expect(sheet).toContain(w);
+  });
+  it('motifs in the colours they were designed in are said to be so, and take the colours of the layout on request', () => {
+    const plain = applyTemplate(PROJECT_TEMPLATES[0], DEFAULT_SPEC, samples), html = laidOut(plain, 'change', { pending: true }); expect(button(html, 'Use them in the motifs too')).toHaveLength(1);
+    const now = inItsColours(plain, planLayout(plain, samples, P)); expect(now.kinds.A.designs[0].colorways.length).toBeGreaterThan(1); expect(button(laidOut(now, 'change', { pending: true }), 'Use them in the motifs too')).toHaveLength(0);
   });
   it('a motif that is no longer anywhere leaves its places empty, and the page stands', () => {
     const lost = { ...demo('mismatch') }; expect(text(laidOut(lost, 'change', { pending: true }))).toContain('Which motifs');

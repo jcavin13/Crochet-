@@ -408,7 +408,25 @@ function CompatList({ plan, tray, onEditMotif, replace }: { plan: LayoutPlan; tr
 
 /* ------------------------------------------------------------------ colours */
 
-export function ColoursStep({ spec, commit }: { spec: LayoutSpec; commit: Commit }) {
+/** The motifs of a plan, each with the place it is for; also those the plan chose where nothing was chosen. */
+function motifsInUse(plan: LayoutPlan): { kind: string; design: MotifDesign }[] {
+  const out: { kind: string; design: MotifDesign }[] = [];
+  for (const [k, a] of Object.entries(plan.spec.kinds)) for (const u of a.designs) if (plan.designs[u.id] && !out.some((x) => x.design.id === u.id)) out.push({ kind: k, design: plan.designs[u.id] });
+  for (const s of plan.slots) { const d = plan.placements[s.id]?.design; if (d && plan.designs[d] && !out.some((x) => x.design.id === d)) out.push({ kind: s.base, design: plan.designs[d] }); }
+  return out;
+}
+/** Motifs that have the colours they were designed in get some out of the colours of the layout. */
+export function inItsColours(s: LayoutSpec, plan: LayoutPlan): LayoutSpec {
+  const kinds = { ...s.kinds };
+  for (const { kind, design } of motifsInUse(plan)) {
+    const cur = kinds[kind] ?? { designs: [{ id: design.id!, weight: 1, colorways: [] }], blocks: 'checkerboard' as BlockRule };
+    kinds[kind] = { ...cur, designs: cur.designs.map((u) => (u.id === design.id && !u.colorways.length ? { ...u, colorways: generateColorways(design, s.palette, { kind: 'rotate', count: 4, seed: 1, outer: s.join.color }) } : u)) };
+  }
+  return { ...s, kinds, paint: {} };
+}
+
+export function ColoursStep({ spec, commit, plan }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan }) {
+  const asDesigned = motifsInUse(plan).some(({ kind, design }) => !spec.kinds[kind]?.designs.find((u) => u.id === design.id)?.colorways.length);
   const pal = spec.palette, setPalette = (palette: MotifColor[]) => commit((s) => ({ ...s, palette }));
   return (
     <div className="ml-stack">
@@ -419,6 +437,7 @@ export function ColoursStep({ spec, commit }: { spec: LayoutSpec; commit: Commit
             <span className="mo-ready__bar" aria-hidden="true">{p.colors.map((c) => <i key={c.hex} style={{ background: c.hex }} />)}</span><span className="mo-ready__name">{p.name}</span></button></li>)}
         </ul>
       </div>
+      {asDesigned && <div className="ml-note"><span className="small">The motifs still have the colours they were designed in; these are for the joins and the border.</span><Button size="sm" variant="primary" onClick={() => commit((x) => inItsColours(x, plan))}>Use them in the motifs too</Button></div>}
       <div className="ui-field">
         <FieldLabel>Your colours</FieldLabel>
         <ul className="ml-palette">
@@ -440,13 +459,7 @@ export function ColoursStep({ spec, commit }: { spec: LayoutSpec; commit: Commit
 
 /** Each motif in several sets of colours. */
 export function ColourwaysStep({ spec, commit, plan, brush, setBrush }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; brush: Brush; setBrush: (b: Brush) => void }) {
-  const inUse = useMemo(() => {
-    const out: { kind: string; design: MotifDesign }[] = [];
-    for (const [k, a] of Object.entries(plan.spec.kinds)) for (const u of a.designs) if (plan.designs[u.id] && !out.some((x) => x.design.id === u.id)) out.push({ kind: k, design: plan.designs[u.id] });
-    // defaults the plan chose
-    for (const s of plan.slots) { const d = plan.placements[s.id]?.design; if (d && plan.designs[d] && !out.some((x) => x.design.id === d)) out.push({ kind: s.base, design: plan.designs[d] }); }
-    return out;
-  }, [plan]);
+  const inUse = useMemo(() => motifsInUse(plan), [plan]);
   return (
     <div className="ml-stack">
       <p className="ds-small">The same motif in several sets of your colours. Tap one to choose the colour of each round.</p>
