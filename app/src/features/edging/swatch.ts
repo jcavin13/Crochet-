@@ -1,9 +1,10 @@
 /** What the page shows of an edging: how many repeats its picture has, and which rows of the pattern each line of the settings stands for. */
 import { LAYERS, generateEdging, planRows, type EdgingResult, type EdgingRow, type EdgingSpec, type LayerKind, type LengthSpec } from '@/core/edging';
 import type { ParamSet } from '@/core/params';
+import { getChartLayout } from '@/features/chart/ChartView';
 
 /** The picture is about this many times as long as it is deep: long and low, and still large enough to tell a dc from a chain on a phone. */
-const LONG = 2.1, LONG_ACROSS = 1.6;
+const LONG = 2.1, LONG_ACROSS = 1.6, LOW = 1.3;
 /** A narrow repeat is seen at least so often, so that one sees it repeat. */
 const NARROW = 6, OFTEN = 3;
 
@@ -22,7 +23,14 @@ export function swatchLength(spec: EdgingSpec, { repeatMm, repeatWidth, repeats,
   const least = spec.crosswise || repeatWidth <= NARROW ? OFTEN : 2 * repeatMm > 4 * deep ? 1 : 2;
   return { mode: 'repeats', repeats: Math.min(Math.max(n, least), repeats || 1) };
 }
-export const swatchOf = (spec: EdgingSpec, stats: EdgingResult['stats'], params: ParamSet): EdgingResult => generateEdging({ ...spec, length: swatchLength(spec, stats) }, params, { yarnPerRepeat: false });
+export function swatchOf(spec: EdgingSpec, stats: EdgingResult['stats'], params: ParamSet): EdgingResult {
+  const of = (length: LengthSpec) => generateEdging({ ...spec, length }, params, { yarnPerRepeat: false }), length = swatchLength(spec, stats), s = of(length);
+  if (length.mode !== 'repeats' || length.repeats >= (stats.repeats || 1) || !s.pattern) return s;
+  // (some rows are drawn deeper than they lie, rings among them: a few more repeats, then, or the strip would stand on end)
+  let b; try { b = getChartLayout(s.pattern, params).bounds; } catch { return s; }
+  const w = b.maxX - b.minX, h = b.maxY - b.minY, long = spec.crosswise ? h / w : w / h;
+  return long >= LOW ? s : of({ mode: 'repeats', repeats: Math.min(Math.ceil((length.repeats * LONG_ACROSS) / long), stats.repeats) });
+}
 
 /** The swatch is the whole edging. */
 export const isWhole = (swatch: EdgingResult, whole: EdgingResult): boolean => swatch.stats.rows === whole.stats.rows && swatch.stats.repeats === whole.stats.repeats && swatch.stats.foundation === whole.stats.foundation;
@@ -52,11 +60,14 @@ const layerRows = (kind: LayerKind, params: EdgingResult['chosen'][number]['para
 /** "3", "2 to 6" */
 export const numbers = (rows: readonly EdgingRow[]): string => (!rows.length ? '' : rows.length === 1 ? `${rows[0].number}` : `${rows[0].number} to ${rows[rows.length - 1].number}`);
 
-/** How the whole strip lies: as its last row that does not keep the length. */
-export function lying({ rows }: Pick<EdgingResult, 'rows'>): { words: string; bad: boolean } {
+/** How the whole strip lies: as its last row that does not keep the length; or its edge is too deep for the rows that carry it. */
+export function lying({ rows, warnings }: Pick<EdgingResult, 'rows' | 'warnings'>): { words: string; bad: boolean } {
   const off = rows.filter((r) => r.class !== 'flat'), last = off[off.length - 1];
-  return !last ? { words: 'Lies flat', bad: false } : { words: last.class === 'ruffle' ? 'waves' : 'pulls in', bad: true };
+  if (last) return { words: last.class === 'ruffle' ? 'waves' : 'pulls in', bad: true };
+  return warnings.some((w) => w.includes('it will flop over')) ? { words: 'flops over', bad: true } : { words: 'Lies flat', bad: false };
 }
+/** What there is to know that the warnings do not say already. */
+export const notesOf = ({ notes, warnings }: Pick<EdgingResult, 'notes' | 'warnings'>): string[] => notes.filter((n) => !warnings.includes(n));
 export const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
 export const pct = (e: number) => `${e >= 0 ? '+' : '−'}${Math.abs(Math.round(e * 100))} %`;
 export const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;

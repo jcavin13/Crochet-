@@ -91,7 +91,7 @@ function CrosswiseEditor({ c, insertion, onChange, copy }: { c: CrosswiseParams;
 
 /** What each way of giving the length means. The corners are what one cannot see from the word. */
 const SAYS: Record<LengthSpec['mode'], string> = {
-  repeats: 'So many times the same.', cm: 'As many whole repeats as come nearest to it.',
+  repeats: 'The same, worked so many times.', cm: 'As many whole repeats as come nearest to it.',
   frame: 'Goes round a cloth of this size: every side whole repeats, the corners turned.', square: 'A straight strip, eased round a square cloth.',
 };
 function LengthControls({ spec, result, setLength }: { spec: EdgingSpec; result: EdgingResult; setLength: (l: LengthSpec) => void }) {
@@ -111,8 +111,8 @@ function LengthControls({ spec, result, setLength }: { spec: EdgingSpec; result:
     <p className="ds-small">{corners ?? SAYS[L.mode]}</p>
   </>);
 }
-const lengthNow = ({ length: L }: EdgingSpec, { stats: s }: EdgingResult): string =>
-  (L.mode === 'frame' ? `round ${L.widthCm} × ${L.heightCm} cm` : L.mode === 'square' ? `round a square of ${L.sideCm} cm` : `${cm(s.lengthMm)}, ${count(s.repeats, 'repeat')}`);
+const lengthNow = ({ length: L }: EdgingSpec, { stats: s, spec }: EdgingResult): string =>
+  (L.mode === 'frame' ? `round ${L.widthCm} × ${L.heightCm} cm` : L.mode === 'square' ? `round a square of ${L.sideCm} cm` : `${cm(s.lengthMm)}, ${count(s.repeats, spec.crosswise && spec.kind === 'edging' ? 'shape' : 'repeat')}`);
 
 /** Which line of the rows is open: Row 1, a body row by its place, or the last one. */
 export type OpenRow = 'heading' | 'edge' | number | null;
@@ -132,7 +132,8 @@ function Line({ no, name, side, off, open, onOpen, children }: { no: string; nam
 }
 /** A row that comes by itself. */
 const Info = ({ no, children }: { no: string; children: ReactNode }) => <li className="eg-row eg-row--info"><span className="eg-row__no"><span className="visually-hidden">Row </span>{no}</span><span className="eg-row__name">{children}</span></li>;
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** (short words of stitches stay as they are written everywhere: "dc row") */
+export const cap = (s: string) => (/^[^aeiou\s]+(?=[\s-]|$)/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1));
 const offOf = (rows: readonly EdgingRow[]) => rows.find((r) => r.class !== 'flat');
 /** What a row does, without "Row 3 —" before it: the line says that. */
 const explained = (r?: EdgingRow) => (r ? cap(r.explain.replace(/^Rows? [\d-]+ — /, '')) : undefined);

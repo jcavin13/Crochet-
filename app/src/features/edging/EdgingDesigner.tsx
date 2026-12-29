@@ -20,7 +20,7 @@ import { Designs } from './EdgingDesigns';
 import { EdgingPicture, printPicture } from './EdgingPicture';
 import { About, BeforeYouStart, ChartPaper, ChartTab, In3D, partOf, PatternSheet, sizeLine, Warnings, Written } from './EdgingResults';
 import { initialState, paramsOf, surprise, type EdgingUiState } from './state';
-import { lying, rowsByLayer, swatchOf, titleOf } from './swatch';
+import { lying, notesOf, rowsByLayer, swatchOf, titleOf } from './swatch';
 
 /** What to make, each with a small drawing: the side one sews on is straight. */
 const pic = (d: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none" stroke="#b5573f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`)}`;
@@ -105,7 +105,7 @@ export function EdgingDesigner({ state, setState: store, tab: first = 'change' }
           onNewSeed={random ? () => load(surprise(state, state.seed + 1)) : undefined} onUndo={undo} onStartOver={() => load(initialState)} />}
         <FrozenNote chosen={shown} />
         {!made.error && <Warnings list={result.warnings} copy={copy} onRows={result.rows.length ? toRows : undefined} />}
-        {!made.error && <About blurb={preset?.blurb} notes={result.notes} copy={copy} />}
+        {!made.error && <About blurb={preset?.blurb} notes={notesOf(result)} copy={copy} />}
       </>}
       designs={<Designs now={random ? undefined : state.presetId} onPick={pickDesign} copy={copy} />}
       tab={tab} onTab={setTab} tabs={[

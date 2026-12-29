@@ -10,19 +10,21 @@ import { copyText } from '@/features/designer/DoilyDesigner';
 import { formatLength, type DesignYarn } from '@/features/designer/yarn';
 import type { Terms } from '@/store';
 import { Badge, Button, Icon, SegmentedControl, ShapeBadge } from '@/ui';
-import { cm, count, isWhole, lying, pct, titleOf } from './swatch';
+import { cm, count, isWhole, lying, notesOf, pct, titleOf } from './swatch';
 
 const SimView = lazy(() => import('@/features/sim/SimView').then((m) => ({ default: m.SimView })));
 type Copy = (s: string) => string;
 export interface Shown { result: EdgingResult; params: ParamSet; text: string; terms: Terms; yarn: DesignYarn; copy: Copy }
 
-/** "3 rows · 11.8 cm long, 1.1 cm deep" */
-export const sizeLine = ({ stats: s }: EdgingResult): string => `${count(s.rows, 'row')} · ${cm(s.lengthMm)} long, ${cm(s.depthMm)} deep`;
+/** "3 rows · 11.8 × 1.1 cm": it has to fit beside the little picture too; which is which stands under "What it takes" */
+export const sizeLine = ({ stats: s }: EdgingResult): string => `${count(s.rows, 'row')} · ${(s.lengthMm / 10).toFixed(1)} × ${cm(s.depthMm)}`;
+/** What a repeat is called where the length is chosen. */
+const repeats = (n: number, { crosswise, kind }: EdgingResult['spec']) => count(n, crosswise && kind === 'edging' ? 'shape' : 'repeat');
 /** What the few repeats of the picture and of the chart are a part of; nothing, if they are all there is. */
 export function partOf(swatch: EdgingResult, result: EdgingResult): string | undefined {
   const s = swatch.stats, w = result.stats;
   if (isWhole(swatch, result)) return undefined;
-  return s.sides ? 'A small frame, to show the corners' : `${s.repeats} of ${count(w.repeats, 'repeat')}`;
+  return s.sides ? 'A small frame, to show the corners' : `${s.repeats} of ${repeats(w.repeats, result.spec)}`;
 }
 
 /* ---- what there is to know ---- */
@@ -67,7 +69,7 @@ function Facts({ result, params, yarn }: Shown) {
     <dl className="ds-facts">
       <dt>Length</dt><dd><strong>{cm(s.lengthMm)}</strong> (estimated), on a chain of {s.chains}</dd>
       <dt>Depth</dt><dd>{cm(s.depthMm)}, {count(s.rows, 'row')}</dd>
-      <dt>Repeat</dt><dd>{s.repeatWidth} {result.spec.crosswise ? 'rows' : 'stitches'}, {cm(s.repeatMm)}; {count(s.repeats, 'repeat')}</dd>
+      <dt>Repeat</dt><dd>{s.repeatWidth} {result.spec.crosswise ? 'rows' : 'stitches'}, {cm(s.repeatMm)}; {repeats(s.repeats, result.spec)}</dd>
       <dt>Yarn and hook</dt><dd>{params.label}</dd>
       <dt>Yarn needed</dt><dd>{yarn.value} ({yarn.hint}){s.yarnPerRepeatM > 0 && `, ${formatLength(s.yarnPerRepeatM, yarn.units)} for a repeat`}</dd>
       <dt>It lies</dt><dd>{how.bad ? `not flat: it ${how.words}` : 'flat'}</dd>
@@ -114,7 +116,7 @@ function RowCheck({ result, copy }: Pick<Shown, 'result' | 'copy'>) {
 }
 /** Under the chart of a few repeats: what it is, and what the pattern works. */
 function caption(swatch: EdgingResult, { spec, stats: w }: EdgingResult): string {
-  const s = swatch.stats, n = count(s.repeats, 'repeat');
+  const s = swatch.stats, n = repeats(s.repeats, spec);
   if (spec.crosswise) return `Chart of ${n} (${s.rows} rows across a band of ${s.foundation} sts); the pattern works ${w.sides ? `${w.sides[0]} × ${w.sides[1]} a side, the corners turned in short rows` : w.repeats}.`;
   if (s.sides) return `Chart of a small frame (${s.sides[0]} × ${s.sides[1]} repeats a side, each row turned at the four mitred corners); the pattern works ${w.sides?.[0]} × ${w.sides?.[1]}.`;
   return `Chart of ${n} (${s.foundation} sts); the pattern works ${w.repeats}.`;
@@ -125,7 +127,7 @@ export function ChartTab({ result, swatch, pattern, params, copy, whole, onWhole
     {!drawn ? <p className="ds-small">This design could not be written out as a pattern; see the notes under the picture.</p> : <>
       {part && <SegmentedControl<'few' | 'whole'> label="How much of it" value={whole ? 'whole' : 'few'} onChange={(v) => onWhole(v === 'whole')} options={[{ value: 'few', label: swatch.stats.sides ? 'A small frame' : 'A few repeats' }, { value: 'whole', label: result.stats.sides ? 'The whole frame' : 'The whole length' }]} />}
       <div className="eg-chart"><ChartView key={full ? 'whole' : 'few'} pattern={drawn} params={params} /></div>
-      <p className="ds-small">{full ? `Chart of the whole edging: ${count(result.stats.repeats, 'repeat')}, ${cm(result.stats.lengthMm)}.${part ? ' Zoom in to see the stitches.' : ''}` : caption(swatch, result)}{result.spec.crosswise && ' It is drawn upright, as it is worked: the straight side is at one side of the chart.'}</p>
+      <p className="ds-small">{full ? `Chart of the whole ${result.spec.kind}: ${repeats(result.stats.repeats, result.spec)}, ${cm(result.stats.lengthMm)}.${part ? ' Zoom in to see the stitches.' : ''}` : caption(swatch, result)}{result.spec.crosswise && ' It is drawn upright, as it is worked: the straight side is at one side of the chart.'}</p>
     </>}
     {result.rows.length > 0 && <RowCheck result={result} copy={copy} />}
   </>);
@@ -134,7 +136,7 @@ export function ChartTab({ result, swatch, pattern, params, copy, whole, onWhole
 export function In3D({ swatch, params }: { swatch: EdgingResult; params: ParamSet }) {
   if (!swatch.pattern) return <p className="ds-small">There is no 3D view of this design: its pattern could not be written.</p>;
   return (<>
-    <p className="ds-small">{swatch.stats.sides ? 'The small frame of the chart' : `${count(swatch.stats.repeats, 'repeat')}`}, blocked: pinned out flat from the chart. It is an estimate, not a photograph.</p>
+    <p className="ds-small">{swatch.stats.sides ? 'The small frame of the chart' : repeats(swatch.stats.repeats, swatch.spec)}, blocked: pinned out flat from the chart. It is an estimate, not a photograph.</p>
     <div className="eg-sim"><Suspense fallback={<p className="ds-small">Loading the 3D view…</p>}><SimView pattern={swatch.pattern} params={params} blocked controls /></Suspense></div>
   </>);
 }
@@ -146,7 +148,7 @@ export function BeforeYouStart({ result, params, copy }: Pick<Shown, 'result' | 
     <p>About {cm(s.lengthMm)} long and {cm(s.depthMm)} deep in {params.label}. That is an estimate from usual stitch sizes: make a swatch if the length matters.</p>
     {how.bad ? <p><strong>It does not lie flat: it {how.words}.</strong></p> : <p>It lies flat.</p>}
     {result.warnings.some(isGrave) && <NoteList list={result.warnings.filter(isGrave)} copy={copy} />}
-    {result.notes.map((n) => <p key={n}>{copy(n)}</p>)}
+    {notesOf(result).map((n) => <p key={n}>{copy(n)}</p>)}
   </>);
 }
 export function PatternSheet({ picture, part, ...s }: Shown & { picture: string; part?: string }) {
@@ -157,7 +159,7 @@ export function PatternSheet({ picture, part, ...s }: Shown & { picture: string;
       <p><strong>About {cm(w.lengthMm)} long and {cm(w.depthMm)} deep, {count(w.rows, 'row')}, {count(w.repeats, 'repeat')}.</strong> {how.bad ? `It ${how.words}: see the notes.` : 'It lies flat.'}</p>
       <p>{s.params.label}. Yarn: {s.yarn.value}. Size and yarn are estimates from usual stitch sizes: make a swatch. Written in {s.terms} terms.</p>
       {picture && <figure><img src={picture} alt="" />{part && <figcaption>{part}</figcaption>}</figure>}
-      {result.notes.map((n) => <p key={n} className="eg-sheet__note">{copy(n)}</p>)}
+      {notesOf(result).map((n) => <p key={n} className="eg-sheet__note">{copy(n)}</p>)}
       {r.before.map((t) => <p key={t} className="eg-sheet__note">{t}</p>)}
       {r.parts.map((p, i) => <section key={i}><h2>{p.name ?? 'The rows'}</h2>
         {p.lead.map((t) => <p key={t} className="eg-sheet__note">{t}</p>)}
