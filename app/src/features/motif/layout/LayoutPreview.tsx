@@ -423,8 +423,8 @@ function drawPlan(plan: LayoutPlan, overlay: Overlay, showOff: boolean, selected
 /** Standalone SVG text of the preview (computed overlay styles inlined). */
 export function exportSvg(svg: SVGSVGElement, plan: LayoutPlan): string {
   const clone = svg.cloneNode(true) as SVGSVGElement;
-  const src = svg.querySelectorAll('[class]');
-  const dst = clone.querySelectorAll('[class]');
+  // (the numbers have no class of their own, only the group they are in)
+  const styled = '[class], .ml-ov-num *', src = svg.querySelectorAll(styled), dst = clone.querySelectorAll(styled);
   src.forEach((el, i) => {
     const cs = getComputedStyle(el);
     const d = dst[i] as SVGElement;

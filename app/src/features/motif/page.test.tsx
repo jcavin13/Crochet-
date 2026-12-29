@@ -10,6 +10,7 @@ import { readText, shortWords } from '@/app/PatternToRead';
 import { designMotif, MOTIF_PALETTES, MOTIF_PRESETS, presetById, randomMotif, type MotifSpec } from '@/core/motif';
 import { applyTemplate, checkProject, DEFAULT_SPEC, initialPlanner, newProject, planLayout, PROJECT_TEMPLATES, sampleMotifs, type LayoutSpec } from '@/core/motif/layout';
 import { designInTerms } from '@/core/notation';
+import { PROJECT_MAX_NODES } from '@/core/sim';
 import { paramSetById } from '@/core/params';
 import { useSettings, type Terms } from '@/store';
 import { layoutMark, squareMark } from './cards';
@@ -22,7 +23,7 @@ import { lying } from './design/words';
 import { LAYOUT_DEMO_BY_ID } from './layout/demos';
 import { LayoutPage, type LayoutTabName } from './layout/LayoutTab';
 import { checkInputKey, runCheck, type CheckState } from './layout/projectCheck';
-import { readMotifs, troubleOf } from './layout/ProjectResults';
+import { readMotifs, SIM_MAX, troubleOf } from './layout/ProjectResults';
 import { Sheet } from './layout/Results';
 import { FILTERS as LAYOUT_FILTERS } from './layout/Start';
 import type { Planner } from './layout/usePlanner';
@@ -147,6 +148,7 @@ describe('squares laid out', () => {
   it('a motif that is no longer anywhere leaves its places empty, and the page stands', () => {
     const lost = { ...demo('mismatch') }; expect(text(laidOut(lost, 'change', { pending: true }))).toContain('Which motifs');
   });
+  it('knows what the 3D view takes', () => { expect(SIM_MAX).toBe(PROJECT_MAX_NODES); });
   it('only what is wrong is marked on the picture without being asked for', () => {
     expect(troubleOf(new Map([['1|2', 'fit'], ['2|3', 'words']]))).toBeUndefined(); expect([...troubleOf(new Map([['1|2', 'fit'], ['2|3', 'error']]))!.keys()]).toEqual(['2|3']);
   });

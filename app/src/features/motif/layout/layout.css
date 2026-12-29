@@ -294,5 +294,6 @@ circle.ml-ov-fit.is-words { fill: var(--ink-3); stroke: none; }
 @media screen { body > .ml-sheet { display: none; } }
 @media print {
   body.ml-paper > .ml-sheet { --ink: #000; --ink-2: #333; --ink-3: #555; --surface: #fff; --surface-2: #fff; --bg-sunk: #fff; --border: #999; --border-strong: #777; max-width: none; padding: 0; border: 0; color: #000; }
+  .ml-sheet .ml-dot { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   body.ml-paper .ml-code { max-height: none; overflow: visible; padding: 0; }
 }

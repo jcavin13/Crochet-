@@ -99,7 +99,7 @@
 .mo-page .ds-corner .ui-seg { flex-direction: column; }
 .mo-page .ds-corner .ui-seg__opt { padding-inline: 10px; }
 /* (a square is as wide as it is high: it stands beside the two words, not under them) */
-.mo-stage[data-view] { padding-left: 80px; padding-right: 14px; }
+.mo-stage[data-view] { padding-left: calc(4.6rem + 8px); padding-right: 14px; }
 /* in dark mode yarn stands on a ground of middle tone (decision 165) */
 :root[data-theme="dark"] .mo-stage:not([data-view="chart"]) { background: radial-gradient(circle at 50% 40%, #837a6c, #71685b 65%, #5d554a); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mo-stage:not([data-view="chart"]) { background: radial-gradient(circle at 50% 40%, #837a6c, #71685b 65%, #5d554a); } }

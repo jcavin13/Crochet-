@@ -144,7 +144,7 @@ export function Sheet({ plan, check, picture: ref }: { plan: LayoutPlan; check?:
   const used = [...new Set(plan.totals.rows.map((r) => r.design))].map((id) => plan.designs[id]).filter(Boolean);
   const j = plan.joining;
   return (
-      <article className="ml-sheet" aria-label="Project sheet">
+      <article className="ml-sheet" aria-label="Project sheet"><style>{'@page { margin: 14mm; }'}</style>
         <header className="ml-sheet__head">
           <div>
             <span className="ml-label">Project sheet</span>
@@ -208,7 +208,7 @@ export function Sheet({ plan, check, picture: ref }: { plan: LayoutPlan; check?:
           {ok && check!.guide.length > 0
             ? check!.guide.map((g, i) => <p key={i} className="small"><b>{g.label}</b> ({g.names}){g.text ? <>: <span className="ml-sheet__rnd">{words(g.text)}</span></> : '.'}</p>)
             : j.jaygRounds.map((r) => <p key={r.design + r.sides} className="small"><b>Last round, {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {words(r.text)}</p>)}
-          {ok && check!.emit.fallbacks.map((f, i) => <p key={`f${i}`} className="small"><b>Not checked ({f.what}):</b> {f.why}</p>)}
+          {ok && check!.emit.fallbacks.map((f, i) => <p key={`f${i}`} className="small"><b>In words, not checked:</b> {plainly(f.what)}. {plainly(f.why).replace(/\.$/, '')}.</p>)}
           <ol className="ml-steps small">{compressSteps(j.assembly.summary ?? j.assembly.steps).map((s, i) => <li key={i}>{s}</li>)}</ol>
           <p className="small muted">The numbers on the layout are the order, motif by motif.</p>
         </section>
@@ -221,7 +221,7 @@ export function Sheet({ plan, check, picture: ref }: { plan: LayoutPlan; check?:
           </section>
         )}
         <footer className="ml-sheet__foot small muted">
-          <Icon name="info" size={14} /> {ok ? `${checkBadge(check as never).text}. The joins and the border above are the checked ones; the whole pattern can be copied from the page.` : 'Joins and the border are written in words here (they could not be checked yet), so they are not checked.'} Yarn: {yarnStatusWords(y.status === 'calibrated' ? 'calibrated' : 'nominal')}. {plan.warnings.concat(plan.notes).map(plainly).join(' ')}
+          <Icon name="info" size={14} /> {ok ? `${plainly(checkBadge(check as never).text)}. The joins and the border above are the checked ones; the whole pattern can be copied from the page.` : 'Joins and the border are written in words here (they could not be checked yet), so they are not checked.'} Yarn: {yarnStatusWords(y.status === 'calibrated' ? 'calibrated' : 'nominal')}. {plan.warnings.concat(plan.notes).map(plainly).join(' ')}
         </footer>
       </article>
   );

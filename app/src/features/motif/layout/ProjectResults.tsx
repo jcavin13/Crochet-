@@ -24,6 +24,8 @@ const SimView = lazy(() => import('@/features/sim/SimView').then((m) => ({ defau
 
 /** Over this many nodes the stitch-by-stitch counter (it compiles on this device) is not offered. */
 const COUNTER_MAX = 20000;
+/** What the 3D view takes (core/sim PROJECT_MAX_NODES; not imported, or the solver would come along with the page). */
+export const SIM_MAX = 4000;
 
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'motif-project';
 
@@ -172,7 +174,7 @@ export function MakingUp({ plan, check, onNumbers }: { plan: LayoutPlan; check?:
   const words = usePageWords('motifs'), say = (t: string) => plainly(words(t)), [all, setAll] = useState(false), j = plan.joining, ok = check?.status === 'ok' ? check : undefined;
   const steps = j.assembly.steps, short = compressSteps(j.assembly.summary ?? steps), shorter = short.length < steps.length, notes = joinNotes(plan), border = ok ? ok.border : undefined;
   return (<>
-    <section aria-label="Joining them"><h3>Joining them: {words(j.method.name).toLowerCase()}</h3>
+    <section aria-label="Joining them"><h3>Joining them: {words(j.method.name).replace(' (JAYG)', '').toLowerCase()}</h3>
       {j.perSeam.map((s) => <p key={s.label} className="ptr-rnd"><b>{plainly(s.label)}</b> <span className="muted">({s.count} times)</span> {say(s.text)}</p>)}
       <h4>{j.assembly.kind === 'jayg' ? 'In this order' : j.assembly.kind === 'spiral' ? 'In this order: outward in a spiral' : j.assembly.kind === 'strips' ? 'In this order: strips first' : j.assembly.kind === 'rows-then-columns' ? 'In this order: rows first, then the long seams' : 'In this order'}</h4>
       <ol className="ml-steps">{(all ? steps : short).map((s, i) => <li key={i}>{plainly(s)}</li>)}</ol>
@@ -224,7 +226,7 @@ export function Written({ state, plan, text, ready, yarn, onLatest, onFix, onNum
         {c && !ok && c.status !== 'empty' && <Button size="sm" variant="primary" className="mo-left" onClick={onFix}>Show what does not fit</Button>}
         {ok && onLatest && <p className="ml-warn" role="status"><span><Icon name="info" size={14} /> This is the pattern as this layout was first written. The app writes it a little differently now.</span> <Button size="sm" onClick={onLatest}>Use the new one</Button></p>}
       </>}>
-      {ok && <details className="ptr-fold"><summary><b>The whole of it in the app's own writing</b> <span>{lines.length} lines</span></summary><div className="ptr-fold__body ml-stack">
+      {ok && <details className="ptr-fold"><summary><b>As the app writes it</b> <span>{lines.length} lines</span></summary><div className="ptr-fold__body ml-stack">
         <p className="ds-small">With every motif by its number, {seams.length ? `all ${seams.length} seams, ` : ''}what joins where, and its place. This is what “Copy” takes and what the counter reads.</p>
         <Button size="sm" icon="download" className="mo-left" onClick={() => download(`${slug(plan.spec.name)}.cro`, text)}>Download it (.cro)</Button>
         <pre className="ml-code ml-code--full" tabIndex={0} aria-label="The whole pattern as it is written">{text}</pre>
@@ -243,7 +245,7 @@ function BorderFitList({ fit }: { fit: NonNullable<WireCheck['border']['fit']> }
 /* ---- the chart ---- */
 /** The stitches of the project put together (or of a part of a large one), as a chart and in 3D. */
 export function ProjectViews({ state, params, plan }: { state: CheckState; params: ParamSet; plan: LayoutPlan }) {
-  const [view, setView] = useState<'chart' | 'sim'>('chart'), [rest, setRest] = useState<'blocked' | 'table'>('blocked'), c = state.check;
+  const [view, setView] = useState<'chart' | 'sim'>('chart'), c = state.check;
   if (!c?.view) return <p className="ds-small" role="status">{state.pending ? 'Checking the joins…' : 'There is a chart as soon as the sides fit.'}</p>;
   const nums = (c.viewSlots ?? []).map((s) => Number(/\d+/.exec(c.emit.names[s] ?? '')?.[0] ?? 0)).filter(Boolean);
   return (
@@ -251,10 +253,9 @@ export function ProjectViews({ state, params, plan }: { state: CheckState; param
       <h3 className="ds-h2">Stitch by stitch</h3>
       <p className="ds-small">{c.viewPatch ? `The whole is too large to draw. This is a part of it: motifs ${numberRanges(nums)} (${nums.length} of ${c.emit.order.length})${c.view.graph.pieces?.some((p) => p.role === 'border') ? ', with the corner of the border' : ''}` : 'All of it'}, {c.view.graph.nodes.length.toLocaleString('en')} stitches with those that join{c.border.compiled ? ' and the border' : ''}.</p>
       <SegmentedControl<'chart' | 'sim'> label="Show" className="mo-left" value={view} onChange={setView} options={[{ value: 'chart', label: 'Chart' }, { value: 'sim', label: '3D' }]} />
-      {view === 'chart' ? <div className="ml-chartbox"><ChartView pattern={c.view} params={params} showFlatness={false} /></div> : <>
-        <SegmentedControl<'blocked' | 'table'> label="3D" className="mo-left" value={rest} onChange={setRest} options={[{ value: 'blocked', label: 'Blocked' }, { value: 'table', label: 'Lying on a table' }]} />
-        <div className="ml-simbox"><Suspense fallback={<p className="ds-small">Loading the 3D view…</p>}><SimView key={rest} pattern={c.view} params={params} blocked={rest === 'blocked'} {...(rest === 'table' ? { table: true } : {})} controls /></Suspense></div>
-      </>}
+      {view === 'chart' ? <div className="ml-chartbox"><ChartView pattern={c.view} params={params} showFlatness={false} /></div>
+        : c.view.graph.nodes.length > SIM_MAX ? <p className="ds-small">It has too many stitches for the 3D view, which goes up to {SIM_MAX.toLocaleString('en')}. Fewer motifs, across or down, can be seen there.</p>
+          : <div className="ml-simbox"><Suspense fallback={<p className="ds-small">Loading the 3D view…</p>}><SimView pattern={c.view} params={params} blocked controls /></Suspense></div>}
       {plan.spec.join.method === 'jayg' && <p className="ds-small">The slip stitches that join as you go are worked into the finished motifs.</p>}
     </section>
   );
