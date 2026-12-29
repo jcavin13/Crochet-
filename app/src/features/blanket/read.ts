@@ -1,6 +1,5 @@
 // A blanket's written pattern taken apart for reading (app/PatternToRead.tsx). It differs from the other designers' in two ways: its parts
 // stand under lines of their own ("# Body", "# Border"), and a blanket from squares lists every square, every seam and where each one lies.
-import { splitHeader } from '@/app/PatternAbout';
 import type { ReadPart, ReadStep, ReadText } from '@/app/PatternToRead';
 
 /** The names of the parts, as they are read. */
@@ -33,7 +32,8 @@ function sidesOf(text: string): string[] {
 
 /** The text taken apart: every line of it is in here, in its order. */
 export function readBlanket(text: string): ReadText {
-  const out: ReadText = { before: [], parts: [], after: [] }, body = splitHeader(text).body.split('\n');
+  // the lines at the head end with the first empty one
+  const all = text.split('\n'), out: ReadText = { before: [], parts: [], after: [] }, body = all.slice(Math.max(0, all.findIndex((l) => !l.trim())));
   let wait: string[] = [], seams = 0;
   const part = (name: string, lead: string[] = []): ReadPart => { const p: ReadPart = { name, make: 1, lead: [...wait, ...lead], steps: [] }; wait = []; out.parts.push(p); return p; };
   const now = () => out.parts[out.parts.length - 1] ?? part(PART_NAMES.Pattern), named = (name: string, lead: () => string[]) => (out.parts.length && now().name === name ? now() : part(name, lead()));

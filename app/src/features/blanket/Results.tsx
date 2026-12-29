@@ -75,7 +75,7 @@ function Joined({ design, spec }: { design: BlanketDesign; spec: BlanketSpec }) 
   if (!project) return <p className="ds-small">{say(MOTIF_JOINS.find((j) => j.id === spec.motif.join)?.text ?? '')}</p>;
   return (
     <div className="bk-project-note">
-      <p className="small"><Badge tone={project.tone === 'ok' ? 'ok' : project.tone === 'error' ? 'error' : 'warning'}>{project.tone === 'ok' ? 'Checked' : 'Look here'}</Badge> {project.badge}</p>
+      <p className="ds-small bk-joins" data-ok={project.tone === 'ok' || undefined}><Icon name={project.tone === 'ok' ? 'check' : 'alert'} size={16} /> <span>{say(project.badge)}</span></p>
       {project.errors.map((e, i) => <p key={i} className="small bk-warn">{e}</p>)}
       {project.words.length > 0 && (
         <div className="bk-written">
@@ -107,10 +107,10 @@ const withJoins = ({ design: d, units }: Shown) => (d.motif ? `${motifsMake({ sh
 const joining = ({ design, terms }: Shown) => (design.motif && design.project?.status !== 'ok' ? sectionsIn(design, terms).find((s) => s.kind === 'joining')?.text : undefined);
 
 export function Written({ shown, now, earlier }: { shown: Shown; /** it is the pattern of the settings */ now: boolean; /** the one of the settings could not be made */ earlier: boolean }) {
-  const { design, spec, text, terms, units, yarn } = shown, say = usePageWords('blanket'), read = useMemo(() => readBlanket(text), [text]), letters = lettersIn(design, spec), used = usedColours(design, spec), big = isTooBig(design);
+  const { design, spec, text, terms, units, yarn } = shown, say = usePageWords('blanket'), read = useMemo(() => readBlanket(text), [text]), letters = lettersIn(design, spec), used = usedColours(design, spec), big = isTooBig(design), words = useMemo(() => blanketWords(say), [say]);
   const to = (name: string) => { const el = [...document.querySelectorAll('.bk-page .ptr section')].find((s) => s.getAttribute('aria-label') === name); if (!el) return; const fold = el.querySelector<HTMLDetailsElement>('details.ptr-part'); if (fold) fold.open = true; el.scrollIntoView({ block: 'start' }); };
   return (
-    <PatternPanel text={text} read={read} words={WORDS} ready={now} checked={checkedWords(design, spec)} terms={terms} termsPage="blanket" onCopy={() => copyText(text)}
+    <PatternPanel text={text} read={read} words={words} ready={now} checked={checkedWords(design, spec)} terms={terms} termsPage="blanket" onCopy={() => copyText(text)}
       draft={earlier ? { badge: 'An earlier design', note: 'This is not the pattern of your settings: that one could not be made.' } : { badge: 'Working it out…', note: 'This is not yet the pattern of your settings: the new one is being worked out.' }}
       threads={used.map((c) => ({ mark: c.key, name: c.name, hex: c.hex }))}
       needs={{ now: `${yarn.value}, ${finished(design, units)}`, body: <Facts shown={shown} /> }}
@@ -128,7 +128,7 @@ export function Written({ shown, now, earlier }: { shown: Shown; /** it is the p
   );
 }
 /** Short words of blankets that the shared list does not have. */
-const WORDS: readonly [string, string][] = [['blo', 'into the back loop only'], ['rsc', 'reverse single crochet: worked backwards, without turning'], ['rdc', 'reverse double crochet: worked backwards, without turning'], ['row', 'a “row end” is the side of the first or last stitch of a row']];
+export const blanketWords = (say: (t: string) => string): [string, string][] => [['v-st', `V-stitch: ${say('1 dc, ch 1 and 1 dc in the same place')}`], [say('rsc'), say('reverse single crochet: worked backwards, without turning')], ['row', 'a “row end” is the side of the first or last stitch of a row']];
 
 function Facts({ shown }: { shown: Shown }) {
   const { design, spec, units, yarn } = shown, say = usePageWords('blanket'), asked = spec.construction === 'motif' && spec.size.widthCm === design.size.achieved.widthCm ? undefined : askedFor(design, spec, units);

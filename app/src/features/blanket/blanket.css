@@ -163,7 +163,10 @@
 .bk-sim { height: min(480px, 70vh); min-height: 320px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .bk-code { margin: 0; padding: var(--s-2) var(--s-3) var(--s-3); font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
 /* motif blanket as a compiled project */
-.bk-project-note { display: grid; gap: 4px; }
+.bk-project-note { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
+.bk-joins { display: flex; gap: 6px; }
+.bk-joins svg { flex: none; margin-top: 3px; color: var(--warning); }
+.bk-joins[data-ok] svg { color: var(--ok); }
 .bk-guide { margin: 0; padding: var(--s-1) var(--s-3) var(--s-3) 2.2em; font-size: var(--text-sm); display: grid; gap: 6px; }
 .bk-guide__rnd { margin: 2px 0 0; font-family: var(--mono, ui-monospace, monospace); font-size: 0.75rem; overflow-wrap: anywhere; }
 
