@@ -152,7 +152,8 @@ function Halves({ design, params, palette }: { design: DesignResult; params: Par
                 <span className="small muted">Worked to and fro in {d.bands.length} rows from the middle of the cut edge, in the same colours.</span>
               </div>
             </div>
-            {d.warnings.length > 0 && <NoteList list={d.warnings} />}
+            {d.warnings.filter((w) => !w.startsWith('Rows are not judged')).length > 0 && <NoteList list={d.warnings.filter((w) => !w.startsWith('Rows are not judged'))} />}
+            {d.warnings.some((w) => w.startsWith('Rows are not judged')) && <p className="ds-small">How rows lie is not checked. The full sides have the stitches of the whole one, round by round.</p>}
             <PartText text={d.text} rows={d.bands.length} name={d.title} />
           </div>
         );

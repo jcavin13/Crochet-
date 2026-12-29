@@ -12,7 +12,7 @@ export function lying(d: Pick<DesignResult, 'rounds' | 'flat'>): { words: string
   const off = d.rounds?.filter((r) => r.class === 'cup' || r.class === 'ruffle') ?? [];
   if (off.length) return { words: off[off.length - 1].class === 'cup' ? 'Cups' : 'Ruffles', bad: true };
   if (!d.flat) return { words: 'Not sure to lie flat', bad: true };
-  return { words: d.rounds?.some((r) => r.loose) ? 'Lies flat, with loose loops' : 'Lies flat', bad: false };
+  return { words: d.rounds?.some((r) => r.loose) ? 'Lies flat (loose loops)' : 'Lies flat', bad: false };
 }
 export const across = (d: Pick<MotifDesign, 'edge'>) => 2 * d.edge.apothemMm;
 export const sizeWords = (d: Pick<MotifDesign, 'edge'>) => `${cm(across(d))} across`;

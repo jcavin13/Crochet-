@@ -18,7 +18,7 @@ import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { Badge, Button, Icon, SegmentedControl, toast } from '@/ui';
 import { MotifGlyph } from './MotifGlyph';
 import type { CheckState, WireCheck } from './projectCheck';
-import { fmt, joinNotes, piecesOf, plainly, sizeOf } from './words';
+import { borderNotes, fmt, joinNotes, piecesOf, plainly, sizeOf } from './words';
 
 const SimView = lazy(() => import('@/features/sim/SimView').then((m) => ({ default: m.SimView })));
 
@@ -82,7 +82,7 @@ export function CheckBanner({ state, plan, onSlots }: { state: CheckState; plan:
           {words.map((f, i) => (
             <li key={i}>
               <button type="button" className="ml-check__err is-words" onClick={() => onSlots?.(f.slots)}>
-                <Badge tone="outline">not checked</Badge> <b>{f.what}</b> <span>{f.why}</span>
+                <Badge tone="outline">not checked</Badge> <b>{plainly(f.what)}</b> <span>{plainly(f.why)}</span>
               </button>
             </li>
           ))}
@@ -116,7 +116,7 @@ export function yarnOfCheck(c: WireCheck, plan: LayoutPlan, params: ParamSet): Y
       `From the compiled project: every stitch of the ${t.pieces} motifs, ${t.seams ? `${t.seams} seams` : 'the join stitches'}${c.border.compiled ? ' and the border' : ''}${c.scaled ? ' (scaled exactly from a representative patch)' : ''}, through each motif's colourway.`,
       wordsM ? `Joins in words (not compiled): ${formatLength(wordsM)} estimated as before.` : '',
       borderWords ? `Border in words (not compiled): ${formatLength(borderWords)} estimated as before.` : '',
-      ry.status === 'nominal' ? 'Estimated, not measured — weigh a swatch to measure it.' : 'Calibrated with your swatch.',
+      ry.status === 'nominal' ? 'Estimated, not measured. Weigh a swatch to measure it.' : 'Calibrated with your swatch.',
       `Allowance of ${Math.round(ry.allowance * 100)} % on top.`,
     ].filter(Boolean),
     status: ry.status, yarn: ry, stitches: t.nodes * copies,
@@ -185,7 +185,7 @@ export function MakingUp({ plan, check, onNumbers }: { plan: LayoutPlan; check?:
         {ok.guide.map((g, i) => <p key={i} className="ptr-rnd"><b>{plainly(g.label)}.</b> <span className="muted">{g.names}.</span>{g.text && <> As worked by {g.example}: {words(g.text)}</>}</p>)}</>
         : j.jaygRounds.length > 0 && <><h4>The last round where it joins</h4>{j.jaygRounds.map((r) => <p key={r.design + r.sides} className="ptr-rnd"><b>{plainly(r.title)}, {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {words(r.text)}</p>)}</>}
       {notes.map((n, i) => <p key={i} className="ptr-note">{words(n)}</p>)}
-      {ok && ok.emit.fallbacks.map((f, i) => <p key={i} className="ptr-note"><b>In words, not checked:</b> {f.what}. {f.why}</p>)}
+      {ok && ok.emit.fallbacks.map((f, i) => <p key={i} className="ptr-note"><b>In words, not checked:</b> {plainly(f.what)}. {plainly(f.why)}.</p>)}
     </section>
     {plan.border.enabled && <section aria-label="Border"><h3>Border</h3>
       {border?.compiled ? <>
@@ -194,10 +194,10 @@ export function MakingUp({ plan, check, onNumbers }: { plan: LayoutPlan; check?:
         {border.fit && <BorderFitList fit={border.fit} />}
       </> : <>
         {(border?.words.length ? border.words : plan.border.text).map((t, i) => <Line key={i} text={say(t)} />)}
-        <p className="ptr-note">In words, not checked{border?.why ? `: ${border.why}` : ''}. The numbers of stitches are estimates.</p>
+        <p className="ptr-note">In words, not checked{border?.why ? `: ${plainly(border.why)}` : ''}. The numbers of stitches are estimates.</p>
         {plan.border.corners.length > 0 && <p className="ptr-note">At the corners a round grows by {plan.border.corners.map((g) => `${g.perRound.join(', then ')} stitches at each of the ${g.count} ${g.turn > 0 ? 'outer' : 'inner'} ones (${Math.abs(g.turn)}°)`).join('; ')}, so that it lies flat.</p>}
       </>}
-      {plan.border.notes.map((n, i) => <p key={`n${i}`} className="ptr-note">{say(n)}</p>)}
+      {borderNotes(plan).map((n, i) => <p key={`n${i}`} className="ptr-note">{say(n)}</p>)}
     </section>}
   </>);
 }
@@ -271,4 +271,4 @@ export function fitMap(c?: WireCheck): Map<string, 'fit' | 'ease' | 'pucker' | '
   return m;
 }
 /** Only what is wrong or not sure: what is shown on the picture without being asked for. */
-export const troubleOf = (m?: ReturnType<typeof fitMap>): ReturnType<typeof fitMap> => { const t = new Map([...(m ?? [])].filter(([, v]) => v !== 'fit' && v !== 'words')); return t.size ? t : undefined; };
+export const troubleOf = (m?: ReturnType<typeof fitMap>): ReturnType<typeof fitMap> => { const t = new Map([...(m ?? [])].filter(([, v]) => v === 'pucker' || v === 'error')); return t.size ? t : undefined; };

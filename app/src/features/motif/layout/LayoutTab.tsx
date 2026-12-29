@@ -31,10 +31,10 @@ import { checkInputKey, useProjectCheck, type CheckState } from './projectCheck'
 import { CheckBanner, CheckedNumbers, fitMap, HowMany, MakingUp, ProjectViews, readMotifs, troubleOf, useSaveProject, Written, yarnOfCheck } from './ProjectResults';
 import { Checklist, ProjectSheet, Sheet, Stats, useExport, YarnCard } from './Results';
 import { Designs, LuckyFold, MINE } from './Start';
-import { BorderStep, ColoursStep, JoiningStep, MotifsStep, OutStep, SizeStep, TilingStep, type Brush, type MotifEditRequest, type Tool, type TrayItem } from './steps';
+import { BorderStep, ColoursStep, ColourwaysStep, JoiningStep, MotifsStep, OutStep, PlacesStep, SizeStep, TilingStep, type Brush, type MotifEditRequest, type Tool, type TrayItem } from './steps';
 import { TilingIcon } from './TilingIcon';
 import { usePlanner, type Planner } from './usePlanner';
-import { piecesOf, plainly, sizeOf, usedTitles } from './words';
+import { PLACEMENTS, piecesOf, plainly, sizeOf, usedTitles } from './words';
 import './layout.css';
 
 export type { MotifEditRequest } from './steps';
@@ -71,6 +71,8 @@ export function LayoutTab({ kinds, how, current, onEditMotif: onEditMotifRaw, us
     const out: TrayItem[] = [];
     const seen = new Set<string>();
     if (current) { const d = current.id ? current : { ...current, id: 'current' }; out.push({ design: d, source: 'current' }); seen.add(d.id!); }
+    // (taken into the layout before it was saved: it is still the same one)
+    if (current && !seen.has('current') && usedIds.has('current')) { out.push({ design: { ...current, id: 'current' }, source: 'current' }); seen.add('current'); }
     for (const d of saved.motifs) if (d.id && !seen.has(d.id)) { out.push({ design: d, source: 'saved' }); seen.add(d.id); }
     for (const d of sampleMotifs(DEFAULT_PARAMS)) if (!seen.has(d.id!)) { out.push({ design: d, source: 'sample' }); seen.add(d.id!); }
     // motifs this project uses that are no longer in My motifs: the project's own copies
@@ -230,7 +232,7 @@ export function LayoutTab({ kinds, how, current, onEditMotif: onEditMotifRaw, us
           const i = cws.findIndex((x) => x.id === pl?.colorway), next = cws[(i + 1) % cws.length];
           commit((x) => ({ ...x, paint: { ...x.paint, [s.key]: { colorway: next.id } } }));
           setFlash({ slot, text: `Motif ${no || ''}: ${next.name} (${(i + 1) % cws.length + 1} of ${cws.length}). Tap again for the next`, n: Date.now() });
-        } else setFlash({ slot, text: 'This motif has one colourway: make more under “Colours”', n: Date.now() });
+        } else setFlash({ slot, text: 'This motif has one colourway: make more under “Colourways”', n: Date.now() });
       }
       return;
     }
@@ -284,7 +286,8 @@ export function LayoutTab({ kinds, how, current, onEditMotif: onEditMotifRaw, us
   if (!planner.hydrated) return <Page wide className="mo-page"><div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div></Page>;
   if (sheet) return <Page wide className="mo-page"><ProjectSheet plan={plan} check={patternState.check} onClose={() => setSheet(false)} /></Page>;
 
-  const mismatch = c?.status === 'mismatch', wrong = !plan.compat.ok || mismatch, titles = usedTitles(plan), colours = Object.keys(plan.yarn.byColor ?? {}), ways = new Set(plan.totals.rows.map((r) => r.colorway)).size;
+  // (once every join is checked, that counts, and no longer what the measures alone let one expect)
+  const mismatch = c?.status === 'mismatch', wrong = mismatch || plan.compat.shapes.length > 0 || (c?.status !== 'ok' && plan.compat.pairs.some((x) => x.verdict === 'mismatch')), titles = usedTitles(plan), colours = Object.keys(plan.yarn.byColor ?? {}), ways = new Set(plan.totals.rows.map((r) => r.colorway)).size;
   const legend = Object.entries(plan.yarn.byColor ?? {}).sort((a, b) => b[1].meters - a[1].meters).map(([k]) => plan.colors[k]).filter(Boolean);
   const aspect = plan.view.w / Math.max(1, plan.view.h), form = aspect > 3 ? 'ml-band' : aspect > 1.5 ? 'ml-wide' : '';
   const step = STEPS[planner.step] ?? 'size', steps = { want, first: step, onOpen: (s: Step) => { const i = STEPS.indexOf(s); if (planner.step !== i) planner.setStep(i); } };
@@ -294,6 +297,8 @@ export function LayoutTab({ kinds, how, current, onEditMotif: onEditMotifRaw, us
     onEdit={onEditMotif ? (d) => onEditMotif(d) : undefined}
     setPaint={(p) => commit((x) => ({ ...x, paint: p ? { ...x.paint, [sel.key]: p } : Object.fromEntries(Object.entries(x.paint).filter(([k]) => k !== sel.key)) }))}
     switchOff={() => { commit((x) => ({ ...x, mask: [...x.mask, sel.key] })); setSelected(undefined); }} />;
+  // neighbours alike are a fault only where the rule was that there be none
+  const alike = spec.placement.rule === 'no-adjacent', marks: Overlay = { ...overlay, clashes: !plan.compat.ok || alike }, few: Overlay = { ...overlay, clashes: wrong || alike };
   const showOff = tool === 'mask' || spec.mask.length > 0, toFix = () => ask('motifs', true);
   const first = c?.status === 'ok' && act.tooBig;
 
@@ -307,23 +312,26 @@ export function LayoutTab({ kinds, how, current, onEditMotif: onEditMotifRaw, us
       print={[{ label: 'The project sheet', onSelect: () => setPaper('sheet') }, { label: 'The pattern', onSelect: () => setPaper('pattern') }]} onSave={act.save} more={elsewhere(act.open, text)}
       piece={{ label: 'The layout', name: spec.name,
         line: <>{sizeOf(plan)}<span className="mo-rounds-word">, {piecesOf(plan)}, {plan.joining.method.kind === 'none' ? 'not joined' : words(plan.joining.method.name).replace(/ \(.*\)$/, '').toLowerCase()}</span></>,
-        picture: <div className="mo-stage ml-stage"><LayoutPreview still plan={plan} overlay={overlay} photo={photo} selected={selected} flash={flash?.slot} showOff={showOff} onSlot={onSlot} fit={photo ? undefined : trouble} /></div>,
+        picture: <div className="mo-stage ml-stage"><LayoutPreview still plan={plan} overlay={few} photo={photo} selected={selected} flash={flash?.slot} showOff={showOff} onSlot={onSlot} fit={photo ? undefined : trouble} /></div>,
         busy: checked.pending ? { words: 'Checking the joins…' } : undefined,
         bad: checked.error || c?.status === 'error' ? 'cannot be written' : wrong ? 'sides do not fit' : plan.warnings.length ? 'see the note' : undefined }}
       surprise={{ onClick: surprise }} history={{ undo: planner.canUndo ? planner.undo : undefined, redo: planner.canRedo ? planner.redo : undefined }}
       notes={<>
         {tool !== 'inspect' && tab !== 'chart' && panel}
         {tab !== 'chart' && inspector}
-        {(mismatch || c?.status === 'error' || checked.error) && <div className="ml-wrong"><CheckBanner state={checked} plan={plan} onSlots={showSlots} />{mismatch && <Button size="sm" variant="primary" className="mo-left" onClick={toFix}>Show what to do</Button>}</div>}
+        {mismatch ? <div className="ml-wrong" role="status"><p><Icon name="alert" size={16} /> <span><strong>{c.mismatches.length} join{c.mismatches.length === 1 ? ' does' : 's do'} not fit.</strong> The sides that meet there have different numbers of stitches, so there is no pattern for the whole yet.</span></p>
+          <div className="ml-btns"><Button size="sm" variant="primary" onClick={toFix}>Show what to do</Button><Button size="sm" onClick={() => showSlots([c.mismatches[0].a, c.mismatches[0].b].filter((x): x is number => x !== undefined))}>Show one</Button></div></div>
+          : (c?.status === 'error' || checked.error) && <div className="ml-wrong"><CheckBanner state={checked} plan={plan} onSlots={showSlots} /></div>}
         {plan.warnings.length > 0 && <ul className="dz-warn">{plan.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{plainly(words(w))}</span></li>)}</ul>}
       </>}
       designs={<Designs now={spec.template} own={own} onPick={onPick} />}
       tab={tab} onTab={(t) => { setTab(t); }} tabs={[
         { id: 'change', label: TAB_WORDS.change, panel: <Folds>
           <Group {...steps} id="size" title="Size" now={`${sizeOf(plan)}, ${piecesOf(plan)}`}><SizeStep spec={spec} commit={commit} plan={plan} /></Group>
-          <Group {...steps} id="colours" title="Colours" now={<span className="mo-dots">{legend.slice(0, 8).map((x) => <i key={x.key} style={{ background: x.hex }} />)}<span>{colours.length} colour{colours.length === 1 ? '' : 's'}{ways > 1 ? `, ${ways} colourways` : ''}</span></span>} open>
-            <ColoursStep spec={spec} commit={commit} plan={plan} brush={brush} setBrush={setBrush} tool={tool} setTool={work} /></Group>
-          <Group {...steps} id="motifs" title="Which motifs" now={<>{titles.join(' and ') || 'none yet'}{wrong && <b className="ml-badly"> · sides do not fit</b>}</>}><MotifsStep spec={spec} commit={commit} plan={plan} tray={tray} onEditMotif={onEditMotif} check={checked} onSlots={showSlots} /></Group>
+          <Group {...steps} id="colours" title="Colours" now={<span className="mo-dots">{legend.slice(0, 8).map((x) => <i key={x.key} style={{ background: x.hex }} />)}<span>{colours.length} colour{colours.length === 1 ? '' : 's'}</span></span>} open><ColoursStep spec={spec} commit={commit} /></Group>
+          <Fold title="Colourways" now={ways > 1 ? `${ways}, each motif in several` : 'all alike'}><ColourwaysStep spec={spec} commit={commit} plan={plan} brush={brush} setBrush={setBrush} /></Fold>
+          <Fold title="Where they go" now={`${PLACEMENTS.find((x) => x.value === spec.placement.rule)?.label ?? ''}${Object.keys(spec.paint).length ? `, ${Object.keys(spec.paint).length} by hand` : ''}`}><PlacesStep spec={spec} commit={commit} plan={plan} brush={brush} tool={tool} setTool={work} /></Fold>
+          <Group {...steps} id="motifs" title="Which motifs" now={<>{titles.join(' and ') || 'none yet'}{wrong ? <b className="ml-badly"> · sides do not fit</b> : !plan.compat.ok && ' · look at the edges'}</>}><MotifsStep spec={spec} commit={commit} plan={plan} tray={tray} onEditMotif={onEditMotif} check={checked} onSlots={showSlots} /></Group>
           <Fold title="How they lie" now={plan.tiling.name}><TilingStep spec={spec} commit={commit} plan={plan} designs={designs} /></Fold>
           <Group {...steps} id="joining" title="Joining" now={`${words(plan.joining.method.name)}${plan.joining.seams ? `, ${plan.joining.seams} seams` : ''}`}><JoiningStep spec={spec} commit={commit} plan={plan} overlay={overlay} setOverlay={setOverlay} onRead={() => setTab('pattern')} /></Group>
           <Group {...steps} id="border" title="Border" now={plan.border.enabled ? `${plan.border.rounds.length} round${plan.border.rounds.length === 1 ? '' : 's'}, ${(plan.border.widthMm / 10).toFixed(1)} cm` : 'none'}><BorderStep spec={spec} commit={commit} plan={plan} /></Group>
@@ -334,7 +342,7 @@ export function LayoutTab({ kinds, how, current, onEditMotif: onEditMotifRaw, us
         { id: 'pattern', label: TAB_WORDS.pattern, panel: tab === 'pattern' && <Written state={patternState} plan={plan} text={text} ready={ready} yarn={yarn} onLatest={useLatestText} onFix={toFix} onNumbers={overlay.order ? undefined : () => { setOverlay({ order: true }); setTab('chart'); }} /> },
         { id: 'chart', label: TAB_WORDS.chart, panel: tab === 'chart' && <>
           {tool !== 'inspect' ? panel : <p className="ds-small">Tap a motif to see what it is and to change it. Pinch, or use + to come nearer.</p>}
-          <LayoutPreview ref={preview} plan={plan} overlay={overlay} photo={photo} selected={selected} flash={flash?.slot} showOff={showOff} onSlot={onSlot} autoZoom={tool === 'inspect'} className="ml-large" label="The layout, to move about in" fit={showFit && !photo ? fit : undefined} />
+          <LayoutPreview ref={preview} plan={plan} overlay={marks} photo={photo} selected={selected} flash={flash?.slot} showOff={showOff} onSlot={onSlot} autoZoom={tool === 'inspect'} className="ml-large" label="The layout, to move about in" fit={showFit && !photo ? fit : undefined} />
           {inspector}
           <PlanBar plan={plan} preview={preview} overlay={overlay} setOverlay={setOverlay} photo={photo} setPhoto={setPhoto} fit={showFit} setFit={setShowFit} />
           <ProjectViews state={checked} params={params} plan={plan} />
@@ -379,7 +387,7 @@ function Working({ tool, plan, brush, setBrush, flash, onDone, onLarge }: { tool
   const ways = tool !== 'paint' ? [] : Object.values(plan.spec.kinds).flatMap((a) => a.designs).filter((u, i, all) => u.colorways.length > 1 && plan.designs[u.id] && all.findIndex((x) => x.id === u.id) === i);
   return (
     <div className="ml-work">
-      <p role="status" aria-live="polite" data-flash={flash ? true : undefined}><Icon name={flash ? 'check' : 'info'} size={16} /> <span>{flash ?? (tool === 'mask' ? 'Tap a motif to leave it out, and again to bring it back.' : brush.colorway ? 'Tap motifs to give them the colourway you chose.' : ways.length ? 'Choose a colourway, or tap a motif: each tap gives it the next one.' : 'There is one colourway only. Make more under “Colours”.')}</span></p>
+      <p role="status" aria-live="polite" data-flash={flash ? true : undefined}><Icon name={flash ? 'check' : 'info'} size={16} /> <span>{flash ?? (tool === 'mask' ? 'Tap a motif to leave it out, and again to bring it back.' : brush.colorway ? 'Tap motifs to give them the colourway you chose.' : ways.length ? 'Choose a colourway, or tap a motif: each tap gives it the next one.' : 'There is one colourway only. Make more under “Colourways”.')}</span></p>
       {ways.length > 0 && <div className="ml-insp__cws" role="group" aria-label="Colourway to give">
         {ways.flatMap((u) => u.colorways.map((x) => <button key={`${u.id}${x.id}`} type="button" className="ml-cw" aria-label={`${plainly(plan.designs[u.id].title)}, ${x.name}`} aria-pressed={brush.design === u.id && brush.colorway === x.id} onClick={() => setBrush(brush.design === u.id && brush.colorway === x.id ? {} : { design: u.id, colorway: x.id })}><MotifGlyph design={plan.designs[u.id]} colors={Object.fromEntries(Object.entries(x.map).map(([k, v]) => [k, plan.colors[v]]))} size={38} /></button>))}
       </div>}

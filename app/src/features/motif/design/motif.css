@@ -68,8 +68,10 @@
 .mo-texsheet__row { display: flex; flex-wrap: wrap; gap: var(--s-3); }
 .mo-texsheet__row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 160px; font-size: var(--text-xs); text-align: center; }
 
-/* "Try a 2 × 2 join" (TryJoin.tsx) */
-.mo-tryjoin { display: grid; gap: 8px; }
+/* "Try how it joins" (TryJoin.tsx) */
+.mo-tryjoin { display: grid; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.mo-tryjoin__head { display: flex; align-items: center; justify-content: space-between; }
+.mo-seg { flex-wrap: wrap; justify-self: start; }
 .mo-tryjoin__badge { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; font-weight: 600; }
 .mo-tryjoin__err { margin: 0; padding: 6px 8px; border-radius: 8px; background: var(--error-soft); overflow-wrap: anywhere; }
 .mo-tryjoin__chart { height: min(62vh, 460px); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
@@ -94,10 +96,10 @@
 .mo-stage[data-view="chart"] > .ds-small { color: #2a241d; }
 .mo-still { object-fit: contain; }
 .mo-page .ds-corner .ui-seg { box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
-@media (max-width: 759px), (max-height: 500px) {
-  .mo-page .ds-corner .ui-seg { flex-direction: column; }
-  .mo-page .ds-corner .ui-seg__opt { padding-inline: 10px; }
-}
+.mo-page .ds-corner .ui-seg { flex-direction: column; }
+.mo-page .ds-corner .ui-seg__opt { padding-inline: 10px; }
+/* (a square is as wide as it is high: it stands beside the two words, not under them) */
+.mo-stage[data-view] { padding-left: 80px; padding-right: 14px; }
 /* in dark mode yarn stands on a ground of middle tone (decision 165) */
 :root[data-theme="dark"] .mo-stage:not([data-view="chart"]) { background: radial-gradient(circle at 50% 40%, #837a6c, #71685b 65%, #5d554a); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mo-stage:not([data-view="chart"]) { background: radial-gradient(circle at 50% 40%, #837a6c, #71685b 65%, #5d554a); } }
@@ -106,6 +108,8 @@
 .mo-page .ds-bar .ui-btn:not(:disabled) { transition: none; }
 /* (in the strip there is no room for the rounds) */
 @media (max-width: 999px) and (min-height: 501px), (max-width: 759px) { .mo-page .ds-main[data-tab="change"] .ds-piece[data-small] .mo-rounds-word { display: none; } }
+/* (nor beside what is wrong with it) */
+@media (max-width: 759px) { .mo-page .ds-line__what:has(.ds-line__bad) .mo-rounds-word { display: none; } }
 .mo-page .ds-card__pic img { padding: 5px; object-fit: contain; }
 
 /* ---- the settings ---- */
@@ -133,6 +137,8 @@
 .mo-page .dz-round[data-open="false"] .dz-round__sum, .mo-page .dz-round[data-open="false"] .ui-badge--flat:not(.ui-badge--hedged) { display: none; }
 .mo-page .dz-round__row { padding-right: var(--s-2); }
 .mo-page .mo-thumb { width: 44px; height: 44px; }
+/* (an open one needs the room for its words, and the picture shows it anyway) */
+@media (max-width: 520px) { .mo-page .dz-round[data-open="true"] .dz-round__main .mo-thumb { display: none; } }
 
 /* ---- the other tabs ---- */
 .mo-chart { height: min(560px, 75vh); min-height: 320px; display: flex; flex-direction: column; min-width: 0; }

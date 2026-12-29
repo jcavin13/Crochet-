@@ -129,12 +129,10 @@ export function SizeStep({ spec, commit, plan }: { spec: LayoutSpec; commit: Com
         <span>{planSentence(plan, units)}</span>
         {far && <span>That is {missWords(sized.now, sized.wish!, units, NEAR)} than you asked for: whole motifs of this size come no nearer.{better ? ` Motifs of about ${inUnits(better.cm, units, 1)} ${units} would, ${better.across} across and ${better.down} down: set the size of the motif under “One square”.` : ''}</span>}
       </div>
-      <div className="ml-two">
-        <Slider label="The same again" min={1} max={4} value={spec.copies} onChange={(copies) => edit({ copies })} format={(v) => (v === 1 ? 'one piece' : `${v} pieces`)} hint="Two make the front and back of a cushion." />
-        <div className="ui-field">
-          <FieldLabel>Shown in</FieldLabel>
-          <SegmentedControl<'cm' | 'in'> label="Units" value={units} onChange={(u) => edit({ units: u })} options={[{ value: 'cm', label: 'cm' }, { value: 'in', label: 'in' }]} />
-        </div>
+      <Slider label="The same again" min={1} max={4} value={spec.copies} onChange={(copies) => edit({ copies })} format={(v) => (v === 1 ? 'one piece' : `${v} pieces`)} hint="Two make the front and back of a cushion." />
+      <div className="ml-btns">
+        <span className="ds-small">Sizes shown in</span>
+        <SegmentedControl<'cm' | 'in'> label="Units" value={units} onChange={(u) => edit({ units: u })} options={[{ value: 'cm', label: 'cm' }, { value: 'in', label: 'inches' }]} />
       </div>
     </div>
   );
@@ -410,18 +408,8 @@ function CompatList({ plan, tray, onEditMotif, replace }: { plan: LayoutPlan; tr
 
 /* ------------------------------------------------------------------ colours */
 
-export function ColoursStep({ spec, commit, plan, brush, setBrush, tool, setTool }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; brush: Brush; setBrush: (b: Brush) => void; tool: Tool; setTool: (t: Tool) => void }) {
-  const edit = (p: Partial<LayoutSpec>) => commit((s) => ({ ...s, ...p }));
-  const inUse = useMemo(() => {
-    const out: { kind: string; design: MotifDesign }[] = [];
-    for (const [k, a] of Object.entries(plan.spec.kinds)) for (const u of a.designs) if (plan.designs[u.id] && !out.some((x) => x.design.id === u.id)) out.push({ kind: k, design: plan.designs[u.id] });
-    // defaults the plan chose
-    for (const s of plan.slots) { const d = plan.placements[s.id]?.design; if (d && !out.some((x) => x.design.id === d)) out.push({ kind: s.base, design: plan.designs[d] }); }
-    return out;
-  }, [plan]);
-  const pal = spec.palette;
-  const setPalette = (palette: MotifColor[]) => edit({ palette });
-  const painted = Object.keys(spec.paint).length;
+export function ColoursStep({ spec, commit }: { spec: LayoutSpec; commit: Commit }) {
+  const pal = spec.palette, setPalette = (palette: MotifColor[]) => commit((s) => ({ ...s, palette }));
   return (
     <div className="ml-stack">
       <div className="ui-field">
@@ -443,11 +431,37 @@ export function ColoursStep({ spec, commit, plan, brush, setBrush, tool, setTool
             </li>
           ))}
         </ul>
-        {pal.length < 16 && <Button size="sm" icon="plus" onClick={() => setPalette([...pal, { key: nextKey(pal), name: 'New colour', hex: '#b8a9c9' }])}>Add a colour</Button>}
+        {pal.length < 16 && <Button size="sm" icon="plus" className="mo-left" onClick={() => setPalette([...pal, { key: nextKey(pal), name: 'New colour', hex: '#b8a9c9' }])}>Add a colour</Button>}
       </div>
+      <p className="ds-small">Which round of a motif gets which of them is under “Colourways”.</p>
+    </div>
+  );
+}
+
+/** Each motif in several sets of colours. */
+export function ColourwaysStep({ spec, commit, plan, brush, setBrush }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; brush: Brush; setBrush: (b: Brush) => void }) {
+  const inUse = useMemo(() => {
+    const out: { kind: string; design: MotifDesign }[] = [];
+    for (const [k, a] of Object.entries(plan.spec.kinds)) for (const u of a.designs) if (plan.designs[u.id] && !out.some((x) => x.design.id === u.id)) out.push({ kind: k, design: plan.designs[u.id] });
+    // defaults the plan chose
+    for (const s of plan.slots) { const d = plan.placements[s.id]?.design; if (d && plan.designs[d] && !out.some((x) => x.design.id === d)) out.push({ kind: s.base, design: plan.designs[d] }); }
+    return out;
+  }, [plan]);
+  return (
+    <div className="ml-stack">
+      <p className="ds-small">The same motif in several sets of your colours. Tap one to choose the colour of each round.</p>
       {inUse.map(({ kind, design }) => <ColorwayEditor key={design.id} kind={kind} design={design} spec={spec} commit={commit} plan={plan} brush={brush} setBrush={setBrush} />)}
+    </div>
+  );
+}
+
+/** Which colourway goes where: by a rule, or by hand. */
+export function PlacesStep({ spec, commit, plan, brush, tool, setTool }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; brush: Brush; tool: Tool; setTool: (t: Tool) => void }) {
+  const edit = (p: Partial<LayoutSpec>) => commit((s) => ({ ...s, ...p })), painted = Object.keys(spec.paint).length;
+  return (
+    <div className="ml-stack">
       <div className="ui-field">
-        <FieldLabel aside={<Button size="sm" variant="ghost" icon="sparkle" onClick={() => edit({ placement: { ...spec.placement, seed: spec.placement.seed + 1 } })}>Shuffle</Button>}>Where each colourway goes</FieldLabel>
+        <FieldLabel aside={<Button size="sm" variant="ghost" icon="sparkle" onClick={() => edit({ placement: { ...spec.placement, seed: spec.placement.seed + 1 } })}>Shuffle</Button>}>By a rule</FieldLabel>
         <Chips<PlacementRule> label="Where each colourway goes" value={spec.placement.rule} onChange={(rule) => edit({ placement: { ...spec.placement, rule } })} options={PLACEMENTS} />
         {spec.placement.rule.startsWith('gradient') && <Toggle label="Mix them where two meet" checked={spec.placement.dither !== false} onChange={(dither) => edit({ placement: { ...spec.placement, dither } })} />}
         <p className="ds-small">{plan.alike.length ? `${plan.alike.length} neighbouring pair${plan.alike.length === 1 ? '' : 's'} alike.` : spec.placement.rule === 'no-adjacent' ? 'No two neighbours alike.' : ''}</p>
