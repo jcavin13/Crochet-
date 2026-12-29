@@ -1,5 +1,5 @@
-// Edging designer page (#/edging): an edging or insertion strip worked lengthwise in rows.
-// ?preset=<id> loads a preset (links, screenshots); &pane=result opens the chart on phones.
+// Edging designer page (#/edging): an edging or insertion strip.
+// ?preset=<id> loads a premade design (links, screenshots).
 import { useCallback, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { usePersistentState } from '@/store';
