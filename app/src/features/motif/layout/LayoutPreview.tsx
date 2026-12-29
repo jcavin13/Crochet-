@@ -39,6 +39,8 @@ const centreOf = (s: LayoutPlan['slots'][number]) => (s.part === 'full' || !s.ou
 export const LayoutPreview = forwardRef<PreviewHandle, {
   plan: LayoutPlan; overlay: Overlay; photo?: boolean; selected?: number; showOff?: boolean; className?: string; label?: string;
   onSlot?: (slot: number, long: boolean) => void; interactive?: boolean;
+  /** whole and still: a motif can be tapped, but the drawing is not moved or zoomed (the piece on the page) */
+  still?: boolean;
   /** zoom in on a motif tapped while motifs are under 32 px on screen */
   autoZoom?: boolean;
   /** fixed level of detail (the project sheet and exports) */
@@ -47,7 +49,7 @@ export const LayoutPreview = forwardRef<PreviewHandle, {
   flash?: number;
   /** join fit per joined pair "a|b" (slots, a < b) from the compiled project: seam lines coloured fit / ease / pucker / not checked */
   fit?: Map<string, 'fit' | 'ease' | 'pucker' | 'words' | 'error'>;
-}>(function LayoutPreview({ plan, overlay, photo, selected, showOff, className, label, onSlot, interactive = true, autoZoom, lod: fixedLod, flash, fit }, ref) {
+}>(function LayoutPreview({ plan, overlay, photo, selected, showOff, className, label, onSlot, interactive = true, still, autoZoom, lod: fixedLod, flash, fit }, ref) {
   const svgRef = useRef<SVGSVGElement>(null);
   // svg ids unique per preview (two previews on one page must not share filters / markers)
   const uid = useId().replace(/[^A-Za-z0-9_-]/g, '');
@@ -144,7 +146,7 @@ export const LayoutPreview = forwardRef<PreviewHandle, {
   };
   useEffect(() => {
     const el = svgRef.current;
-    if (!el || !interactive) return;
+    if (!el || !interactive || still) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const box0 = el.parentElement!.getBoundingClientRect();
@@ -175,6 +177,7 @@ export const LayoutPreview = forwardRef<PreviewHandle, {
   const onDown = (e: React.PointerEvent) => {
     if (!interactive) return;
     const s = g.current;
+    if (still) s.pts.clear();
     s.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     s.moved = false; s.long = false;
     s.slot = slotOf(e.target) ?? nearest(e.clientX, e.clientY);
@@ -201,7 +204,7 @@ export const LayoutPreview = forwardRef<PreviewHandle, {
       if (!s.moved && Math.hypot(dx, dy) < 6) { s.pts.set(e.pointerId, p0); return; }
       s.moved = true;
       window.clearTimeout(s.timer);
-      if (!zoomed && live.current.s === 1) return;
+      if (still || (!zoomed && live.current.s === 1)) return;
       live.current.tx += dx; live.current.ty += dy;
       applyLive();
     } else if (s.pts.size === 2 && s.start.d) {
@@ -226,7 +229,7 @@ export const LayoutPreview = forwardRef<PreviewHandle, {
     s.pts.delete(e.pointerId);
     if (wasOne && !s.moved && !s.long && s.slot !== undefined) {
       const slot = s.slot;
-      if (autoZoom && motifPx < 32) focus(slot);
+      if (autoZoom && !still && motifPx < 32) focus(slot);
       onSlot?.(slot, false);
     }
     if (s.pts.size === 0) { s.start = undefined; commitLive(); }
@@ -268,7 +271,7 @@ export const LayoutPreview = forwardRef<PreviewHandle, {
             : <circle key={`fl${flash}`} cx={f.x} cy={f.y} r={f.size} className="ml-ov-flash" strokeWidth={plan.sideMm * 0.07} />;
         })()}
       </svg>
-      {interactive && (
+      {interactive && !still && (
         <div className="ml-preview__zoom" role="group" aria-label="Zoom">
           <button type="button" className="ml-zoombtn" aria-label="Zoom in" title="Zoom in" onClick={() => zoomAt(0.6)}>+</button>
           <button type="button" className="ml-zoombtn" aria-label="Zoom out" title="Zoom out" disabled={!zoomed} onClick={() => zoomAt(1 / 0.6)}>−</button>
@@ -420,8 +423,8 @@ function drawPlan(plan: LayoutPlan, overlay: Overlay, showOff: boolean, selected
 /** Standalone SVG text of the preview (computed overlay styles inlined). */
 export function exportSvg(svg: SVGSVGElement, plan: LayoutPlan): string {
   const clone = svg.cloneNode(true) as SVGSVGElement;
-  const src = svg.querySelectorAll('[class]');
-  const dst = clone.querySelectorAll('[class]');
+  // (the numbers have no class of their own, only the group they are in)
+  const styled = '[class], .ml-ov-num *', src = svg.querySelectorAll(styled), dst = clone.querySelectorAll(styled);
   src.forEach((el, i) => {
     const cs = getComputedStyle(el);
     const d = dst[i] as SVGElement;
