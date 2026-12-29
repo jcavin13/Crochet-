@@ -5,7 +5,7 @@ import type { LayoutPlan, PlacementRule } from '@/core/motif/layout';
 export const plainly = (s: string): string => s
   .replace(/ ?\(sample\)/g, '')
   .replace(/^(half|quarter) slots without a (?:half|quarter) motif: they are estimated as (?:half|a quarter) of (.*?) — make a (?:half|quarter) motif in the Design tab to compile them$/, 'They are reckoned as a $1 of $2. How to work one is under “One square”, “Join”')
-  .replace(/^one of the two motifs is not in the compiled project \(see above\)$/, 'One of the two is a part of a motif that is not checked')
+  .replace(/^one of the two motifs is not in the compiled project \(see above\)\.?$/, 'One of the two is a part of a motif that is not checked')
   .replace(/^part of the assembly is joined in words only, so the compiled pieces do not make one closed outline$/, 'some of the joins are in words only')
   .replace(/\bin the Design tab\b/g, 'under “One square”')
   .replace(/\bleft out of the compiled project\b/, 'not in the checked pattern')

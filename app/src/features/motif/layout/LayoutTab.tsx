@@ -59,8 +59,12 @@ const DEFAULT_PARAMS = 'worsted-4_5.0mm';
 const STEPS = ['size', 'motifs', 'colours', 'joining', 'border'] as const;
 type Step = (typeof STEPS)[number];
 
-export function LayoutTab({ kinds, how, current, onEditMotif: onEditMotifRaw, useRequest, onUsed }: LayoutTabProps) {
+export function LayoutTab(p: LayoutTabProps) {
   const planner = usePlanner();
+  return <LayoutPage {...p} planner={planner} />;
+}
+
+export function LayoutPage({ kinds, how, current, onEditMotif: onEditMotifRaw, useRequest, onUsed, planner, tab: begin = 'change', check }: LayoutTabProps & { planner: Planner; /** the tab to begin with */ tab?: LayoutTabName; /** in place of the one made in the background */ check?: CheckState }) {
   const saved = useMotifs();
   const [sp, setSp] = useSearchParams();
   const { spec, commit } = planner, words = usePageWords('motifs'), terms = usePageTerms('motifs');
@@ -86,7 +90,7 @@ export function LayoutTab({ kinds, how, current, onEditMotif: onEditMotifRaw, us
   const params = useMemo(() => paramSetById(paramsId) ?? blanketParams(DEFAULT_PARAMS), [paramsId]);
   const plan = useMemo(() => planLayout(spec, designs, params), [spec, designs, params]);
   // the project compiled (off the main thread): joins checked, real stitches, yarn, border
-  const checked = useProjectCheck(spec, designs, params, plan, planner.hydrated);
+  const own0 = useProjectCheck(spec, designs, params, plan, planner.hydrated && !check), checked = check ?? own0;
   // seed contract (decision 65): the project keeps the text it was written with; reopening it shows
   // that text, even when a later planner writes the same inputs differently
   const inputKey = useMemo(() => checkInputKey(spec, designs, params), [spec, designs, params]);
@@ -101,7 +105,7 @@ export function LayoutTab({ kinds, how, current, onEditMotif: onEditMotifRaw, us
   const c = checked.check, text = useDesignText(patternState.check?.text ?? '', terms), ready = liveOk !== undefined && !checked.pending;
   const fit = useMemo(() => fitMap(c), [c]), trouble = useMemo(() => troubleOf(fit), [fit]);
 
-  const [tab, setTab] = useState<LayoutTabName>('change'), [paper, setPaper] = useState<'sheet' | 'pattern' | null>(null), noPaper = useCallback(() => setPaper(null), []);
+  const [tab, setTab] = useState<LayoutTabName>(begin), [paper, setPaper] = useState<'sheet' | 'pattern' | null>(null), noPaper = useCallback(() => setPaper(null), []);
   const [tool, setTool] = useState<Tool>('inspect');
   const [brush, setBrush] = useState<Brush>({});
   const [overlay, setOverlayState] = useState<Overlay>({ order: false, arrows: false, seams: false, clashes: true });

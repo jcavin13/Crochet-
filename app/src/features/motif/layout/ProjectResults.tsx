@@ -185,7 +185,7 @@ export function MakingUp({ plan, check, onNumbers }: { plan: LayoutPlan; check?:
         {ok.guide.map((g, i) => <p key={i} className="ptr-rnd"><b>{plainly(g.label)}.</b> <span className="muted">{g.names}.</span>{g.text && <> As worked by {g.example}: {words(g.text)}</>}</p>)}</>
         : j.jaygRounds.length > 0 && <><h4>The last round where it joins</h4>{j.jaygRounds.map((r) => <p key={r.design + r.sides} className="ptr-rnd"><b>{plainly(r.title)}, {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {words(r.text)}</p>)}</>}
       {notes.map((n, i) => <p key={i} className="ptr-note">{words(n)}</p>)}
-      {ok && ok.emit.fallbacks.map((f, i) => <p key={i} className="ptr-note"><b>In words, not checked:</b> {plainly(f.what)}. {plainly(f.why)}.</p>)}
+      {ok && ok.emit.fallbacks.map((f, i) => <p key={i} className="ptr-note"><b>In words, not checked:</b> {plainly(f.what)}. {plainly(f.why).replace(/\.$/, '')}.</p>)}
     </section>
     {plan.border.enabled && <section aria-label="Border"><h3>Border</h3>
       {border?.compiled ? <>
