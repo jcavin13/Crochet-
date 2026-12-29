@@ -1,11 +1,11 @@
-// Motif designer page (#/motifs): Design | Layout tabs (?tab=layout). The shell owns the working
-// design (persisted, versioned), generates it, and hands it to both tabs; the Layout tab can send a
-// motif back to the Design tab, with a request to re-solve its edge so it joins its neighbours.
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+// Granny squares (#/motifs): one square, or squares laid out (?tab=layout), each in the shared page (app/DesignerShell). This file owns the
+// working design (persisted, versioned), generates it, and hands it to both; the layout can send a motif back to be changed, with a
+// request to work its edge out again so that it joins its neighbours.
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { DesignerHeader, type DesignerHeaderProps } from '@/app/DesignerHeader';
+import { KindRow } from '@/app/DesignerShell';
 import { useDesignText, usePageTerms } from '@/app/pageTerms';
-import { Page, Tabs, toast } from '@/ui';
+import { Page, toast } from '@/ui';
 import { MY_MOTIFS_KEY, usePersistentState } from '@/store';
 import { toastWhenStateSaved } from '@/app/savedToast';
 import { paramSetById, paramsFile } from '@/core/params';
@@ -19,29 +19,26 @@ import { useFrozenText } from '@/app/frozen/frozen';
 import motifTexts from '@/app/frozen/texts/motif';
 import { compilePattern } from '@/core/notation';
 import { TextureSheet } from './draw/TextureSheet';
-import { useSaveOpen } from '@/features/designer/DoilyDesigner';
+import { pictureOf } from './pictures';
 import '@/features/designer/designer.css';
 import './design/motif.css';
 
 type Tab = 'design' | 'layout';
-export type MotifHeadButtons = Pick<DesignerHeaderProps, 'start' | 'surprise' | 'history'>;
 
-export function useMotifDesign(state: MotifUiState): { design: DesignResult; stale: boolean; params: ReturnType<typeof paramSetById> & object; call: GeneratorCall } {
+export function useMotifDesign(state: MotifUiState): { design: DesignResult; /** why it could not be made: `design` is the classic granny square then */ failed?: string; stale: boolean; params: ReturnType<typeof paramSetById> & object; call: GeneratorCall } {
   const deferred = useDeferredValue(state);
   const params = useMemo(() => paramSetById(deferred.paramsId) ?? paramSetById(paramsFile.default_set) ?? paramsFile.sets[0], [deferred.paramsId]);
   // (the designer writes US terms, whatever the page shows: a motif goes into My motifs and into layouts as it is)
   const asked = useMemo(() => (deferred.spec.terms === 'UK' ? { ...deferred.spec, terms: undefined } : deferred.spec), [deferred.spec]);
-  const { design, call } = useMemo(() => {
+  const { design, call, failed } = useMemo((): { design: DesignResult; call: GeneratorCall; failed?: string } => {
     // the call that made the design shown (what a frozen preset is looked up by)
     const callOf = (spec: MotifUiState['spec']): GeneratorCall => ({ generator: 'motif', input: { spec, params } });
     try { return { design: designMotif(asked, params), call: callOf(asked) }; } catch (e) {
       console.warn('[motif] design failed', e);
-      const d = designMotif(initialState.spec, params);
-      d.warnings.unshift(`This design could not be made (${(e as Error).message}); showing the classic granny square instead.`);
-      return { design: d, call: callOf(initialState.spec) };
+      return { design: designMotif(initialState.spec, params), call: callOf(initialState.spec), failed: (e as Error).message };
     }
   }, [asked, params]);
-  return { design, stale: deferred !== state, params, call };
+  return { design, failed, stale: deferred.spec !== state.spec || deferred.paramsId !== state.paramsId, params, call };
 }
 
 export default function MotifPage() {
@@ -52,9 +49,11 @@ export default function MotifPage() {
     window.scrollTo({ top: 0 });
   }, [setSp]);
   const [raw, setRaw, hydrated] = usePersistentState<unknown>(STATE_KEY, initialState);
-  const state = useMemo(() => migrateState(raw), [raw]);
+  // (the design is made anew only when it is another one: not when the picture is changed or it is saved)
+  const last = useRef<MotifUiState['spec'] | undefined>(undefined);
+  const state = useMemo(() => { const s = migrateState(raw); if (last.current && JSON.stringify(last.current) === JSON.stringify(s.spec)) s.spec = last.current; else last.current = s.spec; return s; }, [raw]);
   const setState = useCallback((s: MotifUiState | ((p: MotifUiState) => MotifUiState)) => setRaw((p: unknown) => (typeof s === 'function' ? s(migrateState(p)) : s)), [setRaw]);
-  const { design: liveDesign, stale, params, call } = useMotifDesign(state);
+  const { design: liveDesign, failed, stale, params, call } = useMotifDesign(state);
   // a preset opens from its frozen text (data/presets), anything else from the generator; every
   // consumer below (preview, notation, My motifs, the layout) gets the text shown
   const shown = useFrozenText(call, liveDesign.text, motifTexts);
@@ -70,10 +69,7 @@ export default function MotifPage() {
   }, [hydrated, sp, setSp, setState]);
 
   const current = useMemo<MotifDesign>(() => ({ ...design, id: state.editingId ?? 'current' }), [design, state.editingId]);
-  // (D5) the same Save / "Open in…" header actions as the other designers, for the motif's pattern
-  // (the same text and source the Design tab saves; "Save to my motifs" stays in Preview & pattern)
   const terms = usePageTerms('motifs', state.spec.terms), text = useDesignText(design.text, terms);
-  const { actions } = useSaveOpen(text, { call, entry: shown.latest ? undefined : shown.entry });
 
   const saved = useMotifs();
   /** "Use in a layout →": the motif is saved first (a project refers to saved motifs by id), then the Layout tab puts it in the first slot kind it fits. */
@@ -84,7 +80,7 @@ export default function MotifPage() {
       const rec = await saved.save({ ...design, spec: state.spec });
       id = rec.id!;
       setState((s) => ({ ...s, editingId: id }));
-      void toastWhenStateSaved(MY_MOTIFS_KEY, `Saved “${design.title}” to My motifs so the project can keep it`);
+      void toastWhenStateSaved(MY_MOTIFS_KEY, `Saved “${design.title}” to My motifs, so that the layout can keep it`);
     }
     setUseReq({ id, n: Date.now() });
     setTab('layout');
@@ -96,15 +92,15 @@ export default function MotifPage() {
     if (!spec) {
       const preset = MOTIF_PRESETS.find((p) => p.spec.shape === d.shape) ?? MOTIF_PRESETS[0];
       spec = preset.spec;
-      toast(`“${d.title}” is a sample, not a motif made here — opened the ${preset.label.toLowerCase()} instead.`);
+      toast(`“${d.title}” is a sample and stays as it is. This is the ${preset.label.toLowerCase()}, to make one like it.`);
     }
     if (req) {
       try {
         const P = paramSetById(d.paramsId) ?? params;
         const m = matchEdge({ ...design, spec } as MotifDesign, { stitchesPerSide: req.stitchesPerSide, sideMm: req.matchSideMm }, P);
         spec = bakeTarget(spec, m);
-        note = `Re-solved to ${req.stitchesPerSide} stitches per side so it joins ${req.matchTo}${req.reason ? ` (${req.reason})` : ''}: ${m.target.message}`;
-      } catch (e) { note = `Could not re-solve the edge: ${(e as Error).message}`; }
+        note = `Worked out again with ${req.stitchesPerSide} stitches along a side, to join ${req.matchTo}: ${m.target.message}`;
+      } catch (e) { note = `Its edge could not be worked out again: ${(e as Error).message}`; }
     }
     setState((s) => ({
       ...s, spec: spec!, presetId: undefined, editingId: d.id && !d.id.startsWith('sample') && d.id !== 'current' ? d.id : s.editingId, targetNote: note,
@@ -117,7 +113,7 @@ export default function MotifPage() {
   const onBackToLayout = useCallback(async () => {
     if (state.editingId) {
       await saved.save({ ...design, id: state.editingId, spec: state.spec });
-      toast(`Updated “${design.title}” in My motifs — the layout uses the new edge`);
+      toast(`“${design.title}” updated in My motifs. The layout uses it as it is now`);
     }
     setState((s) => ({ ...s, returnTo: undefined }));
     setTab('layout');
@@ -125,22 +121,15 @@ export default function MotifPage() {
 
   if (sp.get('sheet') === 'textures') return <Page wide className="mo-page"><TextureSheet /></Page>;
 
-  /** The shared header and the two tabs, with what the open tab puts on the buttons. */
-  const head = (buttons: MotifHeadButtons) => (
-    <>
-      <DesignerHeader page="motifs" actions={tab === 'design' ? actions : undefined} {...buttons}
-        how={<>
-          <p>Design one motif — granny square, hexagon, triangle, octagon, circle — round by round, every round worked out to lie flat. Then lay copies out into a blanket, scarf or bunting: the Layout tab.</p>
-          <p>Sizes come from typical stitch sizes for the yarn you choose, so they are estimates, not measurements.</p>
-        </>} />
-      <Tabs<Tab> className="mo-tabs" label="Motifs" value={tab} onChange={setTab} tabs={[{ id: 'design', label: 'Design' }, { id: 'layout', label: 'Layout' }]} />
-    </>
-  );
-  return (
-    <Page wide className="dz-page mo-page">
-      {tab === 'design'
-        ? <DesignTab head={head} state={state} setState={setState} hydrated={hydrated} design={design} text={text} terms={terms} call={call} frozen={shown} stale={stale} params={params} onUseInLayout={() => void onUseInLayout()} onBackToLayout={() => void onBackToLayout()} />
-        : <LayoutTab head={head} current={current} onEditMotif={onEditMotif} useRequest={useReq} onUsed={() => setUseReq(undefined)} />}
-    </Page>
-  );
+  const kinds = <KindRow label="One square, or squares laid out" now={tab} items={[
+    { key: 'design', label: 'One square', to: '/motifs', pic: pictureOf('classic-granny') }, { key: 'layout', label: 'Squares laid out', to: '/motifs?tab=layout', pic: pictureOf('layout-cushion') },
+  ]} />;
+  const how = <>
+    <p><strong>One square</strong> is made round by round: a granny square, a hexagon, a triangle, an octagon or a circle, every round worked out to lie flat. <strong>Squares laid out</strong> puts them together into a blanket, a scarf or bunting, with the joins, the border and the yarn for all of it.</p>
+    <p>“Use in a layout” takes the square on the page along. In a layout, tap a square and “Change this one” to work on it, then go back.</p>
+    <p>Sizes come from usual stitch sizes for the yarn you choose, so they are estimates, not measurements.</p>
+  </>;
+  return tab === 'design'
+    ? <DesignTab kinds={kinds} how={how} state={state} setState={setState} design={design} failed={failed} text={text} terms={terms} call={call} frozen={shown} stale={stale || !hydrated} params={params} onUseInLayout={() => void onUseInLayout()} onBackToLayout={() => void onBackToLayout()} />
+    : <LayoutTab kinds={kinds} how={how} current={current} onEditMotif={onEditMotif} useRequest={useReq} onUsed={() => setUseReq(undefined)} />;
 }
