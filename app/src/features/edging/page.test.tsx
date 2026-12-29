@@ -53,7 +53,7 @@ describe('the edging page', () => {
   });
   it('the pattern to read, with what it takes and every row in words; the chart with the check of every row; the 3D view only while it is open', () => {
     const pattern = words(render(initialState, 'pattern')); for (const x of ['US terms', 'Copy', 'Checked: every row counts out', 'What it takes', '6 stitches, 1.4 cm; 8 repeats', 'on a chain of 50', 'Yarn needed', 'for a repeat', 'Short words', 'The rows', 'Row 1 ch 50', 'Row by row', 'Length +33 %: the extra goes into the scallops']) expect(pattern, x).toContain(x);
-    expect(pattern).not.toContain('The rounds');
+    expect(pattern).not.toContain('The rounds'); expect(render(taken('crosswise-fan'), 'pattern')).toContain('<b>Rows 3-21 (odd)</b>');
     const chart = words(render(initialState, 'chart')); for (const x of ['A few repeats', 'The whole length', 'Chart of 3 repeats (19 sts); the pattern works 8.', 'Whether every row keeps the length', 'They all do', 'Within ±10 %', '+33 %', 'base']) expect(chart, x).toContain(x);
     const frame = words(render(taken('frame-scallop-2'), 'chart')); expect(frame).toContain('The whole frame'); expect(frame).toContain('Chart of a small frame (3 × 2 repeats a side'); expect(words(render(taken('frame-scallop-2'), 'pattern'))).toContain('sew them together edge to edge');
     expect(words(render(taken('crosswise-fan'), 'chart'))).toContain('Show all 22 rows');

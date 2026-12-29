@@ -79,8 +79,7 @@
   .eg-sheet figure { margin: 8pt 0; break-inside: avoid; }
   .eg-sheet figure img { display: block; width: 100%; max-height: 62mm; object-fit: contain; object-position: left; }
   .eg-sheet figcaption { font-size: 8.5pt; }
-  .eg-sheet__row { break-inside: avoid; }
   .eg-sheet__note { font-style: italic; }
   .eg-sheet ul { margin: 0; padding-left: 14pt; }
-  .eg-sheet .chart-sheet svg { display: block; width: 100%; height: auto; max-height: 225mm; }
+  .eg-sheet .chart-sheet svg { display: block; width: 88%; margin: 0 auto; height: auto; max-height: 225mm; overflow: visible; } /* (the key of a short chart is wider than the chart) */
 }

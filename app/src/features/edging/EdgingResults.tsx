@@ -1,6 +1,6 @@
 /** What the edging comes to: the notes on it, the written pattern, the chart with the check of every row, the 3D view, and the sheets to print. */
 import { lazy, Suspense, useState } from 'react';
-import { PatternPanel, readText, type ReadText } from '@/app/PatternToRead';
+import { PatternPanel, readText, type ReadStep, type ReadText } from '@/app/PatternToRead';
 import type { EdgingResult } from '@/core/edging';
 import type { Pattern } from '@/core/graph';
 import type { ParamSet } from '@/core/params';
@@ -52,8 +52,13 @@ export function About({ blurb, notes, copy }: { blurb?: string; notes: readonly 
 }
 
 /* ---- the pattern ---- */
+/** "Rows 3-21 (odd): …", as a crosswise edging has them, is a row like the others. */
+const eachOther = (s: ReadStep): ReadStep => {
+  const m = s.kind === 'line' ? /^(Rows [\d-]+ \((?:odd|even)\)): (.*?)(?: (\([^()]*\)))?$/.exec(s.text) : null;
+  return m ? { kind: 'round', label: m[1], text: m[2], ...(m[3] ? { count: m[3] } : {}) } : s;
+};
 /** The text to be read, its rows under their own name. */
-export const rowsText = (text: string): ReadText => { const r = readText(text); return { ...r, parts: r.parts.map((p, i) => (i === 0 && p.name === undefined ? { ...p, name: 'The rows', make: 1 } : p)) }; };
+export const rowsText = (text: string): ReadText => { const r = readText(text); return { ...r, parts: r.parts.map((p, i) => ({ ...p, ...(i === 0 && p.name === undefined ? { name: 'The rows', make: 1 } : {}), steps: p.steps.map(eachOther) })) }; };
 /** Short words of the edgings that the shared list does not have. */
 export const words = (terms: Terms): [string, string][] => { const uk = terms === 'UK', dc = uk ? 'tr' : 'dc', reverse = uk ? 'rdc' : 'rsc'; return [
   ['pc', `popcorn: 5 ${dc} in the same place (or as many as it says), then the first and the last joined so that they stand out`],
@@ -145,18 +150,18 @@ export function In3D({ swatch, params }: { swatch: EdgingResult; params: ParamSe
 export function BeforeYouStart({ result, params, copy }: Pick<Shown, 'result' | 'params' | 'copy'>) {
   const s = result.stats, how = lying(result);
   return (<>
-    <p>About {cm(s.lengthMm)} long and {cm(s.depthMm)} deep in {params.label}. That is an estimate from usual stitch sizes: make a swatch if the length matters.</p>
+    <p>{s.sides ? 'The strip round the cloth is about' : 'About'} {cm(s.lengthMm)} long and {cm(s.depthMm)} deep in {params.label}. That is an estimate from usual stitch sizes: make a swatch if the length matters.</p>
     {how.bad ? <p><strong>It does not lie flat: it {how.words}.</strong></p> : <p>It lies flat.</p>}
     {result.warnings.some(isGrave) && <NoteList list={result.warnings.filter(isGrave)} copy={copy} />}
     {notesOf(result).map((n) => <p key={n}>{copy(n)}</p>)}
   </>);
 }
 export function PatternSheet({ picture, part, ...s }: Shown & { picture: string; part?: string }) {
-  const { result, text, copy } = s, r = readText(text), how = lying(result), w = result.stats;
+  const { result, text, copy } = s, r = rowsText(text), how = lying(result), w = result.stats;
   return (
     <div className="eg-sheet"><style>{'@page { margin: 14mm; }'}</style>
       <h1>{titleOf(text)}</h1>
-      <p><strong>About {cm(w.lengthMm)} long and {cm(w.depthMm)} deep, {count(w.rows, 'row')}, {count(w.repeats, 'repeat')}.</strong> {how.bad ? `It ${how.words}: see the notes.` : 'It lies flat.'}</p>
+      <p><strong>{w.sides ? 'The strip round the cloth is about' : 'About'} {cm(w.lengthMm)} long and {cm(w.depthMm)} deep, {count(w.rows, 'row')}, {repeats(w.repeats, result.spec)}.</strong> {how.bad ? `It ${how.words}: see the notes.` : 'It lies flat.'}</p>
       <p>{s.params.label}. Yarn: {s.yarn.value}. Size and yarn are estimates from usual stitch sizes: make a swatch. Written in {s.terms} terms.</p>
       {picture && <figure><img src={picture} alt="" />{part && <figcaption>{part}</figcaption>}</figure>}
       {notesOf(result).map((n) => <p key={n} className="eg-sheet__note">{copy(n)}</p>)}
