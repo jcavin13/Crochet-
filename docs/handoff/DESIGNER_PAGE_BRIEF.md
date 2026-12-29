@@ -1,14 +1,14 @@
 # Moving a designer to the new page: the brief
 
 The owner has the new page layout live on lace balls and ornaments, shawls, hats and stuffed animals, and wants the other designers to follow
-(2026-12-28: doilies, mandalas and snowflakes). Pictures go to the owner before anything goes live. One person works on one page, in an own git
+(2026-12-28: doilies, mandalas and snowflakes, live; 2026-12-29: granny squares, blankets, edgings). Pictures go to the owner before anything goes live. One person works on one page, in an own git
 worktree and branch.
 
 ## Read first
 - `app/src/app/DesignerShell.tsx` and `designerShell.css`: the shared page. The comment at the top is the design.
-- Pages that have it: `features/hats/` (made at once, a drawing as the piece), `features/shawls/`, `features/animals/`, `features/balls/`. See `git log --merges --grep=shell-` for how they were moved.
+- Pages that have it: `features/designer/` (doilies: many premade designs, a worker, a list of rounds that open), `features/designer/mandala/` (colours), `features/hats/` (made at once, a drawing as the piece), `features/shawls/`, `features/animals/`, `features/balls/`. See `git log --merges --grep=shell-` for how they were moved.
 - `app/src/app/PatternToRead.tsx`, `app/src/app/pageTerms.tsx`, `features/chart/ChartSheet.tsx`.
-- `docs/decisions.md` rows 158 to 163, `app/src/features/README.md`, `docs/audit/2026-12-25-design-review/` (PLAN.md; findings F2 to F4 in REPORT-fable.md; the sketch).
+- `docs/decisions.md` rows 158 to 165, `app/src/features/README.md`, `docs/audit/2026-12-25-design-review/` (PLAN.md; findings F2 to F4 in REPORT-fable.md; the sketch).
 - Your own page's folder, whole.
 
 ## What the page must be
@@ -21,7 +21,19 @@ Nothing the page can do now may be lost. Before you change anything, write down 
 print, link in, address parameter, keyboard key), and at the end account for each one: where it is now, or why it went.
 Safety words keep their whole meaning and must be at least as easy to find as now.
 
-## Doilies, mandalas, snowflakes: decided for all three
+## Granny squares, blankets, edgings: decided for all three
+- The piece is the drawing that is there at once: the square in its colours, the blanket as its preview shows it, the edging's chart as a strip. It fills its place, whole and still; the large chart to move about in is in the Chart tab. No new way of drawing is made now. Wide or tall pieces use their place well, also in the small strip on a phone.
+- Granny squares are two things on one page: one square, and squares laid out. They stand in a KindRow ("One square", "Laid out", or better words you find), each in the shared page with its own piece, tabs and prints; `?tab=layout`, the round trip between the two ("Use in a layout", "Edit this one", "Back to the layout") and My motifs all stay.
+- Blankets are made in rows, in the round or from squares: that choice is the KindRow. The steps with numbers become Folds that show their answer; colours and stripes come early, and changing one shows on the piece at once.
+- Edgings: an edging or an insertion is the KindRow. Every row is one line that opens on a tap, as the rounds of a doily do.
+- No modes with a page each: premade designs are the row and "All"; Surprise me is on the piece and has a fold with its number and choices. What is stored is read as before; a stored page opens with the same pattern.
+- Plain words first, exact ones in the detail.
+- `page` of the shell: `motifs`, `blanket`, `edging`.
+- Who may change what: `features/motif/`, `features/blanket/`, `features/edging/`, each its own. What they import from `features/designer/` (`DoilyDesigner.tsx`, `contract.tsx`, `guard.tsx`, `designer.css` and so on) belongs to nobody now: make your own in your folder, or add something optional and small, and say so. Other pages import from your folder too (`grep`): what they use stays.
+- A style that changes a `.ds-` part stands under a class that only your page carries (`designerShell.test.tsx` asks it). A page whose cards are line drawings sets `--ds-card-ground: var(--surface-2)`.
+- Look at the finished page in every state it can have, also after the work in the background is done: a fault once went live because the picture was taken too early.
+
+## Doilies, mandalas, snowflakes: decided for all three (done)
 - The piece is the drawing that is there at once: the doily's chart, the mandala's rings or chart in its colours, the snowflake's own picture. It fills its place, whole and still; the build-up slider and the large chart to move about in are in the Chart tab. No new way of drawing is made now.
 - What stands under the picture says "lies flat" (or not) once, with rounds and size. Every round is one line in Change it, its numbers open on a tap.
 - "Repeats around" keeps its stepper in sight; the numbered chips, mirror symmetry and the like come after it in the same fold.

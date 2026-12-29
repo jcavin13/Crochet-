@@ -1,11 +1,11 @@
-// The planner's steps: Project (template / tiling / region), Motifs (designs per slot kind,
-// compatibility), Colours (palette, colourways, placement, paint), Joining, Border.
+// The settings of a layout, each the inside of a group on its page: the size, how the motifs lie, which motifs go where (and whether their
+// edges fit), the colours (palette, colourways, where each goes, by hand), the joining, the border, motifs left out.
 import { useMemo, useState, type ReactNode } from 'react';
 import { usePageWords } from '@/app/pageTerms';
 import { BLANKET_SIZES, NEAR, PALETTES } from '@/core/blanket';
 import { SIDES_OF, type MotifColor, type MotifDesign } from '@/core/motif/types';
 import {
-  acrossDown, BORDER_BY_KIND, BORDER_ROUNDS, COLORWAY_GENS, JOIN_METHODS, PROJECT_TEMPLATES, TILINGS, TILING_BY_ID, adoptDesignColors, applyTemplate,
+  acrossDown, BORDER_BY_KIND, BORDER_ROUNDS, COLORWAY_GENS, JOIN_METHODS, TILINGS, TILING_BY_ID, adoptDesignColors,
   designKeys, generateColorways, isSample, nextKey, resolveColors, suggestLayouts,
   type BlockRule, type BorderRoundKind, type ColorwayGen, type ColorwayGenKind, type KindAssign, type LayoutPlan, type LayoutSpec,
   type PlacementRule, type ProjectColorway, type Region, type TilingId,
@@ -17,10 +17,11 @@ import { MotifGlyph } from './MotifGlyph';
 import type { CheckState } from './projectCheck';
 import { TilingIcon } from './TilingIcon';
 import { SeedNote } from '@/features/designer/contract';
-import { compressSteps } from '@/core/motif/layout/compressSteps';
+import { PLACEMENTS, fmt, plainly } from './words';
 
 export type Commit = (next: LayoutSpec | ((prev: LayoutSpec) => LayoutSpec)) => void;
 export type Tool = 'inspect' | 'paint' | 'mask';
+export type Overlays = { order: boolean; arrows: boolean; seams: boolean };
 export interface Brush { design?: string; colorway?: string }
 export interface MotifEditRequest { matchSideMm: number; stitchesPerSide: number; matchTo: string; reason: string }
 
@@ -46,8 +47,6 @@ export function ColorSelect({ palette, value, onChange, label }: { palette: Moti
   );
 }
 
-const fmt = (mm: number, units: 'cm' | 'in', d = 0) => (units === 'cm' ? `${(mm / 10).toFixed(d)} cm` : `${(mm / 25.4).toFixed(d)} in`);
-
 /* ------------------------------------------------------------------ helpers */
 
 /** Switch tiling, carrying the main motif over when its shape fits. */
@@ -68,16 +67,12 @@ export function switchTiling(spec: LayoutSpec, id: TilingId, designs: MotifDesig
   return { ...spec, tiling: id, kinds, region, options: { straighten: t.straightenDefault, gapMm: id === 'bunting' ? 40 : undefined }, mask: [], paint: {}, join, border: id === 'bunting' ? { ...spec.border, enabled: false } : spec.border };
 }
 
-/* ------------------------------------------------------------------ 1. project */
+/* ------------------------------------------------------------------ the size */
 
-export function ProjectStep({ spec, commit, plan, designs, tool, setTool }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; designs: MotifDesign[]; tool: Tool; setTool: (t: Tool) => void }) {
-  const t = plan.tiling;
-  const edit = (p: Partial<LayoutSpec>) => commit((s) => ({ ...s, ...p }));
-  const units = spec.units;
+export function SizeStep({ spec, commit, plan }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan }) {
+  const t = plan.tiling, edit = (p: Partial<LayoutSpec>) => commit((s) => ({ ...s, ...p })), { units } = spec, rk = spec.region.kind;
   const fromU = (v: number) => (units === 'cm' ? v : v * 2.54);
-  const rk = spec.region.kind;
-  const sizeOf = spec.region as { kind: 'size'; widthCm: number; heightCm: number }; // read only where the region is a size
-  const sug = useMemo(() => suggestLayouts(designs.filter((d) => d.part !== 'half' && d.part !== 'quarter'), spec.region.kind === 'size' ? { widthCm: spec.region.widthCm, heightCm: spec.region.heightCm } : {}).slice(0, 6), [designs, spec.region]);
+  const wish = spec.region as { kind: 'size'; widthCm: number; heightCm: number }; // read only where the region is a size
   const sized = planSize(plan), far = !!sized.wish && sized.off > NEAR;
   const better = useMemo(() => (far ? betterMotifCm(plan, NEAR) : undefined), [plan, far]);
   // the flat-top honeycomb is laid out turned a quarter: its `cols` lie one under another
@@ -90,33 +85,10 @@ export function ProjectStep({ spec, commit, plan, designs, tool, setTool }: { sp
     else edit({ region: { kind: k, n: 3 } });
   };
   return (
-    <div className="stack">
-      <div className="ui-field">
-        <FieldLabel>Start from a project</FieldLabel>
-        <div className="ml-templates">
-          {PROJECT_TEMPLATES.map((p) => (
-            <button key={p.id} type="button" className="ml-tpl" aria-pressed={spec.template === p.id} title={`${p.blurb} Typical motif: ${p.motifCm}.`} onClick={() => commit((s) => applyTemplate(p, s, designs))}>
-              <TilingIcon id={p.tiling} size={30} />
-              <span className="ml-tpl__name">{p.name}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="ui-field">
-        <FieldLabel>Tiling</FieldLabel>
-        <div className="ml-tilings" role="radiogroup" aria-label="Tiling">
-          {TILINGS.map((x) => (
-            <button key={x.id} type="button" role="radio" aria-checked={x.id === spec.tiling} className="ml-tiling" title={x.blurb} onClick={() => commit((s) => switchTiling(s, x.id, designs))}>
-              <TilingIcon id={x.id} />
-              <span className="ml-tiling__name">{x.name}</span>
-            </button>
-          ))}
-        </div>
-        <p className="small muted ml-p">{t.blurb} {t.joinNote}</p>
-      </div>
+    <div className="ml-stack">
       {t.regions.length > 1 && (
-        <SegmentedControl<Region['kind']> label="Region" className="ml-seg" value={rk} onChange={setRegionKind}
-          options={t.regions.map((k) => ({ value: k, label: k === 'rect' ? 'Counts' : k === 'size' ? 'Finished size' : k === 'hex' ? 'Hexagon' : 'Diamond' }))} />
+        <SegmentedControl<Region['kind']> label="Set by" className="ml-seg" value={rk} onChange={setRegionKind}
+          options={t.regions.map((k) => ({ value: k, label: k === 'rect' ? 'How many' : k === 'size' ? 'Finished size' : k === 'hex' ? 'Hexagon' : 'Diamond' }))} />
       )}
       {spec.region.kind === 'rect' && (
         <div className="ml-two">
@@ -127,63 +99,73 @@ export function ProjectStep({ spec, commit, plan, designs, tool, setTool }: { sp
       {(spec.region.kind === 'hex' || spec.region.kind === 'diamond') && (
         <Stepper label={spec.region.kind === 'hex' ? 'Rings round the centre' : 'Motifs per side'} min={1} max={12} value={spec.region.n} onChange={(n) => edit({ region: { kind: (spec.region as { kind: 'hex' | 'diamond' }).kind, n } })} />
       )}
-      {spec.region.kind === 'size' && (
-        <>
-          <div className="ml-sizes" role="group" aria-label="Size presets">
-            {BLANKET_SIZES.slice(0, 7).map((s) => (
-              <button key={s.id} type="button" className="ml-size" aria-pressed={spec.region.kind === 'size' && spec.region.widthCm === s.widthCm && spec.region.heightCm === s.heightCm} title={s.note}
-                onClick={() => edit({ region: { kind: 'size', widthCm: s.widthCm, heightCm: s.heightCm } })}>
-                <span className="ml-size__name">{s.name}</span>
-                <span className="ml-size__dim">{units === 'cm' ? `${s.widthCm}×${s.heightCm}` : `${s.widthIn}×${s.heightIn}″`}</span>
-              </button>
-            ))}
-          </div>
-          <div className="ml-dims">
-            {(['widthCm', 'heightCm'] as const).map((k) => (
-              <label key={k} className="ui-field"><FieldLabel>{k === 'widthCm' ? 'Width' : 'Length'} ({units})</FieldLabel>
-                <NumberField value={sizeOf[k] / (units === 'cm' ? 1 : 2.54)} unit={units} min={units === 'cm' ? 5 : 2} max={units === 'cm' ? 400 : 157}
-                  onChange={(v) => v && edit({ region: { ...sizeOf, [k]: fromU(v) } })} />
-              </label>
-            ))}
-          </div>
-        </>
-      )}
+      {t.id === 'rows' && <RowsEditor spec={spec} edit={edit} />}
+      {spec.region.kind === 'size' && (<>
+        <div className="ml-sizes" role="group" aria-label="Usual sizes">
+          {BLANKET_SIZES.slice(0, 7).map((s) => (
+            <button key={s.id} type="button" className="ml-size" aria-pressed={spec.region.kind === 'size' && spec.region.widthCm === s.widthCm && spec.region.heightCm === s.heightCm} title={s.note}
+              onClick={() => edit({ region: { kind: 'size', widthCm: s.widthCm, heightCm: s.heightCm } })}>
+              <span className="ml-size__name">{s.name}</span>
+              <span className="ml-size__dim">{units === 'cm' ? `${s.widthCm} × ${s.heightCm}` : `${s.widthIn} × ${s.heightIn}″`}</span>
+            </button>
+          ))}
+        </div>
+        <div className="ml-dims">
+          {(['widthCm', 'heightCm'] as const).map((k) => (
+            <label key={k} className="ui-field"><FieldLabel>{k === 'widthCm' ? 'Width' : 'Length'} ({units})</FieldLabel>
+              <NumberField value={wish[k] / (units === 'cm' ? 1 : 2.54)} unit={units} min={units === 'cm' ? 5 : 2} max={units === 'cm' ? 400 : 157}
+                onChange={(v) => v && edit({ region: { ...wish, [k]: fromU(v) } })} />
+            </label>
+          ))}
+        </div>
+      </>)}
       <div className="ml-achieved" aria-live="polite">
         <span>Finished</span>
         <b>{fmt(plan.size.widthMm, units, 1)} × {fmt(plan.size.heightMm, units, 1)}</b>
         <span className="muted">
-          {plan.region.kind === 'rect' ? `${acrossDown(t.id, plan.region).join(' × ')}` : `${plan.region.kind} of ${plan.region.n}`} · {plan.totals.pieces} pieces
-          {plan.size.borderMm ? ` · incl. ${fmt(plan.size.borderMm, units, 1)} border` : ''}
+          {plan.region.kind === 'rect' ? acrossDown(t.id, plan.region).join(' × ') : `${plan.region.kind === 'hex' ? 'hexagon' : 'diamond'} of ${plan.region.n}`} · {plan.totals.pieces} pieces
+          {plan.size.borderMm ? ` · with ${fmt(plan.size.borderMm, units, 1)} of border` : ''}
         </span>
         <span>{planSentence(plan, units)}</span>
-        {far && <span>That is {missWords(sized.now, sized.wish!, units, NEAR)} than you asked for: whole motifs of this size come no nearer.{better ? ` Motifs of about ${inUnits(better.cm, units, 1)} ${units} would, ${better.across} across and ${better.down} down: set the size in the Design tab.` : ''}</span>}
+        {far && <span>That is {missWords(sized.now, sized.wish!, units, NEAR)} than you asked for: whole motifs of this size come no nearer.{better ? ` Motifs of about ${inUnits(better.cm, units, 1)} ${units} would, ${better.across} across and ${better.down} down: set the size of the motif under “One square”.` : ''}</span>}
       </div>
+      <Slider label="The same again" min={1} max={4} value={spec.copies} onChange={(copies) => edit({ copies })} format={(v) => (v === 1 ? 'one piece' : `${v} pieces`)} hint="Two make the front and back of a cushion." />
+      <div className="ml-btns">
+        <span className="ds-small">Sizes shown in</span>
+        <SegmentedControl<'cm' | 'in'> label="Units" value={units} onChange={(u) => edit({ units: u })} options={[{ value: 'cm', label: 'cm' }, { value: 'in', label: 'inches' }]} />
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ how they lie */
+
+export function TilingStep({ spec, commit, plan, designs }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; designs: MotifDesign[] }) {
+  const t = plan.tiling, edit = (p: Partial<LayoutSpec>) => commit((s) => ({ ...s, ...p }));
+  const sug = useMemo(() => suggestLayouts(designs.filter((d) => d.part !== 'half' && d.part !== 'quarter'), spec.region.kind === 'size' ? { widthCm: spec.region.widthCm, heightCm: spec.region.heightCm } : {}).slice(0, 6), [designs, spec.region]);
+  return (
+    <div className="ml-stack">
+      <div className="ml-tilings" role="group" aria-label="How they lie">
+        {TILINGS.map((x) => (
+          <button key={x.id} type="button" aria-pressed={x.id === spec.tiling} className="ml-tiling" title={x.blurb} onClick={() => commit((s) => switchTiling(s, x.id, designs))}>
+            <TilingIcon id={x.id} />
+            <span className="ml-tiling__name">{x.name}</span>
+          </button>
+        ))}
+      </div>
+      <p className="ds-small">{t.blurb} {t.joinNote}</p>
       {t.straighten && <Toggle label={t.straighten} checked={!!(spec.options.straighten ?? t.straightenDefault)} onChange={(straighten) => edit({ options: { ...spec.options, straighten }, mask: [] })} />}
       {t.fillersOption && <Toggle label={t.fillersOption} checked={!!spec.options.fillers} onChange={(fillers) => edit({ options: { ...spec.options, fillers } })} />}
       {t.family === 'circle' && <Toggle label="Join at picots (picot-edged circles and fillers, joined as you go)" checked={spec.options.fillerJoins === 'picots'} onChange={(on) => { const { fillerJoins: _f, ...rest } = spec.options; edit({ options: on ? { ...rest, fillerJoins: 'picots' } : rest }); }} />}
-      {t.id === 'bunting' && <Slider label="Gap between pennants" min={0} max={150} step={5} value={spec.options.gapMm ?? 40} onChange={(gapMm) => edit({ options: { ...spec.options, gapMm } })} format={(v) => fmt(v, units, 1)} />}
-      {t.id === 'rows' && <RowsEditor spec={spec} edit={edit} />}
-      <div className="ml-two">
-        <Slider label="Identical panels" min={1} max={4} value={spec.copies} onChange={(copies) => edit({ copies })} format={(v) => (v === 1 ? 'one' : `${v} (e.g. cushion front + back)`)} />
-        <div className="ui-field">
-          <FieldLabel>Units</FieldLabel>
-          <SegmentedControl<'cm' | 'in'> label="Units" value={units} onChange={(u) => edit({ units: u })} options={[{ value: 'cm', label: 'cm' }, { value: 'in', label: 'in' }]} />
-        </div>
-      </div>
-      <div className="ml-note">
-        <Icon name="grid" size={16} />
-        <span className="small">Shaped throw? Switch motifs off on the preview: {spec.mask.length ? `${spec.mask.length} off. ` : ''}</span>
-        <Button size="sm" variant={tool === 'mask' ? 'primary' : 'default'} onClick={() => setTool(tool === 'mask' ? 'inspect' : 'mask')}>{tool === 'mask' ? 'Done shaping' : 'Shape it'}</Button>
-        {spec.mask.length > 0 && <Button size="sm" variant="ghost" onClick={() => edit({ mask: [] })}>Reset</Button>}
-      </div>
+      {t.id === 'bunting' && <Slider label="Gap between pennants" min={0} max={150} step={5} value={spec.options.gapMm ?? 40} onChange={(gapMm) => edit({ options: { ...spec.options, gapMm } })} format={(v) => fmt(v, spec.units, 1)} />}
       {sug.length > 0 && (
-        <details className="ml-details">
-          <summary className="small">Layouts that suit your motifs</summary>
-          <div className="ml-sugg">
+        <details className="ptr-fold">
+          <summary><b>What suits your motifs</b> <span>{sug.length} ways</span></summary>
+          <div className="ptr-fold__body ml-sugg">
             {sug.map((x) => (
               <button key={x.id} type="button" className="ml-sugg__item" onClick={() => commit((s) => ({ ...s, tiling: x.tiling, region: x.region, options: x.options, kinds: x.kinds, mask: [], paint: {}, template: undefined }))}>
                 <TilingIcon id={x.tiling} size={34} />
-                <span><b>{x.name}</b><span className="small muted"> {x.why}</span></span>
+                <span><b>{x.name}</b><span className="small muted"> {plainly(x.why)}</span></span>
               </button>
             ))}
           </div>
@@ -193,12 +175,25 @@ export function ProjectStep({ spec, commit, plan, designs, tool, setTool }: { sp
   );
 }
 
+/** Motifs that are left out: a shaped throw, a hole, steps. */
+export function OutStep({ spec, commit, tool, setTool }: { spec: LayoutSpec; commit: Commit; tool: Tool; setTool: (t: Tool) => void }) {
+  return (
+    <div className="ml-stack">
+      <p className="ds-small">For a shaped throw, a hole or steps: press the button, then tap motifs on the picture to leave them out. Tap again to bring one back.</p>
+      <div className="ml-btns">
+        <Button size="sm" icon="grid" variant={tool === 'mask' ? 'primary' : 'default'} onClick={() => setTool(tool === 'mask' ? 'inspect' : 'mask')}>{tool === 'mask' ? 'Done' : 'Choose them on the picture'}</Button>
+        {spec.mask.length > 0 && <Button size="sm" variant="ghost" onClick={() => commit((s) => ({ ...s, mask: [] }))}>Bring all {spec.mask.length} back</Button>}
+      </div>
+    </div>
+  );
+}
+
 function RowsEditor({ spec, edit }: { spec: LayoutSpec; edit: (p: Partial<LayoutSpec>) => void }) {
   const rows = spec.options.rowDefs?.length ? spec.options.rowDefs : [{ count: 5, offset: 0 }, { count: 4, offset: 1 }, { count: 5, offset: 0 }];
   const set = (r: typeof rows) => edit({ options: { ...spec.options, rowDefs: r } });
   return (
     <div className="ui-field">
-      <FieldLabel aside={<Button size="sm" variant="ghost" icon="plus" onClick={() => set([...rows, { ...rows[rows.length - 1] }])}>Row</Button>}>Rows (count · shift in half motifs)</FieldLabel>
+      <FieldLabel aside={<Button size="sm" variant="ghost" icon="plus" onClick={() => set([...rows, { ...rows[rows.length - 1] }])}>Row</Button>}>Rows: how many, and shifted by how many halves</FieldLabel>
       <ol className="ml-rows">
         {rows.map((r, i) => (
           <li key={i}>
@@ -213,7 +208,7 @@ function RowsEditor({ spec, edit }: { spec: LayoutSpec; edit: (p: Partial<Layout
   );
 }
 
-/* ------------------------------------------------------------------ 2. motifs */
+/* ------------------------------------------------------------------ which motifs */
 
 export interface TrayItem { design: MotifDesign; source: 'current' | 'saved' | 'sample' | 'kept' }
 
@@ -252,7 +247,7 @@ export function MotifsStep({ spec, commit, plan, tray, onEditMotif, check, onSlo
     if (a) setKind(k, { ...a, designs: a.designs.map((u) => (u.id === from ? { ...u, id: to, colorways: [] } : u)) });
   };
   return (
-    <div className="stack">
+    <div className="ml-stack">
       <div className="ml-tray" role="list" aria-label="Motifs">
         {tray.map(({ design: d, source }) => {
           const fits = !want || d.shape === want;
@@ -261,19 +256,19 @@ export function MotifsStep({ spec, commit, plan, tray, onEditMotif, check, onSlo
             <div key={d.id} role="listitem" className="ml-tray__item" data-dim={!fits || !partFits || undefined}>
               <button type="button" className="ml-tray__btn" onClick={() => add(d)} disabled={!fits || !partFits} title={fits ? `Use for ${activeDef?.label.toLowerCase()}` : `Not a ${want}`}>
                 <MotifGlyph design={d} size={56} />
-                <span className="ml-tray__title">{d.title.replace(/ \(sample\)$/, '')}</span>
+                <span className="ml-tray__title">{plainly(d.title)}</span>
                 <span className="ml-tray__meta">{(2 * d.edge.apothemMm / 10).toFixed(1)} cm · {d.shape}</span>
                 {source === 'sample' && <Badge tone="outline">sample</Badge>}
-                {source === 'current' && <Badge tone="accent">open</Badge>}
-                {source === 'kept' && <Badge tone="warning">deleted — kept here</Badge>}
+                {source === 'current' && <Badge tone="accent">yours, now</Badge>}
+                {source === 'kept' && <Badge tone="warning">deleted, kept here</Badge>}
               </button>
-              {source !== 'sample' && source !== 'kept' && onEditMotif && <button type="button" className="ml-tray__edit" onClick={() => onEditMotif(d)}>Edit</button>}
-              {source === 'kept' && onEditMotif && <button type="button" className="ml-tray__edit" onClick={() => onEditMotif({ ...d, id: undefined })} title="This motif was deleted from My motifs; the project kept a copy. Open it in the Design tab to save it again.">Restore</button>}
+              {source !== 'sample' && source !== 'kept' && onEditMotif && <button type="button" className="ml-tray__edit" onClick={() => onEditMotif(d)} aria-label={`Change ${d.title}`}>Change it</button>}
+              {source === 'kept' && onEditMotif && <button type="button" className="ml-tray__edit" onClick={() => onEditMotif({ ...d, id: undefined })} title="This motif was deleted from My motifs; the layout kept a copy. Open it to save it again.">Restore</button>}
             </div>
           );
         })}
       </div>
-      <p className="small muted ml-p">Pick a slot kind below, then tap a motif to use it there (tap more for A/B blocks). Samples are built in; your saved motifs and the one open in the Design tab come first.</p>
+      <p className="ds-small">Tap a motif to put it into the place that is marked below. Tap more than one, and they take turns. The one you are working on and your saved ones come first, then samples.</p>
       <div className="ml-kinds">
         {kinds.filter((k) => k.count > 0 || k.role !== 'part').map((k) => {
           const a = used(k.id);
@@ -287,7 +282,7 @@ export function MotifsStep({ spec, commit, plan, tray, onEditMotif, check, onSlo
                 <span className="small muted">{k.count} × {k.shape === 'any' ? plan.shape : k.shape}{isPart ? ` part` : ''}</span>
               </div>
               {isPart && !explicit ? (
-                <p className="small muted ml-p">Cut from {plan.designs[used(k.partOf!)?.designs[0]?.id ?? '']?.title ?? 'the main motif'} — estimated as {Math.round((plan.slots.find((s) => s.kind === k.id)?.fraction ?? 0.5) * 100)} % of it. {tray.some((t) => t.design.part === k.part) ? 'Or tap a matching half motif above.' : 'Half motifs (worked in rows) can be made in the Design tab.'}</p>
+                <p className="small muted ml-p">Cut from {plainly(plan.designs[used(k.partOf!)?.designs[0]?.id ?? '']?.title ?? 'the main motif')}, reckoned as {Math.round((plan.slots.find((s) => s.kind === k.id)?.fraction ?? 0.5) * 100)} % of it. {tray.some((t) => t.design.part === k.part) ? 'Or tap a half motif above.' : 'How to work a half in rows is under “One square”, “Join”.'}</p>
               ) : (
                 <ul className="ml-kind__designs">
                   {(a?.designs ?? []).map((u) => {
@@ -296,7 +291,7 @@ export function MotifsStep({ spec, commit, plan, tray, onEditMotif, check, onSlo
                     return (
                       <li key={u.id}>
                         <MotifGlyph design={d} size={30} />
-                        <span className="ml-kind__title">{d.title}</span>
+                        <span className="ml-kind__title">{plainly(d.title)}</span>
                         {a!.designs.length > 1 && a!.blocks === 'random' && <input type="range" className="ml-weight" min={1} max={5} value={u.weight} aria-label={`Weight of ${d.title}`} onChange={(e) => setKind(k.id, { ...a!, designs: a!.designs.map((x) => (x.id === u.id ? { ...x, weight: +e.target.value } : x)) })} />}
                         {(a!.designs.length > 1 || explicit) && <IconButton icon="close" label={`Remove ${d.title}`} onClick={(e) => { e.stopPropagation(); setKind(k.id, { ...a!, designs: a!.designs.filter((x) => x.id !== u.id) }); }} />}
                       </li>
@@ -331,7 +326,7 @@ function CompiledCompat({ plan, spec, commit, check, onEditMotif, onSlots }: { p
   const c = check.check;
   const easing = !!spec.join.easing;
   const setEasing = (v: boolean) => commit((s) => ({ ...s, join: { ...s.join, easing: v || undefined } }));
-  if (!c) return <p className="small muted ml-p">{check.error ? `Could not check the joins: ${check.error}` : 'Checking the joins stitch for stitch…'}</p>;
+  if (!c) return <p className="ds-small">{check.error ? `The joins could not be checked: ${check.error}` : 'Checking the joins stitch for stitch…'}</p>;
   // one row per pair of designs
   const rows = new Map<string, { a?: string; b?: string; slots: number[]; message: string; n: number }>();
   for (const m of c.mismatches) {
@@ -343,7 +338,7 @@ function CompiledCompat({ plan, spec, commit, check, onEditMotif, onSlots }: { p
   return (
     <div className="ml-compat" aria-label="Joins checked stitch for stitch">
       <span className="ml-label">Joins checked stitch for stitch</span>
-      {c.status === 'ok' && <div className="ml-compat__row is-ok"><Badge tone="ok">compiles</Badge><span className="small">Every joined side offers the same join points as its neighbour{easing ? ' (easing on: up to 10 % eased in)' : ''} — {c.emit.joins.filter((j) => j.kind !== 'words').length} joins compiled.</span></div>}
+      {c.status === 'ok' && <div className="ml-compat__row is-ok"><Badge tone="ok">they fit</Badge><span className="small">Every side has as many stitches to join as its neighbour{easing ? ' (up to 10 % eased in)' : ''}: {c.emit.joins.filter((j) => j.kind !== 'words').length} joins checked.</span></div>}
       {[...rows.values()].map((r, i) => {
         const A = plan.designs[r.a ?? ''], B = plan.designs[r.b ?? ''];
         // re-solve the second design to the first one's stitches per side (the compiler's own fix)
@@ -355,13 +350,13 @@ function CompiledCompat({ plan, spec, commit, check, onEditMotif, onSlots }: { p
           <div key={i} className="ml-compat__row is-mismatch">
             <Badge tone="error">sides differ</Badge>
             <div className="ml-compat__body">
-              <button type="button" className="ml-check__err" onClick={() => onSlots?.(r.slots)}><span className="small">{r.message.replace(/^[^:]*: /, '')}</span></button>
-              <span className="small muted">{r.n} join{r.n === 1 ? '' : 's'} like this — the project will not compile until they match.</span>
+              <button type="button" className="ml-check__err" onClick={() => onSlots?.(r.slots)}><span className="small">{plainly(r.message.replace(/^[^:]*: /, ''))}</span></button>
+              <span className="small muted">{r.n} join{r.n === 1 ? '' : 's'} like this. There is no pattern for the whole until they match.</span>
               <div className="row ml-compat__fix">
                 {fix && onEditMotif && !isSample(fix.design) && (
-                  <Button size="sm" variant="primary" icon="edit" onClick={() => onEditMotif(fix.design, { matchSideMm: fix.to.edge.sideMm, stitchesPerSide: fix.to.edge.stitchesPerSide, matchTo: fix.to.id!, reason: `the compiled join needs ${want?.[1] ?? fix.to.edge.stitchesPerSide} join points per side` })}>Re-solve {fix.design.title.replace(/ \(sample\)$/, '')} to {fix.to.edge.stitchesPerSide} sts per side</Button>
+                  <Button size="sm" variant="primary" icon="edit" onClick={() => onEditMotif(fix.design, { matchSideMm: fix.to.edge.sideMm, stitchesPerSide: fix.to.edge.stitchesPerSide, matchTo: fix.to.id!, reason: `the join needs ${want?.[1] ?? fix.to.edge.stitchesPerSide} stitches a side` })}>Work {plainly(fix.design.title)} out again with {fix.to.edge.stitchesPerSide} stitches a side</Button>
                 )}
-                {fix && isSample(fix.design) && <span className="small muted">Samples are fixed: design a {fix.design.shape} with {fix.to.edge.stitchesPerSide} sts per side in the Design tab.</span>}
+                {fix && isSample(fix.design) && <span className="small muted">Samples stay as they are: make a {fix.design.shape} with {fix.to.edge.stitchesPerSide} stitches a side under “One square”.</span>}
               </div>
             </div>
           </div>
@@ -369,8 +364,8 @@ function CompiledCompat({ plan, spec, commit, check, onEditMotif, onSlots }: { p
       })}
       {(c.status === 'mismatch' || easing) && (
         <label className="ml-easing">
-          <Toggle label="Ease the difference in (easing, up to 10 %)" checked={easing} onChange={setEasing} />
-          <span className="small muted">Writes “, easing” on every join: where the counts differ by at most 10 %, some stitches of the shorter side take two of the longer. A deliberate choice — the seam is not stitch for stitch.</span>
+          <Toggle label="Ease the difference in (up to 10 %)" checked={easing} onChange={setEasing} />
+          <span className="small muted">Where the sides differ by no more than 10 %, some stitches of the shorter one take two of the longer. The seam is then not stitch for stitch.</span>
         </label>
       )}
     </div>
@@ -379,11 +374,11 @@ function CompiledCompat({ plan, spec, commit, check, onEditMotif, onSlots }: { p
 
 function CompatList({ plan, tray, onEditMotif, replace }: { plan: LayoutPlan; tray: TrayItem[]; onEditMotif?: (d: MotifDesign, req?: MotifEditRequest) => void; replace: (from: string, to: string) => void }) {
   const c = plan.compat;
-  if (!c.pairs.length && !c.shapes.length) return <p className="small muted ml-p"><Icon name="check" size={14} /> One motif throughout: every seam matches by construction.</p>;
+  if (!c.pairs.length && !c.shapes.length) return <p className="ds-small"><Icon name="check" size={14} /> One motif throughout, so every seam matches.</p>;
   return (
     <div className="ml-compat" aria-label="Do the edges fit?">
       <span className="ml-label">Do the edges fit?</span>
-      {c.shapes.map((s) => <div key={s.kind + s.design} className="ml-compat__row is-shape"><Badge tone="error">wrong shape</Badge><span className="small">{s.message}</span></div>)}
+      {c.shapes.map((s) => <div key={s.kind + s.design} className="ml-compat__row is-shape"><Badge tone="error">wrong shape</Badge><span className="small">{plainly(s.message)}</span></div>)}
       {c.pairs.map((p) => {
         const B = plan.designs[p.fix?.design ?? ''];
         const alt = p.fix && B ? tray.map((t) => t.design).filter((d) => d.shape === B.shape && d.id !== B.id && d.part !== 'half' && d.part !== 'quarter').sort((x, y) => Math.abs(x.edge.sideMm - p.fix!.sideMm) - Math.abs(y.edge.sideMm - p.fix!.sideMm))[0] : undefined;
@@ -392,15 +387,15 @@ function CompatList({ plan, tray, onEditMotif, replace }: { plan: LayoutPlan; tr
           <div key={p.a + p.b} className={`ml-compat__row is-${p.verdict}`}>
             <Badge tone={p.verdict === 'ok' ? 'ok' : p.verdict === 'points' ? 'info' : p.verdict === 'ease' ? 'warning' : 'error'}>{p.verdict === 'ok' ? 'fits' : p.verdict === 'points' ? 'touch points' : p.verdict === 'ease' ? 'ease in' : 'puckers'}</Badge>
             <div className="ml-compat__body">
-              <span className="small">{p.message} <span className="muted">({p.seams} seam{p.seams === 1 ? '' : 's'})</span></span>
+              <span className="small">{plainly(p.message)} <span className="muted">({p.seams} seam{p.seams === 1 ? '' : 's'})</span></span>
               {p.notes.map((n, i) => <span key={i} className="small muted">{n}</span>)}
               {p.fix && B && (
                 <div className="row ml-compat__fix">
                   {!isSample(B) && onEditMotif && (
-                    <Button size="sm" variant="primary" icon="edit" onClick={() => onEditMotif(B, { matchSideMm: p.fix!.sideMm, stitchesPerSide: p.fix!.stitchesPerSide, matchTo: p.fix!.matchTo, reason: p.fix!.label })}>{p.fix.label}</Button>
+                    <Button size="sm" variant="primary" icon="edit" onClick={() => onEditMotif(B, { matchSideMm: p.fix!.sideMm, stitchesPerSide: p.fix!.stitchesPerSide, matchTo: p.fix!.matchTo, reason: p.fix!.label })}>{plainly(p.fix.label)}</Button>
                   )}
-                  {altOk && <Button size="sm" onClick={() => replace(B.id!, alt!.id!)}>Use {alt!.title} instead</Button>}
-                  {isSample(B) && !altOk && <span className="small muted">Samples are fixed: design a {B.shape} with {p.fix.stitchesPerSide} sts per side ({(p.fix.sideMm / 10).toFixed(1)} cm) in the Design tab.</span>}
+                  {altOk && <Button size="sm" onClick={() => replace(B.id!, alt!.id!)}>Use {plainly(alt!.title)} instead</Button>}
+                  {isSample(B) && !altOk && <span className="small muted">Samples stay as they are: make a {B.shape} with {p.fix.stitchesPerSide} stitches a side ({(p.fix.sideMm / 10).toFixed(1)} cm) under “One square”.</span>}
                 </div>
               )}
             </div>
@@ -411,29 +406,40 @@ function CompatList({ plan, tray, onEditMotif, replace }: { plan: LayoutPlan; tr
   );
 }
 
-/* ------------------------------------------------------------------ 3. colours */
+/* ------------------------------------------------------------------ colours */
 
-export function ColoursStep({ spec, commit, plan, brush, setBrush, tool, setTool }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; brush: Brush; setBrush: (b: Brush) => void; tool: Tool; setTool: (t: Tool) => void }) {
-  const edit = (p: Partial<LayoutSpec>) => commit((s) => ({ ...s, ...p }));
-  const inUse = useMemo(() => {
-    const out: { kind: string; design: MotifDesign }[] = [];
-    for (const [k, a] of Object.entries(plan.spec.kinds)) for (const u of a.designs) if (plan.designs[u.id] && !out.some((x) => x.design.id === u.id)) out.push({ kind: k, design: plan.designs[u.id] });
-    // defaults the plan chose
-    for (const s of plan.slots) { const d = plan.placements[s.id]?.design; if (d && !out.some((x) => x.design.id === d)) out.push({ kind: s.base, design: plan.designs[d] }); }
-    return out;
-  }, [plan]);
-  const pal = spec.palette;
-  const setPalette = (palette: MotifColor[]) => edit({ palette });
-  const painted = Object.keys(spec.paint).length;
+/** The motifs of a plan, each with the place it is for; also those the plan chose where nothing was chosen. */
+function motifsInUse(plan: LayoutPlan): { kind: string; design: MotifDesign }[] {
+  const out: { kind: string; design: MotifDesign }[] = [];
+  for (const [k, a] of Object.entries(plan.spec.kinds)) for (const u of a.designs) if (plan.designs[u.id] && !out.some((x) => x.design.id === u.id)) out.push({ kind: k, design: plan.designs[u.id] });
+  for (const s of plan.slots) { const d = plan.placements[s.id]?.design; if (d && plan.designs[d] && !out.some((x) => x.design.id === d)) out.push({ kind: s.base, design: plan.designs[d] }); }
+  return out;
+}
+/** Motifs that have the colours they were designed in get some out of the colours of the layout. */
+export function inItsColours(s: LayoutSpec, plan: LayoutPlan): LayoutSpec {
+  const kinds = { ...s.kinds };
+  for (const { kind, design } of motifsInUse(plan)) {
+    const cur = kinds[kind] ?? { designs: [{ id: design.id!, weight: 1, colorways: [] }], blocks: 'checkerboard' as BlockRule };
+    kinds[kind] = { ...cur, designs: cur.designs.map((u) => (u.id === design.id && !u.colorways.length ? { ...u, colorways: generateColorways(design, s.palette, { kind: 'rotate', count: 4, seed: 1, outer: s.join.color }) } : u)) };
+  }
+  return { ...s, kinds, paint: {} };
+}
+
+export function ColoursStep({ spec, commit, plan }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan }) {
+  const asDesigned = motifsInUse(plan).some(({ kind, design }) => !spec.kinds[kind]?.designs.find((u) => u.id === design.id)?.colorways.length);
+  const pal = spec.palette, setPalette = (palette: MotifColor[]) => commit((s) => ({ ...s, palette }));
   return (
-    <div className="stack">
+    <div className="ml-stack">
       <div className="ui-field">
-        <FieldLabel aside={
-          <select className="ui-select ml-palload" value="" aria-label="Load a palette" onChange={(e) => { const p = PALETTES.find((x) => x.id === e.target.value); if (p) setPalette(p.colors.map((c, i) => ({ key: 'ABCDEFGHIJKL'[i], name: c.name, hex: c.hex }))); }}>
-            <option value="">Load a palette…</option>
-            {PALETTES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        }>Palette</FieldLabel>
+        <FieldLabel>Ready palettes</FieldLabel>
+        <ul className="mo-ready" aria-label="Ready palettes">
+          {PALETTES.map((p) => <li key={p.id}><button type="button" className="mo-ready__btn" aria-pressed={p.colors.map((c) => c.hex).join() === pal.map((c) => c.hex).join()} onClick={() => setPalette(p.colors.map((c, i) => ({ key: 'ABCDEFGHIJKL'[i], name: c.name, hex: c.hex })))}>
+            <span className="mo-ready__bar" aria-hidden="true">{p.colors.map((c) => <i key={c.hex} style={{ background: c.hex }} />)}</span><span className="mo-ready__name">{p.name}</span></button></li>)}
+        </ul>
+      </div>
+      {asDesigned && <div className="ml-note"><span className="small">The motifs still have the colours they were designed in; these are for the joins and the border.</span><Button size="sm" variant="primary" onClick={() => commit((x) => inItsColours(x, plan))}>Use them in the motifs too</Button></div>}
+      <div className="ui-field">
+        <FieldLabel>Your colours</FieldLabel>
         <ul className="ml-palette">
           {pal.map((c, i) => (
             <li key={c.key} className="ml-swatch">
@@ -444,29 +450,41 @@ export function ColoursStep({ spec, commit, plan, brush, setBrush, tool, setTool
             </li>
           ))}
         </ul>
-        {pal.length < 16 && <Button size="sm" icon="plus" onClick={() => setPalette([...pal, { key: nextKey(pal), name: 'New colour', hex: '#b8a9c9' }])}>Add a colour</Button>}
+        {pal.length < 16 && <Button size="sm" icon="plus" className="mo-left" onClick={() => setPalette([...pal, { key: nextKey(pal), name: 'New colour', hex: '#b8a9c9' }])}>Add a colour</Button>}
       </div>
+      <p className="ds-small">Which round of a motif gets which of them is under “Colourways”.</p>
+    </div>
+  );
+}
+
+/** Each motif in several sets of colours. */
+export function ColourwaysStep({ spec, commit, plan, brush, setBrush }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; brush: Brush; setBrush: (b: Brush) => void }) {
+  const inUse = useMemo(() => motifsInUse(plan), [plan]);
+  return (
+    <div className="ml-stack">
+      <p className="ds-small">The same motif in several sets of your colours. Tap one to choose the colour of each round.</p>
       {inUse.map(({ kind, design }) => <ColorwayEditor key={design.id} kind={kind} design={design} spec={spec} commit={commit} plan={plan} brush={brush} setBrush={setBrush} />)}
+    </div>
+  );
+}
+
+/** Which colourway goes where: by a rule, or by hand. */
+export function PlacesStep({ spec, commit, plan, brush, tool, setTool }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; brush: Brush; tool: Tool; setTool: (t: Tool) => void }) {
+  const edit = (p: Partial<LayoutSpec>) => commit((s) => ({ ...s, ...p })), painted = Object.keys(spec.paint).length;
+  return (
+    <div className="ml-stack">
       <div className="ui-field">
-        <FieldLabel aside={<Button size="sm" variant="ghost" icon="sparkle" onClick={() => edit({ placement: { ...spec.placement, seed: spec.placement.seed + 1 } })}>Shuffle</Button>}>Placement of the colourways</FieldLabel>
-        <Chips<PlacementRule> label="Placement" value={spec.placement.rule} onChange={(rule) => edit({ placement: { ...spec.placement, rule } })}
-          options={[
-            { value: 'no-adjacent', label: 'Random, no two alike', title: 'By chance, never the same colourway on both sides of a seam' },
-            { value: 'random', label: 'Random' }, { value: 'checkerboard', label: 'Checkerboard' }, { value: 'diagonal', label: 'Diagonal stripes' },
-            { value: 'rings', label: 'Concentric rings' }, { value: 'rows', label: 'Rows' }, { value: 'columns', label: 'Columns' },
-            { value: 'gradient-lr', label: 'Gradient →' }, { value: 'gradient-centre', label: 'Gradient from centre' }, { value: 'mirror', label: 'Mirror' },
-          ]} />
-        {spec.placement.rule.startsWith('gradient') && <Toggle label="Dither the boundaries" checked={spec.placement.dither !== false} onChange={(dither) => edit({ placement: { ...spec.placement, dither } })} />}
-        <p className="small muted ml-p">{plan.alike.length ? `${plan.alike.length} neighbouring pair${plan.alike.length === 1 ? '' : 's'} alike.` : spec.placement.rule === 'no-adjacent' ? 'No two neighbours alike.' : ''}</p>
-        <SeedNote seed={spec.placement.seed} what="Placement variation" />
+        <FieldLabel aside={<Button size="sm" variant="ghost" icon="sparkle" onClick={() => edit({ placement: { ...spec.placement, seed: spec.placement.seed + 1 } })}>Shuffle</Button>}>By a rule</FieldLabel>
+        <Chips<PlacementRule> label="Where each colourway goes" value={spec.placement.rule} onChange={(rule) => edit({ placement: { ...spec.placement, rule } })} options={PLACEMENTS} />
+        {spec.placement.rule.startsWith('gradient') && <Toggle label="Mix them where two meet" checked={spec.placement.dither !== false} onChange={(dither) => edit({ placement: { ...spec.placement, dither } })} />}
+        <p className="ds-small">{plan.alike.length ? `${plan.alike.length} neighbouring pair${plan.alike.length === 1 ? '' : 's'} alike.` : spec.placement.rule === 'no-adjacent' ? 'No two neighbours alike.' : ''}</p>
+        <SeedNote seed={spec.placement.seed} what="Variation" />
       </div>
       <div className="ml-note">
-        <Icon name="edit" size={16} />
-        <span className="small">Paint by hand: pick a colourway{brush.colorway ? ` (${plan.spec.kinds && brushName(plan, brush)})` : ''} and tap motifs on the preview{painted ? ` · ${painted} painted` : ''}.</span>
-        <Button size="sm" variant={tool === 'paint' ? 'primary' : 'default'} onClick={() => setTool(tool === 'paint' ? 'inspect' : 'paint')}>{tool === 'paint' ? 'Done painting' : 'Paint'}</Button>
-        {painted > 0 && <Button size="sm" variant="ghost" onClick={() => edit({ paint: {} })}>Clear</Button>}
+        <span className="small">By hand: choose a colourway{brush.colorway ? ` (${brushName(plan, brush)})` : ''}, then tap motifs on the picture{painted ? `. ${painted} done so` : ''}.</span>
+        <Button size="sm" icon="edit" variant={tool === 'paint' ? 'primary' : 'default'} onClick={() => setTool(tool === 'paint' ? 'inspect' : 'paint')}>{tool === 'paint' ? 'Done' : 'Colour by hand'}</Button>
+        {painted > 0 && <Button size="sm" variant="ghost" onClick={() => edit({ paint: {} })}>Take all {painted} away</Button>}
       </div>
-      <p className="small ml-note"><Icon name="info" size={16} /> Colours are annotations: the motif patterns name their colours in comments; the stitch graph has no colour (docs/issues.md B2).</p>
     </div>
   );
 }
@@ -494,7 +512,7 @@ function ColorwayEditor({ kind, design, spec, commit, plan, brush, setBrush }: {
     <div className="ml-cwed">
       <div className="ml-cwed__head">
         <MotifGlyph design={design} size={34} />
-        <span className="ml-cwed__title">{design.title}</span>
+        <span className="ml-cwed__title">{plainly(design.title)}</span>
         <span className="small muted">{keys.length} colour{keys.length === 1 ? '' : 's'}, centre out</span>
       </div>
       <div className="ml-cws" role="list">
@@ -565,69 +583,41 @@ function Stepper({ label, value, min, max, onChange }: { label: string; value: n
   );
 }
 
-/* ------------------------------------------------------------------ 4. joining */
+/* ------------------------------------------------------------------ joining */
 
-export function JoiningStep({ spec, commit, plan, overlay, setOverlay }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; overlay: { order: boolean; arrows: boolean; seams: boolean }; setOverlay: (o: Partial<{ order: boolean; arrows: boolean; seams: boolean }>) => void }) {
-  const j = plan.joining;
-  const edit = (p: Partial<LayoutSpec>) => commit((s) => ({ ...s, ...p }));
+export function JoiningStep({ spec, commit, plan, overlay, setOverlay, onRead }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; overlay: Overlays; setOverlay: (o: Partial<Overlays>) => void; /** to how it is done */ onRead: () => void }) {
+  const j = plan.joining, words = usePageWords('motifs'), edit = (p: Partial<LayoutSpec>) => commit((s) => ({ ...s, ...p }));
   const methods = JOIN_METHODS.filter((m) => (plan.tiling.id === 'bunting' ? m.kind === 'cord' || m.kind === 'none' : m.kind !== 'cord'));
-  const [all, setAll] = useState(false), words = usePageWords('motifs');
-  const steps = j.assembly.steps;
-  const summary = compressSteps(j.assembly.summary ?? steps);
-  const compressed = summary.length < steps.length;
   return (
-    <div className="stack">
-      <Chips label="Join method" value={spec.join.method} onChange={(method) => edit({ join: { ...spec.join, method } })} options={methods.map((m) => ({ value: m.id, label: words(m.name), title: words(m.blurb) }))} />
-      <div className="ml-joinhead">
-        <p className="small ml-p"><b>{words(j.method.name)}.</b> {words(j.method.blurb)} <span className="muted">Look: {j.method.look}.</span></p>
-        <label className="ui-field ml-joincol"><FieldLabel>Joining colour</FieldLabel><ColorSelect palette={spec.palette} value={spec.join.color} label="Joining colour" onChange={(color) => edit({ join: { ...spec.join, color } })} /></label>
-      </div>
+    <div className="ml-stack">
+      <Chips label="How they are joined" value={spec.join.method} onChange={(method) => edit({ join: { ...spec.join, method } })} options={methods.map((m) => ({ value: m.id, label: words(m.name), title: words(m.blurb) }))} />
+      <p className="ds-small">{words(j.method.blurb)} It looks: {words(j.method.look)}.</p>
+      <label className="ui-field ml-joincol"><FieldLabel>Colour of the joins</FieldLabel><ColorSelect palette={spec.palette} value={spec.join.color} label="Colour of the joins" onChange={(color) => edit({ join: { ...spec.join, color } })} /></label>
       {j.method.kind !== 'none' && (
-        <dl className="ml-dl">
-          <dt>Seams</dt><dd>{j.seams}{j.seamLines ? ` on ${j.seamLines} seam line${j.seamLines === 1 ? '' : 's'}` : ''} · {(j.seamMm / 1000).toFixed(1)} m of seam</dd>
+        <dl className="ds-facts">
+          <dt>Seams</dt><dd>{j.seams}{j.seamLines ? ` in ${j.seamLines} long line${j.seamLines === 1 ? '' : 's'}` : ''}, {(j.seamMm / 1000).toFixed(1)} m in all</dd>
           {j.pointJoins > 0 && <><dt>Touch points</dt><dd>{j.pointJoins}</dd></>}
-          <dt>Join yarn</dt><dd>≈ {Math.round(j.cost.meters * plan.spec.copies)} m{j.method.kind === 'sewn' ? ` (${j.method.lengthFactor} × the seam length + tails)` : j.cost.stitches ? ` (${(j.cost.stitches * plan.spec.copies).toLocaleString('en')} join stitches)` : ''}</dd>
+          <dt>Yarn for them</dt><dd>about {Math.round(j.cost.meters * plan.spec.copies)} m{j.method.kind === 'sewn' ? ` (${j.method.lengthFactor} × the length of the seams, and tails)` : j.cost.stitches ? ` (${(j.cost.stitches * plan.spec.copies).toLocaleString('en')} stitches)` : ''}</dd>
         </dl>
       )}
       <div className="ml-overlays">
         <Toggle label="Number the motifs in order" checked={overlay.order} onChange={(order) => setOverlay({ order })} />
         {j.assembly.kind === 'jayg' && <Toggle label="Show which sides join (arrows)" checked={overlay.arrows} onChange={(arrows) => setOverlay({ arrows })} />}
-        <Toggle label="Highlight the seams" checked={overlay.seams} onChange={(seams) => setOverlay({ seams })} />
+        <Toggle label="Show the seams" checked={overlay.seams} onChange={(seams) => setOverlay({ seams })} />
       </div>
-      {j.perSeam.map((s) => (
-        <div key={s.label} className="ml-instr">
-          <span className="ml-label">{s.label} <span className="muted">× {s.count}</span></span>
-          <p className="small ml-p">{words(s.text)}</p>
-        </div>
-      ))}
-      <div className="ml-instr">
-        <span className="ml-label">{j.assembly.kind === 'jayg' ? 'Join-as-you-go order' : j.assembly.kind === 'spiral' ? 'Assembly: spiral outward' : j.assembly.kind === 'strips' ? 'Assembly: strips first' : j.assembly.kind === 'rows-then-columns' ? 'Assembly: rows first, then the long seams' : 'Order'}</span>
-        <ol className="ml-steps small">{(all ? steps : summary).map((s, i) => <li key={i}>{s}</li>)}</ol>
-        <div className="row ml-steps__more">
-          {compressed && <Button size="sm" variant="ghost" onClick={() => setAll(!all)}>{all ? 'Show the short version' : `Show every step (${steps.length})`}</Button>}
-          {!overlay.order && <Button size="sm" variant="ghost" icon="grid" onClick={() => setOverlay({ order: true })}>Number the motifs on the preview</Button>}
-        </div>
-        {compressed && !all && <p className="small muted ml-p">The numbers on the preview are the detailed order: motif 1, 2, 3… in the order you join them.</p>}
-      </div>
-      {j.jaygRounds.length > 0 && (
-        <div className="ml-instr">
-          <span className="ml-label">The last round, rewritten</span>
-          {j.jaygRounds.map((r) => <p key={r.design + r.sides} className="small ml-p"><b>{r.title} — {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {words(r.text)}</p>)}
-        </div>
-      )}
-      <ul className="ml-notes small muted">{j.notes.map((n, i) => <li key={i}>{words(n)}</li>)}</ul>
+      <Button size="sm" icon="pattern" className="mo-left" onClick={onRead}>How to join them</Button>
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ 5. border */
+/* ------------------------------------------------------------------ border */
 
 export function BorderStep({ spec, commit, plan }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan }) {
   const b = spec.border, words = usePageWords('motifs');
   const set = (p: Partial<LayoutSpec['border']>) => commit((s) => ({ ...s, border: { ...s.border, ...p } }));
   const rounds = b.rounds;
   return (
-    <div className="stack">
+    <div className="ml-stack">
       <Toggle label="Work a border round the joined piece" checked={b.enabled} onChange={(enabled) => set({ enabled, rounds: rounds.length ? rounds : [{ kind: 'sc', color: spec.join.color }] })} />
       {b.enabled && (
         <>
@@ -644,20 +634,13 @@ export function BorderStep({ spec, commit, plan }: { spec: LayoutSpec; commit: C
               </li>
             ))}
           </ol>
-          <div className="ml-chips">
+          <div className="ml-chips" role="group" aria-label="Add a round to the border">
             {BORDER_ROUNDS.map((d) => <button key={d.kind} type="button" className="ml-chip ml-chip--add" onClick={() => set({ rounds: [...rounds, { kind: d.kind, color: rounds.at(-1)?.color ?? spec.join.color }] })}>{words(d.name)}</button>)}
           </div>
-          <div className="ml-instr">
-            <span className="ml-label">Border (estimate) · {plan.border.rounds.length} round{plan.border.rounds.length === 1 ? '' : 's'}, {(plan.border.widthMm / 10).toFixed(1)} cm wide, ≈ {Math.round(plan.border.meters * spec.copies)} m</span>
-            {plan.border.text.map((t, i) => <p key={i} className="small ml-p">{words(t)}</p>)}
-            {plan.border.corners.length > 0 && (
-              <p className="small muted ml-p">Corner rule: a corner that turns by θ gains 2·h·tan(θ/2) of edge per round of height h — {plan.border.corners.map((g) => `${g.count} × ${Math.abs(g.turn)}° ${g.turn > 0 ? 'outer (+' : 'inner ('}${g.perRound.join(', ')} per round)`).join('; ')}.</p>
-            )}
-          </div>
-          <ul className="ml-notes small muted">{plan.border.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+          <p className="ds-small">{plan.border.rounds.length} round{plan.border.rounds.length === 1 ? '' : 's'}, {(plan.border.widthMm / 10).toFixed(1)} cm wide, about {Math.round(plan.border.meters * spec.copies)} m of yarn. How to work it is under “Pattern”.</p>
         </>
       )}
-      {!b.enabled && <p className="small muted ml-p">{BORDER_BY_KIND.sc.blurb} A border hides the zig-zag of a honeycomb and evens out the seams.</p>}
+      {!b.enabled && <p className="ds-small">{BORDER_BY_KIND.sc.blurb} A border hides the zig-zag of a honeycomb and evens out the seams.</p>}
     </div>
   );
 }

@@ -45,6 +45,12 @@ export interface YarnPanelProps {
 
 const CUSTOM = '__custom';
 
+/** Whole balls to buy: a colour cannot be finished with what is left of another, so every colour is rounded up by itself. */
+export function ballsToBuy(est: Pick<YarnEstimate, 'total' | 'byColor'>, ballGrams: number, allowance: number): { several: boolean; balls: number; exact: number } {
+  const all = ballsNeeded(est.total.grams!, ballGrams), colours = Object.values(est.byColor ?? {});
+  return colours.length > 1 ? { several: true, exact: all.exact, balls: colours.reduce((n, a) => n + ballsNeeded(a.grams! * (1 + allowance), ballGrams).balls, 0) } : { several: false, ...all };
+}
+
 export function YarnPanel(props: YarnPanelProps) {
   const { pattern, compact = false, className, counts, options, title = 'Yarn', defaultOpen = false } = props;
   const params = props.params ?? paramsFor(pattern);
@@ -69,11 +75,11 @@ export function YarnPanel(props: YarnPanelProps) {
     return <div className={`yn ${className ?? ''}`}><p className="small muted">No yarn estimate for this piece.</p></div>;
   }
   const yarn = est.yarn;
-  const buy = ballsNeeded(est.total.grams!, yarn.ballGrams);
+  const { several, balls, exact } = ballsToBuy(est, yarn.ballGrams, yarn.allowance);
   const ballM = (yarn.ballGrams * yarn.metersPer100g) / 100;
   const headline = (
     <span className="yn-head__nums">
-      ≈ <b>{formatLength(est.net.meters, units)}</b> · {formatMass(est.net.grams!, units)} · <b>{buy.balls} ball{buy.balls === 1 ? '' : 's'}</b>
+      ≈ <b>{formatLength(est.net.meters, units)}</b> · {formatMass(est.net.grams!, units)} · <b>{balls} ball{balls === 1 ? '' : 's'}</b>
     </span>
   );
   const status = <Badge tone={yarn.status === 'calibrated' ? 'ok' : 'outline'} title={yarn.status === 'calibrated' ? 'Checked against a swatch of your yarn' : 'From typical stitch sizes, not checked against your yarn'}>{yarnStatusWords(yarn.status)}</Badge>;
@@ -94,7 +100,7 @@ export function YarnPanel(props: YarnPanelProps) {
     <div className="yn-body">
       <p className="yn-range">
         likely <b>{formatRange(est.net.metersLow, est.net.metersHigh, units)}</b>
-        <span className="muted"> · plus {Math.round(yarn.allowance * 100)} % allowance ({formatLength(est.total.meters - est.net.meters, units)}) for tails, swatch and tension drift → buy <b>{buy.balls} × {ballWord}</b> ({buy.exact < 0.1 ? 'under 0.1' : buy.exact.toFixed(1)} balls' worth)</span>
+        <span className="muted"> · plus {Math.round(yarn.allowance * 100)} % allowance ({formatLength(est.total.meters - est.net.meters, units)}) for tails, swatch and tension drift → buy <b>{balls} × {ballWord}</b> ({several ? 'whole balls of every colour, listed below' : `${exact < 0.1 ? 'under 0.1' : exact.toFixed(1)} balls' worth`})</span>
       </p>
 
       <YarnInputs y={y} yarn={yarn} />
@@ -108,7 +114,8 @@ export function YarnPanel(props: YarnPanelProps) {
       </div>
 
       {est.perRound.length > 1 && <RoundStrip est={est} units={units} ballM={ballM} />}
-      {firstBreak ? (
+      {/* (where one ball ends is known for a piece in one colour; with several, the list below says how many of each) */}
+      {several ? null : firstBreak ? (
         <p className="small yn-break"><Icon name="info" size={16} /> You'll need a second {ballWord} around <b>{firstBreak.label}</b>{est.ballBreaks!.length > 1 ? ` (${est.ballBreaks!.length + 1} balls in all, without allowance)` : ''}.</p>
       ) : est.perRound.length > 1 && (
         <p className="small muted yn-break">One {ballWord} is enough: the piece uses about {Math.round(100 * est.net.meters / ballM)} % of it.</p>

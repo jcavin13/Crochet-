@@ -108,7 +108,7 @@ function Rounds({ state, patch, made, standIn, now, colours, params, yarn, selec
         {result.rounds.map((r) => { const c = colourOf(r); return <li key={r.number}><i className="dz-num" data-colored="true" style={c && { background: c.hex, color: c.ink }} title={c?.name}>{r.number}</i><span className="mz-list__name">{copy(MOTIFS[r.motif].label)}</span><RoundShapeBadge r={r} /><span className="mz-list__cm">{cm(2 * r.r)}</span></li>; })}
       </ol>
       <Button variant="primary" icon="edit" className="mz-left" disabled={!now} onClick={onEdit}>Edit round by round</Button>
-      <p className="ds-small">Then every round opens for its stitches, numbers and colour. The numbers are worked out again for that, so they may come out a little different. Undo goes back.</p>
+      <p className="ds-small">Then every round opens for its stitches, numbers and colour. The pattern stays as it is until you change something.</p>
     </>);
   }
   const locked = state.rounds.filter((r) => r.locked).length;
