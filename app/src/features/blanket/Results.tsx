@@ -144,10 +144,12 @@ function Facts({ shown }: { shown: Shown }) {
 
 /* ---- the chart, and the piece in 3D: of a small piece, except for a blanket of few squares ---- */
 const viewOf = (d: BlanketDesign) => d.project?.view ?? d.swatch;
+/** "Swatch: the first 6 rounds of the hexagon — not the whole blanket." beside words that say the rest. */
+const pieceNote = (d: BlanketDesign) => d.swatchNote.replace(' — not the whole blanket', '').replace(/^Swatch: (.)/, (_, c: string) => c.toUpperCase());
 function WhichPiece({ design }: { design: BlanketDesign }) {
   const say = usePageWords('blanket'), whole = design.project?.view && !design.project.viewPatch;
   return <p className="ds-small"><Badge tone={whole ? 'ok' : 'info'}>{whole ? 'the whole blanket' : design.project?.view ? 'a corner of the blanket' : 'a small piece, not the whole blanket'}</Badge>{' '}
-    {design.project?.view ? `The ${design.motif?.shape ?? 'square'}s as they are joined${whole ? '' : ': the corner of the blanket'}.` : say(design.swatchNote.replace(' — not the whole blanket', ''))} For the way it is made; the picture above shows the colours.</p>;
+    {design.project?.view ? `The ${design.motif?.shape ?? 'square'}s as they are joined${whole ? '' : ': the corner of the blanket'}.` : say(pieceNote(design))} For the way it is made; the picture above shows the colours.</p>;
 }
 function PieceInWords({ design, terms }: { design: BlanketDesign; terms: Terms }) {
   const text = useDesignText(design.swatchText, terms);

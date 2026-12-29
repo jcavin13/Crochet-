@@ -16,7 +16,7 @@ import { stitchCounts } from './withProject';
  */
 export const COUNTER_MAX = 50_000;
 /** What can still be done with a blanket too big for the stitch-by-stitch counter. */
-export const TOO_BIG_TEXT = `Over ${COUNTER_MAX.toLocaleString('en')} stitches and chains, the stitch-by-stitch counter is not offered (it builds the whole pattern on this device). Size, counts, yarn and the written pattern stay exact; count rows and repeats with the tally counter, and use the swatch chart for the stitch pattern and the corners.`;
+export const TOO_BIG_TEXT = `Over ${COUNTER_MAX.toLocaleString('en')} stitches and chains, the stitch-by-stitch counter is not offered (it builds the whole pattern on this device). Size, counts, yarn and the written pattern stay exact; count rows and repeats with the tally counter, and use the chart of the small piece for the stitch and the corners.`;
 export const isTooBig = (d: BlanketDesign) => (d.project?.status === 'ok' ? !!d.project.scaled || (d.project.totals?.nodes ?? 0) > COUNTER_MAX : d.compiled !== 'full' || d.counts.nodes > COUNTER_MAX);
 
 export const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleString('en')} ${n === 1 ? one : more}`;
@@ -35,7 +35,12 @@ export function timeWords(d: BlanketDesign): string {
 /** Warnings about the blanket itself, and that it is too large to be built whole, which is no fault. */
 const LARGE = /^This blanket has about .* more than the/;
 export const largeWarning = (d: BlanketDesign) => d.warnings.find((w) => LARGE.test(w));
-export const faults = (d: BlanketDesign) => d.warnings.filter((w) => !LARGE.test(w)).map((w) => w.replace(/^Pattern check: /, 'The pattern does not add up: '));
+export function faults(d: BlanketDesign): string[] {
+  const all = d.warnings.filter((w) => !LARGE.test(w)).map((w) => w.replace(/^Pattern check: /, 'The pattern does not add up: '));
+  // the two sides of a blanket in rows are the same, and so is what is wrong with them: said once
+  const left = all.find((w) => w.startsWith('Left side: ')), right = left && left.replace('Left', 'Right');
+  return right && all.includes(right) ? all.filter((w) => w !== right).map((w) => (w === left ? w.replace('Left side', 'Left and right side') : w)) : all;
+}
 
 /* ---- yarn ---- */
 export function perColourEstimate(design: BlanketDesign): YarnEstimate | undefined {

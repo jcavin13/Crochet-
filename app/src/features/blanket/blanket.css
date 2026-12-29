@@ -1,14 +1,22 @@
 /* Blankets (prefix bk-), in the shared page of the designers (ds-, app/designerShell.css) */
 
+/* ---- the three ways of making one: all of them in sight, on a phone with the picture over the word ---- */
+.bk-page .ds-kinds ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-inline: 0; padding-inline: 0; }
+.bk-page .ds-kind { width: 100%; flex-direction: column; justify-content: center; gap: 1px; padding: 6px 2px 3px; border-radius: var(--radius); line-height: 1.2; white-space: normal; text-align: center; }
+.bk-page .ds-kind img { width: 26px; height: 26px; border-radius: 5px; }
+@media (min-width: 760px) { .bk-page .ds-kinds ul { grid-template-columns: repeat(3, max-content); } .bk-page .ds-kind { flex-direction: row; gap: var(--s-2); padding: 3px var(--s-4) 3px var(--s-2); } .bk-page .ds-kind img { width: 32px; height: 32px; } }
+
 /* ---- the piece: the whole blanket on its ground, above what stands at its foot ---- */
 .ds-page.bk-page { --bk-foot: calc(var(--tap) + 8px); --ds-little: 100px; }
 .bk-stage { height: 100%; display: grid; place-items: center; padding: var(--s-1) var(--s-1) var(--bk-foot); border: 1px solid var(--border); border-radius: var(--radius-lg); background: radial-gradient(circle at 50% 45%, var(--surface) 0%, var(--surface-2) 100%); }
 .bk-stage > svg { display: block; width: 100%; height: 100%; min-height: 0; }
 .bk-wait { width: auto; height: 86%; aspect-ratio: 5 / 6; border-radius: 6px; background: var(--border); opacity: 0.4; }
 /* a wide one is seen whole in the strip too: nothing is cut from its sides */
-.ds-page.bk-wide { --ds-crop: 0px; --ds-beside: calc(100cqw * var(--ds-scale) + 10px); }
+.ds-page.bk-wide { --ds-little: 86px; --ds-crop: 0px; --ds-beside: calc(100cqw * var(--ds-scale) + 10px); }
 /* a phone on its side: the signs stand beside a tall blanket, not under it */
-@media (min-width: 760px) and (max-height: 500px) { .ds-page.bk-page:not(.bk-wide) { --bk-foot: var(--s-1); } }
+@media (min-width: 760px) and (max-height: 500px) { .ds-page.bk-tall { --bk-foot: var(--s-1); } .bk-tall .bk-stage { padding-right: calc(var(--tap) + var(--s-1)); } }
+/* (in the strip on a phone there is no room for the stitches too) */
+@media (max-width: 480px) { .bk-page .ds-main[data-tab="change"] .ds-piece[data-small] .bk-work { display: none; } }
 /* a blanket that is there at once does not make the buttons blink on the way */
 .bk-page .ds-bar .ui-btn { transition: opacity 0.1s 0.25s; }
 .bk-page .ds-bar .ui-btn:not(:disabled) { transition: none; }
@@ -193,6 +201,8 @@
 .bk-number > .ui-field { flex: 1; }
 
 /* ---- the pattern, the time ---- */
+/* (what has been checked breaks where a screen is narrow) */
+.bk-page .ds-panel .ui-badge { white-space: normal; height: auto; min-height: 1.6em; padding-block: 2px; line-height: 1.3; }
 .bk-before { display: flex; flex-direction: column; gap: var(--s-3); }
 .bk-before:empty { display: none; }
 .bk-goto { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-4); margin: 0; font-size: var(--text-sm); color: var(--ink-2); }

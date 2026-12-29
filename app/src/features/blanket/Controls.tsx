@@ -25,9 +25,10 @@ const useSay = () => usePageWords('blanket');
 const STEP = { size: 1, stitch: 2, colours: 3, border: 4 } as const;
 type Group = keyof typeof STEP;
 const groupOf = (step: number): Group => (Object.keys(STEP) as Group[]).find((g) => STEP[g] === step) ?? 'size';
-export const SIZE_FOLD = 'Size', COLOUR_FOLD = 'Colours and stripes', BORDER_FOLD = 'Border', YARN_FOLD = 'Yarn and gauge';
+export const SIZE_FOLD = 'Size', BORDER_FOLD = 'Border', YARN_FOLD = 'Yarn and gauge';
+const COLOUR_FOLD: Record<BlanketSpec['construction'], string> = { rect: 'Colours and stripes', round: 'Colours and stripes', motif: 'Colours' };
 const STITCH_FOLD: Record<BlanketSpec['construction'], string> = { rect: 'Stitch', round: 'Shape and rounds', motif: 'Squares' };
-const groupCalled = (title?: string | null): Group | undefined => (title === SIZE_FOLD ? 'size' : title === COLOUR_FOLD ? 'colours' : title === BORDER_FOLD ? 'border' : Object.values(STITCH_FOLD).includes(title ?? '') ? 'stitch' : undefined);
+const groupCalled = (title?: string | null): Group | undefined => (title === SIZE_FOLD ? 'size' : Object.values(COLOUR_FOLD).includes(title ?? '') ? 'colours' : title === BORDER_FOLD ? 'border' : Object.values(STITCH_FOLD).includes(title ?? '') ? 'stitch' : undefined);
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /** To a group of settings, wherever on the page one is sent there from: opens it and brings it into sight. */
@@ -57,7 +58,7 @@ export function Controls({ state, edit, patch, design, size, lucky, box }: {
   return (
     <div ref={box}><Folds>
       {at('size', SIZE_FOLD, size, <SizeStep state={state} spec={spec} edit={edit} patch={patch} design={design} />)}
-      {at('colours', COLOUR_FOLD, colours, <ColorStep spec={spec} edit={edit} design={design} seed={state.seed} setSeed={(seed) => patch({ seed })} />)}
+      {at('colours', COLOUR_FOLD[spec.construction], colours, <ColorStep spec={spec} edit={edit} design={design} seed={state.seed} setSeed={(seed) => patch({ seed })} />)}
       {at('stitch', STITCH_FOLD[spec.construction], stitch, rect ? <BodyStep spec={spec} edit={edit} design={design} /> : spec.construction === 'round' ? <RoundStep spec={spec} edit={edit} /> : <MotifStep spec={spec} edit={edit} units={state.units} />)}
       {rect && at('border', BORDER_FOLD, spec.border.enabled ? `${ready ? `${say(ready.name)}, ` : ''}${plural(spec.border.layers.length + 1, 'round')}` : 'none', <BorderStep spec={spec} edit={edit} design={design} />)}
       <Fold title={YARN_FOLD} now={`${blanketParamSets().find((p) => p.id === spec.paramsId)?.label ?? ''}${spec.gauge?.sts && spec.gauge.rows ? ', my own gauge' : ''}`}><YarnStep state={state} spec={spec} edit={edit} patch={patch} /></Fold>
@@ -129,8 +130,8 @@ function SizeStep({ state, spec, edit, patch, design }: { state: BlanketState; s
         <div className="bk-achieved">
           <span>Finished</span>
           <b>{fmtLen(design.size.achieved.widthCm, units, 1)} × {fmtLen(design.size.achieved.heightCm, units, 1)}</b>
-          <span className="muted">target {fmtLen(design.size.target.widthCm, units)} × {fmtLen(squareOnly ? design.size.target.widthCm : design.size.target.heightCm, units)}</span>
-          {design.size.body && <span className="muted">body {design.size.body.columns} {design.c2c ? 'tiles across' : 'sts'} × {design.size.body.rows} {design.c2c ? 'up' : 'rows'} · border {fmtLen(design.size.borderCm, units, 1)} each side</span>}
+          <span className="muted">asked for {fmtLen(design.size.target.widthCm, units)} × {fmtLen(squareOnly ? design.size.target.widthCm : design.size.target.heightCm, units)}</span>
+          {design.size.body && <span className="muted">without the border {design.size.body.columns} {design.c2c ? 'tiles across' : 'sts'} × {design.size.body.rows} {design.c2c ? 'up' : 'rows'} · border {fmtLen(design.size.borderCm, units, 1)} each side</span>}
         </div>
       )}
       <p className="ds-small">{SIZE_NOTE}</p>

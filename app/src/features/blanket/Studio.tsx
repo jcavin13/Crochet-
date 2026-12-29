@@ -30,7 +30,7 @@ import { Designs, drawn, LuckyFold, WAYS } from './Start';
 import { migrateState, type BlanketState } from './state';
 import { useDesign } from './useDesign';
 import { patternText, stitchCounts } from './withProject';
-import { faults, finished, isTooBig, largeWarning, many, TOO_BIG_TEXT, useBlanketYarn } from './words';
+import { faults, finished, isTooBig, largeWarning, madeOf, many, TOO_BIG_TEXT, useBlanketYarn } from './words';
 
 export function Studio({ state, setState, tab: first = 'change', there }: { state: BlanketState; setState: (s: BlanketState) => void; /** the tab to begin with */ tab?: BlanketTab; /** a design that is there already (the tests) */ there?: { design: BlanketDesign; spec: BlanketSpec } }) {
   const spec = state.spec, now = useRef(state); now.current = state;
@@ -65,16 +65,16 @@ export function Studio({ state, setState, tab: first = 'change', there }: { stat
   const goTo = (fold: string) => { setTab('change'); requestAnimationFrame(() => toFold(folds.current, fold)); };
 
   const more: MenuItem[] = [{ label: 'Open in the editor', icon: 'edit', onSelect: () => open('editor') }, { label: 'Tally counter, for rows', icon: 'counter', onSelect: () => navigate('/counter/tally') }, { label: 'Copy share link', icon: 'copy', onSelect: () => copyShareLink(text) }];
-  const wrong = ready && design ? faults(design) : [], large = ready && design ? largeWarning(design) : undefined, edge = ready ? design?.checks.edges.find((e) => e.class !== 'ok') : undefined, corner = ready && spec.construction === 'rect' && spec.border.enabled && !!design?.checks.polygon.some((p) => p.class !== 'flat' && !p.intended);
+  const wrong = ready && design ? faults(design) : [], large = ready && design && isTooBig(design) ? largeWarning(design) ?? TOO_BIG_TEXT : undefined, edge = ready ? design?.checks.edges.find((e) => e.class !== 'ok') : undefined, corner = ready && spec.construction === 'rect' && spec.border.enabled && !!design?.checks.polygon.some((p) => p.class !== 'flat' && !p.intended);
   const far = squares?.wish && squares.off > NEAR ? missWords(squares.now, squares.wish, units, NEAR) : '';
-  const work = stitchWord(design);
+  const wide = design ? design.size.achieved.widthCm / design.size.achieved.heightCm : 1, form = wide > 1.12 ? 'wide' : wide < 0.95 ? 'tall' : '';
 
   return (
-    <DesignerShell<BlanketTab> page="blanket" className={`bk-page${design && design.size.achieved.widthCm > 1.12 * design.size.achieved.heightCm ? ' bk-wide' : ''}`} ready={ready}
+    <DesignerShell<BlanketTab> page="blanket" className={`bk-page${form ? ` bk-${form}` : ''}`} ready={ready}
       kinds={<KindRow label="How the blanket is made" items={WAYS} now={spec.construction} onPick={(k) => { if (k !== spec.construction) set(changeMotifs(now.current.spec, { construction: k as BlanketSpec['construction'] }), true); }} />}
       onCrochet={count} first={shown && !isTooBig(shown.design) ? { key: 'blanket', title: spec.construction === 'rect' ? 'Before the first row' : undefined, body: <BeforeYouStart {...shown} /> } : undefined}
       print={[{ label: 'The pattern', onSelect: () => setPaper('pattern') }, { label: 'The chart of a small piece', onSelect: () => setPaper('chart') }]} onSave={save} more={more}
-      piece={{ label: 'The blanket', name: design ? title : 'A blanket', line: design ? `${finished(design, units)}, ${work}` : '',
+      piece={{ label: 'The blanket', name: design ? title : 'A blanket', line: design ? <>{finished(design, units)}{design.motif && `, ${madeOf(design, spec)}`}<span className="bk-work">, {many(stitchCounts(design).stitches, 'stitch', 'stitches')}</span></> : '',
         picture: picture ? <Picture {...picture} label={`${title}, ${sizeBy(picture.design.size.achieved, units)} ${units}, in its colours`} /> : <div className="bk-stage"><span className="bk-wait" /></div>,
         busy: made.pending ? { words: design ? 'Working it out…' : 'Working out your blanket…', alone: !design } : undefined, bad: error ? 'cannot be made' : wrong.length ? 'see what is wrong' : undefined }}
       surprise={{ onClick: onNext }} history={{ undo, redo }}
@@ -112,8 +112,6 @@ export function Studio({ state, setState, tab: first = 'change', there }: { stat
   );
 }
 
-/** Under the picture, after the size: how much it is to crochet. */
-const stitchWord = (d?: BlanketDesign) => d && (d.motif ? `${many(d.motif.grid.length * d.motif.grid[0].length, d.motif.shape)}, ` : '') + many(stitchCounts(d).stitches, 'stitch', 'stitches');
 /** Saves the pattern once, however often it is asked for, and opens it in the other parts of the app. */
 function useSaveOpen(text: string, source?: { call?: GeneratorCall; entry?: FrozenEntry }) {
   const navigate = useNavigate(), saved = useRef<{ text: string; id: string } | null>(null);
