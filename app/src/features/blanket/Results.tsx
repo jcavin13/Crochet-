@@ -93,6 +93,7 @@ function Joined({ design, spec }: { design: BlanketDesign; spec: BlanketSpec }) 
   );
 }
 
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const copyText = (text: string) => { void navigator.clipboard.writeText(text).then(() => toast('Pattern copied'), () => toast('Copy failed', { tone: 'error' })); };
 /** What the check has covered. */
 const checkedWords = (d: BlanketDesign, spec: BlanketSpec) => (d.warnings.some((w) => w.startsWith('Pattern check')) ? 'Not every line adds up' : d.project?.status === 'ok' ? 'Checked: every round and join counts out'
@@ -135,7 +136,7 @@ function Facts({ shown }: { shown: Shown }) {
   return (
     <dl className="ds-facts">
       <dt>Size</dt><dd><strong>{finished(design, units)}</strong>{asked && ` (asked for: ${asked} ${units})`}. Estimated, not measured. {withJoins(shown)}</dd>
-      <dt>Yarn</dt><dd>{design.params.label}. {yarn.value}, without spare yarn; {many(yarn.balls, 'ball')} with some to spare. How much of each colour is under “Yarn”.</dd>
+      <dt>Yarn</dt><dd>{design.params.label}. {cap(yarn.value)}, without spare yarn. How much of each colour, and how many balls with some to spare, is under “Yarn”.</dd>
       <dt>Work</dt><dd>{madeOf(design, spec)}, {stitchWords(design, say)}</dd>
       <dt>Time</dt><dd>{timeWords(design)} at {spec.spm ?? 20} stitches a minute, which is a guess: set yours under “Yarn”.</dd>
     </dl>
@@ -149,7 +150,7 @@ const pieceNote = (d: BlanketDesign) => d.swatchNote.replace(' — not the whole
 function WhichPiece({ design }: { design: BlanketDesign }) {
   const say = usePageWords('blanket'), whole = design.project?.view && !design.project.viewPatch;
   return <p className="ds-small"><Badge tone={whole ? 'ok' : 'info'}>{whole ? 'the whole blanket' : design.project?.view ? 'a corner of the blanket' : 'a small piece, not the whole blanket'}</Badge>{' '}
-    {design.project?.view ? `The ${design.motif?.shape ?? 'square'}s as they are joined${whole ? '' : ': the corner of the blanket'}.` : say(pieceNote(design))} For the way it is made; the picture above shows the colours.</p>;
+    {design.project?.view ? `The ${design.motif?.shape ?? 'square'}s as they are joined${whole ? '' : ': the corner of the blanket'}.` : say(pieceNote(design))} It shows the way it is made; how the whole will look is in the picture of the blanket.</p>;
 }
 function PieceInWords({ design, terms }: { design: BlanketDesign; terms: Terms }) {
   const text = useDesignText(design.swatchText, terms);
@@ -241,7 +242,7 @@ export function PrintSheet({ shown }: { shown: Shown }) {
       <div className="bk-sheet__top"><div className="bk-sheet__pic"><BlanketPreview design={design} spec={spec} label={`${title}, as it will look`} /></div>
         <div><h1>{title}</h1>
           <p><strong>{finished(design, units)}</strong>, {madeOf(design, spec)}, {stitchWords(design, say)}. {withJoins(shown)}</p>
-          <p>{design.params.label}. {yarn.value}, without spare yarn; {many(yarn.balls, 'ball')} with some to spare. Size and yarn are estimated from {spec.gauge?.sts && spec.gauge.rows ? 'your gauge' : 'usual stitch sizes'}, not measured.</p>
+          <p>{design.params.label}. {cap(yarn.value)}, without spare yarn. Size and yarn are estimated from {spec.gauge?.sts && spec.gauge.rows ? 'your gauge' : 'usual stitch sizes'}, not measured.</p>
           <table><thead><tr><th>Colour</th><th>Yarn</th><th>Balls, with some to spare</th></tr></thead><tbody>
             {used.map((c) => { const y = yarn.byColor.find((x) => x.key === c.key); return <tr key={c.key}><td><b>{c.key}</b> {c.name}</td><td>{y ? `${y.length}, ${y.weight}` : ''}</td><td>{y?.balls}</td></tr>; })}
           </tbody></table>

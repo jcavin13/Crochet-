@@ -160,7 +160,7 @@
 .bk-num-col { text-align: right; font-variant-numeric: tabular-nums; }
 .bk-chart { height: min(560px, 75vh); min-height: 320px; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .bk-chart > * { flex: 1; min-width: 0; min-height: 0; }
-.bk-sim { height: min(480px, 70vh); min-height: 320px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.bk-sim .sim-stage { height: min(420px, 56vh); min-height: 260px; }
 .bk-code { margin: 0; padding: var(--s-2) var(--s-3) var(--s-3); font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
 /* motif blanket as a compiled project */
 .bk-project-note { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }

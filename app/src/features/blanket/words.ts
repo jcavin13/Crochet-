@@ -67,8 +67,8 @@ export function perColourEstimate(design: BlanketDesign): YarnEstimate | undefin
 }
 export interface BlanketYarn {
   /** the estimate the yarn panel begins from */ est?: YarnEstimate;
-  /** "about 1,234 m, 640 g" */ value: string; /** balls to buy, with the allowance */ balls: number;
-  byColor: { key: string; length: string; weight: string; balls: number }[];
+  /** "about 1,234 m, 640 g" */ value: string;
+  /** `balls`: to buy, with some to spare */ byColor: { key: string; length: string; weight: string; balls: number }[];
 }
 /** The same figures as the yarn panel shows, in the yarn that is chosen there. */
 export function useBlanketYarn(design: BlanketDesign | undefined): BlanketYarn {
@@ -76,10 +76,10 @@ export function useBlanketYarn(design: BlanketDesign | undefined): BlanketYarn {
   return useMemo(() => {
     let mine: YarnEstimate | undefined;
     try { mine = est && design ? rescaleEstimate(est, design.params, y.spec) : undefined; } catch { mine = undefined; }
-    if (!mine?.yarn) return { est, value: 'no estimate', balls: 0, byColor: [] };
+    if (!mine?.yarn) return { est, value: 'no estimate', byColor: [] };
     const yarn = mine.yarn, balls = (grams: number) => ballsNeeded(grams, yarn.ballGrams).balls;
     return {
-      est, value: `about ${formatLength(mine.net.meters, units)}, ${formatMass(mine.net.grams ?? 0, units)}`, balls: balls(mine.total.grams ?? 0),
+      est, value: `about ${formatLength(mine.net.meters, units)}, ${formatMass(mine.net.grams ?? 0, units)}`,
       byColor: Object.entries(mine.byColor ?? {}).map(([key, a]) => ({ key, length: formatLength(a.meters, units), weight: formatMass(a.grams ?? 0, units), balls: balls((a.grams ?? 0) * (1 + yarn.allowance)) })),
     };
   }, [est, design, y.spec, units]);

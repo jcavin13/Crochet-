@@ -66,7 +66,7 @@ export function Studio({ state, setState, tab: first = 'change', there }: { stat
 
   const more: MenuItem[] = [{ label: 'Open in the editor', icon: 'edit', onSelect: () => open('editor') }, { label: 'Tally counter, for rows', icon: 'counter', onSelect: () => navigate('/counter/tally') }, { label: 'Copy share link', icon: 'copy', onSelect: () => copyShareLink(text) }];
   const wrong = ready && design ? faults(design) : [], large = ready && design && isTooBig(design) ? largeWarning(design) ?? TOO_BIG_TEXT : undefined, edge = ready ? design?.checks.edges.find((e) => e.class !== 'ok') : undefined, corner = ready && spec.construction === 'rect' && spec.border.enabled && !!design?.checks.polygon.some((p) => p.class !== 'flat' && !p.intended);
-  const far = squares?.wish && squares.off > NEAR ? missWords(squares.now, squares.wish, units, NEAR) : '';
+  const far = ready && squares?.wish && squares.off > NEAR ? missWords(squares.now, squares.wish, units, NEAR) : '';
   const wide = design ? design.size.achieved.widthCm / design.size.achieved.heightCm : 1, form = wide > 1.12 ? 'wide' : wide < 0.95 ? 'tall' : '';
 
   return (

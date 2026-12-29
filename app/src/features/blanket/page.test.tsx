@@ -202,7 +202,7 @@ describe('the written pattern, set for reading', () => {
 });
 
 describe('on paper', () => {
-  const shown = (spec: BlanketSpec): Shown => ({ design: made(spec), spec, text: patternText(made(spec)), terms: 'US', units: 'cm', yarn: { value: 'about 100 m, 50 g', balls: 1, byColor: [{ key: 'A', length: '60 m', weight: '30 g', balls: 1 }] }, title: 'Mine' });
+  const shown = (spec: BlanketSpec): Shown => ({ design: made(spec), spec, text: patternText(made(spec)), terms: 'US', units: 'cm', yarn: { value: 'about 100 m, 50 g', byColor: [{ key: 'A', length: '60 m', weight: '30 g', balls: 1 }] }, title: 'Mine' });
   it('the leaflet has the picture, the size, the yarn of each colour and every line of the pattern; the chart says of what it is', () => {
     for (const spec of [small, squares, DEMO_BY_ID.mandala!.spec]) {
       const sheet = text(renderToStaticMarkup(<MemoryRouter><PrintSheet shown={shown(spec)} /></MemoryRouter>)), steps = readBlanket(patternText(made(spec))).parts.flatMap((p) => p.steps); expect(sheet).toContain('60 m, 30 g');
