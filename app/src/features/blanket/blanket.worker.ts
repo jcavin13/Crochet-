@@ -11,6 +11,8 @@ self.onmessage = (e: MessageEvent<DesignRequest>) => {
   const { id, spec } = e.data;
   try {
     const design = designWithProject(spec);
+    // the page shows the text and the small piece; the whole stitch graph (up to 50 000 nodes) would only be copied across for nothing
+    delete design.pattern;
     (self as unknown as DedicatedWorkerGlobalScope).postMessage({ id, ok: true, design } satisfies DesignReply);
   } catch (err) {
     (self as unknown as DedicatedWorkerGlobalScope).postMessage({ id, ok: false, error: err instanceof Error ? err.message : String(err) } satisfies DesignReply);

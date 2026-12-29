@@ -5,47 +5,54 @@ import type { BlanketDesign, BlanketSpec } from '@/core/blanket';
 import { designWithProject } from './withProject';
 import type { DesignReply, DesignRequest } from './blanket.worker';
 
-export function useDesign(spec: BlanketSpec): { design?: BlanketDesign; pending: boolean; error?: string } {
-  const [state, setState] = useState<{ design?: BlanketDesign; pending: boolean; error?: string }>({ pending: true });
-  const worker = useRef<Worker | null>(null);
-  const seq = useRef(0);
-  const key = JSON.stringify(spec);
+export interface Made {
+  /** the last design that could be made … */ design?: BlanketDesign;
+  /** … and what it was made from: while another one is asked for, the two differ */ spec?: BlanketSpec;
+  /** the design asked for is being made: `design` is an earlier one */ pending: boolean;
+  /** why the design asked for could not be made: `design` is an earlier one */ error?: string;
+}
+/** A slider being dragged asks once, when it rests. */
+const REST_MS = 120;
+
+/** `there`: a design that is there already (the tests, which have no worker). */
+export function useDesign(spec: BlanketSpec, there?: { design: BlanketDesign; spec: BlanketSpec }): Made {
+  const [good, setGood] = useState<{ key: string; design: BlanketDesign; spec: BlanketSpec } | undefined>(() => there && { key: JSON.stringify(there.spec), ...there });
+  const [bad, setBad] = useState<{ key: string; error: string } | undefined>();
+  const [onPage, setOnPage] = useState(() => typeof Worker === 'undefined');
+  const worker = useRef<Worker | null>(null), asked = useRef({ id: 0, key: '' });
+  const key = JSON.stringify(spec), here = good?.key === key;
+  // (whether it is there is read off what was asked for, not off a flag that is set a moment later:
+  // in between, the design before would pass for the new one)
+  const failed = !here && bad?.key === key ? bad.error : undefined;
 
   useEffect(() => {
-    if (typeof Worker === 'undefined') return;
+    if (typeof Worker === 'undefined') return undefined;
     try {
       const w = new Worker(new URL('./blanket.worker.ts', import.meta.url), { type: 'module', name: 'blanket-design' });
       worker.current = w;
       w.onmessage = (e: MessageEvent<DesignReply>) => {
-        if (e.data.id !== seq.current) return; // a newer request is on its way
-        if (e.data.ok) setState({ design: e.data.design, pending: false });
-        else setState((s) => ({ ...s, pending: false, error: (e.data as { error: string }).error }));
+        const { id, key: k } = asked.current;
+        if (e.data.id !== id) return; // a newer request is on its way
+        if (e.data.ok) setGood({ key: k, design: e.data.design, spec: JSON.parse(k) }); else setBad({ key: k, error: e.data.error });
       };
+      // a worker that could not be loaded: the page does the work itself
+      w.onerror = () => { w.terminate(); worker.current = null; setOnPage(true); };
       return () => { w.terminate(); worker.current = null; };
     } catch {
-      worker.current = null;
+      setOnPage(true);
       return undefined;
     }
   }, []);
 
   useEffect(() => {
-    const id = ++seq.current;
-    setState((s) => ({ ...s, pending: true }));
+    const id = asked.current.id + 1, first = asked.current.id === 0; asked.current = { id, key };
+    if (here || failed !== undefined) return undefined;
     const t = setTimeout(() => {
-      const w = worker.current;
-      if (w) {
-        w.postMessage({ id, spec: JSON.parse(key) } satisfies DesignRequest);
-      } else {
-        try {
-          const design = designWithProject(JSON.parse(key));
-          if (id === seq.current) setState({ design, pending: false });
-        } catch (err) {
-          if (id === seq.current) setState((s) => ({ ...s, pending: false, error: err instanceof Error ? err.message : String(err) }));
-        }
-      }
-    }, 120);
+      if (worker.current) { worker.current.postMessage({ id, spec: JSON.parse(key) } satisfies DesignRequest); return; }
+      try { setGood({ key, design: designWithProject(JSON.parse(key)), spec: JSON.parse(key) }); } catch (err) { setBad({ key, error: err instanceof Error ? err.message : String(err) }); }
+    }, first ? 0 : REST_MS);
     return () => clearTimeout(t);
-  }, [key]);
+  }, [key, onPage]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return state;
+  return { design: good?.design, spec: good?.spec, pending: !here && failed === undefined, error: failed };
 }
