@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MANDALA_PRESETS } from '@/core/generate/mandala';
 import { initialState, migrateState, migrateSnow, initialSnow, resolveUnlocked } from '../state';
-import { initialMandala, migrateMandala, layersSpec, toMandalaLayers, variationHolds, variationSeeds } from './state';
+import { computeMandala, initialMandala, layersSpec, madeOwn, mandalaParams, mandalaPresetPick, migrateMandala, surpriseSpec, toMandalaLayers, variationHolds, variationSeeds, type MandalaState } from './state';
 
 describe('mandala state', () => {
   it('migrates safely', () => {
@@ -48,5 +48,22 @@ describe('variations row', () => {
     expect(variationHolds(271058, 271065)).toBe(false);
     expect(variationHolds(271058, 271057)).toBe(false);
     expect(variationHolds(271058, 5)).toBe(false);
+  });
+});
+
+describe('a draw taken over to be changed round by round', () => {
+  // (the heights a draw prefers were lost: 30 of 48 draws came out with other stitches, decision 166)
+  const drawn = (seed: number, growth?: 'vintage' | 'double'): MandalaState => ({ ...initialMandala, mode: 'random', seed, growth, targetCm: 24 });
+  it.each([[1, 'vintage'], [2, undefined], [3, 'double'], [5, 'vintage'], [8, undefined], [11, 'vintage']] as const)('variation %i, growth %s, keeps every stitch, also once it has been stored', (seed, growth) => {
+    const s = drawn(seed, growth), p = mandalaParams(s), spec = surpriseSpec(s), own = migrateMandala(JSON.parse(JSON.stringify({ ...s, ...madeOwn(spec) })));
+    expect(own.mode).toBe('guided');
+    // (all but the line that says where it comes from: a variation before, the person's own now)
+    const text = (x: typeof spec) => computeMandala(x, p).result.text.replace(/^source: .*$/m, '');
+    expect(text(layersSpec(own))).toBe(text(spec)); expect(text(spec)).toMatch(/^Rnd 5/m);
+  });
+  it('another design has none of it, and nothing odd is read from storage', () => {
+    const own = { ...drawn(1, 'vintage'), ...madeOwn(surpriseSpec(drawn(1, 'vintage'))) } as MandalaState; expect(own.drawHeights).toEqual(['sc', 'hdc', 'dc']);
+    expect(layersSpec({ ...own, ...mandalaPresetPick(MANDALA_PRESETS[0]) }).style).toEqual({ lacy: 0.15 });
+    for (const x of [[], ['dc', 'moon'], 'dc', null]) expect(migrateMandala({ ...own, drawHeights: x }).drawHeights).toBeUndefined();
   });
 });

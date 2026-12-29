@@ -3,7 +3,7 @@ import {
   DEFAULT_MANDALA_PALETTE, MANDALA_PRESETS, type MandalaPreset, generateMandala, planMandala, randomMandala,
   type MandalaColor, type MandalaColorPlan, type MandalaResult, type MandalaRound, type MandalaSpec,
 } from '@/core/generate/mandala';
-import type { Engine, Plan, ShapeTarget } from '@/core/generate';
+import type { Engine, Height, Plan, ShapeTarget } from '@/core/generate';
 import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
 import type { Mode } from '../state';
 import type { GeneratorCall } from '@/app/frozen/key';
@@ -54,8 +54,14 @@ export interface MandalaState {
    * step). Absent: the seed chooses.
    */
   growth?: 'double' | 'vintage';
+  /**
+   * A draw whose rounds have become the person's own: the stitch heights it preferred where a round leaves the choice open (vintage
+   * growth takes no tr). Without them the same rounds come out differently. Gone once another design is loaded.
+   */
+  drawHeights?: Height[];
 }
 
+const HEIGHTS: readonly Height[] = ['sc', 'hdc', 'dc', 'tr'];
 const first = MANDALA_PRESETS.find((p) => p.id === 'ripple-rings') ?? MANDALA_PRESETS[0];
 
 export const initialMandala: MandalaState = {
@@ -114,6 +120,7 @@ export function migrateMandala(saved: unknown): MandalaState {
     // every save opens on the one sampler left (version 6): its seed draws today's design
     surprise: 6,
     ...(s.growth === 'double' || s.growth === 'vintage' ? { growth: s.growth } : {}),
+    ...(Array.isArray(s.drawHeights) && s.drawHeights.length && s.drawHeights.every((h) => HEIGHTS.includes(h)) ? { drawHeights: s.drawHeights } : {}),
   };
 }
 
@@ -127,7 +134,7 @@ const strip = (rounds: MandalaLayer[]): MandalaRound[] => rounds.map(({ locked: 
 export function layersSpec(state: MandalaState): MandalaSpec {
   return {
     symmetry: state.symmetry, rounds: strip(state.rounds), palette: state.palette, colorPlan: state.colorPlan,
-    target: state.target, terms: state.terms, title: state.title || undefined, style: { lacy: 0.15 },
+    target: state.target, terms: state.terms, title: state.title || undefined, style: { lacy: 0.15, ...(state.drawHeights ? { heights: state.drawHeights } : {}) },
     ...(state.mirror !== undefined ? { mirror: state.mirror } : {}),
     ...(state.engine ? { engine: state.engine } : {}),
   };
@@ -179,6 +186,11 @@ export function toMandalaLayers(spec: MandalaSpec): MandalaLayer[] {
   return spec.rounds.map((r) => ({ motif: r.motif, params: { ...(r.prefer ?? {}), ...(r.params ?? {}) }, ...(r.double ? { double: true } : {}), ...(r.regroup ? { regroup: r.regroup } : {}), ...(r.color ? { color: r.color } : {}) }));
 }
 
+/** A draw, taken over to be changed round by round: the same pattern until something is changed. */
+export function madeOwn(spec: MandalaSpec): Partial<MandalaState> {
+  return { symmetry: spec.symmetry, rounds: toMandalaLayers(spec), mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}), engine: spec.engine, drawHeights: spec.style?.heights };
+}
+
 export { DEFAULT_MANDALA_PALETTE };
 
 /**
@@ -188,7 +200,7 @@ export { DEFAULT_MANDALA_PALETTE };
 export function mandalaPresetPick(p: MandalaPreset): Partial<MandalaState> {
   return {
     symmetry: p.spec.symmetry, rounds: p.spec.rounds, palette: p.spec.palette, colorPlan: p.spec.colorPlan, paletteId: undefined,
-    presetId: p.id, title: p.spec.title ?? '', paramsId: p.paramsId, targetCm: p.sizeCm, target: { shape: 'flat' }, mirror: p.spec.mirror, engine: p.spec.engine,
+    presetId: p.id, title: p.spec.title ?? '', paramsId: p.paramsId, targetCm: p.sizeCm, target: { shape: 'flat' }, mirror: p.spec.mirror, engine: p.spec.engine, drawHeights: undefined,
   };
 }
 

@@ -22,7 +22,7 @@ import { designById, nameForDraw, type MandalaDesign } from './designs';
 import { colouredNow, stitchKey } from './live';
 import { BeforeYouStart, Chart, ChartPaper, Flat, Notes, Picture, PrintSheet, Wait, Written, Yarn, type MandalaTab, type View } from './Results';
 import { Designs, LuckyFold } from './Start';
-import { initialMandala, mandalaParams, mandalaPresetPick, mandalaSettings, toMandalaLayers, type MandalaState } from './state';
+import { initialMandala, madeOwn, mandalaParams, mandalaPresetPick, mandalaSettings, type MandalaState } from './state';
 import { inShort, liesHow, many } from './words';
 import './mandala.css';
 
@@ -80,7 +80,7 @@ export default function MandalaDesigner({ state, setState: store, kindSwitch, ta
   const onPick = useCallback((d: MandalaDesign) => { setSelected(null); setUpTo(null); setAdding(false); patch({ ...mandalaPresetPick(d.preset), mode: 'guided' }); }, [patch]);
   const onNext = () => { setSelected(null); setUpTo(null); setAdding(false); setState({ ...now.current, mode: 'random', title: nameForDraw(now.current.title), seed: Math.floor(Math.random() * 1_000_000), surprise: 6 }, true); };
   const onEdit = () => {
-    patch({ symmetry: spec.symmetry, rounds: toMandalaLayers(spec), mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}), engine: spec.engine });
+    patch(madeOwn(spec));
     toast('Now every round can be changed.');
   };
   const wait = made.standIn && !made.stopped;
