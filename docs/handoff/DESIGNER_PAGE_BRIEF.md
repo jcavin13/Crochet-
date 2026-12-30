@@ -1,14 +1,14 @@
 # Moving a designer to the new page: the brief
 
 The owner has the new page layout live on lace balls and ornaments, shawls, hats and stuffed animals, and wants the other designers to follow
-(2026-12-28: doilies, mandalas and snowflakes, live; 2026-12-29: granny squares, blankets, edgings). Pictures go to the owner before anything goes live. One person works on one page, in an own git
+(2026-12-28: doilies, mandalas and snowflakes, live; 2026-12-29: granny squares, blankets, edgings, live; 2026-12-30: amigurumi, name snowflakes, pixel pictures). Pictures go to the owner before anything goes live. One person works on one page, in an own git
 worktree and branch.
 
 ## Read first
 - `app/src/app/DesignerShell.tsx` and `designerShell.css`: the shared page. The comment at the top is the design.
 - Pages that have it: `features/designer/` (doilies: many premade designs, a worker, a list of rounds that open), `features/designer/mandala/` (colours), `features/hats/` (made at once, a drawing as the piece), `features/shawls/`, `features/animals/`, `features/balls/`. See `git log --merges --grep=shell-` for how they were moved.
 - `app/src/app/PatternToRead.tsx`, `app/src/app/pageTerms.tsx`, `features/chart/ChartSheet.tsx`.
-- `docs/decisions.md` rows 158 to 165, `app/src/features/README.md`, `docs/audit/2026-12-25-design-review/` (PLAN.md; findings F2 to F4 in REPORT-fable.md; the sketch).
+- `docs/decisions.md` rows 158 to 168, `app/src/features/README.md`, `docs/audit/2026-12-25-design-review/` (PLAN.md; findings F2 to F4 in REPORT-fable.md; the sketch).
 - Your own page's folder, whole.
 
 ## What the page must be
@@ -21,7 +21,17 @@ Nothing the page can do now may be lost. Before you change anything, write down 
 print, link in, address parameter, keyboard key), and at the end account for each one: where it is now, or why it went.
 Safety words keep their whole meaning and must be at least as easy to find as now.
 
-## Granny squares, blankets, edgings: decided for all three
+## Amigurumi, name snowflakes, pixel pictures: decided
+- **Amigurumi** (`page="amigurumi"`): the piece is the shape as it will be turned out (the preview, or the 3D view where it is there at once). "A shape" and "Gauge calculator" are the KindRow (`?tab=gauge`); the calculator has no piece and keeps a plain page of its own under the same title and row. The outline one draws (`ProfileEditor`) is the first fold, open: dragging a point must show on the piece at once and must not fight with scrolling on a phone. The line that leads to whole animals stays.
+- **Name snowflakes** (`page="names"`): the field for the name is what one comes for, so it stands where other pages have the KindRow, above the snowflake, with its sentence about privacy; what cannot be read is said right under it. The piece is the snowflake in yarn on its night blue, the lit letter included. "What each letter did" is the first tab ("Letters"), then Pattern, Chart, and the page's own (pinned out in 3D, template, thread); the card and the sheet for the family are choices under Print and have a place of their own to be made. There is no Surprise me and no premade design: leave those places out. The name never goes into an address, a file name one did not ask for, or anywhere off the device; all that the page promises about that stays true and stays in sight.
+- **Pixel pictures** (`page="pixel"`): Flat and Round are the KindRow. The piece is the picture, with the switch it has now between squares and yarn. Painting is work for the whole screen: a clear button on the piece ("Paint", or a tap on the picture) opens a room of its own that fills the screen, with the grid as large as it can be, the tools and colours within reach of a thumb, Undo, Redo and Done; Escape and the phone's back button leave it, and nothing is lost either way. On a computer the same room, or the grid beside its tools if that is better: judge by using it. Every tool, key and gesture of now stays. What is not painting (technique, size, colours, yarn, repeats, borders and so on) are Folds under "Change it".
+- Nothing of what is decided for the pages before is undone. No modes with a page each; plain words first; a stored page opens with the same pattern.
+- Who may change what: `features/amigurumi/`, `features/names/`, `features/pixel/`, each its own. Other pages import from your folder too (`grep`; the names' `yarn2d.ts`, the pixel's `yarnNeeded.ts` among them): what they use stays. From other folders take what is there, or make your own.
+- `YarnPanel`, `PatternPanel`, `ChartSheet`, `DesignRow`, `Fold`, `KeptFold` and `Paper` of the pages before are there to be used.
+- A style that changes a `.ds-` part stands under a class that only your page carries. A page whose cards are line drawings sets `--ds-card-ground: var(--surface-2)`.
+- Look at the finished page in every state it can have, also after the work in the background is done.
+
+## Granny squares, blankets, edgings: decided for all three (done)
 - The piece is the drawing that is there at once: the square in its colours, the blanket as its preview shows it, the edging's chart as a strip. It fills its place, whole and still; the large chart to move about in is in the Chart tab. No new way of drawing is made now. Wide or tall pieces use their place well, also in the small strip on a phone.
 - Granny squares are two things on one page: one square, and squares laid out. They stand in a KindRow ("One square", "Laid out", or better words you find), each in the shared page with its own piece, tabs and prints; `?tab=layout`, the round trip between the two ("Use in a layout", "Edit this one", "Back to the layout") and My motifs all stay.
 - Blankets are made in rows, in the round or from squares: that choice is the KindRow. The steps with numbers become Folds that show their answer; colours and stripes come early, and changing one shows on the piece at once.
