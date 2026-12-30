@@ -120,7 +120,7 @@ export function useStampTool({ active, state, params, symmetryOn, commit }: {
     overlay: regions.length > 0 && <PartOutline grid={grid} regions={regions} params={params} trueAspect={state.trueAspect} />,
     panel: (
       <div className="px-part-panel" role="group" aria-label="Stamps">
-        <SegmentedControl<StampGroup> label="Kind of stamp" className="px-tools" value={group} onChange={setGroup} options={GROUPS} />
+        <SegmentedControl<StampGroup> label="Kind of stamp" className="px-kinds" value={group} onChange={setGroup} options={GROUPS} />
         <div className="px-stamps" role="group" aria-label="Stamp">
           {choices.map((s) => (
             <button
@@ -139,7 +139,7 @@ export function useStampTool({ active, state, params, symmetryOn, commit }: {
         </div>
         <p className="px-part-hint small muted" aria-live="polite">{hint}</p>
         {isBorder ? (
-          <div className="px-actions-row">
+          <div className="px-row">
             <Button icon="plus" disabled={bordered} onClick={() => put(null)}>Add this border</Button>
             {round && <span className="small muted">Other borders need the same stitch count in every round, so they are for flat grids.</span>}
             {asMosaic(grid) && <span className="small muted">These are the borders that mosaic can show. They use the second yarn.</span>}
@@ -157,7 +157,7 @@ export function useStampTool({ active, state, params, symmetryOn, commit }: {
                 <PartIcon name="all" /><span>{round ? 'Put at the top' : 'Put in the middle'}</span>
               </button>
             </div>
-            <div className="px-actions-row">
+            <div className="px-row">
               <SegmentedControl<'one' | 'many'>
                 label="How many stamps"
                 value={repeating ? 'many' : 'one'}

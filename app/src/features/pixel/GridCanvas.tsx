@@ -2,13 +2,16 @@
  * Interactive touch- and pointer-friendly SVG painting canvas for both rectangular
  * and round pixel crochet grids.
  *
+ * It fills the place it is given (the painting room gives it all there is): the view has the shape of
+ * that place, so a picture that is brought closer uses all of it.
+ *
  * Features (E3, E7):
- * - Zoom (1x–6x) & Pan (via Pan tool, middle-drag, or wheel zoom) so 40×40 grids are easy to paint on phones;
+ * - Zoom (1x–6x) & Pan (via Move tool, middle-drag, or wheel zoom) so 40×40 grids are easy to paint on phones;
  * - Continuous drag interpolation (Bresenham for rect, polar arc for round) so fast strokes never skip cells;
  * - Pointer capture + `touch-action: none` so dragging paints cleanly on 412 px phones without page scroll;
  * - CSS-token colours throughout for crisp light & dark mode support.
  */
-import { memo, useCallback, useEffect, useRef, useState, type PointerEvent, type CSSProperties, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { ParamSet } from '@/core/params';
 import {
   PIXEL_CHART_THEME,
@@ -107,8 +110,14 @@ export interface GridCanvasProps {
   onPoint?: (phase: PointPhase, at: GridPoint | null) => void;
   /** Drawn over the squares, in the canvas's own units (`baseCanvasSize`). */
   overlay?: ReactNode;
-  /** Buttons at the end of the zoom row. */
-  actions?: ReactNode;
+  /** One line over the drawing: what can be done now. With the picture brought closer, `near` in its place. */
+  say?: ReactNode;
+  near?: ReactNode;
+  /** Buttons before and after the zoom buttons, in the row under the drawing. */
+  before?: ReactNode;
+  after?: ReactNode;
+  /** In place of the drawing: the same picture in yarn. */
+  instead?: ReactNode;
 }
 
 export type PointPhase = 'down' | 'move' | 'up' | 'cancel' | 'hover' | 'leave';
@@ -126,8 +135,13 @@ export function GridCanvas({
   onStrokeCancel,
   onPoint,
   overlay,
-  actions,
+  say,
+  near,
+  before,
+  after,
+  instead,
 }: GridCanvasProps) {
+  const stage = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragging = useRef(false);
   const panning = useRef(false);
@@ -152,6 +166,21 @@ export function GridCanvas({
   panRef.current = pan;
 
   const { vbW, vbH } = baseCanvasSize(grid, params, trueAspect);
+  // the shape of the place, once it is known: the whole picture fits into it at zoom 1
+  const [place, setPlace] = useState(0);
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const measure = () => { if (el.clientWidth && el.clientHeight) setPlace(el.clientWidth / el.clientHeight); };
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+  const { fullW, fullH } = useMemo(() => {
+    const w = Math.max(vbW, vbH * (place || vbW / vbH));
+    return { fullW: w, fullH: place ? w / place : vbH };
+  }, [vbW, vbH, place]);
   const shapeKey =
     grid.shape === 'rect' ? `rect:${grid.width}x${grid.height}` : `round:${grid.rings}:${grid.plan[0]?.sectors ?? 0}`;
 
@@ -163,27 +192,23 @@ export function GridCanvas({
 
   const clampPan = useCallback(
     (x: number, y: number, z: number) => {
-      const vw = vbW / z;
-      const vh = vbH / z;
-      const maxX = Math.max(0, vbW - vw);
-      const maxY = Math.max(0, vbH - vh);
-      return {
-        x: Math.max(0, Math.min(maxX, x)),
-        y: Math.max(0, Math.min(maxY, y)),
-      };
+      // a side that has room to spare keeps the picture in its middle
+      const along = (at: number, all: number, view: number) => (view >= all ? (all - view) / 2 : Math.max(0, Math.min(all - view, at)));
+      return { x: along(x, vbW, fullW / z), y: along(y, vbH, fullH / z) };
     },
-    [vbW, vbH],
+    [vbW, vbH, fullW, fullH],
   );
 
   const applyZoom = useCallback(
     (nextZoom: number) => {
       const z = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(nextZoom * 100) / 100));
       setZoom((prevZoom) => {
-        const prevW = vbW / prevZoom;
-        const prevH = vbH / prevZoom;
-        const nextW = vbW / z;
-        const nextH = vbH / z;
-        setPan((p) => {
+        const prevW = fullW / prevZoom;
+        const prevH = fullH / prevZoom;
+        const nextW = fullW / z;
+        const nextH = fullH / z;
+        setPan((q) => {
+          const p = clampPan(q.x, q.y, prevZoom);
           const cx = p.x + prevW / 2;
           const cy = p.y + prevH / 2;
           return clampPan(cx - nextW / 2, cy - nextH / 2, z);
@@ -191,7 +216,7 @@ export function GridCanvas({
         return z;
       });
     },
-    [vbW, vbH, clampPan],
+    [fullW, fullH, clampPan],
   );
 
   const resetView = useCallback(() => {
@@ -199,8 +224,8 @@ export function GridCanvas({
     setPan({ x: 0, y: 0 });
   }, []);
 
-  const viewW = vbW / zoom;
-  const viewH = vbH / zoom;
+  const viewW = fullW / zoom;
+  const viewH = fullH / zoom;
   const clampedPan = clampPan(pan.x, pan.y, zoom);
   const viewBoxStr = `${clampedPan.x.toFixed(1)} ${clampedPan.y.toFixed(1)} ${viewW.toFixed(1)} ${viewH.toFixed(1)}`;
 
@@ -277,14 +302,23 @@ export function GridCanvas({
     const svg = svgRef.current;
     if (!svg) return;
     const onNativeWheel = (e: globalThis.WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey && zoomRef.current === 1 && e.deltaY > 0) return;
       e.preventDefault();
       const factor = e.deltaY < 0 ? 1.25 : 0.8;
       applyZoom(zoomRef.current * factor);
     };
     svg.addEventListener('wheel', onNativeWheel, { passive: false });
     return () => svg.removeEventListener('wheel', onNativeWheel);
-  }, [applyZoom, grid.shape]);
+  }, [applyZoom, grid.shape, !!instead]);
+
+  // the drawing goes away in the middle of a stroke (the room is left): what is painted is finished
+  const leave = useRef(() => {});
+  leave.current = () => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    if (onPoint) onPoint('cancel', null);
+    else onStrokeEnd();
+  };
+  useEffect(() => () => leave.current(), []);
 
   const startPinch = () => {
     const pts = Array.from(activePointers.current.values());
@@ -370,10 +404,10 @@ export function GridCanvas({
 
       const origin = pinchOrigin.current;
       const nextZ = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(origin.zoom * (curDist / origin.dist) * 100) / 100));
-      const origViewW = vbW / origin.zoom;
-      const origViewH = vbH / origin.zoom;
-      const nextViewW = vbW / nextZ;
-      const nextViewH = vbH / nextZ;
+      const origViewW = fullW / origin.zoom;
+      const origViewH = fullH / origin.zoom;
+      const nextViewW = fullW / nextZ;
+      const nextViewH = fullH / nextZ;
 
       const anchorSvgX = origin.panX + ((origin.midX - rect.left) / rect.width) * origViewW;
       const anchorSvgY = origin.panY + ((origin.midY - rect.top) / rect.height) * origViewH;
@@ -456,7 +490,7 @@ export function GridCanvas({
         onClick={resetView}
         aria-label="Reset zoom to fit"
       >
-        {zoom === 1 ? 'Fit' : `${Math.round(zoom * 100)}%`}
+        {zoom === 1 ? 'Fit' : `${Math.round(zoom * 100)} %`}
       </Button>
       <IconButton
         icon="zoom-in"
@@ -468,17 +502,10 @@ export function GridCanvas({
   );
 
   return (
-    <div className="px-canvas-stage">
-      <div className="px-canvas-bar">
-        {zoomControls}
-        <span className="px-canvas-bar__actions">{actions}</span>
-      </div>
-      <div
-        className={`px-canvas-wrap${onPoint ? ' px-canvas-wrap--fit' : ''}`}
-        style={{ '--px-shape': vbW / vbH } as CSSProperties}
-        onPointerLeave={onPoint ? () => onPoint('leave', null) : undefined}
-      >
-        {grid.shape === 'rect' ? (
+    <div className="px-canvas">
+      <div className="px-say small" aria-live="polite">{zoom > 1 && near ? near : say}</div>
+      <div ref={stage} className="px-canvas-wrap" onPointerLeave={onPoint ? () => onPoint('leave', null) : undefined}>
+        {instead ?? (grid.shape === 'rect' ? (
           <RectCanvasSvg
             svgRef={svgRef}
             grid={grid}
@@ -507,9 +534,13 @@ export function GridCanvas({
             onPointerUp={finishPointer}
             onPointerCancel={finishPointer}
           />
-        )}
+        ))}
       </div>
-      {zoom > 1 && <span className="small muted">Pinch or use Pan to move around</span>}
+      <div className="px-canvas-bar">
+        {before}
+        {!instead && zoomControls}
+        {after}
+      </div>
     </div>
   );
 }
@@ -688,41 +719,7 @@ function RoundCanvasSvg({
       onPointerCancel={onPointerCancel}
     >
       <rect width={size} height={size} fill="var(--surface)" />
-      {grid.plan.map((p, r) => {
-        const rIn = p.innerRadiusMm * scale;
-        const rOut = p.radiusMm * scale;
-        const dTheta = (2 * Math.PI) / p.sectors;
-        const fontSize = Math.max(7, Math.min(12, (rOut - rIn) * 0.55));
-        return grid.cells[r].map((cell, s) => {
-          const a0 = s * dTheta;
-          const a1 = (s + 1) * dTheta;
-          const v = cellVisual(grid, cell, r);
-          const midR = 0.5 * (rIn + rOut);
-          const midA = 0.5 * (a0 + a1);
-          return (
-            <g key={`${r}-${s}`}>
-              <path
-                d={roundCellPath(cx, cy, rIn, rOut, a0, a1)}
-                fill={v.fill}
-                stroke="var(--border)"
-                strokeWidth="0.75"
-              />
-              {v.glyph && (
-                <text
-                  x={cx + midR * Math.cos(midA)}
-                  y={cy - midR * Math.sin(midA) + fontSize * 0.34}
-                  textAnchor="middle"
-                  fontSize={fontSize}
-                  fill="var(--ink)"
-                  pointerEvents="none"
-                >
-                  {v.glyph}
-                </text>
-              )}
-            </g>
-          );
-        });
-      })}
+      <RoundCells grid={grid} c={cx} scale={scale} />
 
       {/* Spoke-doubling ring markers & outer rim */}
       {grid.plan.map((p) =>
@@ -777,3 +774,66 @@ function RoundCanvasSvg({
     </svg>
   );
 }
+
+/** The sectors of a round picture, for painting and for the still picture. */
+const RoundCells = memo(function RoundCells({ grid, c: cx, scale }: { grid: RoundGrid; /** its middle, across and down */ c: number; /** drawing units for a millimetre */ scale: number }) {
+  const cy = cx;
+  return grid.plan.map((p, r) => {
+    const rIn = p.innerRadiusMm * scale;
+    const rOut = p.radiusMm * scale;
+    const dTheta = (2 * Math.PI) / p.sectors;
+    const fontSize = Math.max(7, Math.min(12, (rOut - rIn) * 0.55));
+    return grid.cells[r].map((cell, s) => {
+      const a0 = s * dTheta;
+      const a1 = (s + 1) * dTheta;
+      const v = cellVisual(grid, cell, r);
+      const midR = 0.5 * (rIn + rOut);
+      const midA = 0.5 * (a0 + a1);
+      return (
+        <g key={`${r}-${s}`}>
+          <path
+            d={roundCellPath(cx, cy, rIn, rOut, a0, a1)}
+            fill={v.fill}
+            stroke="var(--border)"
+            strokeWidth="0.75"
+          />
+          {v.glyph && (
+            <text
+              x={cx + midR * Math.cos(midA)}
+              y={cy - midR * Math.sin(midA) + fontSize * 0.34}
+              textAnchor="middle"
+              fontSize={fontSize}
+              fill="var(--ink)"
+              pointerEvents="none"
+            >
+              {v.glyph}
+            </text>
+          )}
+        </g>
+      );
+    });
+  });
+}, (a, b) => a.grid === b.grid && a.c === b.c && a.scale === b.scale);
+
+/** The picture in squares, whole and still: the piece on the page, and on paper. */
+export const StillGrid = memo(function StillGrid({ grid, params, trueAspect, label }: { grid: PixelGrid; params: ParamSet; trueAspect: boolean; label: string }) {
+  const { vbW, vbH } = baseCanvasSize(grid, params, trueAspect);
+  if (grid.shape === 'round') {
+    const out = 180;
+    return (
+      <svg className="px-still" viewBox="18 18 364 364" role="img" aria-label={label}>
+        <RoundCells grid={grid} c={200} scale={out / (grid.plan[grid.plan.length - 1]?.radiusMm || 1)} />
+        <circle cx={200} cy={200} r={out} fill="none" stroke="var(--ink-2)" strokeWidth="1.3" />
+      </svg>
+    );
+  }
+  const w = (vbW - 32) / grid.width, h = (vbH - 32) / grid.height;
+  return (
+    <svg className="px-still" viewBox={`14 14 ${(vbW - 28).toFixed(2)} ${(vbH - 28).toFixed(2)}`} role="img" aria-label={label}>
+      {grid.cells.map((row, r) => (
+        <RectRow key={r} grid={grid} row={row} x0={16} y={16 + (grid.height - 1 - r) * h} cellW={w} cellH={h} fontSize={Math.max(7, Math.min(13, Math.min(w, h) * 0.62))} />
+      ))}
+      <rect x={16} y={16} width={vbW - 32} height={vbH - 32} fill="none" stroke="var(--ink-2)" strokeWidth="1.2" />
+    </svg>
+  );
+});

@@ -1,90 +1,58 @@
-/** Flat / Round at the top of the pixel editor, with the way back to a picture a switch replaced. */
+/** Flat or round, over the picture, with the way back to a picture that a switch replaced; and the ways of making each. */
+import { KindRow, type Kind } from '@/app/DesignerShell';
 import type { ParamSet } from '@/core/params';
-import { gridTechnique, type GridShape, type PixelGrid, type PixelTechnique } from '@/core/pixel';
-import { Button, SegmentedControl, toast } from '@/ui';
+import type { GridShape, PixelTechnique } from '@/core/pixel';
+import { Button, toast } from '@/ui';
 import { dropEarlierPicture, earlierPicture, restoreEarlierPicture, switchShape } from './shapeSwitch';
 import type { PixelEditorState } from './state';
+import type { Commit } from './useEditing';
 
-/** Techniques of each shape; the shape itself is chosen with the Flat / Round switch. */
-export const TECHNIQUES_BY_SHAPE: Record<GridShape, { id: PixelTechnique; label: string }[]> = {
+/** Techniques of each shape; the shape itself is chosen with Flat / Round. */
+export const TECHNIQUES_BY_SHAPE: Record<GridShape, { id: PixelTechnique; label: string; /** what one gets */ say: string }[]> = {
   rect: [
-    { id: 'rect-tapestry', label: 'Tapestry (colourwork)' },
-    { id: 'rect-c2c', label: 'Corner-to-corner tiles' },
-    { id: 'rect-mosaic', label: 'Mosaic (two colours, row by row)' },
-    { id: 'rect-filet', label: 'Filet lace (blocks & spaces)' },
-    { id: 'rect-relief', label: 'Relief (stitch texture)' },
+    { id: 'rect-tapestry', label: 'Tapestry (colourwork)', say: 'A picture in colours, stitch by stitch' },
+    { id: 'rect-c2c', label: 'Corner-to-corner tiles', say: 'Small tiles in slanting rows, for blankets' },
+    { id: 'rect-mosaic', label: 'Mosaic (two colours, row by row)', say: 'One yarn at a time, with long stitches' },
+    { id: 'rect-filet', label: 'Filet lace (blocks & spaces)', say: 'Filled and open squares in one yarn' },
+    { id: 'rect-relief', label: 'Relief (stitch texture)', say: 'Raised stitches in one yarn' },
   ],
   round: [
-    { id: 'round-tapestry', label: 'Tapestry (colourwork)' },
-    { id: 'round-filet', label: 'Filet lace (blocks & spaces)' },
-    { id: 'round-relief', label: 'Relief (stitch texture)' },
+    { id: 'round-tapestry', label: 'Tapestry (colourwork)', say: 'A picture in colours, stitch by stitch' },
+    { id: 'round-filet', label: 'Filet lace (blocks & spaces)', say: 'Filled and open squares in one yarn' },
+    { id: 'round-relief', label: 'Relief (stitch texture)', say: 'Raised stitches in one yarn' },
   ],
 };
+/** "Tapestry", without what stands in brackets. */
+export const shortName = (label: string) => label.replace(/ \(.*$/, '');
 
-export function ShapeSwitch({ state, params, commitGrid, patchState }: {
-  state: PixelEditorState;
-  params: ParamSet;
-  commitGrid: (grid: PixelGrid, patch?: Partial<PixelEditorState>) => void;
-  patchState: (patch: Partial<PixelEditorState>) => void;
-}) {
+const pic = (inside: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" fill="#e9dfcc"/>${inside}</svg>`)}`;
+const SQUARES = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'].flatMap((row, y) => [...row].map((c, x) => (c === '#' ? `<rect x="${5 + x * 3.72}" y="${7 + y * 3.72}" width="3.4" height="3.4" fill="#c97b5a"/>` : ''))).join('');
+const RINGS = [13.5, 9.5, 5.5].map((r, i) => `<circle cx="18" cy="18" r="${r}" fill="none" stroke="${i % 2 ? '#c97b5a' : '#588157'}" stroke-width="3.4" stroke-dasharray="${((2 * Math.PI * r) / 12 - 0.5).toFixed(2)} 0.5"/>`).join('') + '<circle cx="18" cy="18" r="3" fill="#588157"/>';
+const SHAPES: readonly Kind[] = [{ key: 'rect', label: 'Flat', pic: pic(SQUARES) }, { key: 'round', label: 'Round', pic: pic(RINGS) }];
+
+export function ShapeRow({ state, params, commit }: { state: PixelEditorState; params: ParamSet; commit: Commit }) {
   const { shape } = state.grid;
-  const technique = TECHNIQUES_BY_SHAPE[shape].find((t) => t.id === gridTechnique(state.grid));
-  const earlier = earlierPicture(state);
-  const word = shape === 'rect' ? 'flat' : 'round';
-  const other = shape === 'rect' ? 'round' : 'flat';
-
   const change = (next: GridShape) => {
     if (next === shape) return;
     const { grid, shapePair, earlierPictures, note } = switchShape(state, next, params);
-    commitGrid(grid, { shapePair, earlierPictures });
-    // the note over the drawing says it when an earlier picture was replaced
-    if (note && !earlierPicture({ ...state, grid, shapePair, earlierPictures })) toast(`${note} Your ${word} picture is kept: switch back any time.`, { ms: 5000 });
+    commit(grid, { shapePair, earlierPictures });
+    // the note under the picture says it when an earlier picture was replaced
+    if (note && !earlierPicture({ ...state, grid, shapePair, earlierPictures })) toast(`${note} Your ${shape === 'rect' ? 'flat' : 'round'} picture is kept: switch back any time.`, { ms: 5000 });
   };
-
-  return (
-    <>
-      <div className="px-shape">
-        <SegmentedControl<GridShape>
-          label="Shape of the piece"
-          className="px-shape__seg"
-          value={shape}
-          onChange={change}
-          options={[
-            { value: 'rect', label: <><ShapeGlyph shape="rect" /> Flat</>, title: 'Worked in rows' },
-            { value: 'round', label: <><ShapeGlyph shape="round" /> Round</>, title: 'Worked in rounds from the centre' },
-          ]}
-        />
-        <span className="px-shape__tech small muted">{technique?.label}</span>
-      </div>
-      {earlier && (
-        <div className="px-earlier" role="status">
-          <span>This {word} picture was made from the {other} one you changed. Your earlier {word} picture is kept.</span>
-          <div className="px-actions-row">
-            <Button
-              size="sm"
-              onClick={() => {
-                const back = restoreEarlierPicture(state);
-                if (back) commitGrid(back.grid, { shapePair: back.shapePair, earlierPictures: back.earlierPictures });
-              }}
-            >
-              Bring earlier back
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => patchState({ earlierPictures: dropEarlierPicture(state) })}>
-              Keep this one
-            </Button>
-          </div>
-        </div>
-      )}
-    </>
-  );
+  return <KindRow label="Shape of the piece" items={SHAPES} now={shape} onPick={(k) => change(k as GridShape)} />;
 }
 
-function ShapeGlyph({ shape }: { shape: GridShape }) {
+/** A switch made a new picture in the place of one of the person's own: that one is offered back. */
+export function EarlierNote({ state, commit, patch }: { state: PixelEditorState; commit: Commit; patch: (p: Partial<PixelEditorState>) => void }) {
+  if (!earlierPicture(state)) return null;
+  const [word, other] = state.grid.shape === 'rect' ? ['flat', 'round'] : ['round', 'flat'];
   return (
-    <svg className="px-shape__glyph" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
-      {shape === 'rect'
-        ? <path d="M2.5 2.5h13v13h-13zM2.5 9h13M9 2.5v13" />
-        : <><circle cx="9" cy="9" r="7" /><circle cx="9" cy="9" r="3" /><path d="M9 2v4M9 12v4M2 9h4M12 9h4" /></>}
-    </svg>
+    <div className="px-earlier" role="status">
+      <p>This {word} picture was made from the {other} one you changed. Your earlier {word} picture is kept.</p>
+      <div className="px-row">
+        <Button size="sm" onClick={() => { const back = restoreEarlierPicture(state); if (back) commit(back.grid, { shapePair: back.shapePair, earlierPictures: back.earlierPictures }); }}>Bring earlier back</Button>
+        <Button size="sm" variant="ghost" onClick={() => patch({ earlierPictures: dropEarlierPicture(state) })}>Keep this one</Button>
+      </div>
+    </div>
   );
 }
