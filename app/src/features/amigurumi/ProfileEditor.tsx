@@ -57,6 +57,13 @@ export function ProfileEditor({ points, smooth, ends, bands, onChange, result, s
     const o = new ResizeObserver(() => { const b = el.getBoundingClientRect(); if (b.width && b.height) setPage({ w: b.width, h: b.height, type: parseFloat(getComputedStyle(el).fontSize) || 12 }); });
     o.observe(el); return () => o.disconnect();
   }, []);
+  // while a point is held the page stays where it is (`touch-action` on a part of a drawing is not enough: Chromium scrolls all the same, and takes the point away)
+  useEffect(() => {
+    const el = svg.current; if (!el) return;
+    const hold = (e: TouchEvent) => { if (drag.current && e.cancelable) e.preventDefault(); };
+    el.addEventListener('touchstart', hold, { passive: false }); el.addEventListener('touchmove', hold, { passive: false });
+    return () => { el.removeEventListener('touchstart', hold); el.removeEventListener('touchmove', hold); };
+  }, []);
 
   // frame: fixed while dragging so the view does not swim under the finger
   const frameFrom = (pts: { r: number; z: number }[]) => {
@@ -240,7 +247,7 @@ export function ProfileEditor({ points, smooth, ends, bands, onChange, result, s
 
       {/* control points */}
       {points.map((p, i) => {
-        const dot = Math.min(px * 8, unit * 2.6), left = p.r > f.x1 * 0.45, at = `${(p.r / 10).toFixed(1)} out, ${(p.z / 10).toFixed(1)} up`;
+        const dot = Math.min(px * 8, unit * 2.6), left = p.r > f.x1 * 0.3, at = `${(p.r / 10).toFixed(1)} out, ${(p.z / 10).toFixed(1)} up`;
         return (
           <g key={i} className="ami-handle" data-selected={selected === i || undefined} onPointerDown={onDown} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)}>
             <circle cx={p.r} cy={-p.z} r={px * REACH_PX.other} className="ami-handle__hit" data-reach="fine" />
@@ -248,7 +255,7 @@ export function ProfileEditor({ points, smooth, ends, bands, onChange, result, s
             {p.corner || !smooth
               ? <rect x={p.r - dot * 0.9} y={-p.z - dot * 0.9} width={dot * 1.8} height={dot * 1.8} className="ami-handle__dot" strokeWidth={unit * 0.6} />
               : <circle cx={p.r} cy={-p.z} r={dot} className="ami-handle__dot" strokeWidth={unit * 0.6} />}
-            {(hover === i || selected === i) && <text x={left ? p.r - dot * 1.7 : p.r + dot * 1.7} y={-p.z - dot * 1.5} fontSize={fs} textAnchor={left ? 'end' : 'start'} strokeWidth={fs * 0.28} className="ami-handle__label">{at}</text>}
+            {(hover === i || selected === i) && <text x={left ? p.r - dot * 1.7 : p.r + dot * 1.7} y={-p.z - dot * 1.5} fontSize={fs} textAnchor={left ? 'end' : 'start'} strokeWidth={fs * 0.4} className="ami-handle__label">{at}</text>}
           </g>
         );
       })}

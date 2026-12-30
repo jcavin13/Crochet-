@@ -37,7 +37,7 @@ const Y = (z: number, r: number, th: number) => -z * C + r * Math.sin(th) * S;
 /** Towards the viewer. */
 const depthOf = (z: number, r: number, th: number) => r * Math.sin(th) * C + z * S;
 /** +1 if the outline is worked from the bottom up, -1 from the top down: which side of it is the outside. */
-const sideOf = (pts: Pt[]) => (pts.reduce((a, p, i) => { const q = pts[(i + 1) % pts.length]; return a + p.r * q.z - q.r * p.z; }, 0) < 0 ? -1 : 1);
+const sideOf = (pts: Pt[]) => { const f = pts[0], l = pts[pts.length - 1], ring = [...pts, { r: 0, z: l.z }, { r: 0, z: f.z }]; return ring.reduce((a, p, i) => { const q = ring[(i + 1) % ring.length]; return a + p.r * q.z - q.r * p.z; }, 0) < 0 ? -1 : 1; };
 
 /** Of the band between two points of the outline, at an angle: how much of its right side is turned to the viewer (below 0: the inside is seen), and the light on what is seen. */
 function look(a: Pt, b: Pt, th: number, side: number) {
@@ -90,12 +90,13 @@ const ends = (r: RevolveResult) => { const p = r.realised, z = p[p.length - 1]; 
 /** `label`: for whoever has it read out; without one it is a picture beside words that say the same. */
 export const LathePreview = memo(function LathePreview({ result, kinds, lit, label, className }: { result: RevolveResult; /** in the colours of the rounds */ kinds?: boolean; /** the round that is pointed at */ lit?: number | null; label?: string; className?: string }) {
   const id = useId().replace(/[^\w-]/g, ''), pts = useMemo(() => ends(result), [result]);
-  let rMax = 1, zMin = Infinity, zMax = -Infinity, foot = 0;
-  for (const p of [...pts, ...result.parts.flatMap((q) => q.realised)]) { rMax = Math.max(rMax, p.r); zMin = Math.min(zMin, p.z); zMax = Math.max(zMax, p.z); }
-  for (const p of pts) if (p.z < zMin + 0.12 * (zMax - zMin) + 1) foot = Math.max(foot, p.r);
+  let rMax = 1, zMin = Infinity, zMax = -Infinity, foot = 0, top = Infinity, low = -Infinity;
+  const every = [...pts, ...result.parts.flatMap((q) => q.realised)];
+  for (const p of every) { rMax = Math.max(rMax, p.r); zMin = Math.min(zMin, p.z); zMax = Math.max(zMax, p.z); top = Math.min(top, -p.z * C - p.r * S); low = Math.max(low, -p.z * C + p.r * S); }
+  for (const p of every) if (p.z < zMin + 0.12 * (zMax - zMin) + 1) foot = Math.max(foot, p.r);
   const pad = 2 + 0.02 * Math.max(rMax, zMax - zMin);
   const x0 = -rMax - pad, w = 2 * (rMax + pad);
-  const y0 = -zMax * C - rMax * S - pad, h = (zMax - zMin) * C + 2 * rMax * S + 2 * pad;
+  const y0 = top - pad, h = low - top + 2 * pad;
   const sw = Math.max(w, h) / 260;
   const items = useMemo(() => {
     const body = result.rounds.map((r) => ({ count: r.count, color: lit === r.n ? LIT : kinds ? KINDS[r.kind] : undefined }));

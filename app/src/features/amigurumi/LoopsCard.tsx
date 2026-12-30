@@ -109,14 +109,6 @@ export function LoopsCard({
   const at: OutlineAnchor | null = selected !== null && selPt ? { point: selected } : null;
   return (
     <div className="ami-loops">
-      <p className="small muted">
-        A crochet stitch has two loops on top. A round worked into only the <b>back loop</b> of each stitch below
-        leaves the front loops free on the outside, and the fabric folds along that line: a crisp edge (the base of
-        a cup, a flat foot), or a ridge of loops to crochet a skirt or brim into. <b>Front loops only</b> leaves the
-        back loops free on the inside and folds the other way. Each of these is placed on the outline, so it moves
-        with the drawing.
-      </p>
-
       {result && result.loopProposals.length > 0 && (
         <div className="ami-loops__offers" aria-label="Suggested folds">
           {result.loopProposals.map((p) => (
@@ -182,6 +174,17 @@ export function LoopsCard({
           </ul>
         </>
       )}
+
+      <details className="ami-details">
+        <summary>What folds and ridges are</summary>
+      <p className="ds-small">
+        A crochet stitch has two loops on top. A round worked into only the <b>back loop</b> of each stitch below
+        leaves the front loops free on the outside, and the fabric folds along that line: a crisp edge (the base of
+        a cup, a flat foot), or a ridge of loops to crochet a skirt or brim into. <b>Front loops only</b> leaves the
+        back loops free on the inside and folds the other way. Each of these is placed on the outline, so it moves
+        with the drawing.
+      </p>
+      </details>
 
       <div className="ami-loops__auto">
         <Toggle label="Fold sharp corners automatically" checked={crisp} onChange={onCrisp} />

@@ -24,7 +24,7 @@ export function Outline({ points, smooth, ends, snap, result, selected, onSelect
       </div>
       <ProfileEditor points={points} smooth={smooth} ends={ends} onChange={onPoints} result={result ?? undefined} snap={snap} selected={selected} onSelect={onSelect} highlightRound={highlight} bands={bands} />
       <div className="ami-at">
-        {at ? <><span>This point is {cm(at.r)} cm out from the middle and {cm(at.z)} cm up.</span><Button size="sm" onClick={onFold}>Fold or skirt here</Button></>
+        {at ? <><span>{cm(at.r)} cm out, {cm(at.z)} cm up</span><Button size="sm" onClick={onFold}>Fold or skirt here</Button></>
           : <span>Drag a point. Tap the line to add one.</span>}
       </div>
     </div>

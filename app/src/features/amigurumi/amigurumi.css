@@ -2,16 +2,16 @@
 
 /* ---- in the shared page (app/DesignerShell.tsx): the piece, whole, clear of the buttons on it, and not wider than the square that stays of it in the strip on a phone */
 .ami-page { --ds-card-ground: var(--surface-2); }
-.ami-stage { display: grid; place-items: center; height: 100%; padding: var(--s-3) var(--s-3) var(--s-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: radial-gradient(circle at 50% 42%, var(--surface), var(--surface-2) 75%); }
+.ami-stage { display: grid; place-items: center; height: 100%; padding: var(--s-3) var(--s-3) calc(var(--tap) + var(--s-3)); border: 1px solid var(--border); border-radius: var(--radius-lg); background: radial-gradient(circle at 50% 42%, var(--surface), var(--surface-2) 75%); }
 .ami-stage .ami-lathe { width: 100%; height: 100%; max-width: calc(var(--ds-pic) - 2 * var(--s-3)); min-height: 0; }
-.ami-lathe { display: block; }
+.ami-lathe { display: block; overflow: visible; }
 .ds-card__pic .ami-mini { padding: 9px; }
 :root[data-theme="dark"] .ami-page .ami-stage, :root[data-theme="dark"] .ami-page .ds-card__pic { background: radial-gradient(circle at 50% 40%, #837a6c, #71685b 65%, #5d554a); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ami-page .ami-stage, :root:not([data-theme="light"]) .ami-page .ds-card__pic { background: radial-gradient(circle at 50% 40%, #837a6c, #71685b 65%, #5d554a); } }
 .ami-page .ds-corner .ui-btn { min-height: var(--tap); }
 /* there is no Surprise me here: the two buttons stand side by side at the right, also beside the little picture */
 .ami-page .ds-tools { justify-content: flex-end; }
-.ami-page .ds-main .ds-piece .ds-tools > :first-child { margin-right: 0; transform: none; animation: none; }
+.ami-page .ds-main .ds-piece .ds-tools > :first-child { margin-right: 0; transform: none !important; animation: none !important; }
 /* (beside the little picture there is room for the size alone) */
 @media (max-width: 999px) and (min-height: 501px), (max-width: 759px) { .ami-page .ds-main[data-tab="change"] .ds-piece[data-small] .ami-count { display: none; } }
 @media (max-width: 420px) { .ami-page .ds-tabs { overflow-x: auto; } .ami-page .ds-tabs .ui-tabs__tab { padding-inline: 5px; } }
@@ -88,7 +88,9 @@
 .ami-problems { margin: 0; color: var(--error); font-size: var(--text-sm); }
 .ami-out__open { gap: var(--s-2); }
 
-.ami-sim { min-height: 320px; height: 420px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+/* (the picture has a height of its own; what turns and changes it stands below) */
+.ami-sim .sim-view { height: auto; }
+.ami-sim .sim-stage { height: min(440px, 58vh); }
 
 /* ---- round table */
 .ami-table__scroll { overflow-x: auto; max-height: 420px; overflow-y: auto; }
