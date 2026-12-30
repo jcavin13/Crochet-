@@ -5,3 +5,5 @@
 .px-yarnview__more > summary { list-style: none; cursor: pointer; padding: var(--s-1) 0; }
 .px-yarnview__more > summary::-webkit-details-marker { display: none; }
 .px-yarnview__more ul { margin: 0 0 var(--s-2); padding-left: var(--s-5); }
+/* (on a phone the whole of it on request: the designs come right after) */
+@media (max-width: 759px) { .px-yarnview__more:not([open]) .px-yarnview__points { display: none; } }

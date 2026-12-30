@@ -1,4 +1,5 @@
 /** The yarns of the picture: to paint with (in the painting room), and to change, add or take away (there and under "Change it"). */
+import type { MouseEvent } from 'react';
 import { PALETTES, paletteFrom } from '@/core/blanket/colors';
 import { PIXEL_STITCH_KINDS, strongestPair, type PixelStitchKind } from '@/core/pixel';
 import { useCopy } from '@/store';
@@ -20,6 +21,9 @@ const RELIEF_LABELS: Record<PixelStitchKind, string> = {
   tall: 'Tall stitch (tr)',
 };
 
+/** (the one that is taken up slides wholly into sight) */
+const intoSight = (e: MouseEvent<HTMLElement>) => e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
 /** What the brush paints: a yarn, or a kind of stitch. Choosing one takes up the brush, unless Fill or Stamps are in hand. */
 export function BrushRow({ state, patch, editing, onEdit }: { state: PixelEditorState; patch: (p: Partial<PixelEditorState>) => void; editing: boolean; onEdit: () => void }) {
   const copy = useCopy(), { grid, tool } = state;
@@ -27,21 +31,23 @@ export function BrushRow({ state, patch, editing, onEdit }: { state: PixelEditor
   if (grid.mode === 'filet') return null;
   if (grid.mode === 'stitch') {
     return (
-      <div className="px-brushes" role="group" aria-label="Kind of stitch">
+      <div className="px-brushes"><div className="px-brushes__row" role="group" aria-label="Kind of stitch">
         {PIXEL_STITCH_KINDS.map((k) => (
-          <button key={k} type="button" className="px-swatch" aria-pressed={inHand && state.activeStitch === k} onClick={() => patch({ activeStitch: k, tool: next })}>{copy(RELIEF_LABELS[k])}</button>
+          <button key={k} type="button" className="px-swatch" aria-pressed={inHand && state.activeStitch === k} onClick={(e) => { intoSight(e); patch({ activeStitch: k, tool: next }); }}>{copy(RELIEF_LABELS[k])}</button>
         ))}
-      </div>
+      </div></div>
     );
   }
   const now = grid.palette.some((p) => p.key === state.activeColorKey) ? state.activeColorKey : (grid.palette[1] ?? grid.palette[0])?.key;
   return (
-    <div className="px-brushes" data-pair={grid.palette.length < 3 || undefined} role="group" aria-label="Yarn colours">
-      {grid.palette.map((c) => (
-        <button key={c.key} type="button" className="px-swatch" aria-pressed={inHand && now === c.key} onClick={() => patch({ activeColorKey: c.key, tool: next })}>
-          <span className="px-swatch__dot" style={{ background: c.hex }} /><span className="px-swatch__name">{c.key} · {c.name}</span>
-        </button>
-      ))}
+    <div className="px-brushes" data-pair={grid.palette.length < 3 || undefined}>
+      <div className="px-brushes__row" role="group" aria-label="Yarn colours">
+        {grid.palette.map((c) => (
+          <button key={c.key} type="button" className="px-swatch" aria-pressed={inHand && now === c.key} onClick={(e) => { intoSight(e); patch({ activeColorKey: c.key, tool: next }); }}>
+            <span className="px-swatch__dot" style={{ background: c.hex }} /><span className="px-swatch__name">{c.key} · {c.name}</span>
+          </button>
+        ))}
+      </div>
       <Button className="px-brushes__edit" size="sm" icon="edit" aria-label={editing ? 'Done editing colours' : 'Edit colours'} aria-expanded={editing} onClick={onEdit}><span>{editing ? 'Close' : 'Edit'}</span></Button>
     </div>
   );

@@ -127,9 +127,10 @@ export function YarnPicture({ layout, params, title }: { layout: YarnLayout; par
 
 /** What the drawing shows of this design, and on request what it leaves out. */
 export function YarnWords({ grid, params, layout }: { grid: PixelGrid; params: ParamSet; layout: YarnLayout }) {
+  const points = previewPoints(grid, params, layout.driftCells);
   return (
     <details className="px-yarnview__more">
-      <summary><span>{[PREVIEW_IS_A_DRAWING, ...previewPoints(grid, params, layout.driftCells)].join(' ')} <span className="ds-more">What it leaves out</span></span></summary>
+      <summary><span>{PREVIEW_IS_A_DRAWING} {points.length > 0 && <span className="px-yarnview__points">{points.join(' ')} </span>}<span className="ds-more">What it leaves out</span></span></summary>
       <ul>{previewLimits(grid).map((t) => <li key={t}>{t}</li>)}</ul>
     </details>
   );
