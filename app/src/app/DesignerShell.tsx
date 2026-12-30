@@ -100,7 +100,7 @@ export function DesignerShell<T extends string>({ page, kind, how, kinds, ready,
             <div className="ds-pic__it">{piece.picture}</div>
             {piece.corner && <div className="ds-corner">{piece.corner}</div>}
             {small && <button type="button" className="ds-large" aria-label="Back to the large picture" title="Back to the large picture" onClick={() => window.scrollTo({ top: 0, behavior: smooth() })} />}
-            {(surprise || history) && <div className="ds-tools" role="group" aria-label="Surprise me, undo and redo">
+            {(surprise || history) && <div className="ds-tools" role="group" aria-label={surprise ? (history ? 'Surprise me, undo and redo' : 'Surprise me') : 'Undo and redo'}>
               {surprise && <button type="button" className="ds-lucky" aria-busy={surprise.busy || undefined} aria-label={surprise.busy ? 'Drawing one…' : 'Surprise me'} title="Surprise me" onClick={surprise.onClick}><Icon name="sparkle" size={18} /><span>{surprise.busy ? 'Drawing…' : 'Surprise me'}</span></button>}
               {history && <><IconButton icon="undo" label="Undo" disabled={!history.undo} onClick={history.undo} /><IconButton icon="redo" label="Redo" disabled={!history.redo} onClick={history.redo} /></>}
             </div>}

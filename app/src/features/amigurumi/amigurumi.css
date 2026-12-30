@@ -9,9 +9,6 @@
 :root[data-theme="dark"] .ami-page .ami-stage, :root[data-theme="dark"] .ami-page .ds-card__pic { background: radial-gradient(circle at 50% 40%, #837a6c, #71685b 65%, #5d554a); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ami-page .ami-stage, :root:not([data-theme="light"]) .ami-page .ds-card__pic { background: radial-gradient(circle at 50% 40%, #837a6c, #71685b 65%, #5d554a); } }
 .ami-page .ds-corner .ui-btn { min-height: var(--tap); }
-/* there is no Surprise me here: the two buttons stand side by side at the right, also beside the little picture */
-.ami-page .ds-tools { justify-content: flex-end; }
-.ami-page .ds-main .ds-piece .ds-tools > :first-child { margin-right: 0; transform: none !important; animation: none !important; }
 /* (beside the little picture there is room for the size alone) */
 @media (max-width: 999px) and (min-height: 501px), (max-width: 759px) { .ami-page .ds-main[data-tab="change"] .ds-piece[data-small] .ami-count { display: none; } }
 @media (min-width: 760px) and (max-height: 500px) { .ami-page .ds-tabs .ui-tabs__tab { padding-inline: 7px; } }

@@ -25,6 +25,12 @@ describe('the page', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b)); expect(html).toMatch(/aria-current="page"[^>]*><[^>]*>Kind B|aria-current="page"[^>]*>.{0,60}Kind B/); expect(html).toMatch(/aria-label="Redo"[^>]*disabled=""/); expect(html).not.toMatch(/aria-label="Undo"[^>]*disabled=""/);
     expect((html.match(/role="tabpanel"[^>]*hidden=""/g) ?? []).length).toBe(2); expect(html).toMatch(/aria-label="More"[^>]*aria-haspopup="menu"|aria-haspopup="menu"[^>]*aria-label="More"/);
   });
+  it('without a Surprise me the two buttons for undo and redo stand at the right by themselves, and say so', () => {
+    const page = renderToStaticMarkup(<MemoryRouter><DesignerShell<'a'> page="amigurumi" how={null} ready onCrochet={none} print={[]} more={[]} onSave={none} piece={{ label: 'The piece', picture: null, name: 'x', line: null }} history={{ undo: none }} tabs={[{ id: 'a', label: 'A', panel: null }]} tab="a" onTab={none} /></MemoryRouter>);
+    expect(page).toContain('aria-label="Undo and redo"'); expect(page).not.toContain('Surprise me');
+    const css = readFileSync(fileURLToPath(new URL('designerShell.css', import.meta.url)), 'utf8');
+    expect(css).toMatch(/\.ds-tools \{[^}]*justify-content: flex-end/); expect(css).not.toContain('.ds-tools > :first-child');   // or Undo is moved away in place of the button that is not there
+  });
   it('a filter shows only what it is for, with how many there are', () => {
     const all = renderToStaticMarkup(<AllDesigns onPick={none} designs={[{ id: 'x', label: 'X', sub: 'one', picture: null }, { id: 'y', label: 'Y', picture: null }]} filters={[{ value: 'x', label: 'Only X', say: 'What X is.', has: (id) => id === 'x' }, { value: 'all', label: 'All', say: '', has: () => true }]} />);
     expect(words(all)).toMatch(/Only X 1 All 2 What X is\. X one/); expect(all).not.toContain('data-id="y"');

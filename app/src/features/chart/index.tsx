@@ -12,7 +12,7 @@ import {
 } from '@/ui';
 import { ChartTooBig, ChartView, MAX_CHART_NODES, chartCannotDraw, chartFaultNote, preferWedge, useChartLayout, useChartWedge, wedgeLabel, type ChartViewMode } from './ChartView';
 import { ChartLegend } from './Legend';
-import { downloadChartPng, downloadChartSvg } from './export';
+import { chartFileTitle, downloadChartPng, downloadChartSvg } from './export';
 import { SymmetryPanel, useSymmetry } from '@/features/symmetry/SymmetryPanel';
 import { swatchFromQuery } from './swatch';
 import './chart.css';
@@ -166,9 +166,9 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
   const faultNote = cannot ? '' : chartFaultNote(layout, pattern.graph, upto);
   const hidden = cannot && !drawAnyway;
 
-  const exportSvg = () => { downloadChartSvg(layout, svgOpts, title); toast('Chart downloaded as SVG'); };
+  const exportSvg = () => { downloadChartSvg(layout, svgOpts, chartFileTitle(title, pattern.meta.source)); toast('Chart downloaded as SVG'); };
   const exportPng = () => {
-    downloadChartPng(layout, svgOpts, title).then(() => toast('Chart downloaded as PNG'), (e: Error) => toast(e.message, { tone: 'error' }));
+    downloadChartPng(layout, svgOpts, chartFileTitle(title, pattern.meta.source)).then(() => toast('Chart downloaded as PNG'), (e: Error) => toast(e.message, { tone: 'error' }));
   };
   const print = () => {
     if (!prefs.print) set({ print: true });

@@ -41,8 +41,8 @@
 .ds-pic__it { position: relative; z-index: 1; height: 100%; transform-origin: 0 100%; }
 /* (a 3D picture is as high as its place, also on a phone on its side: with its usual least height it was cut off below) */
 .ds-pic__it .sim-stage { min-height: 0; }
-.ds-tools { position: absolute; z-index: 3; inset: auto var(--s-2) var(--s-2); display: flex; gap: var(--s-1); }
-.ds-tools > :first-child { margin-right: auto; }
+.ds-tools { position: absolute; z-index: 3; inset: auto var(--s-2) var(--s-2); display: flex; justify-content: flex-end; gap: var(--s-1); }
+.ds-tools > .ds-lucky { margin-right: auto; }
 .ds-lucky { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-3); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--accent-soft)); border-radius: var(--radius); background: var(--accent-soft); color: var(--ink); font: inherit; font-size: var(--text-sm); font-weight: 600; white-space: nowrap; cursor: pointer; }
 .ds-lucky svg { flex: none; color: var(--accent); }
 .ds-lucky:hover { border-color: var(--accent); }
@@ -160,7 +160,7 @@
   .ds-main[data-tab="change"] .ds-piece::after { content: ''; position: absolute; inset: auto 0 0; height: 1px; background: var(--border-strong); box-shadow: 0 2px 8px rgb(0 0 0 / 0.28); opacity: 0; }
   .ds-main[data-tab="change"] .ds-piece[data-small]::after { opacity: 1; }
   .ds-main[data-tab="change"] .ds-piece[data-small] .ds-pic__it { transform: translate(calc(-1 * var(--ds-crop) * var(--ds-scale)), calc(var(--ds-line) - 4px)) scale(var(--ds-scale)); clip-path: inset(0 var(--ds-crop) round 48px); }
-  .ds-main[data-tab="change"] .ds-piece[data-small] :is(.ds-line__text, .ds-tools > :first-child) { transform: translateX(var(--ds-beside)); }
+  .ds-main[data-tab="change"] .ds-piece[data-small] :is(.ds-line__text, .ds-tools > .ds-lucky) { transform: translateX(var(--ds-beside)); }
   .ds-main[data-tab="change"] .ds-piece[data-small] .ds-line__text { max-width: calc(100% - var(--ds-beside)); }
   .ds-main[data-tab="change"] .ds-piece[data-small] :is(.ds-corner, .ds-pic__it button) { visibility: hidden; }
   /* (there is room for one of them) */
@@ -178,8 +178,8 @@
     @media (max-width: 999px) and (min-height: 501px), (max-width: 759px) {
       .ds-main { timeline-scope: --ds-watch; }
       .ds-watch { view-timeline: --ds-watch block; view-timeline-inset: var(--ds-top) 0px; }
-      .ds-main[data-tab="change"] :is(.ds-pic__it, .ds-line__text, .ds-tools > :first-child) { animation: ds-shrink 1ms linear both; animation-timeline: --ds-watch; animation-range: exit 0% exit 100%; }
-      .ds-main[data-tab="change"] :is(.ds-line__text, .ds-tools > :first-child) { animation-name: ds-aside; }
+      .ds-main[data-tab="change"] :is(.ds-pic__it, .ds-line__text, .ds-tools > .ds-lucky) { animation: ds-shrink 1ms linear both; animation-timeline: --ds-watch; animation-range: exit 0% exit 100%; }
+      .ds-main[data-tab="change"] :is(.ds-line__text, .ds-tools > .ds-lucky) { animation-name: ds-aside; }
       .ds-main[data-tab="change"] .ds-piece::after { animation: ds-edge 1ms linear both; animation-timeline: --ds-watch; animation-range: exit 60% exit 100%; }
     }
   }

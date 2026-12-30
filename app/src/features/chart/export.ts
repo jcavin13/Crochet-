@@ -4,6 +4,7 @@ import { assemblyToSvg, chartToSvg, DEFAULT_COLORS, type AssemblyView, type Char
 /** Export options; `assembly` applies to a multi-piece pattern's assembled chart (the view shown). */
 export type ExportOptions = SvgOptions & { assembly?: { view?: AssemblyView; fit?: SeamFit; showOrder?: boolean } };
 import { downloadFile, slugify } from '@/store/io';
+import { isNameSnowflake } from '@/core/name/tell';
 
 /** The live theme tokens, resolved to colour values (so the file renders outside the app). */
 export function readChartColors(): ChartColors {
@@ -29,6 +30,9 @@ export function chartSvgString(layout: ChartLayout, opts: ExportOptions): string
   void _a;
   return `<?xml version="1.0" encoding="UTF-8"?>\n${chartToSvg(layout, { colors: readChartColors(), ...single })}\n`;
 }
+
+/** What a saved chart is called: a name snowflake is somebody's, so its file does not carry the name. */
+export const chartFileTitle = (title: string, source?: string): string => (isNameSnowflake(`source: ${source ?? ''}`) ? 'Name snowflake' : title);
 
 export function downloadChartSvg(layout: ChartLayout, opts: ExportOptions, title: string) {
   downloadFile({ name: `${slugify(title) || 'chart'}-chart.svg`, mime: 'image/svg+xml', content: chartSvgString(layout, opts) });
