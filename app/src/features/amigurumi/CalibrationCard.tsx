@@ -1,11 +1,11 @@
 // Gauge for the Shape tab: nominal (yarn preset), a measured stuffed sample, or the two classic checks
 // (a flat circle and a tube). Shows what an error in h/w does to the finished shape.
-import { Badge, Card, SegmentedControl, Toggle } from '@/ui';
+import { usePageWords } from '@/app/pageTerms';
+import { Badge, SegmentedControl, Toggle } from '@/ui';
 import { coneAngleBand, type AmiGauge, type AmiStitch, type RevolveResult } from '@/core/amigurumi';
 import { paramSetById } from '@/core/params';
 import { Num } from './fields';
 import { typeGaugeField, type GaugeField, type GaugeInputs, type GaugeMode, type GaugeStatus } from './shapeState';
-import { useCopy } from '@/store';
 
 export type { GaugeInputs, GaugeMode } from './shapeState';
 
@@ -21,13 +21,14 @@ const f1 = (x: number) => String(+x.toFixed(1));
 
 /** Why the numbers above are, or are not, used as a measurement. */
 export function StatusNote({ status, stitch, gauge }: { status: GaugeStatus; stitch: AmiStitch; gauge: AmiGauge }) {
+  const say = usePageWords('amigurumi');
   const nominalNow = ' Until then the pattern uses a typical gauge (estimated, not measured).';
   if (status.kind === 'measured') {
     return gauge.measured ? null : <p className="small"><Badge tone="warning">Check</Badge> {gauge.error}</p>;
   }
-  if (status.kind === 'prefilled') return <p className="small"><Badge tone="info">Note</Badge> Prefilled with the typical values for {stitch} — replace them with what you measured.{nominalNow}</p>;
+  if (status.kind === 'prefilled') return <p className="small"><Badge tone="info">Note</Badge> Prefilled with the typical values for {say(stitch)} — replace them with what you measured.{nominalNow}</p>;
   if (status.kind === 'partial') return <p className="small"><Badge tone="info">Note</Badge> Still the prefilled typical value: {status.missing.map((f) => FIELD_LABEL[f]).join(', ')}. Enter what you measured.{nominalNow}</p>;
-  if (status.kind === 'stale') return <p className="small"><Badge tone="warning">Check</Badge> These numbers were entered for {keyText(status.key)}. Measure again in {stitch} with this yarn and hook, and type the new numbers.{nominalNow}</p>;
+  if (status.kind === 'stale') return <p className="small"><Badge tone="warning">Check</Badge> These numbers were entered for {say(keyText(status.key))}. Measure again in {say(stitch)} with this yarn and hook, and type the new numbers.{nominalNow}</p>;
   return null;
 }
 const f2 = (x: number) => x.toFixed(2);
@@ -50,7 +51,7 @@ export function CalibrationCard({ inputs, onChange, gauge, nominal, stitch, resu
   /** Whether the numbers shown are a measurement for this stitch and yarn (shapeState `gaugeSpecFor`). */
   status: GaugeStatus;
 }) {
-  const copy = useCopy();
+  const copy = usePageWords('amigurumi');
   const setMode = (mode: GaugeMode) => {
     // prefill from the nominal values the first time (clearly not a measurement, and recorded as such)
     const pre: Partial<GaugeInputs> = {};
@@ -68,20 +69,15 @@ export function CalibrationCard({ inputs, onChange, gauge, nominal, stitch, resu
   const hookShown = inputs.hookMm ?? nominal.params.hook_mm;
   const cones = (result?.sections ?? []).filter((s) => (s.kind === 'cone' || s.kind === 'narrowing') && s.changes.length >= 2);
   return (
-    <Card className="ami-cal">
-      <div className="ami-cal__head">
-        <h2 className="ui-card__title">Amigurumi gauge</h2>
-        {status.kind === 'measured' && gauge.measured ? <Badge tone="ok">measured</Badge> : <Badge tone="outline">typical</Badge>}
-      </div>
+    <div className="ami-cal">
       <SegmentedControl<GaugeMode> label="Where the gauge comes from" value={inputs.mode} onChange={setMode}
         options={[{ value: 'nominal', label: 'Typical' }, { value: 'sample', label: 'Stuffed sample' }, { value: 'checks', label: 'Two checks' }]} />
 
       {inputs.mode === 'nominal' && (
         <p className="small muted">
-          {copy(`The yarn preset's ${stitch}, not measured. It assumes the textbook flat circle (+6 sc a round) lies flat.`)}
-          Amigurumi is worked tighter, in a spiral, and stuffed, so your stitches may be shorter or longer
-          relative to their width — by how much is unknown until you measure. The shape depends on that ratio
-          (height ÷ width of a stitch); the size depends on the width.
+          {copy(`The usual ${stitch} of this yarn, not measured. It takes for granted that a flat circle of +6 sc a round lies flat.`)}{' '}
+          Amigurumi is worked tighter, in a spiral, and stuffed, so your stitches may be shorter or longer for their width; by how
+          much is not known until you measure. The shape depends on that (height ÷ width of a stitch), the size on the width.
         </p>
       )}
       {inputs.mode === 'sample' && (
@@ -94,7 +90,7 @@ export function CalibrationCard({ inputs, onChange, gauge, nominal, stitch, resu
             <Num label="Stitches in 5 cm" value={inputs.sts5} step={0.5} min={1} onChange={(v) => type('sts5', v)} />
             <Num label="Rounds in 5 cm" value={inputs.rnds5} step={0.5} min={1} onChange={(v) => type('rnds5', v)} />
             <Num label="Hook you used" unit="mm" value={hookShown} step={0.25} min={0.5} onChange={(v) => onChange({ hookMm: v })}
-              hint={inputs.hookMm === undefined ? 'Not given: the pattern keeps the yarn preset’s hook.' : undefined} />
+              hint={inputs.hookMm === undefined ? 'Not given: the pattern keeps the hook of the yarn.' : undefined} />
           </div>
         </>
       )}
@@ -115,24 +111,24 @@ export function CalibrationCard({ inputs, onChange, gauge, nominal, stitch, resu
             <Num label="Tube: stitches" value={inputs.tubeSts} step={1} min={3} onChange={(v) => type('tubeSts', Math.round(v))} />
             <Num label="Tube: around" unit="cm" value={inputs.tubeCm} step={0.1} min={0.1} onChange={(v) => type('tubeCm', v)} />
             <Num label="Hook you used" unit="mm" value={hookShown} step={0.25} min={0.5} onChange={(v) => onChange({ hookMm: v })}
-              hint={inputs.hookMm === undefined ? 'Not given: the pattern keeps the yarn preset’s hook.' : undefined} />
+              hint={inputs.hookMm === undefined ? 'Not given: the pattern keeps the hook of the yarn.' : undefined} />
           </div>
         </>
       )}
       {inputs.mode !== 'nominal' && <StatusNote status={status} stitch={stitch} gauge={gauge} />}
 
       <dl className="ami-results">
-        <div><dt>One {copy(stitch)}</dt><dd>{f1(gauge.w)} × {f1(gauge.h)} mm</dd></div>
+        <div><dt>One {copy(stitch)} {status.kind === 'measured' && gauge.measured ? <Badge tone="ok">measured</Badge> : <Badge tone="outline">typical</Badge>}</dt><dd>{f1(gauge.w)} × {f1(gauge.h)} mm</dd></div>
         <div><dt>Height ÷ width</dt><dd>{f2(gauge.ratio)}{gauge.measured ? <span className="muted"> (typical {f2(nominal.ratio)})</span> : null}</dd></div>
         <div><dt>Flat circle adds</dt><dd>{f1(gauge.flatRate)} a round</dd></div>
       </dl>
 
       <details className="ami-details">
-        <summary>What calibration buys</summary>
+        <summary>What a gauge that is a little off does</summary>
         <div className="stack">
           <p className="small">
-            A round that adds +d stitches makes a cone whose sides are α off the axis, with sin α = d ÷ {f1(gauge.flatRate)}{' '}
-            (the flat rate). If the real height ÷ width is off by 10 %, the same counts give a different shape:
+            How steep a cone is depends on how many stitches each round adds, against the {f1(gauge.flatRate)} that lie flat. If the
+            real height ÷ width is off by 10 %, the same counts give a different shape:
           </p>
           <ul className="small ami-cal__band">
             {cones.slice(0, 4).map((s) => {
@@ -144,13 +140,13 @@ export function CalibrationCard({ inputs, onChange, gauge, nominal, stitch, resu
             {band && result && <li>Height of the body: <b>{f1(bodyHeight(result.realised) / 10)} cm</b> ({f1(band.low / 10)} to {f1(band.high / 10)} cm)</li>}
             {!cones.length && <li>No straight cone sections in this shape; domes flatten or sharpen the same way.</li>}
           </ul>
-          <Toggle label="Show the ±10 % shapes in the drawing" checked={inputs.band} onChange={(v) => onChange({ band: v })} />
+          <Toggle label="Show both shapes, 10 % off, in the outline" checked={inputs.band} onChange={(v) => onChange({ band: v })} />
           <p className="small muted">
             Stuffing also stretches the fabric (wider and taller stitches), which is why a measured stuffed sample is the
-            best calibration.
+            best thing to measure.
           </p>
         </div>
       </details>
-    </Card>
+    </div>
   );
 }

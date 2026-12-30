@@ -1,7 +1,8 @@
 // Folds, ridges and texture: rounds worked through the front or back loop only, placed on the
 // outline (a point of the drawing), plus the skirt or brim worked into a ridge's free loops.
 // Built for one thumb: tap a point in the drawing, then one big button; no drag, no small targets.
-import { Badge, Button, Card, IconButton, Input, SegmentedControl, Slider, Toggle } from '@/ui';
+import { usePageWords } from '@/app/pageTerms';
+import { Badge, Button, IconButton, Input, SegmentedControl, Slider, Toggle } from '@/ui';
 import {
   SKIRT0, loopOnly, partName,
   type LoopChoice, type LoopMark, type LoopUse, type OutlineAnchor, type PartSpec, type ProfilePoint, type RevolveResult,
@@ -51,6 +52,7 @@ function Stepper({ label, value, min, max, onChange }: { label: string; value: n
 }
 
 function PartControls({ part, onPart }: { part: PartSpec; onPart: (p: PartSpec) => void }) {
+  const say = usePageWords('amigurumi');
   const set = (p: Partial<PartSpec>) => onPart({ ...part, ...p });
   return (
     <div className="ami-part">
@@ -60,13 +62,13 @@ function PartControls({ part, onPart }: { part: PartSpec; onPart: (p: PartSpec) 
       <SegmentedControl<'down' | 'up'> label="Skirt points" value={part.down ? 'down' : 'up'} onChange={(v) => set({ down: v === 'down' })}
         options={[{ value: 'down', label: 'Points down' }, { value: 'up', label: 'Points up' }]} />
       <SegmentedControl<PartSpec['edge']> label="Edge" value={part.edge} onChange={(v) => set({ edge: v })}
-        options={[{ value: 'plain', label: 'Plain edge' }, { value: 'rsc', label: 'Corded edge', title: 'A last round of reverse sc' }]} />
+        options={[{ value: 'plain', label: 'Plain edge' }, { value: 'rsc', label: 'Corded edge', title: say('A last round of reverse sc') }]} />
     </div>
   );
 }
 
 export function LoopsCard({
-  result, points, selected, onSelect, marks, onMarks, draft, onDraft, loopHeight, onLoopHeight, crisp, onCrisp, cornerDeg, onCornerDeg, onHover,
+  result, points, selected, onSelect, marks, onMarks, draft, onDraft, loopHeight, onLoopHeight, crisp, onCrisp, cornerDeg, onCornerDeg, onHover, onOutline,
 }: {
   result: RevolveResult | null;
   points: ProfilePoint[];
@@ -84,7 +86,10 @@ export function LoopsCard({
   cornerDeg: number;
   onCornerDeg: (v: number) => void;
   onHover?: (n: number | null) => void;
+  /** to the outline, to choose a point */
+  onOutline?: () => void;
 }) {
+  const say = usePageWords('amigurumi');
   const N = result?.rounds.length ?? 0;
   const from = Math.max(2, Math.min(draft.from, N));
   const to = draft.use === 'texture' ? Math.max(from, Math.min(draft.to, N)) : from;
@@ -103,8 +108,7 @@ export function LoopsCard({
   const selPt = selected !== null ? points[selected] : undefined;
   const at: OutlineAnchor | null = selected !== null && selPt ? { point: selected } : null;
   return (
-    <Card className="ami-loops">
-      <h2 className="ui-card__title">Folds, ridges and texture</h2>
+    <div className="ami-loops">
       <p className="small muted">
         A crochet stitch has two loops on top. A round worked into only the <b>back loop</b> of each stitch below
         leaves the front loops free on the outside, and the fabric folds along that line: a crisp edge (the base of
@@ -139,7 +143,8 @@ export function LoopsCard({
             </div>
           </>
         ) : (
-          <p className="small ami-hint">Tap a point in the drawing to fold the edge there, leave loops for a skirt, or start a texture band. Add a point first where there is none.</p>
+          <><p className="small">Choose a point of the outline to fold the edge there, leave loops for a skirt, or start a texture band. Add a point first where there is none.</p>
+            {onOutline && <Button size="sm" className="ami-left" onClick={onOutline}>To the outline</Button>}</>
         )}
       </div>
 
@@ -187,7 +192,7 @@ export function LoopsCard({
       </div>
 
       {N > 1 && (
-        <details className="ami-details">
+        <details className="ami-details ami-byround">
           <summary>By round number instead</summary>
           <div className="ami-loops__form">
             <p className="small muted">A round chosen by number stays on that number when the drawing or gauge changes; one placed on the outline moves with it.</p>
@@ -213,7 +218,7 @@ export function LoopsCard({
 
       <Slider label="Height of a one-loop round" value={loopHeight} min={0.9} max={1.3} step={0.01} onChange={onLoopHeight}
         format={(v) => `×${v.toFixed(2)}`}
-        hint="×1.00 = no adjustment (the default). Estimated, not measured. One-loop rounds are said to come out a little taller and looser; there is no measured figure here, so the default is no adjustment. Set it from your own swatch: it moves only the rounds placed here." />
-    </Card>
+        hint="×1.00 changes nothing. Rounds in one loop are said to come out a little taller and looser, but how much has not been measured. Set it from your own swatch: it counts only for the rounds placed here." />
+    </div>
   );
 }

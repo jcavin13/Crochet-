@@ -3,7 +3,8 @@ import { useCallback, useEffect, useId, useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Card, NumberField, SegmentedControl, Toggle, toast } from '@/ui';
 import { useStitchParams } from '@/app';
-import { usePersistentState, useCopy } from '@/store';
+import { usePageWords } from '@/app/pageTerms';
+import { usePersistentState } from '@/store';
 import { circle, convertGauge, gaugeFromParams, hat, paramsFromGauge, rectangle, tube, type AmiStitch, type Gauge } from '@/core/amigurumi';
 import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
 import { PatternOutput } from './PatternOutput';
@@ -63,7 +64,7 @@ function RepeatField({ multiple, plus, onChange }: { multiple: number; plus: num
         <span className="small muted">plus</span>
         <NumberField type="number" live integer min={0} value={plus} aria-label="plus" onChange={(v) => v !== undefined && onChange(multiple, v)} />
       </div>
-      <span className="ui-field__hint">For a stitch-pattern repeat, e.g. 6 + 1 for shells; 1 + 0 = any count.</span>
+      <span className="ui-field__hint">For a stitch-pattern repeat, for example 6 plus 1 for shells; 1 plus 0 is any count.</span>
     </div>
   );
 }
@@ -95,7 +96,7 @@ export function gaugeTabResults(st: GaugeState, params: ParamSet) {
       () => circle({ gauge: g, diameterCm: st.circle.d, stitch: st.stitch, regular: st.circle.regular, params })),
     tube: card(!size(st.tube.c, st.tube.h) ? `Enter a circumference and a length ${SIZE}.` : !easeOk(st.tube.ease) ? 'The ease must be between −100 and 100 %.' : null,
       () => tube({ gauge: g, circumferenceCm: st.tube.c, easePct: st.tube.ease, heightCm: st.tube.h, multiple: st.tube.multiple, plus: st.tube.plus, stitch: st.stitch, params })),
-    hat: card(!size(st.hat.head, st.hat.h) ? `Enter a head size and a height ${SIZE}.` : !(Number.isFinite(st.hat.ease) && st.hat.ease < 100 && st.hat.ease > -100) ? 'The negative ease must be between −100 and 100 %.' : null,
+    hat: card(!size(st.hat.head, st.hat.h) ? `Enter a head size and a height ${SIZE}.` : !(Number.isFinite(st.hat.ease) && st.hat.ease < 100 && st.hat.ease > -100) ? 'How much smaller must be between −100 and 100 %.' : null,
       () => hat({ gauge: g, headCm: st.hat.head, negativeEasePct: st.hat.ease, heightCm: st.hat.h, multiple: st.hat.multiple, stitch: st.stitch, params })),
     conv: card(!pos(st.conv.ps) || !pos(st.conv.pr) ? 'Enter the pattern\'s gauge, above zero.' : !(st.conv.sts >= 0 && st.conv.rows >= 0) ? 'The counts cannot be negative.' : !pos(st.conv.hook) ? 'Enter your hook size above zero.' : null,
       () => convertGauge({ pattern: { stitches: st.conv.ps, rows: st.conv.pr }, mine: g, stitches: st.conv.sts, rows: st.conv.rows, hookMm: st.conv.hook })),
@@ -114,13 +115,13 @@ function PatternDetails({ text, label = 'Pattern' }: { text: string; label?: str
   return (
     <details className="ami-details">
       <summary>{label}</summary>
-      <PatternOutput text={text} maxHeight={260} />
+      <PatternOutput text={text} />
     </details>
   );
 }
 
 export function GaugeTab() {
-  const copy = useCopy();
+  const copy = usePageWords('amigurumi');
   const [stored, setStored, hydrated] = usePersistentState<GaugeState>('amigurumi:gauge', GAUGE_TAB_INITIAL);
   const checked = useMemo(() => sanitizeGaugeState(stored), [stored]);
   const st = checked.state;
@@ -171,9 +172,9 @@ export function GaugeTab() {
         </div>
         <div className="row">
           <Button size="sm" onClick={() => { const x = gaugeFromParams(params, st.stitch); patch('gauge', { stitches: +x.stitches.toFixed(1), rows: +x.rows.toFixed(1) }); }}>
-            Use my stitch parameters
+            Use the usual gauge
           </Button>
-          <span className="small muted">{params.label} (About &amp; settings)</span>
+          <span className="small muted">of {params.label}, the yarn in Settings</span>
         </div>
         {valid && (
           <Out items={[
@@ -209,13 +210,13 @@ export function GaugeTab() {
             <h2 className="ui-card__title">Flat circle</h2>
             <div className="ami-form">
               <Num label="Diameter" unit="cm" value={st.circle.d} onChange={(v) => patch('circle', { d: v })} />
-              <div className="ami-form__full"><Toggle label={res.circle.ok ? `Textbook increases (+${res.circle.value.startCount} every round)` : 'Textbook increases'} checked={st.circle.regular} onChange={(v) => patch('circle', { regular: v })} /></div>
+              <div className="ami-form__full"><Toggle label={res.circle.ok ? `The same increase every round (+${res.circle.value.startCount}), as in the books` : 'The same increase every round, as in the books'} checked={st.circle.regular} onChange={(v) => patch('circle', { regular: v })} /></div>
             </div>
             {!res.circle.ok ? <Problem error={res.circle.error} /> : <>
               <Out items={[
                 ['Rounds', <b key="r">{res.circle.value.rounds}</b>],
                 ['Start', `magic ring, ${res.circle.value.startCount} ${copy(st.stitch)}`],
-                ['Flat rate', `${f1(res.circle.value.perRound)} sts / round (2π·h/w)`],
+                ['Lies flat at', `${f1(res.circle.value.perRound)} sts a round`],
                 ['Last round', `${res.circle.value.counts[res.circle.value.counts.length - 1]} sts`],
                 ['Finished', `⌀ ${f1(res.circle.value.actualDiameterCm)} cm`],
               ]} />
@@ -250,7 +251,7 @@ export function GaugeTab() {
             <p className="small muted">For ribs, brims, stripes and textures, <Link to="/hats">design a hat</Link>.</p>
             <div className="ami-form">
               <Num label="Head" unit="cm" value={st.hat.head} onChange={(v) => patch('hat', { head: v })} />
-              <Num label="Negative ease" unit="%" value={st.hat.ease} onChange={(v) => patch('hat', { ease: v })} />
+              <Num label="Smaller than the head by" unit="%" value={st.hat.ease} onChange={(v) => patch('hat', { ease: v })} />
               <Num label="Height" unit="cm" value={st.hat.h} onChange={(v) => patch('hat', { h: v })} hint="crown to brim" />
               <Num label="Body sts: multiple of" value={st.hat.multiple} min={1} onChange={(v) => patch('hat', { multiple: Math.max(1, Math.round(v)) })} />
             </div>

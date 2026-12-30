@@ -1,5 +1,5 @@
-// Generated notation with copy / save / open-in actions (shared by the Shape and Gauge tabs).
-import { WrittenText } from '@/app/WrittenText';
+// A pattern of the gauge calculator: set to be read, with copy, save and the ways to open it elsewhere.
+import { PatternToRead } from '@/app/PatternToRead';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, toast } from '@/ui';
@@ -30,7 +30,7 @@ export const saveLabel = (saved: { text: string } | null, text: string) => (save
 type DesignSource = { call?: GeneratorCall; entry?: FrozenEntry };
 
 /** `text` as the designer writes it, in US terms; shown, copied and saved in the terms of the page. */
-export function PatternOutput({ text: written, maxHeight, compact, source }: { text: string; maxHeight?: number; compact?: boolean; source?: DesignSource }) {
+export function PatternOutput({ text: written, source }: { text: string; source?: DesignSource }) {
   const terms = usePageTerms('amigurumi'), text = useDesignText(written, terms);
   const navigate = useNavigate();
   const save = useSaveOnce(text, source);
@@ -61,18 +61,15 @@ export function PatternOutput({ text: written, maxHeight, compact, source }: { t
         </Button>
       </div>
       <TermsNote text={text} />
-      <WrittenText className="ami-code" style={maxHeight ? { maxHeight } : undefined} ariaLabel="Generated pattern" text={text} />
+      <PatternToRead text={text} />
       {problems.length > 0 && (
         <ul className="ami-problems">{problems.map((d, i) => <li key={i}>{d.message}</li>)}</ul>
       )}
-      {!compact && (
-        <div className="row ami-out__open">
-          <span className="small muted">Open in</span>
-          <Button size="sm" icon="edit" onClick={() => open('editor')}>Editor</Button>
-          <Button size="sm" icon="cube" onClick={() => open('sim')}>3D view</Button>
-          <Button size="sm" icon="counter" onClick={() => open('counter')}>Counter</Button>
-        </div>
-      )}
+      <div className="row ami-out__open">
+        <Button size="sm" icon="counter" onClick={() => open('counter')}>Crochet it</Button>
+        <Button size="sm" icon="edit" onClick={() => open('editor')}>Open in the editor</Button>
+        <Button size="sm" icon="cube" onClick={() => open('sim')}>3D view</Button>
+      </div>
     </div>
   );
 }
