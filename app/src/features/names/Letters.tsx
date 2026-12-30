@@ -1,6 +1,7 @@
 /** What each letter did, beside its little drawing; and the whole alphabet. */
 import { Fragment } from 'react';
 import { ALPHABET, heartOf, letterWords, tipOf, twigWords, twigOf, HEART, TIP, type Letter } from '@/core/name';
+import { Fold, Folds } from '@/app/DesignerShell';
 import type { Made } from './work';
 
 /** A pair of branches on its bit of the arm, drawn to scale (the loops of a chain as rings). `gap`: with a tick for every bare stitch before it. */
@@ -40,6 +41,17 @@ export function LetterList({ made, lit, onLit }: { made: Made; lit?: number; onL
   </>);
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+/** The first tab: tap a letter, see it light up on the snowflake. */
+export function LetterPanel({ made, lit, onLit }: { made: Made; lit?: number; onLit: (part: number | undefined) => void }) {
+  return (<>
+    <div className="nm-say"><h2 className="ds-h2">What each letter did</h2><p className="ds-small">Tap one to see it on the snowflake.</p></div>
+    {made.reading.by.sound && <p className="ds-small">Read by the sound of its letters as <strong>{made.key.replace(/'/g, '')}</strong>.</p>}
+    {made.reading.by.number && <p className="ds-small">A sign that is no letter is written with its number, as five letters.</p>}
+    <LetterList made={made} lit={lit} onLit={onLit} />
+    <Folds><Fold title="The whole alphabet" now="A to Z"><Alphabet /><p className="ds-small">Vowels are loops, consonants are twigs. Two letters share each pair of branches; the one that is seldom used stands two stitches further out.</p></Fold></Folds>
+  </>);
+}
 
 /** All 26, to look up or to read a finished snowflake with. */
 export function Alphabet() {

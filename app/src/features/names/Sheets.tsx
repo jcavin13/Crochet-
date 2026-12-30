@@ -1,7 +1,7 @@
 /** What is printed: the pattern as a leaflet, the family sheet, and the card to fold. */
 import { splitHeader } from '@/app/PatternAbout';
 import { Paper } from '@/features/designer/Paper';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { twigWords, ALPHABET, type Letter } from '@/core/name';
 import { Glyph } from './Letters';
 import type { NamesState, PaperSize } from './state';
@@ -64,22 +64,35 @@ export function FamilySheet({ members, heading, paper }: { members: readonly Mem
 const once = (l: readonly Letter[]) => l.filter((x, i) => l.findIndex((y) => y.ch === x.ch) === i);
 /** The size of the folded card, mm. */
 export const cardSize = (p: PaperSize) => ({ w: SIZE[p].w / 2, h: SIZE[p].h / 2 });
+const CardInside = ({ made }: { made: Made }) => {
+  const key = once(made.arms.flat());
+  return (
+    <section className="nm-card__inside"><div>
+      <p className="nm-card__say">This snowflake spells<br /><strong>{made.name}</strong></p>
+      <p>Read an arm from the middle outwards: every letter is a pair of side branches.{made.arms.length > 1 ? ' The first half stands on every second arm, the rest on the arms between.' : ''}</p>
+    </div><div>
+      <ul data-many={key.length > 8 || undefined}>{key.map((l) => <li key={l.ch}><Glyph of={{ ch: l.ch, from: l.ch }} /><span><strong>{l.ch.toUpperCase()}</strong> {twigWords(ALPHABET[l.ch])}</span></li>)}</ul>
+    </div></section>
+  );
+};
+const CardFront = ({ made, dots }: { made: Made; dots?: number }) => <section className="nm-card__front">{made.picture && <YarnFlake picture={made.picture} look={LOOKS.paper} label="" dots={dots} />}<h1>{made.name}</h1></section>;
+
 /** One side of a sheet, to be folded twice: the front stands in the lower right quarter, the inside in the upper half, upside down. */
 export function GiftCard({ made, paper }: { made: Made; paper: PaperSize }) {
-  const p = SIZE[paper], all = made.arms.flat(), key = once(all);
+  const p = SIZE[paper];
   return (
     <div className="nm-card" style={{ width: `${p.w}mm`, height: `${p.h - 1}mm` }}><style>{`@page { size: ${p.css}; margin: 0; }`}</style>
       <i className="nm-card__fold" data-first /><i className="nm-card__fold" />
-      <section className="nm-card__inside"><div>
-        <p className="nm-card__say">This snowflake spells<br /><strong>{made.name}</strong></p>
-        <p>Read an arm from the middle outwards: every letter is a pair of side branches.{made.arms.length > 1 ? ' The first half stands on every second arm, the rest on the arms between.' : ''}</p>
-      </div><div>
-        <ul data-many={key.length > 8 || undefined}>{key.map((l) => <li key={l.ch}><Glyph of={{ ch: l.ch, from: l.ch }} /><span><strong>{l.ch.toUpperCase()}</strong> {twigWords(ALPHABET[l.ch])}</span></li>)}</ul>
-      </div></section>
+      <CardInside made={made} />
       <section className="nm-card__back"><p>A name snowflake, crocheted for you.<br />Not a toy: not for children under 3.</p></section>
-      <section className="nm-card__front">{made.picture && <YarnFlake picture={made.picture} look={LOOKS.paper} label="" dots={PRINT_DOTS} />}<h1>{made.name}</h1></section>
+      <CardFront made={made} dots={PRINT_DOTS} />
     </div>
   );
+}
+/** The same card on the screen, folded: its front, and what one sees on opening it. */
+export function CardSeen({ made, paper }: { made: Made; paper: PaperSize }) {
+  const { w, h } = cardSize(paper), leaf = (wide: number, what: ReactNode, side: string) => <div className="nm-seen__leaf" data-side={side} style={{ aspectRatio: `${wide} / ${h}`, flexGrow: wide }}><div className="nm-card" style={{ '--wide': wide } as CSSProperties}>{what}</div></div>;
+  return <div className="nm-seen" role="img" aria-label={`The card for ${made.name}: the front with the snowflake and the name, and the inside with the letters`}>{leaf(w, <CardFront made={made} />, 'front')}{leaf(2 * w, <CardInside made={made} />, 'inside')}</div>;
 }
 
 export type Printing = 'pattern' | 'family' | 'card';

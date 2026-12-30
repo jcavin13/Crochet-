@@ -1,11 +1,9 @@
-// Name snowflakes (#/names). ?saved=<id> opens one saved from here in My patterns again. A name is never put into the address.
+// Name snowflakes (#/names). ?saved=<id> opens one saved from here in My patterns again, ?view=<tab> says which tab is open. A name is never put into the address.
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useInPageTerms } from '@/app/pageTerms';
-import '@/features/balls/balls.css';
 import '@/features/designer/designer.css';
 import '@/features/designer/snowflake/snowflake.css';
-import '@/features/hats/hats.css';
 import '@/features/sim/sim.css';
 import { useLibrary, usePersistentState } from '@/store';
 import { toast } from '@/ui';
