@@ -1,6 +1,6 @@
 // Amigurumi (#/amigurumi): a round shape from its outline, in the shared page of the designers (app/DesignerShell), or the gauge
 // calculator (?tab=gauge, which other pages lead to), a plain page under the same title and the same choice.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { DesignerShell, KindRow, type DesignerShellProps } from '@/app/DesignerShell';
 import { NewBadge } from '@/app/NewBadge';
@@ -28,8 +28,10 @@ const HOW = <>
 export const shell: AmiShell = (p) => <DesignerShell<AmiTab> page="amigurumi" {...p} className="ami-page" kinds={<Kinds now="shape" />} how={HOW} />;
 
 export default function AmigurumiPage() {
-  const [search] = useSearchParams();
-  return search.get('tab') === 'gauge' ? <GaugePage /> : <ShapeTab shell={shell} />;
+  const [search] = useSearchParams(), gauge = search.get('tab') === 'gauge', was = useRef(gauge);
+  // from one to the other: at the beginning of the page
+  useEffect(() => { if (was.current !== gauge) { was.current = gauge; window.scrollTo({ top: 0 }); } }, [gauge]);
+  return gauge ? <GaugePage /> : <ShapeTab shell={shell} />;
 }
 
 /** The way to a whole animal, under the shapes to start from. */

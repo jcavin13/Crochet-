@@ -70,7 +70,7 @@ export function latheItems(pts: Pt[], tone: 'body' | 'part', edge: (j: number) =
       const d = q.map(([p, t], k) => `${k ? 'L' : 'M'}${X(p.r, t).toFixed(2)},${Y(p.z, p.r, t).toFixed(2)}`).join('') + 'Z';
       const fill = inLight(color, facing < 0 ? 0.42 + 0.22 * light : round ? 0.52 + 0.3 * light : 0.62 + 0.5 * light);
       const dep = (depthOf(a.z, a.r, tm) + depthOf(b.z, b.r, tm)) / 2;
-      out.push({ depth: dep, d, kind: 'face', fill, stroke: fill, width: sw * 0.4 });
+      out.push({ depth: dep, d, kind: 'face', fill, stroke: fill, width: sw * 0.9 });
       // the line at the far edge of this facet, just in front of it
       const col = edge(j + 1);
       if (col) out.push({ depth: dep + 1e-6, d: `M${X(b.r, t0).toFixed(2)},${Y(b.z, b.r, t0).toFixed(2)}L${X(b.r, t1).toFixed(2)},${Y(b.z, b.r, t1).toFixed(2)}`, kind: 'line', stroke: col, width: sw * 1.1 });

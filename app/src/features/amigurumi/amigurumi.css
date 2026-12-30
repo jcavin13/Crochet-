@@ -14,6 +14,8 @@
 .ami-page .ds-main .ds-piece .ds-tools > :first-child { margin-right: 0; transform: none !important; animation: none !important; }
 /* (beside the little picture there is room for the size alone) */
 @media (max-width: 999px) and (min-height: 501px), (max-width: 759px) { .ami-page .ds-main[data-tab="change"] .ds-piece[data-small] .ami-count { display: none; } }
+@media (min-width: 760px) and (max-height: 500px) { .ami-page .ds-tabs .ui-tabs__tab { padding-inline: 7px; } }
+@media (max-width: 999px) and (min-height: 501px), (max-width: 759px) { .ami-point { display: none; } }
 @media (max-width: 420px) { .ami-page .ds-tabs { overflow-x: auto; } .ami-page .ds-tabs .ui-tabs__tab { padding-inline: 5px; } }
 .ami-bad { list-style: none; display: flex; flex-direction: column; gap: var(--s-2); margin: 0 0 var(--s-2); padding: var(--s-2) var(--s-3); border: 1px solid var(--warning); border-radius: var(--radius); background: var(--warning-soft); color: var(--ink); font-size: var(--text-sm); line-height: 1.45; }
 .ami-bad p { margin: 0; }
@@ -90,6 +92,7 @@
 
 /* (the picture has a height of its own; what turns and changes it stands below) */
 .ami-sim .sim-view { height: auto; }
+.ami-sim .ui-seg { max-width: 100%; flex-wrap: wrap; }
 .ami-sim .sim-stage { height: min(440px, 58vh); }
 
 /* ---- round table */
@@ -122,6 +125,9 @@
 .ami-details > summary { cursor: pointer; font-weight: 600; min-height: var(--tap); display: flex; align-items: center; color: var(--accent); }
 .ami-details[open] > summary { margin-bottom: var(--s-2); }
 .ami-yarnline { margin-top: var(--s-2); }
+/* (on a narrow page or with large type the amounts stay in one line and the badge goes below) */
+.ami-yarnline .yn-line { flex-wrap: wrap; row-gap: 2px; }
+.ami-yarnline .yn-line .yn-head__nums { flex: 1 0 11em; }
 
 /* ---- tips, gauge, schedule */
 .ami-tips__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }

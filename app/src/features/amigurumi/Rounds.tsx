@@ -8,7 +8,7 @@ export const cm = (mm: number, d = 1) => `${(mm / 10).toFixed(d)} cm`;
 
 export function Rounds({ result, sphere, onHover, onPick }: { result: RevolveResult; /** the premade ball, as it is: it is compared with the one in the books */ sphere: boolean; onHover: (n: number | null) => void; onPick: (from: number, to: number) => void }) {
   return (<>
-    <p className="ds-small">The picture has the colours of the rounds here: <i className="ami-dot" style={{ background: KIND_COLOR.inc }} /> adds stitches, <i className="ami-dot" style={{ background: KIND_COLOR.dec }} /> takes them away, <i className="ami-dot" style={{ background: KIND_COLOR.even }} /> keeps the count. Point at a round to see where it is.</p>
+    <p className="ds-small">The picture has the colours of the rounds here: <i className="ami-dot" style={{ background: KIND_COLOR.inc }} /> adds stitches, <i className="ami-dot" style={{ background: KIND_COLOR.dec }} /> takes them away, <i className="ami-dot" style={{ background: KIND_COLOR.even }} /> keeps the count.<span className="ami-point"> Point at a round to see where it is.</span></p>
     <CountStrip result={result} onHover={onHover} />
     <ScheduleCard result={result} onHover={onHover} onPick={onPick} />
     <RoundTable result={result} onHover={onHover} />

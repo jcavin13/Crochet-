@@ -190,7 +190,7 @@ export function ShapeDesigner({ shell, state: st, setState, tab: first = 'change
     first: facts ? { key: `ami-${gauge.measured}-${result.closedEnd}`, body: <BeforeYouStart {...facts} /> } : undefined,
     print: [{ label: 'The pattern', onSelect: () => setPaper('pattern') }, ...(compiled.pattern && !compiled.pending ? [{ label: 'The chart', onSelect: () => setPaper('chart') }] : [])],
     piece: {
-      label: 'The piece', name: title, line: bad ? 'The shape before' : <>{sizeLine}<span className="ami-count">, {result!.rounds.length} rounds</span></>,
+      label: 'The piece', name: title, line: bad ? 'The shape before' : <>{sizeLine}<span className="ami-count">, {result!.rounds.length} round{result!.rounds.length > 1 && 's'}</span></>,
       picture: <div className="ami-stage">{result && <LathePreview result={result} kinds={tab === 'rounds'} lit={hl} label={`${title} as its stitch counts make it: ${sizeLine}.`} />}</div>,
       corner: <Button size="sm" icon="cube" aria-label="Show in 3D" onClick={show3d}>3D</Button>,
       bad: bad ? 'cannot be worked' : wrong.length ? `${wrong.length} to check` : undefined,
@@ -215,7 +215,7 @@ export function ShapeDesigner({ shell, state: st, setState, tab: first = 'change
         ? <YarnPanel pattern={compiled.pattern} params={params} defaultOpen title={null} />
         : <YarnPanel counts={{ [st.stitch]: made.totalStitches, ...(made.start.kind === 'chain' ? { ch: made.start.count, 'sl st': 1 } : {}) }} params={params} defaultOpen title={null} />) },
     ],
-    children: paper && facts && ready && <Paper mark="ami-printing" onDone={noPaper}>{paper === 'pattern' ? <PrintSheet {...facts} text={text} terms={terms} /> : compiled.pattern && <ChartPaper {...facts} pattern={compiled.pattern} terms={terms} />}</Paper>,
+    children: paper && facts && ready && <Paper mark="ami-printing" onDone={noPaper}>{paper === 'pattern' ? <PrintSheet {...facts} text={text} terms={terms} /> : compiled.pattern && <ChartPaper params={params} title={title} pattern={compiled.pattern} terms={terms} />}</Paper>,
   });
 }
 

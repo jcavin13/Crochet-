@@ -62,4 +62,4 @@ export function PrintSheet({ text, terms, ...p }: ShapeFacts & { /** in the term
     </div>
   );
 }
-export const ChartPaper = ({ result: _r, params, title, pattern, terms }: ShapeFacts & { pattern: Pattern; terms: Terms }) => <ChartSheet className="ami-sheet" pattern={pattern} params={params} terms={terms} title={title} note={CHART_NOTE} />;
+export const ChartPaper = ({ params, title, pattern, terms }: Pick<ShapeFacts, 'params' | 'title'> & { pattern: Pattern; terms: Terms }) => <div className="ami-sheet"><style>{'@page { margin: 14mm; }'}</style><ChartSheet pattern={pattern} params={params} terms={terms} title={title} note={CHART_NOTE} /></div>;
