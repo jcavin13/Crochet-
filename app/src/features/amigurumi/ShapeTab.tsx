@@ -138,7 +138,10 @@ export function ShapeDesigner({ shell, state: st, setState, tab: first = 'change
     if (work && work.getBoundingClientRect().top > window.innerHeight / 2) requestAnimationFrame(() => work.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   };
 
-  const wrong = made?.warnings.filter((w) => w.severity === 'warning') ?? [], marks = st.loops ?? [], corners = made?.rounds.some((r) => r.loopUse === 'corner');
+  const wrong = made?.warnings.filter((w) => w.severity === 'warning') ?? [];
+  // what is said under the piece waits while a point is held: on a phone it stands above the outline, which must not move from under the finger
+  const [held, setHeld] = useState(false), said = useRef(wrong); if (!held) said.current = wrong;
+  const marks = st.loops ?? [], corners = made?.rounds.some((r) => r.loopUse === 'corner');
   const ready = !bad && !problems, asPreset = !st.custom && preset, sizeLine = result ? `${cm(result.dims.heightMm)} tall, ${cm(result.dims.diameterMm)} wide` : '';
   const wait = <p className="ds-small" role="status">{problems ? 'The pattern has a problem, so there is nothing to draw.' : bad ? 'This outline cannot be worked in rounds, so there is nothing to draw.' : 'Working it out…'}</p>;
   const facts = result && { result, params, stitch: st.stitch, measured: gauge.measured, title };
@@ -146,7 +149,7 @@ export function ShapeDesigner({ shell, state: st, setState, tab: first = 'change
   const change = (
     <div ref={folds}><Folds>
       <Fold title={OUTLINE} now={asPreset ? preset.label : `your own, ${st.points.length} points`} open>
-        <Outline points={st.points} smooth={st.smooth} ends={st.ends} snap={st.snap} result={made} selected={sel} onSelect={setSel} onPoints={updatePoints} onAdd={addPoint}
+        <Outline points={st.points} smooth={st.smooth} ends={st.ends} snap={st.snap} result={made} selected={sel} onSelect={setSel} onHold={setHeld} onPoints={updatePoints} onAdd={addPoint}
           onSmooth={(v) => set({ smooth: v, custom: true })} onSnap={(v) => set({ snap: v })}
           tips={{ start: tipAt('start') ? tipStyles.start : undefined, end: tipAt('end') ? tipStyles.end : undefined }} onTip={(which, v) => set({ ends: { ...st.ends, [which]: v }, custom: true })}
           onFold={() => goTo(FOLDS)} from={st.custom ? preset?.label : undefined} onReset={() => startFrom(st.preset)}
@@ -199,7 +202,7 @@ export function ShapeDesigner({ shell, state: st, setState, tab: first = 'change
     notes: <>
       {bad && <div className="ami-bad" role="alert"><p><Icon name="alert" size={16} /> <span><strong>This outline cannot be turned into rounds.</strong> Try moving the points. {result && 'The picture is of the last shape that could.'}</span></p>
         {undo && <Button size="sm" onClick={undo}>Undo the last change</Button>}</div>}
-      {wrong.length > 0 && <ul className="ami-bad" role="status">{wrong.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{say(w.message)}</span></li>)}</ul>}
+      {said.current.length > 0 && <ul className="ami-bad" role="status">{said.current.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{say(w.message)}</span></li>)}</ul>}
       <FrozenNote chosen={shown} />
     </>,
     designs: <div className="ami-start"><Starts now={asPreset ? st.preset : undefined} onPick={startFrom} /><WholeAnimal /></div>,

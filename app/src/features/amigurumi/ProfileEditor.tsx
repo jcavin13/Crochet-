@@ -22,6 +22,8 @@ interface Props {
   snap: boolean;
   selected: number | null;
   onSelect: (i: number | null) => void;
+  /** a point is taken hold of, or let go */
+  onHold?: (held: boolean) => void;
   highlightRound?: number | null;
 }
 
@@ -45,7 +47,7 @@ export function snapped({ r, z }: At, snap: boolean): At {
 const pathOf = (pts: { r: number; z: number }[], mirror = false) =>
   pts.map((p, i) => `${i ? 'L' : 'M'}${(mirror ? -p.r : p.r).toFixed(2)},${(-p.z).toFixed(2)}`).join('');
 
-export function ProfileEditor({ points, smooth, ends, bands, onChange, result, snap, selected, onSelect, highlightRound }: Props) {
+export function ProfileEditor({ points, smooth, ends, bands, onChange, result, snap, selected, onSelect, onHold, highlightRound }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ i: number; id: number; moved: boolean; x: number; y: number; from: At; point: At; hold: number } | null>(null);
   const tap = useRef<{ id: number; x: number; y: number; curve: boolean } | null>(null);
@@ -99,7 +101,7 @@ export function ProfileEditor({ points, smooth, ends, bands, onChange, result, s
     e.stopPropagation(); tap.current = null;
     svg.current?.setPointerCapture?.(e.pointerId);
     drag.current = { i, id: e.pointerId, moved: false, x: e.clientX, y: e.clientY, from: at, point: points[i], hold: touch ? HOLD_PX.touch : HOLD_PX.other };
-    onSelect(i);
+    onSelect(i); onHold?.(true);
   };
   const onMove = (e: PointerEvent) => {
     const d = drag.current;
@@ -113,12 +115,12 @@ export function ProfileEditor({ points, smooth, ends, bands, onChange, result, s
   /** Down on the curve or on the ground: a tap, unless the page is scrolled with it (then the browser takes the pointer away) or it moves on. */
   const onPress = (curve: boolean) => (e: PointerEvent) => { if (curve) e.stopPropagation(); tap.current = { id: e.pointerId, x: e.clientX, y: e.clientY, curve }; };
   const onUp = (e: PointerEvent) => {
-    if (drag.current?.id === e.pointerId) { drag.current = null; letGo((n) => n + 1); return; }
+    if (drag.current?.id === e.pointerId) { drag.current = null; letGo((n) => n + 1); onHold?.(false); return; }
     const t = tap.current; tap.current = null;
     if (!t || t.id !== e.pointerId || Math.hypot(e.clientX - t.x, e.clientY - t.y) > TAP_PX) return;
     if (t.curve) addAt(toData(e)); else onSelect(null);
   };
-  const onCancel = (e: PointerEvent) => { tap.current = null; if (drag.current?.id === e.pointerId) { drag.current = null; letGo((n) => n + 1); } };
+  const onCancel = (e: PointerEvent) => { tap.current = null; if (drag.current?.id === e.pointerId) { drag.current = null; letGo((n) => n + 1); onHold?.(false); } };
   const addAt = (at: At) => {
     const p = snapped(at, snap);
     // insert between the pair of neighbouring control points whose chord is closest
@@ -182,7 +184,7 @@ export function ProfileEditor({ points, smooth, ends, bands, onChange, result, s
       {/* mirrored silhouette and the axis of revolution */}
       <path d={pathOf(target, true)} className="ami-mirror" strokeWidth={unit * 0.5} />
       <line className="ami-axis" x1={0} x2={0} y1={-f.z1} y2={-f.z0} strokeWidth={unit * 0.35} strokeDasharray={`${unit * 2} ${unit * 1.2}`} />
-      <text className="ami-axis-label" x={unit} y={-f.z1 + fs * 1.4} fontSize={fs}>middle</text>
+      <text className="ami-axis-label" x={-unit} y={-f.z1 + fs * 1.4} fontSize={fs} textAnchor="end">middle</text>
 
       {/* dimensions of the target */}
       {isFinite(tb.zMax) && (

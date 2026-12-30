@@ -5,7 +5,7 @@ import { KIND_COLOR, ProfileEditor } from './ProfileEditor';
 
 export interface OutlineProps {
   points: ProfilePoint[]; smooth: boolean; ends?: Profile['ends']; snap: boolean; result: RevolveResult | null;
-  selected: number | null; onSelect: (i: number | null) => void; onPoints: (p: ProfilePoint[]) => void;
+  selected: number | null; onSelect: (i: number | null) => void; onHold?: (held: boolean) => void; onPoints: (p: ProfilePoint[]) => void;
   onAdd: () => void; onSmooth: (v: boolean) => void; onSnap: (v: boolean) => void;
   /** the ends that are closed, each with how */ tips: { start?: EndStyle; end?: EndStyle }; onTip: (which: 'start' | 'end', v: EndStyle) => void;
   /** to what can be worked at the point that is chosen */ onFold: () => void;
@@ -13,7 +13,7 @@ export interface OutlineProps {
   highlight: number | null; bands?: { r: number; z: number }[][];
 }
 
-export function Outline({ points, smooth, ends, snap, result, selected, onSelect, onPoints, onAdd, onSmooth, onSnap, tips, onTip, onFold, from, onReset, highlight, bands }: OutlineProps) {
+export function Outline({ points, smooth, ends, snap, result, selected, onSelect, onHold, onPoints, onAdd, onSmooth, onSnap, tips, onTip, onFold, from, onReset, highlight, bands }: OutlineProps) {
   const at = selected !== null ? points[selected] : undefined, cm = (mm: number) => (mm / 10).toFixed(1);
   return (<>
     <div className="ami-draw">
@@ -22,7 +22,7 @@ export function Outline({ points, smooth, ends, snap, result, selected, onSelect
         <Button size="sm" icon="trash" disabled={!at || points.length <= 2} onClick={() => { onPoints(points.filter((_, j) => j !== selected)); onSelect(null); }}>Remove</Button>
         <Button size="sm" disabled={!at || !smooth} onClick={() => onPoints(points.map((p, j) => (j === selected ? { ...p, corner: !p.corner } : p)))}>{at?.corner ? 'Make round' : 'Make corner'}</Button>
       </div>
-      <ProfileEditor points={points} smooth={smooth} ends={ends} onChange={onPoints} result={result ?? undefined} snap={snap} selected={selected} onSelect={onSelect} highlightRound={highlight} bands={bands} />
+      <ProfileEditor points={points} smooth={smooth} ends={ends} onChange={onPoints} result={result ?? undefined} snap={snap} selected={selected} onSelect={onSelect} onHold={onHold} highlightRound={highlight} bands={bands} />
       <div className="ami-at">
         {at ? <><span>{cm(at.r)} cm out, {cm(at.z)} cm up</span><Button size="sm" onClick={onFold}>Fold or skirt here</Button></>
           : <span>Drag a point. Tap the line to add one.</span>}
