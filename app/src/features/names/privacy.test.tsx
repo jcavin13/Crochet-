@@ -39,15 +39,17 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); expect(logged.filter(has)).toEqual([]); });
 
+/** The text is packed on the way to the clipboard, which takes as long as it takes on a busy machine. */
+const linkMade = () => vi.waitFor(() => { if (!copied.length) throw new Error('no link was made'); }, { timeout: 4000 });
 describe('a link', () => {
   it('is made only after the name was shown and the answer was yes', async () => {
     const { shell } = show(); item(shell.more, 'Copy share link').onSelect(); await settle();
     expect(copied).toEqual([]); const [ask] = got.toasts as Toast[]; expect(ask.message).toContain(`“${NAME}”`); expect(ask.message).toMatch(/Is that all right\?$/);
-    ask.action!.onClick(); await settle(); expect(copied).toHaveLength(1); expect(has(copied[0])).toBe(false); expect(await decodeShare(copied[0].split('?p=')[1])).toBe(made().text);
+    ask.action!.onClick(); await linkMade(); expect(copied).toHaveLength(1); expect(has(copied[0])).toBe(false); expect(await decodeShare(copied[0].split('?p=')[1])).toBe(made().text);
   });
   it('without the name in the pattern it still asks, because the stitches spell it, and the link carries no name', async () => {
     const { shell } = show({ nameless: true }); item(shell.more, 'Copy share link').onSelect(); await settle();
-    expect(copied).toEqual([]); const [ask] = got.toasts as Toast[]; expect(ask.message).toContain('can read it from the stitches'); ask.action!.onClick(); await settle(); expect(has(await decodeShare(copied[0].split('?p=')[1]))).toBe(false);
+    expect(copied).toEqual([]); const [ask] = got.toasts as Toast[]; expect(ask.message).toContain('can read it from the stitches'); ask.action!.onClick(); await linkMade(); expect(copied).toHaveLength(1); expect(has(await decodeShare(copied[0].split('?p=')[1]))).toBe(false);
   });
   it('is made in no other place on the page', () => { for (const f of sources()) if (f.name !== 'NamePage.tsx') expect(f.text, f.name).not.toMatch(/shareLink|copyShareLink|shareRoute/); });
 });
