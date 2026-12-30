@@ -1,5 +1,8 @@
 /* Yarn needed per colour. Tokens only; the table and number fields come from the yarn panel. */
-.px-buy { min-width: 0; }
+.px-buy { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; max-width: 640px; }
+.px-buy__more > summary { cursor: pointer; padding: var(--s-1) 0; color: var(--ink-2); }
+.px-buy__more ul { margin: 0; padding-left: var(--s-5); }
+@media (pointer: coarse) { .px-buy__more > summary { padding: var(--s-3) 0; } }
 .px-buy__table th[scope='row'] { font-weight: 400; overflow-wrap: anywhere; }
 .px-buy__table th:not(:first-child), .px-buy__table td { text-align: right; white-space: nowrap; padding-right: 0; padding-left: var(--s-2); }
 .px-buy__table tfoot th[scope='row'], .px-buy__table tfoot td { font-weight: 700; border-bottom: 0; }

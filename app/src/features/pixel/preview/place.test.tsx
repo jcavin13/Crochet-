@@ -1,13 +1,14 @@
-/** On a wide screen the yarn view stands beside the grid; the open tool's buttons must show all the same. */
+/** On a wide screen the yarn view stands beside the grid in the painting room; the open tool's buttons must show all the same. */
 import { expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { paramSetById } from '@/core/params';
-import { PIXEL_EXAMPLES } from '@/core/pixel';
-import { YarnPreview } from './YarnPreview';
+import { MemoryRouter } from 'react-router-dom';
+import { PixelEditor } from '../PixelEditor';
+import { initialPixelState } from '../state';
 
-it('keeps the buttons of the open tool under the drawing when the yarn view is not there', () => {
-  const html = renderToStaticMarkup(
-    <YarnPreview grid={PIXEL_EXAMPLES[0].build()} params={paramSetById('worsted-4_5.0mm')!} place="under"><b>tool buttons</b></YarnPreview>,
-  );
-  expect(html).toBe('<b>tool buttons</b>');
+it('keeps the buttons of the open tool in the room, before the yarn view', () => {
+  for (const [tool, buttons] of [['select', 'aria-label="Selected part"'], ['stamp', 'aria-label="Stamps"']] as const) {
+    const html = renderToStaticMarkup(<MemoryRouter><PixelEditor state={{ ...initialPixelState(), tool }} setState={() => {}} painting /></MemoryRouter>), room = html.slice(html.indexOf('<dialog class="px-room"'));
+    expect(room.indexOf(buttons), tool).toBeGreaterThan(0);
+    expect(room.indexOf('drawn as crocheted fabric'), tool).toBeGreaterThan(room.indexOf(buttons));
+  }
 });

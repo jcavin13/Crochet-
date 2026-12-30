@@ -2,7 +2,7 @@
  * SSR / render tests for `PixelEditor` and `GridCanvas` (covering E1, E2, E3, E6, E7, E8, E9, E10).
  *
  * Uses `react-dom/server` (`renderToStaticMarkup`) inside Vitest's node environment to verify
- * all 7 techniques, US/UK "Pattern written in" switch, zoom/pan controls, Row-by-row guide,
+ * all techniques, on the page, in each of its tabs and in the painting room: US/UK "Pattern written in" switch, zoom/move controls, Row-by-row guide,
  * per-colour yardage, chart numbering, and zero forbidden coding jargon on screen.
  */
 import { describe, expect, it } from 'vitest';
@@ -12,8 +12,17 @@ import { copyIn } from '@/core/notation';
 import { paramSetById } from '@/core/params';
 import { PIXEL_EXAMPLES, PIXEL_TECHNIQUES, pixelChartToSvg } from '@/core/pixel';
 import { useSettings } from '@/store';
-import { PixelEditor, pixelTermsLabel } from './PixelEditor';
-import { initialPixelState, switchTechnique } from './state';
+import { PixelEditor, type PixelTab } from './PixelEditor';
+import { pixelTermsLabel } from './Results';
+import { initialPixelState, switchTechnique, type PixelEditorState } from './state';
+
+/** The page with one of its tabs open, or with the painting room open over it. */
+const page = (state: PixelEditorState, tab: PixelTab = 'change', painting = false) => renderToStaticMarkup(<MemoryRouter><PixelEditor state={state} setState={() => {}} tab={tab} painting={painting} /></MemoryRouter>);
+const TABS: PixelTab[] = ['change', 'pattern', 'chart', 'rows', 'yarn'];
+/** What is said, seen or read out: without the names of the styles (`ds-fold`). */
+const said = (html: string) => html.replace(/ class="[^"]*"/g, '');
+/** Everything the page can show: every tab, then the room. */
+const whole = (state: PixelEditorState) => [...TABS.map((t) => page(state, t)), page(state, 'change', true)].join('\n');
 
 const WORSTED = paramSetById('worsted-4_5.0mm')!;
 
@@ -57,16 +66,12 @@ const FORBIDDEN_SCREEN_JARGON = [
 ];
 
 describe('PixelEditor component rendering (E1–E10)', () => {
-  it('renders cleanly across all 7 techniques with zoom/pan, Row-by-row guide, Pattern written in switch, and zero forbidden jargon (catches E1/E3/E7/E9)', () => {
+  it('renders cleanly across all techniques with zoom/move, Row-by-row guide, Pattern written in switch, and zero forbidden jargon (catches E1/E3/E7/E9)', () => {
     const base = initialPixelState();
     for (const technique of PIXEL_TECHNIQUES) {
       const grid = switchTechnique(base.grid, technique, WORSTED);
-      const html = renderToStaticMarkup(
-        <MemoryRouter>
-          <PixelEditor state={{ ...base, grid }} setState={() => {}} />
-        </MemoryRouter>,
-      );
-      expect(html, technique).toContain('Pixel grid');
+      const html = whole({ ...base, grid });
+      expect(html, technique).toContain('Pixel pictures');
       expect(html, technique).toContain('px-canvas-svg');
       expect(html, technique).toContain('Save to my patterns');
       expect(html, technique).toContain('est., not measured');
@@ -74,10 +79,10 @@ describe('PixelEditor component rendering (E1–E10)', () => {
       expect(html, technique).toContain('Pattern written in');
       expect(html, technique).toContain('Zoom in');
       expect(html, technique).toContain('Zoom out');
-      expect(html, technique).toContain('Pan');
+      expect(html, technique).toContain('<span>Move</span>');
 
       for (const bad of FORBIDDEN_SCREEN_JARGON) {
-        expect(html, `${technique} leaked "${bad}"`).not.toContain(bad);
+        expect(said(html), `${technique} leaked "${bad}"`).not.toContain(bad);
       }
     }
   });
@@ -89,31 +94,19 @@ describe('PixelEditor component rendering (E1–E10)', () => {
       // One plain colour/texture everywhere: the seam runs through no picture
       const blank = technique === 'round-filet' ? { kind: 'filet' as const, filled: false } : { ...painted.cells[0][0] };
       const grid = { ...painted, cells: painted.cells.map((row) => row.map(() => ({ ...blank }))) } as typeof painted;
-      const html = renderToStaticMarkup(
-        <MemoryRouter>
-          <PixelEditor state={{ ...base, grid }} setState={() => {}} />
-        </MemoryRouter>,
-      );
+      const html = page({ ...base, grid }, 'pattern');
       expect(html, technique).not.toContain('Join seam runs through');
       // ... while the painted default (seam through 4 picture rounds) still reports it
-      const paintedHtml = renderToStaticMarkup(
-        <MemoryRouter>
-          <PixelEditor state={{ ...base, grid: painted }} setState={() => {}} />
-        </MemoryRouter>,
-      );
+      const paintedHtml = page({ ...base, grid: painted }, 'pattern');
       expect(paintedHtml, technique).toContain('Join seam runs through the picture');
       expect(html, technique).not.toContain(': 0 rounds');
     }
   });
 
-  it('writes genuine UK terms in the Written pattern card when Pattern written in is set to UK (catches E1)', () => {
+  it('writes genuine UK terms in the Pattern tab when Pattern written in is set to UK (catches E1)', () => {
     const base = initialPixelState();
-    const ukHtml = renderToStaticMarkup(
-      <MemoryRouter>
-        <PixelEditor state={{ ...base, terms: 'UK' }} setState={() => {}} />
-      </MemoryRouter>,
-    );
-    expect(ukHtml).toContain('Written pattern (UK terms)');
+    const ukHtml = page({ ...base, terms: 'UK' }, 'pattern');
+    expect(ukHtml).toMatch(/aria-checked="true"[^>]*>UK terms/);
     expect(ukHtml).toContain('terms: UK');
     expect(ukHtml).toContain('dc in next');
     expect(ukHtml).toContain('Yarn estimate (est., not measured');
@@ -122,45 +115,26 @@ describe('PixelEditor component rendering (E1–E10)', () => {
   it('shows only valid symmetry repeats for round grids and displays an active-symmetry badge when symmetry is on (catches E2 & W1)', () => {
     const base = initialPixelState();
     const roundGrid = switchTechnique(base.grid, 'round-tapestry', WORSTED);
-    const htmlOn = renderToStaticMarkup(
-      <MemoryRouter>
-        <PixelEditor
-          state={{ ...base, grid: roundGrid, roundSymmetry: 'rot-mirror', roundSymOrder: 6 }}
-          setState={() => {}}
-        />
-      </MemoryRouter>,
-    );
+    const htmlOn = whole({ ...base, grid: roundGrid, roundSymmetry: 'rot-mirror', roundSymOrder: 6 });
     expect(htmlOn).toContain('Symmetry on: 6 repeats &amp; mirror');
     expect(htmlOn).toContain('6 repeats');
     expect(htmlOn).not.toContain('8 repeats');
-    expect(htmlOn).not.toContain('-fold');
+    expect(said(htmlOn)).not.toContain('-fold');
     // R6: bobbins must NOT be offered for joined rounds
     expect(htmlOn).not.toContain('Separate bobbins');
   });
 
   it('hides SeedNote on examples/hand-painted grids, shows it only for generated seeds, includes editable pattern name, and keeps Fit button >= 44px class (catches W1/W3/W5)', () => {
     const base = initialPixelState();
-    const exHtml = renderToStaticMarkup(
-      <MemoryRouter>
-        <PixelEditor state={{ ...base, sourceKind: 'example' }} setState={() => {}} />
-      </MemoryRouter>,
-    );
+    const exHtml = page({ ...base, sourceKind: 'example' }, 'change', true);
     expect(exHtml).not.toContain('Variation 1');
     expect(exHtml).toContain('Pattern name');
     expect(exHtml).toContain('px-zoom-reset');
 
-    const customHtml = renderToStaticMarkup(
-      <MemoryRouter>
-        <PixelEditor state={{ ...base, sourceKind: 'custom' }} setState={() => {}} />
-      </MemoryRouter>,
-    );
+    const customHtml = page({ ...base, sourceKind: 'custom' });
     expect(customHtml).not.toContain('Variation 1');
 
-    const seedHtml = renderToStaticMarkup(
-      <MemoryRouter>
-        <PixelEditor state={{ ...base, sourceKind: 'seed', seed: 7 }} setState={() => {}} />
-      </MemoryRouter>,
-    );
+    const seedHtml = page({ ...base, sourceKind: 'seed', seed: 7 });
     expect(seedHtml).toContain('Variation 7');
   });
 
@@ -168,11 +142,7 @@ describe('PixelEditor component rendering (E1–E10)', () => {
     const bobbleEx = PIXEL_EXAMPLES.find((e) => e.id === 'rect-relief-sc-bobble-grid')!;
     const bobbleGrid = bobbleEx.build();
     const bobbleParams = paramSetById(bobbleEx.paramsId) ?? WORSTED;
-    const html = renderToStaticMarkup(
-      <MemoryRouter>
-        <PixelEditor state={{ ...initialPixelState(), grid: bobbleGrid, paramsId: bobbleEx.paramsId }} setState={() => {}} />
-      </MemoryRouter>,
-    );
+    const html = whole({ ...initialPixelState(), grid: bobbleGrid, paramsId: bobbleEx.paramsId });
     // 2-row bobble relief grid has 10 grid rows -> 21 written rows, bobble rows 2, 4, ..., 20
     expect(html).toContain('Row 20');
     // Each chart square names its two rows (bobble row + plain row back), so the top square reads 20-21
@@ -180,11 +150,7 @@ describe('PixelEditor component rendering (E1–E10)', () => {
 
     // C2C chart labels diagonals with written row numbers R1..R23
     const c2cEx = PIXEL_EXAMPLES.find((e) => e.id === 'rect-c2c-nested-square')!;
-    const c2cHtml = renderToStaticMarkup(
-      <MemoryRouter>
-        <PixelEditor state={{ ...initialPixelState(), grid: c2cEx.build(), paramsId: c2cEx.paramsId }} setState={() => {}} />
-      </MemoryRouter>,
-    );
+    const c2cHtml = page({ ...initialPixelState(), grid: c2cEx.build(), paramsId: c2cEx.paramsId }, 'chart');
     expect(c2cHtml).toContain('R1');
     expect(c2cHtml).toContain('R23');
 
@@ -206,11 +172,8 @@ describe('stitch terms of the row-by-row guide and the chart legend (pattern ter
     initial.terms = appTerms;
     try {
       const ex = PIXEL_EXAMPLES.find((e) => e.id === 'rect-relief-fpdc-lattice')!;
-      return renderToStaticMarkup(
-        <MemoryRouter>
-          <PixelEditor state={{ ...initialPixelState(), grid: ex.build(), paramsId: ex.paramsId, terms: patternTerms }} setState={() => {}} />
-        </MemoryRouter>,
-      );
+      const state: PixelEditorState = { ...initialPixelState(), grid: ex.build(), paramsId: ex.paramsId, terms: patternTerms };
+      return (['pattern', 'chart', 'rows'] as const).map((t) => page(state, t)).join('\n');
     } finally {
       initial.terms = saved;
     }
@@ -227,13 +190,13 @@ describe('stitch terms of the row-by-row guide and the chart legend (pattern ter
     for (const patternTerms of ['US', 'UK'] as const) {
       it(`app setting ${appTerms}, pattern written in ${patternTerms}: guide and legend follow the pattern and say so`, () => {
         const html = renderWith(appTerms, patternTerms);
-        expect(html).toContain(`Written pattern (${patternTerms} terms)`);
+        expect(html).toMatch(new RegExp(`aria-checked="true"[^>]*>${patternTerms} terms`));
         // the app setting really reached the render: the TermsNote over the written pattern appears
         // exactly when the two differ
         expect(html.includes('data-terms-note'), 'TermsNote shown iff terms differ').toBe(appTerms !== patternTerms);
         const guide = section(html, 'aria-label="Row-by-row counting guide"', '</ul>');
         const legend = section(html, 'class="px-legend"', '</g>');
-        const written = section(html, 'class="px-pattern-pre"', '</pre>');
+        const written = section(html, 'aria-label="The rows"', '</section>');
         if (patternTerms === 'UK') {
           expect(written).toContain('fptr');
           expect(guide).toContain('fptr');
@@ -269,11 +232,7 @@ describe('the on-screen grid chart follows the theme (dark mode)', () => {
   it('draws the chart with theme tokens, not a hard-coded white box or fixed text colours', () => {
     for (const id of ['rect-tapestry-mountain-sunset-42', 'round-filet-compass-medallion', 'rect-relief-fpdc-lattice']) {
       const ex = PIXEL_EXAMPLES.find((e) => e.id === id)!;
-      const html = renderToStaticMarkup(
-        <MemoryRouter>
-          <PixelEditor state={{ ...initialPixelState(), grid: ex.build(), paramsId: ex.paramsId }} setState={() => {}} />
-        </MemoryRouter>,
-      );
+      const html = page({ ...initialPixelState(), grid: ex.build(), paramsId: ex.paramsId }, 'chart');
       const a = html.indexOf('class="px-chart-box"');
       const chart = html.slice(a, html.indexOf('</svg>', a));
       expect(chart, id).toContain('class="px-bg"');

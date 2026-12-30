@@ -229,11 +229,11 @@ describe('borders', () => {
   });
 });
 
-it('the stamp tool shows its picker, on flat and round grids, and survives a reload', () => {
+it('the stamp tool shows its picker in the painting room, on flat and round grids, and survives a reload', () => {
   for (const grid of [flat(), round()]) {
     const s = migratePixelState(JSON.parse(JSON.stringify(with_(grid, { tool: 'stamp' }))));
     expect(s.tool).toBe('stamp');
-    const html = renderToStaticMarkup(<MemoryRouter><PixelEditor state={s} setState={() => {}} /></MemoryRouter>);
+    const html = renderToStaticMarkup(<MemoryRouter><PixelEditor state={s} setState={() => {}} painting /></MemoryRouter>);
     expect(html).toContain('aria-label="Heart, 7 by 6"');
     expect(html).toContain(grid.shape === 'round' ? 'Evenly around' : 'Repeat across');
   }

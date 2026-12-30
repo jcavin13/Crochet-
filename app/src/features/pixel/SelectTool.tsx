@@ -44,6 +44,8 @@ export interface CanvasTool {
   preview?: PixelGrid;
   overlay?: ReactNode;
   panel: ReactNode;
+  /** Escape was pressed: whether the tool had something to let go of. If not, Escape leaves the painting room. */
+  onEscape?: () => boolean;
 }
 
 export type CommitGrid = (grid: PixelGrid, patch?: { tool?: PaintTool }, opts?: { groupKey?: string; changed?: number }) => void;
@@ -62,9 +64,11 @@ const squareAt = (grid: PixelGrid, p: GridPoint): [number, number] => {
   return [r, Math.max(0, Math.min(n - 1, Math.floor(p.shape === 'rect' ? p.col : p.turn * n)))];
 };
 
-const isTyping = (el: Element | null) => !!el?.closest('input, textarea, select, [contenteditable="true"], [role="menu"], dialog[open]');
+const isTyping = (el: Element | null) => !!el?.closest('input, textarea, select, [contenteditable="true"], [role="menu"]');
 
-export function useSelectTool({ active, grid, params, trueAspect, symmetryOn, commit }: {
+export function useSelectTool({ here, active, grid, params, trueAspect, symmetryOn, commit }: {
+  /** the painting room is open: its keys work there, and only there */
+  here: boolean;
   active: boolean;
   grid: PixelGrid;
   params: ParamSet;
@@ -129,8 +133,9 @@ export function useSelectTool({ active, grid, params, trueAspect, symmetryOn, co
   }, [grid, selection, seeThrough, apply, choose]);
 
   useEffect(() => {
+    if (!here) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || isTyping(e.target as Element | null) || document.querySelector('dialog[open]')) return;
+      if (e.defaultPrevented || isTyping(e.target as Element | null) || document.querySelector('dialog[open]:not(.px-room)')) return;
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       const run = (f: () => void) => { e.preventDefault(); f(); };
       if (e.ctrlKey || e.metaKey) {
@@ -148,10 +153,6 @@ export function useSelectTool({ active, grid, params, trueAspect, symmetryOn, co
         return;
       }
       if (!active || e.altKey) return;
-      if (key === 'Escape') {
-        if (drag.current) { drag.current = null; refresh(); } else if (selection) actions.none();
-        return;
-      }
       if (!selection || drag.current) return;
       if (key === 'Delete' || key === 'Backspace') run(actions.remove);
       else if (key === 'h') run(() => actions.flip('x'));
@@ -162,7 +163,7 @@ export function useSelectTool({ active, grid, params, trueAspect, symmetryOn, co
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [active, actions, apply, grid, selection, seeThrough]);
+  }, [here, active, actions, apply, grid, selection, seeThrough]);
 
   const onPoint = (phase: PointPhase, at: GridPoint | null) => {
     const d = drag.current;
@@ -226,6 +227,11 @@ export function useSelectTool({ active, grid, params, trueAspect, symmetryOn, co
 
   return {
     onPoint,
+    onEscape: () => {
+      if (drag.current) { drag.current = null; refresh(); return true; }
+      if (selection) actions.none();
+      return !!selection;
+    },
     preview: d?.kind === 'move' ? d.result?.grid : undefined,
     overlay: region && <PartOutline grid={grid} regions={[region]} params={params} trueAspect={trueAspect} />,
     panel: (

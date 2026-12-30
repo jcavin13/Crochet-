@@ -7,7 +7,7 @@ import { NumField } from '@/features/yarn/fields';
 import type { useYarnFor } from '@/features/yarn/useYarn';
 import '@/features/yarn/yarn.css';
 import { usePersistentState, useSettings } from '@/store';
-import { Icon, SegmentedControl, Select, Toggle } from '@/ui';
+import { SegmentedControl, Select, Toggle } from '@/ui';
 import { ballOf, buyKey, countedNotes, NO_BUY, readBuy, setBall, yarnNeeded, type Ball, type BuySettings } from './yarnNeeded';
 import './yarnAmounts.css';
 
@@ -56,72 +56,67 @@ export function YarnAmounts({ grid, params, metrics, yarn: y }: {
   };
 
   return (
-    <details className="ui-card px-details" open>
-      <summary>
-        <span>Yarn needed</span>
-        <Icon name="chevron-down" size={18} />
-      </summary>
-      <div className="px-details__body px-buy">
-        <table className="yn-table px-buy__table">
-          <thead>
-            <tr><th scope="col">Colour</th><th scope="col">Length</th><th scope="col">Weight</th><th scope="col">Balls</th>{priced && <th scope="col">Cost</th>}</tr>
-          </thead>
-          <tbody>
-            {need.rows.map((r) => (
-              <tr key={r.key}>
-                <th scope="row"><i className="yn-dot" style={{ background: r.hex }} aria-hidden="true" />{r.name}</th>
-                <td>{len(r.meters)}</td>
-                <td>{mass(r.grams)}</td>
-                <td>{r.balls}</td>
-                {priced && <td>{r.cost === undefined ? '–' : r.cost.toFixed(2)}</td>}
-              </tr>
-            ))}
-          </tbody>
-          {several && (
-            <tfoot>
-              <tr>
-                <th scope="row">Total</th>
-                <td>{len(need.total.meters)}</td>
-                <td>{mass(need.total.grams)}</td>
-                <td>{need.total.balls}</td>
-                {priced && <td>{need.total.cost === undefined ? '–' : need.total.cost.toFixed(2)}</td>}
-              </tr>
-            </tfoot>
-          )}
-        </table>
-        <p className="small muted px-buy__note">
-          These are estimates{yarn.status === 'calibrated' ? ', matched to your swatch' : ' and may be about 20\u00a0% out either way'}. Balls are rounded up for each colour.
-          {priced && need.total.cost === undefined && ' Type a price for every colour to see the total.'}
-        </p>
-
-        <div className="px-buy__head">
-          <strong>Your balls</strong>
-          <SegmentedControl label="Units" value={units} onChange={(v) => setUnits({ yarnUnits: v })}
-            options={[{ value: 'metric', label: 'm · g' }, { value: 'imperial', label: 'yd · oz' }]} />
-        </div>
-        {y.yarns.length > 0 && (
-          <Select label="Yarn" value={y.myYarn?.id ?? TYPICAL} onChange={(e) => y.setChoice({ ...y.choice, yarnId: e.target.value === TYPICAL ? undefined : e.target.value })}>
-            <option value={TYPICAL}>{y.choice.metersPer100g ? 'My ball band (typed in)' : yarn.id ? 'Typical for this thickness' : yarn.label}</option>
-            {y.yarns.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-          </Select>
-        )}
-        {several && <Toggle label="Same for all colours" checked={buy.same} onChange={(same) => setStored((s) => ({ ...readBuy(s), same }))} />}
-        {buy.same || !several
-          ? fields(!buy.same && !several ? need.rows[0].hex : null)
-          : need.rows.map((r) => (
-            <div key={r.key} className="px-buy__color">
-              <span className="small"><i className="yn-dot" style={{ background: r.hex }} aria-hidden="true" />{r.name}</span>
-              {fields(r.hex, r.name)}
-            </div>
+    <section className="px-buy" aria-label="Yarn needed">
+      <h2 className="ds-h2">Yarn needed</h2>
+      <table className="yn-table px-buy__table">
+        <thead>
+          <tr><th scope="col">Colour</th><th scope="col">Length</th><th scope="col">Weight</th><th scope="col">Balls</th>{priced && <th scope="col">Cost</th>}</tr>
+        </thead>
+        <tbody>
+          {need.rows.map((r) => (
+            <tr key={r.key}>
+              <th scope="row"><i className="yn-dot" style={{ background: r.hex }} aria-hidden="true" />{r.name}</th>
+              <td>{len(r.meters)}</td>
+              <td>{mass(r.grams)}</td>
+              <td>{r.balls}</td>
+              {priced && <td>{r.cost === undefined ? '–' : r.cost.toFixed(2)}</td>}
+            </tr>
           ))}
-        <p className="small muted px-buy__note">
-          Copy the size from the ball band. Grey numbers are {y.myYarn ? `from ${y.myYarn.label}` : 'typical sizes'}. The cost appears once you type a price, in your own currency. Your entries are kept for next time.
-        </p>
-        <details className="px-yarnview__more">
-          <summary className="small">What is counted</summary>
-          <ul className="small muted">{countedNotes(grid, usage, metrics.yarnIncludesAllowance, yarn.allowance).map((t) => <li key={t}>{t}</li>)}{y.note && <li>{y.note}</li>}</ul>
-        </details>
+        </tbody>
+        {several && (
+          <tfoot>
+            <tr>
+              <th scope="row">Total</th>
+              <td>{len(need.total.meters)}</td>
+              <td>{mass(need.total.grams)}</td>
+              <td>{need.total.balls}</td>
+              {priced && <td>{need.total.cost === undefined ? '–' : need.total.cost.toFixed(2)}</td>}
+            </tr>
+          </tfoot>
+        )}
+      </table>
+      <p className="small muted px-buy__note">
+        These are estimates{yarn.status === 'calibrated' ? ', matched to your swatch' : ' and may be about 20\u00a0% out either way'}. Balls are rounded up for each colour.
+        {priced && need.total.cost === undefined && ' Type a price for every colour to see the total.'}
+      </p>
+
+      <div className="px-buy__head">
+        <strong>Your balls</strong>
+        <SegmentedControl label="Units" value={units} onChange={(v) => setUnits({ yarnUnits: v })}
+          options={[{ value: 'metric', label: 'm · g' }, { value: 'imperial', label: 'yd · oz' }]} />
       </div>
-    </details>
+      {y.yarns.length > 0 && (
+        <Select label="Yarn" value={y.myYarn?.id ?? TYPICAL} onChange={(e) => y.setChoice({ ...y.choice, yarnId: e.target.value === TYPICAL ? undefined : e.target.value })}>
+          <option value={TYPICAL}>{y.choice.metersPer100g ? 'My ball band (typed in)' : yarn.id ? 'Typical for this thickness' : yarn.label}</option>
+          {y.yarns.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+        </Select>
+      )}
+      {several && <Toggle label="Same for all colours" checked={buy.same} onChange={(same) => setStored((s) => ({ ...readBuy(s), same }))} />}
+      {buy.same || !several
+        ? fields(!buy.same && !several ? need.rows[0].hex : null)
+        : need.rows.map((r) => (
+          <div key={r.key} className="px-buy__color">
+            <span className="small"><i className="yn-dot" style={{ background: r.hex }} aria-hidden="true" />{r.name}</span>
+            {fields(r.hex, r.name)}
+          </div>
+        ))}
+      <p className="small muted px-buy__note">
+        Copy the size from the ball band. Grey numbers are {y.myYarn ? `from ${y.myYarn.label}` : 'typical sizes'}. The cost appears once you type a price, in your own currency. Your entries are kept for next time.
+      </p>
+      <details className="px-buy__more">
+        <summary className="small">What is counted</summary>
+        <ul className="small muted">{countedNotes(grid, usage, metrics.yarnIncludesAllowance, yarn.allowance).map((t) => <li key={t}>{t}</li>)}{y.note && <li>{y.note}</li>}</ul>
+      </details>
+    </section>
   );
 }

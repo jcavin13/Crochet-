@@ -78,6 +78,8 @@ export function useMosaic({ grid, params, trueAspect }: { grid: PixelGrid; param
     say(on: PixelGrid, text: string) {
       setNote(text ? { on, text } : null);
     },
+    /** What it had to say of the last change, for a place where the line itself is not in sight. */
+    note: shown?.text,
     overlay: shown?.at && (
       <PartOutline grid={grid} params={params} trueAspect={trueAspect} regions={[{ pos: { shape: 'rect', row: shown.at[0], col: shown.at[1] }, w: 1, h: 1 }]} />
     ),

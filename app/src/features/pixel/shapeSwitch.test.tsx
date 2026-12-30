@@ -7,7 +7,7 @@ import { paramSetById } from '@/core/params';
 import { PIXEL_EXAMPLES, cloneGrid, gridTechnique, writePixelPattern, type GridShape, type PixelGrid, type RectGrid, type RoundGrid } from '@/core/pixel';
 import type { PatternRecord } from '@/store/types';
 import { PixelEditor } from './PixelEditor';
-import { TECHNIQUES_BY_SHAPE } from './ShapeSwitch';
+import { shortName, TECHNIQUES_BY_SHAPE } from './ShapeSwitch';
 import { earlierPicture, restoreEarlierPicture, samePicture, switchShape } from './shapeSwitch';
 import {
   createHistory,
@@ -148,18 +148,19 @@ describe('Flat / Round switch', () => {
     const rec = { id: 'p', title: 't', text: '', createdAt: 0, updatedAt: 0, origin: 'designer', design } as PatternRecord;
     const open = restoreSavedPixelState(rec)!;
     expect(open.grid).toEqual(s.grid);
-    expect(renderEditor(open)).toMatch(/aria-checked="true"[^>]*title="Worked in rounds/);
+    expect(renderEditor(open)).toMatch(/class="ds-kind" aria-pressed="true">(?:(?!<\/button>).)*Round/);
   });
 
   it('shows Flat / Round before the drawing and lists only the techniques of that shape, without the shape in the name', () => {
     for (const shape of ['rect', 'round'] as const) {
       const html = renderEditor(shape === 'rect' ? start() : go(start(), 'round'));
       expect(html.indexOf('Shape of the piece')).toBeGreaterThan(0);
-      expect(html.indexOf('Shape of the piece')).toBeLessThan(html.indexOf('px-canvas-svg'));
+      expect(html.indexOf('Shape of the piece')).toBeLessThan(html.indexOf('class="px-piece"'));
       for (const s of ['rect', 'round'] as const) {
         for (const t of TECHNIQUES_BY_SHAPE[s]) {
-          expect(html.includes(`<option value="${t.id}"`), `${shape} ${t.id}`).toBe(s === shape);
+          expect(html.includes(`data-technique="${t.id}"`), `${shape} ${t.id}`).toBe(s === shape);
           expect(t.label).not.toMatch(/flat|round/i);
+          expect(shortName(t.label)).not.toMatch(/[()]/);
         }
       }
     }
