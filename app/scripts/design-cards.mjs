@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..'), DATA = resolve(APP, '../data'), OUT = `${APP}/src/features/gallery/pictures`;
+const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..'), DATA = resolve(APP, '../data'), OUT = process.env.OUT ?? `${APP}/src/features/gallery/pictures`;
 const port = Number(process.env.PORT ?? 4541), url = `http://127.0.0.1:${port}/`, SIZE = 360, WHITE = 'Natural #f4efe2';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? '/opt/node22/lib/node_modules/playwright');
 
@@ -65,13 +65,13 @@ try {
   for (const [name, it] of Object.entries(DRAWN)) {
     if (only.length && !only.includes(name)) continue;
     const page = await fresh(); await page.goto(`${url}#/${it.at}`); await page.waitForTimeout(2500);
-    if (it.start) { await page.getByRole('button', { name: 'Start from a design' }).click(); await page.locator('.px-starts').getByRole('radio', { name: it.start[0], exact: true }).click(); await page.locator('.px-start', { hasText: it.start[1] }).click(); await page.waitForTimeout(800); }
+    if (it.start) { await page.getByRole('button', { name: it.start[0], exact: true }).click(); await page.waitForTimeout(600); await page.locator('.ds-card', { hasText: it.start[1] }).first().click(); await page.getByRole('radio', { name: 'In yarn', exact: true }).click(); await page.waitForTimeout(800); }
     // (the piece alone, without the outline over it)
     if (it.at.startsWith('anything')) await page.getByText('Lay my drawing over it').click();
     // (the card the drawing stands on takes the colour of the ground)
-    await page.addStyleTag({ content: `.cx-made__head, .cx-stage button, .ds-tools, .ds-corner { visibility: hidden; } .cx-stage, .ht-stage, .bk-hero, .px-canvas-card, .px-yarnview__stage { background: ${it.ground} !important; box-shadow: none !important; }` });
+    await page.addStyleTag({ content: `.cx-made__head, .cx-stage button, .ds-tools, .ds-corner { visibility: hidden; } .cx-stage, .ht-stage, .bk-hero, .px-piece { background: ${it.ground} !important; box-shadow: none !important; }` });
     await page.waitForTimeout(it.wait ?? 1200);
-    const el = it.at.startsWith('pixel') ? page.locator('.yp-canvas, [class*="yarn"] canvas').last() : page.locator(it.el).first();
+    const el = it.at.startsWith('pixel') ? page.locator('.px-piece canvas').first() : page.locator(it.el).first();
     keep(name, await square(page, (await el.screenshot({ omitBackground: true })).toString('base64'), { ...it, whole: true })); await page.context().close();
   }
 } finally { await br?.close(); srv.kill(); }

@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ParamSet } from '@/core/params';
 import type { PixelGrid } from '@/core/pixel';
-import { Badge, Button, IconButton, SegmentedControl, Select, useBackToClose } from '@/ui';
+import { Badge, Button, IconButton, SegmentedControl, Select, Toaster, useBackToClose } from '@/ui';
 import { GridCanvas } from './GridCanvas';
 import { asMosaic } from './mosaicEdit';
 import { BrushRow, PaletteEditor } from './Palette';
@@ -122,6 +122,8 @@ export function PaintRoom({ state, params, wide, editing, tool, yarn, title, onD
           </div>
         )}
       </div>
+      {/* the app's own messages lie under a dialog: "could not be stored" has to be seen while painting */}
+      <Toaster />
     </dialog>
   );
 }

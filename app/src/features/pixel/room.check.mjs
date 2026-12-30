@@ -32,6 +32,8 @@ try {
   await open(); await stroke(4); const four = await cells(); await page.setViewportSize({ width: 844, height: 390 }); await wait(); ok('turning the phone keeps the room and the picture', (await inRoom()) && (await cells()) === four); await page.setViewportSize({ width: 390, height: 844 }); await wait();
   await page.reload(); await page.waitForSelector('.px-still'); await wait(600); ok('a reload keeps the picture', (await cells()) === four);
   await page.getByRole('button', { name: 'Round', exact: true }).tap(); await wait(); await page.getByRole('button', { name: 'Flat', exact: true }).tap(); await wait(); ok('Round and back brings the same picture', (await cells()) === four);
+  await page.locator('.ds-card', { hasText: 'Sea Glass' }).first().tap(); await wait(250); await open();
+  ok('a message of the app can be read in the room', await page.evaluate(() => { const m = document.querySelector('.px-room .ui-toast'), b = m?.getBoundingClientRect(); return !!b && b.top > 40 && m.contains(document.elementFromPoint(b.left + 20, b.top + b.height / 2)); }));
   ok(`no errors on the page ${wrong.join(' ')}`, !wrong.length);
 } finally { await br.close(); }
 process.exit(bad ? 1 : 0);

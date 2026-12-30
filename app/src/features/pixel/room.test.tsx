@@ -45,6 +45,7 @@ describe('the page', () => {
       const s = { ...initialPixelState(), grid: switchTechnique(initialPixelState().grid, t, W) }, html = room(page(s, 'change', true));
       for (const tool of ['Paint', 'Erase', 'Fill', 'Select', 'Stamps', 'Move']) expect(html, `${t} ${tool}`).toContain(`<span>${tool}</span></button>`);
       for (const name of ['aria-label="Undo"', 'aria-label="Redo"', '>Clear<', '>Done<', 'aria-label="Zoom in"', 'aria-label="Zoom out"', 'aria-label="Reset zoom to fit"', 'Symmetry:']) expect(html, `${t} ${name}`).toContain(name);
+      expect(html, `${t}: messages of the app`).toContain('class="ui-toaster"'); // those of the page lie under the room
       expect(html.includes('aria-label="Edit colours"'), t).toBe(s.grid.mode === 'color');
       expect(html.includes('aria-label="Kind of stitch"'), t).toBe(s.grid.mode === 'stitch');
       expect(html.includes('Paint fills squares, Erase opens them.'), t).toBe(s.grid.mode === 'filet');

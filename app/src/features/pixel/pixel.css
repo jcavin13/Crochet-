@@ -88,6 +88,8 @@ html:has(.px-room[open]) { overflow: hidden; }
 .px-room:focus { outline: none; }
 .px-room[open] { display: flex; flex-direction: column; }
 .px-room::backdrop { background: var(--bg); }
+/* (messages: under the top bar, clear of the tools) */
+.px-room .ui-toaster { top: calc(var(--tap) + var(--s-4) + env(safe-area-inset-top, 0px)); bottom: auto; }
 .px-room__top { flex: none; display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-2); }
 .px-room__space { flex: 1; }
 .px-room__top .ui-btn { min-height: var(--tap); }
