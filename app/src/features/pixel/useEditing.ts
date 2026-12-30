@@ -144,5 +144,5 @@ export function useEditing({ state, setState, params }: { state: PixelEditorStat
     if (was && now.current.grid !== was) put({ ...now.current, grid: was, sourceKind: kindBefore.current });
   }, [put]);
 
-  return { now, patch, commit, replace, undo: hist.past.length ? undo : undefined, redo: hist.future.length ? redo : undefined, paint, endStroke, cancelStroke, strokeFrom, mosaic };
+  return { now, patch, commit, replace, undo, redo, /** whether there is anything to undo, or to do again */ can: { undo: hist.past.length > 0, redo: hist.future.length > 0 }, paint, endStroke, cancelStroke, strokeFrom, mosaic };
 }

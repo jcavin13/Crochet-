@@ -53,8 +53,8 @@ let built: Map<string, PixelGrid> | undefined;
 export const startGrids = () => (built ??= new Map(PIXEL_EXAMPLES.map((e) => [e.id, e.build()])));
 
 const FILTERS: Record<GridShape, DesignFilter> = {
-  rect: { value: 'rect', label: 'Flat', say: 'Worked in rows, to and fro.', has: (id) => id === EMPTY || !isRound(byId.get(id)!) },
-  round: { value: 'round', label: 'Round', say: 'Worked in rounds, from the centre out.', has: (id) => id === EMPTY || isRound(byId.get(id)!) },
+  rect: { value: 'rect', label: 'Flat', say: 'Worked in rows, to and fro.', has: (id) => id !== EMPTY && !isRound(byId.get(id)!) },
+  round: { value: 'round', label: 'Round', say: 'Worked in rounds, from the centre out.', has: (id) => id !== EMPTY && isRound(byId.get(id)!) },
 };
 const ALL: DesignFilter = { value: 'all', label: 'All', say: 'Flat ones and round ones.', has: () => true };
 
@@ -64,7 +64,7 @@ export const Designs = memo(function Designs({ shape, now, onPick, onEmpty }: { 
   const designs = useMemo<DesignCard[]>(() => [
     { id: EMPTY, label: 'Empty grid', sub: 'Paint your own', title: 'An empty grid of the size and the kind you have, to paint on', picture: <Empty round={shape === 'round'} /> },
     ...[...PIXEL_EXAMPLES].sort((a, b) => Number(isRound(a) === (shape === 'rect')) - Number(isRound(b) === (shape === 'rect'))).map((e) => (
-      { id: e.id, label: e.title, sub: copy(e.matrixCell), title: copy(e.summary), picture: <GridThumb grid={grids.get(e.id)!} /> })),
+      { id: e.id, label: e.title, sub: copy(e.matrixCell), title: copy(e.summary.replace(/(\w)-fold\b/g, '$1')), picture: <GridThumb grid={grids.get(e.id)!} /> })),
   ], [shape, copy, grids]);
-  return <DesignRow designs={designs} now={now} filters={[FILTERS[shape], FILTERS[other], ALL]} onPick={(id) => { const e = byId.get(id); if (e) onPick(e); else onEmpty(); }} />;
+  return <DesignRow designs={designs} now={now} filters={[{ ...FILTERS[shape], has: (id) => id === EMPTY || FILTERS[shape].has(id) }, FILTERS[other], ALL]} onPick={(id) => { const e = byId.get(id); if (e) onPick(e); else onEmpty(); }} />;
 });

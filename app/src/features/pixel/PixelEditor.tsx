@@ -46,7 +46,7 @@ export function PixelEditor({ state, setState, tab: first = 'change', painting: 
   const [done, setDone] = useState<ReadonlySet<number>>(() => new Set()), afresh = () => setDone(new Set());
 
   const params = useMemo(() => resolveParams(state.paramsId), [state.paramsId]), { grid } = state;
-  const editing = useEditing({ state, setState, params }), { now, patch, commit, replace, undo, redo, strokeFrom, mosaic } = editing;
+  const editing = useEditing({ state, setState, params }), { now, patch, commit, replace, undo, redo, can, strokeFrom, mosaic } = editing;
 
   /* ---- the painting room ---- */
   const symmetryOn = activeSymmetryLabel(state) !== null;
@@ -138,7 +138,7 @@ export function PixelEditor({ state, setState, tab: first = 'change', painting: 
           <SegmentedControl<'squares' | 'yarn'> label="The picture in squares or in yarn" className="px-view" value={views.piece ? 'yarn' : 'squares'} onChange={(v) => views.setPiece(v === 'yarn')} options={[{ value: 'squares', label: 'Squares' }, { value: 'yarn', label: 'In yarn' }]} />
           <Button variant="primary" icon="edit" className="px-paint" onClick={toPaint}>Paint</Button>
         </> }}
-      surprise={{ onClick: surprise }} history={{ undo, redo }}
+      surprise={{ onClick: surprise }} history={{ undo: can.undo ? undo : undefined, redo: can.redo ? redo : undefined }}
       safety={!flat && PIXEL_IS_NEW ? { short: ROUND_PIXEL_UNTRIED_NOTE, whole: flatness ? <Flatness flatness={flatness} /> : null } : undefined}
       notes={<>
         <EarlierNote state={state} commit={commit} patch={patch} />

@@ -306,8 +306,11 @@ export function GridCanvas({
       const factor = e.deltaY < 0 ? 1.25 : 0.8;
       applyZoom(zoomRef.current * factor);
     };
+    // (a quick stroke is no swipe: else the browser takes the next tap, on Undo say, as the one that stops a page still gliding)
+    const noSwipe = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
     svg.addEventListener('wheel', onNativeWheel, { passive: false });
-    return () => svg.removeEventListener('wheel', onNativeWheel);
+    svg.addEventListener('touchmove', noSwipe, { passive: false });
+    return () => { svg.removeEventListener('wheel', onNativeWheel); svg.removeEventListener('touchmove', noSwipe); };
   }, [applyZoom, grid.shape, !!instead]);
 
   // the drawing goes away in the middle of a stroke (the room is left): what is painted is finished
@@ -341,6 +344,8 @@ export function GridCanvas({
     const isPanGesture = tool === 'pan' || e.button === 1 || (e.button === 0 && e.altKey);
     if (!isPanGesture && e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
+    // the keys belong to the drawing now, not to the button that was pressed last (arrows would change the tool)
+    e.currentTarget.closest('dialog')?.focus({ preventScroll: true });
     e.currentTarget.setPointerCapture(e.pointerId);
     activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 

@@ -50,7 +50,7 @@ export function PaintRoom({ state, params, wide, editing, tool, yarn, title, onD
   state: PixelEditorState; params: ParamSet; wide: boolean; editing: ReturnType<typeof useEditing>; /** Select or Stamps, when one of them is in hand */ tool?: CanvasTool; yarn: RoomYarn; title: string; onDone: () => void;
 }) {
   const box = useRef<HTMLDialogElement>(null), [panel, setPanel] = useState<'colours' | 'symmetry' | null>(null);
-  const { grid } = state, { patch, commit, undo, redo, mosaic } = editing, order = grid.shape === 'round' ? clampRoundSymOrder(grid, state.roundSymOrder) : state.roundSymOrder;
+  const { grid } = state, { patch, commit, undo, redo, can, mosaic } = editing, order = grid.shape === 'round' ? clampRoundSymOrder(grid, state.roundSymOrder) : state.roundSymOrder;
   const symmetry = activeSymmetryLabel({ ...state, roundSymOrder: order });
 
   const last = useRef({ onDone, tool, panel }); last.current = { onDone, tool, panel };
@@ -75,8 +75,10 @@ export function PaintRoom({ state, params, wide, editing, tool, yarn, title, onD
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const steps = <div className="px-room__steps" role="group" aria-label="Undo and redo"><IconButton icon="undo" label="Undo" disabled={!undo} onClick={undo} /><IconButton icon="redo" label="Redo" disabled={!redo} onClick={redo} /></div>;
+  const steps = <div className="px-room__steps" role="group" aria-label="Undo and redo"><IconButton icon="undo" label="Undo" disabled={!can.undo} onClick={undo} /><IconButton icon="redo" label="Redo" disabled={!can.redo} onClick={redo} /></div>;
   const over = !wide && yarn.instead;
+  /** Taking up a tool or a colour brings the squares back, if the yarn is in their place. */
+  const take = (p: Partial<PixelEditorState>) => { if (over) yarn.setInstead(false); patch(p); };
   return (
     <dialog ref={box} className="px-room" data-wide={wide || undefined} tabIndex={-1} aria-label={`Paint: ${title}`} onCancel={(e) => { e.preventDefault(); onDone(); }} onClose={onDone}>
       <div className="px-room__top">
@@ -110,8 +112,8 @@ export function PaintRoom({ state, params, wide, editing, tool, yarn, title, onD
         {(wide || panel === 'symmetry') && <div className="px-room__part px-room__part--sym"><Symmetry state={state} patch={patch} order={order} />{symmetry && <Badge tone="accent">{symmetry}</Badge>}</div>}
         {panel === 'colours' && grid.mode === 'color' && <div className="px-room__part px-room__part--edit"><PaletteEditor state={state} commit={commit} /></div>}
         {tool && <div className="px-room__part px-room__part--tool">{tool.panel}</div>}
-        <BrushRow state={state} patch={patch} editing={panel === 'colours'} onEdit={() => setPanel(panel === 'colours' ? null : 'colours')} />
-        <SegmentedControl<PaintTool> label="Canvas tool" className="px-tools" value={state.tool} onChange={(t) => { patch({ tool: t }); if (!wide) setPanel(null); }}
+        <BrushRow state={state} patch={take} editing={panel === 'colours'} onEdit={() => setPanel(panel === 'colours' ? null : 'colours')} />
+        <SegmentedControl<PaintTool> label="Canvas tool" className="px-tools" value={state.tool} onChange={(t) => { take({ tool: t }); if (!wide) setPanel(null); }}
           options={TOOLS.map((t) => ({ value: t.value, title: t.title, label: <><PartIcon name={t.value as PartIconName} /><span>{t.label}</span></> }))} />
         {wide && (
           <div className="px-room__part px-room__part--yarn">

@@ -10,7 +10,7 @@ import { createRectGrid, createRoundGrid, PIXEL_EXAMPLES, writePixelPattern, typ
 import { flatStretch, roundDrift, settleRounds, yarnLayout } from './layout';
 import { PREVIEW_IS_A_DRAWING, previewLimits, previewPoints } from './notes';
 import { shadeTubes, stitchTubes, tint, VARIANTS } from './stitchArt';
-import { readOpenViews, YarnPreview } from './YarnPreview';
+import { readOpenViews, YarnPicture, YarnWords } from './YarnPreview';
 
 const P = paramSetById('worsted-4_5.0mm')!;
 const PAL = [{ key: 'A', name: 'Cream', hex: '#f2e6cf' }, { key: 'B', name: 'Teal', hex: '#1f7a78' }];
@@ -103,14 +103,17 @@ describe('yarn view pictures and words', () => {
   it('says that it is a drawing and names what is left out', () => {
     for (const ex of PIXEL_EXAMPLES) expect(previewLimits(ex.build()).join(' ')).toContain('not worked out here');
     const grid = PIXEL_EXAMPLES[0].build();
-    const html = (place: 'side' | 'under') => renderToStaticMarkup(<YarnPreview grid={grid} params={P} place={place} />);
-    expect(html('side')).toContain(PREVIEW_IS_A_DRAWING);
-    expect(html('side')).toContain('Hide yarn view');
-    expect(html('under')).toBe('');
+    const { layout } = lay(grid);
+    const words = renderToStaticMarkup(<YarnWords grid={grid} params={P} layout={layout} />);
+    expect(words).toContain(PREVIEW_IS_A_DRAWING);
+    expect(words).toContain('What it leaves out');
+    for (const t of previewLimits(grid)) expect(words).toContain(t);
+    expect(renderToStaticMarkup(<YarnPicture layout={layout} params={P} title="Fox" />)).toContain('aria-label="Fox, drawn as crocheted fabric"');
   });
 
   it('reads a missing or odd stored setting as not set', () => {
     for (const odd of [undefined, null, 7, 'x', [], { side: 'no' }]) expect(readOpenViews(odd)).toEqual({});
     expect(readOpenViews({ side: false, old: 1 })).toEqual({ side: false });
+    expect(readOpenViews({ side: true, under: true, room: false })).toEqual({ side: true, under: true, room: false });
   });
 });

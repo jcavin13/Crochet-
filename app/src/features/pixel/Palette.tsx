@@ -36,13 +36,13 @@ export function BrushRow({ state, patch, editing, onEdit }: { state: PixelEditor
   }
   const now = grid.palette.some((p) => p.key === state.activeColorKey) ? state.activeColorKey : (grid.palette[1] ?? grid.palette[0])?.key;
   return (
-    <div className="px-brushes" role="group" aria-label="Yarn colours">
+    <div className="px-brushes" data-pair={grid.palette.length < 3 || undefined} role="group" aria-label="Yarn colours">
       {grid.palette.map((c) => (
         <button key={c.key} type="button" className="px-swatch" aria-pressed={inHand && now === c.key} onClick={() => patch({ activeColorKey: c.key, tool: next })}>
           <span className="px-swatch__dot" style={{ background: c.hex }} /><span className="px-swatch__name">{c.key} · {c.name}</span>
         </button>
       ))}
-      <Button className="px-brushes__edit" size="sm" icon="edit" aria-label={editing ? 'Done editing colours' : 'Edit colours'} aria-expanded={editing} onClick={onEdit}>{editing ? 'Close' : 'Edit'}</Button>
+      <Button className="px-brushes__edit" size="sm" icon="edit" aria-label={editing ? 'Done editing colours' : 'Edit colours'} aria-expanded={editing} onClick={onEdit}><span>{editing ? 'Close' : 'Edit'}</span></Button>
     </div>
   );
 }
