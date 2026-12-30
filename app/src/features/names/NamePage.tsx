@@ -66,7 +66,7 @@ export function NamePage({ state, setState, it, family }: NamePageProps) {
       </section>}
       piece={{ label: 'The snowflake',
         name: made ? (typed || !it.now ? made.name : `The word “${EXAMPLE}”`) : 'No snowflake yet',
-        line: !made ? '' : trouble ? 'The one before. Type a name to see yours.' : typed ? `About ${sizeCm(made)} across, ${made.stats.rounds} rounds, ${thread}` : 'An example. Type a name to see yours.',
+        line: !made ? '' : trouble ? 'The one before. Type a name to see yours.' : typed ? `About ${sizeCm(made)} across, ${thread}` : 'An example. Type a name to see yours.',
         busy: waiting && !made ? { words: 'Making the snowflake…', alone: true } : undefined,
         bad: made && !made.check.ok ? 'needs a look' : undefined,
         picture: <div className="nm-stage" aria-busy={waiting} data-old={!!made && !it.now || undefined}>

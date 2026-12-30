@@ -23,7 +23,7 @@
 .nm-stage .sf-preview * { stroke: var(--snow-2); }
 
 /* while the letters scroll by on a phone the small picture is larger than elsewhere: one letter of many has to be seen in it */
-@media (max-width: 759px) and (min-height: 640px) { .ds-page.nm-page { --ds-stays: 78px; --ds-little: 114px; } }
+@media (max-width: 759px) and (min-height: 700px) { .ds-page.nm-page { --ds-stays: 78px; --ds-little: 114px; } }
 
 /* the letters */
 .nm-say { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-3); }
@@ -78,7 +78,7 @@
 .nm-page .ds-tabs .ui-tabs__tab { flex: 0 0 auto; padding-inline: 9px; }
 @media (min-width: 760px) and (max-height: 500px) { .nm-page .ds-tabs .ui-tabs__tab { padding-inline: 7px; } }
 
-@media (min-width: 760px) { .nm-ask { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-bottom: var(--s-3); } .nm-ask .nm-trouble { grid-column: 1; grid-row: 2; } .nm-ask .nm-private { grid-column: 2; grid-row: 1; font-size: var(--text-sm); } }
+@media (min-width: 1000px), (min-width: 760px) and (max-height: 500px) { .nm-ask { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-bottom: var(--s-3); } .nm-ask .nm-trouble { grid-column: 1; grid-row: 2; } .nm-ask .nm-private { grid-column: 2; grid-row: 1; font-size: var(--text-sm); } }
 
 /* the card, in millimetres of the paper: on the screen as small as its place */
 .nm-sheet, .nm-family, .nm-card { display: none; }
