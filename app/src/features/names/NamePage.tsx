@@ -53,8 +53,8 @@ export function NamePage({ state, setState, it, family }: NamePageProps) {
       more={[...elsewhere(open, made?.text ?? ''), 'separator', { label: 'Save the picture', icon: 'download', disabled: !made?.picture, onSelect: () => savedPicture(made!) }]}
       print={[
         { label: 'The pattern', onSelect: () => setPaper('pattern') }, { label: 'The card, to fold', onSelect: () => setPaper('card') },
-        { label: 'The sheet for the family', onSelect: () => (sheetReady(family) ? setPaper('family') : goTo('family')) },
-        { label: 'The pinning template, true size', onSelect: () => (tooWide(made!) ? goTo('template') : printSvg(templateOf(made!), FILE_TITLE)) },
+        { label: 'The family sheet', onSelect: () => (sheetReady(family) ? setPaper('family') : goTo('family')) },
+        { label: 'The pinning template', onSelect: () => (tooWide(made!) ? goTo('template') : printSvg(templateOf(made!), FILE_TITLE)) },
       ]}
       kinds={<section className="nm-ask" aria-label="The name">
         <label className="nm-field"><span>A name</span>
